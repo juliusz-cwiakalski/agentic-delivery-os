@@ -383,9 +383,12 @@ export {
 } from "./app/outbox.js";
 // The resident service's bounded outbox drainer (GH-490 API-4).
 export {
+  createOutboxConsumer,
   drainOutboxOnce,
   intentsOfShard,
   OUTBOX_DECLARED_ATTEMPT_BOUND,
+  type OutboxApplyPorts,
+  type OutboxApplyRequest,
   type OutboxConsumerOutcome,
   type OutboxConsumerPort,
   type OutboxDrainInput,

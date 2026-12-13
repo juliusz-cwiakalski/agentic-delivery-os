@@ -247,18 +247,9 @@ export const harnessTelemetryAsyncIntent = (record: HarnessTelemetryRecord): Asy
     target: `harness.telemetry:${record.workItemRef}`,
     identity: `harness.telemetry:${record.workItemRef}:${record.runId}:${record.sessionId}`,
     recordedAt: record.capturedAt,
-    content: {
-      schemaId: record.schemaId,
-      workItemRef: record.workItemRef,
-      runId: record.runId,
-      sessionId: record.sessionId,
-      harnessKind: record.harnessKind,
-      agent: record.agent,
-      model: record.model,
-      tokens: record.tokens as unknown as StateJsonValue,
-      calls: record.calls,
-      capturedAt: record.capturedAt,
-    },
+    // The delivered session row is the class's own bounded content, so the
+    // drainer's consumer writes exactly the row the delivered capture wrote.
+    content: record as unknown as Record<string, unknown>,
   });
 
 /** One harness `capture` family intent; the capture outcome row only. */
@@ -272,15 +263,7 @@ export const harnessCaptureOutcomeAsyncIntent = (
     target: `harness.telemetry.capture:${record.workItemRef}`,
     identity: `harness.capture:${record.workItemRef}:${record.runId}`,
     recordedAt: record.capturedAt,
-    content: {
-      schemaId: record.schemaId,
-      workItemRef: record.workItemRef,
-      runId: record.runId,
-      captured: record.captured,
-      degraded: record.degraded,
-      failed: record.failed,
-      capturedAt: record.capturedAt,
-    },
+    content: record as unknown as Record<string, unknown>,
   });
 
 /** One read-telemetry intent (a context bundle or a section fetch). */
@@ -299,6 +282,7 @@ export const readTelemetryAsyncIntent = (
       schemaVersion: record.schemaVersion,
       kind: record.kind,
       role: record.role,
+      occurredAt: record.occurredAt,
       ...(record.phase === undefined ? {} : { phase: record.phase }),
       ...(record.section === undefined ? {} : { section: record.section }),
     },

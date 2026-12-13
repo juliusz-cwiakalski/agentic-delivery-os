@@ -194,6 +194,7 @@ import {
   contractConflictFlagsOf,
   corroborateDelivery,
   createDispatchLogSink,
+  createOutboxConsumer,
   createStateServiceClient,
   createStateSupervisionReadPort,
   createStateSupervisionWritePort,
@@ -10542,7 +10543,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           })),
           largeChange: isLargeChange(document),
         });
-        return answer.allowed ? false : true;
+        return !answer.allowed;
       })();
       const noFurtherRoundReason =
         latestReviewRound === undefined
@@ -11199,6 +11200,30 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           store,
           unit: `${brand.binaryName}-state.service`,
           newToken: () => globalThis.crypto.randomUUID(),
+          // GH-490 RFIND-20: the production drainer's concrete consumer. The
+          // drain hands it the loaded shard's own append surface, so an applied
+          // effect writes the delivered row into that shard; the host-local
+          // read record is written idempotently by its own delivered store.
+          outboxConsumerFactory: (ports) =>
+            createOutboxConsumer({
+              append: ports.append,
+              records: ports.records,
+              readTelemetry: (record, ref) => {
+                const read = createNodeReadTelemetryStore(stateDirectory, ref).read();
+                if (
+                  read.ok &&
+                  read.records.some(
+                    (existing) =>
+                      existing.kind === record.kind &&
+                      existing.role === record.role &&
+                      existing.occurredAt === record.occurredAt,
+                  )
+                ) {
+                  return false;
+                }
+                return createNodeReadTelemetryStore(stateDirectory, ref).append(record).ok;
+              },
+            }),
         }),
         repairedBy: "pm",
         // GH-472 AC-02: the operator recovery names the invoked fence attempt.

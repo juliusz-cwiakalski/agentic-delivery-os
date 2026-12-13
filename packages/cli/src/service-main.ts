@@ -14,23 +14,24 @@ import {
   acquireStateServiceLock,
   createStateServiceEngine,
   createStateServiceGroupCommitWriter,
-  startOutboxDrain,
-  type OutboxDrainLoop,
-  type OutboxConsumerPort,
-  type OutboxShardPort,
   createStateServiceServer,
   decodeStateServiceFrame,
   encodeStateServiceFrame,
   encodeStateServiceSnapshot,
   loadStateServiceShard,
   loadVerifiedStateServiceEngine,
+  type OutboxApplyPorts,
+  type OutboxConsumerPort,
+  type OutboxDrainLoop,
+  type OutboxShardPort,
   parseStateServiceSnapshot,
   releaseStateServiceLock,
-  stateServiceAvailability,
   type StateServiceEngine,
+  startOutboxDrain,
+  stateServiceAvailability,
 } from "@delivery-os/core";
-import { createNodeStateEdge, createSingleStateStore } from "@delivery-os/core/state";
 import {
+  isCanonicalChangeRef,
   STATE_SCHEMA_VERSION,
   STATE_SERVICE_MIGRATION_SCHEMA,
   type StateAppendRequest,
@@ -46,8 +47,8 @@ import {
   type StateServiceTelemetrySnapshot,
   type StateServiceTransportPort,
   type StateStorePort,
-  isCanonicalChangeRef,
 } from "@delivery-os/core/contracts";
+import { createNodeStateEdge, createSingleStateStore } from "@delivery-os/core/state";
 import type {
   StateServiceCommandRuntime,
   StateServiceMigrateData,
@@ -79,6 +80,12 @@ export type StateServiceComposition = {
    * when that shard first loads. Absent composes no drain.
    */
   readonly outboxConsumer?: OutboxConsumerPort;
+  /**
+   * The per-shard consumer factory (GH-490 API-4): the drain builds one
+   * consumer per loaded shard over that shard's append surface, so an applied
+   * effect writes the delivered row into the same shard the drain serves.
+   */
+  readonly outboxConsumerFactory?: (ports: OutboxApplyPorts) => OutboxConsumerPort;
 };
 
 type Failure = {
@@ -465,10 +472,42 @@ const runForeground = async (
     };
   };
 
+  /**
+   * The consumer the shard's drain applies through: the injected one, or the
+   * factory's consumer over this shard's own append surface. The append writes
+   * the delivered row into the same ledger the drain serves; the read answers
+   * the idempotency check under the effect's keys.
+   */
+  const consumerOf = (
+    shardEngine: StateServiceEngine,
+    ledgerPath: string,
+  ): OutboxConsumerPort | undefined => {
+    if (composition.outboxConsumer !== undefined) return composition.outboxConsumer;
+    const factory = composition.outboxConsumerFactory;
+    if (factory === undefined) return undefined;
+    const writer = createStateServiceGroupCommitWriter(edge, shardEngine);
+    return factory({
+      append: (request) =>
+        writer.appendBatch({ path: ledgerPath, schemaVersion: STATE_SCHEMA_VERSION }, [
+          request as never,
+        ]).ok,
+      records: (keyPrefix) => {
+        const read = shardEngine.readRecordsAt(shardEngine.currentSeq(), keyPrefix);
+        return read.ok
+          ? read.value.records.map((record) => ({
+              key: record.key,
+              kind: record.kind,
+              payload: record.payload,
+            }))
+          : [];
+      },
+    });
+  };
+
   const drainLoops = new Map<string, OutboxDrainLoop>();
   /** Start the shard's one long-lived drain; a second load is a no-op. */
   const drainShard = (shardKey: string, shardEngine: StateServiceEngine, path: string): void => {
-    const consumer = composition.outboxConsumer;
+    const consumer = consumerOf(shardEngine, path);
     if (consumer === undefined || drainLoops.has(shardKey)) return;
     drainLoops.set(
       shardKey,
@@ -478,8 +517,7 @@ const runForeground = async (
         consumer,
         nowMs: edge.now,
         newFenceToken: composition.newToken,
-        wait: (milliseconds) =>
-          new Promise<void>((resolve) => setTimeout(resolve, milliseconds)),
+        wait: (milliseconds) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds)),
       }),
     );
   };

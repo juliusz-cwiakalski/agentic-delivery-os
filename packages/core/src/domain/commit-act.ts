@@ -87,6 +87,13 @@ export type CommitActRequest = {
         readonly ok: true;
         readonly transitionId: string;
         readonly effectsHandled?: boolean;
+        /**
+         * GH-490 RFIND-23: true when the drainer's telemetry consumer owns the
+         * delivered `commit.telemetry` row (the live path). The act then appends
+         * no row synchronously. Absent on the offline path, where the delivered
+         * row stays the durable read and the consumer skips the duplicate.
+         */
+        readonly telemetryDeferred?: boolean;
         readonly queued?: readonly string[];
         readonly dropped?: readonly string[];
       }
@@ -419,6 +426,7 @@ export const runCommitAct = async (
   let transitionId = request.existingTransitionId;
   let effects: CommitActSuccess["effects"];
   let effectsHandled = false;
+  let telemetryDeferred = false;
   if (request.appendTransition !== undefined) {
     const appended = await request.appendTransition({
       commitSha: committed.sha,
@@ -430,6 +438,7 @@ export const runCommitAct = async (
     }
     transitionId = appended.transitionId;
     effectsHandled = appended.effectsHandled === true;
+    telemetryDeferred = appended.telemetryDeferred === true;
     if (effectsHandled) {
       effects = {
         queued: [...(appended.queued ?? [])],
@@ -438,11 +447,16 @@ export const runCommitAct = async (
     }
   }
 
-  // The telemetry row itself stays the delivered durable record (the delivered
-  // completion suites read it); the co-built seam additionally enqueues its
-  // async intent, and the drainer applies that intent idempotently against the
-  // row already present.
-  const emitted = await ports.appendTelemetry(telemetryOf(transitionId));
+  // GH-490 DEC-08 (revision 75, RFIND-23): on the live path the co-built seam
+  // already queued the intent, and the drainer's telemetry consumer writes the
+  // delivered commit.telemetry row on apply, so the primitive appends no row
+  // synchronously and pays no second flush. With no live service the delivered
+  // row stays the durable read the delivered suites fold; the queued intent is
+  // then a no-op for the idempotent consumer (same transition identity), so no
+  // duplicate appears when a service later drains it.
+  const emitted = telemetryDeferred
+    ? ({ ok: true } as const)
+    : await ports.appendTelemetry(telemetryOf(transitionId));
   return {
     kind: "landed",
     ...successBase,

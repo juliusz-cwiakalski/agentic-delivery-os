@@ -66,6 +66,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/app/outbox-drainer.ts": [
     "OUTBOX_DECLARED_ATTEMPT_BOUND",
+    "createOutboxConsumer",
     "drainOutboxOnce",
     "intentsOfShard",
     "type OutboxConsumerOutcome",
@@ -75,6 +76,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "outboxLagOfShard",
     "startOutboxDrain",
     "storeShardPort",
+    "type OutboxApplyPorts",
+    "type OutboxApplyRequest",
   ],
   "core/src/app/outbox.ts": [
     "appendCloseoutWithEffects",

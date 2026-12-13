@@ -749,6 +749,10 @@ const completeWithCommit = async (
           ok: true,
           transitionId: appended.value.transitionId,
           effectsHandled: true,
+          // GH-490 RFIND-23: the live drain owns the delivered commit.telemetry
+          // row; offline keeps it (the delivered suites read it) and the
+          // idempotent consumer skips the duplicate when a service drains.
+          telemetryDeferred: extension.liveService === true,
           queued: appended.value.queued,
           dropped: appended.value.dropped,
         };

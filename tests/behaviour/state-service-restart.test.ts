@@ -16,15 +16,17 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
-import { verifyLedger } from "../../packages/core/src/state/ledger";
 import {
-  createStateServiceEngine,
-  createStateServiceGroupCommitWriter,
-  decodeStateServiceFrame,
-  encodeStateServiceFrame,
-  encodeStateServiceSnapshot,
-  loadStateServiceShard,
-} from "../../packages/core/src/state/service/index";
+  createStateServiceRuntime,
+  type StateServiceComposition,
+} from "../../packages/cli/src/service-main";
+import {
+  createOutboxConsumer,
+  drainOutboxOnce,
+  intentsOfShard,
+  storeShardPort,
+} from "../../packages/core/src/app/outbox-drainer";
+import type { AsyncEffectIntent } from "../../packages/core/src/contracts/index";
 import {
   STATE_SCHEMA_VERSION,
   type StateJsonValue,
@@ -36,16 +38,15 @@ import {
   type StateStoreIdentity,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
+import { verifyLedger } from "../../packages/core/src/state/ledger";
 import {
-  createStateServiceRuntime,
-  type StateServiceComposition,
-} from "../../packages/cli/src/service-main";
-import {
-  drainOutboxOnce,
-  intentsOfShard,
-  storeShardPort,
-} from "../../packages/core/src/app/outbox-drainer";
-import type { AsyncEffectIntent } from "../../packages/core/src/contracts/index";
+  createStateServiceEngine,
+  createStateServiceGroupCommitWriter,
+  decodeStateServiceFrame,
+  encodeStateServiceFrame,
+  encodeStateServiceSnapshot,
+  loadStateServiceShard,
+} from "../../packages/core/src/state/service/index";
 
 const SNAPSHOT_AT = 2_000;
 const TAIL_RECORDS = 500;
@@ -133,6 +134,7 @@ const buildComposedHarness = (input: {
   readonly hostRoot: string;
   readonly ledgerPath: string;
   readonly snapshotPath: string;
+  readonly outboxConsumerFactory?: StateServiceComposition["outboxConsumerFactory"];
 }): ComposedHarness => {
   const base = createNodeServiceEdge();
   const counters = { readTexts: 0, bytes: 0, offsets: [] as number[] };
@@ -199,6 +201,9 @@ const buildComposedHarness = (input: {
     store: stubStore(identity),
     unit: "jaiship-state.service",
     newToken: () => "restart-token",
+    ...(input.outboxConsumerFactory === undefined
+      ? {}
+      : { outboxConsumerFactory: input.outboxConsumerFactory }),
   };
 
   return {
@@ -648,7 +653,6 @@ describe("TC-04 composed start is snapshot-bounded", () => {
 /* ---------------- GH-490 AC-02/AC-04: the outbox drains per shard --------- */
 
 describe("AC-02/AC-04 the drain starts with each shard, resumes the epoch, and dead-letters at the bound", () => {
-  const REF = "GH-490";
   const intent = (effectId: string, ref: string): AsyncEffectIntent => ({
     schema: "delivery.outbox.effect.async.v1",
     effectId,
@@ -663,9 +667,7 @@ describe("AC-02/AC-04 the drain starts with each shard, resumes the epoch, and d
   });
 
   test("the group drain applies once, a change shard drains when it loads, and a restart resumes the epoch", async () => {
-    const { makeRoot, removeRoot, identityFor } = await import(
-      "../fixtures/state/shard-harness"
-    );
+    const { makeRoot, removeRoot, identityFor } = await import("../fixtures/state/shard-harness");
     const { createStateStore, createNodeStateEdge } = await import(
       "../../packages/core/src/state/index"
     );
@@ -797,6 +799,109 @@ describe("AC-02/AC-04 the drain starts with each shard, resumes the epoch, and d
       );
     } finally {
       removeRoot(root);
+    }
+  });
+});
+
+/* ------- GH-490 RFIND-20: the production consumer drains for real -------- */
+
+describe("RFIND-20 the composed service drains a durable intent through the concrete consumer", () => {
+  test("a started service applies a seeded change-shard intent with no fake consumer", async () => {
+    const base = mkdtempSync(join(tmpdir(), "gh490-drain-e2e-"));
+    let harness: ComposedHarness | undefined;
+    let startPromise: Promise<unknown> | undefined;
+    try {
+      const ref = "GH-490";
+      const root = join(base, "shard");
+      const hostRoot = join(base, "host");
+      const edge = createNodeServiceEdge();
+      edge.ensurePrivateDirectory(root);
+      edge.ensurePrivateDirectory(hostRoot);
+      const shardDirectory = join(root, "changes", ref);
+      edge.ensurePrivateDirectory(shardDirectory);
+      const shardLedger = join(shardDirectory, "ledger.default.jsonl");
+      const intent = {
+        schema: "delivery.outbox.effect.async.v1",
+        effectId: "seeded-1",
+        class: "telemetry",
+        ref,
+        target: `commit.telemetry:${ref}`,
+        state: "queued",
+        attempts: 0,
+        idempotencyKey: "outbox-async:telemetry:seeded-1",
+        recordedAt: "2026-12-13T10:00:00.000Z",
+        content: {
+          schemaId: "delivery.commit.telemetry.v1",
+          changeRef: ref,
+          phaseId: "delivery",
+          commitSha: "abc123",
+          messageSource: "model",
+          transport: "core-inference",
+          tokenSpend: { inputTokens: 1, outputTokens: 1 },
+          landedAt: "2026-12-13T10:00:00.000Z",
+          transitionId: "t-seed",
+        },
+      };
+      const seedWriter = createStateServiceGroupCommitWriter(edge, createStateServiceEngine());
+      const seeded = seedWriter.appendBatch({ path: shardLedger }, [
+        {
+          kind: "outbox.effect",
+          recordKey: `outbox.async:${ref}:seeded-1`,
+          workItemRef: ref,
+          payload: intent as never,
+        },
+      ]);
+      expect(seeded.ok).toBe(true);
+
+      harness = buildComposedHarness({
+        root,
+        hostRoot,
+        ledgerPath: join(root, "ledger.default.jsonl"),
+        snapshotPath: join(root, "snapshot.default.json"),
+        outboxConsumerFactory: (ports) =>
+          createOutboxConsumer({ append: ports.append, records: ports.records }),
+      });
+      const runtime = createStateServiceRuntime(harness.composition);
+      startPromise = runtime.start({ foreground: true });
+      await withTimeout(harness.listening, "drain start");
+      const handler = harness.connectionHandler();
+      if (handler === undefined) throw new Error("the service registered no connection handler");
+      const client = openComposedClient(handler);
+      // The touch loads the change shard, which starts its drain.
+      client.request(2, {
+        operation: "readRecords",
+        shard: { root, shard: ref },
+        readRecords: { atSeq: 1, keyPrefix: `outbox.async:${ref}:` },
+      } as never);
+
+      const deadline = Date.now() + 8_000;
+      const readShard = (): string => edge.readText(shardLedger) ?? "";
+      const drained = (): boolean => {
+        const text = readShard();
+        return text.includes("commit.telemetry") && text.includes('"state":"applied"');
+      };
+      while (!drained() && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      const text = readShard();
+      expect(text).toContain("commit.telemetry");
+      const records = text
+        .trim()
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+      const telemetry = records.filter((record) => record.kind === "commit.telemetry");
+      expect(telemetry).toHaveLength(1);
+      const telemetryPayload = telemetry[0]?.payload as Record<string, unknown>;
+      expect(telemetryPayload.transitionId).toBe("t-seed");
+      const intents = records
+        .filter((record) => record.kind === "outbox.effect")
+        .map((record) => record.payload as Record<string, unknown>);
+      expect(intents.at(-1)?.state).toBe("applied");
+    } finally {
+      harness?.release();
+      await startPromise;
+      rmSync(base, { recursive: true, force: true });
     }
   });
 });

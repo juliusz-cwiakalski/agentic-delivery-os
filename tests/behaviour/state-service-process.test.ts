@@ -5,10 +5,12 @@
  * process.
  */
 import { describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
+import { createStateCommandDefinition } from "../../packages/cli/src/commands/state";
 import {
   renderStateServiceUnit,
   stateServiceUnitName,
@@ -20,6 +22,7 @@ import {
   readStateServiceLock,
   releaseStateServiceLock,
 } from "../../packages/core/src/state/service/index";
+import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 import {
   buildServiceBackend,
   createMemoryEdge,
@@ -221,5 +224,128 @@ describe("AC-13 a served replay leaves one identity audit record and no content"
     if (refused?.frame === "refusal") expect(refused.refusal.reason).toBe("frame-malformed");
     expect(edge.text(shardLedgerPath)).toBe(shardBefore);
     expect((edge.text(backend.auditPath) ?? "").trim().split("\n").filter(Boolean)).toHaveLength(1);
+  });
+});
+
+/* ---------------- GH-490 AC-06 / TC-06: the outbox verbs ------------------ */
+
+const outboxIntent = (
+  effectId: string,
+  state: string,
+  extras: Record<string, unknown> = {},
+): Record<string, unknown> => ({
+  schema: "delivery.outbox.effect.async.v1",
+  effectId,
+  class: "telemetry",
+  ref: OUTBOX_REF,
+  target: `commit.telemetry:${OUTBOX_REF}`,
+  state,
+  attempts: state === "dead-lettered" ? 5 : 0,
+  idempotencyKey: `outbox-async:telemetry:${effectId}`,
+  recordedAt: "2026-12-13T10:00:00.000Z",
+  ...extras,
+});
+
+const OUTBOX_REF = "GH-490";
+
+const storeDigest = (directory: string): readonly string[] => {
+  const digests: string[] = [];
+  const walk = (current: string): void => {
+    for (const name of readdirSync(current).sort()) {
+      const path = join(current, name);
+      if (statSync(path).isDirectory()) {
+        walk(path);
+        continue;
+      }
+      digests.push(`${path}:${createHash("sha256").update(readFileSync(path)).digest("hex")}`);
+    }
+  };
+  walk(directory);
+  return digests;
+};
+
+describe("TC-06 state outbox inspects and replays without writing on the read verbs", () => {
+  test("status, list and show fold the states; replay re-queues dead, no-ops applied and dropped", async () => {
+    const root = makeTempRoot("gh490-outbox-verbs");
+    try {
+      const identity = makeIdentity(root, { workspaceId: "outbox" });
+      const { store } = openStore(identity);
+      const acquired = store.acquireFence("seed-outbox", OUTBOX_REF);
+      if (!acquired.ok) throw new Error("seed fence refused");
+      const handle = acquired.value.handle;
+      for (const [effectId, intent] of [
+        ["dead-1", outboxIntent("dead-1", "dead-lettered", { lastFailure: "boom" })],
+        ["drop-1", outboxIntent("drop-1", "dropped", { reason: "outbox-full" })],
+        ["app-1", outboxIntent("app-1", "applied")],
+      ] as const) {
+        const appended = store.append(handle, {
+          kind: "outbox.effect",
+          recordKey: `outbox.async:${OUTBOX_REF}:${effectId}`,
+          payload: intent as never,
+          workItemRef: OUTBOX_REF,
+        });
+        expect(appended.ok).toBe(true);
+      }
+      store.releaseFence(handle);
+
+      const definition = createStateCommandDefinition({
+        store,
+        newFenceToken: () => "outbox-replay-token",
+      } as never);
+      const invoke = async (positionals: readonly string[]) =>
+        (await definition.handler?.({ flags: {}, positionals } as never)) as {
+          data?: Record<string, unknown>;
+          error?: { code?: string };
+        };
+
+      const before = storeDigest(root);
+      const status = await invoke(["outbox", "status"]);
+      expect(status.data?.counts).toEqual({
+        queued: 0,
+        inFlight: 0,
+        applied: 1,
+        deadLettered: 1,
+        dropped: 1,
+      });
+      const list = await invoke(["outbox", "list"]);
+      expect(list.data?.effects).toHaveLength(3);
+      const shown = await invoke(["outbox", "show", "dead-1"]);
+      expect(shown.data?.effect).toMatchObject({
+        effectId: "dead-1",
+        class: "telemetry",
+        target: `commit.telemetry:${OUTBOX_REF}`,
+        state: "dead-lettered",
+        attempts: 5,
+        lastFailure: "boom",
+      });
+      const dropped = await invoke(["outbox", "show", "drop-1"]);
+      expect(dropped.data?.effect).toMatchObject({ state: "dropped", reason: "outbox-full" });
+      // The read verbs wrote nothing.
+      expect(storeDigest(root)).toEqual(before);
+
+      const unknown = await invoke(["outbox", "show", "missing-1"]);
+      expect(unknown.error?.code).toBe("state.keys.missing");
+      for (const effectId of ["app-1", "drop-1"]) {
+        const noop = await invoke(["outbox", "replay", effectId]);
+        expect(noop.data).toMatchObject({ outcome: "no-op", effectId });
+      }
+      const replayed = await invoke(["outbox", "replay", "dead-1"]);
+      expect(replayed.data).toMatchObject({
+        outcome: "replayed",
+        effectId: "dead-1",
+        replayEpoch: 1,
+      });
+      const after = store.readRecords(`outbox.async:${OUTBOX_REF}:`);
+      expect(after.ok).toBe(true);
+      const latest = after.ok
+        ? after.value.records
+            .map((record) => record.payload as Record<string, unknown>)
+            .filter((payload) => payload.effectId === "dead-1")
+            .at(-1)
+        : undefined;
+      expect(latest).toMatchObject({ state: "queued", attempts: 0, replayEpoch: 1 });
+    } finally {
+      removeRoot(root);
+    }
   });
 });

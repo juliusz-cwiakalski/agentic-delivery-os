@@ -13,12 +13,23 @@
  * fence token and the wait are injected.
  */
 import {
+  type AsyncEffectIntent,
+  COMMIT_TELEMETRY_RECORD_KEY_PREFIX,
+  COMMIT_TELEMETRY_RECORD_KIND,
+  COMMIT_TELEMETRY_SCHEMA_ID,
+  HARNESS_TELEMETRY_CAPTURE_KEY_PREFIX,
+  HARNESS_TELEMETRY_CAPTURE_SCHEMA_ID,
+  HARNESS_TELEMETRY_RECORD_KEY_PREFIX,
+  HARNESS_TELEMETRY_RECORD_KIND,
+  HARNESS_TELEMETRY_SCHEMA_ID,
   OUTBOX_ASYNC_MAX_ATTEMPTS,
   OUTBOX_ASYNC_MAX_IN_FLIGHT,
   OUTBOX_EFFECT_RECORD_KIND,
-  type AsyncEffectIntent,
-  type StateStorePort,
   outboxAsyncRecordKey,
+  READ_TELEMETRY_SCHEMA_ID,
+  type ReadTelemetryRecord,
+  type StateJsonValue,
+  type StateStorePort,
 } from "#contracts";
 import { afterAsyncApply, claimAsyncEffect, foldOutboxLag } from "../domain/outbox-async.js";
 
@@ -59,9 +70,7 @@ export type OutboxDrainResult = {
 };
 
 /** The durable intents the shard currently holds, one per effect id. */
-export const intentsOfShard = (
-  shard: OutboxShardPort,
-): readonly AsyncEffectIntent[] => {
+export const intentsOfShard = (shard: OutboxShardPort): readonly AsyncEffectIntent[] => {
   const latest = new Map<string, AsyncEffectIntent>();
   for (const record of shard.records()) {
     if (record.kind !== OUTBOX_EFFECT_RECORD_KIND) continue;
@@ -213,3 +222,165 @@ export const startOutboxDrain = (
     },
   };
 };
+
+/* ------------------- the concrete idempotent consumer --------------------- */
+
+/** One delivered row an applied effect writes to the served shard. */
+export type OutboxApplyRequest = {
+  readonly kind: string;
+  readonly recordKey: string;
+  readonly payload: unknown;
+  readonly workItemRef?: string;
+};
+
+/** The loaded shard surface the consumer reads and writes through. */
+export type OutboxApplyPorts = {
+  readonly append: (request: OutboxApplyRequest) => boolean;
+  readonly records: (
+    keyPrefix: string,
+  ) => readonly { readonly key: string; readonly kind: string; readonly payload: unknown }[];
+  /**
+   * The host-local read-telemetry append. Absent composes the declared no-op:
+   * the read record stays the command's own host-local write.
+   */
+  readonly readTelemetry?: (record: ReadTelemetryRecord, ref: string) => boolean;
+};
+
+const contentOf = (intent: AsyncEffectIntent): Readonly<Record<string, StateJsonValue>> =>
+  intent.content ?? {};
+
+const stringField = (
+  content: Readonly<Record<string, StateJsonValue>>,
+  name: string,
+): string | undefined => {
+  const value = content[name];
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+};
+
+const payloadField = (payload: unknown, name: string): unknown =>
+  typeof payload === "object" && payload !== null && !Array.isArray(payload)
+    ? (payload as Record<string, unknown>)[name]
+    : undefined;
+
+/**
+ * The concrete, idempotent apply of the async classes (GH-490 API-4, DEC-08):
+ *
+ * - `telemetry` writes the delivered `commit.telemetry` row from its intent
+ *   content, the `harness.telemetry` session row or the capture-outcome row;
+ * - `read-telemetry` appends the host-local read record;
+ * - `spend-row` is applied as the attribution evidence the closeout
+ *   measurement writes (the closeout command owns the cost-row log);
+ * - `doc-evidence` and `notification` declare no producer in this change and
+ *   are applied as the declared no-ops the apply port exercises.
+ *
+ * Every apply is keyed by the effect's own delivered identity: a row already
+ * durable at the effect's key (or the same transition/session/run) is
+ * `already-applied`, so a re-drive after a crash appends nothing twice.
+ */
+export const createOutboxConsumer = (ports: OutboxApplyPorts): OutboxConsumerPort => ({
+  apply: async (intent) => {
+    const classOf = intent.class;
+    if (classOf === "doc-evidence" || classOf === "notification") {
+      // Declared no-producer classes: no delivered row exists in this change.
+      return { status: "applied" };
+    }
+    if (classOf === "spend-row") {
+      // The closeout measurement log owns the delivered cost row; the intent
+      // is the attribution evidence the join reads and never a second row.
+      return { status: "applied" };
+    }
+    if (classOf === "read-telemetry") {
+      const read = ports.readTelemetry;
+      if (read === undefined) return { status: "applied" };
+      const content = contentOf(intent);
+      const occurredAt = stringField(content, "occurredAt") ?? intent.recordedAt;
+      const kind = stringField(content, "kind");
+      const role = stringField(content, "role");
+      if (occurredAt === undefined || kind === undefined || role === undefined) {
+        return { status: "failed", failure: "read-telemetry intent lacks its identity" };
+      }
+      const record = {
+        schemaVersion: READ_TELEMETRY_SCHEMA_ID,
+        kind,
+        role,
+        occurredAt,
+        ...(stringField(content, "phase") === undefined
+          ? {}
+          : { phase: stringField(content, "phase") }),
+        ...(stringField(content, "section") === undefined
+          ? {}
+          : { section: stringField(content, "section") }),
+      } as ReadTelemetryRecord;
+      return read(record, intent.ref) ? { status: "applied" } : { status: "already-applied" };
+    }
+    const content = contentOf(intent);
+    const schema = stringField(content, "schemaId");
+    if (schema === COMMIT_TELEMETRY_SCHEMA_ID) {
+      const key = `${COMMIT_TELEMETRY_RECORD_KEY_PREFIX}${intent.ref}`;
+      const transitionId = stringField(content, "transitionId");
+      const commitSha = stringField(content, "commitSha");
+      const exists = ports
+        .records(COMMIT_TELEMETRY_RECORD_KEY_PREFIX)
+        .some(
+          (row) =>
+            row.key === key &&
+            row.kind === COMMIT_TELEMETRY_RECORD_KIND &&
+            (transitionId !== undefined
+              ? payloadField(row.payload, "transitionId") === transitionId
+              : payloadField(row.payload, "commitSha") === commitSha),
+        );
+      if (exists) return { status: "already-applied" };
+      const appended = ports.append({
+        kind: COMMIT_TELEMETRY_RECORD_KIND,
+        recordKey: key,
+        payload: content,
+        workItemRef: intent.ref,
+      });
+      return appended
+        ? { status: "applied" }
+        : { status: "failed", failure: "commit.telemetry append refused" };
+    }
+    if (schema === HARNESS_TELEMETRY_SCHEMA_ID) {
+      const key = `${HARNESS_TELEMETRY_RECORD_KEY_PREFIX}${intent.ref}`;
+      const runId = stringField(content, "runId");
+      const sessionId = stringField(content, "sessionId");
+      const exists = ports
+        .records(HARNESS_TELEMETRY_RECORD_KEY_PREFIX)
+        .some(
+          (row) =>
+            row.key === key &&
+            row.kind === HARNESS_TELEMETRY_RECORD_KIND &&
+            payloadField(row.payload, "runId") === runId &&
+            payloadField(row.payload, "sessionId") === sessionId,
+        );
+      if (exists) return { status: "already-applied" };
+      const appended = ports.append({
+        kind: HARNESS_TELEMETRY_RECORD_KIND,
+        recordKey: key,
+        payload: content,
+        workItemRef: intent.ref,
+      });
+      return appended
+        ? { status: "applied" }
+        : { status: "failed", failure: "harness.telemetry append refused" };
+    }
+    if (schema === HARNESS_TELEMETRY_CAPTURE_SCHEMA_ID) {
+      const runId = stringField(content, "runId") ?? "";
+      const key = `${HARNESS_TELEMETRY_CAPTURE_KEY_PREFIX}${intent.ref}:${runId}`;
+      const exists = ports
+        .records(HARNESS_TELEMETRY_CAPTURE_KEY_PREFIX)
+        .some((row) => row.key === key && row.kind === HARNESS_TELEMETRY_RECORD_KIND);
+      if (exists) return { status: "already-applied" };
+      const appended = ports.append({
+        kind: HARNESS_TELEMETRY_RECORD_KIND,
+        recordKey: key,
+        payload: content,
+        workItemRef: intent.ref,
+      });
+      return appended
+        ? { status: "applied" }
+        : { status: "failed", failure: "harness capture outcome append refused" };
+    }
+    return { status: "failed", failure: "telemetry intent carries no delivered schema" };
+  },
+});
