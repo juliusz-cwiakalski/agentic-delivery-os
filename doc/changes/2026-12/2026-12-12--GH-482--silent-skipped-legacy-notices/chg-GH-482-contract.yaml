@@ -1,0 +1,226 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-482"
+revision: 8
+generatedBy: "contract add@0.1.0"
+title: "A legacy input is reported only when it is read; presence-only skips are silent"
+kind: "fix"
+changeType: "fix"
+deliveryRequest:
+  title: "fix(GH-482): a healthy current config and state root emit no skipped-legacy chatter"
+  description: "## Problem\n\nEvery composed `jaiship` invocation emitted a `prior-identity-fallback` line for a\nlegacy artifact that was present but never read: `config-skipped` when the current\nconfiguration file was in effect and a prior `.delivery-os` file also existed, and\n`state-skipped` when the current host root was in effect and a prior root also\nexisted. A healthy current checkout or host that merely carried stale `.delivery-os`\nartifacts therefore printed transition chatter on stderr on every command, including\n`--json`, although nothing had been read, moved, copied or deleted.\n\n## What changes\n\nA legacy input is reported only when it is read; presence-only skips are silent.\nThe `config-skipped` and `state-skipped` emissions and their renderer branches are\nremoved. The configuration and host-root fallback and their `config-read` and\n`state-read` notices are unchanged: an old-only config or host root still emits\nexactly one line naming both paths. The notice register is exactly `config-read`,\n`state-read` and `override-read`. The current-truth pages, the golden notice\nfixtures and the doc/identity conformance checks are reconciled.\n\n## Acceptance\n\n- AC-01 current-only: zero `prior-identity-fallback` lines in human and `--json` modes, exit unchanged.\n- AC-02 both present: zero lines, the current value and root win, the prior file is never opened.\n- AC-03 old-only: exactly one `config-read` and, when the prior host root serves, exactly one `state-read` line, each a single stderr line ended by one LF; stdout carries no notice; the machine `data` equals the current-only arm; exit unchanged.\n- AC-04 the `delivery-os` alias emits no fallback line and is otherwise unchanged.\n- AC-05 the register is exactly `config-read`, `state-read`, `override-read`; no retired skipped reason remains in code, spec, guides or goldens.\n- AC-06 `TMPDIR=$PWD/tmp/tmpdir pnpm check` is green at the quality-gates state.\n\n## Out of scope\n\nThe fallback and every shim stay (retirement is #484); payload, exit codes and the\nstate root are unchanged; package scope, repository URLs and naming are unchanged;\nno authority, permission, merge-policy or decision-policy change. #483 and #484 are\nnot absorbed.\n"
+squash:
+  commitTitle: "fix(GH-482): a healthy current config and state root emit no skipped-legacy chatter"
+  commitMessage: "A legacy prior-identity input is reported only when it is read; a merely present\nartifact is silent. The config-skipped and state-skipped notices and their renderer\nbranches are removed, the register narrows to the three read reasons, and the\nfallback, the payload, the exit code and the state root are unchanged.\n\n- AC-01 current-only: zero prior-identity-fallback lines in human and --json modes, exit unchanged.\n- AC-02 both present: zero lines, the current value and root win, the prior file is never opened.\n- AC-03 old-only: exactly one config-read and, when the prior host root serves, exactly one state-read line, one LF on stderr, clean stdout, machine data equal to the current-only arm.\n- AC-04 the delivery-os alias emits no fallback line and is otherwise unchanged.\n- AC-05 the register is exactly config-read, state-read and override-read; no skipped reason remains in code, spec, guides or goldens.\n- AC-06 the full pnpm check battery is green.\n"
+milestone: "M4: Jaiship-native delivery"
+goal:
+  statement: "GH-482 makes a legacy prior-identity input observable only when it is read: the config-skipped and state-skipped notices and their renderer branches are removed so a healthy current checkout or host that merely carries a stale .delivery-os artifact emits no prior-identity-fallback line in any mode, while the configuration and host-root fallback and their config-read and state-read notices are unchanged, the notice register is exactly config-read, state-read and override-read, and the current-truth pages, the golden notice fixtures and the doc/identity conformance checks are reconciled."
+  docs:
+    - "doc/spec/features/feature-cli-entrypoint.md"
+    - "doc/spec/features/feature-config-layer.md"
+    - "doc/spec/features/feature-projects.md"
+    - "doc/guides/local-install.md"
+  scope:
+    in:
+      - "Drop the config-skipped emission from the composition's configuration notice and the state-skipped emission after the host-root selection; a current-wins selection emits no notice for that source kind."
+      - "Drop config-skipped and state-skipped from the notice register and the renderer reason chain, leaving exactly config-read, state-read and override-read, and keep the config-read and state-read lines unchanged."
+      - "Keep the configuration and host-root fallback and the priorDefaultRootExists selection fact; only the presence-only notice is removed."
+      - "Reconcile the four current-truth pages, the golden notice fixture and the two doc/identity conformance checks with the three-reason register and the read-only reporting rule."
+      - "Ship the lockstep changeset that the release pre-check owes for a packages change."
+    interfaces:
+      - {id: "API-01", surface: "PRIOR_IDENTITY_NOTICE_REASONS and PriorIdentityNoticeReason (the exported notice register)", impact: "modified", contract: "Exactly three members: config-read, state-read, override-read. The export name is unchanged and stays re-exported from the contracts barrel (packages/core/src/contracts/index.ts); a consumer can no longer construct a skipped reason, so the union narrows."}
+      - {id: "API-02", surface: "renderPriorIdentityNotice (the notice renderer)", impact: "modified", contract: "Renders exactly the config-read, state-read and override-read lines; the config-skipped and state-skipped branches are removed so no stored reason reaches them. The token, the two named locations and the no-move statement are unchanged."}
+      - {id: "API-03", surface: "the composed program's prior-identity notice emission on stderr", impact: "modified", contract: "A current-wins configuration or host-root selection emits no prior-identity-fallback line; a prior read emits exactly one config-read or state-read line through the delivered warning channel. The payload, the exit code and the state root are unchanged, and the alias still declares no prior identity."}
+  nonGoals:
+    - {id: "NG-01", statement: "The prior-identity fallback and every compatibility shim stay; retiring them is ticket #484 and is not absorbed here."}
+    - {id: "NG-02", statement: "No payload, exit-code or state-root change: the notice never enters a payload, never changes an exit code, and no state root or selection result is altered."}
+    - {id: "NG-03", statement: "No package scope, repository URL or naming change, and no change to the delivery-os alias's declared identity or its one lifecycle divergence."}
+    - {id: "NG-04", statement: "No authority, permission, merge-policy, decision-policy, error-table row, kind or exit change."}
+    - {id: "NG-05", statement: "#483 is not absorbed, and no state-store, credential or protected path is touched."}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given a current-only environment (the current configuration file present and no prior file, and the current host root present and no prior root), when a composed invocation runs in human and --json modes, then it emits zero prior-identity-fallback lines on stderr, stdout is unchanged, and the exit code equals the base run."}
+  - {id: "AC-02", type: "example", statement: "Given both artifacts present (the current and prior configuration files, and the current and prior host roots), when a composed invocation runs, then it emits zero prior-identity-fallback lines, the current value and current root win, and the prior file is never opened."}
+  - {id: "AC-03", type: "example", statement: "Given only the prior artifact present, when a composed invocation runs in human and --json modes over the same checkout and home whose current artifacts, once added, carry the same effective values, then it emits exactly one config-read line and, when the prior host root serves, exactly one state-read line, each a single stderr line terminated by exactly one LF, stdout carries no notice, the machine envelope parses with a data member identical to that tree's later current-wins arm, and the exit code is unchanged."}
+  - {id: "AC-04", type: "example", statement: "Given the delivery-os compatibility alias with a prior artifact present, when it runs, then it emits no prior-identity-fallback line and its stdout, stderr and exit code are otherwise identical to the base."}
+  - {id: "AC-05", type: "property", statement: "Given the delivered register, then the prior-identity notice reasons are exactly config-read, state-read and override-read, and no config-skipped or state-skipped literal remains in product code, current-truth pages, guides or golden fixtures, while the conformance checks still assert their absence through derived tokens."}
+  - {id: "AC-06", type: "example", statement: "Given the change branch at the quality-gates state, when the full TMPDIR=$PWD/tmp/tmpdir pnpm check battery runs, then it exits 0."}
+facts:
+  - {id: "VFACT-01", statement: "The composition emits config-skipped whenever no prior layer was read but a prior candidate exists.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#emitConfigNotice", observed: "emitConfigNotice returns after rendering a config-read entry; otherwise it renders config-skipped for prior[0], naming prior.file and prior.currentFile."}}
+  - {id: "VFACT-02", statement: "The composition emits state-skipped whenever the current host root is selected and the prior default root merely exists.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#createProductionComposer", observed: "After resolveCloneScope the prior branch emits state-read, and the branch at selection.kind current with priorDefaultRoot defined and priorDefaultRootExists true emits state-skipped."}}
+  - {id: "VFACT-03", statement: "The notice register carries five reasons.",
+     check: {kind: "read", target: "packages/core/src/contracts/config.ts#PRIOR_IDENTITY_NOTICE_REASONS", observed: "PRIOR_IDENTITY_NOTICE_REASONS is config-read, config-skipped, state-read, state-skipped, override-read."}}
+  - {id: "VFACT-04", statement: "The renderer carries a branch per reason, including both skipped reasons.",
+     check: {kind: "read", target: "packages/core/src/contracts/config.ts#renderPriorIdentityNotice", observed: "The reason chain renders config-read, config-skipped, state-read, state-skipped and the override-read fallback arm."}}
+  - {id: "VFACT-05", statement: "The golden notice fixture pins the five delivered lines.",
+     check: {kind: "read", target: "tests/fixtures/namespace/golden/notices.ts#GOLDEN_NOTICE_REASONS", observed: "GOLDEN_NOTICE_REASONS lists the five reasons and TEMPLATES maps each reason to its exact committed line."}}
+  - {id: "VFACT-06", statement: "The host-root selection carries the prior existence fact the notice reads.",
+     check: {kind: "read", target: "packages/core/src/app/state-scope.ts#priorDefaultRootExists", observed: "HostRootSelection declares currentDefaultRootExists and priorDefaultRootExists, set from the injected probe facts in every arm."}}
+  - {id: "VFACT-07", statement: "The configuration fallback suite pins the both-present config-skipped line.",
+     check: {kind: "read", target: "tests/behaviour/prior-identity-config-fallback.test.ts#current-wins", observed: "The case current-wins: a composed run reports the prior presence once as config-skipped asserts exactly one config-skipped line equal to goldenNotice."}}
+  - {id: "VFACT-08", statement: "The state fallback suite pins the both-roots state-skipped line.",
+     check: {kind: "read", target: "tests/behaviour/prior-identity-state-fallback.test.ts#both-roots", observed: "The case asserts exactly one state-skipped line naming the prior root and no state-read line."}}
+  - {id: "VFACT-09", statement: "The notice suite pins a four-reason regex and a both-present case that requires both skipped lines.",
+     check: {kind: "read", target: "tests/behaviour/prior-identity-notice.test.ts#TC-BIN-043", observed: "PATTERN matches config-read, config-skipped, state-read and state-skipped, and the both-present case asserts the config-skipped and state-skipped lines."}}
+  - {id: "VFACT-10", statement: "The provider-policy suite pins a control run that requires the config-skipped line.",
+     check: {kind: "read", target: "tests/behaviour/provider-policy-adoption.test.ts#the control checkout with the current directory present emits no prior-identity-fallback line", observed: "The control tree carries both config files and the case asserts stderr contains config-skipped and not config-read."}}
+  - {id: "VFACT-11", statement: "The doc-conformance scan requires the two skipped tokens on the configuration and projects pages.",
+     check: {kind: "read", target: "tests/checks/doc-conformance.test.ts#IDENTITY_ROWS", observed: "The config-layer row requires `config-skipped` and the projects row requires `state-skipped` in their required phrase lists."}}
+  - {id: "VFACT-12", statement: "The identity-docs scan requires the four reason tokens in the local-install guide.",
+     check: {kind: "read", target: "tests/checks/identity-docs.test.ts#the guide carries the promised content", observed: "The phrase list includes config-read, config-skipped, state-read and state-skipped."}}
+  - {id: "VFACT-13", statement: "The configuration page states that the notice carries five reasons.",
+     check: {kind: "read", target: "doc/spec/features/feature-config-layer.md#The authoritative namespace (GH-365)", observed: "The paragraph names five reasons, config-read, config-skipped, state-read, state-skipped and override-read, at most one line per reason per composed program."}}
+  - {id: "VFACT-14", statement: "The content inventory pins the exported register name and not its members.",
+     check: {kind: "read", target: "tests/structure/content-inventory.test.ts", observed: "The inventory lists PRIOR_IDENTITY_NOTICE_REASONS among the exported names, so the export must stay while its members are not pinned there."}}
+  - {id: "VFACT-15", statement: "The contracts barrel re-exports the register and its reason type; the root index does not.",
+     check: {kind: "read", target: ["packages/core/src/contracts/index.ts", "packages/core/src/index.ts"], observed: "packages/core/src/contracts/index.ts re-exports PRIOR_IDENTITY_NOTICE_REASONS at line 35 and the PriorIdentityNoticeReason type at line 38 from ./config.js; the root packages/core/src/index.ts exports neither name and only names @delivery-os/core/contracts as the full vocabulary home."}}
+  - {id: "VFACT-16", statement: "The repository command policy admits exactly six vectors and not pnpm check.",
+     check: {kind: "read", target: ".jaiship/config.yaml#commandPolicy.allow", observed: "allow is bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries and git diff; pnpm check is absent."}}
+  - {id: "VFACT-17", statement: "A release-affecting change owes one changeset naming the five fixed-group packages.",
+     check: {kind: "read", target: "scripts/checks/changeset-precheck.ts", observed: "The pre-check answers missing-changeset when a release-affecting path changed and no .changeset markdown file was added, and its message names the five fixed-group packages at minor."}}
+  - {id: "VFACT-18", statement: "The CI job set declares the gate names this contract cites.",
+     check: {kind: "read", target: "scripts/checks/ci-topology.ts#TS_JOBS", observed: "TS_JOBS includes ts-typecheck, ts-test and ts-aggregate, and BASH_JOBS includes doc-distribution-guard."}}
+  - {id: "VFACT-19", statement: "Only the jaiship bin declares the prior identity; the alias declares none.",
+     check: {kind: "read", target: ["packages/cli/bin/jaiship.ts#PRIOR_WORKING_NAME", "packages/cli/bin/delivery-os.ts"], observed: "jaiship passes priorWorkingName delivery-os through the shared launcher; the alias passes no priorWorkingName, so no fallback path applies to it."}}
+  - {id: "VFACT-20", statement: "Composition notices travel the warning channel to stderr in every mode and never into the payload.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#createProductionComposer", observed: "The notice comment states the surface writes the rendered lines to stderr through the serializer in every mode and never into the payload."}}
+  - {id: "VFACT-21", statement: "The reported defect reproduces on this host at the base: a healthy current environment with a merely present prior root prints the state-skipped line at exit 0.",
+     check: {kind: "command", target: "TMPDIR=$PWD/tmp/tmpdir jaiship status --json", observed: "stderr carries one prior-identity-fallback: state-skipped line naming the current and prior roots, while stdout is a parseable delivery.result.v1 envelope at exit 0."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "How is a merely present legacy artifact reported?", choice: "Never. A legacy input is reported only when it is read, so the presence-only config-skipped and state-skipped notices are removed in every mode and the read notices are kept exactly as delivered.",
+   why: "The ticket's rule and acceptance state that a healthy current checkout and host must emit nothing, and a skip carries no read, no move and no decision the operator can act on.", consequences: ["A current-only or both-present checkout and host emit no prior-identity-fallback line.", "An old-only config or host root still emits exactly one config-read or state-read line naming both paths.", "No new flag, verbosity switch or opt-out exists."], status: "accepted"}
+  - {id: "DEC-02", question: "Does the change stop emitting the two reasons, or also remove them from the exported register?", choice: "Remove them from PRIOR_IDENTITY_NOTICE_REASONS and the renderer chain, so the exported union is exactly config-read, state-read and override-read, and ship a lockstep minor changeset.",
+   why: "A register that still admits a reason the product can never emit would keep a dead contract and a dead renderer branch, and the export name stays pinned by the content inventory while its members narrow.", consequences: ["PriorIdentityNoticeReason loses two members, which is source-incompatible for a consumer constructing them; the fixed group takes a minor bump.", "The export name is unchanged and stays re-exported from the contracts barrel (packages/core/src/contracts/index.ts); the root index exports neither name.", "A test that pins the retired tokens derives them from fragments rather than spelling them."], status: "accepted"}
+  - {id: "DEC-03", question: "Does the host-root selection lose its prior-existence fact with the notice?", choice: "No. PriorDefaultRootExists stays an injected selection fact; only the notice that read it is removed, so the state-scope policy and its injected probes are untouched.",
+   why: "The fact describes the selection the policy already made, the policy and its tests own it, and this change is scoped to the notice rather than the scope policy.", consequences: ["packages/core/src/app/state-scope.ts is not edited.", "The field is read by no production notice after the change and stays a declared selection fact."], status: "accepted"}
+  - {id: "DEC-04", question: "Which commands does the work section cite as verify vectors?", choice: "Only the existing behaviour and conformance suites through one named command each, plus the declared CI gate names; pnpm check is never a verify vector because the repository command policy does not admit it.",
+   why: "Preflight runs every cited command under the merge-base allowlist, so a vector outside it would refuse the contract, and the aggregate battery is owned by the quality-gates state.", consequences: ["AC-06 is discharged by the ts-aggregate gate obligation and the PM's gates-state run.", "Every proof test path is executed by the verify command of the phase that owns it, and a missing path exits non-zero."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Should a both-present environment expose the unused legacy artifact through some diagnostic instead of a notice?",
+   default: "No. The ticket rule is unconditional and the loaded-path guarantee already reports which file was read; no debug or verbose switch is added."}
+  - {id: "OQ-02", question: "Should the golden fixture keep the retired lines as archived templates?",
+   default: "No. The fixture declares the delivered lines only; a retired line stays asserted absent through a derived token in the conformance checks."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "A current-only environment emits no prior-identity notice in human or machine mode and keeps its exit code.", observable: "The notice suite's current-only case: a composed run over a temp home and a checkout holding only the current config directory, in human and --json modes.", predicate: "No prior-identity-fallback line appears on stderr, stdout is unchanged, and the exit code is 0.", method: "test", notProven: "That every host layout is covered; the observable is a composed run over an injected temp tree.", test: "TC-01", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "A both-present checkout emits no config notice, the current value wins, and the prior file is never opened.", observable: "The configuration fallback suite's current-wins case over a tree holding both config files, with the read-call record.", predicate: "No prior-identity-fallback line is emitted, the resolved value is the current lane value, and the read-call record carries no prior config path.", method: "test", notProven: "That every repository-owned layer is covered; the case is the committed file layer.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-02", establishes: "A both-roots home emits no state notice and the current root serves.", observable: "The state fallback suite's both-roots case over a home holding both default roots.", predicate: "No prior-identity-fallback line is emitted, no state-read line appears, and the current root's host index is the one maintained.", method: "test", notProven: "That a live host is observed; the observable is the composed run over the injected home.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-02", establishes: "The production composition over a both-present checkout emits no fallback line and its policy decision is unchanged.", observable: "The provider-policy suite's control run through the entrypoint over a checkout carrying both config files, in machine mode.", predicate: "stderr carries no prior-identity-fallback line, the exit code is 0, and the parsed decision and skipped list are unchanged.", method: "test", notProven: "That every command's composition is exercised; the case drives the delivered entrypoint composition.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-03", establishes: "An old-only config still reports exactly one config-read line naming both paths.", observable: "The configuration fallback suite's prior-read case over a tree holding only the prior config file.", predicate: "Exactly one config-read line equals the golden line for the two paths, and no config-skipped line appears.", method: "test", notProven: "That the prior file is read for every layer; the case is the committed file layer.", test: "TC-05", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-03", establishes: "A prior-only host root still reports exactly one state-read line.", observable: "The state fallback suite's prior-root case over a home holding only the prior default root.", predicate: "Exactly one state-read line equals the golden line for the two roots, and no state-skipped line appears.", method: "test", notProven: "That a live host is observed; the observable is the composed run over the injected home.", test: "TC-06", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-03", establishes: "An old-only composed run writes one LF-terminated stderr line per read notice, keeps stdout clean, and its machine data equals the same tree's silent current-wins run.", observable: "The notice suite's old-only case over one checkout and home, run before and after the current config file and host root are added carrying the same effective values, in human and --json modes, with a fixed injected composition clock.", predicate: "Each read notice is exactly one stderr line ending in one LF with no blank line; stdout carries no notice token; both envelopes parse; and the old-only run's data member is deeply equal to the silent current-wins run's data member.", method: "test", notProven: "That a consumer renders the details identically; the observable is the emitted bytes and the parsed data.", test: "TC-07", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-04", establishes: "The delivery-os alias emits no fallback line and a merely present prior artifact leaves its payload and exit code unchanged.", observable: "The two-bins suite's alias case: the delivery-os bin's status --json run over one checkout and home, before and after a prior configuration directory and prior host root are added.", predicate: "The two runs' stdout is byte-identical and their exit codes are equal, and the prior-artifact run's stderr carries no prior-identity-fallback line.", method: "test", notProven: "That a user's shell alias is the delivered bin; the case runs the delivered alias bin.", test: "TC-08", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-05", establishes: "The delivered reason vocabulary is closed to the three read reasons.", observable: "The notice suite's closed-vocabulary case over the exported register and the emitted reasons.", predicate: "PRIOR_IDENTITY_NOTICE_REASONS equals exactly config-read, state-read and override-read, and no emitted line carries a retired reason.", method: "test", notProven: "That no rendered string could be constructed outside the union; the type admits no skipped reason.", test: "TC-09", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-10", criterion: "AC-05", establishes: "The configuration and projects pages state the read-only reporting rule and carry no retired skipped token.", observable: "The doc-conformance scan over the two pages with its required and stale phrase rows.", predicate: "Each page carries the new required phrases and no occurrence of either retired token.", method: "test", notProven: "That every page in the repository is scanned; the scan's phrase table is the declared oracle.", test: "TC-10", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-11", criterion: "AC-05", establishes: "The local-install guide names the two read reasons and states that a presence-only skip is silent.", observable: "The identity-docs scan over the local-install guide and its phrase list.", predicate: "The guide lists config-read and state-read, omits both retired tokens, and states the silence rule.", method: "test", notProven: "That every guide sentence is scanned; the phrase list is the declared oracle.", test: "TC-11", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-12", criterion: "AC-06", establishes: "The full aggregate battery is green on the change branch at the quality-gates state.", observable: "The CI ts-aggregate job, which runs the repository aggregate check battery.", predicate: "The job exits 0.", method: "command", notProven: "That every local environment reproduces the CI image; the gate is the declared aggregate job.", command: {gate: "ts-aggregate"}, expectedOnBase: "green", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/prior-identity-notice.test.ts", case: "current-only: a composed run with no prior artifact emits zero prior-identity-fallback lines in human and --json modes and the exit code is unchanged"}
+    - {id: "TC-02", path: "tests/behaviour/prior-identity-config-fallback.test.ts", case: "current-wins: in human and --json modes over a both-present tree the current value wins, the prior config file is never opened and no prior-identity-fallback line is emitted"}
+    - {id: "TC-03", path: "tests/behaviour/prior-identity-state-fallback.test.ts", case: "both-roots: the current root is used, the prior root is not used and no prior-identity-fallback line is emitted"}
+    - {id: "TC-04", path: "tests/behaviour/provider-policy-adoption.test.ts", case: "the control checkout with both config files present emits no prior-identity-fallback line and its policy decision is unchanged"}
+    - {id: "TC-05", path: "tests/behaviour/prior-identity-config-fallback.test.ts", case: "prior-read: the delivered acquisition reads the prior file and emits exactly one config-read line"}
+    - {id: "TC-06", path: "tests/behaviour/prior-identity-state-fallback.test.ts", case: "prior-root: the prior default root serves and exactly one state-read line is emitted"}
+    - {id: "TC-07", path: "tests/behaviour/prior-identity-notice.test.ts", case: "old-only: exactly one config-read and one state-read line, each one LF-terminated stderr line, clean stdout, and machine data equal to the same tree's silent current-wins run with a fixed composition clock"}
+    - {id: "TC-08", path: "tests/behaviour/entrypoint-two-bins.test.ts", case: "alias-same-bin: the delivery-os alias's status --json run over one tree with and without a prior artifact yields byte-identical stdout and an equal exit code, and the prior-artifact run emits no prior-identity-fallback line"}
+    - {id: "TC-09", path: "tests/behaviour/prior-identity-notice.test.ts", case: "text-contract: the reason vocabulary is closed to config-read, state-read and override-read"}
+    - {id: "TC-10", path: "tests/checks/doc-conformance.test.ts", case: "the configuration and projects pages state the read-only reporting rule and carry none of the retired tokens"}
+    - {id: "TC-11", path: "tests/checks/identity-docs.test.ts", case: "the local-install guide lists config-read and state-read only and states that a presence-only skip is silent"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Remove the presence-only skipped notices and narrow the register"
+      goal: "The two skipped reasons leave the register and the renderer, the composition stops emitting a notice for a current-wins selection, the golden fixture declares the three read lines, and the five suites that pinned the old truth assert the new one, so a healthy current checkout and host emit nothing while an old-only config or host root still emits exactly one read line."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
+      paths:
+        - "packages/core/src/contracts/config.ts"
+        - "packages/cli/src/production.ts"
+        - "tests/fixtures/namespace/golden/notices.ts"
+        - "tests/behaviour/prior-identity-notice.test.ts"
+        - "tests/behaviour/prior-identity-config-fallback.test.ts"
+        - "tests/behaviour/prior-identity-state-fallback.test.ts"
+        - "tests/behaviour/provider-policy-adoption.test.ts"
+        - "tests/behaviour/entrypoint-two-bins.test.ts"
+      steps:
+        - id: "PH-01-S01"
+          action: "Remove config-skipped and state-skipped from PRIOR_IDENTITY_NOTICE_REASONS and the renderPriorIdentityNotice chain, and in the same edit remove the config-skipped branch from emitConfigNotice and the state-skipped branch after the host-root selection, so the narrowed union and the composer agree; keep the config-read and state-read branches, the emittedNotices once-set and priorDefaultRootExists unchanged."
+          paths:
+            - "packages/core/src/contracts/config.ts"
+            - "packages/cli/src/production.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-01-S02"
+          action: "Drop the two retired lines from GOLDEN_NOTICE_REASONS and TEMPLATES, and rewrite the configuration and state fallback cases plus the notice suite so a both-present tree asserts no line and no prior read in human and --json modes, an old-only tree still asserts the single read line, and the notice text contract runs over the three reasons with one LF per line and clean stdout."
+          paths:
+            - "tests/fixtures/namespace/golden/notices.ts"
+            - "tests/behaviour/prior-identity-notice.test.ts"
+            - "tests/behaviour/prior-identity-config-fallback.test.ts"
+            - "tests/behaviour/prior-identity-state-fallback.test.ts"
+          verify: [{cite: "cmd-notice"}, {cite: "cmd-config-fallback"}, {cite: "cmd-state-fallback"}]
+        - id: "PH-01-S03"
+          action: "Rewrite the provider-policy control case to assert no prior-identity-fallback line and an unchanged decision over the both-present tree, and add the alias case to the two-bins suite comparing the delivery-os bin's status --json run over one tree without a prior artifact with the same bin's run over the same tree with a prior artifact added: stdout is byte-identical and the exit code is equal in both runs, and the prior-artifact run carries no prior-identity-fallback line."
+          paths:
+            - "tests/behaviour/provider-policy-adoption.test.ts"
+            - "tests/behaviour/entrypoint-two-bins.test.ts"
+          verify: [{cite: "cmd-provider-policy"}, {cite: "cmd-two-bins"}]
+      verify: [{cite: "cmd-notice"}, {cite: "cmd-config-fallback"}, {cite: "cmd-state-fallback"}, {cite: "cmd-provider-policy"}, {cite: "cmd-two-bins"}, {gate: "ts-typecheck"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Reconcile the current-truth pages and ship the changeset"
+      goal: "The four current-truth pages state that a legacy input is reported only when it is read, the notice register is exactly three read reasons, and a presence-only skip is silent; the two conformance checks pin that wording and assert the retired tokens absent through derived tokens; the lockstep changeset is committed, and the aggregate battery stays green."
+      criteria: ["AC-05", "AC-06"]
+      paths:
+        - "doc/spec/features/feature-cli-entrypoint.md"
+        - "doc/spec/features/feature-config-layer.md"
+        - "doc/spec/features/feature-projects.md"
+        - "doc/guides/local-install.md"
+        - "tests/checks/doc-conformance.test.ts"
+        - "tests/checks/identity-docs.test.ts"
+        - {path: ".changeset/gh-482-silent-skipped-legacy-notices.md", edit: "add"}
+      steps:
+        - id: "PH-02-S01"
+          action: "Reconcile the four pages: the entrypoint page's prior-identity read names three reasons and states that a current-wins selection is silent; the configuration page's fallback table rows, guarantee paragraph and authoritative-namespace paragraph state the read-only reporting rule and three reasons; the projects page states that a both-roots home emits no notice; the local-install guide lists only config-read and state-read and says a presence-only skip is silent."
+          paths:
+            - "doc/spec/features/feature-cli-entrypoint.md"
+            - "doc/spec/features/feature-config-layer.md"
+            - "doc/spec/features/feature-projects.md"
+            - "doc/guides/local-install.md"
+          verify: [{gate: "doc-distribution-guard"}]
+        - id: "PH-02-S02"
+          action: "Move the two retired tokens from the required phrase rows to asserted-absent, add the new required phrases for the read-only rule and the three reasons, and derive each retired token from fragments so the scan proves their absence without persisting the literal; do the same in the guide phrase list."
+          paths:
+            - "tests/checks/doc-conformance.test.ts"
+            - "tests/checks/identity-docs.test.ts"
+          verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-identity-docs"}]
+        - id: "PH-02-S03"
+          action: "Add the lockstep changeset for the five fixed-group packages at minor, stating that the notice register narrows and that a presence-only legacy artifact becomes silent, and record the AC-06 evidence obligation as the quality-gates aggregate run."
+          paths:
+            - {path: ".changeset/gh-482-silent-skipped-legacy-notices.md", edit: "add"}
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-identity-docs"}, {gate: "doc-distribution-guard"}, {gate: "ts-typecheck"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+  commands:
+    - {name: "cmd-notice", spec: {argv: ["bun", "test", "tests/behaviour/prior-identity-notice.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-config-fallback", spec: {argv: ["bun", "test", "tests/behaviour/prior-identity-config-fallback.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-state-fallback", spec: {argv: ["bun", "test", "tests/behaviour/prior-identity-state-fallback.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-provider-policy", spec: {argv: ["bun", "test", "tests/behaviour/provider-policy-adoption.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-two-bins", spec: {argv: ["bun", "test", "tests/behaviour/entrypoint-two-bins.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-identity-docs", spec: {argv: ["bun", "test", "tests/checks/identity-docs.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: ["contract", "thin-coverage", "first-of-a-kind", "irreversible"]
+  removed: []
+  risks:
+    - {id: "RSK-01", statement: "packages/cli/src/production.ts is a thin-coverage file, so the emission removal could leave the read paths under-tested at the production seam.", mitigation: "The behaviour suites drive the real composition over current-only, both-present and old-only trees in human and machine modes, and the provider-policy case runs the delivered entrypoint composition; the read cases stay green on the base."}
+    - {id: "RSK-02", statement: "Narrowing the exported PriorIdentityNoticeReason union is source-incompatible for a consumer that constructs a skipped reason, and the fixed group ships the change as a release.", mitigation: "The export name is unchanged, the content inventory pins only the name, and the changeset declares the lockstep minor bump with the reason; the retired tokens stay absent and the renderer admits no skipped reason."}
+    - {id: "RSK-03", statement: "No delivered change has declared packages/core/src/contracts/config.ts before, so the pre-code reader has no prior precedent for this surface.", mitigation: "Every touched site is a verified fact with a read anchor, and the proof tests exercise the composed program rather than a unit double."}
+    - {id: "RSK-04", statement: "An irreversible delivery cannot restore the retracted lines without a new release once landed.", mitigation: "The change removes two renderer branches and two emission branches and writes no persisted state; a revert restores them, and the fallback, the payload, the exit code and the state root are untouched."}
+notes:
+  - {name: "scope-boundary", readBy: ["pm", "reviewer"], text: "The fallback and every shim stay; retiring them is #484 and is not absorbed, and #483 is not absorbed either. No payload, exit-code or state-root change, no package scope, repository URL or naming change, and no authority, permission, merge-policy or decision-policy change. packages/core/src/app/state-scope.ts is untouched: priorDefaultRootExists stays a selection fact and only the notice that read it is removed. The surface map proposes contract (packages/core/src/contracts/**), thin-coverage (packages/**/src/**) and irreversible (.changeset/**); first-of-a-kind is declared from history, since no delivered change declared packages/core/src/contracts/config.ts. data, security and protected-path are not taken: no state-store, credential or protected path is edited. The changeset is a lockstep minor for the five fixed-group packages because the exported notice-reason union loses two members and one arm's stderr becomes silent."}
+  - {name: "silent-skip-and-verify", readBy: ["coder", "reviewer"], text: "The read notice and the fallback are unchanged: emitConfigNotice still renders config-read for a read prior layer, and the prior host-root branch still renders state-read. Only the shadowed/skip branches go. The narrowed reason union and the composer must change in one edit, or the typecheck fails on a config-skipped or state-skipped construction. The golden fixture and every caller of goldenNotice must change together. The conformance checks assert the retired tokens absent by deriving each token from fragments (as the pre-freeze literal is assembled), so no literal remains in code, spec or guides. Every verify vector is an existing suite run by one bun test path per command, because a multi-filter invocation exits 0 when one filter matches nothing; pnpm check is not a policy vector, so AC-06 is the ts-aggregate gate obligation and the PM's quality-gates run. Each proof test path is executed by the verify command of the phase that owns it."}
