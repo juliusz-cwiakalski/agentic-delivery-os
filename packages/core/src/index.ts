@@ -366,6 +366,39 @@ export {
   sessionRecordFrom,
   stateServiceUnitName,
 } from "./app/index.js";
+// The co-built sync-record-plus-async-intent seam (GH-490 API-3).
+export {
+  type AppendWithEffectsInput,
+  type AsyncIntentShape,
+  appendCloseoutWithEffects,
+  appendEffectsOnly,
+  appendWithEffects,
+  asyncIntentOf,
+  closeoutSpendRowAsyncIntent,
+  harnessCaptureOutcomeAsyncIntent,
+  harnessTelemetryAsyncIntent,
+  type OutboxSeamResult,
+  readShardIntents,
+  readTelemetryAsyncIntent,
+} from "./app/outbox.js";
+// The resident service's bounded outbox drainer (GH-490 API-4).
+export {
+  createOutboxConsumer,
+  drainOutboxOnce,
+  intentsOfShard,
+  OUTBOX_DECLARED_ATTEMPT_BOUND,
+  type OutboxApplyPorts,
+  type OutboxApplyRequest,
+  type OutboxConsumerOutcome,
+  type OutboxConsumerPort,
+  type OutboxDrainInput,
+  type OutboxDrainLoop,
+  type OutboxDrainResult,
+  type OutboxShardPort,
+  outboxLagOfShard,
+  startOutboxDrain,
+  storeShardPort,
+} from "./app/outbox-drainer.js";
 /**
  * The `projects list` projections (GH-288 F-3, F-4, F-5, DEC-6, DEC-7, DEC-8):
  * the handover matrix, the daemon reason selector, the exact five-field row, and
@@ -2085,6 +2118,24 @@ export {
   resolveMutationObligation,
   runObligationMutation,
 } from "./domain/obligation-mutate.js";
+// The pure async-outbox decisions (GH-490 API-1..API-5).
+export {
+  type AsyncApplyOutcome,
+  afterAsyncApply,
+  asyncAttemptBackoffMs,
+  asyncEffectIdempotencyKey,
+  claimAsyncEffect,
+  decideOutboxEnqueue,
+  droppedAsyncIntent,
+  foldOutboxLag,
+  isAsyncEffectIntent,
+  isAsyncOutboxFull,
+  isTerminalAsyncState,
+  type OutboxEnqueueDecision,
+  type OutboxLag,
+  replayAsyncEffect,
+  telemetryAsyncIntent,
+} from "./domain/outbox-async.js";
 // The pure owner-hold resolver (GH-280 F-1, DM-1, D12).
 export {
   ownerHoldEnvironmentVariableName,
@@ -2141,6 +2192,15 @@ export {
   spendTruncationWarning,
   windowSpendEvidence,
 } from "./domain/spend.js";
+/**
+ * The additive async-outbox gap of the `spend change` projection (GH-490
+ * DEC-07): the effect identities the join cannot see yet.
+ */
+export {
+  spendChangeOutboxGap,
+  spendChangeOutboxGapIsEmpty,
+  spendChangeOutboxMissingSource,
+} from "./domain/spend-change.js";
 export { renderSpendHuman, type SpendHumanOptions } from "./domain/spend-text.js";
 // GH-298: the pure steering domain — the shared validator, the ttl grammar and
 // predicate, measured aging, the shared rank, boundary/lifecycle derivation,

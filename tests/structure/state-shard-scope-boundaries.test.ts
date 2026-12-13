@@ -2,16 +2,18 @@
  * GH-487 PH-05 / AC-16 — the out-of-scope behaviours and the repository
  * boundary are untouched.
  *
- * The delivery routes the delivered 62 kinds and nothing else: #490's async
- * outbox, #472's admission by declared paths, and #480/#482/#497 are named as
- * out of scope in the contract, the record-kind set and schema version are
- * unchanged, and the reconciled pages and the release changeset carry no
- * private-part content.
+ * The delivery routes the delivered 62 kinds and nothing else: #472's admission
+ * by declared paths and #480/#482/#497 are named as out of scope in the
+ * contract, the async outbox is deferred to #490 which delivers it under the
+ * delivered `outbox.effect` kind and a distinct key prefix, the record-kind set
+ * and schema version are unchanged, and the reconciled pages and the release
+ * changeset carry no private-part content.
  */
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  OUTBOX_ASYNC_CLASSES,
   STATE_CHANGE_SHARD_KINDS,
   STATE_GROUP_DOCUMENTS,
   STATE_GROUP_SHARD_KINDS,
@@ -41,7 +43,7 @@ const read = (relative: string): string => {
 };
 
 describe("PH-05 the out-of-scope behaviours are untouched", () => {
-  test("the contract names #490, #472, #480, #482 and #497 as out of scope", () => {
+  test("the contract defers #490's async outbox and names #472, #480, #482 and #497 out of scope", () => {
     const contract = read(CONTRACT);
     expect(contract).toContain("Out of scope and not absorbed");
     for (const issue of ["#490", "#472", "#480", "#482", "#497"]) {
@@ -67,21 +69,57 @@ describe("PH-05 the out-of-scope behaviours are untouched", () => {
     expect(STATE_SHARD_LIVE_BOUND_BYTES).toBe(16_777_216);
   });
 
-  test("the out-of-scope families keep their delivered group-store home and no async kind appears", () => {
+  test("the delivered families keep their group-store home and no async kind appears", () => {
     for (const kind of ["outbox.effect", "command.receipt", "dispatch.attempt", "queue.lease"]) {
-      const routed = routeRecord({ kind });
+      const routed = routeRecord({ kind: kind, recordKey: `outbox.effects:${kind}` });
       expect({ kind, routed }).toEqual({
         kind,
         routed: { ok: true, target: { class: "group", key: "group" } },
       });
     }
-    for (const forbidden of [
-      "outbox.async",
-      "outbox.effect.async",
-      "admission.declared-path",
-      "admission.path",
-    ]) {
+    for (const forbidden of ["outbox.effect.async", "admission.declared-path", "admission.path"]) {
       expect(STATE_ROUTED_KINDS as readonly string[]).not.toContain(forbidden);
+    }
+    // The async intent is the delivered kind under its own key prefix, so the
+    // routed kind count is unchanged while the intent follows its change ref.
+    expect(STATE_ROUTED_KIND_COUNT).toBe(62);
+    expect(STATE_ROUTED_KINDS).toContain("outbox.effect");
+    const asyncIntent = routeRecord({
+      kind: "outbox.effect",
+      recordKey: "outbox.async:GH-490:effect-1",
+      workItemRef: "GH-490",
+    });
+    expect(asyncIntent).toEqual({
+      ok: true,
+      target: { class: "change", key: "GH-490" },
+    });
+  });
+
+  test("the #488 classification keeps every gating kind sync and names only the five async classes", () => {
+    const asyncClasses = OUTBOX_ASYNC_CLASSES;
+    expect(asyncClasses).toEqual([
+      "telemetry",
+      "spend-row",
+      "read-telemetry",
+      "doc-evidence",
+      "notification",
+    ]);
+    const gatingKinds = [
+      "phase.transition",
+      "queue.entry",
+      "queue.dependency",
+      "queue.lease",
+      "queue.park",
+      "merge.gate-verification",
+      "merge.waiver",
+      "merge.transaction",
+      "closeout.operation",
+      "audit.reservation",
+      "audit.invocation",
+    ] as const;
+    for (const kind of gatingKinds) {
+      expect(asyncClasses as readonly string[]).not.toContain(kind);
+      expect(STATE_ROUTED_KINDS).toContain(kind);
     }
   });
 

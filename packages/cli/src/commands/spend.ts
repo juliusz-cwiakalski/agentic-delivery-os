@@ -11,10 +11,11 @@
  * exit code. `--json` is a global flag the handler never inspects.
  */
 import {
-  isSpendChangeBreakdown,
   buildSpendChangeReport,
+  isSpendChangeBreakdown,
   renderSpendChangeHuman,
   renderSpendHuman,
+  spendChangeOutboxMissingSource,
 } from "@delivery-os/core";
 import {
   type BrandIdentity,
@@ -26,16 +27,18 @@ import {
   SPEND_CHANGE_SCHEMA_ID,
   SPEND_FLAGS,
   SPEND_HUMAN_AMPLIFICATION_FLAG,
+  SPEND_MAX_HUMAN_LINES,
   SPEND_WINDOW_EVIDENCE_FLAG,
   SPEND_WINDOW_FROM_FLAG,
   SPEND_WINDOW_THROUGH_FLAG,
   SPEND_WORK_ITEM_REF_PATTERN,
   type SpendBreakdownField,
-  type SpendCommandRuntime,
-  type SpendReport,
   type SpendChangeBreakdown,
+  type SpendChangeOutboxGap,
   type SpendChangeReport,
   type SpendChangeSelection,
+  type SpendCommandRuntime,
+  type SpendReport,
   type SpendSelection,
   type SpendTruncation,
   type SpendWindowEvidence,
@@ -139,8 +142,41 @@ const changeHandler = (
       join: outcome.join,
       ...(phase === undefined ? {} : { phase }),
       ...(by === undefined ? {} : { breakdown: by }),
+      ...(outcome.outbox === undefined ? {} : { outbox: outcome.outbox }),
     }),
   };
+};
+
+/**
+ * The gap lines the human digest appends (GH-490 AC-09, DEC-07): every pending,
+ * dead-lettered and dropped effect identity is spelled, and the closeout cost
+ * row is stated PARTIAL with the same identities as its missingSource. The
+ * delivered `delivery.spend.v1` report member is never rendered here.
+ */
+const outboxGapLines = (gap: SpendChangeOutboxGap): string[] => {
+  const lines: string[] = [];
+  if (gap.pending.length > 0) lines.push(`  pending: ${gap.pending.join(", ")}`);
+  if (gap.deadLettered.length > 0) lines.push(`  dead-lettered: ${gap.deadLettered.join(", ")}`);
+  if (gap.dropped.length > 0) lines.push(`  dropped: ${gap.dropped.join(", ")}`);
+  if (lines.length === 0) return lines;
+  const missing = spendChangeOutboxMissingSource(gap);
+  return [
+    "async outbox gap:",
+    ...lines,
+    `  cost row: PARTIAL${missing === undefined ? "" : ` missingSource=${missing}`}`,
+  ];
+};
+
+/** The `spend change` digest with the additive outbox gap section appended. */
+const renderSpendChangeWithGap = (report: SpendChangeReport): string => {
+  const base = renderSpendChangeHuman(report).replace(/\n+$/u, "");
+  if (report.outbox === undefined) return `${base}\n`;
+  const gapLines = outboxGapLines(report.outbox);
+  if (gapLines.length === 0) return `${base}\n`;
+  // The human bound still holds: the delivered tail is cut (its own renderer
+  // already truncates from the tail) so the named gap always fits.
+  const baseLines = base.split("\n").slice(0, Math.max(2, SPEND_MAX_HUMAN_LINES - gapLines.length));
+  return `${[...baseLines, ...gapLines].join("\n")}\n`;
 };
 
 /** The selection summary the classified absence names. */
@@ -219,7 +255,7 @@ export const createSpendCommandDefinition = (runtime: SpendCommandRuntime): Comm
       !Array.isArray(data) &&
       (data as { readonly schemaId?: unknown }).schemaId === SPEND_CHANGE_SCHEMA_ID
     ) {
-      return renderSpendChangeHuman(data as SpendChangeReport);
+      return renderSpendChangeWithGap(data as SpendChangeReport);
     }
     const report = data as HumanAnnotatedReport;
     return renderSpendHuman(report, {

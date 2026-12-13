@@ -166,6 +166,7 @@ import {
   aggregateProjectMemberOutcomes,
   appendDispatchLanePush,
   appendDispatchLaneSync,
+  appendEffectsOnly,
   artifactAdvancedSince,
   assembleHarnessLiveness,
   type BundleReadReport,
@@ -193,6 +194,7 @@ import {
   contractConflictFlagsOf,
   corroborateDelivery,
   createDispatchLogSink,
+  createOutboxConsumer,
   createStateServiceClient,
   createStateSupervisionReadPort,
   createStateSupervisionWritePort,
@@ -237,6 +239,7 @@ import {
   type HostIndexRootProbe,
   handoverEntryOf,
   harnessAgentIdentityViolation,
+  isAsyncEffectIntent,
   isLargeChange,
   isLeaseStale,
   isRunInFlight,
@@ -322,6 +325,7 @@ import {
   readDispatchLaneWorktrees,
   readQueueEntries,
   readQueueParks,
+  readTelemetryAsyncIntent,
   recoverQueueParks,
   releaseLandedPeakParks,
   releaseQueueLease,
@@ -364,6 +368,9 @@ import {
   serializeHostIndexDocument,
   serializeIdentityMarker,
   spawnTitleFor,
+  spendChangeOutboxGap,
+  spendChangeOutboxGapIsEmpty,
+  spendChangeOutboxMissingSource,
   stateScopeEnvironmentName,
   stateScopeRoots,
   stateServiceLockLive,
@@ -512,6 +519,7 @@ import {
   type SeatBindingBasis,
   type SeatBindingProjectionRead,
   type SeatBindingSet,
+  type SpendChangeOutboxGap,
   STATE_SERVICE_AUDIT_PREFIX,
   STATE_SERVICE_LOCK_NAME,
   STATE_SERVICE_MIGRATION_PREFIX,
@@ -563,11 +571,11 @@ import {
   readMergeGateVerifications,
   readMergeTransactions,
   readSpendLedger,
-  rollbackSplit,
   restoreShard,
-  splitStateRoot,
+  rollbackSplit,
   STATE_SCHEMA_VERSION,
   type StateTelemetryEntry,
+  splitStateRoot,
   workflowTransitionsFromRegistry,
 } from "@delivery-os/core/state";
 import { buildTokenOf, injectedBuildIdentity } from "./build-identity.js";
@@ -627,6 +635,25 @@ import type { CommandDefinition, CommandProgram } from "./index.js";
 import { createSecretRegistry, type SecretRegistry } from "./index.js";
 import { createBehindClosures } from "./production-behind.js";
 import { createStateServiceRuntime } from "./service-main.js";
+
+/**
+ * The change's named async-outbox gap (GH-490 DEC-07): the effect identities
+ * the delivered spend join cannot see yet. A shard whose intent ledger is
+ * unreadable is a state read failure elsewhere, never a silent zero here.
+ */
+const outboxGapOf = (
+  store: StateStorePort,
+  workItemRef: string,
+): SpendChangeOutboxGap | undefined => {
+  const read = store.readRecords(`outbox.async:${workItemRef}:`);
+  if (!read.ok) return undefined;
+  const intents = read.value.records
+    .filter((record) => record.kind === "outbox.effect")
+    .map((record) => record.payload)
+    .filter(isAsyncEffectIntent);
+  const gap = spendChangeOutboxGap(intents);
+  return spendChangeOutboxGapIsEmpty(gap) ? undefined : gap;
+};
 
 /**
  * The configuration-document codes the merge composition's configuration-read
@@ -5250,6 +5277,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       nowIso,
       nowMs,
       newFenceToken,
+      // GH-490 PH-05: the real closeout producer co-builds its sync record and
+      // the change's spend-row intent in one batch through the seam.
+      spendRowEffect: true,
     });
 
     /**
@@ -10513,7 +10543,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           })),
           largeChange: isLargeChange(document),
         });
-        return answer.allowed ? false : true;
+        return !answer.allowed;
       })();
       const noFurtherRoundReason =
         latestReviewRound === undefined
@@ -10712,6 +10742,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       nowIso,
       appendRead: (record: ReadTelemetryRecord, ref: string) => {
+        // GH-490 PH-05 (AC-07, DEC-04, DEC-08): the read-telemetry effect goes
+        // through the enqueue seam. The delivered host-local row stays the
+        // durable read the brief folds; the seam additionally queues the
+        // `read-telemetry` intent, and a refusal keeps the delivered warning
+        // without ever gating the served read.
+        const seam = appendEffectsOnly({
+          store,
+          fenceToken: newFenceToken(),
+          workItemRef: ref,
+          intents: [readTelemetryAsyncIntent(record, ref)],
+        });
+        if (!seam.ok) return { ok: false, code: seam.code, detail: seam.path };
         const outcome = createNodeReadTelemetryStore(stateDirectory, ref).append(record);
         return outcome.ok
           ? { ok: true, path: outcome.path }
@@ -11158,6 +11200,30 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           store,
           unit: `${brand.binaryName}-state.service`,
           newToken: () => globalThis.crypto.randomUUID(),
+          // GH-490 RFIND-20: the production drainer's concrete consumer. The
+          // drain hands it the loaded shard's own append surface, so an applied
+          // effect writes the delivered row into that shard; the host-local
+          // read record is written idempotently by its own delivered store.
+          outboxConsumerFactory: (ports) =>
+            createOutboxConsumer({
+              append: ports.append,
+              records: ports.records,
+              readTelemetry: (record, ref) => {
+                const read = createNodeReadTelemetryStore(stateDirectory, ref).read();
+                if (
+                  read.ok &&
+                  read.records.some(
+                    (existing) =>
+                      existing.kind === record.kind &&
+                      existing.role === record.role &&
+                      existing.occurredAt === record.occurredAt,
+                  )
+                ) {
+                  return false;
+                }
+                return createNodeReadTelemetryStore(stateDirectory, ref).append(record).ok;
+              },
+            }),
         }),
         repairedBy: "pm",
         // GH-472 AC-02: the operator recovery names the invoked fence attempt.
@@ -11500,7 +11566,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               tokens: entry.tokens,
             })),
           });
-          return { ok: true, report: folded.data, join };
+          const outboxGap = outboxGapOf(store, selection.workItemRef);
+          return {
+            ok: true,
+            report: folded.data,
+            join,
+            ...(outboxGap === undefined ? {} : { outbox: outboxGap }),
+          };
         },
       },
       // The metrics read side is composed unconditionally over the same store
@@ -11879,11 +11951,24 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
         const join = joinSpendByRunId({ ref: workItemRef, records, events });
         const figures = joinFigures(join);
-        const status = read.ok ? measurementStatus(join) : ("UNAVAILABLE" as const);
+        // GH-490 PH-05 (AC-09, DEC-07): a pending, dead-lettered or dropped
+        // effect is a named gap. The row is PARTIAL with those identities as
+        // missingSource instead of rendering a zero the join cannot see.
+        const outboxGap = outboxGapOf(store, workItemRef);
+        const outboxMissingSource =
+          outboxGap === undefined ? undefined : spendChangeOutboxMissingSource(outboxGap);
+        const status =
+          outboxMissingSource !== undefined
+            ? ("PARTIAL" as const)
+            : read.ok
+              ? measurementStatus(join)
+              : ("UNAVAILABLE" as const);
         // F-12: a read failure is reported as itself, never as telemetry absence.
-        const missingSource = read.ok
-          ? measurementMissingSource(join, status)
-          : `spend ledger unreadable for ${workItemRef}`;
+        const missingSource =
+          outboxMissingSource ??
+          (read.ok
+            ? measurementMissingSource(join, status)
+            : `spend ledger unreadable for ${workItemRef}`);
         const aggregates = measurementAggregates(join);
         const seats = measurementSeats(
           read.ok

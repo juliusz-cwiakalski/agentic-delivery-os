@@ -18,6 +18,11 @@
 import { describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { verifyLedger } from "../../packages/core/src/state/ledger";
+import {
+  STATE_ROUTED_KIND_COUNT,
+  STATE_ROUTED_KINDS,
+} from "../../packages/core/src/contracts/state-shard";
 import {
   acquire,
   append,
@@ -101,6 +106,83 @@ describe("AC-24 a change-scoped record lands only in its own shard and a group r
       const group = readRecords(groupLedgerPath(root));
       expect(group.map((record) => record.kind)).toEqual(["queue.park"]);
       expect(group.map((record) => record.key)).toEqual(["queue.park:1"]);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+describe("AC-08 an async intent follows its canonical ref and the external form stays group-scoped", () => {
+  test("outbox.async lands in the change shard, the external intent in the group store, and 62 kinds stand", () => {
+    const root = makeRoot("outbox-async");
+    try {
+      const store = openStore(root);
+      const handle = acquire(store, "writer");
+      expect(
+        append(store, handle, {
+          kind: "outbox.effect",
+          recordKey: `outbox.async:${REF}:effect-1`,
+          payload: {
+            schema: "delivery.outbox.effect.async.v1",
+            effectId: "effect-1",
+            class: "telemetry",
+            ref: REF,
+            target: `commit.telemetry:${REF}`,
+            state: "queued",
+            attempts: 0,
+          },
+          workItemRef: REF,
+        }).ok,
+      ).toBe(true);
+      // The delivered external outbox.effect keeps the group store.
+      expect(
+        append(store, handle, {
+          kind: "outbox.effect",
+          recordKey: "outbox.effects:effect-external",
+          payload: {
+            schema: "delivery.outbox.effect.v1",
+            effectId: "effect-external",
+            effectKind: "commit",
+            state: "accepted",
+          },
+        }).ok,
+      ).toBe(true);
+
+      expect(shardExists(root, REF)).toBe(true);
+      const refLedger = ledgerIn(shardDirectory(root, REF));
+      expect(refLedger).toBeDefined();
+      if (refLedger === undefined) return;
+      expect(readRecords(refLedger).map((record) => record.key)).toEqual([
+        `outbox.async:${REF}:effect-1`,
+      ]);
+      expect(sequencesOf(refLedger)).toEqual([1]);
+      expect(verifyLedger(readFileSync(refLedger, "utf8")).status).toBe("verified");
+      expect(readRecords(groupLedgerPath(root)).map((record) => record.key)).toEqual([
+        "outbox.effects:effect-external",
+      ]);
+
+      // A non-canonical async ref is refused before any write; a ref-less
+      // async intent stays in the group store.
+      const refused = append(store, handle, {
+        kind: "outbox.effect",
+        recordKey: "outbox.async:gh-490:effect-2",
+        payload: { schema: "delivery.outbox.effect.async.v1", effectId: "effect-2" },
+      });
+      expect(refused.ok).toBe(false);
+      expect(
+        append(store, handle, {
+          kind: "outbox.effect",
+          recordKey: "outbox.async::effect-2",
+          payload: {
+            schema: "delivery.outbox.effect.async.v1",
+            effectId: "effect-2",
+            ref: "",
+            state: "queued",
+          },
+        }).ok,
+      ).toBe(true);
+      expect(STATE_ROUTED_KIND_COUNT).toBe(62);
+      expect(STATE_ROUTED_KINDS).not.toContain("outbox.async");
     } finally {
       removeRoot(root);
     }

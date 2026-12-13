@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-COST-JOIN
 status: Current
 created: 2026-12-01
-last_updated: 2026-12-01
+last_updated: 2026-12-13
 owners: ["engineering"]
 service: delivery-os
-summary: "The `runId` cost join and its `spend change` projection: the pure `delivery.spend.join.v1` fold that attributes each captured telemetry record to exactly one phase or gate event or lists it as unattributed, missing or ambiguous, the four figures it produces, the declared `attributionDivergence` disclosure against the embedded report's capture-time attribution, and `delivery.spend.change.v1` with its selection grammars, its landed-change read without a worktree, its bounds and its refusals."
+summary: "The `runId` cost join and its `spend change` projection: the pure `delivery.spend.join.v1` fold that attributes each captured telemetry record to exactly one phase or gate event or lists it as unattributed, missing or ambiguous, the four figures it produces, the declared `attributionDivergence` disclosure against the embedded report's capture-time attribution, `delivery.spend.change.v1` with its selection grammars, its landed-change read without a worktree, its bounds and its refusals, and the additive outbox member that names a pending, dead-lettered or dropped async effect instead of rendering a zero."
 links:
-  related_changes: ["GH-434"]
+  related_changes: ["GH-434", "GH-490"]
   related_decisions: ["ODR-0002"]
   contracts:
     - "packages/core/src/contracts/spend.ts"
@@ -26,7 +26,7 @@ links:
 
 The cost join answers one question per captured telemetry record: which phase or which gate of this change did it pay for? It answers by `runId`, not by time. Each record's `runId` is matched exactly against the capsule's `phase.transition` and `gate.outcome` events; a record with exactly one candidate is attributed to that phase or gate, a record with none is `unattributed`, and a record with more than one candidate is `ambiguous`. The other direction is reported too: a phase or gate event whose `runId` has no telemetry record is `missing`, with its dimension, key and runId. No record is guessed, split or dropped, and no dimension is silently rendered as zero.
 
-`spend change` is the command that reports it. It is a projection of two things the tool already computes — the delivered `delivery.spend.v1` report and the join — and adds no second measurement path. Its payload keeps the delivered report byte-identical as one member and adds the phase cost, the gate cost, the four figures, the join and, where the two per-phase attributions disagree, a declared `attributionDivergence` section.
+`spend change` is the command that reports it. It is a projection of two things the tool already computes — the delivered `delivery.spend.v1` report and the join — and adds no second measurement path. Its payload keeps the delivered report byte-identical as one member and adds the phase cost, the gate cost, the four figures, the join, where the two per-phase attributions disagree a declared `attributionDivergence` section, and, when the ref's async outbox names a gap, the effect identities that gap carries.
 
 The join is a pure function in the core package's domain tier, beside the delivered spend fold, exposed through the spend read seam. It adds no package, no subpath and no second read.
 
@@ -117,6 +117,9 @@ The payload never silently prefers one attribution, never reattributes a record,
 | `figures` | The four figures above, each read from the join. |
 | `join` | The full `delivery.spend.join.v1` result, including `unattributed`, `missing`, `ambiguous` and `attributionDivergence`. |
 | `attributionDivergence` | The same disclosure as the join's, carried on the top-level payload for consumers that read only it. |
+| `outbox` | Additive and optional: present only when the ref carries a pending, dead-lettered or dropped async effect, naming each class's effect identities. Absent when the change's outbox has no named gap. |
+
+The join is unchanged and the embedded `delivery.spend.v1` report member stays byte-identical. The `outbox` member is one extra exact read of the ref's own async intents ([State Layer](feature-state-layer.md#the-async-outbox)): a pending (`queued` or `in-flight`) effect, a dead-lettered one and a dropped one each keep their effect identity, and an empty class is omitted rather than rendered as an empty or zero figure. The closeout cost row records `PARTIAL` with those identities as its `missingSource`, so a telemetry effect that has not been applied yet is a named cause of an incomplete cost row, never a zero the join cannot see ([Measurement Baseline](feature-measurement-baseline.md)).
 
 Selection rules:
 
@@ -132,7 +135,7 @@ The delivered `spend [--ref]` command, its grammar and its `delivery.spend.v1` o
 
 ### 3.5 Output, bounds and errors
 
-The machine payload is the standard result envelope; `data` is the `delivery.spend.change.v1` projection. The human digest is deterministic and bounded: it renders the four figures, the per-phase and per-gate lines, the join basis, and — only when present — the `unattributed`, `missing`, `ambiguous` and `attribution divergence` sections, truncating its tail with a `truncated` marker to stay inside 200 lines and 16 384 UTF-8 bytes. The machine payload stays inside 65 536 UTF-8 bytes.
+The machine payload is the standard result envelope; `data` is the `delivery.spend.change.v1` projection. The human digest is deterministic and bounded: it renders the four figures, the per-phase and per-gate lines, the join basis, and — only when present — the `unattributed`, `missing`, `ambiguous`, `attribution divergence` and `async outbox gap` sections, truncating its tail with a `truncated` marker to stay inside 200 lines and 16 384 UTF-8 bytes. The machine payload stays inside 65 536 UTF-8 bytes.
 
 | Condition | Identity | Exit |
 |---|---|---|
@@ -196,6 +199,7 @@ The join adds no configuration key and no environment variable. A change to its 
 - **Feeds** the measurement row at closeout ([Measurement Baseline](feature-measurement-baseline.md)) and its four registered figures.
 - **Risk — a capture-time and a `runId` attribution disagree:** disclosed in `attributionDivergence`; the `runId` attribution is authoritative and nothing is silently preferred.
 - **Risk — a missing record reads as zero:** mitigated by the `missing` list and by never zero-filling a dimension.
+- **Risk — a pending, dead-lettered or dropped async effect reads as zero:** mitigated by the additive `outbox` member and the `PARTIAL` cost row that names the effect identities as its missing source.
 - **Risk — a record matches two events:** reported `ambiguous` with its candidates; it is never split.
 - **Risk — an empty record set looks like a real zero:** the `basis` counts and the `missing` list state it, and the delivered composition's no-record path is documented above.
 

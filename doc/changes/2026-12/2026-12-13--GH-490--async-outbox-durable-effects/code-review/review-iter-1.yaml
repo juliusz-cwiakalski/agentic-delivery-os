@@ -1,0 +1,117 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-490
+branch: feat/GH-490/async-outbox-durable-effects
+status: FAIL
+summary: >-
+  All declared phase suites, the four acceptance files, the structure checks and the
+  monorepo typecheck are green, and the offline intent-first ordering (AC-16), the
+  server-level one-flush batch, the 10,000 bound counted drop, and the spend gap
+  projection reproduce. But the green masks unproven criteria: the production resident
+  service is composed with no outboxConsumer so it never drains (AC-02/AC-04 are only
+  proven against a fake consumer or drainOutboxOnce directly); the real
+  appendTransitionWithEffects/appendCloseoutWithEffects seam and its crash both-or-neither
+  (AC-01/TC-01) have no test; and the state outbox status/list/show/replay family
+  (AC-06/TC-06) has no behaviour test. The commit.telemetry row is still appended
+  synchronously beside its queued intent (useful, non-material). Round verdict is fail;
+  a further round is not requested here. Security second seat: the harness exposes no seat
+  primitive, so the required second seat for the active `security` flag could not be run;
+  this is disclosed and is not a pass.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+publication:
+  state: draft
+  published_at: null
+  summary_url: null
+  published_count: 0
+  error_count: 0
+  errors: []
+findings:
+  - id: RFIND-20
+    severity: critical
+    confidence: high
+    category: code
+    location: packages/cli/src/service-main.ts:471
+    message: >-
+      The resident service never drains the outbox in production. production.ts:11182
+      composes createStateServiceRuntime with no outboxConsumer, and drainShard returns
+      early when composition.outboxConsumer is undefined; no concrete consumer
+      implementation exists anywhere. 'state service start' therefore queues intents that
+      are never applied and accumulate to the 10,000 bound then drop. AC-02/AC-04 are only
+      proven against a fake consumer or drainOutboxOnce directly.
+    suggestion: >-
+      Inject a concrete OutboxConsumerPort in the production createStateServiceRuntime
+      composition (and read the group store's intents at start) so a started service drains;
+      the failing drain must return to delivery through the PM.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: RFIND-21
+    severity: high
+    confidence: high
+    category: coverage
+    location: packages/cli/src/commands/state.ts:153
+    message: >-
+      AC-06/TC-06 is absent. The state outbox status/list/show/replay family (outboxHandler)
+      has no behaviour test, and the proof points TC-06 at state-service-process.test.ts,
+      which holds no outbox-verb case. Manual exercise answers (unknown id refuses
+      state.keys.missing), but no regression proof covers dead-letter inspection, a dropped
+      record shown by effect id, or replay re-queue with a fresh epoch.
+    suggestion: >-
+      Add the TC-06 behaviour test in the proof's declared file (or correct the proof path)
+      covering status/list/show/replay, applied/dropped no-op, and the state.keys.missing refusal.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: RFIND-22
+    severity: high
+    confidence: high
+    category: coverage
+    location: tests/behaviour/state-service-crash-idempotency.test.ts:231
+    message: >-
+      AC-01/TC-01 is absent. No test drives the real appendTransitionWithEffects or
+      appendCloseoutWithEffects seam. Only a synthetic appendBatch (write-ack AC-03, AC-15)
+      and the offline ordering (AC-16) are tested, so the live one-flush atomicity and the
+      crash-before/after both-or-neither for the actual phase-commit and closeout producers
+      are unproven. The seam functions appear only in content-inventory.
+    suggestion: >-
+      Add the real phase-commit and closeout composition case with an injected crash before
+      and after the flush, asserting both-or-neither live and intent-then-sync offline.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: RFIND-23
+    severity: low
+    confidence: medium
+    category: design
+    location: packages/core/src/domain/commit-act.ts:445
+    message: >-
+      runCommitAct still calls ports.appendTelemetry(telemetryOf(transitionId))
+      unconditionally after the co-built seam, so on 'phase complete' the delivered
+      commit.telemetry row is appended synchronously in addition to the queued async intent.
+      AC-07 reads commit.telemetry as a queued async effect and the goal says non-gating
+      effects leave the critical path, but the row is still written inline (an extra flush);
+      the async intent is a redundant no-op once a drain applies it.
+    suggestion: >-
+      Decide in the contract whether the delivered commit.telemetry row must move to the
+      drainer; if so, drop the inline append when effectsHandled and let the drain apply it.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+reviewed_at: 2026-12-13T08:34:56Z
+next_step: RETURN_TO_DELIVERY

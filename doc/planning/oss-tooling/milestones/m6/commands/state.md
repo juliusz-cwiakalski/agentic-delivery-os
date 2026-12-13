@@ -302,10 +302,53 @@ refusals. The `change.*` refusals project as the delivered user-validation class
 at exit 1; the `state.*` refusals project as the platform-provider class at
 exit 2.
 
+## `state outbox`
+
+The async outbox family (GH-490 API-6). Intents are the delivered
+`outbox.effect` kind under the `outbox.async:<REF>:<effectId>` key; the fold's
+latest transition per effect id is the state.
+
+| Verb | Writes | Reports |
+|---|---|---|
+| `state outbox status [--shard all\|group\|<ref>]` | nothing, no fence | the five counts: queued, in-flight, applied, dead-lettered, dropped |
+| `state outbox list` | nothing, no fence | class, ref, target, state, attempts and the last failure per effect |
+| `state outbox show <effectId>` | nothing, no fence | one effect, including a dropped record addressed by its effect id |
+| `state outbox replay <effectId>` | one queued transition under the shard fence | re-queues a dead-lettered effect with a fresh attempt epoch; an applied or dropped id is a no-op and an unknown id refuses `state.keys.missing` |
+
+The reads never take the writer's fence. A replay is one operator write under
+the shard's own fence, and when it is served by the resident service it leaves
+the one identity audit record the service writes for every gating write.
+
+An intent is one of five async classes — `telemetry`, `spend-row`,
+`read-telemetry`, `doc-evidence` and `notification` — and every gating record
+stays sync: the phase and step transitions, the `queue.entry`,
+`queue.dependency` and `queue.lease` claim and lease, `queue.park`, the dispatch
+attempt and lane records, `owner-gate.decision`, the three merge records,
+`closeout.operation`, the audit reservation and invocation records and
+`state.salvage`. The pending bound is 10,000 intents per shard; at the bound a
+sync producer still lands its record and each omitted effect becomes one terminal
+`dropped` record with `reason: outbox-full` and no content, while an async-only
+producer is refused `state.outbox.full` before any write. The resident drain runs
+one loop per loaded shard with at most four effects in flight, five durable
+attempts at 1,000 ms doubling to a 30,000 ms cap, one terminal `dead-lettered`
+transition on the fifth, and a restart that re-drives every non-terminal intent
+in a loaded shard.
+
+`state service stats [--shard all|group|<ref>]` reports the same fold per served
+shard beside the delivered five facts — pending, oldest age, applied,
+dead-lettered and dropped — appends the same snapshot to
+`service-telemetry.<workspace>.jsonl`, and names an unloaded or unreadable shard
+`unknown` rather than a zero.
+
+`state outbox replay` of an applied or dropped id is a no-op; an unknown id refuses
+`state.keys.missing`. A dropped record is addressed by its effect id like any
+intent and is not replayable.
+
 ## Related
 
 - [Change lifecycle](../../../../../guides/change-lifecycle.md)
 - [State Layer](../../../../../spec/features/feature-state-layer.md#the-resident-state-service)
 - [TDR-0090 resident state service architecture](../../../../../decisions/TDR-0090-resident-state-service-architecture.md)
+- [TDR-0093 async outbox routing scope](../../../../../decisions/TDR-0093-async-outbox-routing-scope.md)
 - [TDR-0092 state sharding and retention](../../../../../decisions/TDR-0092-state-sharding-and-retention.md)
 - [Blockers](../../m1/commands/blockers.md), [`decisions`](decisions.md)

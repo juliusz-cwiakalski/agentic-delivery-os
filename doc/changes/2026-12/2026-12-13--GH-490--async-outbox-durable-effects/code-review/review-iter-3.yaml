@@ -1,0 +1,43 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-490
+branch: feat/GH-490/async-outbox-durable-effects
+status: PASS
+summary: >-
+  Final round, re-reading only the delta since round 2: 8cb99b3cf (Biome formatting on
+  seven files), 5de932cf6 (additive pins 208->209 / 11->12 with the supervision pin
+  excluding the additive code, port-inventory exports SpendChangeOutboxGap /
+  StateServiceShardOutboxLag, outbox-drainer now requires the injected wait instead of an
+  ambient setTimeout, edge.ts comment reworded, result goldens extended with
+  committed/queued/dropped, state/service/server.ts stops importing the domain and takes
+  foldOutboxLag through StateServiceServerHandlers), and contract revisions 77-78 (DEC-08
+  states the offline path precisely; the two extended acceptance files are now declared
+  editable; the 11 touched pin/CLI paths are declared). The delta does not regress any
+  round-2 conclusion: the drainer drains on the injected wait (later-enqueue and restart
+  e2e pass), the injected fold is the same pure function so routing and fold semantics are
+  unchanged, and the pins assert the true additive counts without weakening an assertion.
+  Verified on this head: targeted behaviour 39 pass, structure/pin 147 pass, CLI outbox
+  surface answers, both typechecks green via pnpm check, pnpm check EXIT 0 (15915 pass / 4
+  skip / 0 fail, format "Checked 3907 files, no fixes"), and the commit-range gate PASS
+  (191 commits, offending 0). No new finding; verdict pass. Security second seat: the
+  harness exposes no seat primitive, so the required second seat for the active `security`
+  flag could not run; disclosed, not a pass.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+publication:
+  state: draft
+  published_at: null
+  summary_url: null
+  published_count: 0
+  error_count: 0
+  errors: []
+findings: []
+reviewed_at: 2026-12-13T10:36:16Z
+next_step: PROCEED

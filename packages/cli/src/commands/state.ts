@@ -32,9 +32,15 @@ import {
   repairTrailerLines,
 } from "@delivery-os/core";
 import type {
+  AsyncEffectIntent,
   ChangeCommitRequest,
   ChangeLockPort,
   StateStorePort,
+} from "@delivery-os/core/contracts";
+import {
+  OUTBOX_ASYNC_KEY_PREFIX,
+  OUTBOX_EFFECT_RECORD_KIND,
+  outboxAsyncRecordKey,
 } from "@delivery-os/core/contracts";
 import { FALLBACK_INVOCATION_CODE, isCanonicalChangeRef } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
@@ -110,6 +116,119 @@ export type StateCommandRuntime = {
   readonly restore?: (
     flags: Readonly<Record<string, string | true>>,
   ) => Promise<Record<string, unknown>>;
+};
+
+/** The async intents the shard holds, one per effect id, latest wins. */
+const intentsOfStore = (store: StateStorePort): readonly AsyncEffectIntent[] => {
+  const read = store.readRecords(OUTBOX_ASYNC_KEY_PREFIX);
+  if (!read.ok) return [];
+  const latest = new Map<string, AsyncEffectIntent>();
+  for (const record of read.value.records) {
+    if (record.kind !== OUTBOX_EFFECT_RECORD_KIND) continue;
+    const payload = record.payload as Partial<AsyncEffectIntent>;
+    if (typeof payload.effectId !== "string" || typeof payload.state !== "string") continue;
+    latest.set(payload.effectId, payload as AsyncEffectIntent);
+  }
+  return [...latest.values()];
+};
+
+const outboxView = (intent: AsyncEffectIntent): Record<string, unknown> => ({
+  effectId: intent.effectId,
+  class: intent.class,
+  ref: intent.ref,
+  target: intent.target,
+  state: intent.state,
+  attempts: intent.attempts,
+  ...(intent.lastFailure === undefined ? {} : { lastFailure: intent.lastFailure }),
+  ...(intent.reason === undefined ? {} : { reason: intent.reason }),
+  ...(intent.replayEpoch === undefined ? {} : { replayEpoch: intent.replayEpoch }),
+});
+
+/**
+ * The `state outbox` family (GH-490 API-6): status, list and show read the fold
+ * and take no fence; show addresses a dropped record by its effect id; replay
+ * appends one queued transition with a fresh attempt epoch under the shard
+ * fence, no-ops an applied or dropped id and refuses an unknown id.
+ */
+const outboxHandler = (
+  runtime: StateCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Record<string, unknown> => {
+  const [, verb, effectId, ...extra] = positionals;
+  if (extra.length > 0) return invocationFailure("state outbox takes at most one effect id");
+  if (verb !== "status" && verb !== "list" && verb !== "show" && verb !== "replay") {
+    return invocationFailure("state outbox needs status, list, show or replay");
+  }
+  const store = runtime.store;
+  if (store === undefined) {
+    return invocationFailure("state outbox needs a state store in this composition");
+  }
+  const intents = intentsOfStore(store);
+  if (verb === "status") {
+    const counts = { queued: 0, inFlight: 0, applied: 0, deadLettered: 0, dropped: 0 };
+    for (const intent of intents) {
+      if (intent.state === "queued") counts.queued += 1;
+      else if (intent.state === "in-flight") counts.inFlight += 1;
+      else if (intent.state === "applied") counts.applied += 1;
+      else if (intent.state === "dead-lettered") counts.deadLettered += 1;
+      else if (intent.state === "dropped") counts.dropped += 1;
+    }
+    return {
+      data: { arm: "state", verb: "outbox status", shard: flags["--shard"] ?? "all", counts },
+    };
+  }
+  if (verb === "list") {
+    return { data: { arm: "state", verb: "outbox list", effects: intents.map(outboxView) } };
+  }
+  if (effectId === undefined) return invocationFailure(`state outbox ${verb} needs an effect id`);
+  const found = intents.find((intent) => intent.effectId === effectId);
+  if (found === undefined) {
+    return {
+      error: { kind: "state", code: "state.keys.missing", summary: `no async effect ${effectId}` },
+    };
+  }
+  if (verb === "show") {
+    return { data: { arm: "state", verb: "outbox show", effect: outboxView(found) } };
+  }
+  if (found.state === "applied" || found.state === "dropped") {
+    return {
+      data: {
+        arm: "state",
+        verb: "outbox replay",
+        effectId,
+        outcome: "no-op",
+        reason: found.state === "dropped" ? found.reason : "applied",
+      },
+    };
+  }
+  const replayed: AsyncEffectIntent = {
+    ...found,
+    state: "queued",
+    attempts: 0,
+    replayEpoch: (found.replayEpoch ?? 0) + 1,
+  };
+  const fenceName = runtime.newFenceToken?.() ?? globalThis.crypto.randomUUID();
+  const acquired = store.acquireFence(fenceName, found.ref === "" ? undefined : found.ref);
+  if (!acquired.ok) return { error: acquired.error };
+  const handle = acquired.value.handle;
+  const appended = store.append(handle, {
+    kind: OUTBOX_EFFECT_RECORD_KIND,
+    recordKey: outboxAsyncRecordKey(found.ref, found.effectId),
+    payload: replayed as never,
+    ...(found.ref === "" ? {} : { workItemRef: found.ref }),
+  });
+  store.releaseFence(handle);
+  if (!appended.ok) return { error: appended.error };
+  return {
+    data: {
+      arm: "state",
+      verb: "outbox replay",
+      effectId,
+      outcome: "replayed",
+      replayEpoch: replayed.replayEpoch,
+    },
+  };
 };
 
 const invocationFailure = (summary: string) => ({
@@ -515,6 +634,9 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
   handler: ({ flags, positionals }) => {
     if (positionals[0] === "service") {
       return runStateServiceCommand(runtime.service, flags, positionals);
+    }
+    if (positionals[0] === "outbox") {
+      return outboxHandler(runtime, flags, positionals);
     }
     if (positionals[0] === "split") {
       return runtime.split === undefined

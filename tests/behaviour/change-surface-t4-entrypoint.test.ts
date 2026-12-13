@@ -530,7 +530,13 @@ describe("TC-30 the new surface answers through the shipped entrypoint", () => {
       "--phase",
       "PH-01",
     ]);
-    expect({ exit: served.exitCode, stderr: served.stderr }).toEqual({ exit: 0, stderr: "" });
+    expect(served.exitCode).toBe(0);
+    // A served read writes no failure to stderr; the one line is the declared
+    // offline state fallback (GH-489 API-6), disclosed once per invocation
+    // because the read-telemetry effect enqueues through the state store.
+    expect(served.stderr).toBe(
+      "no resident state service is live: using the offline O(1) file path\n",
+    );
     const servedBundle = dataOf(served).bundle as
       | { sections?: readonly string[]; refusal?: unknown }
       | undefined;
@@ -548,7 +554,10 @@ describe("TC-30 the new surface answers through the shipped entrypoint", () => {
       "--role",
       "coder",
     ]);
-    expect({ exit: fetched.exitCode, stderr: fetched.stderr }).toEqual({ exit: 0, stderr: "" });
+    expect(fetched.exitCode).toBe(0);
+    expect(fetched.stderr).toBe(
+      "no resident state service is live: using the offline O(1) file path\n",
+    );
     expect(dataOf(fetched).section).toBe("goal");
     expect(calls.length).toBe(before);
   }, 180_000);

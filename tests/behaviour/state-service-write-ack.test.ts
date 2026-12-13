@@ -6,6 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { verifyLedger } from "../../packages/core/src/state/ledger";
+import { decideOutboxEnqueue } from "../../packages/core/src/domain/outbox-async";
 import {
   buildServiceBackend,
   createMemoryEdge,
@@ -86,5 +87,118 @@ describe("TC-03 group-commit acknowledgement", () => {
         sequences.length,
       );
     }
+  });
+});
+
+/* ------------- GH-490 AC-03: the enqueue never waits for the apply -------- */
+
+describe("AC-03 the async enqueue is bounded by the sync flush and saturation never blocks it", () => {
+  const REF = "GH-490";
+  const root = "/memory/gh490-outbox-latency";
+  const intent = {
+    schema: "delivery.outbox.effect.async.v1",
+    effectId: "effect-1",
+    class: "telemetry",
+    ref: REF,
+    target: `commit.telemetry:${REF}`,
+    state: "queued",
+    attempts: 0,
+    idempotencyKey: "outbox-async:telemetry:commit.telemetry:GH-490:effect-1",
+  } as const;
+  const sync = {
+    kind: "phase.transition",
+    recordKey: `phase.transitions:${REF}`,
+    workItemRef: REF,
+    payload: { changeRef: REF, phaseId: "delivery", operation: "complete" },
+  } as const;
+  const intentRequest = {
+    kind: "outbox.effect",
+    recordKey: `outbox.async:${REF}:effect-1`,
+    workItemRef: REF,
+    payload: intent as never,
+  } as const;
+
+  test("one batch lands the sync record and its intent in one flush, and a stopped drainer costs the command nothing", () => {
+    const edge = createMemoryEdge();
+    const backend = buildServiceBackend({
+      edge,
+      root,
+      shardRecords: { [REF]: [] },
+    });
+    const client = openServiceClient(backend.server, {
+      pid: 70_001,
+      processStartMs: 1,
+      buildId: "latency",
+      changeRef: REF,
+    });
+    client.hello(1);
+    const started = performance.now();
+    client.request(2, {
+      operation: "appendBatch",
+      shard: { root, shard: REF },
+      appendBatch: { requests: [sync, intentRequest] },
+    } as never);
+    const elapsedMs = performance.now() - started;
+    const reply = client.reply(2);
+    expect(reply?.frame).toBe("response");
+    const body = responseBody(reply) as
+      | { outcomes?: readonly { sequence: number; shard?: string; replayed: boolean }[] }
+      | undefined;
+    expect(body?.outcomes?.map((outcome) => outcome.sequence)).toEqual([1, 2]);
+    // No drain loop is composed in the harness: the apply never runs, and the
+    // command still returned after one positioned write and one flush.
+    expect(edge.syncCount()).toBe(1);
+    expect(elapsedMs).toBeLessThan(P99_BOUND_MS);
+    console.log(`AC-03 enqueue: batchMs=${elapsedMs.toFixed(3)} flushes=${edge.syncCount()}`);
+  });
+
+  test("at the declared bound the sync record still lands with one dropped record per omitted effect", () => {
+    const full = decideOutboxEnqueue({ pending: 10_000, intents: [intent as never] });
+    expect(full.accepted).toEqual([]);
+    const dropped = full.dropped[0] as Record<string, unknown>;
+    expect(dropped).toMatchObject({ state: "dropped", reason: "outbox-full", attempts: 0 });
+    expect(dropped.content).toBeUndefined();
+
+    const edge = createMemoryEdge();
+    const backend = buildServiceBackend({
+      edge,
+      root: `${root}-full`,
+      shardRecords: { [REF]: [] },
+    });
+    const client = openServiceClient(backend.server, {
+      pid: 70_002,
+      processStartMs: 1,
+      buildId: "saturated",
+      changeRef: REF,
+    });
+    client.hello(1);
+    client.request(2, {
+      operation: "appendBatch",
+      shard: { root: `${root}-full`, shard: REF },
+      appendBatch: {
+        requests: [
+          sync,
+          {
+            kind: "outbox.effect",
+            recordKey: `outbox.async:${REF}:effect-1`,
+            workItemRef: REF,
+            payload: { ...(dropped as object), ref: REF, effectId: "effect-1" } as never,
+          },
+        ],
+      },
+    } as never);
+    const reply = client.reply(2);
+    expect(reply?.frame).toBe("response");
+    const body = responseBody(reply) as { outcomes?: readonly { sequence: number }[] } | undefined;
+    expect(body?.outcomes?.map((outcome) => outcome.sequence)).toEqual([1, 2]);
+    expect(edge.syncCount()).toBe(1);
+    const lines = (edge.text(backend.shardLedgerPath(REF)) ?? "")
+      .trim()
+      .split("\n")
+      .filter(Boolean);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain('"kind":"phase.transition"');
+    expect(lines[1]).toContain('"state":"dropped"');
+    expect(lines[1]).not.toContain('"content"');
   });
 });

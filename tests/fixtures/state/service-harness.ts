@@ -16,6 +16,7 @@ import type {
   StateServiceOperationRequest,
   StateServiceServer,
 } from "../../../packages/core/src/contracts/index";
+import { foldOutboxLag } from "../../../packages/core/src/domain/outbox-async";
 import { buildRecord } from "../../../packages/core/src/state/ledger";
 import {
   createStateServiceEngine,
@@ -245,13 +246,16 @@ export const buildServiceBackend = (input: {
     servedShards: (root) =>
       root === input.root ? ["group", ...Object.keys(input.shardRecords ?? {}).sort()] : ["group"],
     now: input.edge.now,
+    foldOutboxLag,
     load: () => ({ ok: true, value: engine }),
     loadShard: (_root, shard) => {
       shardLoads.push(shard);
       input.onShardLoad?.(shard);
-      const shardEngine = createStateServiceEngine({
-        records: input.shardRecords?.[shard] ?? [],
-      });
+      const records = input.shardRecords?.[shard] ?? [];
+      // The synthetic prior records live in the engine only: the shard's ledger
+      // starts empty, so the first served append is that shard's first file
+      // line while its sequence continues from the in-memory history.
+      const shardEngine = createStateServiceEngine({ records, byteOffset: 0 });
       shardEngines.set(shard, shardEngine);
       return { ok: true, value: shardEngine };
     },
