@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-475"
-revision: 5
+revision: 6
 generatedBy: "contract revise@0.1.0"
 title: "dispatch stop mounts the operator stop surface and resolves a running lane's repository"
 kind: "fix"
@@ -71,7 +71,7 @@ facts:
   - {id: "VFACT-14", statement: "A release-affecting packages change owes an added changeset, and the fixed group names the five lockstep packages.",
      check: {kind: "read", target: ["scripts/checks/changeset-precheck.ts#evaluatePrecheck", ".changeset/config.json"], observed: "evaluatePrecheck returns missing-changeset with exit 1 when release-affecting paths changed and no changeset was added; the fixed group lists @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode."}}
   - {id: "VFACT-15", statement: "The dispatch engine page owns the operator stop contract and the test-spec page enumerates the stop suites that a new suite must join.",
-     check: {kind: "read", target: ["doc/spec/features/feature-dispatch-engine.md#Operator stop", "doc/quality/test-specs/test-spec-dispatch-engine.md#dispatch-stop"], observed: "The page's Operator stop section states the grammar, running predicate, one stop path, writes and hand-off; the test-spec row lists dispatch-stop, dispatch-stop-cause, dispatch-stop-refusal, dispatch-stop-safety, dispatch-stop-handoff and dispatch-stop-race."}}
+     check: {kind: "read", target: ["doc/spec/features/feature-dispatch-engine.md#Operator stop", "doc/quality/test-specs/test-spec-dispatch-engine.md#Dispatch-owned peak pausing and operator stop tests"], observed: "The page's Operator stop section states the grammar, running predicate, one stop path, writes and hand-off; the test-spec row lists dispatch-stop, dispatch-stop-cause, dispatch-stop-refusal, dispatch-stop-safety, dispatch-stop-handoff and dispatch-stop-race."}}
 decisions:
   taken:
   - {id: "DEC-01", question: "How is the repository resolved for a stop request?", choice: "The checkout identity that `dispatch status` resolves, produced by `resolveProductionRepository(undefined, { persist: false })`, gated on the ref naming a durable fact of that identity: a lane record for the ref under the resolved identity, or a queued entry for the ref. A ref naming neither answers undefined, so the engine's delivered identity refusal stands. The queue entry's scheduler key is never passed and the checkout identity is never returned for an unknown ref.",
