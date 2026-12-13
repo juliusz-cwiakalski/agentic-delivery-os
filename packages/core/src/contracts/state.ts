@@ -180,7 +180,7 @@ export type StateReadEvidence = {
   readonly recovery?: StateFenceRecoveryReport;
   readonly cleanedTemporaries?: readonly string[];
   /**
-   * The per-shard pinned sequences of a composed read (GH-487, TDR-0091 D-4):
+   * The per-shard pinned sequences of a composed read (GH-487, TDR-0092 D-4):
    * a reporting read names every participating shard and its `atSeq`. Absent on
    * a single-shard read, which claims exactly what the delivered evidence does.
    */

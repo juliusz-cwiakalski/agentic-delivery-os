@@ -3427,7 +3427,7 @@ export {
   type StateTornTailRepairReport,
   type StateVerificationClass,
 } from "./state.js";
-// The state shard vocabulary (GH-487, TDR-0091): the routing table, the
+// The state shard vocabulary (GH-487, TDR-0092): the routing table, the
 // document families, the archive and split sidecars, and the verify selector.
 export * from "./state-shard.js";
 // The `state.protocol.v1` resident state-service vocabulary (GH-489 F-1, F-8;

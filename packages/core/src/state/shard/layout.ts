@@ -1,6 +1,6 @@
 /**
  * The shard directory layout and the archive segment naming (GH-487 API-03,
- * TDR-0091 D-2/D-3).
+ * TDR-0092 D-2/D-3).
  *
  * A change shard is `<root>/changes/<canonicalRef>/` composed of the delivered
  * store artifact names; the repository group store is `<root>` itself. Sealed
@@ -84,7 +84,7 @@ export const listSealedSegments = (
 
 /**
  * The active segment's sequence base: 1 when no segment is sealed, otherwise
- * the highest sealed `toSeq` plus one (TDR-0091 D-3). A cached base that
+ * the highest sealed `toSeq` plus one (TDR-0092 D-3). A cached base that
  * disagrees with the names is ignored because the names are the derivation.
  */
 export const derivedSegmentBase = (segments: readonly SealedSegment[]): number => {

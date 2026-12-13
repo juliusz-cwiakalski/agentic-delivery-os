@@ -9,7 +9,7 @@ service: delivery-os
 summary: "The published event taxonomy v2 on the resident daemon's subscribe surface and its reference command family: six closed topics (`queue` and `lanes` snapshot topics; `queue.graph`, `dispatch.attempt`, `phase.state`, and `blockers.state` event topics), the eight-field event envelope with its per-topic `lane` and `ref` rule, per-`(topic, lane)` process-scoped `sequence` as the only ordering guarantee with gap-to-repoll, preserved overflow carriage stamped `overflow: \"repoll\"`, the peak-pause kinds `stop`/`parked`/`resumed`/`park-edge` carried by taxonomy v2 as the single spoken version with every v1 kind and payload byte-identical and v1 retired, the watcher's episode frames emitted only over records whose episode frame is complete while operator-shaped parks project the `park-edge` alone, the unknown-topic subscribe refusal, the generated `events list` / `events describe <topic>` surface with its three error identities and `{0, 1, 2}` exits, every declared kind with a producer, and the mount as one prompt-required unit."
 links:
   related_changes: ["GH-290", "GH-292", "GH-294", "GH-295", "GH-413", "GH-422", "GH-434", "GH-436", "GH-487"]
-  related_decisions: ["TDR-0025", "TDR-0005", "TDR-0029", "TDR-0091"]
+  related_decisions: ["TDR-0025", "TDR-0005", "TDR-0029", "TDR-0092"]
   contracts:
     - "packages/core/src/contracts/taxonomy.ts"
     - "packages/core/src/contracts/control.ts"

@@ -307,5 +307,5 @@ exit 2.
 - [Change lifecycle](../../../../../guides/change-lifecycle.md)
 - [State Layer](../../../../../spec/features/feature-state-layer.md#the-resident-state-service)
 - [TDR-0090 resident state service architecture](../../../../../decisions/TDR-0090-resident-state-service-architecture.md)
-- [TDR-0091 state sharding and retention](../../../../../decisions/TDR-0091-state-sharding-and-retention.md)
+- [TDR-0092 state sharding and retention](../../../../../decisions/TDR-0092-state-sharding-and-retention.md)
 - [Blockers](../../m1/commands/blockers.md), [`decisions`](decisions.md)

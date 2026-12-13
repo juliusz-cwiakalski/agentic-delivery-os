@@ -1,5 +1,5 @@
 /**
- * State shard vocabulary (GH-487, TDR-0091).
+ * State shard vocabulary (GH-487, TDR-0092).
  *
  * Runtime-neutral, I/O-free data and types: the two shard classes, the total
  * kind-to-shard routing table, the one document kind's four declared families,
@@ -7,7 +7,7 @@
  * the selector grammar `state verify` accepts. No module here reads a path, a
  * clock or an environment.
  *
- * The table is the machine form of TDR-0091 D-1: 14 change-shard kinds by
+ * The table is the machine form of TDR-0092 D-1: 14 change-shard kinds by
  * kind, 46 group-store kinds by kind, one shard-local kind (`state.salvage`)
  * and one kind (`document`) placed by its document family, so routing is total
  * over all 62 delivered kinds.
@@ -56,7 +56,7 @@ export const STATE_SHARD_ARCHIVE_DIRECTORY = "archive" as const;
 /** The split marker file name at the repository root. */
 export const STATE_SPLIT_MARKER_FILE = "split.default.json" as const;
 
-/** The fourteen change-shard record kinds (TDR-0091 D-1). */
+/** The fourteen change-shard record kinds (TDR-0092 D-1). */
 export const STATE_CHANGE_SHARD_KINDS = [
   "phase.transition",
   "blocker.question",
@@ -74,7 +74,7 @@ export const STATE_CHANGE_SHARD_KINDS = [
   "harness.telemetry.baseline",
 ] as const;
 
-/** The forty-six repository group-store record kinds (TDR-0091 D-1). */
+/** The forty-six repository group-store record kinds (TDR-0092 D-1). */
 export const STATE_GROUP_SHARD_KINDS = [
   "queue.entry",
   "queue.dependency",

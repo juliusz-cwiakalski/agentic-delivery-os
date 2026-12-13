@@ -841,7 +841,7 @@ export const createSingleStateStore = (
   /**
    * Verify every segment a shard holds: the sealed archive in sequence order at
    * each segment's derived base, then the active segment at the base its sealed
-   * names derive (GH-487 API-08, TDR-0091 D-3). With no sealed segment this is
+   * names derive (GH-487 API-08, TDR-0092 D-3). With no sealed segment this is
    * exactly the delivered whole-ledger verification.
    */
   const verifiedAllState = (): StateResult<{

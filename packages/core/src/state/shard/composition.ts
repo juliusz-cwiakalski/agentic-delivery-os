@@ -1,5 +1,5 @@
 /**
- * The shard-aware store composition (GH-487 API-01..05, TDR-0091 D-1/D-2/D-4).
+ * The shard-aware store composition (GH-487 API-01..05, TDR-0092 D-1/D-2/D-4).
  *
  * One port over a repository root. Every write resolves its shard by path
  * derivation from the record kind (and, for `document`, its family); a writer
@@ -121,7 +121,7 @@ export const createShardedStateStore = (
       .sort();
   };
 
-  // The split marker is the cutover (TDR-0091 D-6): until it exists a root is
+  // The split marker is the cutover (TDR-0092 D-6): until it exists a root is
   // the delivered single-ledger composition, so a change-family read still sees
   // the group ledger's legacy records beside any shard a routed write created.
   const legacyComposition = (): boolean =>

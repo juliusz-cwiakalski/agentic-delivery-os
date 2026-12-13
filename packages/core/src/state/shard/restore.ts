@@ -1,6 +1,6 @@
 /**
  * Build a temporary shard from a shard's sealed segments, verify it and hand it
- * back (GH-487 API-07, TDR-0091 D-5).
+ * back (GH-487 API-07, TDR-0092 D-5).
  *
  * The live shard is never rewritten in place and no record is renumbered: the
  * segments' verified records are concatenated in sequence order into a fresh

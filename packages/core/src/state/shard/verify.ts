@@ -1,6 +1,6 @@
 /**
  * One store directory's verification, active segment and sealed segments
- * together (GH-487 API-06, TDR-0091 D-5).
+ * together (GH-487 API-06, TDR-0092 D-5).
  *
  * Verifies every sealed segment in sequence order at the base its name derives,
  * checks segment-to-segment continuity, checks each manifest digest against the

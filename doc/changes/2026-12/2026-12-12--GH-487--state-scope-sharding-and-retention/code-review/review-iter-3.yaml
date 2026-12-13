@@ -1,0 +1,31 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-487
+branch: feat/GH-487/state-scope-sharding-and-retention
+status: PASS
+summary: >-
+  Round-3 final verification on the committed head. The directed fixes are real
+  and reproduced: an unbound (production) service client now composes the group
+  store and every served change shard — readChangeTransitions returns
+  verifiedEmpty=false n=1, the tolerant reader present=true, provider evidence
+  non-empty, profile target balanced, and the reporting pin map names
+  {group,GH-487,GH-999} with no unreadable shard; a bound client refuses another
+  ref's shard (no cross-change leak). state verify --shard all|group|<ref> works
+  through the service admin (entries group,GH-487,GH-999; invalid ../x refuses
+  state.store.unknown), the over-bound refusal carries location.encodedSize, and
+  the group store's audit keyed chain is verified. No new gating read spans
+  shards and no shard-selector bypass was found. RFIND-19/20/21/22 are resolved;
+  the only residual is a documentation nit in measurements.md (it claims a
+  "lower p99" without recording the empty-root p99), which is not material.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: NA
+plan_compliance: PASS
+findings: []
+reviewed_at: 2026-12-13T02:10:00Z
+next_step: PROCEED.

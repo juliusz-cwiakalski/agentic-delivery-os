@@ -169,7 +169,7 @@ export const verifyLedger = (
     }
     const previous = records[index - 1];
     // The default base is 1, so every delivered ledger verifies unchanged; a
-    // sealed segment is verified from the base its name derives (TDR-0091 D-3).
+    // sealed segment is verified from the base its name derives (TDR-0092 D-3).
     const variant = sequenceVariant(previous?.sequence, record.sequence, base + position - 1);
     if (variant !== undefined) return { status: "torn", variant, position };
     if (record.checksum !== checksumOfPayload(record.payload)) {

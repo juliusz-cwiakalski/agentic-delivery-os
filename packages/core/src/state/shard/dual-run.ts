@@ -1,5 +1,5 @@
 /**
- * The dual-run divergence gate (GH-487 AC-22, TDR-0091 D-6).
+ * The dual-run divergence gate (GH-487 AC-22, TDR-0092 D-6).
  *
  * Compare the union of the split shards against the pre-split archive as
  * authority by `(kind, key, payload, checksum)`. Every divergence names its

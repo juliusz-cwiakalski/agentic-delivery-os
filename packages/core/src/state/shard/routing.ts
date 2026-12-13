@@ -1,5 +1,5 @@
 /**
- * The total, pure kind-to-shard router (GH-487 API-01, TDR-0091 D-1).
+ * The total, pure kind-to-shard router (GH-487 API-01, TDR-0092 D-1).
  *
  * A pure function of the record kind — and, for the one `document` kind, the
  * document family — returning the change shard's canonical key, the repository

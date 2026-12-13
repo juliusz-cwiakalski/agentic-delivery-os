@@ -1,6 +1,6 @@
 /**
  * Sealing a shard's active ledger into an immutable archive segment
- * (GH-487 API-08, TDR-0091 D-3/D-5).
+ * (GH-487 API-08, TDR-0092 D-3/D-5).
  *
  * Under the shard's own fence: write the snapshot, rename the active ledger
  * into `archive/<fromSeq>-<toSeq>.jsonl` (a rename preserves every byte), write
@@ -72,7 +72,7 @@ export const isShardClosed = (records: readonly StateRecord[]): boolean => {
   if (highestCloseout <= highestReopen) return false;
   // The fold is first-terminal-wins per operation id, evaluated over the
   // records after the latest reopen: a reopen starts a new closeout cycle, so
-  // the pre-reopen outcomes cannot satisfy the new cycle (TDR-0091 D-5).
+  // the pre-reopen outcomes cannot satisfy the new cycle (TDR-0092 D-5).
   const applied = new Set<string>();
   for (const record of records) {
     if (record.kind !== "closeout.operation" || record.sequence <= highestReopen) continue;

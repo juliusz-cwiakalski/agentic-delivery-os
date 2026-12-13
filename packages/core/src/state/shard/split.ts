@@ -1,6 +1,6 @@
 /**
  * The one-time verified, idempotent, resumable split (GH-487 API-07,
- * TDR-0091 D-6).
+ * TDR-0092 D-6).
  *
  * The source ledger is verified once before any write; the pre-split bytes are
  * archived before any replace; every record is routed by kind (every document
