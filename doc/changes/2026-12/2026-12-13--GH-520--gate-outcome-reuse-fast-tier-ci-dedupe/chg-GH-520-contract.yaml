@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 32
-generatedBy: "contract revise@0.1.0"
+revision: 33
+generatedBy: "contract set@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
 changeType: "feat"
@@ -79,22 +79,6 @@ criteria:
   - {id: "AC-07", type: "example", statement: "Given the extended gate.outcome payload declaration, when a payload carrying tier, productTreeHash, baseTreeHash, toolchainHash and reusedFromSha is appended, then it validates, a payload carrying a key outside the declared required and optional sets is still refused as an undeclared payload key, a delivered payload with only gateSet, headSha and gates validates unchanged under the delivered event key, and the capsule payload table lists exactly the declared sets."}
   - {id: "AC-08", type: "example", statement: "Given the reconciled pages, the decision record and the release, when the current-truth checks run, then the capsule page states the provenance keys and the identity-scoped event key, the verify-gates page states the reuse rule and the two gate set identities, the config-layer page states the two declared keys and the closed evidence-path grammar, the quality-gates page states the fast and full tiers and the CI concurrency expressions, the merge-verify-deploy page states that merge evidence is read only from delivery.merge.gates.v1 and the fast gate set stays outside it, the monorepo-scaffold-toolchain page states the pinned concurrency facts, the workflow-family page states that a reused outcome satisfies gatesGreen at the current head, the nonfunctional page states the 300 s total and 120 s per-step fast-tier bound with its recorded measurement, TDR-0094 is indexed in 00-index.md and the register, and the changeset names a minor release."}
   - id: "AC-09"
-    type: "table"
-    statement: "Given the closed evidence-path grammar, when a candidate prefix is read, then every illegal, forbidden or step-reading entry is refused config.value.invalid before any reuse is computed."
-    vectors:
-      - {input: "README.md or any product, test, script, agent, configuration or workflow prefix", expected: "refused config.value.invalid"}
-      - {input: "a prefix a declared fast- or full-tier step reads", expected: "refused config.value.invalid"}
-      - {input: "an empty value, /, ., a single segment, a value not terminated in /, an absolute path or the whole tree", expected: "refused config.value.invalid"}
-      - {input: "a prefix that is not a directory in the committed tree", expected: "refused config.value.invalid"}
-  - id: "AC-10"
-    type: "table"
-    statement: "Given the closed evidence-path grammar, when a candidate prefix is read, then every illegal, forbidden or step-reading entry is refused config.value.invalid before any reuse is computed."
-    vectors:
-      - {input: "README.md or any product, test, script, agent, configuration or workflow prefix", expected: "refused config.value.invalid"}
-      - {input: "a prefix a declared fast- or full-tier step reads", expected: "refused config.value.invalid"}
-      - {input: "an empty value, /, ., a single segment, a value not terminated in /, an absolute path or the whole tree", expected: "refused config.value.invalid"}
-      - {input: "a prefix that is not a directory in the committed tree", expected: "refused config.value.invalid"}
-  - id: "AC-11"
     type: "table"
     statement: "Given the closed evidence-path grammar, when a candidate prefix is read, then every illegal, forbidden or step-reading entry is refused config.value.invalid before any reuse is computed."
     vectors:
