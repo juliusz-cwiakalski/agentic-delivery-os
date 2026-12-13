@@ -114,7 +114,9 @@ import {
   addQueueDependency,
   admitDispatchRestart,
   appendCommandReceipt,
+  appendEffectsOnly,
   appendOutboxEffect,
+  appendWithEffects,
   beginCommitEffect,
   boardNeedsDecisionHistory,
   buildCeremonyRegistry,
@@ -274,6 +276,7 @@ import {
   type TelemetrySessionTotalsReader,
   tallyFrame,
   tallyIngestDegradation,
+  telemetryAsyncIntent,
   type VerifyGatesCheckRunPage,
   type VerifyGatesDetail,
   type VerifyGatesOpenPrPage,
@@ -296,6 +299,8 @@ import type {
   CredentialFailureReason,
   PlanScope,
   ProviderZoneFacts,
+  StateFailure,
+  StateJsonValue,
 } from "@delivery-os/core/contracts";
 import {
   ACTION_WIP_LIMIT,
@@ -440,6 +445,7 @@ import {
   type SteerOrigin,
   type SteerPhaseFoldView,
   TELEMETRY_CAPTURE_SCHEMA_ID,
+  PHASE_TRANSITION_KIND,
   TELEMETRY_STORAGE_SCHEMA_VERSION,
   type TelemetryIngestCaptureRecord,
   type TelemetryIngestSink,
@@ -523,6 +529,7 @@ import {
   readCeremonyRuns,
   readCeremonyState,
   readChangeTransitionsTolerant,
+  phaseTransitionRecordKey,
   readCloseoutHistory,
   readCommitTelemetry,
   readCoordinatorRecords,
@@ -1413,6 +1420,147 @@ export const createPhaseCommitExtension = (
   runAct: createCommitActRunner(options, (request) => ({
     changeRef: request.skeleton.ref,
     phase: request.skeleton.phaseId ?? "delivery",
+  })),
+  /**
+   * GH-490 API-3: the transition and its telemetry intent are built before the
+   * append and handed to one batch. Live, the transition is first and both land
+   * in one write and one flush; offline, the intent is first (TDR-0090 D6's
+   * offline outbox) and the transition follows.
+   */
+  appendTransitionWithEffects: ({ request, telemetry, liveService, appendSync }) => {
+    if (request.commitSha !== undefined && request.commitIntent !== "atomic") {
+      return {
+        ok: false,
+        error: {
+          kind: "state",
+          code: "state.store.unknown",
+          consequence: "not_landed",
+          location: { path: phaseTransitionRecordKey(request.changeRef) },
+        },
+      };
+    }
+    const current = readChangeTransitionsTolerant(options.store, request.changeRef);
+    if (!current.ok) return current;
+    const record: PhaseTransitionRecord = {
+      changeRef: request.changeRef,
+      phaseId: request.phaseId,
+      operation: request.operation,
+      timestamp: request.timestamp,
+      outcome: "landed",
+      ...(request.reason === undefined ? {} : { reason: request.reason }),
+      ...(request.commitIntent === undefined ? {} : { commitIntent: request.commitIntent }),
+      ...(request.commitIntentBasis === undefined
+        ? {}
+        : { commitIntentBasis: request.commitIntentBasis }),
+      ...(request.commitSha === undefined ? {} : { commitSha: request.commitSha }),
+    };
+    const transitions = [...current.value.transitions, record];
+    const telemetryRecord = telemetry(record.timestamp);
+    const intent = telemetryAsyncIntent({
+      ref: request.changeRef,
+      phaseId: request.phaseId,
+      commitSha: telemetryRecord.commitSha,
+      transitionId: record.timestamp,
+      recordedAt: record.timestamp,
+      content: {
+        schemaId: telemetryRecord.schemaId,
+        changeRef: telemetryRecord.changeRef,
+        ...(telemetryRecord.phaseId === undefined ? {} : { phaseId: telemetryRecord.phaseId }),
+        commitSha: telemetryRecord.commitSha,
+        messageSource: telemetryRecord.messageSource,
+        transport: telemetryRecord.transport,
+        tokenSpend: telemetryRecord.tokenSpend as unknown as StateJsonValue,
+        landedAt: telemetryRecord.landedAt,
+        transitionId: record.timestamp,
+      },
+    });
+    const seam = liveService
+      ? appendWithEffects({
+          store: options.store,
+          fenceToken: request.fenceToken,
+          workItemRef: request.changeRef,
+          sync: {
+            kind: PHASE_TRANSITION_KIND,
+            recordKey: phaseTransitionRecordKey(request.changeRef),
+            payload: transitionPayloadOf(record, transitions) as unknown as StateJsonValue,
+            workItemRef: request.changeRef,
+          },
+          intents: [intent],
+          liveService: true,
+        })
+      : appendEffectsOnly({
+          store: options.store,
+          fenceToken: request.fenceToken,
+          workItemRef: request.changeRef,
+          intents: [intent],
+        });
+    if (!seam.ok) {
+      return {
+        ok: false,
+        error: {
+          kind: "state",
+          code: seam.code as StateFailure["code"],
+          consequence: "not_landed",
+          location: { path: seam.path },
+        },
+      };
+    }
+    if (!liveService) {
+      // The offline outbox landed first; the sync record follows and its own
+      // fault injection stays authoritative. A failed sync leaves the intent
+      // durable for the next service to drain (TDR-0090 D6).
+      const appended = appendSync(request);
+      if (!appended.ok) return appended;
+      return {
+        ok: true,
+        value: {
+          transitionId: appended.value.record.timestamp,
+          transitions: appended.value.transitions,
+          queued: seam.queued,
+          dropped: seam.dropped,
+        },
+      };
+    }
+    return {
+      ok: true,
+      value: {
+        transitionId: record.timestamp,
+        transitions,
+        queued: seam.queued,
+        dropped: seam.dropped,
+      },
+    };
+  },
+});
+
+/** The transition payload shape the registry boundary declares (GH-222 DM-4). */
+const transitionPayloadOf = (
+  record: PhaseTransitionRecord,
+  transitions: readonly PhaseTransitionRecord[],
+): Record<string, unknown> => ({
+  changeRef: record.changeRef,
+  phaseId: record.phaseId,
+  operation: record.operation,
+  timestamp: record.timestamp,
+  outcome: record.outcome,
+  ...(record.reason === undefined ? {} : { reason: record.reason }),
+  ...(record.commitIntent === undefined ? {} : { commitIntent: record.commitIntent }),
+  ...(record.commitIntentBasis === undefined
+    ? {}
+    : { commitIntentBasis: record.commitIntentBasis }),
+  ...(record.commitSha === undefined ? {} : { commitSha: record.commitSha }),
+  transitions: transitions.map((entry) => ({
+    changeRef: entry.changeRef,
+    phaseId: entry.phaseId,
+    operation: entry.operation,
+    timestamp: entry.timestamp,
+    outcome: entry.outcome,
+    ...(entry.reason === undefined ? {} : { reason: entry.reason }),
+    ...(entry.commitIntent === undefined ? {} : { commitIntent: entry.commitIntent }),
+    ...(entry.commitIntentBasis === undefined
+      ? {}
+      : { commitIntentBasis: entry.commitIntentBasis }),
+    ...(entry.commitSha === undefined ? {} : { commitSha: entry.commitSha }),
   })),
 });
 

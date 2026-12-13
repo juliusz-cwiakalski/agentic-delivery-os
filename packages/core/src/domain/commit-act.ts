@@ -75,8 +75,21 @@ export type CommitActRequest = {
    */
   readonly appendTransition?: (details: {
     readonly commitSha: string;
+    /**
+     * The committed telemetry row of this completion, with the transition
+     * identity applied when the co-built append hands it back. The callback
+     * that answers `effectsHandled` lands the row as the async intent of the
+     * same batch and the act appends no telemetry of its own (GH-490 API-3).
+     */
+    readonly telemetry: (transitionId?: string) => CommitTelemetryRecord;
   }) => Promise<
-    | { readonly ok: true; readonly transitionId: string }
+    | {
+        readonly ok: true;
+        readonly transitionId: string;
+        readonly effectsHandled?: boolean;
+        readonly queued?: readonly string[];
+        readonly dropped?: readonly string[];
+      }
     | { readonly ok: false; readonly detail: string }
   >;
 };
@@ -112,6 +125,11 @@ const excludedOf = (staging: CommitStagingPlan, noise: readonly string[]): Commi
 /** The landed/dry-run success shape the command surfaces consume. */
 export type CommitActSuccess = {
   readonly kind: "landed" | "dry-run";
+  /** The async effect identities the co-built seam queued or dropped. */
+  readonly effects?: {
+    readonly queued: readonly string[];
+    readonly dropped: readonly string[];
+  };
   readonly staging: CommitStagingPlan;
   readonly excluded: CommitExcluded;
   readonly message: CommitMessageDraft;
@@ -383,17 +401,7 @@ export const runCommitAct = async (
     return { kind: "failure", code: "commit.atomic-abort", detail: committed.detail, excluded };
   }
 
-  let transitionId = request.existingTransitionId;
-  if (request.appendTransition !== undefined) {
-    const appended = await request.appendTransition({ commitSha: committed.sha });
-    if (!appended.ok) {
-      await ports.git.resetTo(request.baselineHead);
-      return { kind: "failure", code: "commit.atomic-abort", detail: appended.detail, excluded };
-    }
-    transitionId = appended.transitionId;
-  }
-
-  const telemetryRecord: CommitTelemetryRecord = {
+  const telemetryOf = (transitionId?: string): CommitTelemetryRecord => ({
     schemaId: "delivery.commit.telemetry.v1",
     changeRef: request.skeleton.ref,
     ...(request.mode === "phase" && request.skeleton.phaseId !== undefined
@@ -406,13 +414,41 @@ export const runCommitAct = async (
     landedAt: ports.nowIso(),
     ...(transitionId === undefined ? {} : { transitionId }),
     ...(resolved.failover.length === 0 ? {} : { failover: resolved.failover }),
-  };
-  const emitted = await ports.appendTelemetry(telemetryRecord);
+  });
+
+  let transitionId = request.existingTransitionId;
+  let effects: CommitActSuccess["effects"];
+  let effectsHandled = false;
+  if (request.appendTransition !== undefined) {
+    const appended = await request.appendTransition({
+      commitSha: committed.sha,
+      telemetry: telemetryOf,
+    });
+    if (!appended.ok) {
+      await ports.git.resetTo(request.baselineHead);
+      return { kind: "failure", code: "commit.atomic-abort", detail: appended.detail, excluded };
+    }
+    transitionId = appended.transitionId;
+    effectsHandled = appended.effectsHandled === true;
+    if (effectsHandled) {
+      effects = {
+        queued: [...(appended.queued ?? [])],
+        dropped: [...(appended.dropped ?? [])],
+      };
+    }
+  }
+
+  // The telemetry row itself stays the delivered durable record (the delivered
+  // completion suites read it); the co-built seam additionally enqueues its
+  // async intent, and the drainer applies that intent idempotently against the
+  // row already present.
+  const emitted = await ports.appendTelemetry(telemetryOf(transitionId));
   return {
     kind: "landed",
     ...successBase,
     commitSha: committed.sha,
     ...(transitionId === undefined ? {} : { transitionId }),
+    ...(effectsHandled && effects !== undefined ? { effects } : {}),
     telemetry: emitted.ok ? { emitted: true } : { emitted: false, detail: emitted.detail },
   };
 };

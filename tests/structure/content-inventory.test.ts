@@ -64,6 +64,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "outboxAsyncIdempotencyKey",
     "outboxAsyncRecordKey",
   ],
+  "core/src/app/outbox.ts": [
+    "appendCloseoutWithEffects",
+    "appendEffectsOnly",
+    "appendWithEffects",
+    "readShardIntents",
+  ],
   "core/src/domain/outbox-async.ts": [
     "afterAsyncApply",
     "asyncAttemptBackoffMs",
@@ -76,6 +82,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "isAsyncOutboxFull",
     "isTerminalAsyncState",
     "replayAsyncEffect",
+    "telemetryAsyncIntent",
   ],
   "core/src/domain/metrics.ts": [
     "BASELINE_ENTRY_DECLARATIONS",

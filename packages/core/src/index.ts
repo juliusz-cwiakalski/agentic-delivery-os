@@ -215,6 +215,15 @@ export {
   recordRedriveRequest,
   recoverCommitEffect,
 } from "./app/effects.js";
+// The co-built sync-record-plus-async-intent seam (GH-490 API-3).
+export {
+  type AppendWithEffectsInput,
+  appendCloseoutWithEffects,
+  appendEffectsOnly,
+  appendWithEffects,
+  type OutboxSeamResult,
+  readShardIntents,
+} from "./app/outbox.js";
 /**
  * The derived host-index fold (GH-288 F-2, DEC-4, DEC-14, DEC-18): the pure
  * upsert/prune/revision rule over one read, with the DEC-18 key guard.
@@ -2101,6 +2110,7 @@ export {
   type OutboxEnqueueDecision,
   type OutboxLag,
   replayAsyncEffect,
+  telemetryAsyncIntent,
 } from "./domain/outbox-async.js";
 // The pure owner-hold resolver (GH-280 F-1, DM-1, D12).
 export {
