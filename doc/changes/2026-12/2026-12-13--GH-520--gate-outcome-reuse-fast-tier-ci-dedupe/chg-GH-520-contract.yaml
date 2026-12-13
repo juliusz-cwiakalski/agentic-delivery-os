@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 3
-generatedBy: "contract revise@0.1.0"
+revision: 4
+generatedBy: "contract set@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
 changeType: "feat"
@@ -21,6 +21,9 @@ goal:
     - "doc/spec/features/feature-quality-gates-and-pr.md"
     - "doc/spec/features/feature-workflow-family.md"
     - "doc/planning/oss-tooling/milestones/m1/commands/verify-change.md"
+    - "doc/decisions/TDR-0094-gate-outcome-reuse-and-ci-run-dedupe.md"
+    - "doc/decisions/00-index.md"
+    - "doc/decisions/00-register.md"
   scope:
     in:
       - "The capsule gate.outcome payload gains the optional provenance keys tier, productTreeHash, baseTreeHash, toolchainHash and reusedFromSha, and no other key is added"
