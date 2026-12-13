@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 2
+revision: 3
 generatedBy: "contract revise@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
@@ -160,6 +160,7 @@ work:
         - "tests/structure/capsule-contract.test.ts"
         - "tests/structure/config-contract.test.ts"
         - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
       steps:
         - id: "PH-01-S01"
           action: "Add the five optional provenance keys to CAPSULE_PAYLOAD_FIELDS and to CapsuleGatePayload and keep the payload closed"
@@ -174,7 +175,7 @@ work:
           action: "Declare verify.tiers and verify.evidence-paths in the typed catalog and refuse an unknown step, an incomplete full tier and a forbidden exclusion prefix"
           verify: [{cite: "cmd-config"}]
         - id: "PH-01-S05"
-          action: "Declare both tiers and the evidence-path list in .jaiship/config.yaml and add the new files to the content inventory"
+          action: "Declare both tiers and the evidence-path list in .jaiship/config.yaml, add the new files to the content inventory and to the file census"
           verify: [{cite: "cmd-config"}, {cite: "cmd-inventory"}]
       verify: [{cite: "cmd-capsule"}, {cite: "cmd-config"}, {gate: "ts-invariants"}]
       dependsOn: []
@@ -198,6 +199,7 @@ work:
         - "tests/structure/port-contract-inventory.test.ts"
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
       steps:
         - id: "PH-02-S01"
           action: "Declare the identity shape, the built-in evidence prefixes and the digest width as data-only contracts"
@@ -212,7 +214,7 @@ work:
           action: "Prove every AC-06 vector, the determinism of the digest and the refusal of a forbidden exclusion prefix"
           verify: [{cite: "cmd-verify-contract"}]
         - id: "PH-02-S05"
-          action: "Add the port to the port inventory and its fixture and keep the exports parity green"
+          action: "Add the port to the port inventory and its fixture, add the new files to the file census and keep the exports parity green"
           verify: [{cite: "cmd-inventory"}, {gate: "ts-typecheck"}]
       verify: [{cite: "cmd-verify-contract"}, {cite: "cmd-inventory"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-01"]
@@ -243,6 +245,7 @@ work:
         - "tests/gate/gate-wiring-invariants.test.ts"
         - "tests/checks/help-guide-coverage.test.ts"
         - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
       steps:
         - id: "PH-03-S01"
           action: "Implement the pure reuse decision over the recorded outcomes and the current identity, refusing a dirty tree and a fast-tier outcome for a full-tier question"
@@ -257,8 +260,8 @@ work:
           action: "Add check:fast over the same projection and prove the fast plan is a subset of the unchanged twenty-one-step aggregate chain"
           verify: [{cite: "cmd-gate-wiring"}]
         - id: "PH-03-S05"
-          action: "Record the measured per-step fast-tier durations in the change's measurements and re-decide OQ-01 on a miss"
-          verify: [{gate: "ts-test"}]
+          action: "Add the new files to the file census, record the measured per-step fast-tier durations in the change's measurements and re-decide OQ-01 on a miss"
+          verify: [{cite: "cmd-inventory"}, {gate: "ts-test"}]
       verify: [{cite: "cmd-surface"}, {cite: "cmd-gate-wiring"}, {gate: "ts-test"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-02"]
       handover:
