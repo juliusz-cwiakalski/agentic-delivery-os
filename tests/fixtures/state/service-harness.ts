@@ -16,6 +16,7 @@ import type {
   StateServiceOperationRequest,
   StateServiceServer,
 } from "../../../packages/core/src/contracts/index";
+import { foldOutboxLag } from "../../../packages/core/src/domain/outbox-async";
 import { buildRecord } from "../../../packages/core/src/state/ledger";
 import {
   createStateServiceEngine,
@@ -245,6 +246,7 @@ export const buildServiceBackend = (input: {
     servedShards: (root) =>
       root === input.root ? ["group", ...Object.keys(input.shardRecords ?? {}).sort()] : ["group"],
     now: input.edge.now,
+    foldOutboxLag,
     load: () => ({ ok: true, value: engine }),
     loadShard: (_root, shard) => {
       shardLoads.push(shard);

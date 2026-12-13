@@ -13,6 +13,8 @@
  * and codec stay in the PH-01 protocol module.
  */
 import {
+  type AsyncEffectIntent,
+  isCanonicalChangeRef,
   STATE_PROTOCOL_VERSION,
   STATE_SERVICE_MAX_FRAME_BYTES,
   STATE_SERVICE_SNAPSHOT_CADENCE_FRAMES,
@@ -31,10 +33,8 @@ import {
   type StateServiceResult,
   type StateServiceStatusSnapshot,
   type StateServiceTelemetrySnapshot,
-  isCanonicalChangeRef,
 } from "#contracts";
 import { routeRecord } from "../shard/routing.js";
-import { foldOutboxLag } from "../../domain/outbox-async.js";
 import type { StateServiceEngine } from "./engine.js";
 import {
   completeStateServiceHello,
@@ -69,6 +69,21 @@ export type StateServiceServerHandlers = {
   readonly onShardLoaded?: (root: string, shard: string) => void;
   /** Every served shard key of one root; the group store is always `group`. */
   readonly servedShards?: (root: string) => readonly string[];
+  /**
+   * The pure lag fold the stats snapshot uses (GH-490 API-5): the state tier
+   * imports contracts only, so the composition supplies the domain fold.
+   */
+  readonly foldOutboxLag: (
+    intents: readonly AsyncEffectIntent[],
+    nowMs?: number,
+  ) => {
+    readonly pending: number;
+    readonly inFlight: number;
+    readonly applied: number;
+    readonly deadLettered: number;
+    readonly dropped: number;
+    readonly oldestAgeMs?: number;
+  };
   /** Group-commit one batch against an engine and the durable ledger. */
   readonly commit: (
     root: string,
@@ -378,7 +393,7 @@ export const createStateServiceServer = (
         const intents = read.value.records
           .filter((record) => record.kind === "outbox.effect")
           .map((record) => record.payload as never);
-        const lag = foldOutboxLag(intents, handlers.now());
+        const lag = handlers.foldOutboxLag(intents, handlers.now());
         facts.push({
           shard,
           state: "known",

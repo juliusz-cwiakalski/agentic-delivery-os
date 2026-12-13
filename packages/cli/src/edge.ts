@@ -3351,7 +3351,7 @@ export const createCloseoutComposition = (
         // enqueue their `telemetry` intent through the enqueue seam. The
         // delivered rows stay the durable read the spend join folds and the
         // drainer applies the intent idempotently against them; a refused
-        // enqueue never fails the non-gating capture (DEC-04).
+        // enqueue never fails the non-gating harness capture — see DEC-04.
         const seen = new Set(readShardIntents(options.store).map((intent) => intent.effectId));
         const intents = [
           ...capture.records.map(harnessTelemetryAsyncIntent),

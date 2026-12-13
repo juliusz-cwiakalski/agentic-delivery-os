@@ -18,6 +18,7 @@ import {
   decodeStateServiceFrame,
   encodeStateServiceFrame,
   encodeStateServiceSnapshot,
+  foldOutboxLag,
   loadStateServiceShard,
   loadVerifiedStateServiceEngine,
   type OutboxApplyPorts,
@@ -579,6 +580,7 @@ const runForeground = async (
     servedRoots: [composition.primaryRoot],
     servedShards: servedShardKeys,
     now: edge.now,
+    foldOutboxLag,
     load: (root) =>
       root === composition.primaryRoot
         ? { ok: true, value: engine }

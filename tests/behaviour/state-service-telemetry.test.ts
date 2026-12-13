@@ -213,6 +213,7 @@ describe("PH-05 an intent enqueued after the service starts drains without a res
       nowMs: () => Date.now(),
       newFenceToken: () => crypto.randomUUID(),
       idleMs: 5,
+      wait: (milliseconds) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds)),
     });
     try {
       // The service is already draining an empty outbox when the intent lands

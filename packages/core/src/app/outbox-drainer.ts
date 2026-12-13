@@ -195,7 +195,11 @@ export type OutboxDrainLoop = {
  * pass in flight before it exits.
  */
 export const startOutboxDrain = (
-  input: OutboxDrainInput & { readonly idleMs?: number },
+  input: OutboxDrainInput & {
+    readonly idleMs?: number;
+    /** The wait between passes, injected by the service edge (no ambient timer). */
+    readonly wait: (milliseconds: number) => Promise<void>;
+  },
 ): OutboxDrainLoop => {
   const idle = input.idleMs ?? 250;
   let running = true;
@@ -208,8 +212,7 @@ export const startOutboxDrain = (
         // A failed pass is retried on the next idle tick; nothing is lost.
       }
       if (!running) return;
-      if (input.wait !== undefined) await input.wait(idle);
-      else await new Promise<void>((resolve) => setTimeout(resolve, idle));
+      await input.wait(idle);
     }
   };
   inFlight = pass();

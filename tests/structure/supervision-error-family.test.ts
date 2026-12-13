@@ -131,6 +131,10 @@ describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
     // the other additive sets so the positional comparison stays against the
     // pre-change capture.
     const NEW_GH489_CODES = new Set(["state.service.unavailable", "state.service.at-seq"]);
+    // GH-490 appends the async-outbox bound row; it is excluded like the other
+    // additive sets so the positional comparison stays against the pre-change
+    // capture.
+    const NEW_GH490_CODES = new Set(["state.outbox.full"]);
     const baselineCodes = new Set(baseline.rows.map((row) => row[0]));
     const live = entries.filter(
       (entry) =>
@@ -146,7 +150,8 @@ describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
         !NEW_GH445_CODES.has(entry.code) &&
         !NEW_GH426_CODES.has(entry.code) &&
         !NEW_GH496_CODES.has(entry.code) &&
-        !NEW_GH489_CODES.has(entry.code),
+        !NEW_GH489_CODES.has(entry.code) &&
+        !NEW_GH490_CODES.has(entry.code),
     );
     expect(live).toHaveLength(150);
     expect(live.map(tupleOf)).toEqual(baseline.rows.map((row) => [...row]));

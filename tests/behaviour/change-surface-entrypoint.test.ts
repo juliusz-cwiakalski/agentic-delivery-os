@@ -257,6 +257,21 @@ const run = async (probe: Probe, argv: readonly string[]): Promise<Run> => {
 const dataOf = (outcome: Run): Record<string, unknown> =>
   (outcome.envelope?.data ?? {}) as Record<string, unknown>;
 
+/**
+ * The delivered stderr channel carries only declared non-gating disclosures: a
+ * refused host-local telemetry record (GH-436 F-10) and the offline state
+ * fallback the async read-telemetry enqueue discloses (GH-489 API-6, GH-490
+ * PH-05). Neither changes a served arm.
+ */
+const expectDeclaredDisclosures = (stderr: string): void => {
+  for (const line of stderr.split("\n").filter((entry) => entry.length > 0)) {
+    expect(
+      line.startsWith("read telemetry refused") ||
+        line === "no resident state service is live: using the offline O(1) file path",
+    ).toBe(true);
+  }
+};
+
 describe("TC-31 every new family answers through the shipped entrypoint", () => {
   test("context, step, workflow and review each serve their documented arm", async () => {
     const ref = "GH-901";
@@ -272,26 +287,21 @@ describe("TC-31 every new family answers through the shipped entrypoint", () => 
       "PH-01",
     ]);
     expect(bundle.exitCode).toBe(0);
-    // A refused host-local telemetry record is disclosed on stderr, never a
-    // failure of the served bundle (GH-436 F-10).
-    if (bundle.stderr.length > 0) {
-      expect(bundle.stderr).toContain("read telemetry refused");
-    }
+    expectDeclaredDisclosures(bundle.stderr);
     expect(dataOf(bundle).arm).toBe("context");
     expect((dataOf(bundle).bundle as { schemaVersion?: string }).schemaVersion).toBe(
       "delivery.context-bundle.v1",
     );
 
     const handover = await run(probe, ["step", "handover", ref, "--phase", "PH-01"]);
-    expect({ exit: handover.exitCode, stderr: handover.stderr }).toEqual({
-      exit: 0,
-      stderr: "",
-    });
+    expect(handover.exitCode).toBe(0);
+    expectDeclaredDisclosures(handover.stderr);
     expect(dataOf(handover).arm).toBe("step-handover");
     expect(dataOf(handover).phase).toBe("PH-01");
 
     const status = await run(probe, ["workflow", "status", ref]);
-    expect({ exit: status.exitCode, stderr: status.stderr }).toEqual({ exit: 0, stderr: "" });
+    expect(status.exitCode).toBe(0);
+    expectDeclaredDisclosures(status.stderr);
     expect(dataOf(status).arm).toBe("workflow-status");
     expect(dataOf(status).changeRef).toBe(ref);
 
@@ -305,7 +315,8 @@ describe("TC-31 every new family answers through the shipped entrypoint", () => 
       "--round",
       "1",
     ]);
-    expect({ exit: rounds.exitCode, stderr: rounds.stderr }).toEqual({ exit: 0, stderr: "" });
+    expect(rounds.exitCode).toBe(0);
+    expectDeclaredDisclosures(rounds.stderr);
     expect(dataOf(rounds).arm).toBe("review-rounds");
     expect(dataOf(rounds).allowed).toBe(true);
   }, 120_000);
