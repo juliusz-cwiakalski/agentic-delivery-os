@@ -134,17 +134,13 @@ describe("TC-01 / TC-11 shipped-default, configured and incident rows", () => {
           ? evaluateHarnessVersion(row.raw)
           : evaluateHarnessVersion(row.raw, row.window);
       expect(evaluation.verdict, row.id).toBe(row.verdict);
-      expect(evaluation.observedVersion, row.id).toBe(
-        normalizeHarnessVersion(row.raw) ?? null,
-      );
+      expect(evaluation.observedVersion, row.id).toBe(normalizeHarnessVersion(row.raw) ?? null);
     }
   });
 
   test("the incident line is outside the shipped default and inside the declared window", () => {
     expect(evaluateHarnessVersion(INCIDENT_VERSION_LINE).verdict).toBe("outside");
-    expect(evaluateHarnessVersion(INCIDENT_VERSION_LINE, CONFIGURED_WINDOW).verdict).toBe(
-      "inside",
-    );
+    expect(evaluateHarnessVersion(INCIDENT_VERSION_LINE, CONFIGURED_WINDOW).verdict).toBe("inside");
   });
 
   test("the shipped default resolves with origin shipped and the declared window with origin configured", () => {

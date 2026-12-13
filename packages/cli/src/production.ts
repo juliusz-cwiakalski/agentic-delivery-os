@@ -1995,8 +1995,7 @@ export type ProductionHarnessFacts = {
 };
 
 /** The exact operator edit the outside refusal names (GH-480; TDR-0091). */
-const HARNESS_VERSION_WINDOW_EDIT_EXAMPLE =
-  'versionWindow: ["2.5", "2.4", "2.3", "2.2"]' as const;
+const HARNESS_VERSION_WINDOW_EDIT_EXAMPLE = 'versionWindow: ["2.5", "2.4", "2.3", "2.2"]' as const;
 
 /** The refusal a resolved facts set implies, or `undefined` when it admits. */
 export const harnessFactsRefusal = (

@@ -275,9 +275,7 @@ export const renderDispatchStatusText = (data: DispatchStatusData): string => {
         ]),
     // GH-480: one additive line each when the lane record carries the fact;
     // absent renders byte-identically to the preserved golden.
-    ...(data.versionWindow === undefined
-      ? []
-      : [`versionWindow=${data.versionWindow.join(",")}`]),
+    ...(data.versionWindow === undefined ? [] : [`versionWindow=${data.versionWindow.join(",")}`]),
     ...(data.versionWindowOrigin === undefined
       ? []
       : [`versionWindowOrigin=${data.versionWindowOrigin}`]),

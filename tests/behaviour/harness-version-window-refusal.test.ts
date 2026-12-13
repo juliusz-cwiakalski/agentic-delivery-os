@@ -38,8 +38,9 @@ const outsideFacts = (input: {
   versionWindowOrigin: input.origin,
 });
 
-const HINT = ERROR_TABLE.find((entry) => entry.code === "harness.version.unsupported")
-  ?.remediationHint;
+const HINT = ERROR_TABLE.find(
+  (entry) => entry.code === "harness.version.unsupported",
+)?.remediationHint;
 
 describe("TC-07 the outside summary is one bounded actionable line", () => {
   test("it names the observed version, every effective minor, the key and an exact edit", () => {

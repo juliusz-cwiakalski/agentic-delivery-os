@@ -217,8 +217,7 @@ const isAttemptRecord = (value: unknown): value is DispatchAttemptRecord =>
     value.modeOrigin === "configured") &&
   // GH-480: the effective window and origin, optional and validated when present.
   (value.versionWindow === undefined || isHarnessVersionWindow(value.versionWindow)) &&
-  (value.versionWindowOrigin === undefined ||
-    isVersionWindowOrigin(value.versionWindowOrigin)) &&
+  (value.versionWindowOrigin === undefined || isVersionWindowOrigin(value.versionWindowOrigin)) &&
   // GH-426 DM-1: the observed run, optional and validated when present.
   (value.observedRun === undefined || isObservedRun(value.observedRun));
 
@@ -590,7 +589,8 @@ export const isDispatchLaneRecord = (value: unknown): value is DispatchLaneRecor
   // rather than reaching a surface.
   if (value.seats !== undefined && !isLaneSeats(value.seats)) return false;
   // GH-480: the effective window and origin, optional and validated when present.
-  if (value.versionWindow !== undefined && !isHarnessVersionWindow(value.versionWindow)) return false;
+  if (value.versionWindow !== undefined && !isHarnessVersionWindow(value.versionWindow))
+    return false;
   if (
     value.versionWindowOrigin !== undefined &&
     !isVersionWindowOrigin(value.versionWindowOrigin)

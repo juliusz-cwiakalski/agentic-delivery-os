@@ -44,6 +44,8 @@ const ACTIVE_KEYS = [
   "schema",
   "sessionId",
   "state",
+  "versionWindow",
+  "versionWindowOrigin",
 ].sort();
 
 const TERMINAL_KEYS = [
