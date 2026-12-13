@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-480"
-revision: 14
+revision: 15
 generatedBy: "contract revise@0.1.0"
 title: "Admit a newer harness minor through the configured version window"
 kind: "fix"
@@ -172,15 +172,13 @@ work:
         - "packages/core/src/contracts/index.ts"
         - "packages/core/src/domain/harness-version-window.ts"
         - "packages/core/src/domain/harness-registry.ts"
-        - "packages/core/src/domain/index.ts"
         - "tests/fixtures/harness/version.ts"
         - "tests/behaviour/harness-version-window.test.ts"
-        - "tests/behaviour/harness-config.test.ts"
-        - "tests/behaviour/config-schema.test.ts"
         - "tests/structure/harness-version-window-contract.test.ts"
         - "tests/structure/content-inventory.test.ts"
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - {path: "tests/behaviour/harness-version-window-config.test.ts", edit: "add"}
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
       steps:
         - id: "PH-02-S01"
           action: "Add harness.versionWindow to HARNESS_BRANCH as an optional array of strings, declare the minor grammar ^[0-9]{1,3}\\.[0-9]{1,3}$, the 16-entry cap, the shipped/configured origin vocabulary and the window type in the contracts tier, and export them through the contracts index. The structure pin and both inventory pins move with the key in this step, so the step's verify passes without waiting for S04."
@@ -217,14 +215,17 @@ work:
         - "packages/core/src/contracts/error-table.ts"
         - "packages/core/src/app/dispatch.ts"
         - "packages/core/src/app/dispatch-ledger.ts"
-        - "packages/core/src/app/dispatch-lane-view.ts"
-        - "packages/cli/src/commands/dispatch.ts"
         - "packages/cli/src/output/dispatch-text.ts"
-        - "tests/behaviour/harness-version-gate.test.ts"
         - "tests/behaviour/harness-refusal-side-effects.test.ts"
         - {path: "tests/behaviour/harness-version-window-admission.test.ts", edit: "add"}
         - {path: "tests/behaviour/harness-version-window-refusal.test.ts", edit: "add"}
         - {path: "tests/behaviour/dispatch-harness-window-evidence.test.ts", edit: "add"}
+        - "packages/core/src/domain/dispatch-operator-view.ts"
+        - "tests/structure/dispatch-contract.test.ts"
+        - "tests/structure/error-table.test.ts"
+        - "tests/fixtures/events/error-table-baseline.json"
+        - "tests/fixtures/supervise/error-table-baseline.json"
+        - "doc/spec/features/feature-result-contract.md"
       steps:
         - id: "PH-03-S01"
           action: "Pass the resolved effective window and its origin through createHarnessAdmission into resolveHarnessInstance, and carry them on ProductionHarnessFacts beside kind, observedVersion, versionVerdict, mode and modeOrigin."
@@ -252,7 +253,6 @@ work:
         - "doc/spec/features/feature-config-layer.md"
         - "doc/spec/features/feature-dispatch-engine.md"
         - "doc/guides/local-install.md"
-        - "tests/checks/doc-conformance.test.ts"
         - {path: ".changeset/gh-480-harness-version-window-admission-minor.md", edit: "add"}
       steps:
         - id: "PH-04-S01"
