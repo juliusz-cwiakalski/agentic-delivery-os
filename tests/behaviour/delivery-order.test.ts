@@ -142,8 +142,8 @@ describe("AC-02 the order is deterministic and the waves respect independence", 
     expect(data.truncated).toBe(false);
     // The surface-map read is disclosed, never assumed (RFIND-05).
     expect(data.surfaceMap).toBe("unreadable");
-    expect(
-      computeDeliveryOrder({ entries, laneCap: 2, surfaceMap: "read" }).surfaceMap,
-    ).toBe("read");
+    expect(computeDeliveryOrder({ entries, laneCap: 2, surfaceMap: "read" }).surfaceMap).toBe(
+      "read",
+    );
   });
 });
