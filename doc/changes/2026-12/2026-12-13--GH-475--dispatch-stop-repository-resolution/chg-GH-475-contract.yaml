@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-475"
-revision: 21
+revision: 22
 generatedBy: "contract revise@0.1.0"
 title: "dispatch stop mounts the operator stop surface and resolves a running lane's repository"
 kind: "fix"
@@ -120,7 +120,7 @@ proofs:
 work:
   phases:
     - id: "PH-01"
-      title: "mount the stop surface and resolve a running lane"
+      title: "Mount the operator stop and resolve a running lane's repository"
       goal: "The composed production dispatch runtime supplies stop through one factory shared with the inner run composition's stop member, resolving harness settings per invocation so a rejected resolution answers the stop's own explicitly declared `input.value.rejected`, not the run arm's `resolution.code`; the stop request resolves the checkout identity exactly as status does when the ref names a lane record or a queued entry and answers undefined otherwise, so a live lane parks once and its terminate seam is signalled once, the five refusal arms, both canonical until forms and the queued-entry gate stay as declared, and GH-999 keeps the named identity refusal."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-07"]
       paths:
