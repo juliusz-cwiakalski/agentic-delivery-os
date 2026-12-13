@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 36
+revision: 37
 generatedBy: "contract revise@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
@@ -180,7 +180,7 @@ work:
         - "tests/structure/config-contract.test.ts"
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/inventory.json"
-        - "tests/structure/port-contract-inventory.test.ts"
+        - {path: "tests/structure/port-contract-inventory.test.ts", access: "read"}
         - "tests/fixtures/ports/v1-contract-inventory.json"
       steps:
         - id: "PH-01-S01"
@@ -217,7 +217,7 @@ work:
         - {path: "packages/adapters/src/git/product-tree.ts", edit: "add"}
         - "packages/adapters/src/git/index.ts"
         - "tests/structure/verify-gates-contract.test.ts"
-        - "tests/structure/port-contract-inventory.test.ts"
+        - {path: "tests/structure/port-contract-inventory.test.ts", access: "read"}
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/inventory.json"
@@ -269,8 +269,8 @@ work:
         - "tests/checks/help-guide-coverage.test.ts"
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/inventory.json"
-        - "tests/structure/port-contract-inventory.test.ts"
-        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - {path: "tests/structure/port-contract-inventory.test.ts", access: "read"}
+        - {path: "tests/fixtures/ports/v1-contract-inventory.json", access: "read"}
       steps:
         - id: "PH-03-S01"
           action: "Implement the pure reuse decision over the recorded outcomes and the current identities, refusing a dirty tree, a fast-tier outcome for a full-tier question and a same-head duplicate"
