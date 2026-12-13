@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-521"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "Compose commit, pull request and squash messages from one typed change context and declarative templates"
 kind: "feature"
 changeType: "feat"
@@ -618,7 +618,14 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "A repository override diverges from the defaults and breaks release tooling.", mitigation: "The override is versioned, message lint validates it, the golden tests compare the rendered examples, and the header grammar is validated before every landing."}
+    - {id: "RSK-02", statement: "Removing the sanitizer admits a fabricated tracker reference.", mitigation: "The tracker grammar is configuration and a foreign reference is refused; the regression tests cover the old false positives and a real foreign reference."}
+    - {id: "RSK-03", statement: "The phase title transform produces an awkward subject.", mitigation: "The full title opens the body, lint warns on a too-short or verb-less subject, and the two title fixtures are reviewed as golden files."}
+    - {id: "RSK-04", statement: "The evidence block states something false.", mitigation: "Evidence is copied from recorded events only, an absent fact omits its line, and nothing is inferred."}
+    - {id: "RSK-05", statement: "The squash body grows again into a commit inventory.", mitigation: "A hard bound at squash-preflight refuses an over-bound body and an inventory body, and authored text over the bound is refused rather than cut."}
+    - {id: "RSK-06", statement: "The context hash or the telemetry grows large.", mitigation: "The hash is fixed size and the context itself is never stored in telemetry; the record payload stays a declared member list."}
+    - {id: "RSK-07", statement: "The pull request body breaks a consumer that expects the contract description verbatim.", mitigation: "The title stays verbatim, the body change is called out in the GH-496 spec and tests, and a repository override can restore a description-only body."}
 notes:
   - {name: "command-policy-bound", readBy: ["pm", "coder", "reviewer"], text: "The contract cites only vectors the merge-base command policy admits: bun test, pnpm typecheck and pnpm check:boundaries. Preflight executes every declared command once per definition and once per citation field, so every cited file exists on the base and the proof tests this change adds are obligations (PROOF-* and proofs.tests), not verify vectors; the new suites join the repository test gate once authored, and each phase verify names the delivered suites nearest its surface. pnpm check, pnpm lint, pnpm test and jaiship message lint run as coder or gate evidence outside the contract."}
   - {name: "dogfood-sequencing", readBy: ["pm", "coder", "reviewer"], text: "This change's own commits before PH-04 use the delivered inline path; from PH-04 its step, review, workflow and contract commits render through the service, and its landing and pull request text from PH-05. PH-06 records the dogfood evidence in the change artifacts and in the phase note, never as contract progress. The repository squash setting PR_BODY is an owner action and an operational prerequisite, never a code change; message landing is the backstop that keeps a fallback out of the inventory shape."}
