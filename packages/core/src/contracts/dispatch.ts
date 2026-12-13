@@ -20,6 +20,7 @@ import type {
   HarnessSeatBinding,
   HarnessSessionHandle,
   HarnessVersionVerdict,
+  HarnessVersionWindowOrigin,
 } from "./harness.js";
 import type { CommandResultError } from "./result.js";
 
@@ -372,6 +373,13 @@ export type DispatchAttemptRecord = {
   /** The selected integration mode, and its origin (DEC-2, TDR-0042). */
   readonly mode?: HarnessMode;
   readonly modeOrigin?: HarnessModeOrigin;
+  /**
+   * The effective version window this attempt ran under and its origin
+   * (GH-480; TDR-0091). Additive and optional: absent on a pre-change record,
+   * validated when present, and never a failure-envelope member.
+   */
+  readonly versionWindow?: readonly string[];
+  readonly versionWindowOrigin?: HarnessVersionWindowOrigin;
   /**
    * The run this attempt's terminal iteration observed from its start to its
    * end (GH-426 DM-1, DEC-5, DEC-12). Present exactly when the terminal
@@ -786,6 +794,13 @@ export type DispatchLaneRecord = {
    * and whose surfaces answer the `resolved-at-read` basis instead.
    */
   readonly seats?: DispatchLaneSeats;
+  /**
+   * The effective version window the lane was admitted under and its origin
+   * (GH-480; TDR-0091). Additive and optional: absent on a pre-change record
+   * and on a lane whose facts were not resolved; validated when present.
+   */
+  readonly versionWindow?: readonly string[];
+  readonly versionWindowOrigin?: HarnessVersionWindowOrigin;
   readonly recordedAt: string;
 };
 
@@ -1372,3 +1387,47 @@ export type SeatBindingProjectionRead = {
 export type SeatBindingProjectionReadPort = (input: {
   readonly sessionIds: readonly string[];
 }) => SeatBindingProjectionRead;
+
+/* --------------------------- the prep wave (GH-497) --------------------------- */
+
+/** The `dispatch wave` payload identity: one bounded contract-only prep wave. */
+export const DISPATCH_WAVE_SCHEMA_VERSION = "delivery.dispatch-wave.v1" as const;
+
+/** The reference bound of one prep wave: the queue family's positional bound. */
+export const DISPATCH_WAVE_MAX_REFS = 16 as const;
+
+/** Why a requested ref did not start in this invocation. */
+export const DISPATCH_WAVE_HOLD_REASONS = ["lane-cap"] as const;
+
+/** One prep-wave hold reason. */
+export type DispatchWaveHoldReason = (typeof DISPATCH_WAVE_HOLD_REASONS)[number];
+
+/** The two started-lane outcomes, named so no dispatch module re-declares a token literal. */
+export const DISPATCH_WAVE_OUTCOME_COMPLETED = "completed" as const;
+export const DISPATCH_WAVE_OUTCOME_FAILED = "failed" as const;
+
+/** One started prep lane's outcome; `completed` is the run's own success. */
+export type DispatchWaveLaneOutcome =
+  | typeof DISPATCH_WAVE_OUTCOME_COMPLETED
+  | typeof DISPATCH_WAVE_OUTCOME_FAILED;
+
+/** One started prep lane's outcome. */
+export type DispatchWaveLane = {
+  readonly ref: string;
+  readonly outcome: DispatchWaveLaneOutcome;
+  readonly kind?: string;
+  readonly code?: string;
+};
+
+/** The `dispatch wave <ref...>` payload: what started and what is held, under the cap. */
+export type DispatchWaveData = {
+  readonly schemaVersion: typeof DISPATCH_WAVE_SCHEMA_VERSION;
+  readonly result: "wave";
+  readonly mode: "prep";
+  /** The configured `lane.max-concurrent-lanes` this invocation respected. */
+  readonly cap: number;
+  readonly requested: number;
+  readonly started: readonly DispatchWaveLane[];
+  readonly held: readonly string[];
+  readonly holdReason?: DispatchWaveHoldReason;
+};

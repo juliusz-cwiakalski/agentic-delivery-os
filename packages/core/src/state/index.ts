@@ -648,6 +648,11 @@ export const createSingleStateStore = (
   const headerPath = `${stateDirectory}/header.${workspace}.json`;
   const indexPath = `${stateDirectory}/index.${workspace}.sqlite`;
   const fencePath = `${stateDirectory}/fence.${workspace}.lock`;
+  // The recovery mutex (GH-472 AC-01/AC-08): one writer at a time may observe,
+  // re-read and remove a stale fence, so no second recoverer can interleave
+  // between another's re-read and its removal. Its name carries no `/fence.`
+  // segment, so the fence artifacts stay exactly the one lock file.
+  const fenceRecoveryPath = `${stateDirectory}/fence-recovery.${workspace}.lock`;
   const documentsDirectory = `${stateDirectory}/documents.${workspace}`;
   // Quarantine artifacts live outside the documents and index namespaces and
   // are never served as content (GH-222 DM-2).
@@ -1091,20 +1096,29 @@ export const createSingleStateStore = (
     });
   };
 
-  const lockState = (): { held: boolean; stale: boolean; token?: string } => {
-    if (!edge.exists(fencePath)) return { held: false, stale: false };
+  /**
+   * The observed fence. `stale` is the delivered refusal predicate: an
+   * unreadable fence is treated as held and stale. `recorded` says the
+   * staleness comes from a parsed fence's recorded acquisition beyond
+   * `staleFenceMs`; a fence caught mid-creation (created exclusively and written
+   * just after) is unreadable and therefore never removed by an acquiring
+   * writer, so a live fence is never stolen (GH-472 AC-01, AC-08).
+   */
+  const lockState = (): { held: boolean; stale: boolean; recorded: boolean; token?: string } => {
+    if (!edge.exists(fencePath)) return { held: false, stale: false, recorded: false };
     let parsed: unknown;
     try {
       parsed = JSON.parse(edge.readText(fencePath));
     } catch {
-      return { held: true, stale: true };
+      return { held: true, stale: true, recorded: false };
     }
-    if (!isLockContent(parsed)) return { held: true, stale: true };
+    if (!isLockContent(parsed)) return { held: true, stale: true, recorded: false };
     const token = typeof parsed.token === "string" ? parsed.token : undefined;
     const acquiredAtMs = Number(parsed.acquiredAtMs);
+    const recorded = Number.isFinite(acquiredAtMs);
     const age = edge.now() - acquiredAtMs;
-    const stale = !Number.isFinite(acquiredAtMs) || age > staleFenceMs;
-    return { held: true, stale, ...(token !== undefined ? { token } : {}) };
+    const stale = !recorded || age > staleFenceMs;
+    return { held: true, stale, recorded, ...(token !== undefined ? { token } : {}) };
   };
 
   const ensureRoot = (): void => {
@@ -1251,6 +1265,52 @@ export const createSingleStateStore = (
       workspaceId: identity.workspaceId,
       fenceNamespace: identity.fenceNamespace,
     }) as StateFenceHandle;
+
+  /** The recovery mutex content: the holder token and its acquisition time. */
+  const recoveryMutexContent = (token: string): string =>
+    `${JSON.stringify({ namespace: identity.fenceNamespace, token, acquiredAtMs: edge.now() })}\n`;
+
+  /**
+   * Take the recovery mutex (GH-472 AC-01/AC-08): `acquired` when this writer
+   * may run the observe -> re-read -> remove sequence, `busy` while another
+   * does. Only a PARSEABLE mutex older than the fence staleness window is aged
+   * out — a mutex caught mid-creation is never mistaken for a dead recoverer,
+   * because two recoverers in that sequence is exactly what hands one of them a
+   * fresh fence to remove.
+   */
+  const acquireRecoveryMutex = (token: string): "acquired" | "busy" => {
+    try {
+      if (!edge.exists(stateDirectory)) edge.ensureDirectory(stateDirectory);
+      if (edge.createExclusiveFile(fenceRecoveryPath, recoveryMutexContent(token))) {
+        return "acquired";
+      }
+      let acquiredAtMs = Number.NaN;
+      try {
+        const parsed: unknown = JSON.parse(edge.readText(fenceRecoveryPath));
+        acquiredAtMs =
+          isLockContent(parsed) && typeof parsed.acquiredAtMs === "number"
+            ? parsed.acquiredAtMs
+            : Number.NaN;
+      } catch {
+        return "busy";
+      }
+      if (!(edge.now() - acquiredAtMs > staleFenceMs)) return "busy";
+      edge.removeFile(fenceRecoveryPath);
+      return edge.createExclusiveFile(fenceRecoveryPath, recoveryMutexContent(token))
+        ? "acquired"
+        : "busy";
+    } catch {
+      return "busy";
+    }
+  };
+
+  const releaseRecoveryMutex = (): void => {
+    try {
+      edge.removeFile(fenceRecoveryPath);
+    } catch {
+      // Best effort: a leftover mutex ages out at the next stale recovery.
+    }
+  };
 
   const artifactPathFor = (name: string): string => `${stateDirectory}/${name}`;
 
@@ -1428,9 +1488,45 @@ export const createSingleStateStore = (
             ? 1
             : Math.max(2, Math.ceil(requestedWaitMs / FENCE_RETRY_BASE_MS) + 1);
       const waitStartedAt = edge.now();
+      // A holderless stale fence is recovered at most once per call, inside the
+      // same bounded acquire (GH-472 AC-01, PROOF-01): the removal is guarded by
+      // an immediate `lockState` re-read so a fence that became fresh between
+      // the observation and the removal is never removed. After the removal the
+      // call falls through to its own create attempt, so a single-attempt
+      // (`--no-wait`) call performs one recovery and one acquire.
+      let recoveryAttempted = false;
       for (let attempts = 1; ; attempts += 1) {
         const lock = lockState();
-        if (!lock.held) {
+        let held = lock.held;
+        if (held && lock.stale && lock.recorded && !recoveryAttempted) {
+          recoveryAttempted = true;
+          // The recovery mutex: exactly one writer runs the observe -> re-read ->
+          // remove sequence. A mutex left by a crashed recoverer is itself
+          // aged out by the same staleness window, and is never mistaken for the
+          // fence.
+          const mutex = acquireRecoveryMutex(token);
+          if (mutex === "acquired") {
+            try {
+              const beforeRemoval = lockState();
+              if (beforeRemoval.held && beforeRemoval.stale && beforeRemoval.recorded) {
+                try {
+                  edge.removeFile(fencePath);
+                } catch {
+                  return fail("state.write.failed", { path: fencePath });
+                }
+                // Crash barrier: the stale fence is gone; the writer killed here
+                // leaves an acquired-looking store to the next writer's recovery.
+                edge.raiseFault("fence-after-recovery");
+                held = false;
+              } else {
+                held = beforeRemoval.held;
+              }
+            } finally {
+              releaseRecoveryMutex();
+            }
+          }
+        }
+        if (!held) {
           try {
             if (!edge.exists(stateDirectory)) edge.ensureDirectory(stateDirectory);
             const created = edge.createExclusiveFile(
@@ -1463,6 +1559,22 @@ export const createSingleStateStore = (
         if (requestedWaitMs !== 0 && attempts < maxAttempts && elapsedMs < boundMs) {
           edge.sleep(FENCE_RETRY_BASE_MS + fenceJitter(token, attempts));
           continue;
+        }
+        // Self-healing mutex: a recoverer that died between the mutex's create
+        // and its write leaves an unreadable marker, and every later recovery
+        // would stay busy. Removing it here is best effort and never touches a
+        // parseable (live) mutex.
+        if (recoveryAttempted) {
+          try {
+            const parsed: unknown = JSON.parse(edge.readText(fenceRecoveryPath));
+            void parsed;
+          } catch {
+            try {
+              if (edge.exists(fenceRecoveryPath)) edge.removeFile(fenceRecoveryPath);
+            } catch {
+              // Best effort only.
+            }
+          }
         }
         return fail("state.lock.busy", {
           path: fencePath,
@@ -1502,24 +1614,39 @@ export const createSingleStateStore = (
 
     recoverFence(token: string): StateResult<StateFenceRecoveryReport> {
       if (failure !== undefined) return { ok: false, error: failure };
-      const lock = lockState();
-      if (!lock.held || !lock.stale) return fail("state.lock.busy", { path: fencePath });
-      const recoveredAtMs = edge.now();
-      try {
-        // Explicit recovery clears the stale lock and reports it; the next
-        // writer acquires normally. Nothing is stolen silently.
-        edge.removeFile(fencePath);
-      } catch {
-        return fail("state.write.failed", { path: fencePath });
+      const observed = lockState();
+      if (!observed.held || !observed.stale) return fail("state.lock.busy", { path: fencePath });
+      // The operator recovery runs the SAME guarded sequence as acquire-time
+      // recovery (GH-472 AC-01/AC-02, RFIND-21): take the transient recovery
+      // mutex (try-only), re-read under it, and remove only a fence that is
+      // still held AND still stale. A concurrent acquire-time recoverer and the
+      // CLI can therefore never both remove, and this path never unlinks the
+      // fresh fence a writer acquired between observation and removal.
+      if (acquireRecoveryMutex(token) !== "acquired") {
+        return fail("state.lock.busy", { path: fencePath });
       }
-      activeHandles.clear();
-      edge.raiseFault("fence-after-recovery");
-      return ok({
-        token,
-        staleToken: lock.token ?? "",
-        recoveredAtMs,
-        path: fencePath,
-      });
+      try {
+        const lock = lockState();
+        if (!lock.held || !lock.stale) return fail("state.lock.busy", { path: fencePath });
+        const recoveredAtMs = edge.now();
+        try {
+          // Explicit recovery clears the stale lock and reports it; the next
+          // writer acquires normally. Nothing is stolen silently.
+          edge.removeFile(fencePath);
+        } catch {
+          return fail("state.write.failed", { path: fencePath });
+        }
+        activeHandles.clear();
+        edge.raiseFault("fence-after-recovery");
+        return ok({
+          token,
+          staleToken: lock.token ?? "",
+          recoveredAtMs,
+          path: fencePath,
+        });
+      } finally {
+        releaseRecoveryMutex();
+      }
     },
 
     checkIntegrity(): StateResult<StateIntegrityOutcome> {

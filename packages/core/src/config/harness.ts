@@ -16,10 +16,13 @@ import {
   HARNESS_EXECUTION_KINDS,
   HARNESS_KINDS,
   HARNESS_MODES,
+  HARNESS_SUPPORTED_VERSION_WINDOW,
+  isHarnessVersionWindow,
   type HarnessExecutionKind,
   type HarnessKind,
   type HarnessMode,
   type HarnessModeOrigin,
+  type HarnessVersionWindow,
   type Result,
 } from "#contracts";
 
@@ -37,6 +40,12 @@ export type HarnessSettings = {
   /** The declared integration mode and the origin it came from (DEC-2, TDR-0042). */
   readonly mode: HarnessMode;
   readonly modeOrigin: HarnessModeOrigin;
+  /**
+   * The effective version window and its origin (GH-480; TDR-0091). Absent
+   * key: the shipped minors with origin `shipped`; declared: the validated
+   * list with origin `configured`.
+   */
+  readonly versionWindow: HarnessVersionWindow;
   readonly executionKind: HarnessExecutionKind;
   readonly opencodeDatabasePath: string;
   readonly claudeCodeSessionDirectory: string;
@@ -106,6 +115,26 @@ export const resolveHarnessSettings = (
   }
   const mode = (declaredMode as HarnessMode | undefined) ?? DEFAULT_HARNESS_MODE;
   const modeOrigin = Object.hasOwn(origins, "harness.mode") ? "configured" : "defaults";
+
+  // The effective version window (GH-480; TDR-0091). Absent keeps the shipped
+  // minors in order with origin `shipped`; present replaces them with the
+  // validated declared list and origin `configured`. Any violation refuses
+  // `config.value.invalid` naming the key: an empty list is never an implicit
+  // deny-all or accept-all.
+  const declaredWindow = lookup(values, ["harness", "versionWindow"]);
+  let versionWindow: HarnessVersionWindow = {
+    minors: HARNESS_SUPPORTED_VERSION_WINDOW.minors,
+    origin: "shipped",
+  };
+  if (declaredWindow !== undefined) {
+    // The whole rule (non-empty, the cap, the grammar, no duplicates) has one
+    // home in the contracts tier, so the resolver and the record validators
+    // cannot drift (GH-480; TDR-0091).
+    if (!isHarnessVersionWindow(declaredWindow)) {
+      return failure("config.value.invalid", origins, "harness.versionWindow");
+    }
+    versionWindow = { minors: [...declaredWindow], origin: "configured" };
+  }
 
   const executionKind = lookup(values, ["harness", "execution", "kind"]);
   if (
@@ -184,6 +213,7 @@ export const resolveHarnessSettings = (
       kind: kind as HarnessKind,
       mode,
       modeOrigin,
+      versionWindow,
       executionKind: executionKind as HarnessExecutionKind,
       opencodeDatabasePath: stores.opencode as string,
       claudeCodeSessionDirectory: stores["claude-code"] as string,

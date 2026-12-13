@@ -157,27 +157,31 @@ describe("TC-BIN-032 an absolute current override wins and disables the fallback
   });
 });
 
-describe("TC-BIN-033 both default roots present: current wins, prior reported not used", () => {
-  test("both-roots: the current root is used and the prior is reported once as skipped", async () => {
+describe("TC-BIN-033 both default roots present: current wins silently", () => {
+  test("both-roots: the current root is used and no notice appears in either mode", async () => {
     const homeFiles = {
       ...seededPrior("seed-0005eeee"),
       [`${CURRENT_ROOT}/host-index.json`]: '{"schemaVersion":"delivery.host-index.v1"}\n',
     };
-    await withTrees(async ({ checkout, home }) => {
-      const run = await runThroughComposition({
-        bin: "jaiship",
-        argv: ["status", "--json"],
-        checkout: checkout.root,
-        home: home.root,
-      });
-      expect(run.exitCode).toBe(0);
-      const skipped = run.notices.filter((line) => line.includes("state-skipped"));
-      expect(skipped).toHaveLength(1);
-      expect(skipped[0]).toContain(join(home.root, PRIOR_ROOT));
-      expect(run.notices.some((line) => line.includes("state-read"))).toBe(false);
-      // The current root's host index is the one that may be maintained.
-      expect(existsSync(join(home.root, CURRENT_ROOT, "host-index.json"))).toBe(true);
-    }, homeFiles);
+    await withTrees(
+      async ({ checkout, home }) => {
+        for (const argv of [["status", "--json"], ["status"]] as const) {
+          const run = await runThroughComposition({
+            bin: "jaiship",
+            argv,
+            checkout: checkout.root,
+            home: home.root,
+          });
+          expect({ argv, exit: run.exitCode }).toEqual({ argv, exit: 0 });
+          expect({ argv, notices: run.notices }).toEqual({ argv, notices: [] });
+          expect(run.stdout).not.toContain("prior-identity-fallback");
+        }
+        // The current root's host index is the one that may be maintained.
+        expect(existsSync(join(home.root, CURRENT_ROOT, "host-index.json"))).toBe(true);
+      },
+      homeFiles,
+      SHAPES.noConfig,
+    );
   });
 });
 

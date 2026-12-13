@@ -1,0 +1,54 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-482
+branch: fix/GH-482/silent-skipped-legacy-notices
+status: PASS
+summary: >-
+  The presence-only config-skipped and state-skipped notices and their renderer
+  branches are removed cleanly: PRIOR_IDENTITY_NOTICE_REASONS is exactly
+  config-read, state-read and override-read; the composition emits nothing for a
+  current-wins selection and exactly one read line per source kind for a
+  prior-only one; the once-per-source-kind set, the stderr/stdout split and the
+  fallback/read notices are unchanged. Reproduced over scratch current-only,
+  both-present and old-only trees in human and --json modes; the five changed
+  behaviour suites, both conformance checks and the changeset pre-check are
+  green. Two non-material findings: a stale comment in unchanged
+  packages/adapters code, and a stale suite-header id range. No material
+  finding; the round passes.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 1
+  info: 1
+spec_compliance: NA
+plan_compliance: PASS
+findings:
+  - id: RFIND-04
+    severity: low
+    confidence: high
+    category: process
+    location: packages/adapters/src/file/config-source.ts:174
+    message: >-
+      The comment says a shadowed prior file "is then reported not used", but
+      GH-482 removes the only surface that reported it; the acquisition still
+      records a not-used outcome no production notice reads, so the comment is
+      stale. Outside the change's declared scope; a follow-up ticket should
+      reword it to "recorded as not used".
+    suggestion: File a follow-up (or let a later change) to correct the comment; never a defect of this change.
+    suppressed: false
+    materiality: useful
+  - id: RFIND-05
+    severity: info
+    confidence: high
+    category: format
+    location: tests/behaviour/entrypoint-two-bins.test.ts:2
+    message: >-
+      The file header still says TC-BIN-001..006 though the change adds
+      TC-BIN-007 (the alias stays silent when a prior artifact is present).
+    suggestion: Update the header range to include TC-BIN-007.
+    suppressed: false
+    materiality: cosmetic
+reviewed_at: 2026-12-12T21:18:14Z
+next_step: PROCEED

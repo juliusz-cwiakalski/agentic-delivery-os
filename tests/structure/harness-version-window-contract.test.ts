@@ -1,6 +1,7 @@
 /**
- * TC-HARNESS-005 (structural half) / TC-HARNESS-004 (constant half) — the window
- * is pinned data with no configuration key that widens or narrows it.
+ * TC-HARNESS-005 (structural half) / TC-HARNESS-004 (constant half) / TC-10 —
+ * the shipped window is pinned data and the effective window is the optional
+ * typed `harness.versionWindow` key (GH-480; TDR-0091).
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -8,7 +9,11 @@ import { join } from "node:path";
 import { PRODUCTION_CATALOG } from "../../packages/core/src/config/catalog";
 import {
   HARNESS_SUPPORTED_VERSION_WINDOW,
+  HARNESS_VERSION_WINDOW_MAX_MINORS,
+  HARNESS_VERSION_WINDOW_MINOR_PATTERN,
+  HARNESS_VERSION_WINDOW_ORIGINS,
   HARNESS_VERSION_WINDOW_RULE,
+  isHarnessVersionWindow,
 } from "../../packages/core/src/contracts/index";
 import {
   evaluateHarnessVersion,
@@ -43,15 +48,45 @@ describe("TC-HARNESS-005 the pinned window", () => {
     expect(comment).toContain("2.1");
   });
 
-  test("the typed harness branch declares no window member", () => {
+  test("the typed harness branch declares the optional versionWindow key and the closed grammar", () => {
     const harness = PRODUCTION_CATALOG.harness as unknown as {
       readonly fields: Readonly<Record<string, unknown>>;
     };
     const keys = Object.keys(harness.fields).sort();
-    expect(keys).toEqual(["environment", "execution", "kind", "mode", "stores"]);
-    for (const key of keys) {
-      expect(key.toLowerCase()).not.toContain("window");
-      expect(key.toLowerCase()).not.toContain("supportedversion");
+    expect(keys).toEqual(["environment", "execution", "kind", "mode", "stores", "versionWindow"]);
+    const window = harness.fields.versionWindow as {
+      readonly type: string;
+      readonly items: { readonly type: string };
+    };
+    expect(window.type).toBe("array");
+    expect(window.items.type).toBe("string");
+    expect(HARNESS_VERSION_WINDOW_ORIGINS).toEqual(["shipped", "configured"]);
+    expect(HARNESS_VERSION_WINDOW_MAX_MINORS).toBe(16);
+    for (const accepted of ["2.5", "12.3", "999.999"]) {
+      expect(HARNESS_VERSION_WINDOW_MINOR_PATTERN.test(accepted), accepted).toBe(true);
+    }
+    for (const refused of ["2", "2.5.1", "v2.5", "2.x", ""]) {
+      expect(HARNESS_VERSION_WINDOW_MINOR_PATTERN.test(refused), refused).toBe(false);
+    }
+  });
+
+  test("one contracts-tier predicate owns the whole window rule", () => {
+    expect(isHarnessVersionWindow([...HARNESS_SUPPORTED_VERSION_WINDOW.minors])).toBe(true);
+    expect(isHarnessVersionWindow(Array.from({ length: 16 }, (_, index) => `2.${index}`))).toBe(
+      true,
+    );
+    const refused: readonly unknown[] = [
+      [],
+      "2.5",
+      Array.from({ length: 17 }, (_, index) => `2.${index}`),
+      ["2"],
+      ["2.5.1"],
+      ["v2.5"],
+      ["2.5", "2.5"],
+      [2.5],
+    ];
+    for (const value of refused) {
+      expect(isHarnessVersionWindow(value), JSON.stringify(value)).toBe(false);
     }
   });
 

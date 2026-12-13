@@ -4,8 +4,8 @@
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/doc/guides/local-install.md
 ados_distribution: redistributable
 links:
-  related_changes: ["GH-365", "GH-415"]
-  related_decisions: ["TDR-0084"]
+  related_changes: ["GH-365", "GH-415", "GH-480", "GH-482"]
+  related_decisions: ["TDR-0084", "TDR-0091"]
 ---
 # Local Install, Delivery, and Re-Install
 
@@ -85,9 +85,20 @@ A host that installed before the definitions step existed gains the definitions 
 
 The replace is atomic: the running artifact's bytes are staged beside the destination, verified as a complete executable copy, the displaced artifact is moved into the single rollback slot, the staged copy is renamed into place, and the record is written last. At every instant a runnable artifact exists at a known path. A failure leaves the previous install working and a re-run of `install` recovers.
 
+A routine **harness** update is a separate admission from an install. When the installed opencode line moves past the effective supported window, every `dispatch` refuses `harness.version.unsupported` before any session starts; the run then needs either an overlay admission or a product release that ships a wider default. The overlay admission is one git-ignored file beside the checkout, `<repo>/.jaiship/config.local.yaml`:
+
+```yaml
+harness:
+  versionWindow: ["2.5", "2.4", "2.3", "2.2"]
+```
+
+The refusal names the key `harness.versionWindow`, the effective supported minors, the observed version, and an exact edit example, so the fix is one file edit with no rebuild and no reinstall. A product release that moves the shipped default needs no overlay edit. `CI=true` skips the repository-local layer, so the shipped default applies in CI unless a committed layer declares the key.
+
 ## Rollback
 
 `jaiship install rollback` swaps the rollback slot and the destination with two renames in reverse order and updates the record, so the **single step back** is always exactly one install. It refuses with a registered identity, writing nothing, when the slot is absent (`install.slot.absent`), when the slot is not a compiled artifact (`install.slot.invalid`), or when the record precondition is unmet (`install.record.unreadable`). The precondition is the record *against what is on disk*: the record's `current` names the artifact at the destination and its `previous` carries a name. The `previous` leg is checked for **presence only** — the record stores no slot digest, so a wrong name is taken at its word and remains a claim you can check against `install status`; only a *missing* name is refused there. A record that does name the pair still refuses when the destination is not a compiled artifact at all — a launcher, a symlink, or a foreign file — because the pair the swap inverts does not exist on disk; the run refuses before any rename instead of moving that object into the slot. A refused rollback performs no daemon action even when `--stop-daemon` is given.
+
+A rollback swaps the artifact only. A declared `harness.versionWindow` lives in the configuration overlay, survives an artifact rollback, and applies to the restored artifact as well; a rollback to a release whose admission still refuses needs the same overlay edit, and removing the declaration restores the shipped default.
 
 ## Removal: `uninstall` versus `purge`
 
@@ -141,7 +152,7 @@ The compatibility alias (`delivery-os`) keeps its delivered behaviour with one d
 
 `install migrate [--dry-run] [--backup-dir <abs>] [--stop-daemon]` moves the three declared prior-identity roots — host configuration, host state, and the invoking repository configuration — to the current Jaiship identity. It reuses the lifecycle admission gates: a linked worktree, a development build, or the non-owning compatibility alias refuses with nothing moved. Start with `install migrate --dry-run`: it prints `install.migration.plan.v1`-shaped data as one header per root class, one line per entry, the would-be backup path, and `daemon: unchecked`, and writes nothing. An applying run copies and digest-verifies every planned entry into `<backup>/<stamp>/manifest.json` (`install.migration.manifest.v1`) before the first move, so a move is reversible by hand from the backup. A differing entry is a `conflict` retained on both sides; a byte-identical duplicate is retained; a symlink entry is never followed; `--backup-dir` must be an absolute path outside every source root. The command writes **zero records of any kind** in every mode (the declared audit exception), never edits your shell profile (a managed `PATH` block under a prior root is reported with the remedy "re-run the installed artifact's `install`"), and a second run reports `already-migrated` with no move and no new backup.
 
-The default backup root is `<current configuration root>/migration-backups/<UTC stamp>/`; `--backup-dir <abs>` relocates it (a relative or in-source path is refused). The plan is decided per entry: a source-only entry is `moved`; a destination-only entry is `already-migrated`; a byte-identical duplicate is `duplicate-identical` and is retained on both sides; a differing entry is `conflict` and is retained on both sides; a source symlink is `blocked` and a destination symlink is `conflict`, and neither is ever followed or moved. The run verdict is `migrated` or `already-migrated` at exit `0`, and `partial`, `conflict`, or `blocked` at exit `1`. A live daemon is refused without `--stop-daemon`; with it the daemon is stopped before the first move and is not restarted, and a dry run never reads the daemon. A second run moves nothing, creates no backup, and reports `already-migrated`. To reverse a move by hand, copy the entries back from the backup directory using its `manifest.json` digests — the tool performs no automatic reversal. The report names a residual line for a prior launcher or prior record left in place and a residual line for a managed `PATH` block whose path is under a prior root, with the remedy "re-run the installed artifact's `install`"; the tool never edits your shell profile. The install domain is ten identities: the delegation refusal is retired, and a negative migration verdict is data, not an error code. The loaded-path guarantee applies throughout: the current configuration file is the one read whenever it exists, the prior file is reported not used and never opened, and a migrated checkout and host emit no prior-identity notice.
+The default backup root is `<current configuration root>/migration-backups/<UTC stamp>/`; `--backup-dir <abs>` relocates it (a relative or in-source path is refused). The plan is decided per entry: a source-only entry is `moved`; a destination-only entry is `already-migrated`; a byte-identical duplicate is `duplicate-identical` and is retained on both sides; a differing entry is `conflict` and is retained on both sides; a source symlink is `blocked` and a destination symlink is `conflict`, and neither is ever followed or moved. The run verdict is `migrated` or `already-migrated` at exit `0`, and `partial`, `conflict`, or `blocked` at exit `1`. A live daemon is refused without `--stop-daemon`; with it the daemon is stopped before the first move and is not restarted, and a dry run never reads the daemon. A second run moves nothing, creates no backup, and reports `already-migrated`. To reverse a move by hand, copy the entries back from the backup directory using its `manifest.json` digests — the tool performs no automatic reversal. The report names a residual line for a prior launcher or prior record left in place and a residual line for a managed `PATH` block whose path is under a prior root, with the remedy "re-run the installed artifact's `install`"; the tool never edits your shell profile. The install domain is ten identities: the delegation refusal is retired, and a negative migration verdict is data, not an error code. The loaded-path guarantee applies throughout: the current configuration file is the one read whenever it exists, a merely present prior file is never opened and prints no notice, and a migrated checkout and host emit no prior-identity notice.
 
 If you use the shell fallback after migrating, its declared override still points at the prior host root until the M4-S8 wrapper cutover (DEC-13). Read the override variable's name from the header of `scripts/lib/dispatch-authority.sh` and point it at the current host state root; the installed example owner-hold hook keeps its declared marker default until then, and its own header is the authority for that path. Do not add a pre-freeze literal to a page or widen the ADR-0003 DEC-8 allowlist to make a gate pass — the gate is correct.
 
@@ -159,8 +170,8 @@ When the current identity's configuration or state is absent and the prior ident
 
 - `prior-identity-fallback: config-read` — the configuration was read from the prior identity's path because the current one is absent.
 - `prior-identity-fallback: state-read` — the host state root in effect is the prior identity's default root.
-- `prior-identity-fallback: state-skipped` — the current host root exists, so the prior root was not used.
-- `prior-identity-fallback: config-skipped` — the current configuration exists, so the prior configuration was not read.
+
+A legacy input is reported only when it is read. A prior artifact that is merely present while the current identity wins is never read and prints nothing, so a presence-only skip is silent.
 
 Nothing is moved, copied, or deleted by any of these reads. Machine-global layers never fall back: only the two per-invocation directories the notice names do, and the prior identity's environment variable names are read through the delivered compatibility mapping rather than a second literal. The notices travel the warnings channel (stderr), in every mode including `--json`, and never enter the machine payload or change an exit code.
 

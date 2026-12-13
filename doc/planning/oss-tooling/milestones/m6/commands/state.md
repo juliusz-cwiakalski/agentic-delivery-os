@@ -18,7 +18,9 @@ continuity and manifests — and refuses a torn ledger with the record position,
 mutating nothing. `state split [--rollback]` is the one-time, verified,
 idempotent, resumable cutover from a single ledger to the shard container, with
 an in-window rollback, and `state restore --shard <canonicalRef> [--to <dir>]`
-builds and verifies a temporary shard from the sealed segments.
+builds and verifies a temporary shard from the sealed segments. `state fence
+status` reads the invoking store's write fence and writes nothing, and `state
+fence recover` clears exactly a stale fence and reports the token it displaced.
 
 `state service` is the resident service arm. `state service start
 --foreground` runs one resident service for the invoking host state root,
@@ -43,6 +45,8 @@ jaiship state apply <ref> --from-file <ops.yaml>
 jaiship state verify [--shard all|group|<canonicalRef>] [--json]
 jaiship state split [--rollback]
 jaiship state restore --shard <canonicalRef> [--to <dir>]
+jaiship state fence status
+jaiship state fence recover
 jaiship state service start --foreground
 jaiship state service stop
 jaiship state service status
@@ -54,15 +58,16 @@ One work-item reference per write verb. `repair` takes one `--file` value,
 `migrate` the additive boolean `--dry-run`, and `apply` one `--from-file` value
 and no other flag. `verify` takes no reference: it verifies the selected shards
 of the root the invoking composition resolves for the working directory.
-`restore` takes one `--shard` value — a canonical change ref — and the additive
-`--to` destination; `split` takes only the additive `--rollback` boolean. A
-missing or malformed reference, a missing required flag, an undeclared flag, or
-a reference supplied to `verify` is the delivered `fallback.invocation` refusal.
-The `state service` verbs take no reference; `start` requires `--foreground`,
-and `service migrate` accepts the additive `--dry-run`. The global `--json`,
-`--verbose`, `--pretty`, `--wait-ms <n>`, `--no-wait` and `--no-service` flags
-are accepted; the two fence-wait overrides and `--no-service` apply to the
-invoking store.
+`fence status` and `fence recover` take no reference: they act on the invoking
+store's fence. `restore` takes one `--shard` value — a canonical change ref —
+and the additive `--to` destination; `split` takes only the additive
+`--rollback` boolean. A missing or malformed reference, a missing required flag,
+an undeclared flag, or a reference supplied to `verify` is the delivered
+`fallback.invocation` refusal. The `state service` verbs take no reference;
+`start` requires `--foreground`, and `service migrate` accepts the additive
+`--dry-run`. The global `--json`, `--verbose`, `--pretty`, `--wait-ms <n>`,
+`--no-wait` and `--no-service` flags are accepted; the two fence-wait overrides
+and `--no-service` apply to the invoking store.
 
 ## Inputs
 
@@ -91,7 +96,7 @@ invoking store.
 
 ## Behaviour
 
-Every `state` verb opens the invoking store with the delivered default bounded
+Every writing `state` verb opens the invoking store with the delivered default bounded
 fence wait: about 40 attempts at a 25 ms retry base plus 0-10 ms jitter, roughly
 1.0-1.4 s, so transient contention inside the bound is absorbed and no writer
 sees `state.lock.busy` for it. The global `--wait-ms <n>` bounds the wait and
@@ -191,6 +196,23 @@ its record and segment counts, path and digest; the live shard is never
 rewritten in place and no record is renumbered. An unsealed shard reports
 `state.store.unknown`.
 
+`state fence status` and `state fence recover` are the operator surface of the
+invoking store's write fence:
+
+- `fence status` reports `held`, `stale` and, when the fence names one, the
+  holder's token. It writes nothing: no ledger record, no index, no fence byte
+  moves.
+- `fence recover` clears a fence that is held and stale, reports the previous
+  token in `staleToken`, and leaves the next acquire free. A live fence — held
+  and inside the staleness window — refuses the delivered `state.lock.busy` and
+  leaves the fence file byte-identical.
+- A ledger writer recovers a holderless stale fence itself: every acquire
+  re-reads the fence immediately before removing it and recovers it once inside
+  its own bounded wait, so `--no-wait` performs one recovery and one acquire
+  attempt. An empty or half-written fence is not removed by that acquire-time
+  recovery, and a fence younger than the 30 s staleness window is never removed.
+  The verb serves an operator who finds a fence no command is waiting on.
+
 ### The resident state service
 
 `state service` owns the resident service, one per host state root. `start
@@ -256,7 +278,9 @@ reference.
 A landed repair is success data (the file, the outcome, the preserved-values
 marker and the commit SHA). A migration is success data (the mapping, one commit
 after the backup SHA, the written files and the byte count; `--dry-run` returns
-the mapping with zero bytes). An apply is success data (the operation count, the
+the mapping with zero bytes). The migrate envelope is `arm: "change"`,
+`verb: "migrate"`, `dryRun`, and either the mapping it would write (dry run) or
+the landed report. An apply is success data (the operation count, the
 event count, the commit SHA, the revision and the allocated identifiers). A
 verify is success data (the selector, each shard's base, record and segment
 counts, the total record count and the verification classes), and a torn ledger
@@ -269,6 +293,9 @@ the start or stop verdict with the pid, the status with its shard sequences, the
 five stats facts with their source, or the migration verdict with its sequence,
 record count and snapshot count — and a second start is the `state.lock.busy`
 refusal naming the holder.
+A fence status is success data (`held`, `stale`, its token); a fence
+recovery is success data (the previous token, the recovering token, the time
+and the path); a live fence is the `state.lock.busy` refusal at exit 2.
 `state.service.unavailable` (a live lock whose socket is unreachable) and
 `state.service.at-seq` (a read pinned below the retained base) are `state.*`
 refusals. The `change.*` refusals project as the delivered user-validation class

@@ -1,0 +1,38 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-472
+branch: feat/GH-472/lane-admission-overlap-and-recoverable-fence
+base: 8369446ef
+status: PASS
+summary: >-
+  Round 2 reviews the remediation of the round-1 FAIL. All four findings are
+  closed. RFIND-20 (material/code) is fixed: the declared-scope seam now carries
+  the typed PlanScope (files/folders/packages), readDeclaredScopePaths and
+  declaredScopeOfPlanValues preserve the buckets, and scopePlanOf/declaredScopeRefusal
+  no longer flatten to file descriptors, so declared folders:["packages/core"] vs
+  files:["packages/core/src/index.ts"] is run-in-sequence in the pure engine and
+  REFUSED queue.lease-conflict naming the shared file through claimQueueLease (the
+  glob-vs-file pair likewise). RFIND-21 (useful/design) is fixed: recoverFence takes
+  the same fence-recovery.<workspace>.lock mutex as acquire-time recovery, re-reads
+  lockState under it, leaves a stale fence untouched while a recoverer holds the
+  mutex, keeps a live fence refusing state.lock.busy byte-identically, and releases
+  the mutex on success. RFIND-22 (useful/design) is fixed: a live lane whose recorded
+  worktree/source is absent or has no lane record reads unreadable (fail CLOSED); a
+  readable source with no contract/plan reads prep-empty and is admitted; in-checkout
+  with no plan reads prep-empty. RFIND-23 (useful/process) is fixed: pm-notes now
+  carry per-phase evidence for PH-04, PH-05 and PH-06 with commit hashes and test
+  results. No regression: the focused and DoD suites pass, pnpm typecheck exit 0,
+  depcruise clean, lint change pass, plan validate valid.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+publication: null
+findings: []
+reviewed_at: 2026-12-12T16:10:00Z
+next_step: PROCEED

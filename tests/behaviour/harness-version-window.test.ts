@@ -1,10 +1,13 @@
 /**
- * TC-HARNESS-004 / TC-HARNESS-005 — the version verdict matrix and the
- * pinned-data window (V-01..V-15).
+ * TC-HARNESS-004 / TC-HARNESS-005 — the version verdict matrix and the window
+ * rule (V-01..V-15).
  *
  * The table is data (tests/fixtures/harness/version.ts); this suite iterates it
- * so parse acceptance and rejection cannot drift apart. The window is pinned
- * data: no configuration value widens or narrows acceptance.
+ * so parse acceptance and rejection cannot drift apart. The shipped default is
+ * the pinned `HARNESS_SUPPORTED_VERSION_WINDOW`; the optional typed
+ * `harness.versionWindow` declares the effective window, so a configured value
+ * replaces acceptance only when it is declared and validated (GH-480;
+ * TDR-0091).
  */
 import { describe, expect, test } from "bun:test";
 import { PRODUCTION_CATALOG } from "../../packages/core/src/config/catalog";
@@ -16,7 +19,12 @@ import {
   harnessVersionInWindow,
   normalizeHarnessVersion,
 } from "../../packages/core/src/domain/index";
-import { VERSION_TABLE } from "../fixtures/harness/version";
+import {
+  CONFIGURED_WINDOW,
+  INCIDENT_VERSION_LINE,
+  VERSION_TABLE,
+  WINDOW_VERDICT_TABLE,
+} from "../fixtures/harness/version";
 
 const identityOf = (requirement: string): string | undefined => {
   if (requirement === "refuse-unsupported") return "harness.version.unsupported";
@@ -71,7 +79,7 @@ describe("TC-HARNESS-004 version verdict matrix", () => {
   });
 });
 
-describe("TC-HARNESS-005 the window is pinned data", () => {
+describe("TC-HARNESS-005 the shipped default is pinned data", () => {
   const baseValues = (): Record<string, ConfigValue> =>
     defaultsFor(PRODUCTION_CATALOG) as unknown as Record<string, ConfigValue>;
 
@@ -111,5 +119,54 @@ describe("TC-HARNESS-005 the window is pinned data", () => {
     expect(harnessVersionInWindow("2.3.2")).toBe(true);
     expect(harnessVersionInWindow("2.4.0")).toBe(false);
     expect(harnessVersionInWindow("9.9.9")).toBe(false);
+  });
+});
+
+describe("TC-01 / TC-11 shipped-default, configured and incident rows", () => {
+  const baseValues = (): Record<string, ConfigValue> =>
+    defaultsFor(PRODUCTION_CATALOG) as unknown as Record<string, ConfigValue>;
+
+  test("every declared window row classifies exactly as declared", () => {
+    expect(WINDOW_VERDICT_TABLE.length).toBeGreaterThan(0);
+    for (const row of WINDOW_VERDICT_TABLE) {
+      const evaluation =
+        row.window === null
+          ? evaluateHarnessVersion(row.raw)
+          : evaluateHarnessVersion(row.raw, row.window);
+      expect(evaluation.verdict, row.id).toBe(row.verdict);
+      expect(evaluation.observedVersion, row.id).toBe(normalizeHarnessVersion(row.raw) ?? null);
+    }
+  });
+
+  test("the incident line is outside the shipped default and inside the declared window", () => {
+    expect(evaluateHarnessVersion(INCIDENT_VERSION_LINE).verdict).toBe("outside");
+    expect(evaluateHarnessVersion(INCIDENT_VERSION_LINE, CONFIGURED_WINDOW).verdict).toBe("inside");
+  });
+
+  test("the shipped default resolves with origin shipped and the declared window with origin configured", () => {
+    const shipped = resolveHarnessSettings(baseValues());
+    expect(shipped.ok).toBe(true);
+    if (!shipped.ok) return;
+    expect(shipped.value.versionWindow).toEqual({
+      minors: ["2.3", "2.2"],
+      origin: "shipped",
+    });
+
+    const values = baseValues();
+    const harness = values.harness as Record<string, unknown>;
+    values.harness = { ...harness, versionWindow: [...CONFIGURED_WINDOW] } as ConfigValue;
+    const configured = resolveHarnessSettings(values, {
+      "harness.versionWindow": {
+        layer: "repository-local",
+        file: ".jaiship/config.local.yaml",
+        line: 1,
+      },
+    });
+    expect(configured.ok).toBe(true);
+    if (!configured.ok) return;
+    expect(configured.value.versionWindow).toEqual({
+      minors: [...CONFIGURED_WINDOW],
+      origin: "configured",
+    });
   });
 });

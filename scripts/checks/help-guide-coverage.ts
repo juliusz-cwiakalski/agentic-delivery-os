@@ -9,6 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { allHelpEntries, type HelpEntry } from "../../packages/cli/src/help";
 import { PROMPT_REQUIRED_COMMANDS } from "../../packages/cli/src/help/prompt-required-commands";
 
 export const COVERAGE_PATH = "tests/fixtures/help-guide/coverage.json";
@@ -21,6 +22,18 @@ export type CoverageInventory = {
   readonly schemaVersion: string;
   readonly referencePages: readonly string[];
   readonly commands: readonly string[];
+  readonly targets?: readonly CoverageTarget[];
+};
+
+/**
+ * One discoverable target (GH-478): a family, the phrase a caller types, and the
+ * option tokens the family entry must declare for it. The phrase is checked in
+ * the exact one-segment family entry and in the page `pageFor(family)` resolves.
+ */
+export type CoverageTarget = {
+  readonly family: string;
+  readonly phrase: string;
+  readonly requires: readonly string[];
 };
 
 export type CoverageFailure = {
@@ -79,7 +92,29 @@ const pageFor = (command: string): string => {
   return `${PAGE_ROOT}/${command}.md`;
 };
 
-export const runHelpGuideCoverage = (root = process.cwd()): readonly CoverageFailure[] => {
+/**
+ * The rendered text a target phrase may appear in (GH-478): every usage line,
+ * every option declaration joined with its description, and every example,
+ * newline-joined.
+ */
+const joinedHelpText = (entry: HelpEntry): string =>
+  [
+    ...entry.usage,
+    ...entry.options.map(([flag, description]) => `${flag} ${description}`),
+    ...entry.examples,
+  ].join("\n");
+
+/** The declared option token: the flag portion before any value placeholder. */
+const optionToken = (declaration: string): string => declaration.trim().split(/\s+/)[0] ?? "";
+
+/** The exact family entry: one segment, equal to the family name. */
+const familyEntryFor = (helpEntries: readonly HelpEntry[], family: string): HelpEntry | undefined =>
+  helpEntries.find((entry) => entry.path.length === 1 && entry.path[0] === family);
+
+export const runHelpGuideCoverage = (
+  root = process.cwd(),
+  helpEntries: readonly HelpEntry[] = allHelpEntries(),
+): readonly CoverageFailure[] => {
   const read = (relative: string): string => readFileSync(join(root, relative), "utf8");
   const inventory = JSON.parse(read(COVERAGE_PATH)) as CoverageInventory;
   const failures: CoverageFailure[] = [];
@@ -114,6 +149,51 @@ export const runHelpGuideCoverage = (root = process.cwd()): readonly CoverageFai
   const entry = "doc/planning/oss-tooling/milestones/m1/commands/entrypoint.md";
   if (!inventory.referencePages.includes(entry)) {
     failures.push({ id: "entrypoint", detail: "missing entrypoint reference page" });
+  }
+
+  for (const target of inventory.targets ?? []) {
+    const { family, phrase, requires } = target;
+    const id = `${family}: ${phrase}`;
+    const familyEntry = familyEntryFor(helpEntries, family);
+    if (familyEntry === undefined) {
+      failures.push({
+        id,
+        detail: `family ${family}: no exact one-segment help entry declares the ${phrase} target`,
+      });
+      continue;
+    }
+    if (!joinedHelpText(familyEntry).includes(phrase)) {
+      failures.push({
+        id,
+        detail: `family ${family}: help entry lacks the phrase ${phrase}`,
+      });
+    }
+    const tokens = new Set(familyEntry.options.map(([flag]) => optionToken(flag)));
+    for (const token of requires) {
+      if (!tokens.has(token)) {
+        failures.push({
+          id,
+          detail: `family ${family}: help entry lacks the required option token ${token} for ${phrase}`,
+        });
+      }
+    }
+    const targetPage = pageFor(family);
+    let pageText: string;
+    try {
+      pageText = read(targetPage);
+    } catch {
+      failures.push({
+        id,
+        detail: `family ${family}: missing reference page ${targetPage} for ${phrase}`,
+      });
+      continue;
+    }
+    if (!pageText.includes(phrase)) {
+      failures.push({
+        id,
+        detail: `family ${family}: reference page ${targetPage} lacks the phrase ${phrase}`,
+      });
+    }
   }
   return failures;
 };

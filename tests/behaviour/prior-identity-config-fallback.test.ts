@@ -199,7 +199,7 @@ describe("TC-BIN-020 status --json reads the prior file as project-committed", (
   });
 });
 
-describe("TC-BIN-021 the current file wins and the prior file is reported not used", () => {
+describe("TC-BIN-021 the current file wins and the prior file is never read", () => {
   test("current-wins: the current value wins, the prior file is never opened", async () => {
     const files = {
       [`${CURRENT_DIR}/config.yaml`]: laneYaml(3),
@@ -222,29 +222,24 @@ describe("TC-BIN-021 the current file wins and the prior file is reported not us
     }, files);
   });
 
-  test("current-wins: a composed run reports the prior presence once as config-skipped", async () => {
+  test("current-wins: a both-present tree emits no notice and reads no prior file", async () => {
     const files = {
       [`${CURRENT_DIR}/config.yaml`]: laneYaml(3),
       [`${PRIOR_DIR}/config.yaml`]: laneYaml(9),
     } as const;
     await withTrees(async ({ checkout, home }) => {
-      const run = await runThroughComposition({
-        bin: "jaiship",
-        argv: ["status", "--json"],
-        checkout: checkout.root,
-        home: home.root,
-      });
-      expect(run.exitCode).toBe(0);
-      const skipped = run.notices.filter((line) => line.includes("config-skipped"));
-      expect(skipped).toHaveLength(1);
-      expect(skipped[0]?.trimEnd()).toBe(
-        goldenNotice(
-          "config-skipped",
-          join(checkout.root, PRIOR_DIR, "config.yaml"),
-          join(checkout.root, CURRENT_DIR, "config.yaml"),
-        ),
-      );
-      expect(run.notices.some((line) => line.includes("config-read"))).toBe(false);
+      for (const argv of [["status", "--json"], ["status"]] as const) {
+        const run = await runThroughComposition({
+          bin: "jaiship",
+          argv,
+          checkout: checkout.root,
+          home: home.root,
+        });
+        expect({ argv, exit: run.exitCode }).toEqual({ argv, exit: 0 });
+        expect({ argv, notices: run.notices }).toEqual({ argv, notices: [] });
+        expect(run.fs.readCalls).not.toContain(join(checkout.root, PRIOR_DIR, "config.yaml"));
+        expect(run.stdout).not.toContain("prior-identity-fallback");
+      }
     }, files);
   });
 });

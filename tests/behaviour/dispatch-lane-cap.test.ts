@@ -10,6 +10,7 @@ import {
   claimQueueLease,
   declareQueueEntry,
   readActiveLeases,
+  releaseQueueLease,
 } from "../../packages/core/src/app/index";
 import { makeAuditStore } from "../fixtures/state/harness";
 import { claimDispatchLease } from "../../packages/core/src/app/index";
@@ -286,7 +287,7 @@ describe("R49 composed cap, budget, sync, and guard", () => {
     expect((await claimComposed(fixture.store, "GH-100", lane)).ok).toBe(true);
   });
 
-  test("a consumed sync iteration refuses the next composed claim", async () => {
+  test("a consumed sync iteration refuses the next claim of the ref that consumed it", async () => {
     const fixture = makeAuditStore("r49-sync");
     seedComposed(fixture.store, "GH-100");
     seedComposed(fixture.store, "GH-101");
@@ -306,7 +307,16 @@ describe("R49 composed cap, budget, sync, and guard", () => {
       recordedAt: "2026-11-28T10:00:00.000Z",
     });
     expect(appended.ok).toBe(true);
-    const refused = await claimComposed(fixture.store, "GH-101", lane, 1);
+    // GH-472 AC-04: another ref is not charged GH-100's consumed iteration.
+    expect((await claimComposed(fixture.store, "GH-101", lane, 1)).ok).toBe(true);
+    const released = releaseQueueLease(fixture.store, {
+      ref: "GH-100",
+      nowIso: new Date(NOW + 2).toISOString(),
+      nowMs: NOW + 2,
+      fenceToken: "release-GH-100",
+    });
+    expect(released.ok).toBe(true);
+    const refused = await claimComposed(fixture.store, "GH-100", lane, 3);
     expect(refused.ok).toBe(false);
     if (!refused.ok) expect(refused.code).toBe("queue.sync-budget-exhausted");
   });

@@ -1,0 +1,115 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-480
+branch: fix/GH-480/harness-version-window-admission
+status: FAIL
+summary: >-
+  The delivered behaviour is sound: the production path resolves the optional typed
+  harness.versionWindow through the layered configuration into resolveHarnessSettings,
+  passes the effective minors and origin through the registry into the pure evaluation,
+  and the pre-session admission refuses an unlisted version (3.0.0, 2.1.7, indeterminate)
+  while admitting 2.4.0 and the incident 2.5.1 through a declared window; the refusal is
+  one bounded line naming the observed version, the effective minors, the key and an edit;
+  the additive attempt/lane/status evidence reads pre-change records and detail.harness
+  stays four members; TDR-0091 and the docs are present and the new suites are green. The
+  round fails on one material artifact defect: the committed pm-notes is unparseable, so
+  `jaiship verify change GH-480` and `jaiship lint GH-480` refuse lint.notes.malformed.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 4
+  low: 1
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: format
+    location: >-
+      doc/changes/2026-12/2026-12-12--GH-480--harness-version-window-admission/chg-GH-480-pm-notes.yaml:40
+    message: >-
+      RFIND-11: the PH-02 note embeds ^[0-9]{1,3}\.[0-9]{1,3}$ in a double-quoted YAML
+      scalar, so "\\." is an invalid escape; the document is unparseable and both
+      `jaiship lint GH-480` and `jaiship verify change GH-480` refuse lint.notes.malformed
+      at line 40, while the PH-03 note claims lint conformance.
+    suggestion: >-
+      Single-quote the note or escape the backslash; re-run `jaiship lint GH-480` and
+      `jaiship verify change GH-480` before resolving.
+    suppressed: false
+  - id: F-2
+    severity: medium
+    confidence: high
+    category: code
+    location: packages/core/src/config/harness.ts:125
+    message: >-
+      RFIND-12: the composite window rule (non-empty, at most 16, grammar, no
+      duplicates) is implemented twice with separate loops, in resolveHarnessSettings and
+      isVersionWindow (packages/core/src/app/dispatch-ledger.ts:167); only the regex and
+      cap constants are shared, so the two implementations can drift.
+    suggestion: >-
+      Export one predicate (for example isHarnessVersionWindow) from the contracts tier
+      and consume it from both the resolver and the record validators.
+    suppressed: false
+  - id: F-3
+    severity: medium
+    confidence: high
+    category: coverage
+    location: packages/cli/src/output/dispatch-text.ts:277
+    message: >-
+      RFIND-13: the additive status human lines versionWindow= and versionWindowOrigin=
+      are asserted by no test; TC-08 covers only the data object, so the declared
+      additive human line (DEC-05, OQ-03) can regress silently while every suite stays
+      green.
+    suggestion: >-
+      Add one golden or behaviour assertion rendering dispatch status for a lane record
+      that carries the window, beside the existing absent-record byte-identity case.
+    suppressed: false
+  - id: F-4
+    severity: medium
+    confidence: high
+    category: process
+    location: >-
+      doc/changes/2026-12/2026-12-12--GH-480--harness-version-window-admission/chg-GH-480-pm-notes.yaml:58
+    message: >-
+      RFIND-14: the PH-03 delivery note cites "finding RFIND-11" for the
+      change.paths.unmodified debt, but no RFIND-11 existed when it was written and the
+      path debt was reconciled by contract revision 15; the id now belongs to this
+      round's pm-notes format finding, so the note names a finding that never described
+      that debt.
+    suggestion: >-
+      Replace the phantom citation with the reconciliation fact (contract revision 15,
+      lint-change paths pass) when the pm-notes is repaired.
+    suppressed: false
+  - id: F-5
+    severity: low
+    confidence: high
+    category: code
+    location: tests/behaviour/harness-version-window.test.ts:7
+    message: >-
+      RFIND-15: the suite header still states "The window is pinned data: no
+      configuration value widens or narrows acceptance", which contradicts the change the
+      same suite now proves.
+    suggestion: Restate the header as the shipped default plus the optional configured window.
+    suppressed: false
+  - id: F-6
+    severity: medium
+    confidence: high
+    category: fact
+    location: doc/spec/features/feature-dispatch-engine.md:1262
+    message: >-
+      RFIND-16: the page states the refusal's exact edit example is the flat key
+      harness.versionWindow: ["2.5", "2.4", "2.3", "2.2"] (the changeset writes
+      `harness: versionWindow: [...]`), but the delivered summary emits `versionWindow:
+      [...]` under `harness:` and a literal flat dotted key is refused config.key.unknown
+      (reproduced with resolveConfig); the documented exact edit is not a valid edit.
+    suggestion: >-
+      Quote the delivered snippet and show the nested block, as feature-config-layer.md
+      and local-install.md already do.
+    suppressed: false
+reviewed_at: 2026-12-13T00:50:46Z
+next_step: >-
+  Remediate RFIND-11 (material, pm-notes format) through the PM and resolve RFIND-11..16
+  with their addressing acts; RFIND-11 earns reviewer round 2, which runs as a delta review.
