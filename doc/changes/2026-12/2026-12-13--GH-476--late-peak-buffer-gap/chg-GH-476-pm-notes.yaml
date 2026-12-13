@@ -1,0 +1,129 @@
+change_id: GH-476
+title: "Peak buffer parks lanes at 04:00Z and consumes the owner's 04:00-06:00Z gap"
+branch: fix/GH-476/late-peak-buffer-gap
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: >-
+      Intake 2026-12-13. Ticket GH-476 read from GitHub; milestone "M6: Efficient
+      change delivery" is attached; branch fix/GH-476/late-peak-buffer-gap created
+      from the main-tools tip 658e7b400 (equal to origin/main-tools). Scope is the
+      ticket's exact acceptance: the committed policy's late peak window
+      (06:00-10:00Z, delivery and paid profiles) carries bufferBeforeSeconds 7200,
+      so the in-lane lane watch opens the late window at 04:00Z and parks a lane
+      from 04:00Z, consuming the owner's 04:00-06:00Z weekday gap. The fix is the
+      intended 300-second stop margin (bufferBefore 300), with the early window's
+      declared buffers unchanged, a regression test on both committed profiles,
+      and current-truth docs reconciled. No authority, permission, merge-policy or
+      decision-policy change; #475, #487, #458 and #490 are not absorbed.
+      `.jaiship/config.yaml` is in the surface map's `protected` list, so this
+      change takes protected-path and the owner gate.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Contract written by @contract-author at revision 5 and validated: six criteria
+      AC-01..AC-06, 12 verified facts, five decisions plus two open questions with
+      defaults, six proof obligations and four test cases (TC-01..TC-04 in one new
+      suite tests/behaviour/peak-window-gap-policy.test.ts), two phases (PH-01 coder:
+      config + regression test + changeset; PH-02 doc-syncer: adopted-policy guide,
+      four spec pages read-only), five risks. Flags confirmed by the PM seat
+      (`contract classify --confirm first-of-a-kind,irreversible,protected-path
+      --role pm`): protected-path from .jaiship/config.yaml, irreversible from
+      .changeset/**, first-of-a-kind history-derived. `lint change` pass (reached
+      measures), `preflight` pass 7/7 checks 0 misses, `plan validate` valid tier
+      full. The protected-path owner gate is open as questions ref 1 (`--no-default`),
+      so the merge is gated until the owner signs; a live lane held the state lock
+      twice and the bounded `--wait-ms 120000` fence cleared it.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Pre-code read round 1: NOT_READY (readiness-review/readiness-iter-1.md).
+      Findings grouped by root cause. (a) Step-path declarations disagree with their
+      phase entries (RFIND-01 material, contract): PH-02-S02 lists the four spec
+      pages as bare step paths, which the projection reads as write/modify, while the
+      phase declares access read and the action says no spec page is edited, and the
+      promised no-edit record has no declared home; PH-01-S02/S03 step paths default
+      to modify while the phase declares add. Lint does not catch it because
+      `declaredPathsOf` dedupes by path and the phase read entry wins, so a step
+      executor still reads write. (b) The ticket's second acceptance bullet (the
+      overlay comment and the effective config agree) was not traced to a criterion
+      or proof, and DEC-02 omits the ticket's overlay evidence (RFIND-02 useful).
+      (c) The property criterion AC-04 quantifies every instant while PROOF-04 scans
+      minutes and states no constancy lemma (RFIND-03 useful). (d) GH-437's lane
+      death (04:15Z, no park, no commit) is outside this fix and unnamed
+      (RFIND-04 useful, route pm). (e) The flags note says contract and thin-coverage
+      were "recorded as removed" while flags.removed is empty (RFIND-05 useful).
+      Reopened contract with RFIND-01; RFIND-02, RFIND-03 and RFIND-05 go to
+      @contract-author in the same revision; RFIND-04 is settled by a PM record.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Retro (rework at pre-code read). The contract author wrote step paths as bare
+      strings where the phase declared read or add, and the lint's dedupe hid the
+      mismatch, so the first reader found a material inconsistency that a one-line
+      self-check would have caught. Prevention for the next contract: when a step's
+      path set repeats a phase entry, repeat the phase's access/edit on the step
+      entry, and when the ticket carries an acceptance bullet about an operator
+      overlay or a comment, trace it to a criterion and its proof in the first pass.
+      Also: a process finding routed to the PM must be recorded, not silently
+      absorbed.
+    type: retro
+    date: "2026-12-13"
+  - text: >-
+      Pre-code read round 2: READY (readiness-review/readiness-iter-2.md,
+      contract revision 8). The delta was reviewed only over the changed sections
+      plus a regression check: PH-02-S02 spec pages now read `access: read`,
+      PH-02 handover `required: true` and PH-02-S02 names the four-page no-edit
+      handover as the record, PH-01-S02/S03 `edit: add` (RFIND-01); AC-07, PROOF-07
+      and TC-05 trace the committed 300s margin to the overlay comment, VFACT-05
+      cites the 2026-12-09 ticket evidence and DEC-02 explains committed-vs-resolved
+      (RFIND-02); AC-04/PROOF-04/TC-04 agree exactly on every whole second
+      04:05:00Z-05:54:59Z for both profiles with the 04:04:59Z and 05:55:00Z
+      boundaries and the constancy statement (RFIND-03); the flags note matches
+      flags.removed empty (RFIND-05). No new findings; every facet PASS. All five
+      findings settled, DoD met. The protected-path owner gate (questions ref 1)
+      remains the separate merge gate. `workflow next` recorded pre_code_read
+      complete and the fold moved to delivery.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Delivery BLOCKED at PH-01's phase commit, then remediated through the contract.
+      The coder landed PH-01-S01 68b202a2c (the committed-config edit) and the S02/S03
+      step events, but `jaiship commit GH-476 --from-phase PH-01` refused
+      `commit.commitlint-failed` (subject 88 > 72, sentence-case) because the derived
+      subject is `chore(GH-476): <stored phase title>` with a long capitalised title;
+      the two new files stayed untracked and ride the phase commit. Independently, the
+      phase's declared `ts-test` gate is red because
+      tests/structure/provider-policy-adoption-reference.test.ts hard-pins both
+      profiles' late window at bufferBeforeSeconds 7200 (DELIVERY_WINDOWS/PAID_WINDOWS)
+      and that path is not in PH-01's declared paths. Raised RFIND-06 (material,
+      contract, route contract-author) and reopened contract. Remediation: shorten
+      both phase titles to lowercase verb phrases whose derived subject is at most 72
+      characters, declare the pin suite in PH-01 and add a step to move its two
+      committed-window pins from 7200 to 300 (the entry-level 7200 pin at line 1912
+      stays), then resolve RFIND-06.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Retro (second rework, at the PH-01 phase commit). Two contract defects reached
+      delivery: the phase titles were never checked against the commit primitive's
+      72-character subject cap, and no one searched the suites that pin the committed
+      policy values, so a 7200 pin outside the declared paths failed the phase's own
+      test gate. Prevention: run `jaiship commit GH-476 --dry-run --from-phase PH-nn`
+      for every phase while authoring the contract, and grep the values being changed
+      across tests/ (here `bufferBeforeSeconds: 7200`) so every pinning suite is a
+      declared path before delivery starts.
+    type: retro
+    date: "2026-12-13"
