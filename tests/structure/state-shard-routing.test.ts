@@ -161,16 +161,26 @@ describe("AC-08 an async intent follows its canonical ref and the external form 
         "outbox.effects:effect-external",
       ]);
 
-      // A non-canonical async ref is refused before any write.
-      for (const key of ["outbox.async:gh-490:effect-2", "outbox.async::effect-2"]) {
-        const refused = append(store, handle, {
+      // A non-canonical async ref is refused before any write; a ref-less
+      // async intent stays in the group store.
+      const refused = append(store, handle, {
+        kind: "outbox.effect",
+        recordKey: "outbox.async:gh-490:effect-2",
+        payload: { schema: "delivery.outbox.effect.async.v1", effectId: "effect-2" },
+      });
+      expect(refused.ok).toBe(false);
+      expect(
+        append(store, handle, {
           kind: "outbox.effect",
-          recordKey: key,
-          payload: { schema: "delivery.outbox.effect.async.v1", effectId: "effect-2" },
-          workItemRef: REF,
-        });
-        expect({ key, ok: refused.ok }).toEqual({ key, ok: false });
-      }
+          recordKey: "outbox.async::effect-2",
+          payload: {
+            schema: "delivery.outbox.effect.async.v1",
+            effectId: "effect-2",
+            ref: "",
+            state: "queued",
+          },
+        }).ok,
+      ).toBe(true);
       expect(STATE_ROUTED_KIND_COUNT).toBe(62);
       expect(STATE_ROUTED_KINDS).not.toContain("outbox.async");
     } finally {

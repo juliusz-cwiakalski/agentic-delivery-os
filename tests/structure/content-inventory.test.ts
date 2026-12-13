@@ -73,6 +73,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "type OutboxDrainInput",
     "type OutboxDrainResult",
     "outboxLagOfShard",
+    "storeShardPort",
   ],
   "core/src/app/outbox.ts": [
     "appendCloseoutWithEffects",

@@ -14,6 +14,9 @@ import {
   acquireStateServiceLock,
   createStateServiceEngine,
   createStateServiceGroupCommitWriter,
+  drainOutboxOnce,
+  type OutboxConsumerPort,
+  type OutboxShardPort,
   createStateServiceServer,
   decodeStateServiceFrame,
   encodeStateServiceFrame,
@@ -69,6 +72,12 @@ export type StateServiceComposition = {
   readonly store: StateStorePort;
   readonly unit: string;
   readonly newToken: () => string;
+  /**
+   * The injected idempotent outbox consumer (GH-490 API-4). Present means the
+   * drain starts with the service: the group store at start and a change shard
+   * when that shard first loads. Absent composes no drain.
+   */
+  readonly outboxConsumer?: OutboxConsumerPort;
 };
 
 type Failure = {
@@ -421,6 +430,53 @@ const runForeground = async (
   const shardSnapshotOf = (shard: string): string =>
     `${shardDirectoryOf(shard)}/snapshot.${workspace}.json`;
 
+  /** The bounded shard surface one drain reads and appends through. */
+  const engineShardPort = (
+    shardKey: string,
+    shardEngine: StateServiceEngine,
+    ledgerPath: string,
+  ): OutboxShardPort => {
+    const shardWriter = createStateServiceGroupCommitWriter(edge, shardEngine);
+    return {
+      records: () => {
+        const read = shardEngine.readRecordsAt(
+          shardEngine.currentSeq(),
+          shardKey === "group" ? "outbox." : `outbox.async:${shardKey}:`,
+        );
+        return read.ok
+          ? read.value.records.map((record) => ({ kind: record.kind, payload: record.payload }))
+          : [];
+      },
+      append: (intent) => {
+        const appended = shardWriter.appendBatch(
+          { path: ledgerPath, schemaVersion: STATE_SCHEMA_VERSION },
+          [
+            {
+              kind: "outbox.effect",
+              recordKey: `outbox.async:${intent.ref}:${intent.effectId}`,
+              payload: intent as never,
+              ...(shardKey === "group" ? {} : { workItemRef: shardKey }),
+            },
+          ],
+        );
+        return appended.ok;
+      },
+    };
+  };
+
+  /** One bounded drain; the service owns no timer, so a start or load drains. */
+  const drainShard = (shardKey: string, shardEngine: StateServiceEngine, path: string): void => {
+    const consumer = composition.outboxConsumer;
+    if (consumer === undefined) return;
+    void drainOutboxOnce({
+      shard: engineShardPort(shardKey, shardEngine, path),
+      shardKey,
+      consumer,
+      nowMs: edge.now,
+      newFenceToken: composition.newToken,
+    }).catch(() => undefined);
+  };
+
   const servedShardKeys = (root: string): readonly string[] => {
     if (root !== composition.primaryRoot) return ["group"];
     const directory = `${composition.primaryRoot}/changes`;
@@ -449,7 +505,11 @@ const runForeground = async (
     const ledger = shardLedgerOf(shard);
     const active = edge.exists(ledger) ? (edge.readText(ledger) ?? "") : "";
     const text = `${sealed}${active}`;
-    if (text.length === 0) return { ok: true, value: createStateServiceEngine({}) };
+    if (text.length === 0) {
+      const empty = createStateServiceEngine({});
+      drainShard(shard, empty, ledger);
+      return { ok: true, value: empty };
+    }
     const loadedShard = loadVerifiedStateServiceEngine({ text });
     if (!loadedShard.ok) {
       return {
@@ -459,14 +519,13 @@ const runForeground = async (
     }
     const records = loadedShard.engine.snapshot().records;
     const activeBytes = new TextEncoder().encode(active).length;
-    return {
-      ok: true,
-      value: createStateServiceEngine({
-        records,
-        byteOffset: activeBytes,
-        lastChecksum: records.at(-1)?.checksum ?? "",
-      }),
-    };
+    const shardEngine = createStateServiceEngine({
+      records,
+      byteOffset: activeBytes,
+      lastChecksum: records.at(-1)?.checksum ?? "",
+    });
+    drainShard(shard, shardEngine, ledger);
+    return { ok: true, value: shardEngine };
   };
 
   const server = createStateServiceServer({
@@ -519,6 +578,10 @@ const runForeground = async (
           fsyncLatencyMs: committed.value.fsyncLatencyMs,
         },
       };
+    },
+    onShardLoaded: (root, shard) => {
+      if (shard === "group") return;
+      if (root !== composition.primaryRoot) return;
     },
     admin: (_root, request) => adminOperation(composition.store, composition, request),
     adminShard: (_root, shard, request) => {
@@ -587,6 +650,11 @@ const runForeground = async (
     },
     audit: (entry) => edge.appendLine(composition.auditPath, JSON.stringify(entry)),
   });
+
+  // The group store's drain starts with the service; a change shard's drain
+  // starts at the load that first serves it (GH-490 AC-02). No timer and no
+  // background process exist: each drain is one bounded pass over loaded data.
+  drainShard("group", engine, composition.ledgerPath);
 
   await composition.transport.listen((connection) => {
     const session = server.openConnection(connection);

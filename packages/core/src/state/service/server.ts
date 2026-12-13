@@ -60,6 +60,12 @@ export type StateServiceServerHandlers = {
   readonly load: (root: string) => StateServiceResult<StateServiceEngine>;
   /** Load (once) one change shard's engine, lazily on first touch (GH-487). */
   readonly loadShard?: (root: string, shard: string) => StateServiceResult<StateServiceEngine>;
+  /**
+   * Called once after a shard's engine loads (GH-490 AC-02): the drainer starts
+   * when the shard the drain serves first loads. Never called for an unloaded
+   * shard, so a startup sweep stays bounded to the loaded set.
+   */
+  readonly onShardLoaded?: (root: string, shard: string) => void;
   /** Every served shard key of one root; the group store is always `group`. */
   readonly servedShards?: (root: string) => readonly string[];
   /** Group-commit one batch against an engine and the durable ledger. */
@@ -188,6 +194,7 @@ export const createStateServiceServer = (
         : handlers.loadShard?.(target.root, target.shard);
     if (loadedEngine === undefined || !loadedEngine.ok) return undefined;
     engines.set(key, loadedEngine.value);
+    handlers.onShardLoaded?.(target.root, target.shard);
     return loadedEngine.value;
   };
 

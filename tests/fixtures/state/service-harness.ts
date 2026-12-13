@@ -249,9 +249,11 @@ export const buildServiceBackend = (input: {
     loadShard: (_root, shard) => {
       shardLoads.push(shard);
       input.onShardLoad?.(shard);
-      const shardEngine = createStateServiceEngine({
-        records: input.shardRecords?.[shard] ?? [],
-      });
+      const records = input.shardRecords?.[shard] ?? [];
+      // The synthetic prior records live in the engine only: the shard's ledger
+      // starts empty, so the first served append is that shard's first file
+      // line while its sequence continues from the in-memory history.
+      const shardEngine = createStateServiceEngine({ records, byteOffset: 0 });
       shardEngines.set(shard, shardEngine);
       return { ok: true, value: shardEngine };
     },

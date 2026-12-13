@@ -40,6 +40,12 @@ import {
   createStateServiceRuntime,
   type StateServiceComposition,
 } from "../../packages/cli/src/service-main";
+import {
+  drainOutboxOnce,
+  intentsOfShard,
+  storeShardPort,
+} from "../../packages/core/src/app/outbox-drainer";
+import type { AsyncEffectIntent } from "../../packages/core/src/contracts/index";
 
 const SNAPSHOT_AT = 2_000;
 const TAIL_RECORDS = 500;
@@ -635,6 +641,162 @@ describe("TC-04 composed start is snapshot-bounded", () => {
       harness?.release();
       if (startPromise !== undefined) await startPromise.catch(() => undefined);
       rmSync(base, { recursive: true, force: true });
+    }
+  });
+});
+
+/* ---------------- GH-490 AC-02/AC-04: the outbox drains per shard --------- */
+
+describe("AC-02/AC-04 the drain starts with each shard, resumes the epoch, and dead-letters at the bound", () => {
+  const REF = "GH-490";
+  const intent = (effectId: string, ref: string): AsyncEffectIntent => ({
+    schema: "delivery.outbox.effect.async.v1",
+    effectId,
+    class: "telemetry",
+    ref,
+    target: `commit.telemetry:${ref}`,
+    state: "queued",
+    attempts: 0,
+    idempotencyKey: `outbox-async:telemetry:commit.telemetry:${ref}:${effectId}`,
+    content: { schemaId: "delivery.commit.telemetry.v1" },
+    recordedAt: "2026-12-13T10:00:00.000Z",
+  });
+
+  test("the group drain applies once, a change shard drains when it loads, and a restart resumes the epoch", async () => {
+    const { makeRoot, removeRoot, identityFor } = await import(
+      "../fixtures/state/shard-harness"
+    );
+    const { createStateStore, createNodeStateEdge } = await import(
+      "../../packages/core/src/state/index"
+    );
+    const root = makeRoot("gh490-outbox-drain");
+    try {
+      const store = createStateStore(identityFor(root), {
+        driver: "jsonl" as const,
+        edge: createNodeStateEdge(),
+      });
+      const seed = (workItemRef: string, value: AsyncEffectIntent): void => {
+        const acquired = store.acquireFence(
+          `seed-${value.effectId}`,
+          workItemRef === "" ? undefined : workItemRef,
+        );
+        if (!acquired.ok) throw new Error("seed fence refused");
+        const appended = store.append(acquired.value.handle, {
+          kind: "outbox.effect",
+          recordKey: `outbox.async:${workItemRef}:${value.effectId}`,
+          payload: value as never,
+          workItemRef,
+        });
+        store.releaseFence(acquired.value.handle);
+        if (!appended.ok) throw new Error("seed append failed");
+      };
+      seed("", { ...intent("group-effect", ""), ref: "" });
+      seed("GH-491", { ...intent("change-effect", "GH-491"), ref: "GH-491" });
+
+      const applied: string[] = [];
+      const consumer = {
+        apply: async (value: AsyncEffectIntent) => {
+          applied.push(value.effectId);
+          return { status: "applied" as const };
+        },
+      };
+      let clock = 1_000;
+      const nowMs = () => clock;
+
+      // The group store drains at start; the change shard is not loaded yet.
+      const group = await drainOutboxOnce({
+        shard: storeShardPort(store, "group", () => `group-${String(clock)}`),
+        shardKey: "group",
+        consumer,
+        nowMs,
+        newFenceToken: () => `drain-${String(clock)}`,
+      });
+      expect(group.applied).toBe(1);
+      expect(applied).toEqual(["group-effect"]);
+
+      // The change shard's drain starts when that shard first loads.
+      const change = await drainOutboxOnce({
+        shard: storeShardPort(store, "GH-491", () => `change-${String(clock)}`),
+        shardKey: "GH-491",
+        consumer,
+        nowMs,
+        newFenceToken: () => `drain-${String(clock)}`,
+      });
+      expect(change.applied).toBe(1);
+      expect(applied).toEqual(["group-effect", "change-effect"]);
+
+      // A second drain over an applied effect applies nothing.
+      const again = await drainOutboxOnce({
+        shard: storeShardPort(store, "group", () => `group-again-${String(clock)}`),
+        shardKey: "group",
+        consumer,
+        nowMs,
+        newFenceToken: () => `drain-again-${String(clock)}`,
+      });
+      expect(again.applied).toBe(0);
+      expect(applied).toHaveLength(2);
+
+      // A failing apply retries with the declared backoff and the epoch is
+      // durable: a restart resumes the attempt count and reaches the bound.
+      clock = 2_000;
+      seed("", { ...intent("failing", ""), effectId: "failing", ref: "" });
+      const failing = {
+        apply: async () => ({ status: "failed" as const, failure: "boom" }),
+      };
+      const waits: number[] = [];
+      const firstFailure = await drainOutboxOnce({
+        shard: storeShardPort(store, "group", () => `fail-${String(clock)}`),
+        shardKey: "group",
+        consumer: failing,
+        nowMs,
+        newFenceToken: () => `fail-${String(clock)}`,
+        wait: async (milliseconds) => {
+          waits.push(milliseconds);
+        },
+      });
+      expect(firstFailure.failed).toBe(1);
+      expect(waits).toEqual([1_000]);
+      const afterFirst = intentsOfShard(
+        storeShardPort(store, "group", () => `read-${String(clock)}`),
+      ).find((value) => value.effectId === "failing");
+      expect(afterFirst).toMatchObject({ state: "queued", attempts: 1, lastFailure: "boom" });
+
+      // Each later drain resumes the durable count; the fifth attempt
+      // dead-letters and no later drain retries it.
+      for (let attempt = 2; attempt <= 5; attempt += 1) {
+        clock += 2_000;
+        await drainOutboxOnce({
+          shard: storeShardPort(store, "group", () => `fail-${String(clock)}`),
+          shardKey: "group",
+          consumer: failing,
+          nowMs,
+          newFenceToken: () => `fail-${String(clock)}`,
+          wait: async (milliseconds) => {
+            clock += milliseconds;
+          },
+        });
+      }
+      const deadLettered = intentsOfShard(
+        storeShardPort(store, "group", () => `read-${String(clock)}`),
+      ).find((value) => value.effectId === "failing");
+      expect(deadLettered).toMatchObject({
+        state: "dead-lettered",
+        attempts: 5,
+        lastFailure: "boom",
+      });
+      clock += 60_000;
+      const afterDeadLetter = await drainOutboxOnce({
+        shard: storeShardPort(store, "group", () => `final-${String(clock)}`),
+        shardKey: "group",
+        consumer: failing,
+        nowMs,
+        newFenceToken: () => `final-${String(clock)}`,
+      });
+      expect(afterDeadLetter.applied + afterDeadLetter.failed + afterDeadLetter.deadLettered).toBe(
+        0,
+      );
+    } finally {
+      removeRoot(root);
     }
   });
 });

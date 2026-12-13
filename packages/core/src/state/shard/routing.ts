@@ -93,8 +93,10 @@ export const routeRecord = (input: {
     input.recordKey.startsWith(OUTBOX_ASYNC_KEY_PREFIX)
   ) {
     const named = asyncOutboxRefOfKey(input.recordKey);
+    // A ref-less async intent stays in the repository group store (AC-08); a
+    // named one must carry the canonical form.
     if (named === undefined) {
-      return refused("state.keys.missing", `${kind}: the async key names no change ref`);
+      return { ok: true, target: { class: "group", key: "group" } };
     }
     const ref = canonicalRefOf(named);
     if (!ref.ok) return refused("state.keys.missing", `${kind}: ${ref.detail}`);

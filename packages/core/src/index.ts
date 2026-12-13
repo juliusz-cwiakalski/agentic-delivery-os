@@ -215,6 +215,19 @@ export {
   recordRedriveRequest,
   recoverCommitEffect,
 } from "./app/effects.js";
+// The resident service's bounded outbox drainer (GH-490 API-4).
+export {
+  drainOutboxOnce,
+  intentsOfShard,
+  OUTBOX_DECLARED_ATTEMPT_BOUND,
+  type OutboxConsumerOutcome,
+  type OutboxConsumerPort,
+  type OutboxDrainInput,
+  type OutboxDrainResult,
+  type OutboxShardPort,
+  outboxLagOfShard,
+  storeShardPort,
+} from "./app/outbox-drainer.js";
 // The co-built sync-record-plus-async-intent seam (GH-490 API-3).
 export {
   type AppendWithEffectsInput,
