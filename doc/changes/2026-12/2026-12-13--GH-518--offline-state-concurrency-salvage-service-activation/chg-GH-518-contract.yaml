@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 8
-generatedBy: "contract set@0.1.0"
+revision: 9
+generatedBy: "contract revise@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
 changeType: "fix"
@@ -51,8 +51,8 @@ criteria:
 facts:
   - {id: "VFACT-01", statement: "The migrate reader verifies the active ledger at base 1 and its loader cannot take a base.",
      check: {kind: "read", target: "packages/cli/src/service-main.ts#migrateShard", observed: "migrateShard reads only composition.ledgerPath (lines 315-321) and calls loadVerifiedStateServiceEngine({text, schemaVersion}) (line 320); engine.ts:107-116 accepts only text and schemaVersion and calls verifyLedger(text, schemaVersion) with its default base 1 (ledger.ts:151-155), so a compacted active ledger's first sequence is reported as a sequence-gap at record 1."}}
-  - {id: "VFACT-02", statement: "state verify composes sealed segments and the active ledger at the derived base.",
-     check: {kind: "read", target: "packages/core/src/state/shard/verify.ts#verifyStoreDirectory", observed: "verifyStoreDirectory lists sealed segments (line 92), requires each segment.from to continue the previous segment (94-104), derives the active base with derivedSegmentBase (line 112) and verifies the active ledger at that base; verifiedAllState (state/index.ts:847-885) mirrors that composition for the offline store and falls back to verifiedState with no sealed segment."}}
+  - {id: "VFACT-02", statement: "state verify composes sealed segments and the active ledger at the derived base, and the offline store keeps its own copy of that composition.",
+     check: {kind: "read", target: "packages/core/src/state/shard/verify.ts#verifyStoreDirectory", observed: "verifyStoreDirectory lists sealed segments (line 92), requires each segment.from to continue the previous segment (94-104), derives the active base with derivedSegmentBase (line 112) and verifies the active ledger at that base; verifiedAllState (state/index.ts:847-885) keeps its own copy of that loop for the offline store and falls back to verifiedState with no sealed segment, so the derived-base composition has two implementations and a fix must nominate one owner."}}
   - {id: "VFACT-03", statement: "Offline composed reads take no fence and observe the segment list and the active ledger at two instants.",
      check: {kind: "read", target: "packages/core/src/state/index.ts#verifiedAllState", observed: "verifiedAllState calls listSealedSegments, then reads each sealed file and the active ledger text with no fence acquisition and no re-observation of the segment list or the active byte size, so a read racing an append or a seal classifies a live ledger as torn at a stale position."}}
   - {id: "VFACT-04", statement: "The state family has no salvage verb on the base.",
