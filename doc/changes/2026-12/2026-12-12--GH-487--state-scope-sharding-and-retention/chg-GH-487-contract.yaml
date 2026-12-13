@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 64
-generatedBy: "contract set@0.1.0"
+revision: 65
+generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
 changeType: "feat"
@@ -120,8 +120,8 @@ facts:
      check: {kind: "read", target: "packages/cli/src/commands/state.ts#verifyHandler", observed: "verifyHandler refuses a work-item positional with 'state verify takes no work-item reference', then calls runtime.store.checkIntegrity() on the invoking store and reports the evidence; it has no shard or archive selector"}}
   - {id: "VFACT-09", statement: "The live delivery ledger is 58,376,898 bytes at TDR-0092 intake and reads 58,459,987 bytes at this change's fact check.",
      check: {kind: "read", target: "doc/decisions/TDR-0092-state-sharding-and-retention.md", observed: "the record's Evidence table states 58,376,898 bytes for the ledger and 58,385,009 bytes at authoring; a bounded find over the host root at this change's fact check reads 58,459,987 bytes for the same project ledger, so it grows between readings"}}
-  - {id: "VFACT-10", statement: "The state-sharding decision record is TDR-0092, renumbered from TDR-0092 after GH-480's harness-window record took that number on main-tools.",
-     check: {kind: "read", target: "doc/decisions/00-index.md", observed: "the index lists TDR-0090, TDR-0092 (harness version-window operator admission) and TDR-0092 (state sharding and retention); the state record's file is doc/decisions/TDR-0092-state-sharding-and-retention.md."}}
+  - {id: "VFACT-10", statement: "The state-sharding decision record is TDR-0092, renumbered from TDR-0091 after GH-480's harness-window record took TDR-0091 on main-tools.",
+     check: {kind: "read", target: "doc/decisions/00-index.md", observed: "the index lists TDR-0090, then TDR-0091 (harness version-window operator admission), then TDR-0092 (state sharding and retention); the state record's file is doc/decisions/TDR-0092-state-sharding-and-retention.md."}}
   - {id: "VFACT-11", statement: "The delivered record-kind set the routing function must cover is 62: 14 by-kind change, 46 by-kind group, 1 shard-local state.salvage and 1 by-family document with four declared families.",
      check: {kind: "read", target: ["doc/decisions/TDR-0092-state-sharding-and-retention.md", "packages/core/src/contracts/dispatch.ts#DISPATCH_LANE_WORKTREE_RECORD_KIND"], observed: "TDR-0092 D-1 counts 14 + 46 + 1 + 1 = 62, with document placed by family (phase-state.<REF> change-scoped; queue-graph, provider-parks and dispatch-authority group-scoped); DISPATCH_LANE_WORKTREE_RECORD_KIND is dispatch.lane-worktree."}}
   - {id: "VFACT-12", statement: "The scoped-supersession form records the partial supersession in links.supersedes and leaves the predecessor unedited.",
