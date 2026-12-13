@@ -1314,9 +1314,9 @@ export {
   DISPATCH_SPAWN_TITLE_PATTERN,
   DISPATCH_SPAWN_TITLE_PREFIX,
   DISPATCH_WAVE_HOLD_REASONS,
+  DISPATCH_WAVE_MAX_REFS,
   DISPATCH_WAVE_OUTCOME_COMPLETED,
   DISPATCH_WAVE_OUTCOME_FAILED,
-  DISPATCH_WAVE_MAX_REFS,
   DISPATCH_WAVE_SCHEMA_VERSION,
   DISPATCH_WINDOW_START_REASONS,
   DISPATCH_WORKTREE_ROOT_KEY,
@@ -1616,8 +1616,8 @@ export {
   type RestartBudgetDecision,
 } from "./economics.js";
 export {
-  COMMAND_RECEIPT_SCHEMA,
   type AsyncEffectIntent,
+  COMMAND_RECEIPT_SCHEMA,
   type CommandReceiptRecord,
   type CommitEffectIdentity,
   type CommitLogEntry,
@@ -1734,7 +1734,6 @@ export {
   HARNESS_VERSION_WINDOW_MINOR_PATTERN,
   HARNESS_VERSION_WINDOW_ORIGINS,
   HARNESS_VERSION_WINDOW_RULE,
-  isHarnessVersionWindow,
   type HarnessBindingResolutionOutcome,
   type HarnessCapability,
   type HarnessCapabilityDeclaration,
@@ -1798,6 +1797,7 @@ export {
   type HarnessVersionWarning,
   type HarnessVersionWindow,
   type HarnessVersionWindowOrigin,
+  isHarnessVersionWindow,
   normalizeStoredHarnessVersion,
 } from "./harness.js";
 // The harness-neutral telemetry vocabulary (GH-233 EVT-1, DM-1): one
@@ -2278,6 +2278,7 @@ export {
   type ObligationPolicyRecord,
   type ObligationPolicyResult,
 } from "./obligation.js";
+export * from "./outbox.js";
 // The `delivery.board.v1` and owner-gate SLA vocabulary (GH-229 F-1..F-8,
 // DM-1..DM-3, EVT-1): constants and types only; the pure evaluator lives in the
 // core domain tier and the append-only ledger in the core state tier.
@@ -3339,6 +3340,7 @@ export {
   type SpendChangeFigureId,
   type SpendChangeFigures,
   type SpendChangeGateCost,
+  type SpendChangeOutboxGap,
   type SpendChangePhaseCost,
   type SpendChangeRead,
   type SpendChangeReport,
@@ -3428,10 +3430,6 @@ export {
   type StateTornTailRepairReport,
   type StateVerificationClass,
 } from "./state.js";
-// The state shard vocabulary (GH-487, TDR-0092): the routing table, the
-// document families, the archive and split sidecars, and the verify selector.
-export * from "./state-shard.js";
-export * from "./outbox.js";
 // The `state.protocol.v1` resident state-service vocabulary (GH-489 F-1, F-8;
 // TDR-0090; DEC-01..DEC-09): the version, the frame bound and cadence, the
 // operation set, the hello and request/response envelopes, the pinned read and
@@ -3497,14 +3495,17 @@ export {
   type StateServiceResponseFrame,
   type StateServiceResult,
   type StateServiceShardDescriptor,
+  type StateServiceShardOutboxLag,
   type StateServiceShardTarget,
   type StateServiceSnapshot,
   type StateServiceStatusSnapshot,
-  type StateServiceShardOutboxLag,
   type StateServiceTelemetrySnapshot,
   type StateServiceTransportPort,
   type StateServiceWorkflowFold,
 } from "./state-service.js";
+// The state shard vocabulary (GH-487, TDR-0092): the routing table, the
+// document families, the archive and split sidecars, and the verify selector.
+export * from "./state-shard.js";
 
 // The `delivery.status.v1` vocabulary (GH-175 F-2, DM-1..DM-15): constants and
 // types only; the pure aggregator lives in the core domain tier.

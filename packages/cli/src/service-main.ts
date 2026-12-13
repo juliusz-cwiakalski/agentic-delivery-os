@@ -14,7 +14,8 @@ import {
   acquireStateServiceLock,
   createStateServiceEngine,
   createStateServiceGroupCommitWriter,
-  drainOutboxOnce,
+  startOutboxDrain,
+  type OutboxDrainLoop,
   type OutboxConsumerPort,
   type OutboxShardPort,
   createStateServiceServer,
@@ -464,17 +465,23 @@ const runForeground = async (
     };
   };
 
-  /** One bounded drain; the service owns no timer, so a start or load drains. */
+  const drainLoops = new Map<string, OutboxDrainLoop>();
+  /** Start the shard's one long-lived drain; a second load is a no-op. */
   const drainShard = (shardKey: string, shardEngine: StateServiceEngine, path: string): void => {
     const consumer = composition.outboxConsumer;
-    if (consumer === undefined) return;
-    void drainOutboxOnce({
-      shard: engineShardPort(shardKey, shardEngine, path),
+    if (consumer === undefined || drainLoops.has(shardKey)) return;
+    drainLoops.set(
       shardKey,
-      consumer,
-      nowMs: edge.now,
-      newFenceToken: composition.newToken,
-    }).catch(() => undefined);
+      startOutboxDrain({
+        shard: engineShardPort(shardKey, shardEngine, path),
+        shardKey,
+        consumer,
+        nowMs: edge.now,
+        newFenceToken: composition.newToken,
+        wait: (milliseconds) =>
+          new Promise<void>((resolve) => setTimeout(resolve, milliseconds)),
+      }),
+    );
   };
 
   const servedShardKeys = (root: string): readonly string[] => {
@@ -668,6 +675,8 @@ const runForeground = async (
   try {
     await edge.waitForStopSignal();
   } finally {
+    for (const loop of drainLoops.values()) loop.stop();
+    await Promise.all([...drainLoops.values()].map((loop) => loop.whenIdle()));
     await composition.transport.close();
     persistSnapshot();
     releaseStateServiceLock(edge, composition.lockPath, record.token);

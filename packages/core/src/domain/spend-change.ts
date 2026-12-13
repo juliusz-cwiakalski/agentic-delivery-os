@@ -7,16 +7,18 @@
  * join's own totals are. A disagreement is disclosed, never resolved.
  */
 import {
+  type AsyncEffectIntent,
+  SPEND_CHANGE_BREAKDOWNS,
+  SPEND_CHANGE_FIGURES,
+  SPEND_CHANGE_SCHEMA_ID,
   type SpendChangeBreakdown,
   type SpendChangeFigures,
   type SpendChangeGateCost,
+  type SpendChangeOutboxGap,
   type SpendChangePhaseCost,
   type SpendChangeReport,
   type SpendJoinResult,
   type SpendReport,
-  SPEND_CHANGE_BREAKDOWNS,
-  SPEND_CHANGE_SCHEMA_ID,
-  SPEND_CHANGE_FIGURES,
 } from "#contracts";
 import { joinFigures } from "./spend-join.js";
 
@@ -27,6 +29,47 @@ export type SpendChangeInput = {
   readonly join: SpendJoinResult;
   readonly phase?: string;
   readonly breakdown?: SpendChangeBreakdown;
+  /** The additive async-outbox gap, when the change carries one (GH-490). */
+  readonly outbox?: SpendChangeOutboxGap;
+};
+
+/**
+ * The latest transition per effect id, partitioned into the three not-yet-seen
+ * classes (GH-490 DEC-07): a pending (`queued` or `in-flight`) effect, a
+ * dead-lettered one and a dropped one each keep their identity, so the cost
+ * row can name them instead of rendering a zero.
+ */
+export const spendChangeOutboxGap = (
+  intents: readonly AsyncEffectIntent[],
+): SpendChangeOutboxGap => {
+  const latest = new Map<string, AsyncEffectIntent>();
+  for (const intent of intents) latest.set(intent.effectId, intent);
+  const pending: string[] = [];
+  const deadLettered: string[] = [];
+  const dropped: string[] = [];
+  for (const intent of latest.values()) {
+    if (intent.state === "queued" || intent.state === "in-flight") pending.push(intent.effectId);
+    else if (intent.state === "dead-lettered") deadLettered.push(intent.effectId);
+    else if (intent.state === "dropped") dropped.push(intent.effectId);
+  }
+  return { pending, deadLettered, dropped };
+};
+
+/** True when the gap names at least one identity. */
+export const spendChangeOutboxGapIsEmpty = (gap: SpendChangeOutboxGap): boolean =>
+  gap.pending.length === 0 && gap.deadLettered.length === 0 && gap.dropped.length === 0;
+
+/**
+ * The named missing-source reason one closeout cost row carries for an outbox
+ * gap: every identity is spelled, and an empty class is omitted rather than
+ * rendered as a zero.
+ */
+export const spendChangeOutboxMissingSource = (gap: SpendChangeOutboxGap): string | undefined => {
+  const parts: string[] = [];
+  if (gap.pending.length > 0) parts.push(`pending ${gap.pending.join(", ")}`);
+  if (gap.deadLettered.length > 0) parts.push(`dead-lettered ${gap.deadLettered.join(", ")}`);
+  if (gap.dropped.length > 0) parts.push(`dropped ${gap.dropped.join(", ")}`);
+  return parts.length === 0 ? undefined : `async outbox gap: ${parts.join("; ")}`;
 };
 
 /** Whether a value is a declared `--by` breakdown. */
@@ -72,6 +115,7 @@ export const buildSpendChangeReport = (input: SpendChangeInput): SpendChangeRepo
     figures: fourFigures,
     join: input.join,
     attributionDivergence: input.join.attributionDivergence,
+    ...(input.outbox === undefined ? {} : { outbox: input.outbox }),
   };
 };
 

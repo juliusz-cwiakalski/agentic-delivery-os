@@ -4,6 +4,8 @@
  * the same five facts land in the append-only host-local telemetry artifact.
  */
 import { describe, expect, test } from "bun:test";
+import { startOutboxDrain } from "../../packages/core/src/app/outbox-drainer";
+import type { AsyncEffectIntent } from "../../packages/core/src/contracts/index";
 import { buildRecord } from "../../packages/core/src/state/ledger";
 import {
   buildServiceBackend,
@@ -165,5 +167,66 @@ describe("AC-05 stats reports each served shard's outbox lag and names an unload
     const artifact = (edge.text(backend.telemetryPath) ?? "").trim().split("\n").filter(Boolean);
     expect(artifact.length).toBeGreaterThan(0);
     expect(artifact.at(-1)).toContain('"outbox"');
+  });
+});
+
+/* ---------- GH-490 PH-05: an intent enqueued later drains in place -------- */
+
+describe("PH-05 an intent enqueued after the service starts drains without a restart", () => {
+  const waitUntil = async (predicate: () => boolean, timeoutMs = 2_000): Promise<void> => {
+    const started = Date.now();
+    while (!predicate()) {
+      if (Date.now() - started > timeoutMs) throw new Error("timed out waiting for the drain");
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  };
+
+  test("the running drain's later pass applies a late intent once", async () => {
+    const late: AsyncEffectIntent = {
+      schema: "delivery.outbox.effect.async.v1",
+      effectId: "late-1",
+      class: "telemetry",
+      ref: "GH-490",
+      target: "commit.telemetry:GH-490",
+      state: "queued",
+      attempts: 0,
+      idempotencyKey: "outbox-async:telemetry:late-1",
+      recordedAt: "2026-12-13T10:00:00.000Z",
+    };
+    const records: AsyncEffectIntent[] = [];
+    const applied: string[] = [];
+    const loop = startOutboxDrain({
+      shard: {
+        records: () => records.map((intent) => ({ kind: "outbox.effect", payload: intent })),
+        append: (intent) => {
+          records.push(intent);
+          return true;
+        },
+      },
+      shardKey: "GH-490",
+      consumer: {
+        apply: async (intent) => {
+          applied.push(intent.effectId);
+          return { status: "applied" };
+        },
+      },
+      nowMs: () => Date.now(),
+      newFenceToken: () => crypto.randomUUID(),
+      idleMs: 5,
+    });
+    try {
+      // The service is already draining an empty outbox when the intent lands
+      // (no restart happens between the enqueue and the apply).
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      expect(applied).toEqual([]);
+      records.push(late);
+      await waitUntil(() => applied.length === 1);
+      expect(applied).toEqual(["late-1"]);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      expect(applied).toEqual(["late-1"]);
+    } finally {
+      loop.stop();
+      await loop.whenIdle();
+    }
   });
 });
