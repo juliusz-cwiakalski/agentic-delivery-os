@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 55
+revision: 56
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -266,22 +266,22 @@ work:
         - "packages/core/src/state/economics.ts"
         - "packages/core/src/state/commit-telemetry.ts"
         - "packages/core/src/state/harness-telemetry.ts"
-        - "packages/core/src/state/metrics-reads.ts"
-        - "packages/core/src/state/spend-reads.ts"
-        - "packages/core/src/app/state-scope.ts"
+        - {path: "packages/core/src/state/metrics-reads.ts", access: "read"}
+        - {path: "packages/core/src/state/spend-reads.ts", access: "read"}
+        - {path: "packages/core/src/app/state-scope.ts", access: "read"}
         - "packages/core/src/state/service/server.ts"
         - "packages/core/src/state/service/protocol.ts"
-        - "packages/core/src/state/service/engine.ts"
+        - {path: "packages/core/src/state/service/engine.ts", access: "read"}
         - "packages/core/src/state/service/client.ts"
-        - "packages/core/src/state/service/index.ts"
+        - {path: "packages/core/src/state/service/index.ts", access: "read"}
         - "packages/cli/src/service-main.ts"
         - "packages/cli/src/production.ts"
-        - "packages/core/src/index.ts"
+        - {path: "packages/core/src/index.ts", access: "read"}
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/state-contract.test.ts"
         - "tests/structure/state-scope.test.ts"
-        - "tests/structure/subpaths.test.ts"
+        - {path: "tests/structure/subpaths.test.ts", access: "read"}
         - {path: "tests/fixtures/state/shard-harness.ts", access: "read"}
         - {path: "tests/structure/state-shard-routing.test.ts", access: "read"}
         - {path: "tests/behaviour/state-shard-frame.test.ts", edit: "add"}
@@ -290,9 +290,9 @@ work:
         - {path: "tests/behaviour/state-shard-composition.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-service-guarantees.test.ts", edit: "add"}
         - "packages/core/src/domain/plan-members.ts"
-        - "packages/core/src/app/queue.ts"
-        - "packages/core/src/provider/parks.ts"
-        - "packages/core/src/app/dispatch-ledger.ts"
+        - {path: "packages/core/src/app/queue.ts", access: "read"}
+        - {path: "packages/core/src/provider/parks.ts", access: "read"}
+        - {path: "packages/core/src/app/dispatch-ledger.ts", access: "read"}
         - {path: "packages/core/src/state/shard/documents.ts", edit: "add"}
         - {path: "tests/structure/state-shard-document-routing.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-canonical-key.test.ts", edit: "add"}
