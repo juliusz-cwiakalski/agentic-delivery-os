@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 23
+revision: 24
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -147,9 +147,9 @@ proofs:
     - {id: "PROOF-11", criterion: "AC-11", establishes: "The command result states what is committed and what is queued.", observable: "The result of commit and of closeout after the sync flush, and the same result across a crash before the drain.", predicate: "Each result names the committed record ids and the queued effect ids, and the queued ids stay true until the restart applies each once.", method: "test", notProven: "A caller that discards the additive member.", test: "TC-11", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-12", criterion: "AC-12", establishes: "The current truth and the release state the outbox.", observable: "The reconciled pages, the state command reference, the scoped-superseding decision record and the changeset.", predicate: "Every page states the outbox, the classification, the bounds, the lag and the replay, both pages restate the ref-aware routing rule, the record and the register row carry the amendment, and the changeset names a minor release.", method: "test", notProven: "A future page that contradicts this one without a change record.", test: "TC-12", expectedOnBase: "red", requiredForMerge: true}
   tests:
-    - {id: "TC-01", path: "tests/behaviour/state-service-crash-idempotency.test.ts", case: "an async intent and its producer record land in one flush and a crash on either side of it is exactly-once"}
+    - {id: "TC-01", path: "tests/behaviour/state-service-crash-idempotency.test.ts", case: "a live async pair lands in one flush, the offline path writes no pair and one named dropped record, and a crash leaves both or neither"}
     - {id: "TC-02", path: "tests/behaviour/state-service-restart.test.ts", case: "a restart drains every durable intent once and a second drain applies nothing"}
-    - {id: "TC-03", path: "tests/behaviour/state-service-write-ack.test.ts", case: "an async effect adds only the enqueue to the command latency and a saturated outbox never blocks the sync record"}
+    - {id: "TC-03", path: "tests/behaviour/state-service-write-ack.test.ts", case: "the enqueue bounds the live latency, the bound yields one named drop, and the offline path pays one dropped-record flush"}
     - {id: "TC-04", path: "tests/behaviour/state-service-concurrency.test.ts", case: "bounded concurrency, declared backoff and one dead-letter after the attempt bound"}
     - {id: "TC-05", path: "tests/behaviour/state-service-telemetry.test.ts", case: "stats and the artifact report pending, oldest age, applied and dead-lettered beside the five facts"}
     - {id: "TC-06", path: "tests/behaviour/state-service-process.test.ts", case: "state outbox inspects and replays a dead-lettered effect and refuses an unknown id"}
