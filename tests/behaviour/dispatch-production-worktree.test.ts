@@ -107,7 +107,7 @@ import { renderCloseoutHuman } from "../../packages/core/src/domain/closeout";
 import { LANE_LOG_SWEEP_BYTE_CAP } from "../../packages/core/src/domain/lane-worktree-plan";
 import {
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   STATE_SCHEMA_VERSION,
 } from "../../packages/core/src/state/index";
 import { streamStarterFromRunner } from "../fixtures/harness/stream";
@@ -275,7 +275,7 @@ const makeHarness = (
       },
     },
   })(BRAND);
-  const store: StateStorePort = createStateStore(
+  const store: StateStorePort = createSingleStateStore(
     {
       level: "local",
       workspaceId: "default",
@@ -487,7 +487,7 @@ describe("F-6 the default-mode worktree lane through the production composition"
     writeFileSync(join(worktree, "delivery.txt"), "delivery\n");
     git(worktree, ["add", "delivery.txt"]);
     git(worktree, ["commit", "-q", "-m", "delivery work"]);
-    const noopStore: StateStorePort = createStateStore(
+    const noopStore: StateStorePort = createSingleStateStore(
       {
         level: "local",
         workspaceId: "default",
@@ -852,7 +852,7 @@ const makeLifecycleWorld = (
     home,
     brand: BRAND,
   }).scope.stateLocation;
-  const store: StateStorePort = createStateStore(
+  const store: StateStorePort = createSingleStateStore(
     {
       level: "local",
       workspaceId: "default",

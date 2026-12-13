@@ -70,7 +70,7 @@ import {
   appendMergeGateVerification,
   appendPhaseTransition,
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   readBlockerLedger,
   readChangeTransitionsTolerant,
   readCloseoutHistory,
@@ -299,7 +299,7 @@ export const createPilot = async (options: PilotOptions = {}): Promise<Pilot> =>
     schemaVersion: STATE_SCHEMA_VERSION,
     stateDirectory: stateRoot,
   };
-  const store = createStateStore(identity, { driver: "jsonl", edge: createNodeStateEdge() });
+  const store = createSingleStateStore(identity, { driver: "jsonl", edge: createNodeStateEdge() });
 
   const credential = `pilot-${String(Date.parse(nowIso)).slice(-6)}-credential-canary`;
   const spawns: PilotSpawn[] = [];

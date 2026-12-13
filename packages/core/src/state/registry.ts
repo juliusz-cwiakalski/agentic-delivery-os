@@ -303,7 +303,7 @@ export const readChangeTransitions = (
     });
   }
   const recordKey = phaseTransitionRecordKey(changeRef);
-  const read = createArtifactBoundary(store, PHASE_TRANSITION_BOUNDARY).read();
+  const read = createArtifactBoundary(store, PHASE_TRANSITION_BOUNDARY).read(recordKey);
   if (!read.ok) return read;
   const artifact = latestArtifactFor(read.value.artifacts, recordKey);
   if (artifact === undefined) {
@@ -350,7 +350,7 @@ export const readChangeTransitionsTolerant = (
     });
   }
   const recordKey = phaseTransitionRecordKey(changeRef);
-  const read = createArtifactBoundary(store, PHASE_TRANSITION_BOUNDARY).read();
+  const read = createArtifactBoundary(store, PHASE_TRANSITION_BOUNDARY).read(recordKey);
   if (!read.ok) return read;
   const artifact = latestArtifactFor(read.value.artifacts, recordKey);
   if (artifact === undefined) {
@@ -359,7 +359,7 @@ export const readChangeTransitionsTolerant = (
       present: false,
       verifiedEmpty: false,
       transitions: [],
-      evidence: probe.value.evidence,
+      evidence: read.value.evidence,
     });
   }
   const parsed = parseTransitions(artifact.payload, {
@@ -419,7 +419,7 @@ export const appendPhaseTransition = (
       missingKeys: ["commitIntent"],
     });
   }
-  const acquired = store.acquireFence(request.fenceToken);
+  const acquired = store.acquireFence(request.fenceToken, request.changeRef);
   if (!acquired.ok) return acquired;
   const handle = acquired.value.handle;
   const current = readChangeTransitionsTolerant(store, request.changeRef);
@@ -449,6 +449,7 @@ export const appendPhaseTransition = (
     kind: PHASE_TRANSITION_KIND,
     recordKey: phaseTransitionRecordKey(request.changeRef),
     payload: payloadFor(record, transitions),
+    workItemRef: request.changeRef,
   });
   if (!appended.ok) {
     store.releaseFence(handle);
@@ -473,7 +474,7 @@ export const replacePhaseProjection = (
   },
 ): StateResult<PhaseProjectionOutcome> => {
   const projection = foldPhaseState(request.changeRef, request.transitions);
-  const acquired = store.acquireFence(request.fenceToken);
+  const acquired = store.acquireFence(request.fenceToken, request.changeRef);
   if (!acquired.ok) return acquired;
   const handle = acquired.value.handle;
   const replaced = store.replaceDocument(handle, {

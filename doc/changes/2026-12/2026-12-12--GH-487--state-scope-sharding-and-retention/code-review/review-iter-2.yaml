@@ -1,0 +1,80 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-487
+branch: feat/GH-487/state-scope-sharding-and-retention
+status: FAIL
+summary: >-
+  The directed fixes land for the bound-client path: change-shard folds read their
+  shard (RFIND-12 test), the group store's audit keyed chain is verified (RFIND-13),
+  composition salvage is shard-local with adminShard wired (RFIND-17), and the stale
+  measurements.md claims are corrected (RFIND-15). But a new material regression is
+  introduced by the RFIND-12 fix: the unbound (production) service client's key-set/
+  empty read builds evidence from an empty record array, so verifiedEmpty is always
+  true and readChangeTransitions/Tolerant, readProviderLedger and readProfileTarget
+  short-circuit to empty under a live service. RFIND-14 and RFIND-16 are only
+  half-fixed: the contract now states the 10%/25% band and the encoded-size evidence,
+  but the delivered test/measurement note and the refusal code were not updated.
+severity_breakdown:
+  critical: 1
+  high: 0
+  medium: 1
+  low: 2
+  info: 0
+spec_compliance: NA
+plan_compliance: PASS
+findings:
+  - id: F-1
+    rfind: RFIND-19
+    severity: critical
+    confidence: high
+    category: code
+    location: "packages/core/src/state/service/client.ts:393"
+    message: >-
+      composeRead builds evidence from an empty record array, so verifiedEmpty is
+      always true. The production service client is unbound, so
+      readChangeTransitions/readChangeTransitionsTolerant/readProviderLedger/
+      readProfileTarget return empty/absent under a live service. Reproduced:
+      unbound read({requiredKeys:[]}) verifiedEmpty=true, transitions n=0,
+      tolerant present=false; bound client n=1.
+    suggestion: >-
+      Build evidence from the composed values/records (verifiedEmpty = all shards
+      empty), and add an unbound-client transition/provider fold test over split shards.
+    suppressed: false
+  - id: F-2
+    rfind: RFIND-20
+    severity: low
+    confidence: high
+    category: contract
+    location: "tests/behaviour/state-shard-history-latency.test.ts:136"
+    message: >-
+      RFIND-14 half-fixed: AC-02/DEC-05 now require 10% p50 / 25% p99 with no
+      history ratio, but the T-2 proof and measurements.md still use 20x and <5ms.
+    suggestion: Encode 10%/25% in the test and the note, or revert the AC text.
+    suppressed: false
+  - id: F-3
+    rfind: RFIND-21
+    severity: low
+    confidence: high
+    category: contract
+    location: "packages/core/src/state/index.ts:1160"
+    message: >-
+      RFIND-16 half-fixed: AC-20/DEC-08 now require the over-bound refusal to name
+      the encoded size, but the refusal carries {path,record} only and the test
+      does not assert the size.
+    suggestion: Add the encoded size to the refusal evidence and assert it.
+    suppressed: false
+  - id: F-4
+    rfind: RFIND-22
+    severity: medium
+    confidence: medium
+    category: code
+    location: "packages/cli/src/commands/state.ts:246"
+    message: >-
+      Under a live service the state verify selectors degrade: the service client
+      has no verifyShards, so 'all' falls back to group-only checkIntegrity and
+      'group'/'<ref>' refuse; TC-18 proves the selector offline only.
+    suggestion: Route state verify through the service admin or force the offline store; prove the service-live selector.
+    suppressed: false
+reviewed_at: 2026-12-12T23:48:00Z
+next_step: RETURN_TO_DELIVERY (RFIND-19 material); RFIND-20/21/22 ride the same remediation.

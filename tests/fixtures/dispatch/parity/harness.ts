@@ -47,7 +47,7 @@ import type {
 import {
   appendEconomicsRestartEvent,
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   readEconomicsRecords,
   STATE_SCHEMA_VERSION,
 } from "../../../../packages/core/src/state/index";
@@ -392,7 +392,7 @@ lane:
   }).scope.stateLocation;
 
   const openStore = (): StateStorePort =>
-    createStateStore(
+    createSingleStateStore(
       {
         level: "local",
         workspaceId: "default",

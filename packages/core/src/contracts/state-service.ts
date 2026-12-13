@@ -116,6 +116,8 @@ export type StateServiceClientIdentity = {
 export type StateServiceShardDescriptor = {
   readonly root: string;
   readonly seq: number;
+  /** The shard key this descriptor names (GH-487); absent on a pre-shard reply. */
+  readonly shard?: string;
 };
 
 /* ------------------------------- handshake ------------------------------- */
@@ -189,6 +191,8 @@ export type StateServiceRecordsOutcome = {
 export type StateServiceAppendOutcome = {
   readonly sequence: number;
   readonly checksum: string;
+  /** The shard key the acknowledgement names (GH-487 AC-12). */
+  readonly shard?: string;
   readonly replayed: boolean;
 };
 
@@ -255,6 +259,8 @@ export type StateServiceFoldOutcome =
 /** One shard target for an admin operation. */
 export type StateServiceShardTarget = {
   readonly root: string;
+  /** The shard key a selector carries (GH-487); absent means the group store. */
+  readonly shard?: string;
 };
 
 /** One fence request or fence recovery request. */
@@ -309,6 +315,8 @@ export type StateServiceOperationRequest =
 export type StateServiceRequestFrame = {
   readonly frame: "request";
   readonly requestId: number;
+  /** The shard selector (GH-487); absent means the primary group store. */
+  readonly shard?: StateServiceShardTarget;
 } & StateServiceOperationRequest;
 
 /**

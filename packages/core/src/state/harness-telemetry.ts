@@ -429,13 +429,14 @@ export const appendHarnessTelemetry = (
   if (existing.value.records.some((candidate) => sameSessionGroup(candidate, record))) {
     return ok({ record, report: { appended: 0, skipped: 1 } });
   }
-  const acquired = store.acquireFence(fenceToken);
+  const acquired = store.acquireFence(fenceToken, record.workItemRef);
   if (!acquired.ok) return acquired;
   const handle = acquired.value.handle;
   const appended = store.append(handle, {
     kind: HARNESS_TELEMETRY_RECORD_KIND,
     recordKey: harnessTelemetryRecordKey(record.workItemRef),
     payload: payloadFor(record),
+    workItemRef: record.workItemRef,
   });
   const released = store.releaseFence(handle);
   if (!appended.ok) return appended;
@@ -459,13 +460,14 @@ export const appendHarnessCaptureOutcome = (
   if (existing.value !== undefined) {
     return ok({ sequence: 0, checksum: "", path: "idempotent" });
   }
-  const acquired = store.acquireFence(fenceToken);
+  const acquired = store.acquireFence(fenceToken, record.workItemRef);
   if (!acquired.ok) return acquired;
   const handle = acquired.value.handle;
   const appended = store.append(handle, {
     kind: HARNESS_TELEMETRY_RECORD_KIND,
     recordKey: harnessTelemetryCaptureKey(record.workItemRef, record.runId),
     payload: capturePayload(record),
+    workItemRef: record.workItemRef,
   });
   const released = store.releaseFence(handle);
   if (!appended.ok) return appended;
