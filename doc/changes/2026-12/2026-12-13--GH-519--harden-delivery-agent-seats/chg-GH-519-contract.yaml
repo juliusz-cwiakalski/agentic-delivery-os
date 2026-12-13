@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-519"
-revision: 2
+revision: 3
 generatedBy: "contract add@0.1.0"
 title: "Harden the delivery agent seats: the PM non-coding edit boundary, the permitted commit-range gate, the foreground-only runner and the thin committer"
 kind: "feature"
@@ -200,7 +200,10 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "The harness may match an edit resource against a path form the declared pattern misses, so one form alone could leave the boundary bypassable.", mitigation: "DEC-02 declares both the worktree-relative and the absolute-carrying form, and OQ-01 records the measured resolution that may later drop the redundant rules."}
+    - {id: "RSK-02", statement: "Removing the runner's background mode changes an input the pm definition names, so a stale reference would instruct a parameter the seat no longer accepts.", mitigation: "PH-01 rewords the pm wait rule in the same phase, and the role-conformance assertion scans the runner definition for the removed tokens."}
+    - {id: "RSK-03", statement: "The definitions and the generated plugin are protected and release-affecting surfaces, so the change stops at the owner gate without a classification.", mitigation: "The PM classifies and confirms the flags through the contract family before delivery, and PH-02 declares the exact definition and plugin paths."}
 notes:
   - {name: "definitions-dispatch", readBy: ["pm", "coder", "toolsmith"], text: "The definitions phase PH-01 is dispatched to @toolsmith by the PM before the coder runs that phase. The coder owns the golden, the tests, the plugin regeneration and the changeset; no coder step authors a prompt. Read .ados-claude as the mechanical result of .opencode and never hand-edit the generated tree."}
   - {name: "command-policy-bound", readBy: ["pm", "coder", "reviewer"], text: "The contract cites only vectors the merge-base command policy admits: bun test and pnpm typecheck. scripts/build-claude-plugin.sh, pnpm lint and pnpm format:check run as phase evidence or gate commands outside the contract, and each conformance script is cited through its own bun test suite, because the write, the lint and the preflight refuse any other vector; the plugin currency is proven by contract-plugin-current, which runs the build script itself."}
