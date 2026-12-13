@@ -1314,6 +1314,18 @@ export {
   type VerifySuiteMapNode,
 } from "./verify-gates-suite-map.js";
 export {
+  declaredTierSteps,
+  evidencePathViolations,
+  type GateEvidencePathContext,
+  type GatePlanRead,
+  isGateStepIdentifier,
+  gateTierPlan,
+  resolveVerifyEvidencePaths,
+  resolveVerifyTiers,
+  type VerifyEvidencePathsRead,
+  type VerifyTiersConfigRead,
+} from "./gate-tier.js";
+export {
   boundWatchLine,
   createWatchProjection,
   type WatchLine,

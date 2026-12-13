@@ -3999,6 +3999,32 @@ export {
   type VerifySuiteMapJob,
   type VerifySuiteMapRead,
 } from "./verify-gates.js";
+// The declared gate tiers (GH-520 PH-01; DEC-04, DEC-05, API-5): the closed
+// tier vocabulary, the two gate set identities, the closed step table with its
+// argv vectors, tier membership and input paths, and the declared tier order.
+// Data and types only; the pure read and projection live in the core domain
+// tier.
+export {
+  FAST_TIER_STEP_CEILING_MS,
+  FAST_TIER_STEP_IDS,
+  FAST_TIER_TOTAL_BUDGET_MS,
+  GATE_CHAIN_STEP_IDS,
+  GATE_EVIDENCE_PATH_GRAMMAR,
+  GATE_EVIDENCE_PATH_MAX_CHARS,
+  GATE_EVIDENCE_PATHS_CONFIG_KEY,
+  GATE_SET_BY_TIER,
+  GATE_SET_FAST,
+  GATE_SET_FULL,
+  GATE_STEP_TABLE,
+  GATE_TIERS_CONFIG_KEY,
+  GATE_TIER_IDS,
+  GATE_TIER_STEP_IDS,
+  type GatePlanStep,
+  type GateStepDeclaration,
+  type GateStepIdentifier,
+  type GateTierId,
+  type VerifyTiersDeclaration,
+} from "./gate-tier.js";
 // The `delivery.watchdog.v1` vocabulary (GH-221 DM-1..DM-5): verdict vocabulary,
 // signals shape, probe kinds, restoration-report types, lane-record types, and
 // the git-port contract. Data and types only; the pure evaluation lives in the
