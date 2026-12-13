@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 12
+revision: 13
 generatedBy: "contract revise@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
@@ -151,7 +151,7 @@ work:
   phases:
     - id: "PH-01"
       title: "Declare the gate-outcome provenance and the typed tier declarations"
-      goal: "The gate.outcome payload carries the five optional provenance keys, the closed step table and the tier vocabulary exist as data-only contracts with a pure projection, the verify configuration branch declares tiers and evidence-paths with its refusals, and the repository document declares both tiers."
+      goal: "The gate.outcome payload carries the five optional provenance keys, the closed step table with its input paths and the tier vocabulary exist as data-only contracts with a pure projection, the verify configuration branch declares tiers and the closed evidence-paths grammar with its refusals, and the repository document declares both tiers."
       criteria: ["AC-07", "AC-03", "AC-06"]
       paths:
         - "packages/core/src/contracts/capsule.ts"
@@ -171,13 +171,13 @@ work:
           action: "Add the five optional provenance keys to CAPSULE_PAYLOAD_FIELDS and to CapsuleGatePayload and keep the payload closed"
           verify: [{cite: "cmd-capsule"}]
         - id: "PH-01-S02"
-          action: "Declare the tier vocabulary, the closed step table and the tier membership as data-only contracts and register their exports"
+          action: "Declare the tier vocabulary, the two gate set identities, the closed step table with each step's input paths and the tier membership as data-only contracts, and register their exports"
           verify: [{cite: "cmd-capsule"}, {gate: "ts-typecheck"}]
         - id: "PH-01-S03"
-          action: "Add the pure projection of a declared tier into its ordered plan, with the subset and completeness rules and the closed evidence-path grammar"
+          action: "Add the pure projection of a declared tier into its ordered plan with the subset and refinement rules, the closed evidence-path grammar and the exclusion rule the step input paths serve"
           verify: [{cite: "cmd-inventory"}]
         - id: "PH-01-S04"
-          action: "Declare verify.tiers and verify.evidence-paths in the typed catalog and refuse an unknown step, an incomplete full tier and a forbidden exclusion prefix"
+          action: "Declare verify.tiers and verify.evidence-paths in the typed catalog and refuse an unknown step, an incomplete full tier, an illegal prefix and an exclusion that reads a step input"
           verify: [{cite: "cmd-config"}]
         - id: "PH-01-S05"
           action: "Declare both tiers and the evidence-path list in .jaiship/config.yaml, add the new files to the content inventory and to the file census"
@@ -189,7 +189,7 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Derive the product tree identity and read the committed tree"
-      goal: "One pure identity over the committed tree entries, the merge-base identity and the toolchain identity exist with their vectors, and one injected tree read port answers the bounded entry list of a commit with no network and no working-tree read."
+      goal: "One pure identity over the committed tree entries with the narrowed evidence exclusions, the merge-base identity and the toolchain identity exist with their vectors, and one injected tree read port answers the bounded entry list of a commit with no network and no working-tree read."
       criteria: ["AC-06", "AC-02"]
       paths:
         - {path: "packages/core/src/contracts/product-tree.ts", edit: "add"}
@@ -207,16 +207,16 @@ work:
         - "tests/structure/inventory.json"
       steps:
         - id: "PH-02-S01"
-          action: "Declare the identity shape, the built-in evidence prefixes and the digest width as data-only contracts"
+          action: "Declare the identity shape, the evidence exclusions, the exclusion rule and the digest width as data-only contracts"
           verify: [{cite: "cmd-verify-contract"}]
         - id: "PH-02-S02"
-          action: "Implement the pure identity over the entry list, the merge-base identity and the toolchain identity, with a deterministic order and no clock"
+          action: "Implement the pure identity over the entry list keeping the change's contract, the merge-base identity and the toolchain identity, with a deterministic order and no clock"
           verify: [{cite: "cmd-verify-contract"}]
         - id: "PH-02-S03"
           action: "Add the tree read port and its confined git ls-tree -r adapter with one bounded read and no network"
           verify: [{cite: "cmd-inventory"}]
         - id: "PH-02-S04"
-          action: "Prove every AC-06 vector, the determinism of the digest and the refusal of a forbidden exclusion prefix"
+          action: "Prove every AC-06 vector, the contract-in-identity rule, the determinism of the digest and the refusal of an exclusion that reads a step input"
           verify: [{cite: "cmd-verify-contract"}]
         - id: "PH-02-S05"
           action: "Add the port to the port inventory and its fixture, add the new files to the file census and keep the exports parity green"
@@ -228,7 +228,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Run a declared tier and reuse a green outcome"
-      goal: "The reuse decision and the gate-run orchestration exist, verify gate-run evaluates, reuses or runs a tier and records one gate.outcome with the tier and the identity, and pnpm check:fast runs the same projection the verb runs."
+      goal: "The reuse decision and the gate-run orchestration exist, verify gate-run evaluates, reuses or runs a tier and records one gate.outcome under its identity-scoped key and its tier's gate set, pnpm check:fast runs the same projection, and the reference-host measurement is recorded."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-05"]
       paths:
         - {path: "packages/core/src/domain/gate-reuse.ts", edit: "add"}
@@ -239,11 +239,13 @@ work:
         - "packages/core/src/contracts/index.ts"
         - "packages/cli/src/commands/verify.ts"
         - {path: "packages/cli/src/commands/verify-gate-run.ts", edit: "add"}
+        - "packages/cli/src/commands/index.ts"
         - "packages/cli/src/help.ts"
         - "packages/cli/src/production.ts"
         - {path: "scripts/gate/tier.ts", edit: "add"}
         - "package.json"
         - "doc/planning/oss-tooling/milestones/m1/commands/verify-change.md"
+        - {path: "doc/changes/2026-12/2026-12-13--GH-520--gate-outcome-reuse-fast-tier-ci-dedupe/measurements.md", edit: "add"}
         - "tests/fixtures/help-guide/coverage.json"
         - "tests/behaviour/verify-gates-surface.test.ts"
         - "tests/behaviour/capsule-verify-producer.test.ts"
@@ -253,19 +255,19 @@ work:
         - "tests/structure/inventory.json"
       steps:
         - id: "PH-03-S01"
-          action: "Implement the pure reuse decision over the recorded outcomes and the current identity, refusing a dirty tree and a fast-tier outcome for a full-tier question"
+          action: "Implement the pure reuse decision over the recorded outcomes and the current identities, refusing a dirty tree, a fast-tier outcome for a full-tier question and a same-head duplicate"
           verify: [{cite: "cmd-surface"}]
         - id: "PH-03-S02"
-          action: "Implement the gate-run orchestration over injected ports: identity, decision, one reused append or one declared tier run, then one recorded outcome"
+          action: "Implement the gate-run orchestration over injected ports: identity, decision, one reused append under the identity-scoped key or one declared tier run, then one recorded outcome under the tier's gate set identity"
           verify: [{cite: "cmd-surface"}]
         - id: "PH-03-S03"
-          action: "Mount verify gate-run with its grammar, help entry, reference page and injected spawn port, appending nothing on a re-run at the same head"
+          action: "Mount verify gate-run with its grammar, help entry, reference page, barrel registration and injected spawn port, appending nothing on a same-head same-identity re-run"
           verify: [{cite: "cmd-surface"}, {gate: "ts-typecheck"}]
         - id: "PH-03-S04"
-          action: "Add check:fast over the same projection and prove the fast plan is a subset of the unchanged twenty-one-step aggregate chain"
+          action: "Add check:fast over the same projection and prove the ten-step fast plan, including the structure step, is a subset or declared refinement of the unchanged twenty-one-step aggregate chain"
           verify: [{cite: "cmd-gate-wiring"}]
         - id: "PH-03-S05"
-          action: "Add the new files to the file census, record the measured per-step fast-tier durations in the change's measurements and re-decide OQ-01 on a miss"
+          action: "Add the new files to the file census, record the whole-tier and per-step reference-host durations in measurements.md with the command that produced them, and re-decide OQ-01 on a miss"
           verify: [{cite: "cmd-inventory"}, {gate: "ts-test"}]
       verify: [{cite: "cmd-surface"}, {cite: "cmd-gate-wiring"}, {gate: "ts-test"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-02"]
@@ -273,8 +275,8 @@ work:
         required: false
         nextInputs: []
     - id: "PH-04"
-      title: "Restrict the CI runs to one head and pin the topology guard"
-      goal: "One workflow-level concurrency group is keyed on the head identity, no run on main-tools is cancelled, every required job keeps its display name and its pull_request execution, and the topology guard pins the new posture as additions."
+      title: "Restrict the CI run to one branch and pin the topology guard"
+      goal: "One workflow-level concurrency group is keyed on ${{ github.workflow }}-${{ github.head_ref || github.ref }}, no run on main or main-tools is cancelled, every one of the seventeen TypeScript and seven bash jobs keeps its display name and its pull_request execution, and the topology guard pins the new posture as additions."
       criteria: ["AC-04", "AC-05"]
       paths:
         - ".github/workflows/ci.yml"
@@ -284,13 +286,13 @@ work:
         - "tests/structure/ci-topology-pin.test.ts"
       steps:
         - id: "PH-04-S01"
-          action: "Add the workflow-level concurrency block keyed on the head identity with cancel-in-progress false for main-tools and true otherwise, and change no trigger, job or display name"
+          action: "Add the workflow-level concurrency block with the group ${{ github.workflow }}-${{ github.head_ref || github.ref }} and cancel-in-progress false for refs/heads/main and refs/heads/main-tools and true otherwise, and change no trigger, job or display name"
           verify: [{cite: "cmd-ci"}]
         - id: "PH-04-S02"
-          action: "Revise ci-topology to require the head-keyed group and the main-tools exception as additions beside the delivered job, diff and trigger rules"
+          action: "Revise ci-topology to require the head-keyed group and the integration-ref exception as additions beside the delivered job, diff and trigger rules"
           verify: [{cite: "cmd-ci"}]
         - id: "PH-04-S03"
-          action: "Prove the two refusals and the preserved job set in the guard's own suites"
+          action: "Prove the two refusals, the parsed expressions and the preserved display names and pull_request execution of all twenty-four jobs in the guard's own suites"
           verify: [{cite: "cmd-ci"}, {gate: "ts-invariants"}]
       verify: [{cite: "cmd-ci"}, {gate: "ts-invariants"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-03"]
@@ -299,7 +301,7 @@ work:
         nextInputs: []
     - id: "PH-05"
       title: "Reconcile the current truth and publish the release"
-      goal: "The five reconciled pages and the verify reference page state the provenance, the tiers, the reuse rule and the CI posture, TDR-0094 records the decision and is indexed and registered, and the minor changeset lands."
+      goal: "The eight reconciled pages, the verify reference page and the measurement artifact state the provenance, the two gate set identities, the tiers, the reuse rule and the CI posture, TDR-0094 records the decision and is indexed and registered, and the minor changeset lands."
       criteria: ["AC-08", "AC-05"]
       paths:
         - "doc/spec/features/feature-capsule.md"
@@ -307,20 +309,25 @@ work:
         - "doc/spec/features/feature-config-layer.md"
         - "doc/spec/features/feature-quality-gates-and-pr.md"
         - "doc/spec/features/feature-workflow-family.md"
+        - "doc/spec/features/feature-merge-verify-deploy.md"
+        - "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
+        - "doc/spec/nonfunctional.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/verify-change.md"
         - {path: "doc/decisions/TDR-0094-gate-outcome-reuse-and-ci-run-dedupe.md", edit: "add"}
         - "doc/decisions/00-index.md"
         - "doc/decisions/00-register.md"
+        - "doc/changes/2026-12/2026-12-13--GH-520--gate-outcome-reuse-fast-tier-ci-dedupe/chg-GH-520-pm-notes.yaml"
         - {path: ".changeset/gh-520-gate-outcome-reuse-minor.md", edit: "add"}
         - "tests/checks/doc-conformance.test.ts"
       steps:
         - id: "PH-05-S01"
-          action: "State the payload sets, the identity, the reuse rule, the tiers and the CI posture in the five reconciled pages and the verify reference page"
+          action: "State the payload sets, the identity-scoped key, the identity and its exclusion rule, the two gate set identities, the reuse rule, the tiers, the measured bound and the CI expressions in the eight reconciled pages and the verify reference page"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-05-S02"
           action: "Write TDR-0094 with its index row and register row and leave every delivered decision unamended"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-05-S03"
-          action: "Add the minor changeset and run the current-truth, distribution and aggregate gates"
+          action: "Add the minor changeset, record the change folder's pm-notes and measurement evidence, and run the current-truth, distribution and aggregate gates"
           verify: [{gate: "ts-aggregate"}, {gate: "doc-distribution-guard"}]
       verify: [{cite: "cmd-docs"}, {gate: "ts-aggregate"}, {gate: "doc-distribution-guard"}]
       dependsOn: ["PH-04"]
