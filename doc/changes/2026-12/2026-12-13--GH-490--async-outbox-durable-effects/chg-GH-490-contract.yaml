@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 33
+revision: 34
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -179,6 +179,7 @@ work:
         - "tests/structure/event-state-additivity.test.ts"
         - "tests/structure/inventory.json"
         - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-01-S01"
           action: "Declare the async intent payload, the five classes, the closed state set, the idempotency-key composition and the pending bound as data-only contracts"
@@ -192,6 +193,9 @@ work:
         - id: "PH-01-S04"
           action: "Pin the classification table, rewrite the delivered #490 out-of-scope sentence and add the new contract constants to the additivity baseline"
           verify: [{cite: "cmd-scope"}, {cite: "cmd-additivity"}]
+        - id: "PH-01-S05"
+          action: "Add the five EXECUTABLE_ALLOWANCES rows (contracts/outbox, domain/outbox-async, app/outbox, app/outbox-drainer, cli/commands/state-outbox) in tests/structure/content-inventory.test.ts and prove the inventory stays green"
+          verify: [{cite: "cmd-01"}]
       verify: [{cite: "cmd-state-contract"}, {cite: "cmd-routing"}, {cite: "cmd-scope"}, {cite: "cmd-additivity"}]
       dependsOn: []
       handover:
@@ -395,6 +399,7 @@ work:
     - {name: "cmd-spend-change", spec: {argv: ["bun", "test", "tests/behaviour/spend-change-live.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-commit", spec: {argv: ["bun", "test", "tests/behaviour/commit-command.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-spec", spec: {argv: ["bun", "test", "tests/behaviour/state-service-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-01", spec: {argv: ["bun", "test", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["contract", "thin-coverage", "first-of-a-kind", "data", "security", "irreversible", "protected-path"]
   removed: []
