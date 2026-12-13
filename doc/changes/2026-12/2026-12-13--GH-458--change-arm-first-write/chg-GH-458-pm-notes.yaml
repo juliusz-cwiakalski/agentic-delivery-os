@@ -2,6 +2,19 @@ change_id: GH-458
 title: "The typed change-arm write creates the first open-items file and classifies its commit failure"
 branch: fix/GH-458/change-arm-first-write
 milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: "2026-12-13T03:30:25Z", completed: "2026-12-13T03:30:25Z" }
+  specification: { started: "2026-12-13T03:30:35Z", completed: "2026-12-13T03:30:35Z" }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: "2026-12-13T03:30:53Z", completed: "2026-12-13T04:00:29Z" }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
 notes:
   - text: "Intake 2026-12-13. GH-458 read from GitHub (milestone M6: Efficient change delivery, labels bug+change, state Backlog); branch fix/GH-458/change-arm-first-write created from the main-tools tip 90ac0a2f8. The ticket's traced root cause is probed at the tip before any artifact: a first `jaiship blockers publish owner-gate GH-458 ... --owner owner --no-default --json` in this clean worktree landed exit 0, revision 1, and a commit whose name-only listing was exactly `chg-GH-458-open-items.yaml`; `blockers list` then showed the record and an identical retry answered `replayed: true` with an unchanged HEAD. Both code items the ticket asks for are already delivered at the tip: the shared typed-write seam normalises an absolute in-scope file to its repository-relative path (production.ts `commitTypedWrite`, landed in GH-435), and `declaredKindOf` resolves a `commit.*` code to the declared `commit` kind (blockers.ts, landed in GH-474). The remaining acceptance is the regression coverage the ticket names and the current-truth documentation, so the contract pins the behaviour instead of re-landing a second normalisation or classifier."
     type: info
@@ -11,5 +24,8 @@ notes:
     date: "2026-12-13"
   - text: "Delivery blocker and scope decision (2026-12-13). The coder landed PH-01-S01..S03 (three step commits and five passing tests) but the phase commit refused `commit.commitlint-failed`: the derived subject `chore(GH-458): <phase title>` is rejected by config-conventional's `subject-case`. Root cause traced beyond the title length: the installed `@commitlint/ensure` sentence-case transform is `upperFirst`, so ANY subject that starts with an uppercase letter is refused, while `phaseTitleViolation` requires a capitalized declared verb; no phase title can satisfy both, so `--from-phase` cannot land for any change. Decision (DEC-04, contract revision 2): fix the derivation in this change by lowercasing the stored title's first character in the derived subject only, keep the stored title, body and `change.phase.title.invalid` refusal unchanged, shorten PH-01's title so the subject also fits the 72-character cap, add the unit test and a lockstep minor changeset, and document the derived subject on the commit-primitive page. The alternative (a plain `jaiship commit` instead of the mandated `--from-phase`) was rejected because it would violate the contract's declared step and hide the defect. Contract revision 2 landed; lint reports `change.paths.unmodified` only because the two new test files are still untracked, which the phase commit will stage."
     type: retro
+    date: "2026-12-13"
+  - text: "PH-01 delivery evidence (2026-12-13). All six steps are done: S01/S02 authored the composition and classification suites, S03/S06 reconciled the five current-truth pages through @doc-syncer, S04 lowercased the derived phase subject, and S05 updated the three existing expectations. Commits: 8c76ef2da (S04 derivation + commit-primitive page), a1bafca3e (phase-titled `chore(GH-458): pin the GH-458 first write and phase commit code`), 1d2f831e1 (S05 expectation updates), 08f5db1c0 (workflow-family page), 21357960 (S06 doc-syncer event). Tests: 14 pass across the five prescribed suites, `pnpm typecheck` 0, biome 0, `lint change` pass, `bun test tests/structure` 2228 pass in the reviewer's run. The phase commit landed exactly the changeset and three test files with `untrackedNotStaged` and `scopeDrift` empty. The reviewer's RFIND-01 (missing delivery_mode/phases and no PH-01 note) is addressed in this same edit."
+    type: info
     date: "2026-12-13"
 
