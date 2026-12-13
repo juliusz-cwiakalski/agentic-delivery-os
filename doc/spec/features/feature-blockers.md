@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-BLOCKERS
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-09
+last_updated: 2026-12-13
 owners: ["engineering"]
 service: delivery-os
 summary: "The typed blocker and question channel with its two arms: the lane arm's closed four-type question vocabulary with one answer channel per type, the `owner` | `coordinator` audience and the delegation policy-as-data confused-deputy guard, the layered credential guard (registered-secret-value refusal on every content path including lane/ref identifiers, the variable-name shape on credential-missing question text, no pattern layer per TDR-0012), the append-only question and answer intent records with derived open/answered closure, the recorded `laneResume` projection (boundary-note, attach-continue, or the resume-prompt-reentry fallback with its prefill cost) conditioned on the adapter resume-injection capability, the deliberate `applied: false` v0 posture, the single shared ranking consumed by the blockers list, the digest `typed-questions` section, the brief blocker-questions anchor, the board `ASKS` section, the bounded deterministic `blockers list`/`answer`/`publish` surface and its exit matrix, and the four-row `blockers` error family; and the change arm's five verbs over the tool-written change-folder open-items store (typed blocker, question, owner gate and decision items written only through the one write transaction), with the arm named in every payload and the two stores never conflated."
 links:
-  related_changes: ["GH-230", "GH-238", "GH-242", "GH-239", "GH-241", "GH-297", "GH-298", "GH-410", "GH-434"]
+  related_changes: ["GH-230", "GH-238", "GH-242", "GH-239", "GH-241", "GH-297", "GH-298", "GH-410", "GH-434", "GH-458"]
   related_decisions: ["ADR-0003", "TDR-0012"]
   contracts:
     - "packages/core/src/contracts/blockers.ts"
@@ -186,7 +186,7 @@ A resolved change ref without `--lane` selects the change arm. It reads and writ
 - An answer on the owner-signature path that names an owner-only flag (`--flag <name>`) also appends one `change.classified` capsule event through the write transaction, carrying the flag and the reason. A capsule refusal refuses the whole write, so the signature does not land ([Change Write Transaction](feature-change-write-transaction.md)).
 - The change arm's machine payload carries `arm: "change"` with the ref, the resulting revision and generation and, for `list`, the three lists plus the ranked `{list, ref}` projection. The lane arm's payloads carry no `arm` member and are byte-unchanged.
 - The change arm writes through the one transaction: per-change lock, committed-blob comparison, expected revision and generation, idempotency receipt, whole-file validation and the delivered commit primitive. Its refusals are the `change` family's (`change.file.diverges`, `change.canonical.diverges`, `change.schema.invalid`, `change.revision.stale`, `change.generation.stale`, `change.lock.busy`, and the two repair codes), not the channel's four.
-- The change arm's commit scope is repository-relative: the transaction hands the primitive the written files as paths relative to the working root, so the first typed command in a clean worktree creates the open-items file at revision `1` and its commit names exactly those files. A `commit.*` refusal keeps its own declared commit code (`commit.staging-blocked-untracked`, `commit.commitlint-failed`, `commit.safety.*`) and is reported as that identity with the commit row's category and exit, never as `fallback.internal`.
+- The change arm's commit scope is repository-relative: the transaction hands the primitive the written files as paths relative to the working root, so the first typed command in a clean worktree creates the open-items file at revision `1` and its commit names exactly those files, while an untracked file outside that scope stays untracked and is never staged. A `commit.*` refusal keeps its own declared commit code (`commit.staging-blocked-untracked`, `commit.commitlint-failed`, `commit.safety.*`) and is reported as that identity with the commit row's category and exit, never as `fallback.internal`.
 - The change arm publishes no state record: the channel's digest `typed-questions` section, the brief anchor, the board `ASKS` section and the steer asks batch read the lane ledger and never see a change-folder item. A change-folder blocker is read with `blockers list <ref>` and by the commit that closed it.
 
 ### Command grammar and exit matrix

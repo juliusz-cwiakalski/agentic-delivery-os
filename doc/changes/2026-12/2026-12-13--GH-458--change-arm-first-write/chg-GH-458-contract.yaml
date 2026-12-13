@@ -1,13 +1,13 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-458"
-revision: 4
+revision: 5
 generatedBy: "contract set@0.1.0"
 title: "The first typed change-arm write lands in a clean worktree and a commit refusal names its commit code"
 kind: "fix"
 changeType: "fix"
 deliveryRequest:
   title: "fix(GH-458): pin the first typed change-arm write and its commit-code classification"
-  description: "## Problem\n\nThe typed change-arm channel could not create a change's first\n`chg-<ref>-open-items.yaml`. At the ticket's report, `blockers publish ... --json`\nexited 2 with `fallback.internal` (\"the primitive refused\") and left the store at\nrevision 0: the composition built an absolute `${cwd}/doc/changes` scope, the commit\nprimitive compares git's repository-relative working-tree paths, and the new\nuntracked file was classified as a stray.\n\n## What this change does\n\nThe shared typed-write commit seam already hands the primitive a repository-relative\nscope, and the change arm already classifies a `commit.*` code as its declared\n`commit` kind. This change pins both behaviours with the regression coverage the\nticket asks for and documents the guarantee, so a future edit cannot silently restore\nthe masked refusal.\n\n- A production-composition regression suite proves the first publish in a clean\n  worktree creates, stages and commits only the open-items file, reports revision 1,\n  and that `blockers list` then shows the open record.\n- The same suite proves an identical retry replays with no second commit and that an\n  untracked file outside the declared scope is never staged.\n- A seam test proves a `commit.*` refusal from the change arm reaches the operator as\n  that declared code, never `fallback.internal` with \"the primitive refused\".\n- The phase-commit derivation lowercases the stored title's first character in the\n  derived subject, so the mandated `--from-phase` commit passes the repository's\n  `config-conventional` `subject-case` rule; the stored title stays capitalized.\n- The open-items, blocker, commit-primitive and lifecycle pages state the\n  repository-relative scope, the first-write guarantee, the classification rule and\n  the derived subject.\n\n## Out of scope\n\nThe staging safeguard is not weakened: only an untracked file inside the declared\nscope is staged, and a stray stays untracked. No authority, permission, merge-policy\nor decision-policy change, and #472, #475, #480, #487, #490 and #497 are not\nabsorbed."
+  description: "## Problem\n\nThe typed change-arm channel could not create a change's first\n`chg-<ref>-open-items.yaml`. At the ticket's report, `blockers publish ... --json`\nexited 2 with `fallback.internal` (\"the primitive refused\") and left the store at\nrevision 0: the composition built an absolute `${cwd}/doc/changes` scope, the commit\nprimitive compares git's repository-relative working-tree paths, and the new\nuntracked file was classified as a stray.\n\n## What this change does\n\nThe shared typed-write commit seam already hands the primitive a repository-relative\nscope, and the change arm already classifies a `commit.*` code as its declared\n`commit` kind. This change pins both behaviours with the regression coverage the\nticket asks for and documents the guarantee, so a future edit cannot silently restore\nthe masked refusal.\n\n- A production-composition regression suite proves the first publish in a clean\n  worktree creates, stages and commits only the open-items file, reports revision 1,\n  and that `blockers list` then shows the open record.\n- The same suite proves an identical retry replays with no second commit and that an\n  untracked file outside the declared scope is never staged.\n- A seam test proves a `commit.*` refusal from the change arm reaches the operator as\n  that declared code, never `fallback.internal` with \"the primitive refused\".\n- The phase-commit derivation lowercases the stored title's first character in the\n  derived subject, so the mandated `--from-phase` commit passes the repository's\n  `config-conventional` `subject-case` rule; the stored title stays capitalized.\n- The open-items, blocker, commit-primitive, workflow-family and lifecycle pages\n  state the repository-relative scope, the first-write guarantee, the classification\n  rule and the derived subject.\n\n## Out of scope\n\nThe staging safeguard is not weakened: only an untracked file inside the declared\nscope is staged, and a stray stays untracked. No authority, permission, merge-policy\nor decision-policy change, and #472, #475, #480, #487, #490 and #497 are not\nabsorbed."
 squash:
   commitTitle: "fix(GH-458): pin the first typed change-arm write and its commit-code classification"
   commitMessage: "The shared typed-write seam already scopes the commit to repository-relative paths\nand classifies a commit.* refusal as its declared commit kind. This change pins the\nfirst clean-worktree write, the idempotent retry, the stray-not-staged safeguard and\nthe commit-code classification with regression tests, and documents the guarantee on\nthe open-items, blocker and lifecycle pages.\n\n- AC-01: the first publish creates and commits only the open-items file at revision 1.\n- AC-02: an identical retry replays and a stray outside the scope is never staged.\n- AC-03: a commit.* refusal names its declared commit code, never fallback.internal.\n- AC-04: a --from-phase subject starts lowercase so the mandated phase commit passes commitlint."
@@ -18,6 +18,7 @@ goal:
     - "doc/spec/features/feature-open-items-store.md"
     - "doc/spec/features/feature-blockers.md"
     - "doc/spec/features/feature-commit-primitive.md"
+    - "doc/spec/features/feature-workflow-family.md"
     - "doc/guides/change-lifecycle.md"
   scope:
     in:
@@ -31,7 +32,7 @@ goal:
     - {id: "NG-01", statement: "The change does not widen or weaken the commit primitive's staging rules: only an untracked file inside the declared scope is staged, a stray stays untracked and is never staged, and the explicit pathspec and forbidden-path checks are unchanged."}
     - {id: "NG-02", statement: "The change does not re-introduce a second commit path, a second change store or a second normalisation; the one shared typed-write seam stays the only commit path for the contract, open-items and repair arms."}
     - {id: "NG-03", statement: "No authority, permission, merge-policy, decision-policy, error-table row, exit code or state-store behaviour changes, and no new domain kind or exported symbol is added."}
-    - {id: "NG-04", statement: "No current-truth page beyond the four in goal.docs is rewritten, and no documentation area is created."}
+    - {id: "NG-04", statement: "No current-truth page beyond the five in goal.docs is rewritten, and no documentation area is created."}
     - {id: "NG-05", statement: "The change does not absorb #472, #475, #480, #487, #490 or #497, and it touches no protected path, credential surface or state-store hot path."}
 criteria:
   - {id: "AC-01", type: "example", statement: "Given a clean change worktree holding the change folder and no chg-GH-458-open-items.yaml, when `blockers publish owner-gate GH-458 \"...\" --owner owner --no-default` runs through the production composer, then it exits 0, the file is created, the commit it lands contains exactly that open-items file, the reported revision is 1, and `blockers list GH-458` returns the open record."}
@@ -87,7 +88,7 @@ work:
   phases:
     - id: "PH-01"
       title: "Pin the GH-458 first write and phase commit code"
-      goal: "Land the composition regression suite, the classification seam test, the lowercase derived phase subject and the four current-truth statements, then record the steps and commit the phase; the shared normalization and classification are already delivered, so the only product change is the phase-subject derivation that lets the mandated phase commit pass commitlint."
+      goal: "Land the composition regression suite, the classification seam test, the lowercase derived phase subject and the five current-truth statements, then record the steps and commit the phase; the shared normalization and classification are already delivered, so the only product change is the phase-subject derivation that lets the mandated phase commit pass commitlint."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
       paths:
         - {path: "tests/structure/blockers-production-composition.test.ts", edit: "add"}
@@ -100,6 +101,7 @@ work:
         - "doc/spec/features/feature-open-items-store.md"
         - "doc/spec/features/feature-blockers.md"
         - "doc/spec/features/feature-commit-primitive.md"
+        - "doc/spec/features/feature-workflow-family.md"
         - "doc/guides/change-lifecycle.md"
       steps:
         - id: "PH-01-S01"
@@ -134,11 +136,12 @@ work:
             - "tests/behaviour/commit-subject-derived.test.ts"
           verify: [{gate: "ts-test"}]
         - id: "PH-01-S06"
-          action: "Reconcile the four declared current-truth pages with the delivered change through @doc-syncer: the open-items store and the blocker channel state the change arm's repository-relative commit scope, the clean-worktree first-write guarantee and the commit-code classification; the commit-primitive page states the lowercased derived subject; the lifecycle guide's open-items bullet states both guarantees. Then record this step with --role doc-syncer."
+          action: "Reconcile the five declared current-truth pages with the delivered change through @doc-syncer: the open-items store and the blocker channel state the change arm's repository-relative commit scope, the clean-worktree first-write guarantee and the commit-code classification; the commit-primitive page and the workflow-family page state the lowercased derived subject; the lifecycle guide's open-items bullet states both guarantees. Then record this step with --role doc-syncer."
           paths:
             - "doc/spec/features/feature-open-items-store.md"
             - "doc/spec/features/feature-blockers.md"
             - "doc/spec/features/feature-commit-primitive.md"
+            - "doc/spec/features/feature-workflow-family.md"
             - "doc/guides/change-lifecycle.md"
           verify: [{gate: "doc-distribution-guard"}]
       verify: [{gate: "ts-typecheck"}, {gate: "ts-test"}]

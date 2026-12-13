@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-COMMIT-PRIMITIVE
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-11
+last_updated: 2026-12-13
 owners: ["engineering"]
 service: delivery-os
 summary: "The delivered commit primitive: a `commit` command that computes a conventional commit from the working tree plus change context (deterministic skeleton, precise staging, deterministic safety, one constrained message call behind an ordered transport seam with a marked template fallback), the plan-phase staging scope behind `commit --phase <phase>` that scopes a commit to a plan phase and records no lifecycle completion, the guarded `workflow next` producer as the only writer of a lifecycle completion, the retained internal `phase` seam that the composed surface does not mount, the `commit.telemetry` state-layer record kind, the non-gating capsule `commit.landed` append with a bounded disclosure, the typed `commit.phaseCommit` configuration key, the five `commit.*` error identities, the commitlint probe's repository-local binary resolution with the named execution failure it reports instead of a rejection, the caller-rendered draft admission with the `Repaired-By`/`Repaired-File` trailer lines, and the `commit --from-phase` message derived from the phase title, its criteria and its handover with no model call."
 links:
-  related_changes: ["GH-227", "GH-240", "GH-238", "GH-242", "GH-410", "GH-434", "GH-435", "GH-436", "GH-474"]
+  related_changes: ["GH-227", "GH-240", "GH-238", "GH-242", "GH-410", "GH-434", "GH-435", "GH-436", "GH-474", "GH-458"]
   related_decisions: ["ADR-0003", "ADR-0005", "TDR-0005", "TDR-0013", "TDR-0014"]
   contracts:
     - "packages/core/src/contracts/commit.ts"

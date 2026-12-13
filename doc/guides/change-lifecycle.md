@@ -9,7 +9,7 @@ created: 2026-02-03
 owners: ["engineering"]
 summary: "End-to-end change delivery workflow (planning to PR) with PM-led gates and artifacts." 
 links:
-  related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-412", "GH-413", "GH-416", "GH-418", "GH-435", "GH-436", "GH-437", "GH-489"]
+  related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-412", "GH-413", "GH-416", "GH-418", "GH-435", "GH-436", "GH-437", "GH-489", "GH-458"]
 ---
 
 # Change Lifecycle
@@ -129,7 +129,7 @@ Inside the change folder `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/
 | `chg-<workItemRef>-plan.yaml` | Earlier-shape machine-readable phased plan with declared per-phase scope; the plan source only when no contract exists | Only for a change on the earlier shape |
 | `chg-<workItemRef>-plan.md` | Earlier-shape markdown plan; readable and classified `plan.format.legacy-markdown` | Only for a change on the earlier shape |
 | `chg-<workItemRef>-pm-notes.yaml` | PM progress tracking, decisions, open questions (git-committed for traceability). Carries the top-level `branch` declaration — written when the change is opened, capped at 256 characters, read by `merge` at the delivery request's asserted head; a record whose declaration cannot be established refuses `merge.branch-unresolved` with one closed reason (`declaration-missing`, `declaration-unusable`, `declaration-disagrees`, `record-missing`, `record-invalid`, `record-unreadable`), and an already-merged convergence re-run needs no declaration | **Yes** |
-| `chg-<workItemRef>-open-items.yaml` | The tool-written typed working state: open blockers, questions and owner gates, and decisions, written only through the `blockers` change arm, the `decisions` family and `state repair`; an absent file is verified-empty | No (created by the first typed command at revision 1, with a repository-relative commit scope) |
+| `chg-<workItemRef>-open-items.yaml` | The tool-written typed working state: open blockers, questions and owner gates, and decisions, written only through the `blockers` change arm, the `decisions` family and `state repair`; an absent file is verified-empty | No (created by the first typed command at revision 1, with a repository-relative commit scope; a `commit.*` refusal is reported as that code, never as `fallback.internal`) |
 | `chg-<workItemRef>-notes.md` | Free-form notes, experiments, links | No |
 
 **Optional artifacts (produced when warranted):**
@@ -333,6 +333,7 @@ flowchart TD
   - `@decision-advisor` for decisions (any type)
   - the `commit` primitive (or thin `@committer`) for checkpointing progress
   - `@runner` for heavy command execution (full builds, full test suites)
+- A phase commit is derived with `commit --from-phase <id>`: the subject is `<type>(<ref>): <phase title with its first character lowercased>`, which satisfies the repository's conventional-commit `subject-case` rule, while the stored phase title stays capitalized and the derived body is unchanged.
 - Add the delivery's changeset before the first gate run, so the pre-check passes and the battery is not spent on a missing changeset.
 
 **Outcome**: All implementation phases in the plan are complete with code changes committed.
@@ -541,7 +542,8 @@ primitive), and a failed validation writes nothing.
 In a clean worktree the first typed command creates the file at revision 1, and
 its commit names exactly the written files. The commit scope is
 repository-relative, so that first file is staged by the write rather than
-classified as an untracked stray. A refusal the `commit` primitive raises keeps
+classified as an untracked stray, and a file outside that scope stays untracked
+and is never staged. A refusal the `commit` primitive raises keeps
 its own `commit.*` code (`commit.staging-blocked-untracked`,
 `commit.commitlint-failed`, `commit.safety.*`) and is reported as that identity,
 never as `fallback.internal`, so the remediation names the rule that blocked the
