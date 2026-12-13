@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 16
+revision: 17
 generatedBy: "contract revise@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
@@ -160,6 +160,7 @@ work:
         - "packages/cli/src/commands/state.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/help.ts"
+        - "packages/core/src/state/index.ts"
         - "packages/core/src/contracts/state.ts"
         - "tests/behaviour/state-salvage.test.ts"
         - "tests/behaviour/state-salvage-invariants.test.ts"
@@ -225,6 +226,7 @@ work:
         - "packages/cli/src/commands/state-service.ts"
         - "packages/cli/src/commands/state.ts"
         - "packages/cli/src/help.ts"
+        - "packages/core/src/state/index.ts"
         - "packages/core/src/state/service/engine.ts"
         - "packages/core/src/state/shard/verify.ts"
         - "packages/core/src/state/service/index.ts"
@@ -275,7 +277,7 @@ work:
         - "tests/checks/doc-conformance.test.ts"
         - {path: "doc/decisions/TDR-0090-resident-state-service-architecture.md", access: "read"}
         - {path: "doc/decisions/TDR-0092-state-sharding-and-retention.md", access: "read"}
-        - {path: "doc/changes/2026-12/2026-12-13--GH-518--offline-state-concurrency-salvage-service-activation", edit: "add"}
+        - {path: "doc/changes/2026-12/2026-12-13--GH-518--offline-state-concurrency-salvage-service-activation/", access: "read"}
       steps:
         - id: "PH-05-S01"
           action: "State the bounded stable observation and the live-fence rule in the state-layer page, replacing the single-read wording, and keep the no-read-lock rule explicit"
