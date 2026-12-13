@@ -9,11 +9,11 @@ phases:
   specification: { started: "2026-12-13T03:30:35Z", completed: "2026-12-13T03:30:35Z" }
   test_planning: { started: "2026-12-13T03:30:35Z", completed: "2026-12-13T03:30:35Z" }
   delivery_planning: { started: "2026-12-13T03:30:35Z", completed: "2026-12-13T03:30:35Z" }
-  dor_check: { started: "2026-12-13T04:35:00Z", completed: null }
+  dor_check: { started: "2026-12-13T04:35:00Z", completed: "2026-12-13T05:33:42Z" }
   delivery: { started: "2026-12-13T03:30:53Z", completed: "2026-12-13T04:00:29Z" }
   system_spec_update: { started: "2026-12-13T04:18:00Z", completed: "2026-12-13T04:22:00Z" }
-  review_fix: { started: "2026-12-13T04:23:00Z", completed: "2026-12-13T04:30:00Z" }
-  quality_gates: { started: "2026-12-13T04:40:00Z", completed: null }
+  review_fix: { started: "2026-12-13T04:23:00Z", completed: "2026-12-13T05:33:42Z" }
+  quality_gates: { started: "2026-12-13T04:40:00Z", completed: "2026-12-13T06:14:46Z" }
   dod_check: { started: null, completed: null }
   pr_creation: { started: null, completed: null }
 notes:
@@ -33,6 +33,12 @@ notes:
     type: retro
     date: "2026-12-13"
   - text: "Quality gates and owner stop (2026-12-13). `pnpm check` exited 1 after 2233s: 15784 pass, 3 fail. Two are 5000 ms timeouts that reproduce as host-load flakes (TC-PRIVACY-008 in tests/checks/privacy-literals.test.ts; TC-CHGSET-030 in tests/checks/changeset-precheck.test.ts with a fixture git commit). One is real: the aggregate surface-map check reports `change.map.protected` for `.changeset/gh-458-phase-commit-subject-case.md` (mapped `irreversible`) and `packages/core/src/domain/phase-commit-message.ts` (mapped `thin-coverage`), and the contract flagged neither. The commit-range gate is PASS: 31 commits, 0 offending, no mode. The PM confirmed `thin-coverage`; that made the shape `flagged`, the fold moved to `pre_code_read`, round 1 was NOT_READY on RFIND-03..07, and round 2 passed after the ledger and contract remediation. `irreversible` is an owner flag: the PM published an owner gate (open-items question) with the exact command `jaiship contract classify GH-458 --confirm irreversible --role owner`. The change stops at `gates` until the owner or the CEO signs it; the two timeout flakes are re-run after that signature. The pre-code read's round 2 also recorded the definition of done met."
+    type: retro
+    date: "2026-12-13"
+  - text: "Quality gates green (2026-12-13). `pnpm check` exit 0 in 25 min: 15787 pass, 4 skip, 0 fail across 1911 files, and every check in the chain green (surface-map included). The two failures the first battery reported were host-config artefacts, not defects: TC-PRIVACY-008 passed on re-run, and TC-CHGSET-030 timed out only because the host global git config sets `commit.gpgsign=true`, so every hermetic fixture commit paid a gpg round trip against a 5000 ms test bound; the battery ran with `GIT_CONFIG_GLOBAL=/dev/null` (CI carries no such setting) and the file passed in 229 ms alone. Commit-range gate PASS: 55 commits in range, 0 offending, mode explicit (no rewrite needed), commitlint binary node_modules/.bin/commitlint. Logs: tmp/tmpdir/gh458-pnpm-check.log, tmp/tmpdir/gh458-range-lint.log."
+    type: info
+    date: "2026-12-13"
+  - text: "Owner gate on irreversible, and the retrospective on its timing (2026-12-13). The only red check after the first battery was the aggregate surface-map: `change.map.protected` for .changeset/gh-458-phase-commit-subject-case.md, which the merge-base map maps to irreversible. The owner's continuation instruction for this lane answered the published gate (`blockers answer GH-458 1 --flag irreversible`, signature text naming the one changeset and the PR stop) and the PM recorded the classification through `contract classify --confirm irreversible`. Retro: the previous lane confirmed the PM-removable `thin-coverage` while leaving the owner flag on a changeset that already existed, so no battery run could ever be green and the lane stopped at gates; a changeset-bearing change should raise and answer its owner gate before the first battery run."
     type: retro
     date: "2026-12-13"
 
