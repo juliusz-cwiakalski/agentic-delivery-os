@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 76
+revision: 77
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -244,7 +244,7 @@ work:
         - "tests/checks/error-table-sync.test.ts"
         - "tests/checks/contract-error-table.test.ts"
         - "tests/structure/error-table.test.ts"
-        - {path: "tests/behaviour/state-service-crash-idempotency.test.ts", access: "read"}
+        - "tests/behaviour/state-service-crash-idempotency.test.ts"
         - {path: "tests/behaviour/commit-command.test.ts", access: "read"}
         - "packages/core/src/domain/commit-act.ts"
         - "packages/cli/src/commands/phase.ts"
@@ -333,7 +333,7 @@ work:
         - "packages/core/src/contracts/index.ts"
         - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
         - "tests/behaviour/state-service-telemetry.test.ts"
-        - {path: "tests/behaviour/state-service-process.test.ts", access: "read"}
+        - "tests/behaviour/state-service-process.test.ts"
         - "packages/core/src/state/service/server.ts"
       steps:
         - id: "PH-04-S01"
