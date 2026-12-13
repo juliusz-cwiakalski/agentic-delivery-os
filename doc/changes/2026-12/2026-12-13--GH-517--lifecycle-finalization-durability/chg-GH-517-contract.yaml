@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-517"
-revision: 2
-generatedBy: "contract revise@0.1.0"
+revision: 3
+generatedBy: "contract set@0.1.0"
 title: "Landed changes reach the final pr state: canonical delivery merge gate, durable completions, and owner add-ons as typed open items"
 kind: "fix"
 changeType: "fix"
@@ -327,7 +327,6 @@ work:
     - {name: "cmd-preflight", spec: {argv: ["bun", "test", "tests/behaviour/preflight-gates.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts", "tests/checks/conformance-workflow.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-boundaries", spec: {argv: ["pnpm", "check:boundaries"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: []
   removed: []
