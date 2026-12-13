@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-517"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Landed changes reach the final pr state: canonical delivery merge gate, durable completions, and owner add-ons as typed open items"
 kind: "fix"
 changeType: "fix"
@@ -223,7 +223,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-04"
-      title: "Surface owner add-ons as typed owner gates"
+      title: "Expose owner add-ons as typed owner gates"
       goal: "An owner-signable add-on is met only by a recorded signature, and each missing gate is materialized idempotently through the blockers change arm, surfaced by the brief and closed by blockers answer --flag."
       criteria: ["AC-05"]
       paths:
