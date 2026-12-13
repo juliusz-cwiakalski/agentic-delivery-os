@@ -1064,6 +1064,7 @@ export {
 } from "./preflight.js";
 export {
   mergeBaseProductTreeIdentity,
+  productTreeDirtyPaths,
   productTreeExcludedPrefixes,
   productTreeIdentity,
   toolchainIdentity,

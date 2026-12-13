@@ -65,6 +65,7 @@ export type GateReuseDecision =
       readonly append: boolean;
       readonly outcome: RecordedGateOutcome;
     }
+  | { readonly kind: "red"; readonly outcome: RecordedGateOutcome }
   | { readonly kind: "run"; readonly reason: GateReuseRunReason };
 
 /** The gate-outcome tier of one recorded payload; an absent tier is not inferred. */
@@ -115,12 +116,17 @@ export const decideGateReuse = (input: GateReuseInput): GateReuseDecision => {
     (outcome) => outcome.headSha === input.headSha && sameGateIdentity(outcome, input.identity),
   );
   if (existing !== undefined) {
-    return {
-      kind: "reuse",
-      recordedHeadSha: existing.headSha,
-      append: false,
-      outcome: existing,
-    };
+    // An outcome already recorded at this head and identity is answered as the
+    // verdict it carries: a red record is never answered as a pass and is never
+    // silently re-run into one.
+    return isGreenGateOutcome(existing)
+      ? {
+          kind: "reuse",
+          recordedHeadSha: existing.headSha,
+          append: false,
+          outcome: existing,
+        }
+      : { kind: "red", outcome: existing };
   }
   const candidate = fullOutcomes.find(
     (outcome) => isGreenGateOutcome(outcome) && sameGateIdentity(outcome, input.identity),

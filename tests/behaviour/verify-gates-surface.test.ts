@@ -10,6 +10,7 @@ import {
 } from "../../packages/core/src/contracts/index";
 import {
   capsuleGateIdentityEventKey,
+  decideGateReuse,
   GATE_RUN_OUTPUT_TAIL_CHARS,
   type GateRunPorts,
   type ProductTreeEntry,
@@ -237,7 +238,7 @@ const gateRunHarness = (recorded: RecordedGateOutcome[]) => {
     readMergeBase: () => GATE_RUN_BASE,
     readTree: port,
     readToolchainPins: () => GATE_RUN_PINS,
-    readDirty: () => false,
+    readDirtyPaths: () => [],
     readRecordedOutcomes: () => outcomes,
     readTiers: () => TIER_DECLARATION,
     readEvidencePaths: () => [],
@@ -373,5 +374,75 @@ describe("TC-05/RFIND-27 a failed tier names the first failing step and appends 
     expect(envelope?.detail?.report?.failingStep?.id).toBe(FAILING_STEP);
     expect(envelope?.detail?.report?.failingStep?.exitCode).toBe(3);
     expect(envelope?.detail?.report?.failingStep?.outputTail ?? "").not.toContain(HOST_PATH);
+  });
+});
+
+describe("RFIND-28 a recorded red outcome at the current head is never a false green", () => {
+  const redAtHead = {
+    ...greenRecord(GATE_RUN_HEAD, "full", GATE_SET_FULL),
+    gates: [{ gate: "ts-aggregate", verdict: "fail" }],
+  };
+
+  test("the decision answers red and the orchestration reports overall=fail with no spawn or append", async () => {
+    const harness = gateRunHarness([redAtHead]);
+    const result = await runGateRun({ changeRef: "GH-520", tier: "full" }, harness.ports);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.mode).toBe("reuse");
+    expect(result.data.overall).toBe("fail");
+    expect(result.data.appended).toBe(false);
+    expect(harness.spawned).toEqual([]);
+    expect(harness.appended).toEqual([]);
+    expect(
+      decideGateReuse({
+        tier: "full",
+        headSha: GATE_RUN_HEAD,
+        identity: currentIdentity(),
+        dirty: false,
+        recorded: [redAtHead],
+      }).kind,
+    ).toBe("red");
+  });
+
+  test("the machine envelope carries the red report at exit 1", async () => {
+    const runtime = {
+      ...combinedRuntime(),
+      gateRun: {
+        runGateRun: (request: Parameters<typeof runGateRun>[0]) =>
+          runGateRun(request, gateRunHarness([redAtHead]).ports),
+      },
+    };
+    const result = await runVerify(runtime, ["gate-run", "GH-520"]);
+    expect(result.exitCode).toBe(1);
+    expect((result.envelope?.data as { overall?: string } | undefined)?.overall).toBe("fail");
+  });
+});
+
+describe("RFIND-30 only product-identity paths make the tree dirty for reuse", () => {
+  test("an evidence-only modification in the change folder still reuses", async () => {
+    const harness = gateRunHarness([greenRecord(GATE_RUN_PREVIOUS, "full", GATE_SET_FULL)]);
+    const ports: GateRunPorts = {
+      ...harness.ports,
+      readDirtyPaths: () => [`${GATE_RUN_FOLDER}/events.jsonl`],
+    };
+    const result = await runGateRun({ changeRef: "GH-520", tier: "full" }, ports);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.mode).toBe("reuse");
+    expect(result.data.appended).toBe(true);
+    expect(harness.spawned).toEqual([]);
+  });
+
+  test("a product-identity path makes the tree dirty and runs the tier", async () => {
+    const harness = gateRunHarness([greenRecord(GATE_RUN_PREVIOUS, "full", GATE_SET_FULL)]);
+    const ports: GateRunPorts = {
+      ...harness.ports,
+      readDirtyPaths: () => ["packages/core/src/index.ts"],
+    };
+    const result = await runGateRun({ changeRef: "GH-520", tier: "full" }, ports);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.mode).toBe("run");
+    expect(harness.spawned).toHaveLength(GATE_CHAIN_STEP_IDS.length);
   });
 });

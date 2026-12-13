@@ -1754,6 +1754,7 @@ export {
   preemptionParkCause,
   previousPhaseOf,
   producerLanding,
+  productTreeDirtyPaths,
   productTreeExcludedPrefixes,
   productTreeIdentity,
   progressingTickVerdict,

@@ -18,6 +18,7 @@ import {
 import {
   capsuleGateIdentityEventKey,
   decideGateReuse,
+  isGreenGateOutcome,
   type GateIdentity,
   type RecordedGateOutcome,
   type RecordedGateOutcome as RecordedOutcome,
@@ -29,6 +30,8 @@ import {
 } from "../domain/gate-tier.js";
 import {
   mergeBaseProductTreeIdentity,
+  productTreeDirtyPaths,
+  productTreeExcludedPrefixes,
   productTreeIdentity,
   toolchainIdentity,
 } from "../domain/product-tree.js";
@@ -58,7 +61,8 @@ export type GateRunPorts = {
   readonly readMergeBase: () => string | undefined;
   readonly readTree: TreeReadPort;
   readonly readToolchainPins: () => ToolchainPins | undefined;
-  readonly readDirty: () => boolean;
+  /** The working tree's reported paths; only identity paths make it dirty. */
+  readonly readDirtyPaths: () => readonly string[];
   readonly readRecordedOutcomes: (changeRef: string) => readonly RecordedGateOutcome[];
   /** The raw `verify.tiers` node; validation happens in this orchestration. */
   readonly readTiers: () => unknown;
@@ -230,15 +234,41 @@ export const runGateRun = async (
     }).digest,
     toolchainHash: toolchainIdentity(pins).digest,
   };
+  const excludedPrefixes = productTreeExcludedPrefixes({
+    changeFolder: folder,
+    changeRef: request.changeRef,
+    evidencePaths,
+  });
+  const dirtyPaths = productTreeDirtyPaths(ports.readDirtyPaths(), excludedPrefixes);
   const decision = decideGateReuse({
     tier: request.tier,
     headSha: head,
     identity,
-    dirty: ports.readDirty(),
+    dirty: dirtyPaths.length > 0,
     recorded: ports.readRecordedOutcomes(request.changeRef),
   });
 
+  if (decision.kind === "red") {
+    // A red outcome already recorded at this head and identity is surfaced as
+    // the red verdict it carries; nothing is spawned and nothing is appended.
+    return {
+      ok: true,
+      data: reportOf({
+        request,
+        head,
+        mode: "reuse",
+        gateSet: decision.outcome.gateSet,
+        identity,
+        gates: decision.outcome.gates,
+        appended: false,
+        overall: "fail",
+        steps: [],
+      }),
+    };
+  }
+
   if (decision.kind === "reuse" && !decision.append) {
+    const outcomeOverall = isGreenGateOutcome(decision.outcome) ? "pass" : "fail";
     return {
       ok: true,
       data: reportOf({
@@ -250,7 +280,7 @@ export const runGateRun = async (
         gates: decision.outcome.gates,
         reusedFromSha: decision.recordedHeadSha,
         appended: false,
-        overall: "pass",
+        overall: outcomeOverall,
         steps: [],
       }),
     };
@@ -284,7 +314,7 @@ export const runGateRun = async (
         gates: decision.outcome.gates,
         reusedFromSha: decision.recordedHeadSha,
         appended: true,
-        overall: "pass",
+        overall: isGreenGateOutcome(decision.outcome) ? "pass" : "fail",
         steps: [],
       }),
     };

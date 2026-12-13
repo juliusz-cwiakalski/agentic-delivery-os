@@ -4,6 +4,8 @@
  */
 import { describe, expect, test } from "bun:test";
 import {
+  GATE_SET_FAST,
+  GATE_SET_FULL,
   PRODUCT_TREE_CHANGESET_PREFIX,
   PRODUCT_TREE_HASH_CHARS,
   type ProductTreeEntry,
@@ -37,6 +39,7 @@ import {
   VERIFY_GATES_WORKFLOW_MAX_BYTES,
 } from "../../packages/core/src/contracts/index";
 import {
+  decideGateReuse,
   evaluateVerifyGates,
   mergeBaseProductTreeIdentity,
   productTreeIdentity,
@@ -452,5 +455,93 @@ describe("TC-03 product tree identity (AC-06, API-2)", () => {
     ]) {
       expect(toolchainIdentity(changed).digest).not.toBe(identity.digest);
     }
+  });
+});
+
+describe("TC-04 the reuse decision refuses every invalidation and never answers a red outcome green", () => {
+  const head = "1".repeat(40);
+  const previous = "2".repeat(40);
+  const identity = {
+    productTreeHash: "a".repeat(64),
+    baseTreeHash: "b".repeat(64),
+    toolchainHash: "c".repeat(64),
+  };
+  const greenFull = {
+    gateSet: GATE_SET_FULL,
+    headSha: previous,
+    gates: [{ gate: "ts-aggregate", verdict: "pass" }],
+    tier: "full" as const,
+    ...identity,
+  };
+  const decide = (
+    identityOverride: Partial<typeof identity>,
+    recorded: readonly (typeof greenFull)[] = [greenFull],
+    dirty = false,
+  ) =>
+    decideGateReuse({
+      tier: "full",
+      headSha: head,
+      identity: { ...identity, ...identityOverride },
+      dirty,
+      recorded,
+    });
+
+  test("each product, base, toolchain and dirty invalidation answers run with its reason", () => {
+    const classes = [
+      "packages/core/src/domain/x.ts",
+      "tests/structure/x.test.ts",
+      "scripts/checks/x.ts",
+      ".opencode/agents/x.md",
+      ".jaiship/config.yaml",
+      ".github/workflows/ci.yml",
+      "pnpm-lock.yaml",
+    ];
+    for (const path of classes) {
+      const decision = decide({ productTreeHash: "d".repeat(64) });
+      expect(decision, path).toEqual({ kind: "run", reason: "product-tree-mismatch" });
+    }
+    expect(decide({ baseTreeHash: "e".repeat(64) })).toEqual({
+      kind: "run",
+      reason: "base-tree-mismatch",
+    });
+    expect(decide({ toolchainHash: "f".repeat(64) })).toEqual({
+      kind: "run",
+      reason: "toolchain-mismatch",
+    });
+    expect(decide({}, [greenFull], true)).toEqual({ kind: "run", reason: "dirty-tree" });
+  });
+
+  test("only the green full-tier outcome with all three identities equal is reusable", () => {
+    expect(decide({})).toEqual({
+      kind: "reuse",
+      recordedHeadSha: previous,
+      append: true,
+      outcome: greenFull,
+    });
+    const atHead = { ...greenFull, headSha: head };
+    expect(decide({}, [atHead])).toEqual({
+      kind: "reuse",
+      recordedHeadSha: head,
+      append: false,
+      outcome: atHead,
+    });
+    expect(decide({}, [])).toEqual({ kind: "run", reason: "no-recorded-outcome" });
+  });
+
+  test("a fast-tier outcome never answers a full-tier question", () => {
+    const fast = { ...greenFull, gateSet: GATE_SET_FAST, tier: "fast" as const };
+    expect(decide({}, [fast])).toEqual({
+      kind: "run",
+      reason: "fast-tier-outcome-never-full",
+    });
+  });
+
+  test("a red outcome at the current head and identity answers red, never reuse", () => {
+    const redAtHead = {
+      ...greenFull,
+      headSha: head,
+      gates: [{ gate: "ts-aggregate", verdict: "fail" }],
+    };
+    expect(decide({}, [redAtHead])).toEqual({ kind: "red", outcome: redAtHead });
   });
 });

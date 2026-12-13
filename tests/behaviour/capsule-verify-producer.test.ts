@@ -135,7 +135,7 @@ const reuseHarness = (
       },
     },
     readToolchainPins: () => REUSE_PINS,
-    readDirty: () => false,
+    readDirtyPaths: () => [],
     readRecordedOutcomes: () => outcomes,
     readTiers: () => REUSE_TIERS,
     readEvidencePaths: () => [],

@@ -49,6 +49,16 @@ const isExcluded = (path: string, prefixes: readonly string[]): boolean =>
   prefixes.some((prefix) => (prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix));
 
 /**
+ * The paths that make the working tree dirty for a reuse decision: every
+ * reported path that is part of the identity. A modification confined to an
+ * excluded evidence artifact is not dirty.
+ */
+export const productTreeDirtyPaths = (
+  paths: readonly string[],
+  excludedPrefixes: readonly string[],
+): readonly string[] => paths.filter((path) => !isExcluded(path, excludedPrefixes));
+
+/**
  * The identity of one committed tree: the sha256 over the non-excluded entries
  * in path order, each contributing mode, type, blob sha and path. An entry set
  * that repeats a path is hashed as given; the adapter's read is the boundary

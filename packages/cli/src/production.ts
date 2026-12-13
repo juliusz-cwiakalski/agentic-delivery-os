@@ -3890,9 +3890,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       readTree: gateRunTree,
       readToolchainPins,
-      readDirty: () => {
+      readDirtyPaths: () => {
         const result = processGitRunner("git", ["status", "--porcelain"], { cwd });
-        return result.status !== 0 || result.stdout.trim().length > 0;
+        if (result.status !== 0) return ["."];
+        return result.stdout
+          .split("\n")
+          .filter((line) => line.length > 0)
+          .map((line) => {
+            const raw = line.slice(3);
+            const arrow = raw.indexOf(" -> ");
+            return arrow < 0 ? raw : raw.slice(arrow + 4);
+          });
       },
       readRecordedOutcomes: readGateRunRecorded,
       readTiers: () => verifyConfigurationNode("tiers"),

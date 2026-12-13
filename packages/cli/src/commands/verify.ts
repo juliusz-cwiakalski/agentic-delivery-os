@@ -215,7 +215,8 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
      * delivered single-target path keeps its error envelope and exit taxonomy.
      */
     exitProjection: (data) =>
-      isCrossRepositoryVerifyGatesReport(data) && data.overall === "fail"
+      (isCrossRepositoryVerifyGatesReport(data) && data.overall === "fail") ||
+      (isGateRunReport(data) && data.overall === "fail")
         ? "user-validation"
         : "success",
     humanText: (data, brand) =>

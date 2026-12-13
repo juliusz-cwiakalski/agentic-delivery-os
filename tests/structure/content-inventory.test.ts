@@ -2598,6 +2598,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/domain/product-tree.ts": [
     "mergeBaseProductTreeIdentity",
+    "productTreeDirtyPaths",
     "productTreeExcludedPrefixes",
     "productTreeIdentity",
     "toolchainIdentity",
