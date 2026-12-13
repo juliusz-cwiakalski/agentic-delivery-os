@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
 revision: 2
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
 changeType: "fix"
@@ -300,7 +300,7 @@ work:
     - {name: "cmd-migration", spec: {argv: ["bun", "test", "tests/behaviour/state-service-migration.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-spec", spec: {argv: ["bun", "test", "tests/behaviour/state-service-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["data", "security", "irreversible", "protected-path", "contract", "thin-coverage", "first-of-a-kind"]
   removed: []
   risks: []
 notes:
