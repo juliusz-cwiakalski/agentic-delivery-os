@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 54
+revision: 55
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -212,7 +212,7 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Wire the async enqueue into the command's sync commit"
-      goal: "One enqueue seam writes the producer record and its async intent in one appendBatch under the shard fence, the commit and closeout results name committed records and queued effects, and the commit primitive enqueues its telemetry instead of appending it inline."
+      goal: "One co-built enqueue seam writes the sync state record and its async intents in one appendBatch, sync record first with a live service and intent first with no live service, the commit and closeout results name committed records and queued or dropped effects, and the commit primitive enqueues its telemetry instead of appending it inline"
       criteria: ["AC-01", "AC-11"]
       paths:
         - "packages/core/src/app/effects.ts"
@@ -366,7 +366,7 @@ work:
         nextInputs: []
     - id: "PH-06"
       title: "Reconcile the current truth, amend the TDR and publish the release"
-      goal: "The state-layer, cost-join, event-taxonomy, measurement and result-contract pages and the state command reference state the async outbox without over-claiming, the TDR-0092 erratum and the register row record the routing amendment, the current-truth checks pass and the changeset lands."
+      goal: "The state-layer, resident-daemon, cost-join, event-taxonomy, measurement and result-contract pages and the state command reference state the async outbox without over-claiming, doc/decisions/TDR-0093-async-outbox-routing-scope.md and its 00-index row record the routing amendment while TDR-0090 D3/D6 stay unamended, the current-truth checks pass and the changeset lands"
       criteria: ["AC-12"]
       paths:
         - "doc/spec/features/feature-state-layer.md"
