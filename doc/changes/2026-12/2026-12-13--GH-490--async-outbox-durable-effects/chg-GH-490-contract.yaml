@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 59
+revision: 60
 generatedBy: "contract add@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
