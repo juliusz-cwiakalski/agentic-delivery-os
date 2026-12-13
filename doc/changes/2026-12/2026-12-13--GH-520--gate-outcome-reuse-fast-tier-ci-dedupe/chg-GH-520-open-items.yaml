@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-520"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-c0a719dea29216f7824d1efa9f43ef1b"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "GH-520 touches the surface-map protected .jaiship/config.yaml (the declared verify.tiers and verify.evidence-paths keys), so lint change refuses change.map.protected and the protected-path sign-off is required. Approve with: jaiship blockers answer GH-520 <item-ref> --flag protected-path. The measured facts to weigh: fast tier 122.63 s total, every step under 120 s, full battery pnpm check exit 0, no required CI job renamed or removed."
+    owner: "juliusz-cwiakalski"
+    askedAt: "2026-12-13T20:04:19.581Z"
+decisions: []
