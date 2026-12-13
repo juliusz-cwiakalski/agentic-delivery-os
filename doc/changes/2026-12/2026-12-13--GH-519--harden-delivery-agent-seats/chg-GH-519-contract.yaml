@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-519"
-revision: 14
+revision: 15
 generatedBy: "contract revise@0.1.0"
 title: "Harden the delivery agent seats: the PM non-coding edit boundary, the permitted commit-range gate, the foreground-only runner and the thin committer"
 kind: "feature"
@@ -122,7 +122,7 @@ proofs:
 work:
   phases:
     - id: "PH-01"
-      title: "Declare the three hardened delivery seats through the toolsmith"
+      title: "Declare the hardened seats through the toolsmith"
       goal: "The pm, runner and committer definitions carry the edit boundary, the seeded range allow, the no-direct-implementation rule, the foreground-only execution contract and the no-preflight invocation rule, authored by the definitions author @toolsmith from this phase's dispatch steps, with the commit path, the workflow fold, the state stanza and the CLI-invocation block unchanged."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-06"]
       paths:
@@ -142,7 +142,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-02"
-      title: "Pin the seat boundary in the golden, tests and generated plugin"
+      title: "Pin the seat boundary in the golden, tests and plugin"
       goal: "The golden's pm entry moves with the file, the seat permission, containment and role-conformance tests plus the declaration and plugin-currency assertions prove every hardened surface, the Claude plugin is regenerated, and one minor changeset ships."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06"]
       paths:
