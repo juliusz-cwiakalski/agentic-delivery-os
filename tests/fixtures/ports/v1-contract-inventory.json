@@ -1517,6 +1517,7 @@
       "RestartBudgetDecision"
     ],
     "effects.ts": [
+      "AsyncEffectIntent",
       "COMMAND_RECEIPT_SCHEMA",
       "CommandReceiptRecord",
       "CommitEffectIdentity",
@@ -1815,6 +1816,7 @@
       "AnnouncementCode",
       "AnnouncementSeverity",
       "AppErrorCode",
+      "AsyncEffectIntent",
       "AttemptsRefSource",
       "AuditAgentIdentity",
       "AuditAttributionKind",
@@ -3411,7 +3413,6 @@
       "HARNESS_VERSION_WINDOW_MINOR_PATTERN",
       "HARNESS_VERSION_WINDOW_ORIGINS",
       "HARNESS_VERSION_WINDOW_RULE",
-      "isHarnessVersionWindow",
       "HARNESS_WARNING_REASONS",
       "HINT_MAX_CHARS",
       "HOST_INDEX_ARTIFACT_NAME",
@@ -5420,6 +5421,7 @@
       "isAuditRecordKind",
       "isCommitRefusalCode",
       "isDeclaredProductKey",
+      "isHarnessVersionWindow",
       "isSafeRef",
       "leaseClassForPhaseKind",
       "loopLogRelativePath",
@@ -7584,6 +7586,25 @@
       "StateShardVerifySelector",
       "canonicalChangeRefValue",
       "isCanonicalChangeRef"
+    ],
+    "outbox.ts": [
+      "OUTBOX_ASYNC_BACKOFF_CAP_MS",
+      "OUTBOX_ASYNC_BACKOFF_START_MS",
+      "OUTBOX_ASYNC_CLASSES",
+      "OUTBOX_ASYNC_DROP_REASON",
+      "OUTBOX_ASYNC_KEY_PREFIX",
+      "OUTBOX_ASYNC_MAX_ATTEMPTS",
+      "OUTBOX_ASYNC_MAX_IN_FLIGHT",
+      "OUTBOX_ASYNC_PAYLOAD_SCHEMA",
+      "OUTBOX_ASYNC_PENDING_BOUND",
+      "OUTBOX_ASYNC_STATES",
+      "OUTBOX_ASYNC_TERMINAL_STATES",
+      "OutboxAsyncClass",
+      "OutboxAsyncState",
+      "OutboxAsyncTerminalState",
+      "asyncOutboxRefOfKey",
+      "outboxAsyncIdempotencyKey",
+      "outboxAsyncRecordKey"
     ]
   },
   "v1Primitives": [
@@ -7597,7 +7618,9 @@
     "WorkItemRelation",
     "WorkflowMap"
   ],
-  "credentialPort": ["CredentialPort"],
+  "credentialPort": [
+    "CredentialPort"
+  ],
   "envelope": [
     "DEGRADATION_REASONS",
     "DegradationReason",

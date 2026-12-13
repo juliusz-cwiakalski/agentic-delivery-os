@@ -8,6 +8,12 @@
  * No message, subject, body, or fingerprint is representable.
  */
 import type { CallerPrincipal } from "./principal.js";
+import type {
+  OUTBOX_ASYNC_PAYLOAD_SCHEMA,
+  OutboxAsyncClass,
+  OutboxAsyncState,
+} from "./outbox.js";
+import type { StateJsonValue } from "./state.js";
 
 export const EFFECT_KINDS = ["tracker-transition", "tracker-comment", "commit"] as const;
 export type EffectKind = (typeof EFFECT_KINDS)[number];
@@ -151,3 +157,26 @@ export type EffectTransition =
   | { readonly state: "failed"; readonly attempts: number }
   | { readonly state: "unknown"; readonly attempts: number }
   | { readonly state: "reapply"; readonly attempts: number };
+
+/**
+ * One async outbox intent (GH-490 API-1): a data-only payload under the
+ * delivered `outbox.effect` kind and the `outbox.async:<REF>:<effectId>` key.
+ * The `content` member is the class's own bounded content and is absent on a
+ * `dropped` record, which carries `reason` only.
+ */
+export type AsyncEffectIntent = {
+  readonly schema: typeof OUTBOX_ASYNC_PAYLOAD_SCHEMA;
+  readonly effectId: string;
+  readonly class: OutboxAsyncClass;
+  readonly ref: string;
+  readonly target: string;
+  readonly state: OutboxAsyncState;
+  readonly attempts: number;
+  readonly idempotencyKey: string;
+  readonly replayEpoch?: number;
+  readonly lastFailure?: string;
+  readonly nextAttemptAtMs?: number;
+  readonly reason?: string;
+  readonly content?: Readonly<Record<string, StateJsonValue>>;
+  readonly recordedAt?: string;
+};

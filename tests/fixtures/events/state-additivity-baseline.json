@@ -202,6 +202,8 @@
     "telemetry.ts:TELEMETRY_CAPTURE_SCHEMA_ID": "delivery.telemetry.capture.v1",
     "telemetry.ts:TELEMETRY_STEP_KEY_PREFIX": "harness.telemetry.step:",
     "telemetry.ts:TELEMETRY_STEP_RECORD_KIND": "harness.telemetry.step",
-    "telemetry.ts:TELEMETRY_STEP_SCHEMA_ID": "delivery.harness.telemetry.step.v1"
+    "telemetry.ts:TELEMETRY_STEP_SCHEMA_ID": "delivery.harness.telemetry.step.v1",
+    "outbox.ts:OUTBOX_ASYNC_KEY_PREFIX": "outbox.async:",
+    "outbox.ts:OUTBOX_ASYNC_PAYLOAD_SCHEMA": "delivery.outbox.effect.async.v1"
   }
 }

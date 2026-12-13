@@ -2085,6 +2085,23 @@ export {
   resolveMutationObligation,
   runObligationMutation,
 } from "./domain/obligation-mutate.js";
+// The pure async-outbox decisions (GH-490 API-1..API-5).
+export {
+  afterAsyncApply,
+  asyncAttemptBackoffMs,
+  asyncEffectIdempotencyKey,
+  type AsyncApplyOutcome,
+  claimAsyncEffect,
+  decideOutboxEnqueue,
+  droppedAsyncIntent,
+  foldOutboxLag,
+  isAsyncEffectIntent,
+  isAsyncOutboxFull,
+  isTerminalAsyncState,
+  type OutboxEnqueueDecision,
+  type OutboxLag,
+  replayAsyncEffect,
+} from "./domain/outbox-async.js";
 // The pure owner-hold resolver (GH-280 F-1, DM-1, D12).
 export {
   ownerHoldEnvironmentVariableName,

@@ -1617,6 +1617,7 @@ export {
 } from "./economics.js";
 export {
   COMMAND_RECEIPT_SCHEMA,
+  type AsyncEffectIntent,
   type CommandReceiptRecord,
   type CommitEffectIdentity,
   type CommitLogEntry,
@@ -3430,6 +3431,7 @@ export {
 // The state shard vocabulary (GH-487, TDR-0092): the routing table, the
 // document families, the archive and split sidecars, and the verify selector.
 export * from "./state-shard.js";
+export * from "./outbox.js";
 // The `state.protocol.v1` resident state-service vocabulary (GH-489 F-1, F-8;
 // TDR-0090; DEC-01..DEC-09): the version, the frame bound and cadence, the
 // operation set, the hello and request/response envelopes, the pinned read and

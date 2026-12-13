@@ -14,6 +14,9 @@
  * 62 delivered kinds; the refusal guards the change-scoped surface.
  */
 import {
+  asyncOutboxRefOfKey,
+  OUTBOX_ASYNC_KEY_PREFIX,
+  OUTBOX_EFFECT_RECORD_KIND,
   STATE_CHANGE_SHARD_KINDS,
   type StateJsonValue,
   STATE_GROUP_SHARD_KINDS,
@@ -79,6 +82,23 @@ export const routeRecord = (input: {
     input.workItemRef === undefined
   ) {
     return { ok: true, target: { class: "group", key: "group" } };
+  }
+  // The async intent is the delivered `outbox.effect` kind under the
+  // `outbox.async:<REF>:<effectId>` prefix (GH-490 API-2): it follows the
+  // canonical ref it names to that change shard. Every delivered external
+  // `outbox.effect` — the `outbox.effects:` prefix — keeps the group store.
+  if (
+    kind === OUTBOX_EFFECT_RECORD_KIND &&
+    input.recordKey !== undefined &&
+    input.recordKey.startsWith(OUTBOX_ASYNC_KEY_PREFIX)
+  ) {
+    const named = asyncOutboxRefOfKey(input.recordKey);
+    if (named === undefined) {
+      return refused("state.keys.missing", `${kind}: the async key names no change ref`);
+    }
+    const ref = canonicalRefOf(named);
+    if (!ref.ok) return refused("state.keys.missing", `${kind}: ${ref.detail}`);
+    return { ok: true, target: { class: "change", key: ref.ref } };
   }
   if (CHANGE_KINDS.has(kind)) {
     const ref = canonicalRefOf(input.workItemRef);
@@ -214,6 +234,14 @@ export const routeReadPrefix = (prefix: string | undefined): ShardReadTarget => 
       const ref = refSuffixOf(prefix);
       return ref === undefined ? { kind: "all" } : { kind: "change", ref };
     }
+  }
+  // The async intent's own prefix reads that change shard (GH-490 API-2); the
+  // delivered external `outbox.` families keep the group store.
+  if (prefix.startsWith(OUTBOX_ASYNC_KEY_PREFIX)) {
+    const ref = asyncOutboxRefOfKey(prefix);
+    return ref === undefined || !isCanonicalChangeRef(ref)
+      ? { kind: "all" }
+      : { kind: "change", ref };
   }
   for (const family of GROUP_KEY_PREFIXES) {
     if (prefix.startsWith(family)) return { kind: "group" };
