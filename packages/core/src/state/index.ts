@@ -6,6 +6,7 @@
  * the port discriminates by kind. Runtime APIs live in `./driver/runtime-edge`.
  */
 import {
+  isCanonicalChangeRef,
   STATE_SCHEMA_VERSION,
   STATE_SHARD_LIVE_BOUND_BYTES,
   type StateAppendOutcome,
@@ -31,6 +32,9 @@ import {
   type StateResult,
   type StateSafeLocation,
   type StateSalvageOutcome,
+  type StateSalvagePlan,
+  type StateShardVerifyEntry,
+  type StateShardVerifyOutcome,
   type StateStoreArtifact,
   type StateStoreArtifactReadRequest,
   type StateStoreArtifactRequest,
@@ -49,37 +53,42 @@ import {
   buildRecord,
   buildSalvageRecord,
   checksumOfPayload,
+  type LedgerTearAnalysis,
   parseRecordLine,
   serializeRecord,
   type TornTailVariant,
   valuesFromRecords,
   verifyLedger,
 } from "./ledger.js";
-import { isStorageExhaustion } from "./storage-error.js";
 import { createShardedStateStore } from "./shard/composition.js";
+import {
+  activeLedgerPath,
+  derivedSegmentBase,
+  listSealedSegments,
+  type SealedSegment,
+  shardDirectory,
+} from "./shard/layout.js";
 import { isShardClosed, sealActiveSegment } from "./shard/retention.js";
-import { derivedSegmentBase, listSealedSegments } from "./shard/layout.js";
+import { verifyStoreDirectory } from "./shard/verify.js";
+import { isStorageExhaustion } from "./storage-error.js";
 
-export {
-  STATE_DRIVER_KINDS,
-  STATE_LEVELS,
-  STATE_SCHEMA_VERSION,
-  type StateDriverKind,
-} from "#contracts";
-export { createArtifactBoundary, type StateArtifactBoundary } from "./artifact-boundary.js";
 export {
   canonicalChangeRefValue,
   isCanonicalChangeRef,
   STATE_ALL_SHARDS_KEY,
   STATE_CHANGE_SHARD_KINDS,
+  STATE_DRIVER_KINDS,
   STATE_GROUP_DOCUMENTS,
-  STATE_GROUP_SHARD_KINDS,
   STATE_GROUP_SHARD_KEY,
+  STATE_GROUP_SHARD_KINDS,
+  STATE_LEVELS,
   STATE_ROUTED_KIND_COUNT,
   STATE_ROUTED_KINDS,
+  STATE_SCHEMA_VERSION,
   STATE_SHARD_ARCHIVE_FORMAT,
   STATE_SHARD_LIVE_BOUND_BYTES,
   STATE_SPLIT_MARKER_FORMAT,
+  type StateDriverKind,
   type StateShardArchiveManifest,
   type StateShardDivergence,
   type StateShardDualRunReport,
@@ -89,46 +98,7 @@ export {
   type StateShardVerifyOutcome,
   type StateShardVerifySelector,
 } from "#contracts";
-export {
-  archiveDirectory,
-  activeLedgerPath,
-  changesDirectory,
-  derivedSegmentBase,
-  documentsDirectory,
-  groupStoreDirectory,
-  listSealedSegments,
-  manifestFileName,
-  parseSegmentName,
-  segmentFileName,
-  shardDirectory,
-  type SealedSegment,
-} from "./shard/layout.js";
-export {
-  documentNameOfRecordKey,
-  documentRecordKey,
-  DOCUMENT_RECORD_KEY_PREFIX,
-  resolveDocumentFamily,
-  type DocumentShardResolution,
-} from "./shard/documents.js";
-export {
-  isChangeShardKind,
-  isGroupShardKind,
-  routeReadKey,
-  routeReadPrefix,
-  routeRecord,
-  type ShardReadTarget,
-} from "./shard/routing.js";
-export { isShardClosed, sealActiveSegment, segmentDigest } from "./shard/retention.js";
-export { verifyStoreDirectory } from "./shard/verify.js";
-export { restoreShard, restoredBase, type RestoreOutcome } from "./shard/restore.js";
-export {
-  rollbackSplit,
-  splitStateRoot,
-  type RollbackOutcome,
-  type SplitOutcome,
-} from "./shard/split.js";
-export { compareShard, dualRunReport } from "./shard/dual-run.js";
-export { createShardedStateStore, type SingleStoreFactory } from "./shard/composition.js";
+export { createArtifactBoundary, type StateArtifactBoundary } from "./artifact-boundary.js";
 export {
   type AuditAppendOutcome,
   appendAuditInvocation,
@@ -288,6 +258,46 @@ export {
   seedRetroRegistry,
 } from "./retro-registry.js";
 export { createRetroSidecar, type RetroSidecar } from "./retro-sidecar.js";
+export { createShardedStateStore, type SingleStoreFactory } from "./shard/composition.js";
+export {
+  DOCUMENT_RECORD_KEY_PREFIX,
+  type DocumentShardResolution,
+  documentNameOfRecordKey,
+  documentRecordKey,
+  resolveDocumentFamily,
+} from "./shard/documents.js";
+export { compareShard, dualRunReport } from "./shard/dual-run.js";
+export {
+  activeLedgerPath,
+  archiveDirectory,
+  changesDirectory,
+  derivedSegmentBase,
+  documentsDirectory,
+  groupStoreDirectory,
+  listSealedSegments,
+  manifestFileName,
+  parseSegmentName,
+  type SealedSegment,
+  segmentFileName,
+  shardDirectory,
+} from "./shard/layout.js";
+export { type RestoreOutcome, restoredBase, restoreShard } from "./shard/restore.js";
+export { isShardClosed, sealActiveSegment, segmentDigest } from "./shard/retention.js";
+export {
+  isChangeShardKind,
+  isGroupShardKind,
+  routeReadKey,
+  routeReadPrefix,
+  routeRecord,
+  type ShardReadTarget,
+} from "./shard/routing.js";
+export {
+  type RollbackOutcome,
+  rollbackSplit,
+  type SplitOutcome,
+  splitStateRoot,
+} from "./shard/split.js";
+export { verifyStoreDirectory } from "./shard/verify.js";
 export { readSpendLedger } from "./spend-reads.js";
 export {
   appendTelemetryBaseline,
@@ -375,6 +385,21 @@ const DEFAULT_FENCE_ATTEMPTS = 40;
 const DEFAULT_FENCE_WAIT_MS = 1_400;
 const FENCE_RETRY_BASE_MS = 25;
 const FENCE_RETRY_JITTER_MS = 10;
+
+/**
+ * The bounded stable observation a composed read takes (GH-518 DEC-01): the
+ * sealed segment list and the active ledger's byte size are observed, the store
+ * is verified, both are re-observed, and a torn verdict that coincides with a
+ * changed observation or a live fence is re-read up to the declared bound.
+ * A read still acquires no fence; the bound is declared, never ambient.
+ */
+const OBSERVATION_ATTEMPTS = 5;
+const OBSERVATION_BASE_MS = 10;
+const OBSERVATION_JITTER_MS = 10;
+
+/** Deterministic 0-10 ms jitter for one observation attempt (no ambient RNG). */
+const observationJitter = (attempt: number): number =>
+  (attempt * 2_654_435_761) % (OBSERVATION_JITTER_MS + 1);
 
 /**
  * Deterministic jitter for one attempt (GH-486 DEC-04): derived from the fence
@@ -810,6 +835,31 @@ export const createSingleStateStore = (
     return ok(undefined);
   };
 
+  /**
+   * The observed fence. `stale` is the delivered refusal predicate: an
+   * unreadable fence is treated as held and stale. `recorded` says the
+   * staleness comes from a parsed fence's recorded acquisition beyond
+   * `staleFenceMs`; a fence caught mid-creation (created exclusively and written
+   * just after) is unreadable and therefore never removed by an acquiring
+   * writer, so a live fence is never stolen (GH-472 AC-01, AC-08).
+   */
+  const lockState = (): { held: boolean; stale: boolean; recorded: boolean; token?: string } => {
+    if (!edge.exists(fencePath)) return { held: false, stale: false, recorded: false };
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(edge.readText(fencePath));
+    } catch {
+      return { held: true, stale: true, recorded: false };
+    }
+    if (!isLockContent(parsed)) return { held: true, stale: true, recorded: false };
+    const token = typeof parsed.token === "string" ? parsed.token : undefined;
+    const acquiredAtMs = Number(parsed.acquiredAtMs);
+    const recorded = Number.isFinite(acquiredAtMs);
+    const age = edge.now() - acquiredAtMs;
+    const stale = !recorded || age > staleFenceMs;
+    return { held: true, stale, recorded, ...(token !== undefined ? { token } : {}) };
+  };
+
   const verifiedState = (): StateResult<{
     readonly records: readonly StateRecord[];
     readonly evidence: StateReadEvidence;
@@ -839,38 +889,91 @@ export const createSingleStateStore = (
   };
 
   /**
+   * One observation of the composed store (GH-518 DEC-01): the sealed segment
+   * list with each segment's byte size and the active ledger's byte size. Two
+   * identical observations mean the bytes a verdict was taken over did not move.
+   */
+  type StoreObservation = {
+    readonly segments: readonly SealedSegment[];
+    readonly segmentBytes: readonly number[];
+    readonly activeBytes: number;
+  };
+
+  const observeStore = (): StoreObservation => {
+    const segments = listSealedSegments(edge, stateDirectory);
+    return {
+      segments,
+      segmentBytes: segments.map((segment) => edge.byteSize(segment.path)),
+      activeBytes: edge.exists(ledgerPath) ? edge.byteSize(ledgerPath) : 0,
+    };
+  };
+
+  const sameObservation = (left: StoreObservation, right: StoreObservation): boolean =>
+    left.activeBytes === right.activeBytes &&
+    left.segments.length === right.segments.length &&
+    left.segments.every((segment, index) => {
+      const other = right.segments[index];
+      return (
+        other !== undefined &&
+        segment.path === other.path &&
+        segment.from === other.from &&
+        segment.to === other.to &&
+        left.segmentBytes[index] === right.segmentBytes[index]
+      );
+    });
+
+  /** A live (non-stale) writer fence: the signal that bytes are landing. */
+  const liveFenceHeld = (): boolean => {
+    const lock = lockState();
+    return lock.held && !lock.stale;
+  };
+
+  /**
    * Verify every segment a shard holds: the sealed archive in sequence order at
    * each segment's derived base, then the active segment at the base its sealed
    * names derive (GH-487 API-08, TDR-0092 D-3). With no sealed segment this is
    * exactly the delivered whole-ledger verification.
+   *
+   * The composition itself is `verifyStoreDirectory`'s, the one owner (GH-518
+   * DEC-05). This read takes no fence and wraps that verification in one bounded
+   * stable observation (DEC-01): a torn verdict is reported only when two
+   * consecutive observations are identical and no live fence is held; otherwise
+   * the read re-observes up to the declared bound, so a partial in-flight frame
+   * is never served or reported as a tear.
    */
   const verifiedAllState = (): StateResult<{
     readonly records: readonly StateRecord[];
     readonly evidence: StateReadEvidence;
   }> => {
-    const sealed = listSealedSegments(edge, stateDirectory);
-    if (sealed.length === 0) return verifiedState();
-    const records: StateRecord[] = [];
-    for (const segment of sealed) {
-      const text = edge.readText(segment.path);
-      const verdict = verifyLedger(text, identity.schemaVersion, segment.from);
-      if (verdict.status === "schema") {
-        return fail("state.schema.mismatch", { path: segment.path, record: verdict.position });
+    const header = readHeader();
+    if (!header.ok) return header;
+    for (let attempt = 1; ; attempt += 1) {
+      const before = observeStore();
+      const verified = verifyStoreDirectory({
+        edge,
+        storeDirectory: stateDirectory,
+        workspaceId: identity.workspaceId,
+        shard: "group",
+      });
+      if (verified.ok) {
+        return ok({
+          records: verified.records,
+          evidence: baseEvidence(verified.records),
+        });
       }
-      if (verdict.status === "torn") return torn(segment.path, verdict.position);
-      if (verdict.status === "verified") records.push(...verdict.records);
-    }
-    const base = derivedSegmentBase(sealed);
-    if (edge.exists(ledgerPath) && edge.byteSize(ledgerPath) !== 0) {
-      const text = edge.readText(ledgerPath);
-      const verdict = verifyLedger(text, identity.schemaVersion, base);
-      if (verdict.status === "schema") {
-        return fail("state.schema.mismatch", { path: ledgerPath, record: verdict.position });
+      const failure = verified.failure;
+      if (failure.code === "state.schema.mismatch") {
+        return fail("state.schema.mismatch", { path: failure.path, record: failure.record });
       }
-      if (verdict.status === "torn") return torn(ledgerPath, verdict.position);
-      if (verdict.status === "verified") records.push(...verdict.records);
+      const after = observeStore();
+      if (sameObservation(before, after) && !liveFenceHeld()) {
+        return torn(failure.path, failure.record);
+      }
+      if (attempt >= OBSERVATION_ATTEMPTS) {
+        return torn(failure.path, failure.record);
+      }
+      edge.sleep(OBSERVATION_BASE_MS + observationJitter(attempt));
     }
-    return ok({ records, evidence: baseEvidence(records) });
   };
 
   // The optional open-time verify (GH-486 AC-04, PROOF-10): a torn or
@@ -1094,31 +1197,6 @@ export const createSingleStateStore = (
       records: filterByPrefix(rebuilt.value.records, prefix),
       evidence: rebuilt.value.evidence,
     });
-  };
-
-  /**
-   * The observed fence. `stale` is the delivered refusal predicate: an
-   * unreadable fence is treated as held and stale. `recorded` says the
-   * staleness comes from a parsed fence's recorded acquisition beyond
-   * `staleFenceMs`; a fence caught mid-creation (created exclusively and written
-   * just after) is unreadable and therefore never removed by an acquiring
-   * writer, so a live fence is never stolen (GH-472 AC-01, AC-08).
-   */
-  const lockState = (): { held: boolean; stale: boolean; recorded: boolean; token?: string } => {
-    if (!edge.exists(fencePath)) return { held: false, stale: false, recorded: false };
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(edge.readText(fencePath));
-    } catch {
-      return { held: true, stale: true, recorded: false };
-    }
-    if (!isLockContent(parsed)) return { held: true, stale: true, recorded: false };
-    const token = typeof parsed.token === "string" ? parsed.token : undefined;
-    const acquiredAtMs = Number(parsed.acquiredAtMs);
-    const recorded = Number.isFinite(acquiredAtMs);
-    const age = edge.now() - acquiredAtMs;
-    const stale = !recorded || age > staleFenceMs;
-    return { held: true, stale, recorded, ...(token !== undefined ? { token } : {}) };
   };
 
   const ensureRoot = (): void => {
@@ -1404,6 +1482,98 @@ export const createSingleStateStore = (
     return ok(outcomes);
   };
 
+  /**
+   * One base-aware salvage classification over the composed store (GH-518
+   * DEC-02): the sealed archive plus the active ledger verified through the one
+   * composition owner, then the tear's geometry measured over the composed
+   * bytes. One classification serves the dry run and the apply, so both agree on
+   * a compacted store; the active ledger's own byte offset is what a truncation
+   * keeps and the tear's composed record position is what it reports.
+   */
+  type ComposedSalvage =
+    | { readonly status: "no-op"; readonly records: number; readonly evidence: StateReadEvidence }
+    | {
+        readonly status: "salvageable";
+        readonly position: number;
+        readonly keptRecords: number;
+        readonly truncationOffset: number;
+        readonly removedBytes: number;
+        readonly removedRecords: number;
+        readonly tear: LedgerTearAnalysis;
+        readonly tailText: string;
+        readonly activeText: string;
+      };
+
+  const utf8Bytes = (text: string): number => new TextEncoder().encode(text).length;
+
+  const classifySalvage = (): StateResult<ComposedSalvage> => {
+    // A store-version verdict precedes any destructive step: salvage must not
+    // truncate bytes and then report the store as unsupported.
+    const header = readHeader();
+    if (!header.ok) return header;
+    const composed = verifyStoreDirectory({
+      edge,
+      storeDirectory: stateDirectory,
+      workspaceId: identity.workspaceId,
+      shard: "group",
+    });
+    if (composed.ok) {
+      // Nothing to salvage: a reported no-op, never a destructive step.
+      return ok({
+        status: "no-op",
+        records: composed.records.length,
+        evidence: baseEvidence(composed.records),
+      });
+    }
+    if (composed.failure.code === "state.schema.mismatch") {
+      return fail("state.schema.mismatch", {
+        path: composed.failure.path,
+        record: composed.failure.record,
+      });
+    }
+    const segments = listSealedSegments(edge, stateDirectory);
+    let sealedText = "";
+    for (const segment of segments) sealedText += edge.readText(segment.path);
+    const activeText = edge.exists(ledgerPath) ? edge.readText(ledgerPath) : "";
+    const composedText = `${sealedText}${activeText}`;
+    const tear = analyzeTear(composedText, identity.schemaVersion);
+    if (tear === undefined) return torn(composed.failure.path, composed.failure.record);
+    const sealedCharacters = sealedText.length;
+    if (tear.validPrefixCharacters < sealedCharacters) {
+      // A sealed segment is immutable truth: its tear is never truncated through
+      // the active ledger, so the refusal names the segment and changes nothing.
+      const holder = segments.find((segment) => tear.position <= segment.to) ?? segments.at(-1);
+      return torn(holder?.path ?? composed.failure.path, tear.position);
+    }
+    if (tear.topology === "mid-record") {
+      // DEC-2: a non-terminal break refuses with zero byte mutation.
+      return torn(ledgerPath, tear.position);
+    }
+    const activePrefixCharacters = tear.validPrefixCharacters - sealedCharacters;
+    const activePrefixText = activeText.slice(0, activePrefixCharacters);
+    const truncationOffset = utf8Bytes(activePrefixText);
+    const tailText = activeText.slice(activePrefixCharacters);
+    const removedBytes = utf8Bytes(tailText);
+    const activeTear: LedgerTearAnalysis = {
+      ...tear,
+      validPrefixBytes: truncationOffset,
+      validPrefixCharacters: activePrefixCharacters,
+      tailBytes: removedBytes,
+    };
+    return ok({
+      status: "salvageable",
+      position: tear.position,
+      keptRecords: tear.position - 1,
+      truncationOffset,
+      removedBytes,
+      removedRecords: tear.discardedFrames,
+      tear: activeTear,
+      tailText,
+      activeText,
+      evidence: baseEvidence([]),
+    });
+  };
+
   const port: StateStorePort = {
     identity,
     read(request: StateReadRequest): StateResult<StateReadOutcome> {
@@ -1656,6 +1826,71 @@ export const createSingleStateStore = (
       return ok({ evidence: verified.value.evidence });
     },
 
+    /**
+     * Verify the selected shards of this store's root (GH-487 API-06, GH-518
+     * API-2): `all` composes the group store and every change shard, `group`
+     * the group store alone, and one canonical ref that change shard. Each
+     * selected store is verified by the one composition owner
+     * (`verifyStoreDirectory`), so the offline CLI can answer `state verify
+     * --shard` without a service.
+     */
+    verifyShards(selector?: string): StateResult<StateShardVerifyOutcome> {
+      if (failure !== undefined) return { ok: false, error: failure };
+      const resolved = selector === undefined || selector === "" ? "all" : selector;
+      const selected: { readonly directory: string; readonly shard: string }[] = [];
+      if (resolved === "all") {
+        selected.push({ directory: stateDirectory, shard: "group" });
+        const changes = `${stateDirectory}/changes`;
+        if (edge.exists(changes)) {
+          for (const name of edge.listDirectory(changes)) {
+            if (isCanonicalChangeRef(name)) {
+              selected.push({ directory: shardDirectory(stateDirectory, name), shard: name });
+            }
+          }
+        }
+      } else if (resolved === "group") {
+        selected.push({ directory: stateDirectory, shard: "group" });
+      } else if (isCanonicalChangeRef(resolved)) {
+        selected.push({ directory: shardDirectory(stateDirectory, resolved), shard: resolved });
+      } else {
+        return fail("state.store.unknown", { path: stateDirectory });
+      }
+      const entries: StateShardVerifyEntry[] = [];
+      let records = 0;
+      let singleClosed: boolean | undefined;
+      for (const item of selected) {
+        const verified = verifyStoreDirectory({
+          edge,
+          storeDirectory: item.directory,
+          workspaceId: identity.workspaceId,
+          shard: item.shard,
+          reportClosure: item.shard !== "group",
+        });
+        if (!verified.ok) {
+          return fail(verified.failure.code, {
+            path: verified.failure.path,
+            record: verified.failure.record,
+          });
+        }
+        entries.push(verified.entry);
+        records += verified.entry.records;
+        if (item.shard !== "group") singleClosed = verified.entry.closed === true;
+      }
+      const onlyOne = selected.length === 1 ? selected[0] : undefined;
+      return ok({
+        selector: resolved,
+        entries,
+        records,
+        storePath:
+          onlyOne === undefined
+            ? activeLedgerPath(stateDirectory, identity.workspaceId)
+            : activeLedgerPath(onlyOne.directory, identity.workspaceId),
+        ...(onlyOne !== undefined && onlyOne.shard !== "group" && singleClosed !== undefined
+          ? { closed: singleClosed }
+          : {}),
+      });
+    },
+
     repairTornTail(): StateResult<StateRepairOutcome> {
       if (failure !== undefined) return { ok: false, error: failure };
       // A store-version verdict precedes any destructive step: repair must not
@@ -1703,41 +1938,38 @@ export const createSingleStateStore = (
       });
     },
 
+    salvagePreview(): StateResult<StateSalvagePlan> {
+      if (failure !== undefined) return { ok: false, error: failure };
+      const classified = classifySalvage();
+      if (!classified.ok) return classified;
+      const plan = classified.value;
+      if (plan.status === "no-op") {
+        return ok({ status: "no-op", records: plan.records, evidence: plan.evidence });
+      }
+      return ok({
+        status: "salvageable",
+        position: plan.position,
+        keptRecords: plan.keptRecords,
+        truncationOffset: plan.truncationOffset,
+        removedBytes: plan.removedBytes,
+        removedRecords: plan.removedRecords,
+        quarantinedBytes: plan.removedBytes,
+      });
+    },
+
     salvage(handle: StateFenceHandle): StateResult<StateSalvageOutcome> {
       if (failure !== undefined) return { ok: false, error: failure };
-      // A store-version verdict precedes any destructive step: salvage must not
-      // truncate bytes and then report the store as unsupported.
-      const header = readHeader();
-      if (!header.ok) return header;
       const fence = requireFence(handle);
       if (!fence.ok) return fence;
-      if (!edge.exists(ledgerPath)) {
-        return ok({ salvaged: false, evidence: baseEvidence([]) });
+      // The one base-aware classification: the apply reads the same verdict the
+      // dry run reported, so the two modes cannot disagree.
+      const classified = classifySalvage();
+      if (!classified.ok) return classified;
+      const plan = classified.value;
+      if (plan.status === "no-op") {
+        return ok({ salvaged: false, evidence: plan.evidence });
       }
-      let text: string;
-      try {
-        text = edge.readText(ledgerPath);
-      } catch {
-        return torn(ledgerPath, 1);
-      }
-      const verification = verifyLedger(text, identity.schemaVersion);
-      if (verification.status === "schema") {
-        return fail("state.schema.mismatch", { path: ledgerPath, record: verification.position });
-      }
-      if (verification.status !== "torn") {
-        // Nothing to salvage: a reported no-op, never a destructive step.
-        return ok({
-          salvaged: false,
-          evidence: baseEvidence(verification.status === "verified" ? verification.records : []),
-        });
-      }
-      const tear = analyzeTear(text, identity.schemaVersion);
-      if (tear === undefined) return torn(ledgerPath, verification.position);
-      if (tear.topology === "mid-record") {
-        // DEC-2: a non-terminal break refuses with zero byte mutation.
-        return torn(ledgerPath, tear.position);
-      }
-      const tail = text.slice(tear.validPrefixCharacters);
+      const { tear, tailText, activeText } = plan;
       const quarantineName = `tail-${tear.position}-${tear.validPrefixBytes}-${tear.tailBytes}.bytes`;
       const quarantinePath = `${quarantineDirectory}/${quarantineName}`;
       let createdQuarantine = false;
@@ -1753,10 +1985,10 @@ export const createSingleStateStore = (
         edge.raiseFault("salvage-quarantine-write");
         const existing = edge.exists(quarantinePath) ? edge.readText(quarantinePath) : undefined;
         if (existing === undefined) {
-          edge.writeFile(quarantinePath, tail);
+          edge.writeFile(quarantinePath, tailText);
           createdQuarantine = true;
           edge.applyPermissions(quarantinePath, "file");
-        } else if (existing !== tail) {
+        } else if (existing !== tailText) {
           // Never overwrite preserved evidence with a different extent.
           return fail("state.write.failed", { path: quarantinePath });
         }
@@ -1769,9 +2001,8 @@ export const createSingleStateStore = (
         return writeFailure(error, quarantinePath);
       }
 
-      const keptRecords = tear.position - 1;
       const record = buildSalvageRecord(
-        keptRecords + 1,
+        plan.keptRecords + 1,
         tear,
         quarantinePath,
         identity.schemaVersion,
@@ -1779,13 +2010,13 @@ export const createSingleStateStore = (
       try {
         // Pre-commit seam: the truncate-and-append commit has not started.
         edge.raiseFault("salvage-ledger-write");
-        edge.truncateFile(ledgerPath, tear.validPrefixBytes);
+        edge.truncateFile(ledgerPath, plan.truncationOffset);
         edge.appendFile(ledgerPath, serializeRecord(record));
       } catch (error) {
         if (createdQuarantine) removeQuarantineQuietly();
         // Nothing landed: restore the pre-salvage ledger bytes (TR-2).
         try {
-          edge.writeFile(ledgerPath, text);
+          edge.writeFile(ledgerPath, activeText);
         } catch {
           // Best effort under a storage fault; the classified failure still
           // reports `not_landed`.
@@ -1794,18 +2025,20 @@ export const createSingleStateStore = (
       }
 
       // The index is never truth here: salvage does not read or mutate it, and
-      // the next indexed read rebuilds from the salvaged ledger (F-4).
-      const after = verifiedState();
+      // the next indexed read rebuilds from the salvaged ledger (F-4). The
+      // post-check is the composed read, so a compacted store verifies at its
+      // derived base.
+      const after = verifiedAllState();
       if (!after.ok) return after;
       return ok({
         salvaged: true,
         report: {
           ledgerPath,
-          truncationOffset: tear.validPrefixBytes,
-          quarantinedBytes: tear.tailBytes,
+          truncationOffset: plan.truncationOffset,
+          quarantinedBytes: plan.removedBytes,
           quarantinePath,
-          keptRecords,
-          discardedFrames: tear.discardedFrames,
+          keptRecords: plan.keptRecords,
+          discardedFrames: plan.removedRecords,
           sequence: record.sequence,
         },
         evidence: after.value.evidence,

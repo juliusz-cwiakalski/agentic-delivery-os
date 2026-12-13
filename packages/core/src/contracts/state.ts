@@ -286,6 +286,34 @@ export type StateSalvageOutcome =
     }
   | { readonly salvaged: false; readonly evidence: StateReadEvidence };
 
+/**
+ * The composed salvage classification both modes share (GH-518 API-1, DEC-02):
+ * the active ledger is verified at the base its sealed segments derive, exactly
+ * as the composed verification composes it, so a dry run and an apply agree on
+ * what the bytes are and what a salvage would remove.
+ */
+export type StateSalvagePlan =
+  | {
+      readonly status: "no-op";
+      /** The verified record count the shard holds. */
+      readonly records: number;
+      readonly evidence: StateReadEvidence;
+    }
+  | {
+      readonly status: "salvageable";
+      /** The tear's 1-based position in the composed ledger. */
+      readonly position: number;
+      /** Every record the truncation keeps (sealed plus active). */
+      readonly keptRecords: number;
+      /** The active ledger's byte offset the truncation keeps. */
+      readonly truncationOffset: number;
+      /** The post-tear bytes a salvage would quarantine. */
+      readonly removedBytes: number;
+      /** The discarded frames a salvage would remove. */
+      readonly removedRecords: number;
+      readonly quarantinedBytes: number;
+    };
+
 /** The self-describing salvage record payload (EVT-1, DM-1). */
 export type StateSalvageRecord = {
   readonly schemaId: typeof STATE_SALVAGE_PAYLOAD_SCHEMA;
@@ -406,6 +434,14 @@ export type StateStorePort = {
    * zero byte mutation.
    */
   salvage(handle: StateFenceHandle): StateResult<StateSalvageOutcome>;
+  /**
+   * The composed salvage classification without a fence and without a write
+   * (GH-518 API-1, DEC-02): the same base-aware verdict `salvage` applies, so a
+   * dry run reports the tear position and the exact bytes a salvage would
+   * truncate and quarantine. Optional so a store composed behind a resident
+   * service, which owns the bytes away from this process, can omit it.
+   */
+  salvagePreview?(): StateResult<StateSalvagePlan>;
   /**
    * Read one store-managed artifact (the store-layout family beside the header
    * and fence files). Absent → `state.keys.missing`; unreadable →

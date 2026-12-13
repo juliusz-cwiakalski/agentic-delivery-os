@@ -4,8 +4,9 @@
  * repair is terminal-only. Fixtures are generated per run, and each mutation
  * asserts its own precondition before the read.
  */
-import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   ERROR_TABLE,
   type ErrorTableEntry,
@@ -623,6 +624,203 @@ describe("GH-518 AC-01 the composed read tolerates an in-flight frame and takes 
       }
     } finally {
       removeRoot(root);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GH-518 AC-01 (security/data) — four concurrent OS processes on one offline
+// store root, all targeting the same change shard, plus a fifth process running
+// `state verify --shard` through the production composition across the round.
+// No run reports state.store.torn, every interim verify answer is a tear-free
+// contiguous prefix of that shard, every record is unique with a contiguous
+// sequence and a valid chain, and the post-exit verify equals the final
+// composed verify of the shard.
+// ---------------------------------------------------------------------------
+
+setDefaultTimeout(180_000);
+
+const STRESS_SHARD = "GH-518";
+const STRESS_WORKSPACE = "default";
+const STRESS_WRITERS = 4;
+const STRESS_APPENDS = 8;
+/** The workers' resolved fence bound: the same injected option the CLI passes. */
+const STRESS_FENCE_WAIT_MS = 30_000;
+
+const stateModulePath = join(process.cwd(), "packages/core/src/state/index.ts");
+
+/**
+ * One child writer: wait for the barrier, then append its own record family to
+ * the shard under the delivered fence, one bounded acquire per append.
+ */
+const shardWriterSource = (): string =>
+  [
+    `import { createNodeStateEdge, createStateStore } from ${JSON.stringify(stateModulePath)};`,
+    "const [directory, kind, startAt, appends, waitMs] = process.argv.slice(2);",
+    "const delay = Number(startAt) - Date.now();",
+    "if (delay > 0) Bun.sleepSync(delay);",
+    "const store = createStateStore(",
+    "  {",
+    '    level: "local",',
+    `    workspaceId: ${JSON.stringify(STRESS_WORKSPACE)},`,
+    '    fenceNamespace: "cli",',
+    '    schemaVersion: "delivery.state.v1",',
+    "    stateDirectory: directory,",
+    "  },",
+    '  { driver: "jsonl", edge: createNodeStateEdge(), fenceWaitMs: Number(waitMs) },',
+    ");",
+    "const sequences = [];",
+    "let torn;",
+    "for (let index = 0; index < Number(appends); index += 1) {",
+    '  const acquired = store.acquireFence(kind + "-" + index);',
+    "  if (!acquired.ok) {",
+    "    console.log(JSON.stringify({ ok: false, code: acquired.error.code, sequences }));",
+    "    process.exit(0);",
+    "  }",
+    "  const appended = store.append(acquired.value.handle, {",
+    "    kind,",
+    '    recordKey: kind + ":" + index,',
+    "    payload: { writer: kind, index },",
+    "  });",
+    "  store.releaseFence(acquired.value.handle);",
+    "  if (!appended.ok) torn = appended.error.code;",
+    "  else sequences.push(appended.value.sequence);",
+    "}",
+    "console.log(JSON.stringify({ ok: torn === undefined, code: torn ?? null, sequences }));",
+  ].join("\n");
+
+type StressOutcome = {
+  readonly ok?: boolean;
+  readonly code?: string | null;
+  readonly sequences?: readonly number[];
+};
+
+const lastJsonLine = (text: string): StressOutcome => {
+  const lastLine = text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .at(-1);
+  if (lastLine === undefined) throw new Error("the child printed no outcome");
+  try {
+    return JSON.parse(lastLine) as StressOutcome;
+  } catch {
+    throw new Error(`the child printed no JSON outcome: ${lastLine}`);
+  }
+};
+
+/** The production composition's resolved project state root for one temp base. */
+const composedStateRoot = async (base: string): Promise<string> => {
+  const { runComposed } = await import("./../fixtures/state/shard-harness");
+  const run = await runComposed(base, ["state", "verify", "--json"]);
+  const data = run.envelope?.["data"] as { readonly store?: unknown } | undefined;
+  if (typeof data?.store !== "string") {
+    throw new Error(`fixture: no state root was reported (exit ${String(run.exitCode)})`);
+  }
+  return data.store.slice(0, data.store.lastIndexOf("/"));
+};
+
+describe("GH-518 AC-01 four concurrent writers and a verifying reader on one shard", () => {
+  test("no false tear, one contiguous chain, and interim verifies are tear-free prefixes", async () => {
+    const base = makeTempRoot("gh518-stress");
+    try {
+      const stateRoot = await composedStateRoot(base);
+      const shardDirectory = join(stateRoot, "changes", STRESS_SHARD);
+      mkdirSync(shardDirectory, { recursive: true, mode: 0o700 });
+      const shardLedger = join(shardDirectory, `ledger.${STRESS_WORKSPACE}.jsonl`);
+      const scriptPath = join(base, "shard-writer.ts");
+      writeFileSync(scriptPath, shardWriterSource());
+      const { runComposed } = await import("./../fixtures/state/shard-harness");
+      const kinds = ["commit", "review.finding", "step.done", "state.outbox"];
+
+      const startAt = Date.now() + 1_500;
+      const children = kinds.map((kind) =>
+        Bun.spawn(
+          [
+            process.execPath,
+            scriptPath,
+            shardDirectory,
+            kind,
+            String(startAt),
+            String(STRESS_APPENDS),
+            String(STRESS_FENCE_WAIT_MS),
+          ],
+          { cwd: base, stdout: "pipe", stderr: "pipe" },
+        ),
+      );
+
+      // The fifth process: the production composition's shard verify, across the
+      // round, until every writer has exited.
+      const interim: { readonly exitCode: number; readonly records: number }[] = [];
+      const verifyShard = async (): Promise<void> => {
+        const run = await runComposed(base, ["state", "verify", "--shard", STRESS_SHARD, "--json"]);
+        const data = run.envelope?.["data"] as { readonly records?: unknown } | undefined;
+        interim.push({
+          exitCode: run.exitCode,
+          records: typeof data?.records === "number" ? data.records : -1,
+        });
+      };
+      await verifyShard();
+      while (children.some((child) => child.exitCode === null)) {
+        await verifyShard();
+        await Bun.sleep(20);
+      }
+
+      const outcomes = await Promise.all(
+        children.map(async (child) => ({
+          exitCode: await child.exited,
+          stdout: await new Response(child.stdout).text(),
+        })),
+      );
+      for (const outcome of outcomes) expect(outcome.exitCode).toBe(0);
+      const reports = outcomes.map((outcome) => lastJsonLine(outcome.stdout));
+      // No run reports a false tear: every writer landed every append.
+      for (const report of reports) {
+        expect({ ok: report.ok, code: report.code }).toEqual({ ok: true, code: null });
+        expect(report.sequences).toHaveLength(STRESS_APPENDS);
+      }
+
+      // The shard holds one unique, contiguous chain from the derived base, and
+      // every frame verifies.
+      const text = readFileSync(shardLedger, "utf8");
+      const verification = verifyLedger(text);
+      expect(verification.status).toBe("verified");
+      if (verification.status !== "verified") return;
+      const sequences = verification.records.map((record) => record.sequence);
+      const total = STRESS_WRITERS * STRESS_APPENDS;
+      expect(sequences).toEqual(Array.from({ length: total }, (_, index) => index + 1));
+      const recorded = reports.flatMap((report) => report.sequences ?? []);
+      expect(new Set(recorded).size).toBe(total);
+      expect([...recorded].sort((left, right) => left - right)).toEqual(sequences);
+
+      // Every interim verify is a tear-free contiguous prefix of that shard.
+      expect(interim.length).toBeGreaterThan(1);
+      for (const run of interim) {
+        expect({ exitCode: run.exitCode, records: run.records >= 0 }).toEqual({
+          exitCode: 0,
+          records: true,
+        });
+        expect(run.records).toBeLessThanOrEqual(total);
+      }
+      expect(interim.map((run) => run.records)).toEqual(
+        [...interim.map((run) => run.records)].sort((left, right) => left - right),
+      );
+
+      // The post-exit verify equals the final composed verify of that shard.
+      const settled = await runComposed(base, [
+        "state",
+        "verify",
+        "--shard",
+        STRESS_SHARD,
+        "--json",
+      ]);
+      expect(settled.exitCode).toBe(0);
+      const settledData = settled.envelope?.["data"] as { readonly records?: unknown } | undefined;
+      expect(settledData?.records).toBe(total);
+      expect(settled.envelope?.["error"]).toBeUndefined();
+      expect(JSON.stringify(settled.envelope)).not.toContain("state.store.torn");
+    } finally {
+      removeRoot(base);
     }
   });
 });

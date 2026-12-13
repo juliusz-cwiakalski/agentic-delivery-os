@@ -43,6 +43,7 @@ jaiship state repair <ref> --file <path>
 jaiship state migrate <ref> [--dry-run]
 jaiship state apply <ref> --from-file <ops.yaml>
 jaiship state verify [--shard all|group|<canonicalRef>] [--json]
+jaiship state salvage [--dry-run]
 jaiship state split [--rollback]
 jaiship state restore --shard <canonicalRef> [--to <dir>]
 jaiship state fence status
@@ -58,6 +59,8 @@ One work-item reference per write verb. `repair` takes one `--file` value,
 `migrate` the additive boolean `--dry-run`, and `apply` one `--from-file` value
 and no other flag. `verify` takes no reference: it verifies the selected shards
 of the root the invoking composition resolves for the working directory.
+`salvage` takes no reference either — it classifies the invoking store — and
+accepts only the additive `--dry-run` boolean.
 `fence status` and `fence recover` take no reference: they act on the invoking
 store's fence. `restore` takes one `--shard` value — a canonical change ref —
 and the additive `--to` destination; `split` takes only the additive
@@ -75,9 +78,10 @@ and `--no-service` apply to the invoking store.
   or the earlier-shape artifacts.
 - `--file <path>` — the open-items file the `lint --open-items` target rejects
   (`repair` only).
-- `--dry-run` — print the mapping and write nothing (`migrate` only), or report
+- `--dry-run` — print the mapping and write nothing (`migrate` only), report
   the migration verdict without writing a snapshot or marker (`state service
-  migrate` only).
+  migrate` only), or report the salvage classification and the exact bytes a
+  salvage would remove without writing any (`salvage` only).
 - `--from-file <ops.yaml>` — the ordered operations list (`apply` only).
 - `--shard <selector>` — `all`, `group` or one canonical change ref for
   `verify`; one canonical change ref for `restore`.
@@ -171,6 +175,33 @@ decides one of four outcomes:
 - This is the only read path that verifies whole segments besides an index
   rebuild; an append reads only a bounded tail and a size-fresh indexed read
   serves without a whole-ledger verification (GH-486).
+
+`state salvage [--dry-run]` recovers a genuine terminal tear of the invoking
+store, and is the only verb that truncates a ledger:
+
+- The dry run and the apply classify through one base-aware composed verdict:
+  the active ledger is verified at the base its sealed segments derive, exactly
+  as `state verify` composes the store, so a compacted (archived) store is a
+  reported no-op in both modes instead of a false `sequence-gap`.
+- `--dry-run` acquires no fence and writes zero bytes; it reports the tear's
+  composed record position and the exact byte extent a salvage would truncate
+  and quarantine, and a repeat run prints the same envelope.
+- The apply acquires the invoking store's delivered bounded fence, truncates
+  exactly to the last valid frame, writes the removed bytes to
+  `quarantine.<workspace>/tail-<position>-<prefixBytes>-<tailBytes>.bytes` at
+  `0600`, appends exactly one `state.salvage` record carrying positions, counts
+  and the quarantine reference — never payload content or checksum bytes — and
+  releases the fence. One deterministic envelope reports `arm`, `verb`,
+  `dryRun`, `salvaged`, `records`, `removedBytes`, `removedRecords`,
+  `quarantine` and `position`.
+- A verified or empty ledger is a reported no-op in both modes, and a repeat
+  apply appends nothing further. A mid-record break — a tear with a parseable
+  frame after it — refuses `state.store.torn` at the first break's position with
+  every ledger byte identical: there is no truncation, no quarantine artifact
+  and no record. A sealed segment's tear is refused for the same reason: sealed
+  truth is never truncated through the active ledger.
+- Nothing triggers a salvage implicitly: no read path repairs, truncates, writes
+  a quarantine artifact or appends a salvage record.
 
 `state split` performs the one-time cutover from a single ledger to the shard
 container:

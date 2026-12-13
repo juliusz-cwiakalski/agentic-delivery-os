@@ -30,6 +30,7 @@ import {
   type StateResult,
   type StateSafeLocation,
   type StateSalvageOutcome,
+  type StateSalvagePlan,
   type StateShardVerifyEntry,
   type StateShardVerifyOutcome,
   type StateStoreArtifact,
@@ -38,6 +39,7 @@ import {
   type StateStoreIdentity,
   type StateStorePort,
 } from "#contracts";
+import { verifyAuditChain } from "../audit.js";
 import type { StateStoreOptions } from "../index.js";
 import { resolveDocumentFamily } from "./documents.js";
 import { activeLedgerPath, changesDirectory, shardDirectory } from "./layout.js";
@@ -49,7 +51,6 @@ import {
   type ShardReadTarget,
 } from "./routing.js";
 import { verifyStoreDirectory } from "./verify.js";
-import { verifyAuditChain } from "../audit.js";
 
 /** The single-store factory the composition delegates one shard at a time. */
 export type SingleStoreFactory = (
@@ -515,6 +516,16 @@ export const createShardedStateStore = (
         return salvaged;
       }
       return storeFor(directory).salvage(subHandle);
+    },
+
+    /**
+     * The composed salvage classification of the invoking store (GH-518
+     * API-1, DEC-02): the group store's own base-aware verdict, with no fence
+     * and no write, so a dry run and the apply share one classification.
+     */
+    salvagePreview(): StateResult<StateSalvagePlan> {
+      const preview = group().salvagePreview;
+      return preview === undefined ? fail("state.store.unknown", { path: root }) : preview();
     },
 
     readStoreArtifact(request: StateStoreArtifactReadRequest): StateResult<StateStoreArtifact> {
