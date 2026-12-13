@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
 changeType: "feat"
@@ -196,7 +196,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-02"
-      title: "Enqueue the intent in the command's sync commit"
+      title: "Wire the async enqueue into the command's sync commit"
       goal: "One enqueue seam writes the producer record and its async intent in one appendBatch under the shard fence, the commit and closeout results name committed records and queued effects, and the commit primitive enqueues its telemetry instead of appending it inline."
       criteria: ["AC-01", "AC-11"]
       paths:
@@ -235,7 +235,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-03"
-      title: "Drain the outbox in the resident service"
+      title: "Run the outbox drainer inside the resident service"
       goal: "The service drains each served shard through the injected consumer ports with at most four in-flight effects, the declared backoff and one dead-letter after five failed attempts, re-drives every intent without a terminal receipt after a restart, and starts and stops the drain with the service."
       criteria: ["AC-02", "AC-04", "AC-03"]
       paths:
@@ -269,7 +269,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-04"
-      title: "Surface outbox lag and the dead-letter command"
+      title: "Expose outbox lag and the dead-letter command"
       goal: "state service stats and the service telemetry artifact report pending, oldest age, applied and dead-lettered counts, and state outbox status, list, show and replay inspect and replay a dead-lettered effect with the declared permissions."
       criteria: ["AC-05", "AC-06"]
       paths:
