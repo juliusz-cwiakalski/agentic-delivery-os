@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
 changeType: "feat"
@@ -182,7 +182,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-02"
-      title: "Compute the product tree identity and read the committed tree"
+      title: "Derive the product tree identity and read the committed tree"
       goal: "One pure identity over the committed tree entries, the merge-base identity and the toolchain identity exist with their vectors, and one injected tree read port answers the bounded entry list of a commit with no network and no working-tree read."
       criteria: ["AC-06", "AC-02"]
       paths:
