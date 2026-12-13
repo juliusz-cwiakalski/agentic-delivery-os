@@ -244,9 +244,16 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   entry(
     ["queue", "plan"],
     "Plan the next scheduling actions",
-    ["<binary> queue plan [--next <n>]"],
-    [["--next <n>", "Number of next actions to return"]],
-    ["<binary> queue plan --next 3", "<binary> queue plan --json"],
+    ["<binary> queue plan [--next <n>]", "<binary> queue plan --overlap [<ref...>]"],
+    [
+      ["--next <n>", "Number of next actions to return"],
+      ["--overlap", "Read-only declared-path overlap matrix, delivery order and waves"],
+    ],
+    [
+      "<binary> queue plan --next 3",
+      "<binary> queue plan --overlap GH-497 GH-498",
+      "<binary> queue plan --json",
+    ],
     "queue",
   ),
   entry(
@@ -547,6 +554,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     "Run one typed dispatch, read dual-run evidence, or move authority",
     [
       "<binary> dispatch <ref> [--harness <name>] [--resume-prompt <text>]",
+      "<binary> dispatch wave <ref...>",
       "<binary> dispatch attempts [--ref <ref>] [--limit <n>]",
       "<binary> dispatch dual-run summary --repo <repo>",
       "<binary> dispatch dual-run resolve <divergence-id> --note <text>",
@@ -571,6 +579,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ],
     [
       "<binary> dispatch GH-242",
+      "<binary> dispatch wave GH-497 GH-498 GH-499",
       "<binary> dispatch GH-242 --harness claude-code",
       "<binary> dispatch attempts --ref GH-242 --limit 5",
       "<binary> dispatch dual-run summary --repo github.com/owner/repo",

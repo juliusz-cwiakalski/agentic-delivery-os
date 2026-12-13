@@ -12,6 +12,7 @@ the bash stack.
 
 ```
 <binary> dispatch <ref> [--harness <name>] [--resume-prompt <text>]
+<binary> dispatch wave <ref>... (1..16 refs)
 <binary> dispatch dual-run summary --repo <repo>
 <binary> dispatch dual-run resolve <divergence-id> --note <text>
 <binary> dispatch handover <repo> [--revert]
@@ -248,6 +249,12 @@ existing `tracker.credential-unavailable` check keeps parity through tests.
 ## OPTIONS
 
 - `<ref>` - work item reference.
+- `wave <ref>...` - the contract-only prep wave (GH-497): one to sixteen
+  canonical refs and no form flag. At most `lane.max-concurrent-lanes` prep runs
+  start concurrently, each on the delivered run path with the contract-only
+  prompt, and the remainder is reported held with reason `lane-cap`. A missing,
+  non-canonical or duplicate ref, an unknown flag, or an unreadable harness
+  resolution refuses before any session starts.
 - `--harness <name>` - harness adapter (opencode, claude-code); default from
   configuration.
 - `--resume-prompt <text>` - resume the recorded attempt with guidance instead of
@@ -440,8 +447,9 @@ proceeds.
 ## EXIT STATUS
 
 - `0` for `merged`, `blocked`, `pr-open`, `pr-open-unverified`, `finished`, and
-  `noop-lane-nothing-to-do`; also for a summary (even ineligible) and a noop
-  reversal.
+  `noop-lane-nothing-to-do`; also for a summary (even ineligible), a noop
+  reversal, and a `dispatch wave` report (a failed prep lane is reported in the
+  payload, not as the wave's exit).
 - `1` for `failed`, `max-restarts`, `partial`, `noop-lane-permission`, a
   restart-budget or resume-economics refusal, and a readable-but-unmet handover.
 - `2` for `state-unverified` and an unreadable or torn evidence read.

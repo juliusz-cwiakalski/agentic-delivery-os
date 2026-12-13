@@ -1,0 +1,298 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-497"
+revision: 8
+generatedBy: "contract set@0.1.0"
+title: "Prep wave: contract-only lanes and an overlap-aware delivery order"
+kind: "behavior-change"
+changeType: "feat"
+deliveryRequest:
+  title: "feat(GH-497): order delivery by declared-path overlap and dispatch prep waves"
+  description: "Deliveries can now be planned as a wave instead of one ticket at a time.\n\n`jaiship queue plan --overlap` is a read-only planning surface. Given refs that\nhold contracts (or, with no refs, the queued entries that hold one) it reports a\ndeclared-path overlap matrix, the shared files with the refs that declare them,\nthe conflict-prone flags, one deterministic delivery order and a suggested\nconcurrency set. Non-overlapping changes share a wave; overlapping changes are\nserialized with the reason the engine recorded; a missing or unreadable\ndeclaration is reported and never treated as no-overlap. The order uses GH-472's\ndeclared-scope source and the same pairwise overlap engine its lane admission\nreads, so a pair the plan calls parallel is admitted and a pair it serializes is\nrefused when both lanes live.\n\n`jaiship dispatch wave <ref...>` dispatches contract-only prep lanes. Each lane\nreceives a prep prompt that stops at contract READY and delivers nothing; at most\nthe configured `lane.max-concurrent-lanes` lanes start concurrently and the\nremainder is reported held with reason lane-cap.\n\nDeclared paths stay advisory: a changed path outside a contract's declaration is a\ncontract revision, never a silent widening.\n"
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "Deliveries are planned from the contracts they already hold: a read-only overlap read reports the declared-path matrix, shared files and conflict-prone flags; one deterministic order and cap-bounded concurrency set follow from that graph and agree with GH-472 lane admission; a prep wave dispatches contract-only lanes bounded by the configured lane cap; and declared paths stay advisory with an undeclared change treated as a contract revision."
+  docs:
+    - "doc/spec/features/feature-delivery-order.md"
+    - "doc/spec/features/feature-queue-ready.md"
+    - "doc/spec/features/feature-dispatch-engine.md"
+    - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
+    - "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md"
+  scope:
+    in:
+      - "A pure overlap-order computation in the delivered plan-overlap module: pairwise verdicts from computePlanOverlap, shared files with declaring refs, conflict-prone flags classified from the surface map, one deterministic order (producer-first when the engine declared it, then canonical ref text) and greedy earliest-wave packing bounded by the lane cap"
+      - "A missing, unreadable or empty declaration is reported as such, never as parallel; an undeclared ref never shares a wave with another ref and carries a finding"
+      - "jaiship queue plan --overlap [refs...] read-only: the matrix, shared files, flags, order, waves and next wave in the envelope and a bounded human render; no refs reads the queued entries that hold a contract"
+      - "jaiship dispatch wave <ref...>: contract-only prep lanes with the prep prompt, at most lane.max-concurrent-lanes started concurrently, the remainder reported held with reason lane-cap, refusals before any session starts"
+      - "The order and admission agree because both read the same declared-scope source and compare with the same pairwise overlap engine"
+      - "Help entries, the M1 queue and dispatch command pages, current-truth specification pages and a changeset for the delivered behavior"
+    interfaces:
+      - {id: "API-1", surface: "computeDeliveryOrder in packages/core/src/domain/plan-overlap.ts", impact: "added", contract: "pure input of ref entries (ref, declaration state, declared scope) plus laneCap; output carries the pairwise matrix, shared files with declaring refs, aggregated flags, order steps with reasons and waves bounded by the cap; deterministic across input order and replay, no I/O"}
+      - {id: "API-2", surface: "jaiship queue plan --overlap", impact: "added", contract: "read-only; with refs it reads each ref's contract projection; with no refs it reads the queued entries that hold a contract; payload schemaVersion delivery.queue-overlap.v1 carries laneCap, entries, matrix, sharedFiles, conflictFlags, order, waves, findings and nextWave; a composition without the read refuses instead of answering an empty success"}
+      - {id: "API-3", surface: "jaiship dispatch wave", impact: "added", contract: "accepts one or more canonical refs and no other form flag; starts at most the configured lane cap concurrently with the prep prompt, reports each started ref's outcome and each held ref with reason lane-cap; a missing ref, an unknown flag, or an unreadable harness resolution refuses before any session"}
+      - {id: "API-4", surface: "buildPrepWavePrompt and the dispatch composition", impact: "added", contract: "a pure prompt that names contract-only scope, stops at contract READY and forbids delivery, wired through an optional prepPrompt member of the dispatch composition selected by the run input's prep mode; an absent member keeps the delivered delivery prompt byte-for-byte"}
+      - {id: "API-5", surface: "current-truth specification, queue and dispatch command pages, and the changeset", impact: "added", contract: "states the overlap read, the order and wave rules with reasons, the declaration-advisory rule, the prep wave bound and the queue --overlap flag; no page claims a missing declaration means no overlap or that a wave may exceed the cap"}
+  nonGoals:
+    - {id: "NG-01", statement: "No change to GH-472 lane admission; the order reads the delivered declared-scope source and engine, and admission stays the authority at claim time"}
+    - {id: "NG-02", statement: "No automatic hand-over of held prep refs when a slot frees; each invocation starts its own cap-bounded set"}
+    - {id: "NG-03", statement: "No contract or delivery-metadata schema change; GH-496's deliveryRequest and squash are read, never rewritten"}
+    - {id: "NG-04", statement: "No authority, permission, merge-policy or decision-policy change; no new agent seat"}
+    - {id: "NG-05", statement: "No change to the state layer, the resident state service, the merge re-land or the dispatch park lifecycle; #493, #495, #487/#489/#490 own those"}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given two or more refs whose contracts declare paths, when `jaiship queue plan --overlap <ref...>` runs, then the payload carries one matrix row per unordered pair naming the verdict and every shared declared path, a shared-files list naming each shared path with the refs that declare it, and the conflict-prone flags (protected-path, config, shared-contract) of each ref with the path that raised it; with no refs the read covers up to sixteen queued entries and reports each ref without a declaration as missing rather than omitting it."}
+  - {id: "AC-02", type: "example", statement: "Given declared scopes, when the overlap read runs, then it returns exactly one deterministic delivery order and a suggested concurrency set: a pair whose verdict is parallel may share a wave, a pair whose verdict is run-in-sequence never shares a wave and the order follows the ordering the engine records where it records one and otherwise breaks ties by canonical reference text (a contract projection carries no interactions), every order step names its wave and reason, a single-ref wave that conflicts with an earlier wave is serialized after it, and two runs over the same contracts return byte-identical data."}
+  - {id: "AC-03", type: "example", statement: "Given a ref whose contract is absent, unreadable, or declares no path, when the overlap read runs, then that ref is reported as declaration=missing (no contract) or declaration=unreadable (contract present but not servable) with a finding, it is never reported as parallel with any ref, it occupies its own wave and shares none with another ref, and an empty declaration is never treated as no-overlap."}
+  - {id: "AC-04", type: "example", statement: "Given the configured `lane.max-concurrent-lanes` cap, when the overlap read or a prep wave runs, then no wave, no nextWave and no started lane set exceeds the cap; a prep wave asked for more refs than the cap starts at most cap lanes and reports the remainder held with reason lane-cap; both payloads echo the cap they respected."}
+  - {id: "AC-05", type: "example", statement: "Given a pair the overlap engine reports parallel, when both refs claim a lane over the same scopes through the delivered declared-scope admission, then both claims are admitted; when the engine reports run-in-sequence, the second claim is refused queue.lease-conflict naming the shared paths; the read and admission resolve the same declared scope and compare with the same pairwise engine."}
+  - {id: "AC-06", type: "example", statement: "Given refs and a reachable harness, when `jaiship dispatch wave <ref...>` runs, then each started lane receives the prep prompt (contract only, stop at contract READY, no delivery), at most the configured cap lanes start concurrently, every started ref's outcome and every held ref is reported, and an invocation with no ref, a non-canonical ref or an unknown flag is refused before any session starts."}
+  - {id: "AC-07", type: "example", statement: "The delivered behavior is stated in the current-truth specification and command pages: the overlap read, the order and wave rules with reasons, the declaration-advisory rule that a changed path outside a declaration is a contract revision and never a silent widening, the prep wave bounded by the configured cap, and the queue page's --overlap flag; no page claims that a missing declaration means no overlap or that a wave may exceed the configured cap."}
+  - {id: "AC-08", type: "example", statement: "Given a delivered wave, when it completes, then its delivery follows the published order and the merge-conflict rate of that delivery is measured from the delivery record and the published conflict surface and recorded in the change's pm-notes for the retrospective. This change records the measurement it can observe — the planning read over five real delivered contracts (10 matrix rows, 23 shared declared files, 5 waves at cap 1) and zero conflicting files in its own integration to PR-open — and does not claim a parallel wave it did not run; the repository resolves lane.max-concurrent-lanes to one, so the wave run and its rate belong to the CEO wave run."}
+facts:
+  - {id: "VFACT-01", statement: "The pairwise overlap engine already returns a parallel or run-in-sequence verdict with shared paths, an ordering and a reason.",
+     check: {kind: "read", target: "packages/core/src/domain/plan-overlap.ts", observed: "computePlanOverlap (line 161) returns parallel with empty overlappingPaths when nothing overlaps, else run-in-sequence with sorted overlappingPaths capped at PLAN_MAX_OVERLAPPING_PATHS, an ordering string '<first>-before-<second>' from declared producer/consumer interactions or canonical ref text, and a reason of shared-contract-files or shared-paths."}}
+  - {id: "VFACT-02", statement: "GH-472 lane admission compares declared PlanScope values with the same engine inside the claim fence.",
+     check: {kind: "read", target: "packages/core/src/app/queue.ts", observed: "declaredScopeRefusal (around line 2130) builds a one-phase PlanDocument per scope and calls computePlanOverlap for each live lease; a run-in-sequence verdict refuses queue.lease-conflict naming the overlapping refs and shared paths, and an unreadable or missing live scope fails closed."}}
+  - {id: "VFACT-03", statement: "One delivered reader already resolves a ref's contract projection or plan artifact into a typed declared scope.",
+     check: {kind: "read", target: "packages/cli/src/edge.ts", observed: "readDeclaredScopePaths (line 1116) reads the contract projection when the change folder holds a contract, else the plan artifact, and returns a resolved PlanScope or unreadable; an absent artifact in a readable root resolves to an empty scope."}}
+  - {id: "VFACT-04", statement: "The contract's work section is projected onto the plan scope the admission reads.",
+     check: {kind: "read", target: "packages/core/src/domain/contract-scope.ts", observed: "deriveContractPlan (line 181) maps each work phase's effective paths onto PlanScope files/folders/packages, so the contract is the one declared-scope source."}}
+  - {id: "VFACT-05", statement: "queue plan today accepts no positional and has no overlap arm.",
+     check: {kind: "read", target: "packages/cli/src/commands/queue.ts", observed: "the plan branch (line 675) refuses any positional with plan-positionals and returns toQueuePlanData(read.schedule, read.degraded); no --overlap flag exists in the definition's flag vocabulary."}}
+  - {id: "VFACT-06", statement: "The queue family's human render and payload bounding already live in one core module.",
+     check: {kind: "read", target: "packages/core/src/domain/queue-precedence.ts", observed: "renderQueueHuman renders the delivered payload shapes and boundQueuePlanData (line 768) enforces the machine byte cap; a new payload shape is rendered and bounded by the same module."}}
+  - {id: "VFACT-07", statement: "The lane cap is a resolved configuration value with a default of one.",
+     check: {kind: "read", target: "packages/core/src/config/catalog.ts", observed: "resolveLaneSettings reads branch['max-concurrent-lanes'] ?? LANE_DEFAULTS.maxConcurrentLanes (line 858) and refuses a non-positive or non-integer value; LANE_DEFAULTS.maxConcurrentLanes is 1."}}
+  - {id: "VFACT-08", statement: "A dispatch run awaits one session and takes its prompt from the composition.",
+     check: {kind: "read", target: "packages/cli/src/edge.ts", observed: "createDispatchCommandRuntime.run.run (line 9033) resolves the harness, builds the composition facts and calls runDispatch with prompt: composition.prompt(input.ref) (line 9107); DispatchComposition declares prompt as a (ref) => string member (line 8517)."}}
+  - {id: "VFACT-09", statement: "The lifecycle prompt is pure and section-checked.",
+     check: {kind: "read", target: "packages/core/src/domain/dispatch-prompt.ts", observed: "buildLifecyclePrompt (line 41) composes the eleven-phase delivery prompt from section constants and lifecyclePromptSectionsPresent (line 68) checks every section marker."}}
+  - {id: "VFACT-10", statement: "The conflict-prone path classes are declared in the repository surface map.",
+     check: {kind: "read", target: ".jaiship/config.yaml", observed: "surfaceMap.protected (line 218) lists .jaiship/config.yaml and the .opencode definition trees; surfaceMap.flags.contract lists packages/core/src/contracts/** and schemas/**."}}
+  - {id: "VFACT-11", statement: "The queue page and the help entry are one coverage pair the checks enforce.",
+     check: {kind: "read", target: "tests/checks/queue-reference-page.test.ts", observed: "the test resolves doc/planning/oss-tooling/milestones/m1/commands/queue.md as the queue reference page, asserts the synopsis tokens and runs runHelpGuideCoverage; help.ts carries the queue entry and its flags."}}
+  - {id: "VFACT-12", statement: "The queue family already admits up to 32 refs positionally.",
+     check: {kind: "read", target: "packages/core/src/contracts/queue-ready.ts", observed: "QUEUE_READY_MAX_POSITIONALS is 33 (one subcommand plus 32 refs) and the queue definition declares positionals max 33 (line 136)."}}
+  - {id: "VFACT-13", statement: "An undeclared changed path already has a typed identity.",
+     check: {kind: "read", target: "packages/core/src/contracts/error-table.ts", observed: "plan.scope.undeclared-paths is a delivered identity (line 786) that classifies a changed path outside the declared scope, which is the contract-revision rule the safety criterion states."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Does the order get its own comparator or reuse the delivered pairwise engine?", choice: "Reuse computePlanOverlap from plan-overlap.ts for every pair and compute only the graph, order and waves around it; no second overlap comparator and no new module.",
+   why: "The plan and the admission must agree by construction; a second comparator would be a divergence surface.", consequences: ["A pair verdict, shared path list and ordering reason are identical in the read and at claim time", "The order adds only deterministic graph work over the same verdicts", "The delivered pairwise suites keep pinning the verdict semantics"], status: "accepted"}
+  - {id: "DEC-02", question: "How is the delivery order and the concurrency set derived?", choice: "Topological order over the run-in-sequence edges, honoring the engine's producer-first ordering and breaking ties by canonical ref text; then greedy earliest-wave packing where a ref joins the earliest wave that holds no conflicting ref and is below the lane cap.",
+   why: "The order must be explainable and stable, and the wave set must be a maximum usable concurrency without splitting a proven-safe pair.", consequences: ["Two runs over the same contracts return byte-identical order and waves", "A single-ref wave that conflicts with an earlier wave is reported serialized-after that ref", "The cap bounds each wave, never the order"], status: "accepted"}
+  - {id: "DEC-03", question: "What does a missing, unreadable or empty declaration mean for the order?", choice: "It is its own declaration state with a finding; it never shares a wave with another ref and is never reported parallel, because absence of a declaration proves nothing.",
+   why: "Treating an empty scope as disjoint is exactly the silent widening the ticket forbids; GH-472 admits a pre-contract prep lane, but that is a claim-time admission decision, not a planning claim of safety.", consequences: ["An undeclared ref is serialized alone with delivery.order.declaration-missing or delivery.order.declaration-unreadable", "A prep wave is scheduled by the cap, not by the overlap order", "The order never invents a declaration"], status: "accepted"}
+  - {id: "DEC-04", question: "What is the overlap read surface?", choice: "Add `--overlap` to the delivered `queue plan`; with refs it reads those contracts, with no refs it reads the queued entries that hold a contract, and the payload is a distinct delivery.queue-overlap.v1 shape.",
+   why: "The ticket offers a command or a queue plan mode; the mode keeps one planning verb and reuses the queue entry read and the family's bounds, without a second command to keep in step.", consequences: ["queue plan without --overlap keeps its delivered payload byte-for-byte", "A composition that supplies no overlap read refuses overlap-unavailable rather than answering an empty success", "The queue page and help entry gain the flag"], status: "accepted"}
+  - {id: "DEC-05", question: "How does the prep wave respect the lane cap?", choice: "`dispatch wave <ref...>` starts at most lane.max-concurrent-lanes prep runs concurrently in one invocation and reports the remainder held with reason lane-cap; it never refuses a wave for being larger than the cap and never starts more than the cap.",
+   why: "The acceptance requires five or more tickets to be contracted in parallel and also that no more than the cap is suggested or started; starting the cap and reporting the remainder satisfies both under any configured cap.", consequences: ["The payload echoes cap, requested, started and held", "A later invocation starts the next held set; held refs are never silently dropped", "The overlap read's nextWave is bounded by the same cap"], status: "accepted"}
+  - {id: "DEC-06", question: "How does the prep lane stay contract-only?", choice: "A pure prep prompt names the contract states only and forbids delivery, selected through an optional prep mode on the dispatch run; production supplies it, and an absent prompt keeps the delivered delivery prompt unchanged.",
+   why: "The stop condition belongs to the prompt the lane receives; changing the delivery lifecycle itself would widen the change.", consequences: ["A prep run's session is instructed to stop when the workflow state leaves the contract/preflight states", "A composition without a prep prompt runs the delivered delivery prompt", "The prompt section checker gains the prep sections"], status: "accepted"}
+  - {id: "DEC-07", question: "Is a parallel wave delivered inside this change, and where is the merge-conflict rate recorded?", choice: "No parallel wave is executed here: this repository resolves lane.max-concurrent-lanes to one and the lane stops at PR-open. The payload publishes the facts the rate is computed from, the specification states the rule, and this change records the two measurements it can observe in pm-notes: the five-contract planning read and its own zero-conflict integration at PR-open.",
+   why: "The ticket acceptance asks for a wave delivery and a recorded rate; executing one would require raising the lane cap, which is an owner configuration act, and a second concurrent lane in one repository is the GH-472 admission surface this change must not alter.", consequences: ["AC-08 and PROOF-08 carry the acceptance as a recorded process rule with the two observed measurements", "The parallel wave run and its rate belong to the CEO wave run the ticket describes", "No lane-cap value, admission rule or merge authority is changed"], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Should a wave chain automatically into its held refs when a lane frees?",
+   default: "No in GH-497: each invocation starts its own cap-bounded set and reports the remainder, and a chained wave is a separate scheduling decision."}
+  - {id: "OQ-02", question: "Should the prep wave get its own agent seat or model profile?",
+   default: "No; it reuses the delivered pm seat and the configured lane admission, so no authority or profile table changes."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "The read reports the matrix, the shared files with their declaring refs and each ref's conflict-prone flags.", observable: "The queue plan --overlap envelope and its human render over synthetic contracts, plus the flag classification over the surface-map patterns.", predicate: "Each unordered pair appears once with its verdict and every shared path; the shared-files list names each path with the refs declaring it; a protected path, a .jaiship config path and a shared contract path each raise the declared flag on the right ref.", method: "test", notProven: "Contracts outside the repository root and paths that only overlap by symlink.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "One deterministic order and a cap-respecting concurrency set follow from the overlap graph.", observable: "The order and wave arrays over five or more synthetic contracts with disjoint and overlapping pairs, run twice.", predicate: "Disjoint refs share a wave, overlapping refs never do, the order honors producer-first, every step names its wave and reason, a conflicting single-ref wave is serialized after the earlier one, and both runs are byte-identical.", method: "test", notProven: "A three-way ordering conflict the pairwise engine cannot separate; the tie-break is canonical ref text by decision.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "A missing or empty declaration is reported and serialized alone rather than treated as no overlap.", observable: "The declaration state, findings and waves for a ref with no contract, a ref with an unreadable contract and a ref with an empty scope.", predicate: "Each is missing or unreadable with its finding, none is reported parallel, each occupies a wave of its own, and no empty scope is treated as disjoint.", method: "test", notProven: "A contract that appears between two reads; the read is one snapshot.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "Neither the suggested nor the started set exceeds the configured lane cap.", observable: "The waves and nextWave at cap 1 and cap 3, and the started/held split of a prep wave larger than the cap.", predicate: "No wave exceeds the cap, nextWave is a wave, a wave of N refs at cap 1 starts one and holds the rest with reason lane-cap, and both payloads echo the cap.", method: "test", notProven: "A cap changed between the read and the wave; each invocation resolves the cap it used.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "The order and the delivered lane admission agree on a pair.", observable: "The engine verdict over two scopes and the claim outcome of the second ref against a live lease of the first over the same scopes.", predicate: "A parallel pair admits both claims; a run-in-sequence pair refuses the second with queue.lease-conflict naming the shared paths.", method: "test", notProven: "A live lane whose contract changes after the planning read.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "A prep wave starts contract-only lanes bounded by the cap and refuses malformed invocations before any session.", observable: "The rendered prep prompt, the started and held sets of a wave larger than the cap, and the refusal of a bad invocation with a recording run port.", predicate: "The prompt carries the contract-only and stop-at-contract-READY sections and no delivery instruction; at most cap runs start; held refs are named; a bad invocation starts zero runs.", method: "test", notProven: "Harness behaviour inside the lane; the prompt is the delivered instruction and the session is not asserted here.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "The current truth states the delivered behavior and the safety rule.", observable: "The delivery-order specification page, the queue and dispatch command pages, the help entries and the changeset.", predicate: "Each named page states the overlap read, the order and wave rules with reasons, the declaration-advisory rule and the prep wave bound; no page claims a missing declaration means no overlap or that a wave may exceed the cap.", method: "test", notProven: "Guides outside the declared docs list.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "A delivered wave follows the published order and its merge-conflict rate is measured from the published conflict surface and recorded for the retrospective.", observable: "The specification states the rule; the payload exposes the ordered steps, waves and shared files; the change's pm-notes record the planning measurement and the own-integration measurement (zero conflicting files).", predicate: "The spec page states the order-following and measurement rule, the payload exposes the facts the rate is computed from, and the pm-notes record the measured planning result and the zero-conflict own integration; no unexecuted parallel wave is claimed.", method: "manual", notProven: "A parallel wave delivery in this repository at cap 1; that measurement belongs to the CEO wave run.", expectedOnBase: "unknown", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/queue-plan-overlap.test.ts", case: "queue plan --overlap reports one matrix row per pair, the shared files with declaring refs, conflict-prone flags, and refuses overlap-unavailable without a read"}
+    - {id: "TC-02", path: "tests/behaviour/delivery-order.test.ts", case: "five synthetic contracts produce a deterministic order and cap-respecting waves: disjoint together, overlapping serialized, producer first"}
+    - {id: "TC-03", path: "tests/behaviour/delivery-order-declaration.test.ts", case: "a missing, unreadable or empty declaration is reported with a finding and occupies its own wave, never parallel"}
+    - {id: "TC-04", path: "tests/behaviour/delivery-order-lane-cap.test.ts", case: "waves and nextWave never exceed cap 1 or cap 3, and echo the cap"}
+    - {id: "TC-05", path: "tests/behaviour/delivery-order-admission-agreement.test.ts", case: "the engine verdict and the delivered declared-scope claim agree for a parallel and a sequence pair"}
+    - {id: "TC-06", path: "tests/behaviour/dispatch-wave-prep.test.ts", case: "the prep prompt is contract-only, a wave larger than the cap starts cap runs and holds the rest with reason lane-cap, and a malformed invocation starts none"}
+    - {id: "TC-07", path: "tests/behaviour/delivery-order-spec-current-truth.test.ts", case: "the delivery-order spec page, the queue and dispatch pages, the help entries and the changeset state the delivered behavior"}
+    - {id: "TC-08", path: "tests/behaviour/delivery-order-wave-measurement.test.ts", case: "the specification states the wave order-following and measurement rule, and the payload exposes the ordered steps, waves and shared files the rate is measured from"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Deliver the declared-path overlap order and expose the read"
+      goal: "The pure order computation, the queue plan --overlap read, its payload and human render are delivered, and the order agrees with the delivered declared-scope admission."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
+      paths:
+        - "packages/core/src/contracts/queue.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/domain/plan-overlap.ts"
+        - "packages/core/src/domain/queue-precedence.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/cli/src/commands/queue.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/help.ts"
+        - {path: "tests/behaviour/queue-plan-overlap.test.ts", edit: "add"}
+        - {path: "tests/behaviour/delivery-order.test.ts", edit: "add"}
+        - {path: "tests/behaviour/delivery-order-declaration.test.ts", edit: "add"}
+        - {path: "tests/behaviour/delivery-order-lane-cap.test.ts", edit: "add"}
+        - {path: "tests/behaviour/delivery-order-admission-agreement.test.ts", edit: "add"}
+        - {path: "packages/core/src/app/queue.ts", access: "read"}
+        - {path: "tests/behaviour/plan-overlap-precision.test.ts", access: "read"}
+        - {path: "tests/behaviour/queue-cli.test.ts", access: "read"}
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/queue-surface.test.ts"
+        - "scripts/checks/forbidden-literals.registry.json"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+      steps:
+        - id: "PH-01-S01"
+          action: "Add the overlap payload constants and types to contracts/queue.ts (schemaVersion delivery.queue-overlap.v1, declaration states, flags, finding codes, order reasons, wave shape, bounded payload) and register them in contracts/index.ts."
+          paths:
+            - "packages/core/src/contracts/queue.ts"
+            - "packages/core/src/contracts/index.ts"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-01-S02"
+          action: "Extend plan-overlap.ts with the pure order computation: pairwise rows from computePlanOverlap over each declared scope, shared files with declaring refs, aggregated flags, a deterministic order (producer-first, ties by canonical ref text) and greedy earliest-wave packing bounded by the lane cap; undeclared refs are serialized alone with a finding. Export it from the domain and package barrels. Keep the delivered guard pins in step: the executable allowlist for the new dispatch outcome constants, the queue flag surface, and the v1 contract-surface fixture for every new contract export."
+          paths:
+            - "packages/core/src/domain/plan-overlap.ts"
+            - "packages/core/src/domain/index.ts"
+            - "packages/core/src/index.ts"
+          verify: [{cite: "overlap"}, {cite: "guard-pins"}, {cite: "typecheck"}]
+        - id: "PH-01-S03"
+          action: "Add the human render for the overlap payload in queue-precedence.ts (order, waves with reasons, shared files, flags, findings, bounded by the same caps) and export it."
+          paths:
+            - "packages/core/src/domain/queue-precedence.ts"
+            - "packages/core/src/domain/index.ts"
+            - "packages/core/src/index.ts"
+          verify: [{cite: "typecheck"}]
+        - id: "PH-01-S04"
+          action: "Add --overlap to queue plan in commands/queue.ts: refs are admitted only with the flag, an absent runtime read refuses overlap-unavailable, the payload is returned for the overlap arm and the delivered plan arm stays byte-for-byte; compose readOverlap in the queue runtime and production (declared-scope reader, surface-map patterns, resolved lane cap) and add the help flag."
+          paths:
+            - "packages/cli/src/commands/queue.ts"
+            - "packages/cli/src/edge.ts"
+            - "packages/cli/src/production.ts"
+            - "packages/cli/src/help.ts"
+          verify: [{cite: "queue-cli"}, {cite: "typecheck"}]
+        - id: "PH-01-S05"
+          action: "Author the five proof suites and prove the read, the order, the declaration states, the cap and the agreement with the delivered admission over synthetic contracts."
+          paths:
+            - {path: "tests/behaviour/queue-plan-overlap.test.ts", edit: "add"}
+            - {path: "tests/behaviour/delivery-order.test.ts", edit: "add"}
+            - {path: "tests/behaviour/delivery-order-declaration.test.ts", edit: "add"}
+            - {path: "tests/behaviour/delivery-order-lane-cap.test.ts", edit: "add"}
+            - {path: "tests/behaviour/delivery-order-admission-agreement.test.ts", edit: "add"}
+          verify: [{cite: "overlap"}, {cite: "queue-cli"}]
+      verify: [{cite: "overlap"}, {cite: "guard-pins"}, {cite: "queue-cli"}, {cite: "typecheck"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Dispatch contract-only prep waves within the lane cap"
+      goal: "A prep prompt and a dispatch wave verb start contract-only lanes, at most the configured cap concurrently, and report the remainder held."
+      criteria: ["AC-04", "AC-06"]
+      paths:
+        - "packages/core/src/domain/dispatch-prompt.ts"
+        - "packages/core/src/contracts/dispatch.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/cli/src/commands/dispatch.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/help.ts"
+        - "packages/cli/src/output/dispatch-text.ts"
+        - {path: "tests/behaviour/dispatch-wave-prep.test.ts", edit: "add"}
+        - {path: "tests/behaviour/dispatch-attempts-ref.test.ts", access: "read"}
+        - {path: "tests/behaviour/dispatch-bounds.test.ts", access: "read"}
+      steps:
+        - id: "PH-02-S01"
+          action: "Add buildPrepWavePrompt to dispatch-prompt.ts: the contract-only instruction, the stop at contract READY, the forbidden delivery phases and the named pm-notes/contract facts; extend the section checker and export it."
+          paths:
+            - "packages/core/src/domain/dispatch-prompt.ts"
+            - "packages/core/src/domain/index.ts"
+            - "packages/core/src/index.ts"
+          verify: [{cite: "prompt"}, {cite: "typecheck"}]
+        - id: "PH-02-S02"
+          action: "Add the wave payload type and bounds to contracts/dispatch.ts and index, add the wave runtime and grammar to commands/dispatch.ts: canonical refs only, no unknown flag, prep reached through the run input's prep mode, cap from the runtime, started and held reporting."
+          paths:
+            - "packages/core/src/contracts/dispatch.ts"
+            - "packages/core/src/contracts/index.ts"
+            - "packages/cli/src/commands/dispatch.ts"
+          verify: [{cite: "typecheck"}, {cite: "dispatch-grammar"}]
+        - id: "PH-02-S03"
+          action: "Thread the prep mode through the dispatch composition and production: an optional prepPrompt selected by the run input, the wave runtime starting at most cap runs concurrently through the delivered run path, the cap resolved from lane.max-concurrent-lanes, and the help entry."
+          paths:
+            - "packages/cli/src/edge.ts"
+            - "packages/cli/src/production.ts"
+            - "packages/cli/src/help.ts"
+          verify: [{cite: "typecheck"}, {cite: "help"}]
+        - id: "PH-02-S04"
+          action: "Author and green the prep-wave proof suite: prompt sections, the cap split with the held refs, the refusals before any session, and the recording run port."
+          paths:
+            - {path: "tests/behaviour/dispatch-wave-prep.test.ts", edit: "add"}
+          verify: [{cite: "dispatch-grammar"}, {cite: "prompt"}]
+      verify: [{cite: "dispatch-grammar"}, {cite: "prompt"}, {cite: "help"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Reconcile the current-truth docs and record the release"
+      goal: "The specification and command pages state the delivered behavior, and the release records the change."
+      criteria: ["AC-07", "AC-08"]
+      paths:
+        - {path: "doc/spec/features/feature-delivery-order.md", edit: "add"}
+        - "doc/spec/features/feature-queue-ready.md"
+        - "doc/spec/features/feature-dispatch-engine.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md"
+        - {path: ".changeset/gh-497-delivery-order-minor.md", edit: "add"}
+        - {path: "tests/behaviour/delivery-order-spec-current-truth.test.ts", edit: "add"}
+        - {path: "tests/behaviour/delivery-order-wave-measurement.test.ts", edit: "add"}
+      steps:
+        - id: "PH-03-S01"
+          action: "Author the delivery-order specification page: the declared-scope source, the pairwise engine and admission agreement, the declaration states and the advisory rule, the deterministic order and wave packing, and the cap."
+          paths:
+            - {path: "doc/spec/features/feature-delivery-order.md", edit: "add"}
+          verify: [{cite: "queue-page"}]
+        - id: "PH-03-S02"
+          action: "Reconcile the queue and dispatch command pages and the queue-ready and dispatch-engine specification pages to the delivered flags, verbs, payloads and refusals."
+          paths:
+            - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
+            - "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md"
+            - "doc/spec/features/feature-queue-ready.md"
+            - "doc/spec/features/feature-dispatch-engine.md"
+          verify: [{cite: "queue-page"}, {cite: "help"}]
+        - id: "PH-03-S03"
+          action: "Add the changeset and make the current-truth proof suite green over the delivered pages, the help entries and the changeset."
+          paths:
+            - {path: ".changeset/gh-497-delivery-order-minor.md", edit: "add"}
+            - {path: "tests/behaviour/delivery-order-spec-current-truth.test.ts", edit: "add"}
+          verify: [{cite: "queue-page"}, {cite: "help"}]
+        - id: "PH-03-S04"
+          action: "Prove the wave-measurement rule and record the two observed measurements: the five-contract planning read (10 matrix rows, 23 shared declared files, 5 waves at cap 1) and this change own zero-conflict integration at PR-open; the spec page states the rule and the suite checks the payload facts the rate is computed from."
+          paths:
+            - {path: "tests/behaviour/delivery-order-wave-measurement.test.ts", edit: "add"}
+          verify: [{cite: "queue-page"}]
+      verify: [{cite: "queue-page"}, {cite: "help"}]
+      dependsOn: ["PH-01", "PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+  commands:
+    - {name: "overlap", spec: {argv: ["bun", "test", "tests/behaviour/plan-overlap-precision.test.ts", "tests/behaviour/plan-overlap-ordering.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "queue-cli", spec: {argv: ["bun", "test", "tests/behaviour/queue-cli.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "queue-page", spec: {argv: ["bun", "test", "tests/checks/queue-reference-page.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "help", spec: {argv: ["bun", "test", "tests/checks/help-guide-coverage.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "prompt", spec: {argv: ["bun", "test", "tests/checks/prompt-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "dispatch-grammar", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-attempts-ref.test.ts", "tests/behaviour/dispatch-bounds.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "guard-pins", spec: {argv: ["bun", "test", "tests/structure/content-inventory.test.ts", "tests/structure/port-contract-inventory.test.ts", "tests/structure/queue-surface.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: ["thin-coverage", "contract"]
+  removed: []
+  risks: []
+notes:
+  - {name: "declaration-advisory", readBy: ["coder", "reviewer", "doc-syncer"], text: "Declared paths are advisory from the contract. The overlap read reports the declaration state and never infers safety from an absent one; a changed path outside the declaration is a contract revision through the contract family, and plan.scope.undeclared-paths is the delivered identity that classifies it. The read adds no enforcement of its own."}
+  - {name: "cap-source", readBy: ["coder", "reviewer"], text: "The cap is lane.max-concurrent-lanes from the resolved lane settings (default 1). The overlap read echoes it, every wave is bounded by it, and the prep wave starts at most cap concurrent runs and reports the rest held with reason lane-cap. No command invents, raises or ignores the cap."}
+  - {name: "prep-prompt-boundary", readBy: ["coder", "reviewer"], text: "The prep wave stops at contract READY because the prep prompt instructs it; the delivery lifecycle, the workflow family and the lane admission are unchanged. A prep lane's contract is written through the contract family and its paths then feed the overlap read."}

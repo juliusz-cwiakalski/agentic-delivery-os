@@ -22,13 +22,14 @@ import {
 } from "@delivery-os/core";
 import {
   type BrandIdentity,
+  QUEUE_BATTERY_ONLY_PARK_CAUSES,
   QUEUE_CLAIM_RESULTS,
   QUEUE_DEFAULT_NEXT_ACTIONS,
   QUEUE_DEPENDENCY_MUTATION_RESULTS,
-  QUEUE_BATTERY_ONLY_PARK_CAUSES,
   QUEUE_MAX_NEXT_ACTIONS,
   QUEUE_MAX_REF_CHARS,
   QUEUE_MUTATION_RESULTS,
+  QUEUE_OVERLAP_MAX_REFS,
   QUEUE_PARK_CAUSES,
   QUEUE_READY_MAX_CANDIDATES,
   QUEUE_READY_MAX_POSITIONALS,
@@ -47,6 +48,7 @@ import {
   type QueueMemberEntry,
   type QueueMutationData,
   type QueueNextAction,
+  type QueueOverlapData,
   type QueueParkCause,
   type QueueParkProjection,
   type QueuePlanData,
@@ -243,6 +245,11 @@ export type QueueRuntimeLeaseReconcile =
     }
   | QueueRuntimeFailure;
 
+/** One declared-path overlap read (GH-497): the payload or a classified failure. */
+export type QueueRuntimeOverlap =
+  | { readonly ok: true; readonly data: QueueOverlapData }
+  | QueueRuntimeFailure;
+
 /** Everything the full queue command reads or writes, injected at the edge. */
 export type QueueCommandRuntime = {
   readonly readSchedule: (next: number) => QueueRuntimeSchedule;
@@ -284,6 +291,15 @@ export type QueueCommandRuntime = {
   readonly reconcileLeases?: () => QueueRuntimeLeaseReconcile;
   /** The delivered ready-only definition, preserved byte-for-byte. */
   readonly readyDefinition?: CommandDefinition;
+  /**
+   * The declared-path overlap read behind `queue plan --overlap <ref...>`
+   * (GH-497): the composition reads each ref's contract projection and the
+   * repository patterns, then returns the matrix, order and waves. Absent
+   * refuses the form rather than answering an empty success.
+   */
+  readonly readOverlap?: (
+    refs: readonly string[],
+  ) => QueueRuntimeOverlap | Promise<QueueRuntimeOverlap>;
   /**
    * The group-scoped work read behind `queue list --project <productKey>`
    * (GH-309 F-5, F-6). Absent means group scoping is not composed.
@@ -576,6 +592,7 @@ export const createQueueCommandDefinition = (runtime: QueueCommandRuntime): Comm
     "--leases",
     "--project",
     "--product",
+    "--overlap",
     "--watch",
   ],
   ...(runtime.watch === undefined
@@ -673,6 +690,30 @@ export const createQueueCommandDefinition = (runtime: QueueCommandRuntime): Comm
       return { data: toQueueReadData(read.schedule, read.degraded) };
     }
     if (subcommand === "plan") {
+      if (invocation.flags["--overlap"] !== undefined) {
+        if (invocation.flags["--next"] !== undefined) {
+          return fullGrammarRejection("overlap-next-conflict");
+        }
+        const requested: string[] = [];
+        for (const token of invocation.positionals.slice(1)) {
+          if (!REF_SHAPE.test(token) || token.length > QUEUE_MAX_REF_CHARS) {
+            return fullGrammarRejection("overlap-ref");
+          }
+          const canonical = canonicalQueueRef(token);
+          if (canonical === undefined) return fullGrammarRejection("overlap-ref");
+          requested.push(canonical);
+        }
+        if (requested.length > QUEUE_OVERLAP_MAX_REFS) {
+          return fullGrammarRejection("overlap-refs");
+        }
+        if (new Set(requested).size !== requested.length) {
+          return fullGrammarRejection("overlap-duplicate");
+        }
+        if (runtime.readOverlap === undefined) return invocationRefusal("overlap-unavailable");
+        const overlapRead = await runtime.readOverlap(requested);
+        if (!overlapRead.ok) return runtimeFailure(overlapRead);
+        return { data: overlapRead.data };
+      }
       if (first !== undefined) return fullGrammarRejection("plan-positionals");
       const next = parseNext(invocation.flags["--next"]);
       if (next < 0) return fullGrammarRejection("next");

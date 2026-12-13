@@ -39,21 +39,6 @@ import {
 } from "@delivery-os/adapters/credentials";
 import { createNodeProcessPort, createUnixTransport } from "@delivery-os/adapters/daemon";
 import {
-  createNodeServiceEdge,
-  createNodeServiceClientTransport,
-  createNodeServiceTransport,
-} from "@delivery-os/adapters/service";
-import {
-  STATE_SERVICE_AUDIT_PREFIX,
-  STATE_SERVICE_LOCK_NAME,
-  STATE_SERVICE_MIGRATION_PREFIX,
-  STATE_SERVICE_SNAPSHOT_PREFIX,
-  STATE_SERVICE_SOCKET_NAME,
-  STATE_SERVICE_TELEMETRY_PREFIX,
-} from "@delivery-os/core/contracts";
-import { buildTokenOf, injectedBuildIdentity } from "./build-identity.js";
-import { createStateServiceRuntime } from "./service-main.js";
-import {
   acquireFileConfig,
   changeLockFilePath,
   createChangeLockPort,
@@ -161,6 +146,11 @@ import {
   readRepositoryFacts,
   resolveCheckoutGitDirectories,
 } from "@delivery-os/adapters/repo";
+import {
+  createNodeServiceClientTransport,
+  createNodeServiceEdge,
+  createNodeServiceTransport,
+} from "@delivery-os/adapters/service";
 import { createIntlZonePort } from "@delivery-os/adapters/time-zone";
 import type {
   DispatchTranscriptRead,
@@ -186,6 +176,7 @@ import {
   buildLifecyclePrompt,
   buildMeasurementCostBlock,
   buildMeasurementRow,
+  buildPrepWavePrompt,
   bundleReadReport,
   CHANGE_SECRET_PATTERNS,
   type ChangeRegisterGrammarValue,
@@ -194,19 +185,18 @@ import {
   type CoverageFileFact,
   claimDispatchLease,
   classifyHarnessEvidence,
-  isLeaseStale,
-  readActiveLeases,
   classifyProjectStateLocation,
   classifyVerifyDocument,
   compareSeatBinding,
+  computeDeliveryOrder,
   computeSpendReport,
+  contractConflictFlagsOf,
   corroborateDelivery,
   createDispatchLogSink,
   createStateServiceClient,
   createStateSupervisionReadPort,
   createStateSupervisionWritePort,
   createUnavailableStateStore,
-  decideStateServiceComposition,
   type DaemonComposition,
   type DeliveredChangeFact,
   type DispatchArtifactFacts,
@@ -220,7 +210,9 @@ import {
   type DispatchTrackerFacts,
   type DispatchTruthReads,
   decideCommandPolicy,
+  decideStateServiceComposition,
   declaredBindingEntries,
+  declaredPathsOfScope,
   deriveChangedLiteralsReport,
   deriveLaneWorktreeEnvironment,
   deriveWorkflowShape,
@@ -246,6 +238,7 @@ import {
   handoverEntryOf,
   harnessAgentIdentityViolation,
   isLargeChange,
+  isLeaseStale,
   isRunInFlight,
   joinFigures,
   joinSpendByRunId,
@@ -317,6 +310,7 @@ import {
   proposeFlags,
   queueParkRecordKey,
   rankBlockerQuestions,
+  readActiveLeases,
   readDaemonHeartbeat,
   readDaemonInstance,
   readDaemonLanes,
@@ -480,9 +474,9 @@ import {
   MERGE_GATE_ERROR_SUFFIX,
   MERGE_GATE_ERROR_TEMPLATE,
   MERGE_MERGED_READ_FALLBACK_LIMIT,
-  mergeLandingStatusClass,
   type MergeDeliveryRequestInput,
   type MilestoneReadObservation,
+  mergeLandingStatusClass,
   type OwnerHoldFact,
   type PipelineRun,
   type PlanMemberDeclaration,
@@ -516,6 +510,12 @@ import {
   type SeatBindingBasis,
   type SeatBindingProjectionRead,
   type SeatBindingSet,
+  STATE_SERVICE_AUDIT_PREFIX,
+  STATE_SERVICE_LOCK_NAME,
+  STATE_SERVICE_MIGRATION_PREFIX,
+  STATE_SERVICE_SNAPSHOT_PREFIX,
+  STATE_SERVICE_SOCKET_NAME,
+  STATE_SERVICE_TELEMETRY_PREFIX,
   STATUS_OWNER_ATTENTION_LABELS,
   STATUS_SOURCE_ITEM_LIMIT,
   type StateJsonValue,
@@ -565,6 +565,7 @@ import {
   type StateTelemetryEntry,
   workflowTransitionsFromRegistry,
 } from "@delivery-os/core/state";
+import { buildTokenOf, injectedBuildIdentity } from "./build-identity.js";
 import type { ClonesRuntimeRead } from "./commands/clones.js";
 import { createCloseoutCommandDefinition } from "./commands/closeout.js";
 import type { CoordinatorSessionFacts } from "./commands/coordinator-loop.js";
@@ -620,6 +621,7 @@ import { PROMPT_REQUIRED_COMMANDS } from "./help/prompt-required-commands.js";
 import type { CommandDefinition, CommandProgram } from "./index.js";
 import { createSecretRegistry, type SecretRegistry } from "./index.js";
 import { createBehindClosures } from "./production-behind.js";
+import { createStateServiceRuntime } from "./service-main.js";
 
 /**
  * The configuration-document codes the merge composition's configuration-read
@@ -4504,6 +4506,55 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readyRuntime: createStatusCommandRuntime(statusComposition(), noChain),
         readOwnerHold,
         readPlanMembers,
+        // GH-497: the declared-path overlap read behind `queue plan --overlap`.
+        // Each ref's declared scope comes from the delivered contract-projection
+        // reader (the one GH-472 admission uses) and the pure order runs over
+        // it; the conflict-prone classes come from the committed surface map and
+        // the contract's own active flags. The lane cap is the resolved
+        // `lane.max-concurrent-lanes`, so the plan and the admission agree.
+        readOverlap: async (refs: readonly string[]) => {
+          const resolved = resolveProductionHarnessSettings();
+          if (!resolved.ok) {
+            return { ok: false as const, kind: "config" as const, code: resolved.code };
+          }
+          const mergeBase = await mergeBaseOf();
+          const revision =
+            mergeBase === undefined ? undefined : await readSurfaceMapRevision(mergeBase);
+          const map =
+            revision !== undefined && revision.status === "read"
+              ? revision.revision.map
+              : undefined;
+          const patterns = {
+            ...(map === undefined ? {} : { protected: [...map.protected] }),
+            ...(map === undefined ? {} : { contract: [...(map.flags.contract ?? [])] }),
+          };
+          const entries = refs.map((ref) => {
+            const read = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, ref);
+            const stored = contractRead(ref);
+            const contractFlags = contractConflictFlagsOf(
+              stored.ok ? stored.document.flags.active : [],
+            );
+            if (read.status === "unreadable") {
+              return { ref, declaration: "unreadable" as const, scope: {}, contractFlags };
+            }
+            const paths = declaredPathsOfScope(read.scope);
+            return {
+              ref,
+              declaration: paths.length === 0 ? ("missing" as const) : ("declared" as const),
+              scope: read.scope,
+              contractFlags,
+            };
+          });
+          return {
+            ok: true as const,
+            data: computeDeliveryOrder({
+              entries,
+              laneCap: resolved.lane.maxConcurrentLanes,
+              patterns,
+              surfaceMap: map === undefined ? "unreadable" : "read",
+            }),
+          };
+        },
         readProjectGroup: (productKey: string) => readProjectGroupWork(productKey),
         // GH-292 F-5: the per-item tracker delivery-state read for `queue
         // reconcile`, riding the same verified GitHub client the closeout
@@ -6868,6 +6919,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // GH-347 F-7, DEC-8: the fresh prompt is the delivery-lifecycle prompt
       // parameterized by the ref and the RESOLVED base branch.
       prompt: (ref) => buildLifecyclePrompt({ ref, baseBranch: dispatchBaseBranch }),
+      prepPrompt: (ref) => buildPrepWavePrompt({ ref, baseBranch: dispatchBaseBranch }),
       // GH-472 AC-05: the git adapter's own dirty-refusing seam is the cleanup
       // path for a fresh worktree this attempt created and then failed.
       removeWorktree: (input) => gitBranches.removeWorktree({ path: input.path }),
@@ -7312,6 +7364,46 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // composes both delivered session ports over the host runner, and declares the
     // production evidence class. The evidence-gate surfaces need no harness
     // settings, so they are composed once over the same store and resolver.
+    const runLane = async (input: {
+      readonly ref: string;
+      readonly harness?: string;
+      readonly resumePrompt?: string;
+      readonly mode?: "prep";
+    }): Promise<Awaited<ReturnType<DispatchCommandRuntime["run"]["run"]>>> => {
+      const resolution = resolveProductionHarnessSettings();
+      if (!resolution.ok) {
+        return {
+          ok: false,
+          error: {
+            kind: "input",
+            code: resolution.code,
+            summary: `harness configuration rejected (${resolution.code})`,
+          },
+        };
+      }
+      const repository = resolveProductionRepository(schedulerKeyForRef(input.ref), {
+        persist: true,
+      });
+      if (repository === undefined) {
+        return {
+          ok: false,
+          error: {
+            kind: "input",
+            code: "input.value.rejected",
+            summary: "repository identity is unresolvable",
+          },
+        };
+      }
+      return createDispatchCommandRuntime(
+        dispatchComposition(
+          resolution.settings,
+          resolution.lane,
+          repository,
+          resolution.killGraceMs,
+          resolution.leaseTtlMs,
+        ),
+      ).run.run(input);
+    };
     const dispatch: DispatchCommandRuntime = {
       ...createDispatchGateRuntime({
         store,
@@ -7336,42 +7428,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           contextPath: pmContextPath,
         },
       }),
-      run: {
-        run: async (input) => {
+      run: { run: runLane },
+      // GH-497: the contract-only prep wave. The command owns the cap split and
+      // the concurrency; this composition supplies the resolved lane cap and the
+      // same run path with the prep prompt selected.
+      wave: {
+        cap: () => {
           const resolution = resolveProductionHarnessSettings();
-          if (!resolution.ok) {
-            return {
-              ok: false,
-              error: {
-                kind: "input",
-                code: resolution.code,
-                summary: `harness configuration rejected (${resolution.code})`,
-              },
-            };
-          }
-          const repository = resolveProductionRepository(schedulerKeyForRef(input.ref), {
-            persist: true,
-          });
-          if (repository === undefined) {
-            return {
-              ok: false,
-              error: {
-                kind: "input",
-                code: "input.value.rejected",
-                summary: "repository identity is unresolvable",
-              },
-            };
-          }
-          return createDispatchCommandRuntime(
-            dispatchComposition(
-              resolution.settings,
-              resolution.lane,
-              repository,
-              resolution.killGraceMs,
-              resolution.leaseTtlMs,
-            ),
-          ).run.run(input);
+          return resolution.ok ? resolution.lane.maxConcurrentLanes : 1;
         },
+        runPrep: (ref) => runLane({ ref, mode: "prep" }),
       },
       // The operator read surfaces (GH-354 DEC-7): the same single store, a
       // persistence-disabled repository resolution, and the advisory probe.
