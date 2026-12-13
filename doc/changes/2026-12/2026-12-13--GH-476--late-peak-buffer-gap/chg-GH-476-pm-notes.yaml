@@ -196,3 +196,96 @@ notes:
       (repository-local origin).
     type: info
     date: "2026-12-13"
+  - text: >-
+      Quality gates: `pnpm check` PASS, exit 0, run at head 1c3815a4c with
+      TMPDIR=$PWD/tmp/tmpdir, log tmp/tmpdir/GH-476-pnpm-check.log (2773 lines, ~31
+      minutes). 21 checks green in order: lint (4015 files, 0 errors; 187 warnings
+      and 105 infos are non-fatal advisories), format:check (3867 files), typecheck
+      (build + six packages + tests/types), changeset-precheck (1 changeset against
+      origin/main-tools, 13 changed paths), test (15820 pass, 4 skip, 0 fail, 194175
+      expects, 15824 tests across 1913 files), check:boundaries (depcruise 636
+      modules/2111 deps, ambient-globals, workspace-entrypoints,
+      secret-read-boundary), allowlist-tripwire (122 surfaces, 0), check:memory
+      (0 errors, 0 advisories), check:forbidden-literals (7/7, 0), new-code-naming
+      (3069 files, 0), check:vocabulary-prose (79, 0), check:namespace-tree,
+      id-prefix-register (0), harness-seat-binding (24 agents, 0),
+      prompt-conformance (18 clean), v1-frontmatter (42, 0), help-guide-coverage,
+      contract-schema-examples (2 valid, 4 negatives refused), surface-map,
+      retired-phase-callers, exports-parity (5 publishables). No failing check and no
+      timeout. AC-06 is satisfied by this run.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      DoD check: `brief change` reports missing none; the six criteria carry their
+      recorded obligations and both declared suites are green; handover PH-02 is done
+      with no deviation and PH-01/PH-02 carry their per-phase evidence commits
+      (2aeef0815, aabb4fecd); all six findings are settled (RFIND-01..06 closed). The
+      only unmet items the brief reports are the protected-path owner gate
+      (open-items questions ref 1, `--no-default`) and its `irreversible` rollback
+      and sign-off add-on, both owner acts; the PM does not sign them, so the fold
+      stays at contract and the merge stays gated.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Platform block at the closing evidence commit. `jaiship commit GH-476` refuses
+      `commit.atomic-abort` with `state.store.torn` and lands nothing; `state verify`
+      reports `state.store.torn at record 1`, `state service migrate --dry-run`
+      reports `the ledger is torn (sequence-gap) at record 1`, and `state service
+      start --foreground` exits 2 with the same identity. The invoking store is the
+      shared clone root ~/.jaiship-state/projects/agentic-delivery-os-gh-288-2c548742
+      (ledger.default.jsonl 201340 bytes, index.default.sqlite 67686400 bytes, both
+      written 07:07 local; an `archive/` sibling appears at 06:42, consistent with a
+      closeout rotation leaving the surviving ledger's first frame at a sequence
+      above 1). This revision composes no salvage or store-repair verb (`state`
+      offers service, repair-of-open-items, migrate, apply, verify, fence; `db` and
+      `doctor` refuse as not in the composed set), so the PM cannot truncate or
+      salvage the tail, and none may hand-edit the store. The pm-notes entries
+      recorded this session after head 1c3815a4c remain uncommitted for that reason.
+      Owner/operator act required: salvage or restore the clone store, then rerun the
+      closing commit, push and CI read.
+    type: blocker
+    date: "2026-12-13"
+  - text: >-
+      Push and CI read on the torn store. `jaiship push GH-476` returned
+      lanePush=pushed head=1c3815a4c9ce13f9c7eed39696d08277c573a2cf with
+      recorded=false: the branch is on origin and its durable record did not land,
+      the designed partial outcome when the store is unavailable. The first push of
+      this branch is what makes any CI and any pull request possible. One CI read at
+      that head: `jaiship verify gates GH-476 --head 1c3815a4c...` refused
+      `verify.gates.unavailable`, and `gh run list` shows one queued `CI` run
+      (databaseId 49075075608, created 2026-12-13T06:07:51Z, status queued,
+      conclusion empty). CI decision label: pending. No mergeability is claimed: the
+      CEO verifies and merges. The branch head carries the delivery and the review
+      verdict 3 record (6fc2c7f09, 980eeb84e, 1c3815a4c); the pm-notes evidence
+      entries written after 1c3815a4c are uncommitted pending the store repair.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Pull request opened: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/514
+      (PR #514), head fix/GH-476/late-peak-buffer-gap 1c3815a4c, base main-tools, not
+      a draft, no labels. Title stored by GitHub is byte-identical to
+      deliveryRequest.title ("fix(GH-476): leave only the 300-second stop margin on
+      the late peak window") and the body is byte-identical to
+      deliveryRequest.description (2228 bytes, cmp clean); no section was added,
+      removed or regenerated. Lane stops at PR-open for CEO verification and merge.
+      Merge remains gated on two things: the protected-path owner signature
+      (open-items questions ref 1) and green CI on the head.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Aggregate quality gate at head 1c3815a4c: `TMPDIR=$PWD/tmp/tmpdir pnpm check`
+      exit 0, all 21 checks pass, no failing check and no timeout. Evidence in the
+      run: lint 4015 files 0 errors (187 warnings, 105 infos), format:check 3867
+      files, typecheck build + 6 packages + tests/types, changeset-precheck
+      satisfied (1 changeset, 13 changed paths), test 15820 pass / 4 skip / 0 fail
+      over 15824 tests in 1913 files (194175 expect calls), boundaries depcruise 636
+      modules / 2111 deps plus the three sibling checks, allowlist-tripwire 122
+      surfaces 0 matches, memory 3 records 0 errors, forbidden-literals 7/7 scopes,
+      new-code-naming 3069 files, vocabulary-prose 79 files, namespace-tree,
+      id-prefix-register, harness-seat-binding 24 agents, prompt-conformance 18
+      prompts, v1-frontmatter 42 files, help-guide-coverage,
+      contract-schema-examples (2 valid / 4 negatives refused), surface-map,
+      retired-phase-callers, exports-parity (5 publishables, attw pass). AC-06 is
+      met by this run.
+    type: info
+    date: "2026-12-13"
