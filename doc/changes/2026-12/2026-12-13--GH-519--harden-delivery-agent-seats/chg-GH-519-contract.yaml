@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-519"
 revision: 3
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Harden the delivery agent seats: the PM non-coding edit boundary, the permitted commit-range gate, the foreground-only runner and the thin committer"
 kind: "feature"
 changeType: "feat"
@@ -198,7 +198,7 @@ work:
     - {name: "cmd-changeset", spec: {argv: ["bun", "test", "tests/checks/changeset-precheck.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["contract", "thin-coverage", "protected-path", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The harness may match an edit resource against a path form the declared pattern misses, so one form alone could leave the boundary bypassable.", mitigation: "DEC-02 declares both the worktree-relative and the absolute-carrying form, and OQ-01 records the measured resolution that may later drop the redundant rules."}
