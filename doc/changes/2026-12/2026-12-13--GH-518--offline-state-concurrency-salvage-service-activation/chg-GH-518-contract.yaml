@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 23
+revision: 24
 generatedBy: "contract revise@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
@@ -278,6 +278,7 @@ work:
         - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
         - {path: "tests/behaviour/state-service-spec-current-truth.test.ts", access: "read"}
         - {path: "tests/checks/doc-conformance.test.ts", access: "read"}
+        - {path: "tests/structure/content-inventory.test.ts", access: "read"}
         - {path: "doc/decisions/TDR-0090-resident-state-service-architecture.md", access: "read"}
         - {path: "doc/decisions/TDR-0092-state-sharding-and-retention.md", access: "read"}
         - {path: "doc/changes/2026-12/2026-12-13--GH-518--offline-state-concurrency-salvage-service-activation/", access: "read"}
@@ -295,7 +296,7 @@ work:
           action: "Add the minor release changeset and link it to the change in its description, declaring the changeset path as an added write path in the revise that lands it"
           verify: [{gate: "ts-aggregate"}]
         - id: "PH-05-S05"
-          action: "Run the current-truth audit and the aggregate gate and fix any drift in the same phase, and land the change's own artifacts in the phase commit: the pm-notes, the readiness-review and code-review reports and the capsule events under the declared change-folder path"
+          action: "Run the current-truth audit and the aggregate gate and fix any drift in the same phase, and land the change's own artifacts in the phase commit: the pm-notes, the readiness-review and code-review reports and the capsule events under the declared change-folder path; reconcile the per-file allowance in tests/structure/content-inventory.test.ts for the executable exports the salvage-preview work added, a file declared read in PH-02 and PH-05 because it is unchanged until the fix, with the revise that lands the edit flipping that access to write; leave tests/structure/inventory.json untouched because the file set did not change"
           verify: [{cite: "cmd-spec"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-spec"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-04"]
