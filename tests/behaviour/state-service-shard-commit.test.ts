@@ -18,6 +18,7 @@ import {
   openServiceClient,
   TEST_CLIENT_IDENTITY,
 } from "../fixtures/state/service-harness";
+import { runState } from "../fixtures/state/shard-harness";
 import { buildRecord } from "../../packages/core/src/state/ledger";
 
 const ROOT = "/virtual/gh487/shard-service";
@@ -124,5 +125,35 @@ describe("AC-12 the service serves a change shard", () => {
     if (!read.ok) return;
     expect(read.value.records.map((record) => record.sequence)).toEqual([1]);
     expect(backend.shardLoads).toEqual([REF]);
+  });
+});
+
+describe("RFIND-22 state verify selectors work through the live service", () => {
+  test("group, a canonical ref and all verify through the service admin", async () => {
+    const seeded = [
+      buildRecord("phase.transition", `phase.transitions:${REF}`, 1, { changeRef: REF }),
+    ];
+    const backend = buildServiceBackend({
+      edge: createMemoryEdge(),
+      root: ROOT,
+      shardRecords: { [REF]: seeded },
+    });
+    const client = createStateServiceClient({
+      identity: IDENTITY,
+      transport: createSyncClientTransport(backend.server),
+      client: TEST_CLIENT_IDENTITY,
+    });
+    for (const selector of [REF, "group", "all"]) {
+      const run = await runState(["--shard", selector], client);
+      expect({ selector, exit: run.exitCode }).toEqual({ selector, exit: 0 });
+      if (selector === REF) {
+        const data = run.envelope?.data as
+          | { readonly entries?: readonly { readonly shard: string; readonly records: number }[] }
+          | undefined;
+        expect(data?.entries?.find((entry) => entry.shard === REF)?.records).toBe(1);
+      }
+    }
+    const all = await runState([], client);
+    expect(all.exitCode).toBe(0);
   });
 });

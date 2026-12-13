@@ -100,8 +100,32 @@ const adminOperation = (
   request: StateServiceOperationRequest,
 ): StateServiceResult<StateJsonValue> => {
   switch (request.operation) {
-    case "checkIntegrity":
     case "verify": {
+      const selector = request.shard.shard ?? "all";
+      const verified = store.verifyShards?.(selector);
+      if (verified !== undefined) {
+        return verified.ok
+          ? {
+              ok: true,
+              value: asJson({
+                status: "verified",
+                store: verified.value.storePath,
+                records: verified.value.records,
+                verifiedEmpty: verified.value.records === 0,
+                entries: verified.value.entries,
+                ...(verified.value.closed === undefined ? {} : { closed: verified.value.closed }),
+              }),
+            }
+          : {
+              ok: true,
+              value: asJson({
+                status: "torn",
+                code: verified.error.code,
+                position: verified.error.location.record ?? null,
+                path: verified.error.location.path,
+              }),
+            };
+      }
       const integrity = store.checkIntegrity();
       return integrity.ok
         ? {
@@ -498,6 +522,9 @@ const runForeground = async (
     },
     admin: (_root, request) => adminOperation(composition.store, composition, request),
     adminShard: (_root, shard, request) => {
+      if (request.operation === "verify" || request.operation === "checkIntegrity") {
+        return adminOperation(composition.store, composition, request);
+      }
       if (shard === "group") return adminOperation(composition.store, composition, request);
       const allowed = new Set([
         "salvage",

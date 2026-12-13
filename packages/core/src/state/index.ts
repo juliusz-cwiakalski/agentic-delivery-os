@@ -1157,7 +1157,11 @@ export const createSingleStateStore = (
     // refused before any byte lands; a line that would cross the live bound
     // seals the shard first and is written whole into the fresh segment.
     if (lineBytes > STATE_SHARD_LIVE_BOUND_BYTES) {
-      return fail("state.write.failed", { path: ledgerPath, record: sequence });
+      return fail("state.write.failed", {
+        path: ledgerPath,
+        record: sequence,
+        encodedSize: lineBytes,
+      });
     }
     if (preAppendBytes > 0 && preAppendBytes + lineBytes > STATE_SHARD_LIVE_BOUND_BYTES) {
       const sealedNow = sealActiveSegment({

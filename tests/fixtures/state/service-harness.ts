@@ -291,6 +291,40 @@ export const buildServiceBackend = (input: {
         error: { reason: "service-unavailable", detail: "admin not composed by the harness" },
       };
     },
+    adminShard: (_root, shard, request) => {
+      if (request.operation !== "verify" && request.operation !== "checkIntegrity") {
+        return {
+          ok: false,
+          error: { reason: "service-unavailable", detail: "admin not composed by the harness" },
+        };
+      }
+      const names =
+        shard === "all" ? ["group", ...Object.keys(input.shardRecords ?? {}).sort()] : [shard];
+      const entries = names.map((name) => {
+        const shardEngine =
+          name === "group"
+            ? engine
+            : (shardEngines.get(name) ??
+              createStateServiceEngine({ records: input.shardRecords?.[name] ?? [] }));
+        return {
+          shard: name,
+          base: 1,
+          records: shardEngine.recordCount(),
+          segments: 0,
+        };
+      });
+      const records = entries.reduce((total, entry) => total + entry.records, 0);
+      return {
+        ok: true,
+        value: {
+          status: "verified",
+          store: input.root,
+          records,
+          verifiedEmpty: records === 0,
+          entries,
+        },
+      };
+    },
     status: (root, shardEngine) => ({
       root,
       seq: shardEngine.currentSeq(),

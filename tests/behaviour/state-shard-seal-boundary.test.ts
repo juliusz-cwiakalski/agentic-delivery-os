@@ -291,6 +291,7 @@ describe("AC-29 the seal-versus-frame boundary", () => {
       if (!refused.ok) {
         expect(refused.error.code).toBe("state.write.failed");
         expect(refused.error.consequence).toBe("not_landed");
+        expect(refused.error.location.encodedSize).toBe(BOUND + 1);
       }
       const shard = shardDirectory(root, REF);
       expect(archiveSegments(shard)).toEqual([]);

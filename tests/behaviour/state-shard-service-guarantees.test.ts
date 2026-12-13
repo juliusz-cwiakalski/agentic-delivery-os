@@ -26,6 +26,7 @@ import {
   appendPhaseTransition,
   appendTelemetryStep,
   readBlockerLedger,
+  readChangeTransitions,
   readChangeTransitionsTolerant,
   readCloseoutHistory,
   readEconomicsRecords,
@@ -33,12 +34,15 @@ import {
   readTelemetrySteps,
 } from "../../packages/core/src/state/index";
 import { buildRecord } from "../../packages/core/src/state/ledger";
+import { readProfileTarget, readProviderLedger } from "../../packages/core/src/provider/index";
 import { closeoutOutcome } from "../fixtures/state/split-harness";
 import { verificationRecord } from "../fixtures/merge/harness";
 import { restartRecord } from "../fixtures/economics/cases";
 import { makeStepRecord } from "../fixtures/telemetry";
 import { makeQuestion } from "../fixtures/blockers/records";
 import {
+  append,
+  groupLedgerPath,
   ledgerIn,
   makeRoot,
   openStore,
@@ -194,6 +198,37 @@ describe("RFIND-12 change-scoped folds read live-service change shards", () => {
         }).ok,
       ).toBe(true);
 
+      // Group-scoped provider records for the unbound provider/profile folds.
+      const groupFence = store.acquireFence("seed-group");
+      if (groupFence.ok) {
+        for (const [kind, key, payload] of [
+          ["provider.park", "provider.parks", { parks: [] }],
+          ["provider.announcement", "provider.announcements", { announcements: [] }],
+          [
+            "provider.profile-target",
+            "provider.profile-target",
+            {
+              schemaVersion: "delivery.provider.profile-target.v1",
+              targetProfile: "balanced",
+              reason: "selection",
+              createdAt: "2026-12-12T00:00:00Z",
+              createdAtMs: 0,
+              evidence: {},
+            },
+          ],
+        ] as const) {
+          expect(
+            append(store, groupFence.value.handle, {
+              kind,
+              recordKey: key,
+              payload,
+            }).ok,
+          ).toBe(true);
+        }
+        store.releaseFence(groupFence.value.handle);
+      }
+      const groupRecords = readRecords(groupLedgerPath(source)) as unknown as StateRecord[];
+
       const shardLedger = ledgerIn(shardDirectory(source, A));
       if (shardLedger === undefined) throw new Error("no shard ledger");
       const shardRecords = readRecords(shardLedger) as unknown as StateRecord[];
@@ -203,6 +238,7 @@ describe("RFIND-12 change-scoped folds read live-service change shards", () => {
       const backend = buildServiceBackend({
         edge: createMemoryEdge(),
         root: ROOT,
+        records: groupRecords,
         shardRecords: { [A]: shardRecords, [B]: [otherRecord] },
       });
       const bound = createStateServiceClient({
@@ -231,16 +267,27 @@ describe("RFIND-12 change-scoped folds read live-service change shards", () => {
         transport: createSyncClientTransport(backend.server),
         client: TEST_CLIENT_IDENTITY,
       });
+      // The unbound/production path reaches change-shard and group records.
+      const unboundTransitions = readChangeTransitions(reporting, A);
+      expect(unboundTransitions.ok && unboundTransitions.value.transitions).toHaveLength(1);
+      const unboundTolerant = readChangeTransitionsTolerant(reporting, A);
+      expect(unboundTolerant.ok && unboundTolerant.value.present).toBe(true);
+      const provider = readProviderLedger(reporting);
+      expect(provider.ok && provider.value.evidence.verifiedEmpty).toBe(false);
+      const profile = readProfileTarget(reporting);
+      expect(profile.ok && profile.value?.targetProfile).toBe("balanced");
+      const probe = reporting.read({ requiredKeys: [] });
+      expect(probe.ok && probe.value.evidence.verifiedEmpty).toBe(false);
       const blockers = readBlockerLedger(reporting);
       expect(blockers.ok && blockers.value.questions).toHaveLength(1);
       const all = reporting.readRecords();
       expect(all.ok).toBe(true);
       if (all.ok) {
-        expect(all.value.evidence.atSeq?.["group"]).toBe(0);
+        expect(all.value.evidence.atSeq?.["group"]).toBe(groupRecords.length);
         expect(all.value.evidence.atSeq?.[A]).toBe(shardRecords.length);
         expect(all.value.evidence.atSeq?.[B]).toBe(1);
         expect(all.value.evidence.unreadable ?? []).toEqual([]);
-        expect(all.value.records.length).toBe(shardRecords.length + 1);
+        expect(all.value.records.length).toBe(shardRecords.length + groupRecords.length + 1);
       }
       const oneShard = reporting.readRecords(`phase.transitions:${B}`);
       expect(oneShard.ok && oneShard.value.records).toHaveLength(1);

@@ -79,6 +79,8 @@ export type StateSafeLocation = {
   readonly missingKeys?: readonly string[];
   readonly attempts?: number;
   readonly bound?: number;
+  /** The encoded size of a refused line (GH-487 AC-20 over-bound evidence). */
+  readonly encodedSize?: number;
 };
 
 /** The eleven dedicated state failure codes (GH-174 §8.3; GH-222 DEC-5; GH-489). */

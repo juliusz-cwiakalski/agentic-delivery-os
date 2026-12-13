@@ -518,19 +518,25 @@ export const createStateServiceServer = (
             auditWrite(frame.operation, root, requestId);
           }
           const target = targetOf(frame);
+          const shardAdminOperation =
+            frame.operation === "verify" || frame.operation === "checkIntegrity";
+          if (
+            (target.shard !== "group" || shardAdminOperation) &&
+            handlers.adminShard !== undefined
+          ) {
+            const result = handlers.adminShard(root, target.shard, frame);
+            return result.ok
+              ? { frame: "response", requestId, operation: frame.operation, body: result.value }
+              : refusalFrame(requestId, result.error);
+          }
           if (target.shard !== "group") {
-            const result = handlers.adminShard?.(root, target.shard, frame);
-            return result === undefined
-              ? refusalFrame(
-                  requestId,
-                  refusalReason(
-                    "service-unavailable",
-                    `the shard ${target.shard} serves no admin operation`,
-                  ),
-                )
-              : result.ok
-                ? { frame: "response", requestId, operation: frame.operation, body: result.value }
-                : refusalFrame(requestId, result.error);
+            return refusalFrame(
+              requestId,
+              refusalReason(
+                "service-unavailable",
+                `the shard ${target.shard} serves no admin operation`,
+              ),
+            );
           }
           const result = handlers.admin(root, frame);
           return result.ok
