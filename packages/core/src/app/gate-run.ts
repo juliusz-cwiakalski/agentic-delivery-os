@@ -33,9 +33,23 @@ import {
   toolchainIdentity,
 } from "../domain/product-tree.js";
 
+/** The declared cap on a failing step's output tail, in characters. */
+export const GATE_RUN_OUTPUT_TAIL_CHARS = 512 as const;
+
 /** One step's spawn outcome; the argv always comes from the declared table. */
 export type GateStepSpawnResult = {
   readonly exitCode: number;
+  /** The step's captured output; only a bounded, redacted tail reaches a report. */
+  readonly output?: string;
+};
+
+/** The first failing step, named with its argv, exit code and bounded output tail. */
+export type GateRunFailingStep = {
+  readonly id: string;
+  readonly argv: readonly string[];
+  readonly exitCode: number;
+  readonly outputTail: string;
+  readonly outputTruncated: boolean;
 };
 
 /** Everything the orchestration reads or writes; all effects arrive injected. */
@@ -54,6 +68,8 @@ export type GateRunPorts = {
   readonly changeFolderOf: (changeRef: string) => string | undefined;
   readonly appendOutcome: CapsuleProducerPort;
   readonly spawnStep: (argv: readonly string[]) => GateStepSpawnResult;
+  /** Redact host roots and secrets before the tail is bounded; optional at the seam. */
+  readonly redactOutput?: (text: string) => string;
 };
 
 /** One gate-run request as the CLI parser serves it. */
@@ -92,14 +108,45 @@ export type GateRunOutcome =
       readonly code: string;
       readonly summary: string;
       readonly retryable?: boolean;
+      readonly failingStep?: GateRunFailingStep;
     };
 
-const refusal = (code: string, summary: string, retryable?: boolean): GateRunOutcome => ({
+const refusal = (
+  code: string,
+  summary: string,
+  retryable?: boolean,
+  failingStep?: GateRunFailingStep,
+): GateRunOutcome => ({
   ok: false,
   code,
   summary,
   ...(retryable === undefined ? {} : { retryable }),
+  ...(failingStep === undefined ? {} : { failingStep }),
 });
+
+/**
+ * Scrub absolute host paths from one output tail. A path token that starts at
+ * an output boundary and carries at least two segments is replaced; ordinary
+ * words and relative paths stay readable.
+ */
+export const scrubGateRunOutputTail = (text: string): string =>
+  text.replace(/(^|[\s("'=:])\/(?:[A-Za-z0-9._-]+\/)+[A-Za-z0-9._-]+/gu, "$1<path>");
+
+/** The bounded, redacted tail of one failing step's output. */
+export const gateRunOutputTail = (
+  output: string,
+  redact?: (text: string) => string,
+): { readonly outputTail: string; readonly outputTruncated: boolean } => {
+  const redacted = redact === undefined ? output : redact(output);
+  const scrubbed = scrubGateRunOutputTail(redacted);
+  if (scrubbed.length <= GATE_RUN_OUTPUT_TAIL_CHARS) {
+    return { outputTail: scrubbed, outputTruncated: false };
+  }
+  return {
+    outputTail: scrubbed.slice(scrubbed.length - GATE_RUN_OUTPUT_TAIL_CHARS),
+    outputTruncated: true,
+  };
+};
 
 const SAFE_SHA = /^[0-9a-f]{7,64}$/u;
 
@@ -246,12 +293,21 @@ export const runGateRun = async (
   const steps: { identifier: string; exitCode: number }[] = [];
   const gates: Readonly<Record<string, unknown>>[] = [];
   let overall: "pass" | "fail" = "pass";
+  let failingStep: GateRunFailingStep | undefined;
   for (const step of plan.plan) {
     const spawned = ports.spawnStep(step.argv);
     steps.push({ identifier: step.identifier, exitCode: spawned.exitCode });
     gates.push({ gate: step.identifier, verdict: spawned.exitCode === 0 ? "green" : "red" });
     if (spawned.exitCode !== 0) {
       overall = "fail";
+      const tail = gateRunOutputTail(spawned.output ?? "", ports.redactOutput);
+      failingStep = {
+        id: step.identifier,
+        argv: step.argv,
+        exitCode: spawned.exitCode,
+        outputTail: tail.outputTail,
+        outputTruncated: tail.outputTruncated,
+      };
       break;
     }
   }
@@ -275,8 +331,14 @@ export const runGateRun = async (
     overall,
     steps,
   });
-  if (overall === "fail") {
-    return refusal("verify.gates.failed", `${request.tier} tier failed`);
+  if (overall === "fail" && failingStep !== undefined) {
+    const summary = [
+      `${request.tier} tier failed at step ${failingStep.id} exit=${String(failingStep.exitCode)}`,
+      `argv: ${failingStep.argv.join(" ")}`,
+      `output tail${failingStep.outputTruncated ? " (truncated)" : ""}:`,
+      failingStep.outputTail.length === 0 ? "(no output)" : failingStep.outputTail,
+    ].join("\n");
+    return refusal("verify.gates.failed", summary, false, failingStep);
   }
   return { ok: true, data };
 };

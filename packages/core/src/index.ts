@@ -216,12 +216,16 @@ export {
   recoverCommitEffect,
 } from "./app/effects.js";
 export {
+  GATE_RUN_OUTPUT_TAIL_CHARS,
+  type GateRunFailingStep,
   type GateRunOutcome,
   type GateRunPorts,
   type GateRunReport,
   type GateRunRequest,
   type GateStepSpawnResult,
+  gateRunOutputTail,
   runGateRun,
+  scrubGateRunOutputTail,
 } from "./app/gate-run.js";
 /**
  * The derived host-index fold (GH-288 F-2, DEC-4, DEC-14, DEC-18): the pure

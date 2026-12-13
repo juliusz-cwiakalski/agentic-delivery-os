@@ -49,6 +49,9 @@ export const createVerifyGateRunHandler =
           code: result.code,
           summary: result.summary,
           ...(result.retryable === undefined ? {} : { retryable: result.retryable }),
+          ...(result.failingStep === undefined
+            ? {}
+            : { detail: { report: { failingStep: result.failingStep } } }),
         },
       };
     }

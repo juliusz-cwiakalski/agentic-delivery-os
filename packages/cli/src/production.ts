@@ -3901,6 +3901,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         processGitRunner("git", ["cat-file", "-e", `HEAD:${prefix}`], { cwd }).status === 0,
       changeFolderOf: readChangeFolder,
       appendOutcome: gateRunCapsule,
+      redactOutput: (text) => text.split(cwd).join("<repo>").split(homeDirectory).join("~"),
       spawnStep: (argv) => {
         const result = gateRunChildRunner({
           argv,
@@ -3909,7 +3910,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           stdoutMaxBytes: GATE_RUN_STEP_OUTPUT_BYTES,
         });
         if (!result.ok) return { exitCode: GATE_RUN_SPAWN_REFUSED_EXIT_CODE };
-        return { exitCode: result.exitCode };
+        return { exitCode: result.exitCode, output: result.stdout };
       },
     };
     const verifyRuntime = {

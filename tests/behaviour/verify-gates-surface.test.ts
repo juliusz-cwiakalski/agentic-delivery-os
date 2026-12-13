@@ -5,10 +5,12 @@ import {
   FAST_TIER_STEP_IDS,
   GATE_CHAIN_STEP_IDS,
   GATE_SET_FULL,
+  GATE_STEP_TABLE,
   type TreeReadPort,
 } from "../../packages/core/src/contracts/index";
 import {
   capsuleGateIdentityEventKey,
+  GATE_RUN_OUTPUT_TAIL_CHARS,
   type GateRunPorts,
   type ProductTreeEntry,
   productTreeIdentity,
@@ -306,5 +308,70 @@ describe("TC-05 verify gate-run reuses a green full-tier outcome and appends not
     expect(errorCode(unknownTier)).toBe("input.value.rejected");
     const strayTier = await runVerify(runtime, ["gates", "GH-178", "--tier", "fast"]);
     expect(errorCode(strayTier)).toBe("input.value.rejected");
+  });
+});
+
+describe("TC-05/RFIND-27 a failed tier names the first failing step and appends no green outcome", () => {
+  const FAILING_STEP = "check:boundaries";
+  const HOST_PATH = "/home/ci/project/worktree";
+  const failingPorts = (base: ReturnType<typeof gateRunHarness>): GateRunPorts => {
+    const longOutput = `${HOST_PATH}/build.log: first line\n${"x".repeat(3000)}\nEND-OF-TAIL`;
+    return {
+      ...base.ports,
+      spawnStep: (argv) => {
+        const declared = GATE_CHAIN_STEP_IDS.find(
+          (id) => GATE_STEP_TABLE[id].argv.join(" ") === argv.join(" "),
+        );
+        return declared === FAILING_STEP ? { exitCode: 3, output: longOutput } : { exitCode: 0 };
+      },
+    };
+  };
+
+  test("the failure report names the step, its argv, its exit and a bounded redacted tail", async () => {
+    const base = gateRunHarness([]);
+    const ports = failingPorts(base);
+    const result = await runGateRun({ changeRef: "GH-520", tier: "full" }, ports);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe("verify.gates.failed");
+    expect(result.failingStep?.id).toBe(FAILING_STEP);
+    expect(result.failingStep?.argv).toEqual([...GATE_STEP_TABLE[FAILING_STEP].argv]);
+    expect(result.failingStep?.exitCode).toBe(3);
+    expect(result.failingStep?.outputTail.length).toBeLessThanOrEqual(GATE_RUN_OUTPUT_TAIL_CHARS);
+    expect(result.failingStep?.outputTruncated).toBe(true);
+    expect(result.failingStep?.outputTail).toContain("END-OF-TAIL");
+    expect(result.failingStep?.outputTail).not.toContain(HOST_PATH);
+    expect(result.summary).toContain(`step ${FAILING_STEP} exit=3`);
+    expect(base.appended).toHaveLength(1);
+    const appended = base.appended[0]?.payload.gates as readonly { verdict?: string }[];
+    expect(appended.at(-1)?.verdict).toBe("red");
+    expect(appended.every((gate) => gate.verdict === "green")).toBe(false);
+  });
+
+  test("the machine envelope carries the same failing step under error.detail", async () => {
+    const runtime = {
+      ...combinedRuntime(),
+      gateRun: {
+        runGateRun: (request: Parameters<typeof runGateRun>[0]) =>
+          runGateRun(request, failingPorts(gateRunHarness([]))),
+      },
+    };
+    const result = await runVerify(runtime, ["gate-run", "GH-520"]);
+    expect(result.exitCode).toBe(1);
+    const envelope = result.envelope as
+      | {
+          detail?: {
+            report?: { failingStep?: { id?: string; exitCode?: number; outputTail?: string } };
+          };
+        }
+      | undefined;
+    const error = result.envelope?.error as { code?: string; summary?: string } | undefined;
+    // TDR-0027 DP-3: the record-shaped detail is the envelope's declared
+    // top-level member; the bounded `report` member carries the failing step.
+    expect(error?.code).toBe("verify.gates.failed");
+    expect(error?.summary).toContain(`step ${FAILING_STEP} exit=3`);
+    expect(envelope?.detail?.report?.failingStep?.id).toBe(FAILING_STEP);
+    expect(envelope?.detail?.report?.failingStep?.exitCode).toBe(3);
+    expect(envelope?.detail?.report?.failingStep?.outputTail ?? "").not.toContain(HOST_PATH);
   });
 });

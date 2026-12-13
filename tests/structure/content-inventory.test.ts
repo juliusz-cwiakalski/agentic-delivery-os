@@ -396,7 +396,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "runPeakResume",
     "runPeakWatch",
   ],
-  "core/src/app/gate-run.ts": ["runGateRun"],
+  "core/src/app/gate-run.ts": [
+    "GATE_RUN_OUTPUT_TAIL_CHARS",
+    "gateRunOutputTail",
+    "runGateRun",
+    "scrubGateRunOutputTail",
+  ],
   "core/src/app/effects.ts": [
     "appendCommandReceipt",
     "appendOutboxEffect",
