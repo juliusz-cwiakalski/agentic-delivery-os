@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-517"
-revision: 9
-generatedBy: "contract add@0.1.0"
+revision: 10
+generatedBy: "contract set@0.1.0"
 title: "Landed changes reach the final pr state: canonical delivery merge gate, durable completions, and owner add-ons as typed open items"
 kind: "fix"
 changeType: "fix"
@@ -197,6 +197,10 @@ work:
         - "tests/behaviour/merge-freshness.test.ts"
         - "tests/structure/merge-contract.test.ts"
         - "tests/structure/merge-classification-conformance.test.ts"
+        - "packages/cli/src/commands/verify.ts"
+        - "packages/cli/src/help.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/behaviour/verify-change-rejections.test.ts"
       steps:
         - id: "PH-01-S01"
           action: "Add the delivery.quality-gates.v1 identity and the --quality-gates mode: resolve package.json scripts.check, run it once under the confined runner, and append one gate.outcome with the declared local suite set and no merge record"
@@ -207,6 +211,9 @@ work:
         - id: "PH-01-S03"
           action: "Prove the merge transaction still requires its own fresh full battery over a green lifecycle outcome, and extend the persistence, head-mode, fold and structure cases"
           verify: [{cite: "cmd-gates"}, {cite: "cmd-workflow"}, {cite: "cmd-boundary"}]
+        - id: "PH-01-S04"
+          action: "Declare and dispatch --quality-gates in the verify command definition's flags and requiresValue, register the verify-gates help page and row, update the content-inventory allowance row for any new export, and prove an undeclared flag is refused before the handler while the accepted form reaches the quality-gates handler"
+          verify: [{cite: "cmd-gates"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-gates"}, {cite: "cmd-workflow"}, {cite: "cmd-boundary"}]
       dependsOn: []
       handover:
@@ -371,7 +378,7 @@ work:
       executor: "doc-syncer"
   commands:
     - {name: "cmd-workflow", spec: {argv: ["bun", "test", "tests/behaviour/workflow-guard-completion.test.ts", "tests/behaviour/workflow-fold.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-gates", spec: {argv: ["bun", "test", "tests/behaviour/verify-gates-persistence.test.ts", "tests/behaviour/verify-gates-head-mode.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-gates", spec: {argv: ["bun", "test", "tests/behaviour/verify-gates-persistence.test.ts", "tests/behaviour/verify-gates-head-mode.test.ts", "tests/behaviour/verify-change-rejections.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-owner", spec: {argv: ["bun", "test", "tests/behaviour/blockers-owner-gate.test.ts", "tests/behaviour/blockers-brief.test.ts", "tests/behaviour/brief-change-state.test.ts", "tests/behaviour/blockers-change-arm.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-preflight", spec: {argv: ["bun", "test", "tests/behaviour/preflight-gates.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
