@@ -259,7 +259,9 @@ describe("TC-ENGINE-066 the operator stop mount, its repository resolution, and 
     const text = normalized(page("feature-dispatch-engine.md"));
     for (const token of [
       "mounts `dispatch stop` on the same `dispatch` runtime",
-      "One stop-composition factory supplies both that runtime's `stop` member and the one-shot run path's own in-lane stop",
+      "One stop-composition factory composes that runtime's `stop` member and the inner run composition's `stop` member",
+      "The automatic in-lane peak watch composes its own stop closure inside the run path, separate from that factory and unchanged",
+      "the operator stop is a second caller of the same engine, not a re-plumbing of the watch",
       "resolves the repository from the ref's own durable fact, through the identity `dispatch status` reports",
       "a lane record for the ref under the resolved identity, or a queued entry for the ref",
       "the repository identity is unresolvable",
