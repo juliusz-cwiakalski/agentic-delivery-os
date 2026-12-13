@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 2
-generatedBy: "contract classify@0.1.0"
+revision: 3
+generatedBy: "contract add@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
 changeType: "fix"
@@ -56,7 +56,7 @@ facts:
   - {id: "VFACT-03", statement: "Offline composed reads take no fence and observe the segment list and the active ledger at two instants.",
      check: {kind: "read", target: "packages/core/src/state/index.ts#verifiedAllState", observed: "verifiedAllState calls listSealedSegments, then reads each sealed file and the active ledger text with no fence acquisition and no re-observation of the segment list or the active byte size, so a read racing an append or a seal classifies a live ledger as torn at a stale position."}}
   - {id: "VFACT-04", statement: "The state family has no salvage verb on the base.",
-     check: {kind: "read", target: "packages/cli/src/commands/state.ts#stateHandler", observed: "the family dispatches service, outbox, split, restore, repair, migrate, apply, verify and fence, and every other verb refuses fallback.invocation with the line state requires: service, repair, migrate, apply, verify, fence (line 659)."}}
+     check: {kind: "read", target: "packages/cli/src/commands/state.ts#createStateCommandDefinition", observed: "the family dispatches service, outbox, split, restore, repair, migrate, apply, verify and fence, and every other verb refuses fallback.invocation with the line state requires: service, repair, migrate, apply, verify, fence (line 659)."}}
   - {id: "VFACT-05", statement: "The port and the production composition already carry the salvage operation, so no new port member is needed.",
      check: {kind: "read", target: ["packages/core/src/state/index.ts#salvage", "packages/cli/src/production.ts#state store port"], observed: "the store exposes repairTornTail() at 1659 and salvage(handle) at 1706, and the production composition wires both (production.ts:1620-1631); StateCommandRuntime.store is the delivered StateStorePort (commands/state.ts:96)."}}
   - {id: "VFACT-06", statement: "Salvage is fence-owned, terminal-tail only, quarantines the removed bytes and appends one state.salvage record, while repairTornTail truncates without a quarantine record.",
