@@ -520,21 +520,27 @@ describe("TC-04 composed start keeps pre-snapshot history", () => {
       expect(status?.records).toBe(COMPOSED_SEQ);
       expect(status?.seq).toBe(COMPOSED_SEQ);
 
-      // A replay of a pre-snapshot append lands nothing new.
+      // A replay of a pre-snapshot append lands nothing new. GH-487: the probe
+      // uses the first group-scoped pre-snapshot record; a change-scoped record
+      // now requires its shard selector (AC-28) and is covered by the service
+      // shard proofs.
+      const probe = COMPOSED_PRE_SNAPSHOT[1];
+      expect(probe).toBeDefined();
+      if (probe === undefined) return;
       const before = harness.edge.byteSize(ledgerPath);
       client.request(8, {
         operation: "append",
         append: {
-          kind: PHASE_RECORD.kind,
-          recordKey: PHASE_RECORD.recordKey,
-          payload: PHASE_RECORD.payload,
+          kind: probe.kind,
+          recordKey: probe.recordKey,
+          payload: probe.payload,
         },
       });
       const replay = replyBody(client, 8) as
         | { readonly sequence: number; readonly replayed: boolean }
         | undefined;
       expect(replay?.replayed).toBe(true);
-      expect(replay?.sequence).toBe(1);
+      expect(replay?.sequence).toBe(2);
       expect(harness.edge.byteSize(ledgerPath)).toBe(before);
 
       client.request(9, { operation: "status" });

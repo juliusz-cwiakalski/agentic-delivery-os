@@ -18,12 +18,11 @@ import {
   type PlanValidationError,
   PROJECT_KEY_PATTERN,
   QUEUE_MAX_REF_CHARS,
+  canonicalChangeRefValue,
 } from "#contracts";
 
 /** The single member-ref separator literal (DEC-2, DM-6). */
 export const MEMBER_REF_SEPARATOR = "@" as const;
-
-const REF_PARTS = /^([A-Za-z][A-Za-z0-9]*)-([0-9]+)$/;
 
 const memberError = (
   field: string,
@@ -38,14 +37,8 @@ const nonEmptyString = (value: unknown): string | undefined =>
   typeof value === "string" && value.length > 0 ? value : undefined;
 
 /** Canonicalize the change-ref part exactly as the delivered queue form does. */
-export const canonicalChangeRef = (value: string): string | undefined => {
-  const match = REF_PARTS.exec(value.trim());
-  if (match === null) return undefined;
-  const prefix = (match[1] ?? "").toUpperCase();
-  const digits = BigInt(match[2] ?? "0").toString();
-  const canonical = `${prefix}-${digits}`;
-  return canonical.length <= QUEUE_MAX_REF_CHARS ? canonical : undefined;
-};
+export const canonicalChangeRef = (value: string): string | undefined =>
+  canonicalChangeRefValue(value);
 
 /** The derived member ref `<canonicalChangeRef>@<cloneKey>` (DEC-2). */
 export const memberRefFor = (changeRef: string, cloneKey: string): string =>

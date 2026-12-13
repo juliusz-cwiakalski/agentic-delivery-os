@@ -9,7 +9,6 @@
  */
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { findGitRoot, nodeRepositoryIo } from "../../packages/adapters/src/repo/index";
 import {
@@ -113,7 +112,9 @@ describe("TC-PROJ-038 the fixture guard", () => {
     for (const relative of [...fixtures, ...suites]) {
       const source = readFileSync(join(ROOT, relative), "utf8");
       const opensStore =
-        source.includes("createStateStore(") || source.includes("createHostFixture(");
+        source.includes("createSingleStateStore(") ||
+        source.includes("createStateStore(") ||
+        source.includes("createHostFixture(");
       const reachesGuard =
         source.includes("state-scope") || source.includes("guardStateFixtureRoot");
       if (opensStore && !reachesGuard) offenders.push(relative);

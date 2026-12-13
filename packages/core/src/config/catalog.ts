@@ -535,6 +535,17 @@ const HARNESS_BRANCH = {
       type: "array",
       items: HARNESS_ENVIRONMENT_ENTRY,
     },
+    /**
+     * The declared effective version window (GH-480; TDR-0091): an optional
+     * list of minor lines that replaces the shipped window with origin
+     * `configured`. Absent keeps `HARNESS_SUPPORTED_VERSION_WINDOW.minors` with
+     * origin `shipped`; the resolver validates the grammar, the 16-entry cap
+     * and uniqueness, refusing `config.value.invalid` naming this key.
+     */
+    versionWindow: {
+      type: "array",
+      items: { type: "string" },
+    },
   },
 } as const satisfies CatalogField;
 

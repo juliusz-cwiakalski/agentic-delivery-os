@@ -4,8 +4,8 @@
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/doc/guides/local-install.md
 ados_distribution: redistributable
 links:
-  related_changes: ["GH-365", "GH-415", "GH-482"]
-  related_decisions: ["TDR-0084"]
+  related_changes: ["GH-365", "GH-415", "GH-480", "GH-482"]
+  related_decisions: ["TDR-0084", "TDR-0091"]
 ---
 # Local Install, Delivery, and Re-Install
 
@@ -85,9 +85,20 @@ A host that installed before the definitions step existed gains the definitions 
 
 The replace is atomic: the running artifact's bytes are staged beside the destination, verified as a complete executable copy, the displaced artifact is moved into the single rollback slot, the staged copy is renamed into place, and the record is written last. At every instant a runnable artifact exists at a known path. A failure leaves the previous install working and a re-run of `install` recovers.
 
+A routine **harness** update is a separate admission from an install. When the installed opencode line moves past the effective supported window, every `dispatch` refuses `harness.version.unsupported` before any session starts; the run then needs either an overlay admission or a product release that ships a wider default. The overlay admission is one git-ignored file beside the checkout, `<repo>/.jaiship/config.local.yaml`:
+
+```yaml
+harness:
+  versionWindow: ["2.5", "2.4", "2.3", "2.2"]
+```
+
+The refusal names the key `harness.versionWindow`, the effective supported minors, the observed version, and an exact edit example, so the fix is one file edit with no rebuild and no reinstall. A product release that moves the shipped default needs no overlay edit. `CI=true` skips the repository-local layer, so the shipped default applies in CI unless a committed layer declares the key.
+
 ## Rollback
 
 `jaiship install rollback` swaps the rollback slot and the destination with two renames in reverse order and updates the record, so the **single step back** is always exactly one install. It refuses with a registered identity, writing nothing, when the slot is absent (`install.slot.absent`), when the slot is not a compiled artifact (`install.slot.invalid`), or when the record precondition is unmet (`install.record.unreadable`). The precondition is the record *against what is on disk*: the record's `current` names the artifact at the destination and its `previous` carries a name. The `previous` leg is checked for **presence only** — the record stores no slot digest, so a wrong name is taken at its word and remains a claim you can check against `install status`; only a *missing* name is refused there. A record that does name the pair still refuses when the destination is not a compiled artifact at all — a launcher, a symlink, or a foreign file — because the pair the swap inverts does not exist on disk; the run refuses before any rename instead of moving that object into the slot. A refused rollback performs no daemon action even when `--stop-daemon` is given.
+
+A rollback swaps the artifact only. A declared `harness.versionWindow` lives in the configuration overlay, survives an artifact rollback, and applies to the restored artifact as well; a rollback to a release whose admission still refuses needs the same overlay edit, and removing the declaration restores the shipped default.
 
 ## Removal: `uninstall` versus `purge`
 

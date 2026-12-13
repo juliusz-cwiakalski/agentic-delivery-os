@@ -240,3 +240,71 @@ export const PROBE_OUTCOME_TABLE: readonly ProbeOutcomeRow[] = [
     note: "the bound was reached: one invocation, no retry",
   },
 ];
+
+/** The incident line that refused every dispatch on 2026-12-10 (GH-480). */
+export const INCIDENT_VERSION_LINE = "opencode v2.5.1";
+
+/** The declared operator window the incident is recovered with (TDR-0091). */
+export const CONFIGURED_WINDOW = ["2.5", "2.4", "2.3", "2.2"] as const;
+
+/** One shipped-default or configured verdict row for the same probe answer. */
+export type WindowVerdictRow = {
+  readonly id: string;
+  readonly raw: string;
+  /** `null` is the shipped default; a list is the declared configured window. */
+  readonly window: readonly string[] | null;
+  readonly verdict: HarnessVersionVerdict;
+  readonly note: string;
+};
+
+export const WINDOW_VERDICT_TABLE: readonly WindowVerdictRow[] = [
+  {
+    id: "W-01",
+    raw: "opencode v2.3.2",
+    window: null,
+    verdict: "inside",
+    note: "the shipped default admits the delivery line",
+  },
+  {
+    id: "W-02",
+    raw: "opencode v2.4.0",
+    window: null,
+    verdict: "outside",
+    note: "the immediate outside refuses by default",
+  },
+  {
+    id: "W-03",
+    raw: INCIDENT_VERSION_LINE,
+    window: null,
+    verdict: "outside",
+    note: "the incident line refuses by default",
+  },
+  {
+    id: "W-04",
+    raw: "opencode v2.4.0",
+    window: CONFIGURED_WINDOW,
+    verdict: "inside",
+    note: "the configured overlay admits 2.4.0 with origin configured",
+  },
+  {
+    id: "W-05",
+    raw: INCIDENT_VERSION_LINE,
+    window: CONFIGURED_WINDOW,
+    verdict: "inside",
+    note: "the incident line is admitted through the declared window",
+  },
+  {
+    id: "W-06",
+    raw: "opencode v3.0.0",
+    window: CONFIGURED_WINDOW,
+    verdict: "outside",
+    note: "a far-ahead major still refuses",
+  },
+  {
+    id: "W-07",
+    raw: "opencode v2.1.7",
+    window: CONFIGURED_WINDOW,
+    verdict: "outside",
+    note: "a below-minimum line still refuses",
+  },
+];

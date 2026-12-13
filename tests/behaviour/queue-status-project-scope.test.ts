@@ -24,7 +24,7 @@ import type { StateStorePort } from "../../packages/core/src/contracts/index";
 import { PROJECT_GROUPS_CONFIG_SCHEMA } from "../../packages/core/src/contracts/projects";
 import {
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   STATE_SCHEMA_VERSION,
 } from "../../packages/core/src/state/index";
 import {
@@ -115,7 +115,7 @@ const createGroupFixture = (label: string): GroupFixture => {
 };
 
 const stateStoreFor = (host: HostFixture, checkout: MemberCheckout): StateStorePort =>
-  createStateStore(
+  createSingleStateStore(
     {
       level: "local",
       workspaceId: "default",

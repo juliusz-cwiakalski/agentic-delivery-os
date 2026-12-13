@@ -440,6 +440,7 @@ import {
   ECONOMICS_RESTART_SCHEMA_ID,
   type ExternalSystemInstance,
   HARNESS_KINDS,
+  HARNESS_SUPPORTED_VERSION_WINDOW,
   type HandoverState,
   type HarnessCapabilityDeclaration,
   type HarnessEnvironmentBuilder,
@@ -458,6 +459,7 @@ import {
   type HarnessSpawnStarter,
   type HarnessVersionProbe,
   type HarnessVersionVerdict,
+  type HarnessVersionWindowOrigin,
   HOST_INDEX_INITIAL_REVISION,
   type HostIndexEntry,
   IMPLEMENTED_TRACKER_KINDS,
@@ -561,6 +563,9 @@ import {
   readMergeGateVerifications,
   readMergeTransactions,
   readSpendLedger,
+  rollbackSplit,
+  restoreShard,
+  splitStateRoot,
   STATE_SCHEMA_VERSION,
   type StateTelemetryEntry,
   workflowTransitionsFromRegistry,
@@ -1986,7 +1991,7 @@ export type ProductionHarnessRefusal = {
   readonly harness?: CommandFailureHarnessDetail;
 };
 
-/** The resolved harness facts one admission discloses (TDR-0041). */
+/** The resolved harness facts one admission discloses (TDR-0041, TDR-0091). */
 export type ProductionHarnessFacts = {
   readonly kind: HarnessKind;
   readonly observedVersion: string | null;
@@ -1994,17 +1999,31 @@ export type ProductionHarnessFacts = {
   readonly mode: HarnessMode;
   /** The mode origin: the delivered default or a declared value (DM-3). */
   readonly modeOrigin?: HarnessModeOrigin;
+  /** The effective window and its origin (GH-480; TDR-0091). */
+  readonly versionWindow: readonly string[];
+  readonly versionWindowOrigin: HarnessVersionWindowOrigin;
 };
+
+/** The exact operator edit the outside refusal names (GH-480; TDR-0091). */
+const HARNESS_VERSION_WINDOW_EDIT_EXAMPLE = 'versionWindow: ["2.5", "2.4", "2.3", "2.2"]' as const;
 
 /** The refusal a resolved facts set implies, or `undefined` when it admits. */
 export const harnessFactsRefusal = (
   facts: ProductionHarnessFacts,
 ): ProductionHarnessRefusal | undefined => {
   if (facts.versionVerdict === "outside") {
+    // One line, each caller-supplied value bounded by the delivered rule; the
+    // effective minors are already grammar-bounded by the configuration
+    // resolver (at most 16 entries of at most 7 characters).
+    const minors = (facts.versionWindow ?? HARNESS_SUPPORTED_VERSION_WINDOW.minors).join(", ");
     return {
       kind: "harness",
       code: "harness.version.unsupported",
-      summary: `observed harness version ${facts.observedVersion ?? "unknown"} is outside the supported window`,
+      summary: `observed harness version ${boundedSummaryValue(
+        facts.observedVersion ?? "unknown",
+      )} is outside harness.versionWindow [${minors}]; declare harness.versionWindow in the repository-local configuration overlay, e.g. ${boundedSummaryValue(
+        HARNESS_VERSION_WINDOW_EDIT_EXAMPLE,
+      )}`,
       harness: {
         kind: facts.kind,
         observedVersion: facts.observedVersion,
@@ -2049,6 +2068,9 @@ export const createHarnessAdmission = (input: {
   readonly kind: HarnessKind;
   readonly mode: HarnessMode;
   readonly modeOrigin?: HarnessModeOrigin;
+  /** The resolved effective window and its origin (GH-480; TDR-0091). */
+  readonly versionWindow: readonly string[];
+  readonly versionWindowOrigin: HarnessVersionWindowOrigin;
   readonly registrations: readonly HarnessAdapterRegistration[];
   readonly versionProbe: HarnessVersionProbe;
   readonly now: () => number;
@@ -2063,6 +2085,7 @@ export const createHarnessAdmission = (input: {
       versionProbe: input.versionProbe,
       now: input.now,
       mode: input.mode,
+      versionWindow: input.versionWindow,
       ...(input.modeOrigin === undefined ? {} : { modeOrigin: input.modeOrigin }),
     });
     if (!instance.ok) {
@@ -2084,6 +2107,8 @@ export const createHarnessAdmission = (input: {
       ...(instance.value.modeOrigin === undefined && input.modeOrigin === undefined
         ? {}
         : { modeOrigin: instance.value.modeOrigin ?? input.modeOrigin }),
+      versionWindow: input.versionWindow,
+      versionWindowOrigin: input.versionWindowOrigin,
     };
     const refusal = harnessFactsRefusal(facts);
     return refusal === undefined ? { ok: true, facts } : { ok: false, error: refusal };
@@ -6379,6 +6404,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         kind: settings.kind,
         mode: settings.mode,
         modeOrigin: settings.modeOrigin,
+        versionWindow: settings.versionWindow.minors,
+        versionWindowOrigin: settings.versionWindow.origin,
         registrations: productionHarnessRegistrations,
         versionProbe: probe,
         now: nowMs,
@@ -10971,6 +10998,143 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       obligation: obligationRuntime,
       state: {
         store,
+        // GH-487 API-07: the one-time split, its in-window rollback and the
+        // temporary-shard restore. Each opens its own runtime edge.
+        split: async (flags) => {
+          const edge = createNodeStateEdge();
+          if (flags["--rollback"] === true) {
+            const rolled = rollbackSplit({ edge, root: stateDirectory, workspaceId });
+            if (rolled.status === "rolled-back") {
+              return {
+                data: {
+                  arm: "state",
+                  verb: "split",
+                  status: "rolled-back",
+                  records: rolled.records,
+                },
+              };
+            }
+            if (rolled.status === "no-marker") {
+              return {
+                error: {
+                  kind: "state",
+                  code: "state.store.unknown",
+                  summary: "state split --rollback: no open cutover window",
+                },
+              };
+            }
+            if (rolled.status === "window-closed") {
+              return {
+                error: {
+                  kind: "state",
+                  code: "state.write.failed",
+                  summary: `state split --rollback: the window is closed (${rolled.detail})`,
+                },
+              };
+            }
+            return {
+              error: {
+                kind: "state",
+                code: rolled.code,
+                summary: `state split --rollback: ${rolled.detail}`,
+              },
+            };
+          }
+          const outcome = splitStateRoot({
+            edge,
+            root: stateDirectory,
+            workspaceId,
+            nowIso: nowIso(),
+          });
+          switch (outcome.status) {
+            case "already-split":
+              return {
+                data: {
+                  arm: "state",
+                  verb: "split",
+                  status: "already-split",
+                  marker: outcome.marker,
+                },
+              };
+            case "split":
+              return {
+                data: {
+                  arm: "state",
+                  verb: "split",
+                  status: "split",
+                  archivePath: outcome.archivePath,
+                  shards: outcome.shards,
+                  records: outcome.marker.sourceRecords,
+                  dualRun: outcome.dualRun,
+                },
+              };
+            case "torn":
+              return {
+                error: {
+                  kind: "state",
+                  code: "state.store.torn",
+                  summary: `state split: state.store.torn at record ${outcome.position}`,
+                },
+              };
+            case "schema":
+              return {
+                error: {
+                  kind: "state",
+                  code: "state.schema.mismatch",
+                  summary: `state split: state.schema.mismatch at record ${outcome.position}`,
+                },
+              };
+            default:
+              return {
+                error: {
+                  kind: "state",
+                  code: outcome.code,
+                  summary: `state split: ${outcome.detail}`,
+                },
+              };
+          }
+        },
+        restore: async (flags) => {
+          const edge = createNodeStateEdge();
+          const ref = typeof flags["--shard"] === "string" ? flags["--shard"] : undefined;
+          if (ref === undefined) {
+            return {
+              error: {
+                kind: "fallback",
+                code: "fallback.invocation",
+                summary: "state restore requires --shard <canonicalRef>",
+              },
+            };
+          }
+          const target =
+            typeof flags["--to"] === "string" ? flags["--to"] : `${stateDirectory}/restore-${ref}`;
+          const outcome = restoreShard({
+            edge,
+            sourceDirectory: `${stateDirectory}/changes/${ref}`,
+            targetDirectory: target,
+            workspaceId,
+            digest: (text) => edge.digestSha256?.(text) ?? String(text.length),
+          });
+          if (outcome.status !== "restored") {
+            return {
+              error: {
+                kind: "state",
+                code: outcome.status === "empty" ? "state.store.unknown" : outcome.code,
+                summary: `state restore: ${outcome.status}`,
+              },
+            };
+          }
+          return {
+            data: {
+              arm: "state",
+              verb: "restore",
+              path: outcome.path,
+              records: outcome.records,
+              segments: outcome.segments,
+              digest: outcome.digest,
+            },
+          };
+        },
         // GH-489 PH-02: the resident state-service command family. The lock and
         // socket live in the verified host root; the snapshot, telemetry and
         // audit artifacts and the ledger live in the project state root.

@@ -1,0 +1,118 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-487
+branch: feat/GH-487/state-scope-sharding-and-retention
+status: FAIL
+summary: >-
+  The shard model, routing totality (62 = 14+46+1+1), canonical key, seal/archive/
+  verify/restore, split continuity/idempotency/resume/rollback, document-family
+  routing and pre-shard refusal are delivered and their proof suites are green.
+  Two material defects fail the round: (1) under a live resident service the store
+  is the service client, whose no-selector reads target the group store only, so
+  every change-scoped fold that calls store.readRecords() (closeout, merge,
+  workflow status, telemetry, economics, blockers) sees zero change-shard records;
+  (2) state verify never calls verifyAuditChain, so a consistently rewritten audit
+  record passes verification although AC-04/PROOF-04 name the audit keyed chain.
+severity_breakdown:
+  critical: 1
+  high: 1
+  medium: 1
+  low: 4
+  info: 0
+spec_compliance: NA
+plan_compliance: PASS
+findings:
+  - id: F-1
+    rfind: RFIND-12
+    severity: critical
+    confidence: high
+    category: code
+    location: "packages/core/src/state/service/client.ts:340"
+    message: >-
+      Live-service no-selector reads (readRecords()/read()) target the group store
+      only; the production store is createStateServiceClient when the resident
+      service is live, so change-scoped folds silently see zero change-shard records.
+      Reproduced on the service harness: no-prefix readRecords() returned 0 while a
+      ref-prefixed read returned 1.
+    suggestion: >-
+      Compose reporting reads across the group store and change shards at a pinned
+      per-shard atSeq (or route no-prefix reads per shard and merge), disclosing an
+      unreadable shard; add a service-backed workflow/closeout/merge fold test over
+      split shards.
+    suppressed: false
+  - id: F-2
+    rfind: RFIND-13
+    severity: high
+    confidence: high
+    category: data
+    location: "packages/core/src/state/shard/verify.ts:100"
+    message: >-
+      state verify (verifyStoreDirectory/verifyShards/checkIntegrity) verifies
+      framing, sequence, checksum, manifests, continuity and closure but never calls
+      verifyAuditChain; a rewritten audit record with a recomputed FNV checksum
+      passes and is served as valid. AC-04/PROOF-04 name the audit keyed chain.
+    suggestion: >-
+      Fold verifyAuditChain over the group store's records within state verify and
+      assert a chain break refuses with a state.store.torn-class identity; extend TC-04.
+    suppressed: false
+  - id: F-3
+    rfind: RFIND-14
+    severity: low
+    confidence: high
+    category: contract
+    location: "tests/behaviour/state-shard-history-latency.test.ts:141"
+    message: >-
+      T-2 gate declares 20x tolerance, not DEC-05's 10% p50 / 25% p99 band; recorded
+      p50 ratio ~1.06 is inside the band but the gate would admit a 20x regression.
+    suggestion: Encode DEC-05's band in the test and the measurement note.
+    suppressed: false
+  - id: F-4
+    rfind: RFIND-15
+    severity: low
+    confidence: high
+    category: fact
+    location: "doc/changes/2026-12/2026-12-12--GH-487--state-scope-sharding-and-retention/measurements.md:25"
+    message: >-
+      measurements.md cites a non-existent state-shard-seal.test.ts and records the
+      resident service as serving the group store only, while the delivered server
+      routes/commits/snapshots per shard and the shard-service suites pass.
+    suggestion: Update the measurement note to the delivered service behaviour and real test file names.
+    suppressed: false
+  - id: F-5
+    rfind: RFIND-16
+    severity: low
+    confidence: high
+    category: contract
+    location: "packages/core/src/state/index.ts:1147"
+    message: >-
+      AC-20's over-bound state.write.failed refusal carries path and position, not
+      the required encoded size; TC-20 checks code/not_landed only.
+    suggestion: Add the encoded size to the refusal payload and assert it.
+    suppressed: false
+  - id: F-6
+    rfind: RFIND-17
+    severity: medium
+    confidence: medium
+    category: data
+    location: "packages/core/src/state/shard/composition.ts:489"
+    message: >-
+      state.salvage is not shard-local: composition salvage() targets the group store
+      and adminShard is declared but unwired, so a change shard's salvage lands in the
+      group store; no test exercises the salvage routing vector.
+    suggestion: Route salvage to the shard being salvaged and wire adminShard; test the attributable case.
+    suppressed: false
+  - id: F-7
+    rfind: RFIND-18
+    severity: low
+    confidence: high
+    category: process
+    location: ".jaiship"
+    message: >-
+      No mutation fault set is declared (.jaiship/mutation absent), so obligation
+      mutate refuses for the material data/security proofs; those proofs rest on
+      example/property tests without mutation evidence.
+    suggestion: Declare a repository fault set for the material data/security proofs.
+    suppressed: false
+reviewed_at: 2026-12-12T23:34:27Z
+next_step: RETURN_TO_DELIVERY (RFIND-12, RFIND-13 material); useful findings ride the same remediation or the PM.

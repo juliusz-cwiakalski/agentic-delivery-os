@@ -1729,7 +1729,11 @@ export {
   HARNESS_VERSION_PROBE_TIMEOUT_MS,
   HARNESS_VERSION_VERDICTS,
   HARNESS_VERSION_WARNINGS,
+  HARNESS_VERSION_WINDOW_MAX_MINORS,
+  HARNESS_VERSION_WINDOW_MINOR_PATTERN,
+  HARNESS_VERSION_WINDOW_ORIGINS,
   HARNESS_VERSION_WINDOW_RULE,
+  isHarnessVersionWindow,
   type HarnessBindingResolutionOutcome,
   type HarnessCapability,
   type HarnessCapabilityDeclaration,
@@ -1791,6 +1795,8 @@ export {
   type HarnessVersionProbeOutcome,
   type HarnessVersionVerdict,
   type HarnessVersionWarning,
+  type HarnessVersionWindow,
+  type HarnessVersionWindowOrigin,
   normalizeStoredHarnessVersion,
 } from "./harness.js";
 // The harness-neutral telemetry vocabulary (GH-233 EVT-1, DM-1): one
@@ -3421,6 +3427,9 @@ export {
   type StateTornTailRepairReport,
   type StateVerificationClass,
 } from "./state.js";
+// The state shard vocabulary (GH-487, TDR-0092): the routing table, the
+// document families, the archive and split sidecars, and the verify selector.
+export * from "./state-shard.js";
 // The `state.protocol.v1` resident state-service vocabulary (GH-489 F-1, F-8;
 // TDR-0090; DEC-01..DEC-09): the version, the frame bound and cadence, the
 // operation set, the hello and request/response envelopes, the pinned read and
@@ -3493,6 +3502,7 @@ export {
   type StateServiceTransportPort,
   type StateServiceWorkflowFold,
 } from "./state-service.js";
+
 // The `delivery.status.v1` vocabulary (GH-175 F-2, DM-1..DM-15): constants and
 // types only; the pure aggregator lives in the core domain tier.
 export {

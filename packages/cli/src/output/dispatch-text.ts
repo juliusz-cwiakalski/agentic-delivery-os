@@ -274,6 +274,12 @@ export const renderDispatchStatusText = (data: DispatchStatusData): string => {
           `sessionActivity=${data.sessionActivity.state}`,
           `sessionActivityAt=${data.sessionActivity.lastActivityAt ?? "none"}`,
         ]),
+    // GH-480: one additive line each when the lane record carries the fact;
+    // absent renders byte-identically to the preserved golden.
+    ...(data.versionWindow === undefined ? [] : [`versionWindow=${data.versionWindow.join(",")}`]),
+    ...(data.versionWindowOrigin === undefined
+      ? []
+      : [`versionWindowOrigin=${data.versionWindowOrigin}`]),
   ];
   return `${lines.join("\n")}\n`;
 };

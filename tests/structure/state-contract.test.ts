@@ -25,7 +25,7 @@ import {
 } from "../../packages/core/src/contracts/index";
 import {
   createArtifactBoundary,
-  createStateStore,
+  createSingleStateStore,
   readSpendLedger,
   type StateEdgeFaultPoint,
   type StateRuntimeEdge,
@@ -104,7 +104,7 @@ describe("TC-STATE-001 injected identity and zero derivation", () => {
           throw new Error("ambient clock read");
         },
       };
-      const store = createStateStore(identity, { driver: "jsonl", edge });
+      const store = createSingleStateStore(identity, { driver: "jsonl", edge });
       const read = store.read({ requiredKeys: [] });
       expect(read.ok).toBe(true);
       if (read.ok) expect(read.value.evidence.verifiedEmpty).toBe(true);
@@ -234,7 +234,7 @@ describe("TC-STATE-003 levels and unsupported rejection", () => {
           },
           indexWrite: (path) => created.push(path),
         };
-        const store = createStateStore(identity, { driver: "jsonl", edge });
+        const store = createSingleStateStore(identity, { driver: "jsonl", edge });
         const read = store.read({ requiredKeys: ["k"] });
         expect(read.ok).toBe(false);
         if (!read.ok) {
@@ -266,7 +266,7 @@ describe("TC-STATE-003 levels and unsupported rejection", () => {
     try {
       const identity = makeIdentity(root, { level: "project" });
       const substituteLocal = (candidate: StateStoreIdentity) =>
-        createStateStore(
+        createSingleStateStore(
           { ...candidate, level: "local" },
           { driver: "jsonl", edge: createTestEdge() },
         );

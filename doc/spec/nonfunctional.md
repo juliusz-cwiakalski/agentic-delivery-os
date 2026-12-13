@@ -2,11 +2,11 @@
 id: SPEC-TOOLING-NONFUNCTIONAL
 status: Proposed
 created: 2026-11-01
-last_updated: 2026-12-12
+last_updated: 2026-12-13
 owners: [engineering]
 ados_distribution: internal
 links:
-  related_changes: [GH-200, GH-222, GH-221, GH-227, GH-228, GH-229, GH-224, GH-231, GH-225, GH-251, GH-233, GH-232, GH-243, GH-230, GH-235, GH-238, GH-242, GH-275, GH-291, GH-320, GH-296, GH-287, GH-299, GH-335, GH-339, GH-346, GH-366, GH-375, GH-412, GH-413, GH-416, GH-422, GH-426, GH-464, GH-489]
+  related_changes: [GH-200, GH-222, GH-221, GH-227, GH-228, GH-229, GH-224, GH-231, GH-225, GH-251, GH-233, GH-232, GH-243, GH-230, GH-235, GH-238, GH-242, GH-275, GH-291, GH-320, GH-296, GH-287, GH-299, GH-335, GH-339, GH-346, GH-366, GH-375, GH-412, GH-413, GH-416, GH-422, GH-426, GH-464, GH-487, GH-489]
 summary: "Cross-cutting index of implemented tooling quality contracts and separately proposed validation targets."
 ---
 
@@ -189,6 +189,7 @@ while nothing but the delivered launcher is at that path. See
 | [Dispatch engine](features/feature-dispatch-engine.md#lane-worktrees) — worktree lanes, lane lease and cap, sync tail, and dispatch-owned peak pausing | A dispatch lane holds a `worktree`-scope lease under `queue.leases:<repository>#<ref>`, so a repository admits up to `lane.max-concurrent-lanes` lanes (shipped default `1`) while the operator `queue claim` and the daemon keep the `repo-exclusive` lease at one lane per repository; admission decides single flight, the lane cap, the declared budget, and the live lane's sync iteration inside the claim, and refuses with nothing appended. A work item's lifecycle runs in its own linked worktree: provisioning is lease-first and completes before the first phase at the deterministic sibling path, the worktree is created detached at the base tip with no lane branch, an active lane resumes in the recorded worktree after observed verification (detached at the base tip or on its delivery branch; a foreign branch refuses, and a missing active worktree is re-created only through the one recovery arm, when the recorded session shows no run in flight, and is never re-provisioned while the run may be working), and the `lane.disable-worktrees` exception restores in-checkout behaviour byte-for-byte for environments that cannot create worktrees. Closeout completes the lifecycle safely: the lane's runner logs are copied newest-first to their state-root destination under a 33,554,432-byte cap with any truncation disclosed, the `tmp/tmpdir` gate scratch is discarded, and the worktree is removed only after the merge is confirmed (the removal-ordering gate in [Closeout](features/feature-closeout.md#local-worktree-cleanup)). The cap bounds one sweep, not the destination's total: a same-date sweep merges into the earlier one, so a reference's destination accumulates across sweeps. On a harness that declares the terminate operation, one bounded-grace stop per episode through the delivered terminate seam with `graceMs` the smallest of the remaining profile grace deadline, `coordinator.kill-grace`, and the time to the effective window end, and one recorded deadline never above the profile's derived maximum; a harness that declares no terminate operation composes no watch, records no episode, and reads `iteration-start-gating` even with automatic pausing enabled. Exactly one `stop`, one `parked`, one `park-edge`, and, for a preserved episode, one `resumed` share one episode id across any number of observations; overlapping windows produce consecutive exactly-once episodes, and a reference never carries two active parks because a standing park is occupancy and an expired one is recovered before a new episode, and an unrecoverable recovery refuses the run before any session with its bounded summary naming the stuck references the repository-wide pass reports. Billable model calls attributable to the parked lane between the park instant and the end are zero over present telemetry, a seeded in-window call reads greater than zero, and a telemetry absence stays classified. The lane's lease is renewed at `min(lane.liveness-interval, queue.lease-ttl / 2)`, so its heartbeat age stays below the lease TTL between renewals even with the liveness interval at or above the TTL, including one renewal before each step of the post-collection withhold; a renewal is a no-op unless the live lease's latest heartbeat is the invocation's own last write and surfaces `lease:not-owned`; a lease lost before or inside the withhold returns the classified `dispatch.state-unverified` result before any derivation and appends no terminal lane record; the wait issues no billable call, no session operation, and at most one renewal and one clock observation per wake. The sync tail performs one bounded base fetch (60 000 ms, one attempt, `fetch --no-tags --refmap= <remote> <base>`) and at most one append-only merge, appends at most one `dispatch.lane-sync` record per invocation that performed an act, and bounds its CI read by `lane.ci-wait` (default 1 800 000 ms). Identical configuration, rules, injected clock, and transport produce byte-identical decisions, records, events, and summaries apart from the one intended `peakEnforcement.mode` value, with zero live network calls, real sleeps, or credential reads. A resumed iteration waits for its run's start on the injected clock, bounded by `lane.resume-start-bound` at `ceil(bound / cadence)` waits and `ceil(bound / cadence) + 1` reads of the recorded session row's run-lifecycle columns, then one read per observation cadence until that run's own persisted end, with zero network calls and zero extra process starts, and a not-observed answer records one attempt and no terminal lane record; `dispatch status` performs one additional bounded park-record read, one additional bounded lane-push-record read, at most one additional bounded lane-sync family read per answer (taken only when a listed lane has a worktree path), at most one bounded identity-only store projection read for the seat comparison, and at most one bounded read of the recorded session's run columns taken only when the lane carries a session identity and the harness declares `session-introspection`, plus at most two bounded local read-only git invocations per lane for the `behind` comparison, and no unbounded read; `lanes` performs at most one bounded `dispatch.seat-binding` family read per answer, taken only when at least one listed lane carries a recorded seat set or a nomination; every delivered no-park, no-push, no-behind, and no-seat field and line is byte-identical apart from that mode value. The recorded seat verification holds to one bounded read-only identity-only projection and one pass per qualifying write moment — a later acquisition (one per restart the configured budget allows), every resume after a standing park, and one terminal classification — with at most one record per pass and append-on-change only, so a lane's pass and record totals are a function of `lane.restart-budget` and the lane's observed resumes plus that classification, never a constant; the projection selects no `cost` column, no `tokens_*` column, and no content, and no seat surface carries an account figure. | `tests/behaviour/dispatch-production-worktree.test.ts`, `dispatch-worktree-lifecycle.test.ts`, `git-adapter-worktree-seam.test.ts`, `host-index-worktree-pin.test.ts`, `closeout-worktree.test.ts`, and `merge-production-composition.test.ts` pin the detached placement, the lease-first provisioning order, the resume-verification states, the exception mode, the bounded sweep with its truncation disclosure and same-date merge, the merge deferral, and the removal ordering with its two ordering mutants. The behaviour suites `dispatch-peak-stop-grace`, `dispatch-peak-episode`, `dispatch-peak-standing-park`, `dispatch-peak-spend`, `dispatch-peak-result`, `dispatch-peak-determinism`, `dispatch-peak-surfaces`, and `dispatch-lease-liveness` pin the grace composition, the exactly-once frames, occupancy and recovery, the zero-spend both directions, the terminal exhaustion result with its typed question (budget exhaustion is the only refusal on the not-preserved path, so no non-terminal refusal is asserted), the paired-run determinism with the armed fetch canary and no-timer/no-credential scan, the bounded status reads, and the renewal cadence across several TTLs including an interval-above-TTL arm and a terminate-less harness reporting `iteration-start-gating`; the declared residual is one observation cadence plus the applied grace of billing for a dispatch admitted inside an already-open window, and no test asserts zero there. |
 
 | [Resident state service](features/feature-state-layer.md#the-resident-state-service) — in-memory and group-committed read and write path | Read p99 below 10 ms over 1,000 distinct reads on a 50,000-record in-memory shard; sync write acknowledgement p99 below 100 ms with one positioned write and one fsync per writer batch; twenty concurrent clients with no caller-visible `state.lock.busy`; restart replay below 1 s from the last snapshot to the first served read; every target is measured on the reference host before it is claimed met, and the recorded values travel with the change. A miss reopens the read, write or protocol bound rather than being restated. | `tests/behaviour/state-service-read-latency.test.ts`, `state-service-write-ack.test.ts`, `state-service-concurrency.test.ts`, `state-service-restart.test.ts`; measured values in the change's `measurements.md`. |
+| [State layer](features/feature-state-layer.md) — shard container, seal, archive and split | Each shard's active ledger is bounded at 16,777,216 bytes and sealed into an immutable archive segment at the bound or at a terminal closeout; a fresh change on a 200,000-record root reads and appends against its own shard. Reference measurement: fresh read p50 0.158 ms / p99 0.286 ms and append p50 1.080 ms / p99 2.226 ms on the historical root against read p50 0.149 ms and append p50 1.100 ms on an empty root, with only the fresh shard opened. The archive grows by design; no archive deletion policy exists. | `tests/behaviour/state-shard-history-latency.test.ts`, `state-shard-independence.test.ts`, `state-shard-seal-boundary.test.ts`, `state-shard-verify-archive.test.ts`, `state-split-*.test.ts`, `state-shard-service-guarantees.test.ts`; measured values in the change's `measurements.md`. |
 
 - Session constants separately bound a query/delete to 30000 ms and checkpoint to
   120000 ms. Per-operation timeouts do not establish a complete batch deadline.
@@ -241,22 +242,33 @@ while nothing but the delivered launcher is at that path. See
   its artifacts; Windows requires current-user-only ACLs. Linux CI cannot establish
   the Windows branch. Only local level is implemented.
 - The [resident state service](features/feature-state-layer.md#the-resident-state-service)
-  keeps the same durable truth on the same ledger. It binds a local-only Unix socket
-  `0600` inside a verified `0700` host root, refuses a socket path outside the root,
-  and exposes no TCP or abstract-namespace listener; the single-instance
+  keeps the same durable truth on the same shard files. It binds a local-only Unix
+  socket `0600` inside a verified `0700` host root, refuses a socket path outside
+  the root, and exposes no TCP or abstract-namespace listener; the single-instance
   `state-service.lock` decides liveness-first, so a second start is refused while its
   holder is alive and a dead holder is replaced. No token, credential, prompt text,
   transcript, diff or private payload crosses `state.protocol.v1`, and a gating write
   whose service is live but unreachable is refused `state.service.unavailable` rather
-  than falling back, so two writers never coexist on one root. Its one-time migration
-  verifies the ledger once, is idempotent by snapshot freshness, keeps the ledger
-  byte-untouched and resumes after an interruption; its identity is a sidecar marker,
-  not a new ledger record kind.
+  than falling back, so two writers never share one shard (a repository root now
+  holds several stores, each with its own fence). Its GH-489 migration verifies the
+  group store's ledger once, is idempotent by snapshot freshness, leaves that ledger
+  untouched and resumes after an interruption; its identity is a sidecar marker, not
+  a ledger record kind. The one-time `state split` is the separate cutover: it
+  captures the verified pre-split source to `archive/pre-split.<digest>.jsonl` before
+  touching anything, writes each change shard create-once and verified, replaces the
+  group ledger with the group-scoped records by the delivered atomic replace, and
+  writes the `delivery.state.split.v1` sidecar last; a re-run writes nothing and a
+  rollback inside the window restores the preserved source.
 - Evidence/test: `packages/core/src/state/ledger.ts`, `driver/runtime-edge.ts`;
   `tests/behaviour/state-torn.test.ts`, `state-unknown.test.ts`, `state-salvage.test.ts`,
   `state-salvage-invariants.test.ts`, `state-storage-exhausted.test.ts`,
   `state-index-post-salvage.test.ts`, `state-artifact-boundary.test.ts`,
-  `state-fence.test.ts`, `state-atomic-replace.test.ts`, `state-permissions.test.ts`;
+  `state-fence.test.ts`, `state-atomic-replace.test.ts`, `state-permissions.test.ts`,
+  `state-shard-independence.test.ts`, `state-shard-history-latency.test.ts`,
+  `state-shard-seal-boundary.test.ts`, `state-shard-verify-archive.test.ts`,
+  `state-shard-restore.test.ts`, `state-split-continuity.test.ts`,
+  `state-split-idempotency.test.ts`, `state-split-dual-run.test.ts`, and
+  `tests/structure/state-shard-routing.test.ts`, `state-shard-document-routing.test.ts`;
   the ceremony record kinds and per-run artifact family are covered by
   `tests/behaviour/ceremony-state-boundary.test.ts` and
   `tests/structure/state-contract.test.ts`; the steering record kinds and their
@@ -264,7 +276,10 @@ while nothing but the delivered launcher is at that path. See
   `tests/behaviour/steer-write-discipline.test.ts`, and
   `tests/structure/steer-contract.test.ts`.
 - Owner/trigger: engineering/runner; storage format, driver, platform, or writer changes
-  (RSK-003, XC-002). Forever retention has no compaction or global growth budget.
+  (RSK-003, XC-002). Each shard's active ledger is bounded at 16,777,216 bytes and
+  sealed into an immutable archive segment at the bound or at a terminal closeout; the
+  archive grows by design and has no deletion policy, compaction, or global growth
+  budget, and sealing renames bytes without losing or renumbering a record.
 
 ### NFR-TOOL-005: Credentials, redaction, and bounded input
 

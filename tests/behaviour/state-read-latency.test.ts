@@ -33,7 +33,7 @@ import {
 } from "../../packages/core/src/domain/workflow-state";
 import {
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   readChangeTransitionsTolerant,
   type StateRuntimeEdge,
   workflowTransitionsFromRegistry,
@@ -147,7 +147,10 @@ type Sample = {
   readonly read: ReturnType<typeof readChangeTransitionsTolerant>;
 };
 
-const sampleRead = (store: ReturnType<typeof createStateStore>, counter: ByteCounter): Sample => {
+const sampleRead = (
+  store: ReturnType<typeof createSingleStateStore>,
+  counter: ByteCounter,
+): Sample => {
   counter.bytes = 0;
   const started = performance.now();
   const read = readChangeTransitionsTolerant(store, CHANGE_REF);
@@ -222,7 +225,7 @@ const contractDocument = (): ContractDocument => {
 
 /** The production folded state: the registry read merged under capsule precedence. */
 const foldedStateOf = (
-  store: ReturnType<typeof createStateStore>,
+  store: ReturnType<typeof createSingleStateStore>,
   document: ContractDocument,
 ): WorkflowState => {
   const ledger = readChangeTransitionsTolerant(store, CHANGE_REF);
@@ -235,7 +238,7 @@ const foldedStateOf = (
 
 /** The `brief change` runtime whose state read is the measured path. */
 const briefRuntime = (
-  store: ReturnType<typeof createStateStore>,
+  store: ReturnType<typeof createSingleStateStore>,
   document: ContractDocument,
 ): ChangeBriefRuntime => ({
   read: () => ({ ok: true, ref: CHANGE_REF, document }),
@@ -246,7 +249,7 @@ const briefRuntime = (
 
 /** The `workflow status` runtime whose legacy-transition read is the measured path. */
 const workflowRuntime = (
-  store: ReturnType<typeof createStateStore>,
+  store: ReturnType<typeof createSingleStateStore>,
   document: ContractDocument,
 ): WorkflowCommandRuntime => ({
   read: () => ({ ok: true, ref: CHANGE_REF, document }),
@@ -299,7 +302,7 @@ describe("AC-02 a current index serves the hot reads under 100 ms without the le
       const identity = makeIdentity(root);
       const ledgerBytes = seedLedger(identity);
       const counter: ByteCounter = { bytes: 0 };
-      const store = createStateStore(identity, {
+      const store = createSingleStateStore(identity, {
         driver: "sqlite",
         edge: countingEdge(counter),
       });
