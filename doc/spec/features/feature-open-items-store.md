@@ -73,7 +73,7 @@ The file is the PM's working state, not delivery history. History lives in the s
 
 `ref` is a **within-file** positive integer, not a catalog identifier; the next item takes the highest ref in use plus one. `raisedAt`, `askedAt` and `answeredAt` are ISO-8601 UTC timestamps; `expires` may also be a calendar date. Every record's field set is closed: a missing required field and an undeclared field are both `change.schema.invalid`. The `answer` and `answeredAt` fields are admitted by the schema, while the `blockers answer` verb closes and removes the question instead of storing an answer there, because the answer's text belongs in the removal commit's body ([§3.5](#35-the-answer-commit)); a stored answer is opaque content rather than a write path.
 
-A first write that finds no file starts from the verified-empty document (revision `0`) and lands revision `1`; every later content write increments. The header's `receipt` is the replay record: when the same idempotency key arrives again the recorded result is returned and nothing is written (see [Change Write Transaction](feature-change-write-transaction.md)).
+A first write that finds no file starts from the verified-empty document (revision `0`) and lands revision `1`; every later content write increments. The write commits with a repository-relative scope, so the file a clean worktree gains is staged by that same write rather than read as an untracked stray. The header's `receipt` is the replay record: when the same idempotency key arrives again the recorded result is returned and nothing is written (see [Change Write Transaction](feature-change-write-transaction.md)).
 
 ### 3.3 Canonical emission
 
@@ -100,6 +100,8 @@ Because the emission is total over the parsed document, `state repair` can resto
 | `decisions close <ref> <item-ref>` | change | Closes and removes the decision; the commit is the record. |
 
 The arm is selected when a change ref resolves and no `--lane` is supplied; with `--lane` the delivered lane arm runs unchanged against the state ledger ([Typed Blocker and Question Channel](feature-blockers.md)). The change arm's machine payload carries `arm: "change"`, so a consumer never confuses a change-folder item with a lane question.
+
+Every change-arm write commits through the delivered primitive with a repository-relative scope: the transaction hands it the written files — the open-items file, plus `events.jsonl` when the write appends a state event — as paths relative to the working root, so the file's first appearance is staged rather than classified as a stray. In a clean worktree the first typed command creates the file at revision `1` and its commit names exactly those written files. A refusal the primitive raises keeps its own `commit.*` code (`commit.staging-blocked-untracked`, `commit.commitlint-failed`, `commit.safety.*`) and reaches the operator as that identity rather than being contained as `fallback.internal`, so the remediation names the commit rule that blocked the write.
 
 The ranking is one pure order over the three lists: blockers first, then questions, then decisions; within a list the oldest `raisedAt`/`askedAt` first, and a tie breaks on the within-file `ref` ascending. The list payload carries the three lists, the revision, and the ranked `{list, ref}` projection; the ranking is computed over the whole open set before any render cap.
 

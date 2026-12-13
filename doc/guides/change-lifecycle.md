@@ -129,7 +129,7 @@ Inside the change folder `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/
 | `chg-<workItemRef>-plan.yaml` | Earlier-shape machine-readable phased plan with declared per-phase scope; the plan source only when no contract exists | Only for a change on the earlier shape |
 | `chg-<workItemRef>-plan.md` | Earlier-shape markdown plan; readable and classified `plan.format.legacy-markdown` | Only for a change on the earlier shape |
 | `chg-<workItemRef>-pm-notes.yaml` | PM progress tracking, decisions, open questions (git-committed for traceability). Carries the top-level `branch` declaration — written when the change is opened, capped at 256 characters, read by `merge` at the delivery request's asserted head; a record whose declaration cannot be established refuses `merge.branch-unresolved` with one closed reason (`declaration-missing`, `declaration-unusable`, `declaration-disagrees`, `record-missing`, `record-invalid`, `record-unreadable`), and an already-merged convergence re-run needs no declaration | **Yes** |
-| `chg-<workItemRef>-open-items.yaml` | The tool-written typed working state: open blockers, questions and owner gates, and decisions, written only through the `blockers` change arm, the `decisions` family and `state repair`; an absent file is verified-empty | No (created by the first typed command) |
+| `chg-<workItemRef>-open-items.yaml` | The tool-written typed working state: open blockers, questions and owner gates, and decisions, written only through the `blockers` change arm, the `decisions` family and `state repair`; an absent file is verified-empty | No (created by the first typed command at revision 1, with a repository-relative commit scope) |
 | `chg-<workItemRef>-notes.md` | Free-form notes, experiments, links | No |
 
 **Optional artifacts (produced when warranted):**
@@ -537,6 +537,15 @@ capsule. The tool is its only writer: every typed command runs the one write
 transaction (lock, committed-blob comparison, expected revision and generation,
 full validation, canonical emission, stage-only-written files, the `commit`
 primitive), and a failed validation writes nothing.
+
+In a clean worktree the first typed command creates the file at revision 1, and
+its commit names exactly the written files. The commit scope is
+repository-relative, so that first file is staged by the write rather than
+classified as an untracked stray. A refusal the `commit` primitive raises keeps
+its own `commit.*` code (`commit.staging-blocked-untracked`,
+`commit.commitlint-failed`, `commit.safety.*`) and is reported as that identity,
+never as `fallback.internal`, so the remediation names the rule that blocked the
+write.
 
 - `blockers add <ref> "<text>" --owner <owner> --due <PH-id>` records a blocker.
 - `blockers clear <ref> <item-ref>` closes one.
