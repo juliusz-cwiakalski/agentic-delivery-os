@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 70
+revision: 71
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -204,7 +204,6 @@ work:
         - "tests/structure/state-shard-routing.test.ts"
         - "tests/structure/state-shard-scope-boundaries.test.ts"
         - "tests/fixtures/events/state-additivity-baseline.json"
-        - "tests/structure/event-state-additivity.test.ts"
         - "tests/structure/inventory.json"
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - "tests/structure/content-inventory.test.ts"
@@ -234,7 +233,6 @@ work:
       goal: "One co-built enqueue seam writes the sync state record and its async intents in one appendBatch, sync record first with a live service and intent first with no live service, the commit and closeout results name committed records and queued or dropped effects, and the commit primitive enqueues its telemetry instead of appending it inline"
       criteria: ["AC-01", "AC-11", "AC-15"]
       paths:
-        - "packages/core/src/app/effects.ts"
         - {path: "packages/core/src/app/outbox.ts", edit: "add"}
         - "packages/core/src/domain/outbox-async.ts"
         - "packages/core/src/contracts/outbox.ts"
@@ -242,9 +240,7 @@ work:
         - "packages/core/src/contracts/index.ts"
         - "packages/cli/src/edge.ts"
         - "packages/cli/src/production.ts"
-        - "packages/cli/src/commands/commit.ts"
         - "doc/spec/features/feature-result-contract.md"
-        - "scripts/checks/error-table-sync.ts"
         - "tests/checks/error-table-sync.test.ts"
         - "tests/checks/contract-error-table.test.ts"
         - "tests/structure/error-table.test.ts"
@@ -252,7 +248,6 @@ work:
         - {path: "tests/behaviour/commit-command.test.ts", access: "read"}
         - "packages/core/src/domain/commit-act.ts"
         - "packages/cli/src/commands/phase.ts"
-        - "packages/cli/src/commands/closeout.ts"
       steps:
         - id: "PH-02-S01"
           action: "Add the co-built append seam appendTransitionWithEffects and appendCloseoutWithEffects that build the sync record and the async intents before one appendBatch, sync record first live and intent first offline, and return {committed, queued, dropped}"
@@ -286,7 +281,6 @@ work:
         - "packages/core/src/contracts/outbox.ts"
         - "packages/core/src/contracts/state-service.ts"
         - "packages/core/src/state/service/server.ts"
-        - "packages/core/src/state/service/engine.ts"
         - "packages/cli/src/service-main.ts"
         - "packages/cli/src/production.ts"
         - "tests/fixtures/state/service-harness.ts"
@@ -322,9 +316,7 @@ work:
         - "packages/core/src/contracts/state-service.ts"
         - "packages/core/src/contracts/outbox.ts"
         - "packages/core/src/app/outbox-drainer.ts"
-        - {path: "packages/cli/src/commands/state-outbox.ts", edit: "add"}
         - "packages/cli/src/commands/state.ts"
-        - "packages/cli/src/commands/index.ts"
         - "packages/cli/src/help.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/service-main.ts"
@@ -364,10 +356,8 @@ work:
         - "packages/core/src/contracts/spend.ts"
         - "packages/core/src/domain/spend-change.ts"
         - "packages/core/src/index.ts"
-        - "packages/cli/src/commands/context.ts"
         - "tests/behaviour/spend-change-live.test.ts"
         - "tests/structure/state-shard-scope-boundaries.test.ts"
-        - "packages/cli/src/commands/closeout.ts"
         - "packages/cli/src/commands/spend.ts"
       steps:
         - id: "PH-05-S01"
@@ -395,12 +385,9 @@ work:
         - "doc/spec/features/feature-event-taxonomy.md"
         - "doc/spec/features/feature-measurement-baseline.md"
         - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
-        - "doc/decisions/TDR-0092-state-sharding-and-retention.md"
         - "doc/decisions/00-register.md"
-        - "doc/guides/change-lifecycle.md"
         - {path: ".changeset/gh-490-async-outbox-minor.md", edit: "add"}
         - "tests/behaviour/state-service-spec-current-truth.test.ts"
-        - "tests/checks/state-shard-spec-current-truth.test.ts"
         - {path: "doc/decisions/TDR-0093-async-outbox-routing-scope.md", edit: "add"}
         - "doc/decisions/00-index.md"
         - "tests/structure/state-shard-decision-record.test.ts"
