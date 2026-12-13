@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-458"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-57909ee30c8b9095bf29ca1bdde86abf"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "GH-458 probe of the first typed write in a clean worktree"
+    owner: "owner"
+    askedAt: "2026-12-13T03:23:15.196Z"
+decisions: []
