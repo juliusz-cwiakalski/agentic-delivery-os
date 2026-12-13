@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 61
+revision: 62
 generatedBy: "contract add@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -73,6 +73,7 @@ criteria:
   - {id: "AC-10", type: "example", statement: "Given the five async classes, when an intent is enqueued, then its idempotency key is derived exactly from its class and identity, its schema is delivery.outbox.effect.async.v1, an unknown class or schema is refused, and the delivered delivery.outbox.effect.v1 payload still parses."}
   - {id: "AC-11", type: "example", statement: "Given commit and closeout, when each returns, then the sync record is committed and the result names the committed record ids and the queued effect ids, and a crash before the drain leaves those queued ids true while the restart applies each once."}
   - {id: "AC-12", type: "example", statement: "Given the reconciled pages, the decision record and the release, when the current-truth checks run, then the state-layer, resident-daemon, cost-join, event-taxonomy and measurement pages and the state command reference state the outbox, the classification, the bounds, the lag and the replay, both pages restate the ref-aware routing rule, doc/decisions/TDR-0093-async-outbox-routing-scope.md is indexed in 00-index.md and the register with TDR-0092 D-1 scoped-superseded for outbox.effect while TDR-0090 D3/D6 stay unamended, and the changeset names a minor release."}
+  - {id: "AC-13", type: "example", statement: "Given a dead-lettered async intent in the GH-490 change shard and a service client with an established identity, when state outbox replay is served, then exactly one identity audit record names the operation, root, request id and the client's pid, process start and build id and carries no effect content, the replay appends one queued transition under the shard fence with a fresh attempt epoch, and a replay on a connection with no established identity is refused frame-malformed with every ledger byte-identical."}
 facts:
   - {id: "VFACT-01", statement: "The delivered outbox is one record kind with one payload schema and three effect kinds.",
      check: {kind: "read", target: "packages/core/src/contracts/daemon.ts#OUTBOX_EFFECT_RECORD_KIND", observed: "OUTBOX_EFFECT_RECORD_KIND is outbox.effect, OUTBOX_EFFECT_PAYLOAD_SCHEMA is delivery.outbox.effect.v1, OUTBOX_EFFECT_KEY_PREFIX is outbox.effects: and EFFECT_KINDS is exactly tracker-transition, tracker-comment and commit (effects.ts:13)."}}
