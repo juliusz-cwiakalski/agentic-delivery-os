@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 69
-generatedBy: "contract set@0.1.0"
+revision: 70
+generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
 changeType: "feat"
@@ -368,6 +368,7 @@ work:
         - "tests/behaviour/spend-change-live.test.ts"
         - "tests/structure/state-shard-scope-boundaries.test.ts"
         - "packages/cli/src/commands/closeout.ts"
+        - "packages/cli/src/commands/spend.ts"
       steps:
         - id: "PH-05-S01"
           action: "Move the commit telemetry, harness telemetry, read telemetry and closeout spend-row emissions to the enqueue seam and keep every gating write sync"
