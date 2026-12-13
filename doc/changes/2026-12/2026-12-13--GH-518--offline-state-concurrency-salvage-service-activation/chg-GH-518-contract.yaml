@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 21
+revision: 22
 generatedBy: "contract revise@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
@@ -162,6 +162,7 @@ work:
         - "packages/cli/src/help.ts"
         - "packages/core/src/state/index.ts"
         - "packages/core/src/contracts/state.ts"
+        - "packages/core/src/contracts/index.ts"
         - "packages/core/src/state/shard/composition.ts"
         - "tests/behaviour/state-salvage.test.ts"
         - "tests/behaviour/state-salvage-invariants.test.ts"
