@@ -12,9 +12,17 @@ import {
   STATE_SALVAGE_RECORD_KEY,
   STATE_SALVAGE_RECORD_KIND,
   STATE_SCHEMA_VERSION,
+  type StateJsonValue,
+  type StateServiceOperationRequest,
+  type StateServiceResult,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import { buildRecord } from "../../packages/core/src/state/ledger";
+import {
+  createStateServiceClient,
+  createStateServiceEngine,
+  createStateServiceServer,
+} from "../../packages/core/src/state/service/index";
 import {
   ledgerBytes,
   ledgerPath,
@@ -29,12 +37,16 @@ import {
   salvageTail,
   withinFence,
 } from "../fixtures/state/harness";
+import { createSyncClientTransport } from "../fixtures/state/service-harness";
 import {
   archiveDirectory,
   type CliRun,
   ensureHeader,
   groupLedgerPath,
+  identityFor,
+  openStore as openComposedStore,
   runComposed,
+  runState,
   stateRootOf,
   writeLedger,
 } from "../fixtures/state/shard-harness";
@@ -533,6 +545,126 @@ describe("GH-518 AC-02 the composed salvage verb classifies at the derived base"
         false,
       );
       expect(readFileSync(ledger, "utf8")).not.toContain(STATE_SALVAGE_RECORD_KIND);
+    } finally {
+      removeRoot(base);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GH-518 AC-02 (service-backed) — the composed salvage dry run answers while a
+// resident service owns the bytes: the service serves the same base-aware
+// classification its apply reads, so a live service never refuses the read-only
+// dry run and no byte changes.
+// ---------------------------------------------------------------------------
+
+/** Serve the same preview body the production admin composition returns. */
+const salvagePreviewAdmin =
+  (store: StateStorePort) =>
+  (_root: string, request: StateServiceOperationRequest): StateServiceResult<StateJsonValue> => {
+    if (request.operation !== "salvagePreview") {
+      return { ok: false, error: { reason: "service-unavailable", detail: "not composed" } };
+    }
+    const preview = store.salvagePreview;
+    if (preview === undefined) {
+      return { ok: false, error: { reason: "service-unavailable", detail: "state.store.unknown" } };
+    }
+    const planned = preview();
+    if (!planned.ok) {
+      return {
+        ok: true,
+        value: {
+          status: "torn",
+          code: planned.error.code,
+          position: planned.error.location.record ?? null,
+          path: planned.error.location.path,
+        },
+      };
+    }
+    const plan = planned.value;
+    return {
+      ok: true,
+      value:
+        plan.status === "no-op"
+          ? { status: "no-op", records: plan.records }
+          : {
+              status: "salvageable",
+              position: plan.position,
+              keptRecords: plan.keptRecords,
+              truncationOffset: plan.truncationOffset,
+              removedBytes: plan.removedBytes,
+              removedRecords: plan.removedRecords,
+              quarantinedBytes: plan.quarantinedBytes,
+            },
+    };
+  };
+
+describe("GH-518 AC-02 a live service answers the salvage dry run and writes nothing", () => {
+  test("the service-backed dry run returns the tear classification with no byte changed", async () => {
+    const base = makeTempRoot("gh518-salvage-service-live");
+    try {
+      const root = join(base, "store");
+      const { active } = plantCompactedGroupStore(root);
+      const complete = readFileSync(active);
+      const fragment = `{"schemaVersion":"${STATE_SCHEMA_VERSION}","kind":"park","key":"key-6","payload":"${TAIL_CANARY}"`;
+      writeFileSync(active, `${complete.toString("utf8")}${fragment}`);
+      const tornBytes = readFileSync(active);
+
+      // The service's store is the same composed store the apply classifies
+      // through; the admin serves its read-only preview body.
+      const store = openComposedStore(root);
+      const server = createStateServiceServer({
+        buildId: "salvage-preview",
+        primaryRoot: root,
+        servedRoots: [root],
+        now: () => 1,
+        load: () => ({ ok: true, value: createStateServiceEngine() }),
+        foldOutboxLag: () => ({
+          pending: 0,
+          inFlight: 0,
+          applied: 0,
+          deadLettered: 0,
+          dropped: 0,
+        }),
+        commit: () => ({ ok: true, value: { outcomes: [], records: 0, fsyncLatencyMs: 0 } }),
+        admin: salvagePreviewAdmin(store),
+        status: (servedRoot) => ({
+          root: servedRoot,
+          seq: 0,
+          byteOffset: 0,
+          lastChecksum: "",
+          records: 0,
+        }),
+      });
+      const client = createStateServiceClient({
+        identity: identityFor(root),
+        transport: createSyncClientTransport(server),
+        client: { pid: 4000, processStartMs: 1, buildId: "salvage-preview" },
+      });
+
+      // The composed store behind the service carries the classification.
+      expect(client.salvagePreview).toBeDefined();
+
+      const dry = await runState(["salvage", "--dry-run", "--json"], client);
+      expect(dry.exitCode).toBe(0);
+      const dryData = envelopeDataOf(dry);
+      expect(dryData?.["dryRun"]).toBe(true);
+      expect(dryData?.["salvaged"]).toBe(false);
+      expect(typeof dryData?.["position"]).toBe("number");
+      expect(dryData?.["removedBytes"]).toBe(Buffer.byteLength(fragment));
+      expect(JSON.stringify(dryData)).not.toContain(TAIL_CANARY);
+
+      // The dry run writes zero bytes: the ledger stays byte-identical and torn,
+      // and no quarantine artifact appears.
+      expect(readFileSync(active).equals(tornBytes)).toBe(true);
+      expect(existsSync(quarantineDirectory(makeIdentity(root, { workspaceId: "default" })))).toBe(
+        false,
+      );
+
+      // A repeat dry run answers with the same deterministic envelope.
+      const again = await runState(["salvage", "--dry-run", "--json"], client);
+      expect(pickEnvelope(envelopeDataOf(again))).toEqual(pickEnvelope(dryData));
+      expect(readFileSync(active).equals(tornBytes)).toBe(true);
     } finally {
       removeRoot(base);
     }

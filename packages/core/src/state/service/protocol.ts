@@ -483,6 +483,7 @@ const parseRequestFrame = (
     case "checkIntegrity":
     case "repairTornTail":
     case "salvage":
+    case "salvagePreview":
     case "verify": {
       if (shard === undefined) return undefined;
       return { frame: "request", requestId, operation, shard };

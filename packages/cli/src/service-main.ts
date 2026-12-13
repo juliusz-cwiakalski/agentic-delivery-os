@@ -197,6 +197,42 @@ const adminOperation = (
         store.releaseFence(fence.value.handle);
       }
     }
+    case "salvagePreview": {
+      // The read-only composed classification (GH-518 API-1, DEC-02): the same
+      // base-aware verdict the apply reads, served without a fence and without a
+      // write, so a live resident service never refuses the dry run.
+      const preview = store.salvagePreview;
+      if (preview === undefined) return adminFailure("state.store.unknown");
+      const planned = preview();
+      if (!planned.ok) {
+        return {
+          ok: true,
+          value: asJson({
+            status: "torn",
+            code: planned.error.code,
+            position: planned.error.location.record ?? null,
+            path: planned.error.location.path,
+          }),
+        };
+      }
+      const plan = planned.value;
+      return {
+        ok: true,
+        value: asJson(
+          plan.status === "no-op"
+            ? { status: "no-op", records: plan.records }
+            : {
+                status: "salvageable",
+                position: plan.position,
+                keptRecords: plan.keptRecords,
+                truncationOffset: plan.truncationOffset,
+                removedBytes: plan.removedBytes,
+                removedRecords: plan.removedRecords,
+                quarantinedBytes: plan.quarantinedBytes,
+              },
+        ),
+      };
+    }
     case "recoverFence": {
       const recovered = store.recoverFence(request.fence.token ?? composition.newToken());
       return recovered.ok

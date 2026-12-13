@@ -603,6 +603,7 @@ export const createStateServiceServer = (
         case "checkIntegrity":
         case "repairTornTail":
         case "salvage":
+        case "salvagePreview":
         case "verify": {
           const root =
             frame.operation === "fence" || frame.operation === "recoverFence"
