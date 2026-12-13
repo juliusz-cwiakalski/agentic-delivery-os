@@ -160,3 +160,39 @@ notes:
       `commit --phase delivery` is the delivered fallback (GH-482/GH-493).
     type: blocker
     date: "2026-12-13"
+  - text: >-
+      Pre-code read round 3: READY (readiness-review/readiness-iter-3.md,
+      contract revision 11). RFIND-06 established: the pin suite is a declared PH-01
+      write path with PH-01-S04, its two late-window constants read 300 and the
+      entry-level admission pin still reads 7200; both suites pass 63 tests / 815
+      expects. PH-01's config lines 119/152 read 300 on both profiles and the suite
+      asserts TC-01..TC-05 as claimed; PH-02's guide keeps the lane-watch layer
+      distinct from the entry-level admission pause, states no overlay is required,
+      and the four spec pages are confirmed unchanged. No new finding; all six
+      findings closed, DoD met. The only remaining fold block is the designed
+      protected-path owner gate; the PM cannot sign it.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Review round 3 (reader reviewer, verdict pass) at head 6fc2c7f09; the round
+      ceiling read allowed=no (large change, ceiling 3) before the verdict, and this
+      is the closing round. Findings grouped by root cause: the contract root
+      (RFIND-01 step-path access, RFIND-06 pinning suite undeclared) is closed, the
+      contract useful set (RFIND-02 untraced overlay acceptance) is closed, and the
+      coverage (RFIND-03), process (RFIND-04) and fact (RFIND-05) findings are
+      closed; no finding stands open. No state was reopened by the round. DoD met:
+      six criteria with recorded obligations, no open finding, both suites green and
+      the committed policy reading 300 on delivery and paid. The fold still reads
+      contract because the latest `lint change` fails on `change.map.protected`, the
+      designed protected-path owner gate (questions ref 1); the PM does not sign it
+      and the merge stays gated for the owner.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Commit-range gate over the change's own range: VERDICT PASS, base main-tools
+      merge-base 658e7b400e1330b5f36b9a5e159832f6e35499fc, head
+      6fc2c7f0940cc27a97992a2fed2831bf7d66e4a7, 42 commits in range, 0 offending
+      commits, mode none, commitlint resolved to node_modules/.bin/commitlint
+      (repository-local origin).
+    type: info
+    date: "2026-12-13"
