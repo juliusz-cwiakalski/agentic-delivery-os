@@ -12,6 +12,7 @@ the bash stack.
 
 ```
 <binary> dispatch <ref> [--harness <name>] [--resume-prompt <text>]
+<binary> dispatch wave <ref>... (1..16 refs)
 <binary> dispatch dual-run summary --repo <repo>
 <binary> dispatch dual-run resolve <divergence-id> --note <text>
 <binary> dispatch handover <repo> [--revert]
@@ -116,19 +117,34 @@ attempt, or queue record.
 The dispatch claim decides the admission verdict inside the claim, in one fixed
 order: a live lease
 that already records the requested ref refuses `queue.single-flight` with the
-holder at the failure-envelope root; a live lane count at or above
-`lane.max-concurrent-lanes` refuses `queue.lease-conflict` (above cap `1` the
-bounded detail appends `cap:<n>; live:<n>` and names the newest other-ref live
-lease); a declared budget that cannot fund the lane refuses `queue.budget-unmet`;
-a live lane that consumed its sync iteration refuses `queue.sync-budget-exhausted`;
-otherwise the claim acquires the `worktree`-scope lane lease under
-`queue.leases:<repository>#<ref>`, or takes over a stale one with incident
-evidence. Store-fence contention is waited out within the lease TTL and
-then re-decided. The dispatch caller never renews; the sibling `queue claim`
+holder at the failure-envelope root; a live lane whose declared paths overlap
+the request, or whose contract or plan exists but cannot be read or does not
+validate, refuses `queue.lease-conflict` naming the overlapping refs and shared
+paths (a live `repo-exclusive` lease refuses every lane), while a disjoint scope
+is admitted independent of the numeric cap; a claim composed without a live-scope
+reader keeps the numeric-cap refusal at or above `lane.max-concurrent-lanes`
+(above cap `1` the bounded detail appends `cap:<n>; live:<n>` and names the
+newest other-ref live lease); a declared budget that cannot fund the lane refuses
+`queue.budget-unmet`; the requesting ref's own consumed sync iteration refuses
+`queue.sync-budget-exhausted`, never another live ref's; otherwise the claim
+acquires the `worktree`-scope lane lease under `queue.leases:<repository>#<ref>`,
+or takes over a stale one with incident evidence. The live lanes' declared
+scopes are resolved before the fence from each lane's recorded worktree, so the
+fence holds no filesystem read; a prep lane with no contract and no plan
+contributes no paths. Store-fence contention is waited out within the lease TTL
+and then re-decided. The dispatch caller never renews; the sibling `queue claim`
 keeps its own-holder renewal and its `repo-exclusive` repository exclusivity
 unchanged. A work item whose plan declares two or more member repositories is
 refused `dispatch.multi-repository-unsupported` after one bounded local plan read,
 before the claim.
+
+A dispatch that provisioned a fresh lane worktree and then failed before
+completing reclaims only what it created: the failure result carries
+`error.provisioning { path, created }`, the CLI composition removes a
+`created` worktree best-effort through the dirty-worktree-refusing git seam, and
+the error summary states the removal or the refusal. A reused worktree is never
+removed, and a fresh worktree holding local changes is retained and disclosed
+rather than deleted.
 
 Dual-run keeps the bash stack authoritative. A repository moves to
 engine-authoritative only when the evidence-based handover bar is met. The bar is
@@ -233,6 +249,12 @@ existing `tracker.credential-unavailable` check keeps parity through tests.
 ## OPTIONS
 
 - `<ref>` - work item reference.
+- `wave <ref>...` - the contract-only prep wave (GH-497): one to sixteen
+  canonical refs and no form flag. At most `lane.max-concurrent-lanes` prep runs
+  start concurrently, each on the delivered run path with the contract-only
+  prompt, and the remainder is reported held with reason `lane-cap`. A missing,
+  non-canonical or duplicate ref, an unknown flag, or an unreadable harness
+  resolution refuses before any session starts.
 - `--harness <name>` - harness adapter (opencode, claude-code); default from
   configuration.
 - `--resume-prompt <text>` - resume the recorded attempt with guidance instead of
@@ -425,8 +447,9 @@ proceeds.
 ## EXIT STATUS
 
 - `0` for `merged`, `blocked`, `pr-open`, `pr-open-unverified`, `finished`, and
-  `noop-lane-nothing-to-do`; also for a summary (even ineligible) and a noop
-  reversal.
+  `noop-lane-nothing-to-do`; also for a summary (even ineligible), a noop
+  reversal, and a `dispatch wave` report (a failed prep lane is reported in the
+  payload, not as the wave's exit).
 - `1` for `failed`, `max-restarts`, `partial`, `noop-lane-permission`, a
   restart-budget or resume-economics refusal, and a readable-but-unmet handover.
 - `2` for `state-unverified` and an unreadable or torn evidence read.

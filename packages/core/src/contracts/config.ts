@@ -113,9 +113,7 @@ const PRIOR_IDENTITY_NOTICE_TOKEN = "prior-identity-fallback";
 export const priorIdentityNoticeToken = (): string => PRIOR_IDENTITY_NOTICE_TOKEN;
 export const PRIOR_IDENTITY_NOTICE_REASONS = [
   "config-read",
-  "config-skipped",
   "state-read",
-  "state-skipped",
   "override-read",
 ] as const;
 export type PriorIdentityNoticeReason = (typeof PRIOR_IDENTITY_NOTICE_REASONS)[number];
@@ -220,16 +218,10 @@ export const renderPriorIdentityNotice = (notice: PriorIdentityNotice): string =
     notice.reason === "config-read"
       ? `read the prior identity configuration at ${notice.priorLocation} because ` +
         `${notice.currentLocation} is absent`
-      : notice.reason === "config-skipped"
-        ? `the current configuration at ${notice.currentLocation} is in effect; the prior ` +
-          `identity configuration at ${notice.priorLocation} was not read`
-        : notice.reason === "state-read"
-          ? `the prior identity host root at ${notice.priorLocation} is in effect because ` +
-            `${notice.currentLocation} is absent`
-          : notice.reason === "state-skipped"
-            ? `the current host root at ${notice.currentLocation} is in effect; the prior ` +
-              `identity host root at ${notice.priorLocation} was not used`
-            : `read the prior identity working-name override at ${notice.priorLocation} ` +
-              `because ${notice.currentLocation} is absent; applied to ${notice.currentLocation}`;
+      : notice.reason === "state-read"
+        ? `the prior identity host root at ${notice.priorLocation} is in effect because ` +
+          `${notice.currentLocation} is absent`
+        : `read the prior identity working-name override at ${notice.priorLocation} ` +
+          `because ${notice.currentLocation} is absent; applied to ${notice.currentLocation}`;
   return `${PRIOR_IDENTITY_NOTICE_TOKEN}: ${notice.reason} ${detail} (${NO_MOVE_STATEMENT})`;
 };

@@ -1,8 +1,9 @@
 /**
  * TC-COORD-098 (state half) — a dead writer's stale state fence is recovered
- * with exactly one `recoverFence` and one retry, so a non-claim append is never
- * wedged; a non-stale or still-busy fence returns the delivered
- * `state.lock.busy`, and a failed append returns `state.write.failed`.
+ * inside the port's single `acquireFence` (GH-472 AC-01), so a non-claim append
+ * is never wedged and the append path takes no separate `recoverFence` branch; a
+ * non-stale or still-busy fence returns the delivered `state.lock.busy`, and a
+ * failed append returns `state.write.failed`.
  */
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
@@ -41,8 +42,10 @@ describe("TC-COORD-098 the non-claim append recovers one stale fence and retries
     const appended = appendCoordinatorFence(spy.store, "new-writer", fenceRecord());
     expect(appended.ok).toBe(true);
     if (appended.ok) expect(appended.appended).toBe(true);
-    expect(spy.counts.recoverFence).toBe(1);
-    expect(spy.counts.acquireFence).toBe(2);
+    // The port recovers the stale fence inside its own acquire: the append path
+    // takes one acquireFence call and no explicit recoverFence.
+    expect(spy.counts.recoverFence).toBe(0);
+    expect(spy.counts.acquireFence).toBe(1);
     expect(spy.counts.releaseFence).toBe(1);
     const read = readCoordinatorRecords(reader, COORDINATOR_ID);
     expect(read.ok).toBe(true);
@@ -66,9 +69,8 @@ describe("TC-COORD-098 the non-claim append recovers one stale fence and retries
     expect(writer.acquireFence("dead-writer").ok).toBe(true);
     clock.value += 60_000;
     const spy = spyStore(reader);
-    spy.setFenceStatus({ held: true, stale: true });
-    // The recovery is attempted but the retry still sees a busy lock.
-    spy.queueAcquireFailures(["state.lock.busy", "state.lock.busy"]);
+    // The one acquire the append path takes still sees a busy lock.
+    spy.queueAcquireFailures(["state.lock.busy"]);
     const appended = appendCoordinatorPayload(spy.store, "new-writer", {
       kind: "coordinator.fence",
       recordKey: coordinatorFenceKey(COORDINATOR_ID),
@@ -76,8 +78,8 @@ describe("TC-COORD-098 the non-claim append recovers one stale fence and retries
     });
     expect(appended.ok).toBe(false);
     if (!appended.ok) expect(appended.code).toBe("state.lock.busy");
-    expect(spy.counts.recoverFence).toBe(1);
-    expect(spy.counts.acquireFence).toBe(2);
+    expect(spy.counts.acquireFence).toBe(1);
+    expect(spy.counts.recoverFence).toBe(0);
     expect(spy.counts.append).toBe(0);
   });
 

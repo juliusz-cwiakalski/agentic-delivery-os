@@ -51,7 +51,9 @@ prompts.
 - `step handover` drafts the four confirmable fields from the phase's events and
   prints them with the entry's byte count against its 1 KiB bound. It writes no
   file: the executor confirms the entry and names it with `--handover` on the
-  phase's last `done`.
+  phase's last `done`. The envelope is `arm: "step-handover"` with `changeRef`,
+  `phase`, `draft`, `bytes`, `overBound` and `nextCommand`, and it writes no
+  file.
 - `step reopen` appends one `phase.transition` event over the same identifier
   with operation `reopen`; the identifier is stable across the cycle, so a later
   `done` reuses it. The reason is recorded in the landing commit's body.

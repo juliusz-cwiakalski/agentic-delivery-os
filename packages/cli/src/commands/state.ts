@@ -89,6 +89,12 @@ export type StateCommandRuntime = {
    */
   readonly store?: StateStorePort;
   /**
+   * A fresh fence token for the operator recovery (GH-472 AC-02). Absent falls
+   * back to the host's crypto identifier; the token only names the recovering
+   * writer in the report and is never written to a live fence.
+   */
+  readonly newFenceToken?: () => string;
+  /**
    * The additive `service` family (GH-489 API-5): the resident state service's
    * start/stop/status/stats/migrate runtime. Absent refuses the subcommand with
    * a classified invocation.
@@ -256,6 +262,68 @@ const verifyHandler = (
   };
 };
 
+/**
+ * The operator fence surface (GH-472 AC-02, PROOF-02).
+ *
+ * `state fence status` reports the invoking store's fence and writes nothing;
+ * `state fence recover` clears exactly a stale fence and reports the previous
+ * token, while a live fence refuses the delivered `state.lock.busy` and leaves
+ * the file byte-identical. Neither verb waits for a fence: they are operator
+ * reads and one guarded removal, not ledger writers.
+ */
+const fenceHandler = (
+  runtime: StateCommandRuntime,
+  positionals: readonly string[],
+): Record<string, unknown> => {
+  const verb = positionals[1];
+  if (verb !== "status" && verb !== "recover") {
+    return invocationFailure("state fence requires: fence status | fence recover");
+  }
+  if (positionals.length > 2) {
+    return invocationFailure("state fence takes no further positional");
+  }
+  if (runtime.store === undefined) {
+    return invocationFailure("the state fence runtime is not configured");
+  }
+  if (verb === "status") {
+    const status = runtime.store.fenceStatus();
+    return {
+      data: {
+        arm: "state",
+        verb: "fence",
+        action: "status",
+        held: status.held,
+        stale: status.stale,
+        ...(status.token === undefined ? {} : { token: status.token }),
+      },
+    };
+  }
+  const recoveringToken = runtime.newFenceToken?.() ?? globalThis.crypto.randomUUID();
+  const recovered = runtime.store.recoverFence(recoveringToken);
+  if (!recovered.ok) {
+    return {
+      error: {
+        kind: recovered.error.kind,
+        code: recovered.error.code,
+        summary: `state fence recover: ${recovered.error.code}`,
+      },
+    };
+  }
+  const report = recovered.value;
+  return {
+    data: {
+      arm: "state",
+      verb: "fence",
+      action: "recover",
+      recovered: true,
+      token: report.token,
+      staleToken: report.staleToken,
+      recoveredAtMs: report.recoveredAtMs,
+      path: report.path,
+    },
+  };
+};
+
 const repairHandler = async (
   runtime: StateCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
@@ -368,6 +436,21 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
       const record = data as { readonly records?: unknown };
       return `state verify (state arm): ${String(record.records ?? 0)} record(s) verified`;
     }
+    if ("verb" in data && (data as { readonly verb?: unknown }).verb === "fence") {
+      const record = data as {
+        readonly action?: unknown;
+        readonly held?: unknown;
+        readonly stale?: unknown;
+        readonly token?: unknown;
+        readonly staleToken?: unknown;
+      };
+      if (record.action === "recover") {
+        return `state fence recover (state arm): cleared the stale fence held by ${String(record.staleToken ?? "")}`;
+      }
+      const condition =
+        record.held === true ? (record.stale === true ? "stale" : "live") : "absent";
+      return `state fence status (state arm): ${condition}${record.token === undefined ? "" : ` (${String(record.token)})`}`;
+    }
     if (typeof data === "object" && data !== null && "commitSha" in data) {
       return `state repair (change arm) ${String((data as { file?: unknown }).file ?? "")}`;
     }
@@ -381,6 +464,7 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
     if (positionals[0] === "migrate") return migrateHandler(runtime, flags, positionals);
     if (positionals[0] === "apply") return applyHandler(runtime, flags, positionals);
     if (positionals[0] === "verify") return verifyHandler(runtime, positionals);
-    return invocationFailure("state requires: service, repair, migrate, apply, verify");
+    if (positionals[0] === "fence") return fenceHandler(runtime, positionals);
+    return invocationFailure("state requires: service, repair, migrate, apply, verify, fence");
   },
 });

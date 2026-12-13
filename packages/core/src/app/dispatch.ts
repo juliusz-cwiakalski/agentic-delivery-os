@@ -422,6 +422,12 @@ export type DispatchWorktreeProvisioning =
       readonly ok: true;
       readonly mode: "worktree";
       readonly worktreePath: string;
+      /**
+       * Whether THIS attempt created the worktree (GH-472 AC-05, DEC-06).
+       * Absent reads as not created, so a reused worktree is never a cleanup
+       * candidate.
+       */
+      readonly created?: boolean;
     }
   | { readonly ok: true; readonly mode: "in-checkout" }
   | { readonly ok: false; readonly code: string; readonly detail: string };
@@ -699,6 +705,15 @@ export type DispatchRunResult =
         readonly remedy?: string;
         /** The four pre-session harness facts (TDR-0041); the four refusals only. */
         readonly harness?: CommandFailureHarnessDetail;
+        /**
+         * The lane worktree this attempt provisioned, carried on a failure after
+         * provisioning so the composition can clean up only what it created
+         * (GH-472 AC-05, DEC-06).
+         */
+        readonly provisioning?: {
+          readonly path: string;
+          readonly created: boolean;
+        };
       };
     };
 
@@ -1031,7 +1046,10 @@ const livenessReadings = (
  * `collect` failure, and an unverifiable truth read are attempt-stage outcomes:
  * they append exactly one attempt record and return a classified envelope.
  */
-export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResult> => {
+const runDispatchOnce = async (
+  ports: DispatchPorts,
+  out: { provisioning?: { readonly path: string; readonly created: boolean } },
+): Promise<DispatchRunResult> => {
   // Nomination gate (GH-294 F-1, TDR-0028 D1): the first admission predicate —
   // before the credential preflight, the owner-hold gate, and the lease claim.
   // A refusal here is pre-session: no lease, attempt, lane, or queue record, no
@@ -1243,6 +1261,14 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
       provisioned === undefined || !provisioned.ok || provisioned.mode !== "worktree"
         ? undefined
         : provisioned;
+    // The cleanup fact (GH-472 AC-05): the failure result names the path this
+    // attempt provisioned and whether this attempt created it.
+    if (provisionedWorktree !== undefined) {
+      out.provisioning = {
+        path: provisionedWorktree.worktreePath,
+        created: provisionedWorktree.created === true,
+      };
+    }
     const laneWorktreePath = provisionedWorktree?.worktreePath;
     // A refused lane-worktree append never aborts a valid dispatch (the adoption
     // arm reuses the unrecorded worktree on the next attempt), but it is
@@ -2952,4 +2978,23 @@ export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResu
     // delete the successor's live claim.
     if (!leaseLost) ports.releaseLease(releaseCause, leaseHeartbeatAt);
   }
+};
+
+/**
+ * One dispatch run, with the post-provisioning cleanup fact on a failure
+ * (GH-472 AC-05, PROOF-05).
+ *
+ * A run that provisioned a lane worktree and then failed carries the path and
+ * whether this attempt created it; the composition removes only what it created
+ * through its dirty-refusing seam. A successful run and a run that provisioned
+ * nothing are unchanged.
+ */
+export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResult> => {
+  const out: { provisioning?: { readonly path: string; readonly created: boolean } } = {};
+  const result = await runDispatchOnce(ports, out);
+  if (result.ok || out.provisioning === undefined) return result;
+  return {
+    ...result,
+    error: { ...result.error, provisioning: out.provisioning },
+  };
 };

@@ -1,0 +1,17 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-478"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-03"
+    done:
+      - "S01 fixture carries the six targets on five families with required tokens; the check selects the exact family entry, requires each phrase in its joined usage, options and examples and in its page, requires each token as a declared option, and keeps every existing failure string"
+      - "S02 the delivered-tree suite pins the six rows, spend --by and state options, and the green run"
+      - "S03 help-side, --by-removal and page-side mutations fail by family and phrase; temp root carries M1, M2, M4 and M6"
+    deviations:
+      - "The page mutation swaps the phrase for `step draft` in the copied M6 step page, so the failure names the phrase, not a missing page"
+      - "Failure details name the help phrase, the option token, the page and the page phrase; a scratch base-help/base-page proof reports 14 failures, 0 delivered"
+    openRisks: []
+    nextInputs:
+      - "The six target phrases, five families and required tokens PH-04 reads"
+    evidence: []

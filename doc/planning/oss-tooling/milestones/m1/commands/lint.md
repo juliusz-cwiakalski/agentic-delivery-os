@@ -14,6 +14,7 @@ stored contract.
 
 ```
 <binary> lint <ref> [--pm-notes] [--registry]
+<binary> lint <ref> --open-items
 <binary> lint plan <ref>
 <binary> lint change <ref>
 ```
@@ -48,6 +49,16 @@ read verified-empty until T4, so `change.map.protected` and
 `change.map.narrowed` are declared and unreachable in this version. The lint
 never runs a cited command; executing one is the preflight's job and the command
 policy's.
+
+### open-items target
+
+`<binary> lint <ref> --open-items` checks schema conformance and canonical
+emission of the tool-written open-items store
+(`chg-<ref>-open-items.yaml`). It never repairs. The verdict is `valid` or
+`absent`; an absent file is verified-empty, not a failure. Envelope `data`: `target` (`open-items`),
+`changeRef`, `verdict`, and `file` on `valid`. An unreadable or schema-invalid
+file is refused `change.schema.invalid`; a document that does not re-emit its
+canonical bytes is refused `change.canonical.diverges`.
 
 ## OUTPUT
 

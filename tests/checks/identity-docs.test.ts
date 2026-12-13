@@ -168,9 +168,9 @@ describe("TC-BIN-071 the local-install guide ships with its marker, registration
       "classified failures",
       "prior-identity-fallback",
       "config-read",
-      "config-skipped",
       "state-read",
-      "state-skipped",
+      "A legacy input is reported only when it is read",
+      "presence-only skip is silent",
       "Machine-global",
       "prior identity's environment variable names",
       "--print-install-path",
@@ -184,6 +184,11 @@ describe("TC-BIN-071 the local-install guide ships with its marker, registration
       "chg-GH-320-spec.md",
     ]) {
       expect({ phrase, present: text.includes(phrase) }).toEqual({ phrase, present: true });
+    }
+    // The two retired presence-only reasons stay absent, derived from fragments
+    // so the scan never persists either literal.
+    for (const phrase of [["config", "skipped"].join("-"), ["state", "skipped"].join("-")]) {
+      expect({ phrase, present: text.includes(phrase) }).toEqual({ phrase, present: false });
     }
   });
 

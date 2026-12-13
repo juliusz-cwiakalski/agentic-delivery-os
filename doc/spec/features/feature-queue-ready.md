@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-QUEUE-READY
 status: Current
 created: 2026-10-31
-last_updated: 2026-11-28
+last_updated: 2026-12-12
 owners: ["engineering"]
 service: delivery-os
-summary: "The read-only queue-ready ready-set command: the `queue ready` grammar and canonical-ref bounds, the six closed tri-state readiness conditions and their declared sources, the all-six-satisfied ready rule with named blocking conditions, provider-agnostic identity resolution and the numeric suffix bridge, close association and classification by the repository branch convention, deterministic class ranking, the six-group bounded reason vocabulary, the nine provider-derived output caps with the single `value-clamped` marker and deterministic byte-budget reduction, the bounded `delivery.queue-ready.v1` machine payload and human digest, the read-only and credential boundary posture, error-identity reuse, the dispatch claim's in-claim admission order beside the unchanged sibling `queue claim` renewal and its `repo-exclusive` repository exclusivity, and the fixture corpus plus opt-in live-smoke evidence model."
+summary: "The read-only queue-ready ready-set command: the `queue ready` grammar and canonical-ref bounds, the six closed tri-state readiness conditions and their declared sources, the all-six-satisfied ready rule with named blocking conditions, provider-agnostic identity resolution and the numeric suffix bridge, close association and classification by the repository branch convention, deterministic class ranking, the six-group bounded reason vocabulary, the nine provider-derived output caps with the single `value-clamped` marker and deterministic byte-budget reduction, the bounded `delivery.queue-ready.v1` machine payload and human digest, the read-only and credential boundary posture, error-identity reuse, the dispatch claim's in-claim admission order — declared-path overlap admission from a pre-fence live-scope read with the fail-closed unreadable-scope rule, the retained numeric cap for a claim composed without a scope reader, and the per-requesting-ref sync budget — beside the unchanged sibling `queue claim` renewal and its `repo-exclusive` repository exclusivity, and the fixture corpus plus opt-in live-smoke evidence model."
 links:
-  related_changes: ["GH-176", "GH-183", "GH-238", "GH-338", "GH-347", "GH-349", "GH-404", "GH-412", "GH-413"]
+  related_changes: ["GH-176", "GH-183", "GH-238", "GH-338", "GH-347", "GH-349", "GH-404", "GH-412", "GH-413", "GH-472", "GH-497"]
   related_decisions: ["ADR-0003", "ADR-0004", "ADR-0006", "ADR-0007", "ODR-0003", "TDR-0032", "TDR-0050", "TDR-0080"]
   contracts:
     - "packages/core/src/contracts/queue-ready.ts"
@@ -402,13 +402,38 @@ The dispatch claim decides its admission verdicts **inside** the claim,
 from the live lease it observes atomically with its append (TDR-0050), in one
 fixed order: a live lease recording the requested ref refuses
 `queue.single-flight` with the holder at
-the failure-envelope root; a live lane count at or above
-`lane.max-concurrent-lanes` refuses `queue.lease-conflict` (above cap `1` the
-bounded detail appends `cap:<n>; live:<n>`); a declared budget that cannot fund
-the lane refuses `queue.budget-unmet`; a live lane that consumed its sync
-iteration refuses `queue.sync-budget-exhausted`; otherwise the claim acquires the
-`worktree`-scope lane lease under `queue.leases:<repository>#<ref>`, or takes over
-a stale one with incident evidence. Store-fence contention (`state.lock.busy`) is transient: the
+the failure-envelope root; an overlapping live lane's declared paths, or a live
+lane whose contract or plan cannot be read or does not validate, refuse
+`queue.lease-conflict` — a live `repo-exclusive` lease refuses every lane — while
+a disjoint scope is admitted independent of the numeric cap; a claim composed
+without a live-scope reader keeps the numeric-cap refusal at or above
+`lane.max-concurrent-lanes` (above cap `1` the bounded detail appends `cap:<n>;
+live:<n>`); a declared budget that cannot fund the lane refuses
+`queue.budget-unmet`; the requesting ref's own consumed sync iteration refuses
+`queue.sync-budget-exhausted`, never another live ref's; otherwise the claim
+acquires the `worktree`-scope lane lease under `queue.leases:<repository>#<ref>`,
+or takes over a stale one with incident evidence.
+
+Each live lane's declared scope is resolved **before** the fence: the
+composition resolves the lease's `(repository, ref)` to that lane's recorded
+worktree — an in-checkout lane reads the invoking checkout — and reads the ref's
+contract projection or plan artifact there, alongside the requesting ref's own
+paths. Only the resolved paths cross into the fence, where the pure plan-overlap
+comparison and the live-lease read decide admission, so the state fence holds no
+filesystem read. A ref with no contract and no plan file at all is a prep lane,
+contributes no paths and never blocks; a live lane whose contract or plan exists
+but cannot be read fails closed, so a delivery claimant is refused rather than
+admitted on a scope nobody could read.
+
+The same declared-scope source and the same pairwise engine back the planning
+read `queue plan --overlap` (GH-497): it reports the declared-path matrix, the
+shared files and the conflict-prone flags, then a deterministic order and
+cap-bounded waves, so a pair the plan calls parallel is admitted here and a pair
+it serializes is refused here. The planning read adds no admission rule of its
+own; see [Delivery Order and Prep Wave](feature-delivery-order.md). The overlap refusal keeps the delivered
+`queue.lease-conflict` identity, exit, category, summary, and remediation, and
+carries the overlapping refs and shared paths in its bounded detail (capped by
+`PLAN_MAX_OVERLAPPING_PATHS`). Store-fence contention (`state.lock.busy`) is transient: the
 claim waits it out within the queue lease TTL and re-decides, and a fence that
 never frees returns its typed `state.*` row rather than a queue relabelling. No
 admission outcome is surfaced as `fallback.internal`, and a refusal appends no

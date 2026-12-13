@@ -639,6 +639,13 @@ type IdentityRow = {
   readonly required: readonly string[];
 };
 
+/**
+ * The two retired presence-only reasons, derived from fragments so the scan
+ * proves their absence without persisting either literal.
+ */
+const RETIRED_CONFIG_SKIP = ["config", "skipped"].join("-");
+const RETIRED_STATE_SKIP = ["state", "skipped"].join("-");
+
 const IDENTITY_ROWS: readonly IdentityRow[] = [
   {
     page: "doc/spec/features/feature-cli-entrypoint.md",
@@ -691,14 +698,18 @@ const IDENTITY_ROWS: readonly IdentityRow[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
-    stale: ["selected/root handling and loaded/skipped facts"],
+    stale: ["selected/root handling and loaded/skipped facts", RETIRED_CONFIG_SKIP],
     required: [
       "Prior-identity fallback",
       "current file wins whenever it exists",
-      "reported **not used**",
+      "not read",
       "not** a configuration warning",
       "composition-time acquisition",
-      "`config-skipped`",
+      "A legacy input is reported only when it is read",
+      "presence-only skip is silent",
+      "`config-read`",
+      "`state-read`",
+      "`override-read`",
       "Machine-global layers never fall back",
       "read-only",
     ],
@@ -707,13 +718,17 @@ const IDENTITY_ROWS: readonly IdentityRow[] = [
     page: "doc/spec/features/feature-projects.md",
     stale: [
       "| Host root | `<PREFIX>_STATE_DIR` (absolute) else `<home>/<brand.stateDirectoryName>` |",
+      RETIRED_STATE_SKIP,
     ],
     required: [
       "Prior-identity host root",
       "prior default root",
       "no current default root is created",
       "single-rooted",
-      "`state-skipped`",
+      "A legacy input is reported only when it is read",
+      "`config-read`",
+      "`state-read`",
+      "`override-read`",
       "extends** [TDR-0022]",
     ],
   },

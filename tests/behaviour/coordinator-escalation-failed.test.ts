@@ -64,9 +64,13 @@ describe("TC-COORD-062 publish failure is classified and never silent", () => {
     expect(held.ok).toBe(true);
     harness.clock.value += 60_000;
     expect(harness.store.fenceStatus().stale).toBe(true);
+    const acquiresBefore = harness.counters.acquireFence;
     const result = await harness.run(["coordinator", "tick", "--json"]);
     expect(result.code).toBe(1);
-    expect(harness.counters.recoverFence).toBeGreaterThanOrEqual(1);
+    // The port recovers the age-stale fence inside its acquire: the publish path
+    // takes no explicit recoverFence, and the escalation still lands.
+    expect(harness.counters.recoverFence).toBe(0);
+    expect(harness.counters.acquireFence - acquiresBefore).toBeGreaterThanOrEqual(1);
     const ledger = readBlockerLedger(harness.store);
     if (!ledger.ok) throw new Error("ledger read failed");
     expect(ledger.value.questions).toHaveLength(1);

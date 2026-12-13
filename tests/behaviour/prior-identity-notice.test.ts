@@ -1,7 +1,7 @@
 /**
  * GH-320 TC-BIN-040..045 — the prior-identity fallback notice.
  *
- * One classification token, four closed reasons, at most one line per source kind
+ * One classification token, three closed reasons, at most one line per source kind
  * per composed program (once per process in production, where one composed
  * program exists per process), on stderr in every mode including `--json`, never
  * in a payload, never an exit-code change, and distinct from both delivered
@@ -265,8 +265,7 @@ describe("TC-BIN-042 no notice appears when no fallback applies", () => {
 });
 
 describe("TC-BIN-043 the notice text is bounded, classified, and redaction-safe", () => {
-  const PATTERN =
-    /^prior-identity-fallback: (config-read|config-skipped|state-read|state-skipped) /u;
+  const PATTERN = /^prior-identity-fallback: (config-read|state-read|override-read) /u;
 
   /**
    * The 400-character bound applies to the fixed prose: the rendered line with
@@ -290,7 +289,7 @@ describe("TC-BIN-043 the notice text is bounded, classified, and redaction-safe"
     expect(fixedProse(body, prior, current).length).toBeLessThanOrEqual(400);
   };
 
-  test("text-contract: all four reasons carry the token, both locations, and the no-move statement", async () => {
+  test("text-contract: all three reasons carry the token, both locations, and the no-move statement", async () => {
     // config-read + state-read.
     await withTrees(
       async ({ checkout, home }) => {
@@ -357,33 +356,42 @@ describe("TC-BIN-043 the notice text is bounded, classified, and redaction-safe"
       },
     );
 
-    // config-skipped + state-skipped.
+    // A both-present tree emits no line: the notice is reported only when a
+    // prior input is read, and the current input wins without reading it.
     const both = {
       [`${CURRENT_CONFIG_DIR}/config.yaml`]: laneYaml(3),
       ".delivery-os/config.yaml": laneYaml(4),
     } as const;
     await withTrees(
       async ({ checkout, home }) => {
-        const run = await runThroughComposition({
-          bin: "jaiship",
-          argv: ["status", "--json"],
-          checkout: checkout.root,
-          home: home.root,
-        });
-        const config = run.notices.find((line) => line.includes("config-skipped"));
-        const state = run.notices.find((line) => line.includes("state-skipped"));
-        expect(config).toBeDefined();
-        expect(state).toBeDefined();
-        assertContract(
-          config ?? "",
-          join(checkout.root, ".delivery-os", "config.yaml"),
-          join(checkout.root, ".jaiship", "config.yaml"),
-        );
-        assertContract(state ?? "", join(home.root, PRIOR_ROOT), join(home.root, CURRENT_ROOT));
+        for (const argv of [["status", "--json"], ["status"]] as const) {
+          const run = await runThroughComposition({
+            bin: "jaiship",
+            argv,
+            checkout: checkout.root,
+            home: home.root,
+          });
+          expect({ argv, exit: run.exitCode }).toEqual({ argv, exit: 0 });
+          expect({ argv, notices: run.notices }).toEqual({ argv, notices: [] });
+        }
       },
       { ...priorRootFiles, [`${CURRENT_ROOT}/host-index.json`]: "{}\n" },
       both,
     );
+
+    // The third read reason: a prior working-name override that was read.
+    await withTrees(async ({ checkout, home }) => {
+      const run = await runThroughComposition({
+        bin: "jaiship",
+        argv: ["status", "--json"],
+        checkout: checkout.root,
+        home: home.root,
+        extra: { DELIVERY_OS_WORKING_NAME: "bad/name" },
+      });
+      const override = run.notices.find((line) => line.includes("override-read"));
+      expect(override).toBeDefined();
+      assertContract(override ?? "", "DELIVERY_OS_WORKING_NAME", "JAISHIP_WORKING_NAME");
+    });
   }, 30_000);
 
   test("text-contract: the reason vocabulary is closed", async () => {
@@ -425,11 +433,9 @@ describe("TC-BIN-044 the new notice is distinct from both delivered warnings", (
       expect(prior.length).toBeGreaterThan(0);
       // The two delivered notices are their own concepts and never reuse the
       // new token; the suite asserts the token is not borrowed by them by
-      // checking every prior line carries one of the four reasons.
+      // checking every prior line carries one of the three reasons.
       for (const line of prior) {
-        expect(line).toMatch(
-          /^prior-identity-fallback: (config-read|config-skipped|state-read|state-skipped) /u,
-        );
+        expect(line).toMatch(/^prior-identity-fallback: (config-read|state-read|override-read) /u);
       }
       const payload = JSON.parse(run.stdout) as { readonly warnings?: readonly string[] };
       for (const warning of payload.warnings ?? []) {

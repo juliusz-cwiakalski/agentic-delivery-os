@@ -621,11 +621,12 @@ const COORDINATOR_KEY_PREFIXES = [
  * Append one validated payload under the NON-CLAIM per-append state write fence
  * rule (AC-F8-7, AC-F10-3).
  *
- * One `acquireFence`; on `state.lock.busy` read `fenceStatus()`, and when the
- * lock is stale perform exactly one `recoverFence` and exactly one retry. A
- * still-busy (or non-stale) fence after that recovery maps to the delivered
- * `state.lock.busy` identity — never to `coordinator.already-running`. The fence
- * is released in a `finally` and never held across a cycle.
+ * One `acquireFence`: the port recovers a holderless stale fence inside its own
+ * bounded acquire (guarded by a removal-time re-read), so the append path takes
+ * no separate `fenceStatus`/`recoverFence` branch. A busy fence — live, or still
+ * held after the port's one recovery — maps to the delivered `state.lock.busy`
+ * identity, never to `coordinator.already-running`. The fence is released in a
+ * `finally` and never held across a cycle.
  */
 export const appendCoordinatorPayload = (
   store: StateStorePort,
@@ -634,14 +635,7 @@ export const appendCoordinatorPayload = (
 ):
   | { readonly ok: true; readonly sequence: number }
   | { readonly ok: false; readonly code: StateFailureCode } => {
-  let acquired = store.acquireFence(token);
-  if (!acquired.ok && acquired.error.code === "state.lock.busy") {
-    const status = store.fenceStatus();
-    if (status.stale) {
-      const recovered = store.recoverFence(token);
-      if (recovered.ok) acquired = store.acquireFence(token);
-    }
-  }
+  const acquired = store.acquireFence(token);
   if (!acquired.ok) {
     return { ok: false, code: classifyReadFailure(acquired.error.code) };
   }

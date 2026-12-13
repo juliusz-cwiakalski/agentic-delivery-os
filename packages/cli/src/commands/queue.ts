@@ -22,13 +22,14 @@ import {
 } from "@delivery-os/core";
 import {
   type BrandIdentity,
+  QUEUE_BATTERY_ONLY_PARK_CAUSES,
   QUEUE_CLAIM_RESULTS,
   QUEUE_DEFAULT_NEXT_ACTIONS,
   QUEUE_DEPENDENCY_MUTATION_RESULTS,
-  QUEUE_BATTERY_ONLY_PARK_CAUSES,
   QUEUE_MAX_NEXT_ACTIONS,
   QUEUE_MAX_REF_CHARS,
   QUEUE_MUTATION_RESULTS,
+  QUEUE_OVERLAP_MAX_REFS,
   QUEUE_PARK_CAUSES,
   QUEUE_READY_MAX_CANDIDATES,
   QUEUE_READY_MAX_POSITIONALS,
@@ -47,6 +48,7 @@ import {
   type QueueMemberEntry,
   type QueueMutationData,
   type QueueNextAction,
+  type QueueOverlapData,
   type QueueParkCause,
   type QueueParkProjection,
   type QueuePlanData,
@@ -232,6 +234,22 @@ export type QueueRuntimeReconcile =
     }
   | QueueRuntimeFailure;
 
+/** A landed orphan-lease sweep (GH-472 AC-06): the released and retained refs. */
+export type QueueRuntimeLeaseReconcile =
+  | {
+      readonly ok: true;
+      readonly result: "released" | "noop";
+      readonly checked: number;
+      readonly released: readonly string[];
+      readonly retained: readonly string[];
+    }
+  | QueueRuntimeFailure;
+
+/** One declared-path overlap read (GH-497): the payload or a classified failure. */
+export type QueueRuntimeOverlap =
+  | { readonly ok: true; readonly data: QueueOverlapData }
+  | QueueRuntimeFailure;
+
 /** Everything the full queue command reads or writes, injected at the edge. */
 export type QueueCommandRuntime = {
   readonly readSchedule: (next: number) => QueueRuntimeSchedule;
@@ -265,8 +283,23 @@ export type QueueCommandRuntime = {
   }) => QueueRuntimeDependencyRemoval;
   /** The tracker-truth reconcile sweep (GH-292 F-5); rides the injected read port. */
   readonly reconcile: (input: { readonly ref?: string }) => Promise<QueueRuntimeReconcile>;
+  /**
+   * The orphan-lease sweep (GH-472 AC-06, PROOF-06): one bounded fence over the
+   * lease ledger, zero tracker reads. Absent keeps the delivered
+   * tracker-reconcile surface and refuses the form.
+   */
+  readonly reconcileLeases?: () => QueueRuntimeLeaseReconcile;
   /** The delivered ready-only definition, preserved byte-for-byte. */
   readonly readyDefinition?: CommandDefinition;
+  /**
+   * The declared-path overlap read behind `queue plan --overlap <ref...>`
+   * (GH-497): the composition reads each ref's contract projection and the
+   * repository patterns, then returns the matrix, order and waves. Absent
+   * refuses the form rather than answering an empty success.
+   */
+  readonly readOverlap?: (
+    refs: readonly string[],
+  ) => QueueRuntimeOverlap | Promise<QueueRuntimeOverlap>;
   /**
    * The group-scoped work read behind `queue list --project <productKey>`
    * (GH-309 F-5, F-6). Absent means group scoping is not composed.
@@ -511,6 +544,33 @@ const reconcileData = (swept: QueueRuntimeReconcile): QueueReconcileData => {
   };
 };
 
+/** The `queue reconcile --leases` payload (GH-472 AC-06): counts and ref sets. */
+const leaseReconcileData = (swept: QueueRuntimeLeaseReconcile): Record<string, unknown> => {
+  if (!swept.ok) throw new Error("lease reconcile failure is not data");
+  return {
+    result: swept.result,
+    checked: swept.checked,
+    released: swept.released,
+    retained: swept.retained,
+    degraded: [],
+  };
+};
+
+/** The sweep's human summary names every released and retained ref. */
+const isLeaseReconcileData = (
+  data: unknown,
+): data is {
+  readonly result: string;
+  readonly checked: number;
+  readonly released: readonly string[];
+  readonly retained: readonly string[];
+} =>
+  typeof data === "object" &&
+  data !== null &&
+  "released" in data &&
+  "retained" in data &&
+  "checked" in data;
+
 /** Failures print `result=refused` before the classified refusal. */
 const humanFailure = (): string => "result=refused\n";
 
@@ -529,8 +589,10 @@ export const createQueueCommandDefinition = (runtime: QueueCommandRuntime): Comm
     "--until",
     "--reason",
     "--ref",
+    "--leases",
     "--project",
     "--product",
+    "--overlap",
     "--watch",
   ],
   ...(runtime.watch === undefined
@@ -552,10 +614,18 @@ export const createQueueCommandDefinition = (runtime: QueueCommandRuntime): Comm
     "--product",
   ],
   positionals: { max: QUEUE_READY_MAX_POSITIONALS },
-  humanText: (data: unknown): string =>
-    isProductScopedWorkData(data)
+  humanText: (data: unknown): string => {
+    if (isLeaseReconcileData(data)) {
+      return [
+        `result=${data.result}; checked=${data.checked}; released=${data.released.length}; retained=${data.retained.length}; degraded=none`,
+        ...(data.released.length === 0 ? [] : [`released: ${data.released.join(", ")}`]),
+        ...(data.retained.length === 0 ? [] : [`retained: ${data.retained.join(", ")}`]),
+      ].join("\n");
+    }
+    return isProductScopedWorkData(data)
       ? renderProductScopedWorkText(data)
-      : renderQueueHuman(data as never),
+      : renderQueueHuman(data as never);
+  },
   humanFailureText: (): string => humanFailure(),
   handler: async (invocation) => {
     if (invocation.flags["--watch"] !== undefined) {
@@ -620,6 +690,30 @@ export const createQueueCommandDefinition = (runtime: QueueCommandRuntime): Comm
       return { data: toQueueReadData(read.schedule, read.degraded) };
     }
     if (subcommand === "plan") {
+      if (invocation.flags["--overlap"] !== undefined) {
+        if (invocation.flags["--next"] !== undefined) {
+          return fullGrammarRejection("overlap-next-conflict");
+        }
+        const requested: string[] = [];
+        for (const token of invocation.positionals.slice(1)) {
+          if (!REF_SHAPE.test(token) || token.length > QUEUE_MAX_REF_CHARS) {
+            return fullGrammarRejection("overlap-ref");
+          }
+          const canonical = canonicalQueueRef(token);
+          if (canonical === undefined) return fullGrammarRejection("overlap-ref");
+          requested.push(canonical);
+        }
+        if (requested.length > QUEUE_OVERLAP_MAX_REFS) {
+          return fullGrammarRejection("overlap-refs");
+        }
+        if (new Set(requested).size !== requested.length) {
+          return fullGrammarRejection("overlap-duplicate");
+        }
+        if (runtime.readOverlap === undefined) return invocationRefusal("overlap-unavailable");
+        const overlapRead = await runtime.readOverlap(requested);
+        if (!overlapRead.ok) return runtimeFailure(overlapRead);
+        return { data: overlapRead.data };
+      }
       if (first !== undefined) return fullGrammarRejection("plan-positionals");
       const next = parseNext(invocation.flags["--next"]);
       if (next < 0) return fullGrammarRejection("next");
@@ -708,6 +802,19 @@ export const createQueueCommandDefinition = (runtime: QueueCommandRuntime): Comm
     }
     if (subcommand === "reconcile") {
       if (first !== undefined) return fullGrammarRejection("reconcile-positionals");
+      if (invocation.flags["--leases"] !== undefined) {
+        // The two arms are exclusive (GH-472 AC-06): a named ref is the
+        // tracker sweep, `--leases` is the lease-ledger sweep.
+        if (invocation.flags["--ref"] !== undefined) {
+          return fullGrammarRejection("ref-leases-conflict");
+        }
+        if (runtime.reconcileLeases === undefined) {
+          return invocationRefusal("reconcile-leases-unavailable");
+        }
+        const sweptLeases = runtime.reconcileLeases();
+        if (!sweptLeases.ok) return runtimeFailure(sweptLeases);
+        return { data: leaseReconcileData(sweptLeases) };
+      }
       const refFlag = invocation.flags["--ref"];
       const refCanonical = typeof refFlag === "string" ? canonicalQueueRef(refFlag) : undefined;
       if (refFlag !== undefined && refCanonical === undefined) {
