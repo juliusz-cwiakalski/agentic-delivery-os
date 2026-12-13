@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-517"
-revision: 11
+revision: 12
 generatedBy: "contract revise@0.1.0"
 title: "Landed changes reach the final pr state: canonical delivery merge gate, durable completions, and owner add-ons as typed open items"
 kind: "fix"
@@ -168,7 +168,7 @@ proofs:
     - {id: "PROOF-13", criterion: "AC-10", establishes: "A green lifecycle quality-gates outcome never satisfies the merge transaction.", observable: "The merge freshness cases over a green delivery.quality-gates.v1 outcome with a missing and with a stale full-battery verification.", predicate: "The merge refuses with its delivered absent or stale verification code and does not land; a fresh full battery with the same head and gate-set is the only verification that lands.", method: "test", notProven: "A merge path that consumes the capsule event instead of the fenced record.", test: "TC-12", expectedOnBase: "green", requiredForMerge: true}
   tests:
     - {id: "TC-01", path: "tests/behaviour/workflow-guard-completion.test.ts", case: "AC-01 a full-lifecycle fixture reports pr before and after the landing"}
-    - {id: "TC-02", path: "tests/behaviour/verify-gates-persistence.test.ts", case: "AC-02 the real composition records delivery.quality-gates.v1 and the real fold advances gates through pr, and the base has no such mode"}
+    - {id: "TC-02", path: "tests/behaviour/verify-gates-persistence.test.ts", case: "AC-02 the verify flag grammar refuses an undeclared flag and accepts --quality-gates, the real composition records delivery.quality-gates.v1 and the real fold advances gates through pr, and the base has no such mode"}
     - {id: "TC-03", path: "tests/behaviour/workflow-guard-completion.test.ts", case: "AC-03 the GH-486 model keeps every completed state after a moved base and still reaches pr"}
     - {id: "TC-04", path: "tests/behaviour/workflow-guard-completion.test.ts", case: "AC-04 a recorded passing preflight completes without a fresh admission run"}
     - {id: "TC-05", path: "tests/behaviour/blockers-owner-gate.test.ts", case: "AC-05 an unmet owner add-on becomes one typed owner gate that blockers answer closes"}
