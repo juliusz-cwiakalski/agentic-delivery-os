@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 35
-generatedBy: "contract add@0.1.0"
+revision: 36
+generatedBy: "contract set@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
 changeType: "feat"
@@ -13,7 +13,7 @@ squash:
   commitMessage: "A command's sync state record and its non-gating effect intent land in one shard batch and one fsync. The resident service drains intents at least once through idempotent consumers, with bounded concurrency, declared backoff, a dead-letter bound and lag metrics. The ticket's non-gating effects become async while every gating kind stays sync, and spend change names a pending or dead-lettered effect instead of reporting a zero."
 milestone: "M6: Efficient change delivery"
 goal:
-  statement: "With a live service, a command's sync state record and the intent for every non-gating effect it produces become durable in one shard batch and one fsync, so both or neither; with no live service the async pair is not written and one durable dropped record names each omitted effect, so a half pair is never possible. The resident service drains each intent at least once through idempotent consumers and dead-letters it after a durable attempt bound, the command's result names what is committed and what is queued or dropped, a bounded outbox never blocks the sync path and its lag is visible per shard in state service stats and the telemetry artifact, and the #378 join names a pending, dead-lettered or dropped effect instead of rendering a zero."
+  statement: "With a live service, a command's sync state record and the async intents it produces land in one shard batch and one fsync, sync record first, so both or neither; with no live service the intent is the offline outbox TDR-0090 D6 declares, appended before the sync record and replayed when a service drains it, so a returned command never loses an effect silently. The resident service drains each intent at least once through idempotent consumers, retries with a durable attempt count and dead-letters it after a declared bound, the command's result names what is committed and what is queued or dropped, a bounded outbox writes one terminal dropped record per omitted effect at the bound and never blocks the sync path, its lag is visible per shard in state service stats and the telemetry artifact, and the #378 join names a pending, dead-lettered or dropped effect instead of rendering a zero."
   docs:
     - "doc/spec/features/feature-state-layer.md"
     - "doc/spec/features/feature-resident-daemon.md"
@@ -25,11 +25,12 @@ goal:
     - "doc/decisions/TDR-0090-resident-state-service-architecture.md"
     - "doc/decisions/TDR-0092-state-sharding-and-retention.md"
     - "doc/decisions/00-register.md"
+    - "doc/decisions/00-index.md"
   scope:
     in:
-      - "With a live service, a durable async intent written in the same shard batch and the same group-commit flush as the producer record it follows, with a deterministic idempotency key per effect class"
-      - "A declared offline degradation: with no live service the async pair is not written at all and one durable dropped record per batch names each omitted effect identity, so a half pair and a silent loss are both impossible"
-      - "A drainer in the resident service, one loop per served shard started by the startup shard sweep with a lazy engine load, bounded concurrency, declared retry and backoff, a durable attempt bound, restart re-drive, and apply through idempotent consumer ports"
+      - "With a live service, one shard batch and one fsync carry the sync state record first and the async intents it produces second, with a deterministic idempotency key per effect class"
+      - "With no live service, the intent is the offline outbox TDR-0090 D6 declares: the intent is appended before the sync record and replayed when a service drains it, so no returned command loses an effect silently"
+      - "A drainer in the resident service, one loop per loaded shard: the group store at service start and a change shard when it first loads, with bounded concurrency, declared retry and backoff, a durable attempt bound, restart re-drive, and apply through idempotent consumer ports"
       - "The #488 classification applied to the ticket's async list, with every gating record kind left sync"
       - "A command result that names the committed record ids and the queued or dropped effect ids, and a backpressure policy that never blocks the sync path"
       - "Per-shard outbox lag (pending, oldest age, applied, dead-lettered and dropped) in state service stats and the service telemetry artifact, an unloaded shard named unknown and never zero, and a state outbox family that inspects and replays a dead-lettered effect"
