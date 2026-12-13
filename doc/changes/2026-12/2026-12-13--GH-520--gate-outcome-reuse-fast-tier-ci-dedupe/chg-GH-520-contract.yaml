@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 40
+revision: 41
 generatedBy: "contract revise@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
@@ -182,9 +182,11 @@ work:
         - "tests/structure/inventory.json"
         - {path: "tests/structure/port-contract-inventory.test.ts", access: "read"}
         - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
+        - "tests/behaviour/preflight-pass.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Add the five optional provenance keys to CAPSULE_PAYLOAD_FIELDS and to CapsuleGatePayload and keep the payload closed"
+          action: "Add the five optional provenance keys to CAPSULE_PAYLOAD_FIELDS and to CapsuleGatePayload and keep the payload closed, and update tests/behaviour/preflight-pass.test.ts to assert exactly the five optional keys tier, productTreeHash, baseTreeHash, toolchainHash and reusedFromSha in the declared order"
           verify: [{cite: "cmd-capsule"}]
         - id: "PH-01-S02"
           action: "Declare the tier vocabulary, the two gate set identities, the closed step table with each step's input paths and the tier membership as data-only contracts, register their exports and update the contract-export inventory fixture with every new module and export"
@@ -193,12 +195,12 @@ work:
           action: "Add the pure projection of a declared tier into its ordered plan with the subset and refinement rules, the closed evidence-path grammar and the exclusion rule the step input paths serve"
           verify: [{cite: "cmd-inventory"}]
         - id: "PH-01-S04"
-          action: "Declare verify.tiers and verify.evidence-paths in the typed catalog and refuse an unknown step, an incomplete full tier, an illegal prefix and an exclusion that reads a step input"
+          action: "Declare verify.tiers and verify.evidence-paths in the typed catalog and refuse an unknown step, an incomplete full tier, an illegal prefix and an exclusion that reads a step input, and update the operator contract baseline's configurationKeyCount to the exact declared count 118 with no range or subset check"
           verify: [{cite: "cmd-config"}]
         - id: "PH-01-S05"
           action: "Declare both tiers and the evidence-path list in .jaiship/config.yaml, add the new files to the content inventory and to the file census"
           verify: [{cite: "cmd-config"}, {cite: "cmd-inventory"}]
-      verify: [{cite: "cmd-capsule"}, {cite: "cmd-config"}, {gate: "ts-invariants"}]
+      verify: [{cite: "cmd-capsule"}, {cite: "cmd-config"}, {gate: "ts-invariants"}, {gate: "ts-test"}]
       dependsOn: []
       handover:
         required: false
