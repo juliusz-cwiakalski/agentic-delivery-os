@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 4
-generatedBy: "contract classify@0.1.0"
+revision: 5
+generatedBy: "contract revise@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
 changeType: "feat"
@@ -91,7 +91,7 @@ facts:
   - {id: "VFACT-09", statement: "The workflow declares no concurrency group today.",
      check: {kind: "read", target: ".github/workflows/ci.yml#on", observed: "ci.yml triggers on push to main, main-tools, feat/** and fix/** and on pull_request to main and main-tools, and declares no concurrency key."}}
   - {id: "VFACT-10", statement: "The aggregate check chain has twenty-one steps and its order is pinned.",
-     check: {kind: "read", target: ["package.json#check", "tests/gate/gate-wiring-invariants.test.ts#PRECHECK_STEP"], observed: "package.json check chains lint, format:check, typecheck, the changeset pre-check, test, check:boundaries and the fourteen invariant steps, and the invariants suite asserts steps.length is 21 with the pre-check before pnpm test."}}
+     check: {kind: "read", target: ["package.json#check", "tests/gate/gate-wiring-invariants.test.ts#PRECHECK_STEP"], observed: "package.json check chains lint, format:check, typecheck, the changeset pre-check, test, check:boundaries and the fifteen invariant steps, and the invariants suite asserts steps.length is 21 with the pre-check before pnpm test."}}
   - {id: "VFACT-11", statement: "The selective test runner is the one declared data-driven selector under pnpm test.",
      check: {kind: "read", target: "scripts/gate/battery-durations.ts#FAIL_OPEN_CONDITIONS", observed: "battery-durations run is what pnpm test invokes and it declares the five fail-open conditions, so a new tier must reuse it rather than invent a second selector."}}
   - {id: "VFACT-12", statement: "A new package.json script may not be an alternate aggregate, and check:fast is not one.",
