@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-521"
-revision: 11
-generatedBy: "contract revise@0.1.0"
+revision: 12
+generatedBy: "contract set@0.1.0"
 title: "Compose commit, pull request and squash messages from one typed change context and declarative templates"
 kind: "feature"
 changeType: "feat"
@@ -355,7 +355,7 @@ work:
             - "packages/cli/src/production.ts"
             - {path: "tests/behaviour/message-command.test.ts", edit: "add"}
           verify: [{cite: "cmd-structure"}]
-      verify: [{cite: "cmd-typecheck"}, {cite: "cmd-structure"}, {cite: "cmd-suites"}]
+      verify: [{cite: "cmd-typecheck"}, {cite: "cmd-structure"}, {cite: "cmd-structure-suite"}, {gate: "ts-test"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
@@ -643,7 +643,7 @@ work:
             - "doc/spec/features/feature-quality-gates-and-pr.md"
             - "tests/golden/message-examples.test.ts"
           verify: [{cite: "cmd-golden"}]
-      verify: [{cite: "cmd-help"}, {cite: "cmd-prompt"}, {cite: "cmd-suites"}]
+      verify: [{cite: "cmd-help"}, {cite: "cmd-prompt"}, {gate: "ts-test"}]
       dependsOn: ["PH-05"]
       handover:
         required: false
@@ -651,6 +651,7 @@ work:
   commands:
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-structure", spec: {argv: ["bun", "test", "tests/structure/commit-contract.test.ts", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-structure-suite", spec: {argv: ["bun", "test", "tests/structure"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-sanitizer", spec: {argv: ["bun", "test", "tests/behaviour/commit-message.test.ts", "tests/behaviour/commit-subject-derived.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-phase", spec: {argv: ["bun", "test", "tests/behaviour/commit-from-phase.test.ts", "tests/behaviour/phase-commit-message.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-commit", spec: {argv: ["bun", "test", "tests/behaviour/commit-command.test.ts", "tests/behaviour/commit-telemetry.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
@@ -660,7 +661,6 @@ work:
     - {name: "cmd-boundaries", spec: {argv: ["pnpm", "check:boundaries"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-golden", spec: {argv: ["bun", "test", "tests/golden"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-acceptance", spec: {argv: ["bun", "test", "tests/acceptance"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-suites", spec: {argv: ["bun", "test", "tests/behaviour", "tests/structure", "tests/golden"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["contract", "thin-coverage", "first-of-a-kind", "data", "irreversible", "protected-path"]
   removed: []
@@ -673,6 +673,6 @@ flags:
     - {id: "RSK-06", statement: "The context hash or the telemetry grows large.", mitigation: "The hash is fixed size and the context itself is never stored in telemetry; the record payload stays a declared member list."}
     - {id: "RSK-07", statement: "The pull request body breaks a consumer that expects the contract description verbatim.", mitigation: "The title stays verbatim, the body change is called out in the GH-496 spec and tests, and a repository override can restore a description-only body."}
 notes:
-  - {name: "command-policy-bound", readBy: ["pm", "coder", "reviewer"], text: "The contract cites only vectors the merge-base command policy admits (bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries, git diff) and no verify slot names a file the change creates, because preflight runs every cited vector once on the authoring tree, where a new suite does not exist yet. The directory vector bun test tests/behaviour tests/structure tests/golden executes every proof suite the change adds at PH-02 and again at PH-06; the acceptance vector runs at PH-05 and the narrow vectors name the delivered suites nearest each surface. pnpm check, pnpm lint, pnpm test and jaiship message lint run as coder and gate evidence outside the contract (DEC-07)."}
+  - {name: "command-policy-bound", readBy: ["pm", "coder", "reviewer"], text: "The contract cites only vectors the merge-base command policy admits (bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries, git diff) plus the repository gate ts-test, which runs pnpm test in CI, and no verify slot names a file the change creates, because preflight runs every cited vector once on the authoring tree, where a new suite matches nothing and bun test exits 1. The structure, acceptance and golden directories execute the suites the change adds under those surfaces. The behaviour suites are executed by the ts-test gate: a behaviour-directory run is not repeatable on a shared host (two process-heavy cases exceed the 5-second default under load) and its corpus case lints this change's pm-notes, which carries no phases block and belongs to the PM. pnpm check, pnpm lint and jaiship message lint run as coder and gate evidence outside the contract (DEC-07)."}
   - {name: "dogfood-sequencing", readBy: ["pm", "coder", "reviewer"], text: "This change's own commits before PH-04 use the delivered inline path; from PH-04 its step, review, workflow and contract commits render through the service, and its landing and pull request text from PH-05. PH-00 authors the acceptance and characterization suites before the coder starts: the acceptance test is expected red there and green from PH-05. PH-06 records the dogfood evidence in the change artifacts and in the phase note, never as contract progress. The repository squash setting PR_BODY is an owner action and an operational prerequisite, never a code change; message landing is the backstop that keeps a fallback out of the inventory shape."}
   - {name: "definitions-and-flags", readBy: ["pm", "toolsmith", "readiness-reviewer"], text: "The six definitions land through @toolsmith and the .ados-claude tree is regenerated, never hand-edited: the reviewer, readiness-reviewer, contract-author and pm definitions name the batch verbs, and the coder and pr-manager definitions name message pr as the pull request source. Classification is the PM's and the owner gate's, never this author's choice: contract, thin-coverage and first-of-a-kind are the merge-base surface-map proposals, and data, security, irreversible and protected-path are the owner's gate. The change touches .opencode/agents/**, which the merge-base map protects, so the owner gate is what admits PH-06's definitions."}
