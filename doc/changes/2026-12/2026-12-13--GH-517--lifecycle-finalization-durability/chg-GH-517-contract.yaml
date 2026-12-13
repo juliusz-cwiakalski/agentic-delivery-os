@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-517"
-revision: 13
-generatedBy: "contract revise@0.1.0"
+revision: 14
+generatedBy: "contract set@0.1.0"
 title: "Landed changes reach the final pr state: canonical delivery merge gate, durable completions, and owner add-ons as typed open items"
 kind: "fix"
 changeType: "fix"
@@ -200,7 +200,11 @@ work:
         - "packages/cli/src/commands/verify.ts"
         - "packages/cli/src/help.ts"
         - "tests/structure/content-inventory.test.ts"
-        - "tests/behaviour/verify-change-rejections.test.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "tests/behaviour/verify-gates-surface.test.ts"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/structure/cli-edge-seam.test.ts"
       steps:
         - id: "PH-01-S01"
           action: "Add the delivery.quality-gates.v1 identity and the --quality-gates mode: resolve package.json scripts.check, run it once under the confined runner, and append one gate.outcome with the declared local suite set and no merge record"
@@ -214,6 +218,9 @@ work:
         - id: "PH-01-S04"
           action: "Declare --quality-gates as a boolean flag in the verify command definition's flags list (requiresValue stays --head) and dispatch it to the quality-gates handler, register the verify-gates help page and row, update the content-inventory allowance row for any new export, and prove an undeclared flag is refused before the handler while the accepted form reaches the quality-gates handler"
           verify: [{cite: "cmd-gates"}, {gate: "ts-aggregate"}]
+        - id: "PH-01-S05"
+          action: "Compose the --quality-gates handler in the CLI edge seam, re-export the quality identity from the core contracts index, and update the public surface inventory and CLI seam pins"
+          verify: [{cite: "cmd-gates"}, {cite: "cmd-boundary"}]
       verify: [{cite: "cmd-gates"}, {cite: "cmd-workflow"}, {cite: "cmd-boundary"}]
       dependsOn: []
       handover:
@@ -229,6 +236,7 @@ work:
         - "packages/cli/src/production.ts"
         - "tests/behaviour/workflow-guard-completion.test.ts"
         - "tests/behaviour/workflow-fold.test.ts"
+        - "tests/behaviour/admission-preflight.test.ts"
       steps:
         - id: "PH-02-S01"
           action: "Remove the duplicate admission re-run at the preflight state and complete preflight over the recorded change.preflight.v1 outcome"
@@ -237,7 +245,7 @@ work:
           action: "Keep the fold completion-only: a completed phase.transition is invalidated only by an explicit reopen, and no later read re-evaluates a completed state"
           verify: [{cite: "cmd-workflow"}]
         - id: "PH-02-S03"
-          action: "Replay the GH-474 and GH-486 models against a moved base in the guard-completion and fold suites"
+          action: "Replay the GH-474 and GH-486 models against a moved base in the admission-preflight, guard-completion and fold suites"
           verify: [{cite: "cmd-workflow"}]
         - id: "PH-02-S04"
           action: "Typecheck the core and cli changes"
@@ -278,20 +286,17 @@ work:
       criteria: ["AC-05"]
       paths:
         - "packages/core/src/domain/change-brief.ts"
-        - "packages/core/src/domain/change-open-items.ts"
-        - "packages/core/src/domain/blockers.ts"
-        - "packages/core/src/domain/surface-map.ts"
-        - "packages/core/src/contracts/blockers.ts"
         - "packages/core/src/contracts/workflow.ts"
         - "packages/cli/src/commands/blockers.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/help.ts"
         - "tests/behaviour/blockers-owner-gate.test.ts"
-        - "tests/behaviour/blockers-brief.test.ts"
         - "tests/behaviour/brief-change-state.test.ts"
-        - "tests/behaviour/blockers-change-arm.test.ts"
         - "doc/planning/oss-tooling/milestones/m1/commands/blockers.md"
         - "doc/planning/oss-tooling/cli-command-registry.md"
+        - "packages/cli/src/commands/brief.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
       steps:
         - id: "PH-04-S01"
           action: "Derive one pure rule over the active flags, the add-on table, the revision-less signatures and the surface-map touch, enumerate exactly irreversible sign-off and the conditional protected-path owner gate as owner-signable, and reuse checkSurfaceMap for the touch"
@@ -307,6 +312,9 @@ work:
           verify: [{cite: "cmd-owner"}]
         - id: "PH-04-S05"
           action: "Mount the sync verb, register its help and update the blockers reference and the command registry"
+          verify: [{cite: "cmd-owner"}, {cite: "cmd-typecheck"}]
+        - id: "PH-04-S06"
+          action: "Wire the brief command projection and re-export the owner-add-on pure rule from the core domain and package index surfaces"
           verify: [{cite: "cmd-owner"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-owner"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-03"]
