@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-517"
 revision: 5
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Landed changes reach the final pr state: canonical delivery merge gate, durable completions, and owner add-ons as typed open items"
 kind: "fix"
 changeType: "fix"
@@ -328,7 +328,7 @@ work:
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts", "tests/checks/conformance-workflow.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["contract", "thin-coverage"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Two added guard facts change the workflow contract and could surprise a reader that pins the fact list.", mitigation: "No export name changes, the port inventory is untouched, and TC-06 plus the typecheck and aggregate gates cover the vocabulary."}
