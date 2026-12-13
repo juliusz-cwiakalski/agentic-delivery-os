@@ -50,7 +50,7 @@ import {
   routeRecord,
   type ShardReadTarget,
 } from "./routing.js";
-import { verifyStoreDirectory } from "./verify.js";
+import { verifyStoreDirectoryStable } from "./verify.js";
 
 /** The single-store factory the composition delegates one shard at a time. */
 export type SingleStoreFactory = (
@@ -277,13 +277,23 @@ export const createShardedStateStore = (
       return fail("state.store.unknown", { path: root });
     }
     for (const item of selected) {
-      const verified = verifyStoreDirectory({
-        edge: options.edge,
-        storeDirectory: item.dir,
-        workspaceId,
-        shard: item.name,
-        reportClosure: item.name !== "group",
-      });
+      const subStore = storeFor(item.dir);
+      const verified = verifyStoreDirectoryStable(
+        {
+          edge: options.edge,
+          storeDirectory: item.dir,
+          workspaceId,
+          shard: item.name,
+          reportClosure: item.name !== "group",
+        },
+        {
+          liveFence: () => {
+            const status = subStore.fenceStatus();
+            return status.held && !status.stale;
+          },
+          sleep: (milliseconds) => options.edge.sleep(milliseconds),
+        },
+      );
       if (!verified.ok) {
         return fail(verified.failure.code, {
           path: verified.failure.path,

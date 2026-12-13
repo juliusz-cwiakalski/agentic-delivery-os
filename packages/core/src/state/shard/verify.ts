@@ -11,13 +11,13 @@
 import { STATE_SCHEMA_VERSION, type StateRecord, type StateShardVerifyEntry } from "#contracts";
 import type { StateRuntimeEdge } from "../edge.js";
 import { verifyLedger } from "../ledger.js";
-import { isShardClosed, readSegmentManifest, segmentDigest } from "./retention.js";
 import {
   activeLedgerPath,
   derivedSegmentBase,
   listSealedSegments,
   type SealedSegment,
 } from "./layout.js";
+import { isShardClosed, readSegmentManifest, segmentDigest } from "./retention.js";
 
 export type ShardVerificationFailure = {
   readonly code: "state.store.torn" | "state.schema.mismatch";
@@ -86,15 +86,18 @@ const verifySegmentText = (
   };
 };
 
-/** Verify one store directory (a shard or the group store). */
-export const verifyStoreDirectory = (input: {
+/** The inputs one store-directory verification reads. */
+export type ShardVerificationInput = {
   readonly edge: StateRuntimeEdge;
   readonly storeDirectory: string;
   readonly workspaceId: string;
   readonly shard: string;
   readonly schemaVersion?: string;
   readonly reportClosure?: boolean;
-}): ShardVerification => {
+};
+
+/** Verify one store directory (a shard or the group store). */
+export const verifyStoreDirectory = (input: ShardVerificationInput): ShardVerification => {
   const { edge, storeDirectory, workspaceId, shard } = input;
   const schemaVersion = input.schemaVersion ?? STATE_SCHEMA_VERSION;
   const segments = listSealedSegments(edge, storeDirectory);
@@ -190,4 +193,103 @@ export const verifyStoreDirectory = (input: {
       ...(closed === undefined ? {} : { closed }),
     },
   };
+};
+
+/**
+ * The declared bounded stable observation (GH-518 DEC-01): five observations at
+ * a 10 ms base plus 0-10 ms deterministic jitter.
+ */
+export const STABLE_OBSERVATION_ATTEMPTS = 5;
+export const STABLE_OBSERVATION_BASE_MS = 10;
+const STABLE_OBSERVATION_JITTER_MS = 10;
+
+/** Deterministic 0-10 ms jitter for one observation attempt (no ambient RNG). */
+export const stableObservationJitter = (attempt: number): number =>
+  (attempt * 2_654_435_761) % (STABLE_OBSERVATION_JITTER_MS + 1);
+
+/** One instant's view of a store directory: sealed segments and active bytes. */
+export type StoreObservation = {
+  readonly segments: readonly SealedSegment[];
+  readonly segmentBytes: readonly number[];
+  readonly activeBytes: number;
+};
+
+/** Observe the sealed segment list and the active ledger's byte size. */
+export const observeStoreDirectory = (input: {
+  readonly edge: StateRuntimeEdge;
+  readonly storeDirectory: string;
+  readonly workspaceId: string;
+}): StoreObservation => {
+  const segments = listSealedSegments(input.edge, input.storeDirectory);
+  const activePath = activeLedgerPath(input.storeDirectory, input.workspaceId);
+  return {
+    segments,
+    segmentBytes: segments.map((segment) => input.edge.byteSize(segment.path)),
+    activeBytes: input.edge.exists(activePath) ? input.edge.byteSize(activePath) : 0,
+  };
+};
+
+/** Whether two observations saw the same bytes (so a verdict cannot be stale). */
+export const sameStoreObservation = (left: StoreObservation, right: StoreObservation): boolean =>
+  left.activeBytes === right.activeBytes &&
+  left.segments.length === right.segments.length &&
+  left.segments.every((segment, index) => {
+    const other = right.segments[index];
+    return (
+      other !== undefined &&
+      segment.path === other.path &&
+      segment.from === other.from &&
+      segment.to === other.to &&
+      left.segmentBytes[index] === right.segmentBytes[index]
+    );
+  });
+
+/**
+ * The one bounded stable observation every production verify path uses (GH-518
+ * DEC-01, RFIND-11): observe, verify through `verifyStoreDirectory`, re-observe,
+ * and retry a torn verdict while the observation moved or a live non-stale fence
+ * is held. A torn verdict is reported only when two consecutive observations are
+ * identical with no live fence, or at the declared attempt bound.
+ *
+ * An unreadable active ledger is a torn verdict at its first record; a failure
+ * anywhere else is not swallowed (RFIND-18).
+ */
+export const verifyStoreDirectoryStable = (
+  input: ShardVerificationInput,
+  options: {
+    readonly liveFence: () => boolean;
+    readonly sleep: (milliseconds: number) => void;
+  },
+): ShardVerification => {
+  const activePath = activeLedgerPath(input.storeDirectory, input.workspaceId);
+  for (let attempt = 1; ; attempt += 1) {
+    const before = observeStoreDirectory(input);
+    let verified: ShardVerification;
+    try {
+      verified = verifyStoreDirectory(input);
+    } catch (error) {
+      let readable = true;
+      try {
+        if (input.edge.exists(activePath)) input.edge.readText(activePath);
+      } catch {
+        readable = false;
+      }
+      if (readable) throw error;
+      return {
+        ok: false,
+        failure: {
+          code: "state.store.torn",
+          path: activePath,
+          record: 1,
+          detail: "the active ledger cannot be read",
+        },
+      };
+    }
+    if (verified.ok) return verified;
+    if (verified.failure.code === "state.schema.mismatch") return verified;
+    const after = observeStoreDirectory(input);
+    if (sameStoreObservation(before, after) && !options.liveFence()) return verified;
+    if (attempt >= STABLE_OBSERVATION_ATTEMPTS) return verified;
+    options.sleep(STABLE_OBSERVATION_BASE_MS + stableObservationJitter(attempt));
+  }
 };

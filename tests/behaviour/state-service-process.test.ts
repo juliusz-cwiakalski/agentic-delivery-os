@@ -484,6 +484,23 @@ describe("GH-518 AC-04 status guidance, idempotent ensure and the stopped-servic
       // The status line follows the marker: the shard now reads migrated.
       const status = await runComposed(root, ["state", "service", "status", "--json"]);
       expect(dataOfRun(status)["shard"]).toEqual({ state: "migrated" });
+
+      // A post-migration append moves the ledger head, so both `status` and
+      // `ensure` must agree that the shard is stale (GH-518 RFIND-13).
+      const appended = await runComposed(root, storeWriteArgv("window-gh518-ensure-2"));
+      expect(appended.exitCode).toBe(0);
+      const staleStatus = await runComposed(root, ["state", "service", "status", "--json"]);
+      expect(dataOfRun(staleStatus)["shard"]).toEqual({
+        state: "not-migrated",
+        next: `${BINARY} state service migrate`,
+      });
+      const reEnsured = await runComposed(root, ["state", "service", "ensure", "--json"]);
+      expect(reEnsured.exitCode).toBe(0);
+      expect(dataOfRun(reEnsured)["result"]).toBe("migrated");
+      expect(dataOfRun(reEnsured)["snapshotsWritten"]).toBe(1);
+      expect(dataOfRun(reEnsured)["shard"]).toEqual({ state: "migrated" });
+      const freshStatus = await runComposed(root, ["state", "service", "status", "--json"]);
+      expect(dataOfRun(freshStatus)["shard"]).toEqual({ state: "migrated" });
     } finally {
       removeRoot(root);
     }

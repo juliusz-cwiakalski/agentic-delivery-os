@@ -7,6 +7,7 @@
 import { describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { stateServiceAdminOperation } from "../../packages/cli/src/service-main";
 import {
   STATE_SALVAGE_PAYLOAD_SCHEMA,
   STATE_SALVAGE_RECORD_KEY,
@@ -422,17 +423,32 @@ describe("GH-518 AC-02 the composed salvage verb classifies at the derived base"
       expect(dryData?.["verb"]).toBe("salvage");
       expect(dryData?.["dryRun"]).toBe(true);
       expect(dryData?.["salvaged"]).toBe(false);
+      expect(dryData?.["position"]).toBeNull();
       expect(readFileSync(active).equals(ledgerBefore)).toBe(true);
       expect(readFileSync(archive).equals(archiveBefore)).toBe(true);
+
+      // The human no-op is truthful in both modes (GH-518 RFIND-12): no
+      // invented position, no "record null".
+      const dryHuman = await runComposed(base, ["state", "salvage", "--dry-run"]);
+      expect(dryHuman.exitCode).toBe(0);
+      expect(dryHuman.stdout).toContain("no terminal tail, nothing removed");
+      expect(dryHuman.stdout).not.toContain("record null");
+      expect(dryHuman.stdout).not.toContain("would be removed");
 
       const applied = await runComposed(base, ["state", "salvage", "--json"]);
       expect(applied.exitCode).toBe(0);
       const appliedData = envelopeDataOf(applied);
       expect(appliedData?.["dryRun"]).toBe(false);
       expect(appliedData?.["salvaged"]).toBe(false);
+      expect(appliedData?.["position"]).toBeNull();
       expect(readFileSync(active).equals(ledgerBefore)).toBe(true);
       expect(readFileSync(archive).equals(archiveBefore)).toBe(true);
       expect(salvageLinesOf(readFileSync(active, "utf8"))).toHaveLength(0);
+
+      const applyHuman = await runComposed(base, ["state", "salvage"]);
+      expect(applyHuman.exitCode).toBe(0);
+      expect(applyHuman.stdout).toContain("no terminal tail, nothing removed");
+      expect(applyHuman.stdout).not.toContain("record null");
     } finally {
       removeRoot(base);
     }
@@ -558,46 +574,11 @@ describe("GH-518 AC-02 the composed salvage verb classifies at the derived base"
 // dry run and no byte changes.
 // ---------------------------------------------------------------------------
 
-/** Serve the same preview body the production admin composition returns. */
+/** Serve the production admin composition's own salvagePreview branch. */
 const salvagePreviewAdmin =
   (store: StateStorePort) =>
-  (_root: string, request: StateServiceOperationRequest): StateServiceResult<StateJsonValue> => {
-    if (request.operation !== "salvagePreview") {
-      return { ok: false, error: { reason: "service-unavailable", detail: "not composed" } };
-    }
-    const preview = store.salvagePreview;
-    if (preview === undefined) {
-      return { ok: false, error: { reason: "service-unavailable", detail: "state.store.unknown" } };
-    }
-    const planned = preview();
-    if (!planned.ok) {
-      return {
-        ok: true,
-        value: {
-          status: "torn",
-          code: planned.error.code,
-          position: planned.error.location.record ?? null,
-          path: planned.error.location.path,
-        },
-      };
-    }
-    const plan = planned.value;
-    return {
-      ok: true,
-      value:
-        plan.status === "no-op"
-          ? { status: "no-op", records: plan.records }
-          : {
-              status: "salvageable",
-              position: plan.position,
-              keptRecords: plan.keptRecords,
-              truncationOffset: plan.truncationOffset,
-              removedBytes: plan.removedBytes,
-              removedRecords: plan.removedRecords,
-              quarantinedBytes: plan.quarantinedBytes,
-            },
-    };
-  };
+  (_root: string, request: StateServiceOperationRequest): StateServiceResult<StateJsonValue> =>
+    stateServiceAdminOperation({ store, newToken: () => "salvage-preview" }, request);
 
 describe("GH-518 AC-02 a live service answers the salvage dry run and writes nothing", () => {
   test("the service-backed dry run returns the tear classification with no byte changed", async () => {

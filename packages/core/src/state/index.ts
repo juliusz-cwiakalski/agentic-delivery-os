@@ -65,11 +65,10 @@ import {
   activeLedgerPath,
   derivedSegmentBase,
   listSealedSegments,
-  type SealedSegment,
   shardDirectory,
 } from "./shard/layout.js";
 import { isShardClosed, sealActiveSegment } from "./shard/retention.js";
-import { verifyStoreDirectory } from "./shard/verify.js";
+import { verifyStoreDirectory, verifyStoreDirectoryStable } from "./shard/verify.js";
 import { isStorageExhaustion } from "./storage-error.js";
 
 export {
@@ -297,7 +296,12 @@ export {
   type SplitOutcome,
   splitStateRoot,
 } from "./shard/split.js";
-export { verifyStoreDirectory } from "./shard/verify.js";
+export {
+  observeStoreDirectory,
+  sameStoreObservation,
+  verifyStoreDirectory,
+  verifyStoreDirectoryStable,
+} from "./shard/verify.js";
 export { readSpendLedger } from "./spend-reads.js";
 export {
   appendTelemetryBaseline,
@@ -355,13 +359,15 @@ export type StateStoreOptions = {
    */
   readonly verifyOnOpen?: boolean;
   /**
-   * The resolved fence wait bound in milliseconds (GH-486 AC-06, DEC-04).
+   * The resolved fence wait bound in milliseconds (GH-486 AC-06, GH-518 DEC-03).
    *
-   * Absent uses the delivered default (40 attempts at a 25 ms base with 0-10 ms
-   * jitter, about 1.0-1.4 s). `0` makes exactly one attempt (the `--no-wait`
-   * form); a positive value bounds the total wait (the `--wait-ms <n>` form).
-   * The value arrives through the entrypoint invocation fact, never an ambient
-   * read.
+   * Absent uses the declared 8,000 ms default; a resolved value is clamped to
+   * the 30,000 ms cap. `0` makes exactly one attempt (the `--no-wait` form); a
+   * positive value bounds the total wait (the `--wait-ms <n>` form). Pacing is
+   * 25 ms doubling to a 500 ms per-delay cap plus 0-10 ms jitter, with each
+   * delay clipped to the remaining bound. The value arrives through the
+   * entrypoint invocation fact, never an ambient read; the CLI always passes
+   * the resolved bound, and an embedder that omits the option gets the default.
    */
   readonly fenceWaitMs?: number;
   /**
@@ -397,21 +403,6 @@ const FENCE_RETRY_JITTER_MS = 10;
  * the cap and the elapsed wait is clipped to the remaining bound.
  */
 const FENCE_RETRY_CAP_MS = 500;
-
-/**
- * The bounded stable observation a composed read takes (GH-518 DEC-01): the
- * sealed segment list and the active ledger's byte size are observed, the store
- * is verified, both are re-observed, and a torn verdict that coincides with a
- * changed observation or a live fence is re-read up to the declared bound.
- * A read still acquires no fence; the bound is declared, never ambient.
- */
-const OBSERVATION_ATTEMPTS = 5;
-const OBSERVATION_BASE_MS = 10;
-const OBSERVATION_JITTER_MS = 10;
-
-/** Deterministic 0-10 ms jitter for one observation attempt (no ambient RNG). */
-const observationJitter = (attempt: number): number =>
-  (attempt * 2_654_435_761) % (OBSERVATION_JITTER_MS + 1);
 
 /**
  * Deterministic jitter for one attempt (GH-486 DEC-04): derived from the fence
@@ -900,40 +891,6 @@ export const createSingleStateStore = (
     return ok({ records: verification.records, evidence: baseEvidence(verification.records) });
   };
 
-  /**
-   * One observation of the composed store (GH-518 DEC-01): the sealed segment
-   * list with each segment's byte size and the active ledger's byte size. Two
-   * identical observations mean the bytes a verdict was taken over did not move.
-   */
-  type StoreObservation = {
-    readonly segments: readonly SealedSegment[];
-    readonly segmentBytes: readonly number[];
-    readonly activeBytes: number;
-  };
-
-  const observeStore = (): StoreObservation => {
-    const segments = listSealedSegments(edge, stateDirectory);
-    return {
-      segments,
-      segmentBytes: segments.map((segment) => edge.byteSize(segment.path)),
-      activeBytes: edge.exists(ledgerPath) ? edge.byteSize(ledgerPath) : 0,
-    };
-  };
-
-  const sameObservation = (left: StoreObservation, right: StoreObservation): boolean =>
-    left.activeBytes === right.activeBytes &&
-    left.segments.length === right.segments.length &&
-    left.segments.every((segment, index) => {
-      const other = right.segments[index];
-      return (
-        other !== undefined &&
-        segment.path === other.path &&
-        segment.from === other.from &&
-        segment.to === other.to &&
-        left.segmentBytes[index] === right.segmentBytes[index]
-      );
-    });
-
   /** A live (non-stale) writer fence: the signal that bytes are landing. */
   const liveFenceHeld = (): boolean => {
     const lock = lockState();
@@ -959,40 +916,28 @@ export const createSingleStateStore = (
   }> => {
     const header = readHeader();
     if (!header.ok) return header;
-    for (let attempt = 1; ; attempt += 1) {
-      const before = observeStore();
-      let verified: ReturnType<typeof verifyStoreDirectory>;
-      try {
-        verified = verifyStoreDirectory({
-          edge,
-          storeDirectory: stateDirectory,
-          workspaceId: identity.workspaceId,
-          shard: "group",
-        });
-      } catch {
-        // An unreadable store path is a torn verdict, never an internal fault:
-        // the delivered read classified it the same way (GH-518 keeps that).
-        return torn(ledgerPath, 1);
-      }
-      if (verified.ok) {
-        return ok({
-          records: verified.records,
-          evidence: baseEvidence(verified.records),
-        });
-      }
-      const failure = verified.failure;
-      if (failure.code === "state.schema.mismatch") {
-        return fail("state.schema.mismatch", { path: failure.path, record: failure.record });
-      }
-      const after = observeStore();
-      if (sameObservation(before, after) && !liveFenceHeld()) {
-        return torn(failure.path, failure.record);
-      }
-      if (attempt >= OBSERVATION_ATTEMPTS) {
-        return torn(failure.path, failure.record);
-      }
-      edge.sleep(OBSERVATION_BASE_MS + observationJitter(attempt));
+    const verified = verifyStoreDirectoryStable(
+      {
+        edge,
+        storeDirectory: stateDirectory,
+        workspaceId: identity.workspaceId,
+        shard: "group",
+      },
+      { liveFence: liveFenceHeld, sleep: (milliseconds) => edge.sleep(milliseconds) },
+    );
+    if (verified.ok) {
+      return ok({
+        records: verified.records,
+        evidence: baseEvidence(verified.records),
+      });
     }
+    if (verified.failure.code === "state.schema.mismatch") {
+      return fail("state.schema.mismatch", {
+        path: verified.failure.path,
+        record: verified.failure.record,
+      });
+    }
+    return torn(verified.failure.path, verified.failure.record);
   };
 
   // The optional open-time verify (GH-486 AC-04, PROOF-10): a torn or
@@ -1888,13 +1833,16 @@ export const createSingleStateStore = (
       let records = 0;
       let singleClosed: boolean | undefined;
       for (const item of selected) {
-        const verified = verifyStoreDirectory({
-          edge,
-          storeDirectory: item.directory,
-          workspaceId: identity.workspaceId,
-          shard: item.shard,
-          reportClosure: item.shard !== "group",
-        });
+        const verified = verifyStoreDirectoryStable(
+          {
+            edge,
+            storeDirectory: item.directory,
+            workspaceId: identity.workspaceId,
+            shard: item.shard,
+            reportClosure: item.shard !== "group",
+          },
+          { liveFence: liveFenceHeld, sleep: (milliseconds) => edge.sleep(milliseconds) },
+        );
         if (!verified.ok) {
           return fail(verified.failure.code, {
             path: verified.failure.path,

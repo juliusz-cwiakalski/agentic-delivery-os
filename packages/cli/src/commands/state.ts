@@ -731,7 +731,10 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
       };
       const mode = record.dryRun === true ? " --dry-run" : "";
       if (record.salvaged !== true) {
-        return record.position === undefined
+        // A verified or empty ledger carries no position (the JSON envelope
+        // keeps `position: null`), so a null position is the no-op branch in
+        // both the dry run and the apply (GH-518 RFIND-12).
+        return record.position === undefined || record.position === null
           ? `state salvage${mode} (state arm): no terminal tail, nothing removed`
           : `state salvage${mode} (state arm): a terminal tail at record ${String(record.position)}, ${String(record.removedBytes)} byte(s) would be removed`;
       }

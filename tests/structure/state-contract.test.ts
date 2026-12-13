@@ -612,15 +612,20 @@ describe("GH-518 the salvage and ensure surface and the one composition owner", 
     expect(command).toContain('if (positionals[0] === "salvage") return salvageHandler');
   });
 
-  test("migrate composes the sealed archive through verifyStoreDirectory, not a second loop", () => {
+  test("migrate composes the sealed archive through the one stable verify, not a second loop", () => {
     const serviceMain = sourceOf("packages/cli/src/service-main.ts");
+    const inspectShard = serviceMain.slice(
+      serviceMain.indexOf("const inspectComposedShard"),
+      serviceMain.indexOf("const shardActivation = ("),
+    );
+    expect(inspectShard).toContain("verifyStoreDirectoryStable(");
+    expect(inspectShard).toContain("loadComposedStateServiceEngine({");
+    expect(inspectShard).not.toContain("loadVerifiedStateServiceEngine({");
     const migrateShard = serviceMain.slice(
       serviceMain.indexOf("const migrateShard"),
       serviceMain.indexOf("const shardActivation = ("),
     );
-    expect(migrateShard).toContain("verifyStoreDirectory({");
-    expect(migrateShard).toContain("loadComposedStateServiceEngine({");
-    expect(migrateShard).not.toContain("loadVerifiedStateServiceEngine({");
+    expect(migrateShard).toContain("inspectComposedShard(composition)");
     // ensure composes the migration and never starts the resident service.
     const ensure = serviceMain.slice(serviceMain.indexOf("ensure: async"));
     expect(ensure).toContain("migrateShard(composition, dryRun)");

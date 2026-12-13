@@ -5,7 +5,7 @@
  * asserts its own precondition before the read.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   ERROR_TABLE,
@@ -13,6 +13,7 @@ import {
   STATE_SCHEMA_VERSION,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
+import { createStateStore } from "../../packages/core/src/state/index";
 import { analyzeTear, buildRecord, verifyLedger } from "../../packages/core/src/state/ledger";
 import {
   createTestEdge,
@@ -25,6 +26,14 @@ import {
   type TestEdge,
   withinFence,
 } from "../fixtures/state/harness";
+import {
+  ensureHeader,
+  groupLedgerPath,
+  renumber,
+  runComposed,
+  stateRootOf,
+  writeLedger,
+} from "../fixtures/state/shard-harness";
 
 type Fixture = {
   readonly before: string;
@@ -565,6 +574,36 @@ describe("GH-518 AC-01 the composed read tolerates an in-flight frame and takes 
     }
   });
 
+  test("the production sharded verifyShards re-observes an in-flight frame", () => {
+    const root = makeTempRoot("gh518-inflight-verifyshards");
+    try {
+      const identity = makeIdentity(root);
+      const { store } = openStore(identity);
+      seed(store, 3);
+      const stable = ledgerText(identity);
+      const inFlight = `${stable}{"schemaVersion":"delivery.state.v1","kind":"park"`;
+      expect(inFlight).not.toBe(stable);
+      // The production composition (`createStateStore` -> createShardedStateStore)
+      // resolves `state verify` through verifyShards; the first ledger read sees
+      // the partial frame and the next observation is the settled bytes.
+      const observing = createStateStore(identity, {
+        driver: "jsonl",
+        edge: inFlightEdge(identity, inFlight, stable),
+      });
+
+      const verified = observing.verifyShards?.("group");
+      expect(verified).toBeDefined();
+      if (verified === undefined) return;
+      expect(verified.ok).toBe(true);
+      if (!verified.ok) return;
+      expect(verified.value.selector).toBe("group");
+      expect(verified.value.entries.map((entry) => entry.records)).toEqual([3]);
+      expect(verified.value.records).toBe(3);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
   test("an unchanging tear with no live fence is still refused at its position", () => {
     const root = makeTempRoot("gh518-genuine-tear");
     try {
@@ -640,6 +679,15 @@ describe("GH-518 AC-01 the composed read tolerates an in-flight frame and takes 
 
 setDefaultTimeout(180_000);
 
+// Fidelity limit (GH-518 RFIND-15): the four writers simulate the command seam
+// at the append/fence path every named command shares. `commit`,
+// `review finding add` and `step done` each resolve to one fenced store append
+// after their own argument validation, so the race this test exercises is the
+// append a partial frame exposes to `state verify`. The commands themselves are
+// not spawned: each needs a tracked change fixture (contract and plan) and its
+// process startup would close the contention window the ticket reports. The
+// fifth process does drive the real production `state verify --shard` command,
+// so the read composition under the race is the production one.
 const STRESS_SHARD = "GH-518";
 const STRESS_WORKSPACE = "default";
 const STRESS_WRITERS = 4;
@@ -820,6 +868,37 @@ describe("GH-518 AC-01 four concurrent writers and a verifying reader on one sha
       expect(settled.envelope?.["error"]).toBeUndefined();
       expect(JSON.stringify(settled.envelope)).not.toContain("state.store.torn");
     } finally {
+      removeRoot(base);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GH-518 RFIND-18 — an unreadable active ledger is the delivered torn verdict
+// (state kind, exit 2), not an internal fault, and only that read failure is
+// converted: every other verification failure is left to surface.
+// ---------------------------------------------------------------------------
+
+describe("GH-518 an unreadable ledger is classified torn at the command boundary", () => {
+  test("state verify reports state.store.torn with the state kind at exit 2", async () => {
+    const base = makeTempRoot("gh518-unreadable-ledger");
+    const stateRoot = await stateRootOf(base);
+    const ledger = groupLedgerPath(stateRoot);
+    try {
+      ensureHeader(stateRoot);
+      writeLedger(ledger, renumber([{ kind: "park", key: "key-1", payload: { index: 1 } }]));
+      chmodSync(ledger, 0o000);
+
+      const run = await runComposed(base, ["state", "verify", "--json"]);
+      expect(run.exitCode).toBe(2);
+      const error = run.envelope?.["error"] as Record<string, unknown> | undefined;
+      // The state domain's torn verdict reaches the command boundary; it is
+      // not an internal fault and never an empty store.
+      expect(error?.["code"]).toBe("state.store.torn");
+      expect(String(error?.["summary"])).toContain("state verify: state.store.torn");
+      expect(JSON.stringify(run.envelope)).not.toContain("checksum");
+    } finally {
+      chmodSync(ledger, 0o600);
       removeRoot(base);
     }
   });
