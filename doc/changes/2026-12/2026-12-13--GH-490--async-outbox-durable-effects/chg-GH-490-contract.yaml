@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 44
+revision: 45
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -72,7 +72,7 @@ criteria:
   - {id: "AC-09", type: "example", statement: "Given a change whose telemetry effect is pending, dead-lettered or dropped, when spend change runs, then the delivered report member is byte-identical and an additive outbox member names those effect identities, and the closeout cost row is PARTIAL with those identities as missingSource instead of a zero."}
   - {id: "AC-10", type: "example", statement: "Given the five async classes, when an intent is enqueued, then its idempotency key is derived exactly from its class and identity, its schema is delivery.outbox.effect.async.v1, an unknown class or schema is refused, and the delivered delivery.outbox.effect.v1 payload still parses."}
   - {id: "AC-11", type: "example", statement: "Given commit and closeout, when each returns, then the sync record is committed and the result names the committed record ids and the queued effect ids, and a crash before the drain leaves those queued ids true while the restart applies each once."}
-  - {id: "AC-12", type: "example", statement: "Given the reconciled pages and the release, when the current-truth checks run, then the state-layer, resident-daemon, cost-join, event-taxonomy and measurement pages and the state command reference state the outbox, the classification, the bounds, the lag and the replay, both pages restate the ref-aware routing rule, the routing amendment is recorded in a scoped-superseding decision record with the register row updated, and the changeset names a minor release."}
+  - {id: "AC-12", type: "example", statement: "Given the reconciled pages, the decision record and the release, when the current-truth checks run, then the state-layer, resident-daemon, cost-join, event-taxonomy and measurement pages and the state command reference state the outbox, the classification, the bounds, the lag and the replay, both pages restate the ref-aware routing rule, doc/decisions/TDR-0093-async-outbox-routing-scope.md is indexed in 00-index.md and the register with TDR-0092 D-1 scoped-superseded for outbox.effect while TDR-0090 D3/D6 stay unamended, and the changeset names a minor release."}
 facts:
   - {id: "VFACT-01", statement: "The delivered outbox is one record kind with one payload schema and three effect kinds.",
      check: {kind: "read", target: "packages/core/src/contracts/daemon.ts#OUTBOX_EFFECT_RECORD_KIND", observed: "OUTBOX_EFFECT_RECORD_KIND is outbox.effect, OUTBOX_EFFECT_PAYLOAD_SCHEMA is delivery.outbox.effect.v1, OUTBOX_EFFECT_KEY_PREFIX is outbox.effects: and EFFECT_KINDS is exactly tracker-transition, tracker-comment and commit (effects.ts:13)."}}
