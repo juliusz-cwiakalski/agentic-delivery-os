@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 24
+revision: 25
 generatedBy: "contract revise@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
@@ -154,7 +154,7 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Compose the salvage verb over the delivered operation"
-      goal: "jaiship state salvage [--dry-run] composes the delivered fenced salvage with one base-aware classification shared by dry-run and apply, a deterministic envelope, a dry run that writes nothing, quarantine evidence, a reported no-op on a verified ledger and a mid-record refusal with zero mutation, and the help and command reference name it."
+      goal: "jaiship state salvage [--dry-run] composes the delivered fenced salvage with one base-aware classification shared by dry-run and apply, a deterministic envelope, a dry run that writes nothing, quarantine evidence, a reported no-op on a verified ledger and a mid-record refusal with zero mutation, the same read-only classification answers on a service-backed store, and the help and command reference name it."
       criteria: ["AC-02"]
       paths:
         - "packages/cli/src/commands/state.ts"
@@ -163,6 +163,10 @@ work:
         - "packages/core/src/state/index.ts"
         - "packages/core/src/contracts/state.ts"
         - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/contracts/state-service.ts"
+        - "packages/core/src/state/service/client.ts"
+        - "packages/core/src/state/service/protocol.ts"
+        - "packages/core/src/state/service/server.ts"
         - "packages/core/src/state/shard/composition.ts"
         - "tests/behaviour/state-salvage.test.ts"
         - "tests/behaviour/state-salvage-invariants.test.ts"
@@ -171,7 +175,7 @@ work:
         - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
       steps:
         - id: "PH-02-S01"
-          action: "Add the salvage handler to the state command definition and mount the verb in the state family: --dry-run and apply classify through the same base-aware composed verdict, with the active ledger verified at the derived segment base exactly as verifyStoreDirectory composes it, forwarding the shard composition's salvage preview to that verdict; --dry-run writes nothing; apply acquires the delivered fence, calls store.salvage(handle), releases the fence and maps the delivered refusals unchanged"
+          action: "Add the salvage handler to the state command definition and mount the verb in the state family: --dry-run and apply classify through the same base-aware composed verdict, with the active ledger verified at the derived segment base exactly as verifyStoreDirectory composes it, forwarding the shard composition's salvage preview to that verdict; --dry-run writes nothing; apply acquires the delivered fence, calls store.salvage(handle), releases the fence and maps the delivered refusals unchanged; serve that same read-only classification to a live service through one salvagePreview operation on the service contract, its request frame, the client and the server, so a service-backed dry run answers without a fence and writes no byte"
           verify: [{cite: "cmd-salvage"}, {cite: "cmd-salvage-invariants"}]
         - id: "PH-02-S02"
           action: "Shape one deterministic envelope carrying arm, verb, dryRun, salvaged, record counts, removed bytes and records, the quarantine reference and the tear position, stable across a repeat run"
