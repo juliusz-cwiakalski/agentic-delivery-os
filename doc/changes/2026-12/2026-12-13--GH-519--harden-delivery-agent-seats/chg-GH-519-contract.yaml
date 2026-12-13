@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-519"
-revision: 6
+revision: 7
 generatedBy: "contract revise@0.1.0"
 title: "Harden the delivery agent seats: the PM non-coding edit boundary, the permitted commit-range gate, the foreground-only runner and the thin committer"
 kind: "feature"
@@ -89,8 +89,8 @@ decisions:
    why: "The harness runs subagents asynchronously, and a backgrounded command plus a sleep-poll is the inefficiency the retro recorded.", consequences: ["The pm wait rule is reworded to one foreground blocking runner delegation", "Any surface still naming run_mode after the change is a defect"], status: "accepted"}
   - {id: "DEC-05", question: "How thin is the committer?", choice: "It invokes jaiship commit once and reports the envelope; it states the no-preflight rule and that a calling agent may invoke the primitive directly where its seat permits, and keeps every pinned phrase.",
    why: "The primitive already validates staging, identity and the message atomically, so a multi-turn preflight it would repeat spends turns for no evidence.", consequences: ["No behavior change to the primitive", "The role-conformance and prompt-inventory assertions stay valid"], status: "accepted"}
-  - {id: "DEC-06", question: "Who authors the definitions, given the closed executor enum?", choice: "@toolsmith authors the three definitions; the phase names it in the title and goal, the coder's steps are the golden, tests, plugin, changeset and docs, and the executor enum is unchanged.",
-   why: "AGENTS.md sends every definition edit through @toolsmith, and widening the enum is a schema change this ticket does not need.", consequences: ["No coder step authors a prompt", "The regenerated plugin is read as the mechanical result of the authored source"], status: "accepted"}
+  - {id: "DEC-06", question: "Who authors the definitions, given the closed executor enum?", choice: "@toolsmith authors the three definitions: PH-01's title and goal name the definitions author, every PH-01 step is a dispatch instruction to @toolsmith, the coder's steps are the mechanical golden, tests, plugin, changeset and doc work, and the closed executor enum stays unchanged.",
+   why: "AGENTS.md sends every definition edit through @toolsmith, the PM and coder definitions forbid either role from authoring or editing a definition, and the executor enum admits only coder, doc-syncer and acceptance-author.", consequences: ["No coder step authors or edits a definition", "The regenerated plugin is read as the mechanical result of the authored source", "A definition-authoring executor stays out of the executor enum, which is unchanged"], status: "accepted"}
   - {id: "DEC-07", question: "Which commands may the contract cite?", choice: "Only vectors the merge-base command policy admits: bun test and pnpm typecheck; the build script, pnpm lint and pnpm format:check run as coder or gate evidence outside the contract.",
    why: "The contract write, the lint and the preflight refuse any cited vector outside the declared allowlist, and the allowlist's bun run scripts/checks token admits no script file, so the conformance scripts are cited through their test suites.", consequences: ["The plugin currency is proven by contract-plugin-current, which runs the build script itself", "The prompt, V1-frontmatter, help/guide and changeset scans run as cited bun test suites"], status: "accepted"}
   openQuestions:
