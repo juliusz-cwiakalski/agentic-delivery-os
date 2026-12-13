@@ -10,11 +10,11 @@ import {
   createBlockersCommandDefinition,
 } from "../../packages/cli/src/commands/blockers";
 import type { ChangeOpenItemsDocument } from "../../packages/core/src/contracts/index";
+import { ownerAddOnsOf } from "../../packages/core/src/domain/change-brief";
 import {
   emptyOpenItemsDocument,
   parseOpenItemsValue,
 } from "../../packages/core/src/domain/change-open-items";
-import { ownerAddOnsOf } from "../../packages/core/src/domain/change-brief";
 
 const BRAND = {
   productName: "Jaiship",

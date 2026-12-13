@@ -160,7 +160,7 @@ const renderHeadHuman = (data: {
   readonly remedy?: string;
 }): string =>
   [
-    `target=gates`,
+    "target=gates",
     `mode=head`,
     `head=${data.head}`,
     `verdict=${data.verdict}`,

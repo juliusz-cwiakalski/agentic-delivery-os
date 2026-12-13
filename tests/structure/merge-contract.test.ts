@@ -22,8 +22,8 @@ import {
   MERGE_GATE_SET_SCHEMA_VERSIONS,
   MERGE_GATE_SURFACES,
   MERGE_GIT_OPERATIONS,
-  QUALITY_GATES_GATE_SET,
   type MergeGateEntry,
+  QUALITY_GATES_GATE_SET,
 } from "../../packages/core/src/contracts/index";
 
 const ROOT = process.cwd();

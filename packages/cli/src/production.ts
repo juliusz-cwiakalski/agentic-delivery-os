@@ -159,6 +159,7 @@ import type {
   HarnessBindingResolution,
   HarnessProfileView,
   HarnessSelectionView,
+  OwnerAddOnReport,
   QueueDeclaredScope,
 } from "@delivery-os/core";
 import {
@@ -283,7 +284,6 @@ import {
   orderProjectEntries,
   ownerAddOnsOf,
   PREFLIGHT_GATE_SET,
-  protectedTouches,
   PRIOR_NAMESPACE_NAMES,
   PRODUCTION_DEFAULTS,
   type PreflightLiteralSearch,
@@ -313,6 +313,7 @@ import {
   projectMemberOutcomeOfHealth,
   projectStateRoot,
   proposeFlags,
+  protectedTouches,
   queueParkRecordKey,
   rankBlockerQuestions,
   readActiveLeases,
@@ -398,7 +399,6 @@ import type {
   WorkflowGuardFactSource,
   WorkflowShape,
 } from "@delivery-os/core/contracts";
-import type { OwnerAddOnReport } from "@delivery-os/core";
 import {
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   type BrandIdentity,
@@ -409,10 +409,6 @@ import {
   CHANGE_LOCK_MAX_ATTEMPTS,
   CHANGE_LOCK_RETRY_MS,
   CHANGE_LOCK_STALENESS_MS,
-  MERGE_GATE_SET_SCHEMA_VERSION,
-  QUALITY_GATES_GATE_SET,
-  QUALITY_GATES_SCRIPT_NAME,
-  QUALITY_GATES_TIMEOUT_MS,
   CLOSEOUT_INTEGRATION_BASE,
   CLOSEOUT_MILESTONE_PAGE_SIZE,
   CLOSEOUT_OPERATION_TIMEOUT_MS,
@@ -489,6 +485,7 @@ import {
   MERGE_GATE_ERROR_PREFIX,
   MERGE_GATE_ERROR_SUFFIX,
   MERGE_GATE_ERROR_TEMPLATE,
+  MERGE_GATE_SET_SCHEMA_VERSION,
   MERGE_MERGED_READ_FALLBACK_LIMIT,
   type MergeDeliveryRequestInput,
   type MilestoneReadObservation,
@@ -511,6 +508,9 @@ import {
   type ProviderSleep,
   type ProviderWorkItemRefResolution,
   type ProviderZoneFacts,
+  QUALITY_GATES_GATE_SET,
+  QUALITY_GATES_SCRIPT_NAME,
+  QUALITY_GATES_TIMEOUT_MS,
   QUEUE_DEFAULT_NEXT_ACTIONS,
   QUEUE_PARK_RECORD_KIND,
   QUEUE_REF_PATTERN,
@@ -4770,7 +4770,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           const map = readSuiteMap();
           return map.ok && map.declared ? map.value.local : [];
         },
-        readHeadSha: async () => readRepositoryFacts({ cwd, io: nodeRepositoryIo() }).head.sha,
+        readHeadSha: () => commitRuntime.currentHead(),
         // The lifecycle recorder's one non-gating `gate.outcome` append goes
         // through the same change capsule the other verify writers use.
         capsule: { append: (request) => changeCapsule.append(request) },

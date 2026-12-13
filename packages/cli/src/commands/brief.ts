@@ -9,10 +9,10 @@
  */
 import {
   type BundleReadReport,
-  projectBrief,
   changeBriefProjection,
-  renderBriefHuman,
   type OwnerAddOnReport,
+  projectBrief,
+  renderBriefHuman,
 } from "@delivery-os/core";
 import {
   type BrandIdentity,

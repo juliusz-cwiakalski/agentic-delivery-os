@@ -451,6 +451,7 @@ export const WORKFLOW_STATE_GUARDS = {
   ],
 } as const satisfies Readonly<Record<WorkflowState, readonly string[]>>;
 
+export type { WorkflowGuardFact };
 /**
  * The guard facts a state's exit owes (AC-44; DEC-11). The vocabulary lives in
  * the contracts tier; a fact is `true` when the read surface observed the
@@ -459,7 +460,6 @@ export const WORKFLOW_STATE_GUARDS = {
  * guard unknown and nothing is recorded.
  */
 export { WORKFLOW_GUARD_FACTS };
-export type { WorkflowGuardFact };
 
 /**
  * The one declarative guard table (12, the state table).

@@ -140,14 +140,16 @@ describe("TC-SPAR-005 the grammar is unchanged by the suite map", () => {
     expect(name.length).toBeGreaterThan(0);
   });
 
-  test("the command definition still declares two positionals and exactly one declared flag", async () => {
+  test("the command definition declares two positionals and the two gates flags", async () => {
     const { createVerifyCommandDefinition } = await import(
       "../../packages/cli/src/commands/verify"
     );
     const definition = createVerifyCommandDefinition(combinedRuntime());
     expect(definition.positionals?.max).toBe(2);
-    // GH-412 R40: `--head` is the one declared flag, scoped to the `gates`
-    // subcommand by the handler; the delivered sibling forms refuse it.
-    expect(definition.flags ?? []).toEqual(["--head"]);
+    // GH-412 R40: `--head` is scoped to the `gates` subcommand by the handler.
+    // GH-517 API-2 adds the boolean `--quality-gates` recorder flag; neither is
+    // a value-taking flag beyond `--head`, and the sibling forms refuse both.
+    expect(definition.flags ?? []).toEqual(["--head", "--quality-gates"]);
+    expect(definition.requiresValue ?? []).toEqual(["--head"]);
   });
 });

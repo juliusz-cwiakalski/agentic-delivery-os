@@ -504,7 +504,10 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ["<binary> verify <change|gates|deploy> <ref> [--head <sha>] [--quality-gates]"],
     [
       ["--head <sha>", "With `gates`, read the named pushed head's CI only"],
-      ["--quality-gates", "With `gates`, run the aggregate quality command once and record the lifecycle outcome"],
+      [
+        "--quality-gates",
+        "With `gates`, run the aggregate quality command once and record the lifecycle outcome",
+      ],
     ],
     [
       "<binary> verify change GH-242",

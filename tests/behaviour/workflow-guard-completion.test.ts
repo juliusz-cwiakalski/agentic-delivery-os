@@ -28,9 +28,9 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import type { BrandIdentity, CapsuleEvent, CredentialPort } from "@delivery-os/core/contracts";
+import { runEntrypoint } from "../../packages/cli/src/entrypoint";
 import type { CommandProgram } from "../../packages/cli/src/index";
 import { runCli } from "../../packages/cli/src/index";
-import { runEntrypoint } from "../../packages/cli/src/entrypoint";
 import {
   createProductionComposer,
   type ProductionCompositionFacts,
@@ -330,11 +330,7 @@ const buildProbe = async (
   mkdirSync(join(repo, ".jaiship"), { recursive: true });
   writeFileSync(join(repo, ".jaiship/config.yaml"), CONFIG, "utf8");
   mkdirSync(join(repo, SYNTHETIC_BRAND.configDirectoryName), { recursive: true });
-  writeFileSync(
-    join(repo, SYNTHETIC_BRAND.configDirectoryName, "config.yaml"),
-    CONFIG,
-    "utf8",
-  );
+  writeFileSync(join(repo, SYNTHETIC_BRAND.configDirectoryName, "config.yaml"), CONFIG, "utf8");
   writeFileSync(
     join(repo, "package.json"),
     JSON.stringify({ name: "gh517-fixture", private: true, scripts: { check: "bun --version" } }),
@@ -996,9 +992,7 @@ describe("GH-517 TC-06 flag confirmation before preflight and the late reopen", 
       operation: "reopen",
       outcome: "landed",
     });
-    expect(git(probe.root, ["log", "-1", "--format=%B"])).toContain(
-      "reason flag-confirmed:seed-7",
-    );
+    expect(git(probe.root, ["log", "-1", "--format=%B"])).toContain("reason flag-confirmed:seed-7");
 
     // A replay appends nothing: the next run completes the reopened preflight
     // over the recorded outcome and confirmation, and no second reopen lands.

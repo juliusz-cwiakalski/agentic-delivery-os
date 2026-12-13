@@ -254,8 +254,7 @@ export const ownerAddOnsOf = (input: {
   for (const flag of input.activeFlags) {
     for (const addOn of CHANGE_BRIEF_FLAG_ADD_ONS[flag]) {
       const signOff = flag === OWNER_SIGN_OFF_FLAG && addOn.name === OWNER_SIGN_OFF_NAME;
-      const protectedTouch =
-        flag === PROTECTED_TOUCH_FLAG && addOn.name === PROTECTED_TOUCH_NAME;
+      const protectedTouch = flag === PROTECTED_TOUCH_FLAG && addOn.name === PROTECTED_TOUCH_NAME;
       const ownerSignable = signOff || protectedTouch;
       const applicable = protectedTouch ? input.touchesMap : true;
       const met = signOff

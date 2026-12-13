@@ -19,10 +19,7 @@ import {
   type ContractYamlPort,
   type WorkflowState,
 } from "../../packages/core/src/contracts/index";
-import {
-  changeBriefProjection,
-  ownerAddOnsOf,
-} from "../../packages/core/src/domain/change-brief";
+import { changeBriefProjection, ownerAddOnsOf } from "../../packages/core/src/domain/change-brief";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 
 const port: ContractYamlPort = {

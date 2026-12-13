@@ -1871,6 +1871,7 @@ export {
   type SupervisionClassification,
   summarizeSupervision,
 } from "./supervise.js";
+export { protectedTouches } from "./surface-map.js";
 export {
   buildWorkflowCompletionEvent,
   buildWorkflowNext,
@@ -1881,6 +1882,7 @@ export {
   evaluateWorkflowGuard,
   foldWorkflowState,
   isWorkflowReopenReason,
+  type LateFlagConfirmationReopen,
   mergeWorkflowTransitions,
   nextWorkflowStep,
   planLateFlagConfirmationReopen,
@@ -1899,7 +1901,6 @@ export {
   type WorkflowGuardFacts,
   type WorkflowGuardVerdict,
   type WorkflowInput,
-  type LateFlagConfirmationReopen,
   type WorkflowJudgment,
   type WorkflowStepPosition,
   type WorkflowTransition,
@@ -1911,4 +1912,3 @@ export {
   workflowStateOf,
   workflowTransitionsOf,
 } from "./workflow-state.js";
-export { protectedTouches } from "./surface-map.js";

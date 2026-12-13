@@ -14,18 +14,6 @@
  */
 
 import {
-  type BrandIdentity,
-  type CapsuleAppendResult,
-  type CapsuleEvent,
-  type ContractDocument,
-  FALLBACK_INVOCATION_CODE,
-  type PhaseTransitionRecord,
-  type WorkflowFactSource,
-  type WorkflowFactSourceMap,
-  type WorkflowGuardFactObservation,
-  WORKFLOW_STATES,
-} from "@delivery-os/core/contracts";
-import {
   buildWorkflowCompletionEvent,
   buildWorkflowNext,
   buildWorkflowReopenEvent,
@@ -43,6 +31,18 @@ import {
   workflowStateOf,
   workflowTransitionsOf,
 } from "@delivery-os/core";
+import {
+  type BrandIdentity,
+  type CapsuleAppendResult,
+  type CapsuleEvent,
+  type ContractDocument,
+  FALLBACK_INVOCATION_CODE,
+  type PhaseTransitionRecord,
+  WORKFLOW_STATES,
+  type WorkflowFactSource,
+  type WorkflowFactSourceMap,
+  type WorkflowGuardFactObservation,
+} from "@delivery-os/core/contracts";
 import { workflowTransitionsFromRegistry } from "@delivery-os/core/state";
 import type { CommandDefinition } from "../index.js";
 import {
@@ -300,8 +300,8 @@ const nextHandler = async (
   const events = inputs.value.events.events;
   const fold = foldWorkflowState(deriveWorkflowShape(document), inputs.transitions.transitions);
   // A completed preflight is durable and is completed over the recorded
-  // `change.preflight.v1` outcome the guard facts read; `workflow next` never
-  // re-runs admission (GH-517 API-1, DEC-02). Only an explicit reopen clears a
+  // preflight gate outcome the guard facts read; `workflow next` never re-runs
+  // admission (GH-517 API-1, DEC-02). Only an explicit reopen clears a
   // completed state.
   // The read surface supplies the facts and, when the layer reads phase-level
   // evidence, the source of each delivery fact (GH-436 AC-47).
@@ -335,7 +335,10 @@ const nextHandler = async (
     );
     if (!landed.ok) {
       if (snapshot !== undefined) runtime.restore?.(snapshot);
-      return refusalOf(landed.code, `${landed.detail}${landed.retryable === true ? " (retryable)" : ""}`);
+      return refusalOf(
+        landed.code,
+        `${landed.detail}${landed.retryable === true ? " (retryable)" : ""}`,
+      );
     }
     const after = runtime.events(changeRef);
     if (!after.ok) {

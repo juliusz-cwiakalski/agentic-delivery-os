@@ -27,7 +27,7 @@ import {
   type MergeHarness,
   verificationRecord,
 } from "../fixtures/merge/harness";
-import { ledgerText, removeRoot } from "../fixtures/state/harness";
+import { ledgerText } from "../fixtures/state/harness";
 import { baseFacts, clone, request } from "../fixtures/verify-gates/cases/facts";
 import { combinedRuntime, runVerify } from "../fixtures/verify-gates/cases/harness";
 

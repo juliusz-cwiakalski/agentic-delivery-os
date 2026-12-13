@@ -577,13 +577,15 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
       qualityRuntime(capsule, reads),
     );
     expect(unknown.exitCode).toBe(1);
-    expect((unknown.envelope?.error as Record<string, unknown>).code).toBe("fallback.invocation");
+    expect((unknown.envelope?.error as { readonly code?: string } | undefined)?.code).toBe(
+      "fallback.invocation",
+    );
     const wrongTarget = await run(
       ["verify", "change", "GH-517", "--quality-gates"],
       qualityRuntime(capsule, reads),
     );
     expect(wrongTarget.exitCode).toBe(1);
-    expect((wrongTarget.envelope?.error as Record<string, unknown>).code).toBe(
+    expect((wrongTarget.envelope?.error as { readonly code?: string } | undefined)?.code).toBe(
       "input.value.rejected",
     );
     expect(reads).toEqual({ lifecycle: 0, provider: 0, verification: 0 });
