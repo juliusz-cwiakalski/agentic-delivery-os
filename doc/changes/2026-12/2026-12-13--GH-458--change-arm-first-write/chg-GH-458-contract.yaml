@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-458"
-revision: 2
+revision: 3
 generatedBy: "contract set@0.1.0"
 title: "The first typed change-arm write lands in a clean worktree and a commit refusal names its commit code"
 kind: "fix"
@@ -75,12 +75,14 @@ proofs:
     - {id: "PROOF-05", criterion: "AC-03", establishes: "The three current-truth pages state the repository-relative scope, the first-write guarantee and the classification rule.", observable: "The three pages read side by side: the open-items store, the blocker channel and the change lifecycle guide.", predicate: "Each page states its share of the three rules and no page describes the first write as refused.", method: "manual", notProven: "A manual read is a reviewer obligation, not a gate; the doc-conformance suite runs in the quality-gates state.", expectedOnBase: "green", requiredForMerge: true}
     - {id: "PROOF-06", criterion: "AC-04", establishes: "The derived phase subject starts lowercase while the stored title and the verb-phrase refusal are unchanged.", observable: "The derivation outcome for a valid capitalized title and for an invalid lowercase title.", predicate: "The valid title's subject after '<type>(<ref>): ' begins lowercase and equals the title with its first character lowercased; the invalid title still returns change.phase.title.invalid.", method: "test", notProven: "It proves the derivation's bytes, not that the repository commitlint admits them; the phase commit itself is the delivery evidence and the quality-gates state runs the gate.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-07", criterion: "AC-04", establishes: "The commit-primitive page states the derived subject.", observable: "The commit-primitive current-truth page.", predicate: "The page states that the derived subject lowercases the stored title's first character and that the stored title stays capitalized.", method: "manual", notProven: "A manual read is a reviewer obligation, not a gate.", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-04", establishes: "The existing derivation suites encode the delivered lowercase subject and pass.", observable: "The two existing behaviour suites' assertion bytes and run result.", predicate: "Each expectation names the lowercased subject and both suites exit 0.", method: "test", notProven: "It covers the three encoded expectations, not every message a future phase title could produce; the derivation suite covers the rule.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
   tests:
     - {id: "TC-01", path: "tests/structure/blockers-production-composition.test.ts", case: "the first publish in a clean worktree creates and commits only the open-items file at revision 1 and list shows the record"}
     - {id: "TC-02", path: "tests/structure/blockers-production-composition.test.ts", case: "an identical publish replays with revision 1 and an unchanged HEAD"}
     - {id: "TC-03", path: "tests/structure/blockers-production-composition.test.ts", case: "an untracked stray outside the declared scope is not staged while the in-scope open-items file lands"}
     - {id: "TC-04", path: "tests/structure/blockers-change-arm-refusal.test.ts", case: "a commit.staging-blocked-untracked refusal from the change port reaches the envelope as that code, not fallback.internal"}
     - {id: "TC-05", path: "tests/behaviour/phase-commit-message.test.ts", case: "a valid capitalized phase title derives a subject whose post-colon text starts lowercase with the stored title unchanged, and an invalid lowercase title is still refused change.phase.title.invalid"}
+    - {id: "TC-06", path: "tests/behaviour/commit-from-phase.test.ts", case: "the stored phase's derived subject is the lowercased form of its capitalized title and the suite exits 0, with tests/behaviour/commit-subject-derived.test.ts asserting the same rule for the substitute arm"}
 work:
   phases:
     - id: "PH-01"
@@ -92,6 +94,8 @@ work:
         - {path: "tests/structure/blockers-change-arm-refusal.test.ts", edit: "add"}
         - "packages/core/src/domain/phase-commit-message.ts"
         - {path: "tests/behaviour/phase-commit-message.test.ts", edit: "add"}
+        - "tests/behaviour/commit-from-phase.test.ts"
+        - "tests/behaviour/commit-subject-derived.test.ts"
         - {path: ".changeset/gh-458-phase-commit-subject-case.md", edit: "add"}
         - "doc/spec/features/feature-open-items-store.md"
         - "doc/spec/features/feature-blockers.md"
@@ -122,6 +126,12 @@ work:
             - "packages/core/src/domain/phase-commit-message.ts"
             - {path: "tests/behaviour/phase-commit-message.test.ts", edit: "add"}
             - {path: ".changeset/gh-458-phase-commit-subject-case.md", edit: "add"}
+          verify: [{gate: "ts-test"}]
+        - id: "PH-01-S05"
+          action: "Update the three existing expectations that encode the old capitalized derived subject to the delivered lowercase form: `tests/behaviour/commit-from-phase.test.ts` line 57 and line 291, and `tests/behaviour/commit-subject-derived.test.ts` line 58. Change only the subject expectation bytes; the body, staging and envelope assertions stay as they are. Re-run both suites and the derivation suite and record this step."
+          paths:
+            - "tests/behaviour/commit-from-phase.test.ts"
+            - "tests/behaviour/commit-subject-derived.test.ts"
           verify: [{gate: "ts-test"}]
       verify: [{gate: "ts-typecheck"}, {gate: "ts-test"}]
       dependsOn: []
