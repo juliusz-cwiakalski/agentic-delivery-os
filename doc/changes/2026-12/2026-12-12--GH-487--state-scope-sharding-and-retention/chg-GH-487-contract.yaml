@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 56
+revision: 57
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -343,16 +343,15 @@ work:
         - {path: "packages/core/src/state/shard/restore.ts", edit: "add"}
         - {path: "packages/core/src/state/shard/index.ts", edit: "add"}
         - "packages/core/src/state/closeout.ts"
-        - "packages/core/src/state/service/engine.ts"
+        - {path: "packages/core/src/state/service/engine.ts", access: "read"}
         - "packages/core/src/state/service/server.ts"
         - "packages/cli/src/commands/state.ts"
-        - "packages/cli/src/commands/index.ts"
-        - "packages/cli/src/help.ts"
+        - {path: "packages/cli/src/commands/index.ts", access: "read"}
+        - {path: "packages/cli/src/help.ts", access: "read"}
         - "packages/cli/src/production.ts"
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
         - {path: "tests/fixtures/state/shard-harness.ts", access: "read"}
-        - {path: "tests/behaviour/state-shard-seal.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-verify-archive.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-verify-base.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-restore.test.ts", edit: "add"}
@@ -375,7 +374,7 @@ work:
           action: "Add the restore that builds a temporary shard from the sealed segments in sequence order, verifies it and opens it, and write the documented restore note under the change folder"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S05"
-          action: "Prove the bound and the manifest, the archive-covering verify, the base rule and the restore in tests/behaviour/state-shard-seal.test.ts, tests/behaviour/state-shard-verify-archive.test.ts, tests/behaviour/state-shard-verify-base.test.ts, tests/behaviour/state-shard-restore.test.ts and tests/behaviour/state-shard-closeout-seal.test.ts, tests/behaviour/state-shard-verify-selector.test.ts, tests/behaviour/state-shard-seal-boundary.test.ts and tests/behaviour/state-shard-closeout-reopen.test.ts"
+          action: "Prove the bound and the manifest, the archive-covering verify, the base rule and the restore in tests/behaviour/state-shard-verify-archive.test.ts, tests/behaviour/state-shard-verify-base.test.ts, tests/behaviour/state-shard-restore.test.ts and tests/behaviour/state-shard-closeout-seal.test.ts, tests/behaviour/state-shard-verify-selector.test.ts, tests/behaviour/state-shard-seal-boundary.test.ts and tests/behaviour/state-shard-closeout-reopen.test.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S06"
           action: "Add the state verify selector --shard <canonicalRef|group|all> with all as the default, a canonical ref covering one change shard including a closed or archived one, and a refusal for a path, glob, lowercase or leading-zero ref or any other value before any read; prove it in tests/behaviour/state-shard-verify-selector.test.ts"
