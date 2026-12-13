@@ -26,6 +26,8 @@ import {
   DISPATCH_LOG_TAIL_MIN,
   DISPATCH_LOG_TAIL_PATTERN,
   DISPATCH_WAVE_MAX_REFS,
+  DISPATCH_WAVE_OUTCOME_COMPLETED,
+  DISPATCH_WAVE_OUTCOME_FAILED,
   DISPATCH_WAVE_SCHEMA_VERSION,
   type DispatchAttemptsData,
   type DispatchDeliveringData,
@@ -559,6 +561,13 @@ export const createDispatchCommandDefinition = (
         }
       }
 
+      // The family's delivered positional bound is one verb plus two arguments;
+      // a fourth positional was the shared parser's refusal, and raising the
+      // bound for `wave` must not change that identity for the delivered forms.
+      if (first !== "wave" && positionals.length > 3) {
+        return fallbackInvocation(`unexpected argument "${positionals[3] ?? ""}"`);
+      }
+
       if (first === "wave") {
         const wave = runtime.wave;
         if (wave === undefined) return failure("input.value.rejected");
@@ -580,10 +589,10 @@ export const createDispatchCommandDefinition = (
         const started: DispatchWaveData["started"] = results.map((result, index) => {
           const ref = startedRefs[index] as string;
           return result.ok
-            ? { ref, outcome: "completed" as const }
+            ? { ref, outcome: DISPATCH_WAVE_OUTCOME_COMPLETED }
             : {
                 ref,
-                outcome: "failed" as const,
+                outcome: DISPATCH_WAVE_OUTCOME_FAILED,
                 kind: result.error.kind,
                 code: result.error.code,
               };

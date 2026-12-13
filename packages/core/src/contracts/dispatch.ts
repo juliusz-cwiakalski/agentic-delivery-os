@@ -1387,10 +1387,19 @@ export const DISPATCH_WAVE_HOLD_REASONS = ["lane-cap"] as const;
 /** One prep-wave hold reason. */
 export type DispatchWaveHoldReason = (typeof DISPATCH_WAVE_HOLD_REASONS)[number];
 
+/** The two started-lane outcomes, named so no dispatch module re-declares a token literal. */
+export const DISPATCH_WAVE_OUTCOME_COMPLETED = "completed" as const;
+export const DISPATCH_WAVE_OUTCOME_FAILED = "failed" as const;
+
 /** One started prep lane's outcome; `completed` is the run's own success. */
+export type DispatchWaveLaneOutcome =
+  | typeof DISPATCH_WAVE_OUTCOME_COMPLETED
+  | typeof DISPATCH_WAVE_OUTCOME_FAILED;
+
+/** One started prep lane's outcome. */
 export type DispatchWaveLane = {
   readonly ref: string;
-  readonly outcome: "completed" | "failed";
+  readonly outcome: DispatchWaveLaneOutcome;
   readonly kind?: string;
   readonly code?: string;
 };
