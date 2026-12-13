@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-519"
-revision: 7
+revision: 8
 generatedBy: "contract revise@0.1.0"
 title: "Harden the delivery agent seats: the PM non-coding edit boundary, the permitted commit-range gate, the foreground-only runner and the thin committer"
 kind: "feature"
@@ -120,8 +120,8 @@ proofs:
 work:
   phases:
     - id: "PH-01"
-      title: "Declare the three hardened delivery seats through the toolsmith"
-      goal: "The pm, runner and committer definitions carry the edit boundary, the seeded range allow, the no-direct-implementation rule, the foreground-only execution contract and the no-preflight invocation rule, with the commit path, the workflow fold, the state stanza and the CLI-invocation block unchanged."
+      title: "Author the three hardened delivery seats through the toolsmith"
+      goal: "The pm, runner and committer definitions carry the edit boundary, the seeded range allow, the no-direct-implementation rule, the foreground-only execution contract and the no-preflight invocation rule, authored by the definitions author @toolsmith from this phase's dispatch steps, with the commit path, the workflow fold, the state stanza and the CLI-invocation block unchanged."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-06"]
       paths:
         - ".opencode/agents/pm.md"
@@ -129,10 +129,10 @@ work:
         - ".opencode/agents/committer.md"
       steps:
         - id: "PH-01-S01"
-          action: "Dispatch the definitions author @toolsmith to author pm.md (the fourteen edit rules, the seeded range allow, the no-direct-implementation rule), runner.md (one foreground blocking call with no run_mode, background, .pid or log-tail follow-up) and committer.md (the no-preflight rule and the direct-invocation permission), keeping every pinned phrase and the state stanza intact."
+          action: "Dispatch the definitions author @toolsmith to author pm.md (the fourteen edit rules, the seeded `./scripts/lint-commit-range.sh*` allow after the `./scripts/*` deny, the no-direct-implementation rule), runner.md (one foreground blocking call with no `run_mode`, background mode, `.pid` artifact or log-tail or kill follow-up, and an output status of SUCCESS or FAILED only) and committer.md (the no-preflight rule and the direct-invocation permission), keeping every pinned phrase and the state stanza intact; the coder runs no step of this phase that edits a definition."
           verify: [{cite: "cmd-prompt"}, {cite: "cmd-v1"}]
         - id: "PH-01-S02"
-          action: "Reword the pm definition's wait rule to one foreground blocking @runner delegation, so no remaining surface names the removed run_mode parameter."
+          action: "Dispatch @toolsmith to reword the pm definition's wait rule to one foreground blocking @runner delegation, so no remaining surface names the removed run_mode parameter."
           verify: [{cite: "cmd-prompt"}]
       verify: [{cite: "cmd-prompt"}, {cite: "cmd-v1"}]
       dependsOn: []
@@ -141,26 +141,28 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Pin the seat boundary in the golden, tests and generated plugin"
-      goal: "The golden's pm entry moves with the file, the seat permission, containment and role tests prove every hardened surface, the Claude plugin is regenerated, and one minor changeset ships."
+      goal: "The golden's pm entry moves with the file, the seat permission, containment and role-conformance tests plus the declaration and plugin-currency assertions prove every hardened surface, the Claude plugin is regenerated, and one minor changeset ships."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06"]
       paths:
         - "tests/fixtures/agent-permissions/roster.json"
         - "tests/checks/pm-seat-permissions.test.ts"
         - "tests/checks/harness-lane-containment.test.ts"
         - "tests/checks/agent-role-conformance.test.ts"
+        - "tests/checks/agent-declaration-surface.test.ts"
+        - "tests/checks/contract-plugin-current.test.ts"
         - ".ados-claude/agents/pm.md"
         - ".ados-claude/agents/runner.md"
         - ".ados-claude/agents/committer.md"
-        - {path: ".changeset/gh-519-harden-delivery-agent-seats-minor.md", edit: "add"}
+        - {path: ".changeset/gh-519-seat-hardening-minor.md", edit: "add"}
       steps:
         - id: "PH-02-S01"
           action: "Move the golden's pm V1 permission map (write entries) and expectedRules to the fourteen edit rules and the seeded range allow, and extend the seat permission, containment and declaration assertions so the resolved effect and the ordered allow are proven."
           verify: [{cite: "cmd-seat"}, {cite: "cmd-declaration"}]
         - id: "PH-02-S02"
-          action: "Extend the role-conformance assertions: the runner carries no background or follow-up mode and one foreground blocking call, the committer carries the no-preflight and direct-invocation rules, and the pm carries the no-direct-implementation sentence."
+          action: "Extend the role-conformance assertions: a negated-sentence-aware literal scan over the whole runner definition catches `run_mode`, background mode, `.pid` and any log-tail or kill follow-up, the runner runs one foreground blocking call and its output status is SUCCESS or FAILED only, the committer carries the no-preflight and direct-invocation rules, and the pm carries the no-direct-implementation sentence."
           verify: [{cite: "cmd-roles"}]
         - id: "PH-02-S03"
-          action: "Regenerate .ados-claude from the authored definitions with scripts/build-claude-plugin.sh, never by hand, and add the minor changeset naming the five fixed packages."
+          action: "Regenerate .ados-claude from the authored definitions with scripts/build-claude-plugin.sh, never by hand, add the case that the regenerated pm, runner and committer carry the hardened text and that the minor changeset names the five fixed packages, and add the changeset naming those five packages."
           verify: [{cite: "cmd-plugin"}, {cite: "cmd-changeset"}]
       verify: [{cite: "cmd-seat"}, {cite: "cmd-declaration"}, {cite: "cmd-roles"}, {cite: "cmd-plugin"}]
       dependsOn: ["PH-01"]
