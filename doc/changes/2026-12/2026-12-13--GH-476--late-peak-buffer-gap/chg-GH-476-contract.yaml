@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-476"
-revision: 10
+revision: 11
 generatedBy: "contract revise@0.1.0"
 title: "Leave only the 300-second stop margin on the late peak lane-watch window"
 kind: "fix"
@@ -100,10 +100,11 @@ work:
   phases:
     - id: "PH-01"
       title: "Apply the 300-second late-window margin and pin it with a regression test"
-      goal: "Both committed profiles open the late peak window at 05:55Z instead of 04:00Z, the regression test pins the gap and both boundaries for both profiles, and the lockstep changeset ships, while the early window, grace, after-buffer, multipliers, day sets and entry-level admission values stay unchanged."
+      goal: "Both committed profiles open the late peak window at 05:55Z instead of 04:00Z, the regression test pins the gap and both boundaries for both profiles, the repository's provider-policy adoption reference suite carries the same 300-second committed-profile pins so the structure gate stays green, and the lockstep changeset ships, while the early window, grace, after-buffer, multipliers, day sets and entry-level admission values stay unchanged."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-07"]
       paths:
         - ".jaiship/config.yaml"
+        - "tests/structure/provider-policy-adoption-reference.test.ts"
         - {path: "tests/behaviour/peak-window-gap-policy.test.ts", edit: "add"}
         - {path: ".changeset/gh-476-late-peak-buffer-gap-minor.md", edit: "add"}
       steps:
@@ -122,6 +123,11 @@ work:
           paths:
             - {path: ".changeset/gh-476-late-peak-buffer-gap-minor.md", edit: "add"}
           verify: [{gate: "ts-typecheck"}]
+        - id: "PH-01-S04"
+          action: "Move the two committed-profile window pins in tests/structure/provider-policy-adoption-reference.test.ts from bufferBeforeSeconds 7200 to 300: the late 21600-36000 window of DELIVERY_WINDOWS (declared around line 243) and of PAID_WINDOWS (around line 267), so every assertion that compares a profile's committed peakWindows, parsed rules or declared windows against those constants (the drift expectation around line 590, the resolved-document equality around lines 1256-1257 and the declared-window equality around lines 1967-1968) agrees with the edited .jaiship/config.yaml; keep the provider entry-level pin provider.entries.zai-coding-plan.peak.bufferSeconds 7200 (around line 1912) unchanged because the admission layer is out of scope, and change no other assertion."
+          paths:
+            - "tests/structure/provider-policy-adoption-reference.test.ts"
+          verify: [{gate: "ts-test"}]
       verify: [{gate: "ts-test"}, {gate: "ts-typecheck"}]
       dependsOn: []
       handover:
