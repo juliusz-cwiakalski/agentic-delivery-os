@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-521"
-revision: 2
-generatedBy: "contract classify@0.1.0"
+revision: 3
+generatedBy: "contract revise@0.1.0"
 title: "Compose commit, pull request and squash messages from one typed change context and declarative templates"
 kind: "feature"
 changeType: "feat"
@@ -215,13 +215,15 @@ proofs:
     - {id: "TC-15", path: "tests/structure/message-no-inline-subject.test.ts", case: "no producer outside packages/core/src/messages composes a conventional subject or body string"}
     - {id: "TC-16", path: "tests/structure/message-registry-schema.test.ts", case: "the registry declares one template per operation kind and channel and the context schema closes every object"}
     - {id: "TC-17", path: "tests/structure/message-telemetry-additive.test.ts", case: "commit.telemetry carries the message members additively and a record without the field still reads"}
-    - {id: "TC-18", path: "tests/structure/commit-contract.test.ts", case: "the typed-write request carries a context and the string-subject form is refused"}
+    - {id: "TC-18", path: "tests/structure/commit-contract.test.ts", case: "the commit contract carries the additive message member and declares no subject-or-body string seam"}
     - {id: "TC-19", path: "tests/structure/content-inventory.test.ts", case: "the inventory rows for the message family, the operation kinds and the help references are pinned"}
     - {id: "TC-20", path: "tests/golden/message-examples.test.ts", case: "the stored worked examples render byte-identically from their contexts through the production composition"}
     - {id: "TC-21", path: "tests/checks/contract-delivery-mechanics.test.ts", case: "deliveryRequest.closes is additive with default false and lint accepts a contract that omits it"}
     - {id: "TC-22", path: "tests/checks/help-guide-coverage.test.ts", case: "the message family has a reference page and every prompt-required command keeps one"}
     - {id: "TC-23", path: "tests/checks/prompt-conformance.test.ts", case: "the coder, reviewer, readiness-reviewer, pm and pr-manager definitions name the batch verbs and message pr as their source"}
     - {id: "TC-24", path: "tests/behaviour/message-registry.test.ts", case: "the layered override resolves by precedence, the layers print names each declaring layer, and a repository with no product skips the product layer silently"}
+    - {id: "TC-25", path: "tests/acceptance/message-telemetry.acceptance.test.ts", case: "the command boundary writes the additive message {templateId, templateVersion, contextHash} record and a record without the field still reads"}
+    - {id: "TC-26", path: "tests/behaviour/commit-message-characterization.test.ts", case: "the pre-change output of the delivered sanitizer for the evidence strings is recorded so PH-03 shows exactly which bytes its change moves"}
 work:
   phases:
     - id: "PH-01"
