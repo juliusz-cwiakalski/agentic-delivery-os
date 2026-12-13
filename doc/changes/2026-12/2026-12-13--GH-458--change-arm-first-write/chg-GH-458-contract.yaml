@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-458"
-revision: 5
-generatedBy: "contract classify@0.1.0"
+revision: 6
+generatedBy: "contract set@0.1.0"
 title: "The first typed change-arm write lands in a clean worktree and a commit refusal names its commit code"
 kind: "fix"
 changeType: "fix"
@@ -38,7 +38,7 @@ criteria:
   - {id: "AC-01", type: "example", statement: "Given a clean change worktree holding the change folder and no chg-GH-458-open-items.yaml, when `blockers publish owner-gate GH-458 \"...\" --owner owner --no-default` runs through the production composer, then it exits 0, the file is created, the commit it lands contains exactly that open-items file, the reported revision is 1, and `blockers list GH-458` returns the open record."}
   - {id: "AC-02", type: "example", statement: "Given that first publish landed, when the identical publish runs again then it reports replayed with revision 1 and HEAD is unchanged; and given an untracked file outside the declared scope is present, when a further publish lands then the commit contains the open-items file only, the stray stays untracked and the in-scope file still lands."}
   - {id: "AC-03", type: "example", statement: "Given the change arm's commit seam refuses with a commit.* code, when the blockers handler returns the failure, then the envelope carries that commit code with the declared commit kind and not fallback.internal with the summary 'the primitive refused'; and the open-items, blocker and lifecycle pages state the repository-relative scope, the first-write guarantee and the classification rule."}
-  - {id: "AC-04", type: "example", statement: "Given a valid capitalized phase title, when the phase commit message is derived, then the subject after '<type>(<ref>): ' begins with a lowercase character, the stored title is unchanged, and an invalid title is still refused change.phase.title.invalid; and the commit-primitive page states the derived subject."}
+  - {id: "AC-04", type: "example", statement: "Given a valid capitalized phase title, when the phase commit message is derived, then the subject after '<type>(<ref>): ' begins with a lowercase character, the stored title is unchanged, and an invalid title is still refused change.phase.title.invalid; and the commit-primitive and workflow-family pages state the derived subject."}
 facts:
   - {id: "VFACT-01", statement: "The shared typed-write commit seam hands the primitive a repository-relative scope, so a first write's new file is not a stray.",
      check: {kind: "read", target: "packages/cli/src/production.ts#commitTypedWrite", observed: "request.files.map maps every absolute file through relativePath(cwd, file), keeps a relative file unchanged and leaves an outside-root path absolute before runAct receives scope.paths."}}
@@ -75,8 +75,9 @@ proofs:
     - {id: "PROOF-04", criterion: "AC-03", establishes: "A commit.* refusal from the change arm is reported as its declared commit code.", observable: "The blockers handler's envelope over an injected change port whose apply returns commit.staging-blocked-untracked.", predicate: "The envelope error code is commit.staging-blocked-untracked and the error is not fallback.internal with the summary 'the primitive refused'.", method: "test", notProven: "It stubs the change port; the composition suite proves the real first write separately.", test: "TC-04", expectedOnBase: "green", requiredForMerge: true}
     - {id: "PROOF-05", criterion: "AC-03", establishes: "The three current-truth pages state the repository-relative scope, the first-write guarantee and the classification rule.", observable: "The three pages read side by side: the open-items store, the blocker channel and the change lifecycle guide.", predicate: "Each page states its share of the three rules and no page describes the first write as refused.", method: "manual", notProven: "A manual read is a reviewer obligation, not a gate; the doc-conformance suite runs in the quality-gates state.", expectedOnBase: "green", requiredForMerge: true}
     - {id: "PROOF-06", criterion: "AC-04", establishes: "The derived phase subject starts lowercase while the stored title and the verb-phrase refusal are unchanged.", observable: "The derivation outcome for a valid capitalized title and for an invalid lowercase title.", predicate: "The valid title's subject after '<type>(<ref>): ' begins lowercase and equals the title with its first character lowercased; the invalid title still returns change.phase.title.invalid.", method: "test", notProven: "It proves the derivation's bytes, not that the repository commitlint admits them; the phase commit itself is the delivery evidence and the quality-gates state runs the gate.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-07", criterion: "AC-04", establishes: "The commit-primitive page states the derived subject.", observable: "The commit-primitive current-truth page.", predicate: "The page states that the derived subject lowercases the stored title's first character and that the stored title stays capitalized.", method: "manual", notProven: "A manual read is a reviewer obligation, not a gate.", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-04", establishes: "The commit-primitive and workflow-family pages state the derived subject.", observable: "The two current-truth pages read side by side: the commit primitive and the workflow family.", predicate: "Each page states that the derived subject lowercases the stored title's first character and that the stored title stays capitalized.", method: "manual", notProven: "A manual read is a reviewer obligation, not a gate.", expectedOnBase: "green", requiredForMerge: true}
     - {id: "PROOF-08", criterion: "AC-04", establishes: "The existing derivation suites encode the delivered lowercase subject and pass.", observable: "The two existing behaviour suites' assertion bytes and run result.", predicate: "Each expectation names the lowercased subject and both suites exit 0.", method: "test", notProven: "It covers the three encoded expectations, not every message a future phase title could produce; the derivation suite covers the rule.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-04", establishes: "The substitute derivation suite encodes the lowercase subject and passes.", observable: "The substitute suite's assertion bytes and run result.", predicate: "The expectation names the lowercased subject and the suite exits 0.", method: "test", notProven: "It is one suite's expectation, not the rule; the derivation suite covers the rule.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
   tests:
     - {id: "TC-01", path: "tests/structure/blockers-production-composition.test.ts", case: "the first publish in a clean worktree creates and commits only the open-items file at revision 1 and list shows the record"}
     - {id: "TC-02", path: "tests/structure/blockers-production-composition.test.ts", case: "an identical publish replays with revision 1 and an unchanged HEAD"}
@@ -84,6 +85,7 @@ proofs:
     - {id: "TC-04", path: "tests/structure/blockers-change-arm-refusal.test.ts", case: "a commit.staging-blocked-untracked refusal from the change port reaches the envelope as that code, not fallback.internal"}
     - {id: "TC-05", path: "tests/behaviour/phase-commit-message.test.ts", case: "a valid capitalized phase title derives a subject whose post-colon text starts lowercase with the stored title unchanged, and an invalid lowercase title is still refused change.phase.title.invalid"}
     - {id: "TC-06", path: "tests/behaviour/commit-from-phase.test.ts", case: "the stored phase's derived subject is the lowercased form of its capitalized title and the suite exits 0, with tests/behaviour/commit-subject-derived.test.ts asserting the same rule for the substitute arm"}
+    - {id: "TC-07", path: "tests/behaviour/commit-subject-derived.test.ts", case: "the substitute derivation emits the lowercased subject and the suite exits 0"}
 work:
   phases:
     - id: "PH-01"
@@ -144,6 +146,13 @@ work:
             - "doc/spec/features/feature-workflow-family.md"
             - "doc/guides/change-lifecycle.md"
           verify: [{gate: "doc-distribution-guard"}]
+        - id: "PH-01-S07"
+          action: "Close the pre-code read's useful and cosmetic findings: scope feature-blockers.md's change-arm sentence so the change-family refusal list and the commit.* declared code are separate statements, and update the two test descriptions that still say the subject is the phase title verbatim in tests/behaviour/commit-from-phase.test.ts and tests/behaviour/commit-subject-derived.test.ts."
+          paths:
+            - "doc/spec/features/feature-blockers.md"
+            - "tests/behaviour/commit-from-phase.test.ts"
+            - "tests/behaviour/commit-subject-derived.test.ts"
+          verify: [{gate: "doc-distribution-guard"}, {gate: "ts-test"}]
       verify: [{gate: "ts-typecheck"}, {gate: "ts-test"}]
       dependsOn: []
       handover:
