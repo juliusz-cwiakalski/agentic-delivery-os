@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-476"
-revision: 8
-generatedBy: "contract set@0.1.0"
+revision: 9
+generatedBy: "contract revise@0.1.0"
 title: "Leave only the 300-second stop margin on the late peak lane-watch window"
 kind: "fix"
 changeType: "fix"
