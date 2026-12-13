@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-519"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-a61eae0e1b37112014a7c052f47029ee"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Sign the owner flags this change declares: protected-path (.opencode/agents/pm.md, runner.md and committer.md are the product definitions) and irreversible (.changeset/gh-519-seat-hardening-minor.md is the release note). The PM classified the diff; only the owner's answer signs an owner flag, and the signature gates the merge. Answer with: jaiship blockers answer GH-519 <item-ref> --flag protected-path,irreversible --text <sign-off>"
+    owner: "owner"
+    askedAt: "2026-12-13T13:55:12.023Z"
+decisions: []
