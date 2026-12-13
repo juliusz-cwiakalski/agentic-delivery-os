@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 5
-generatedBy: "contract add@0.1.0"
+revision: 6
+generatedBy: "contract set@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
 changeType: "fix"
@@ -108,10 +108,10 @@ proofs:
     - {id: "PROOF-06", criterion: "AC-06", establishes: "The aggregate gate is green with the change's suites included.", observable: "The aggregate gate run on the change branch in the ts-aggregate job.", predicate: "pnpm check exits 0 and the change's new suites are part of the delivered aggregate suite set, with no new CI job and no new gate.", method: "command", notProven: "A CI environment difference the local aggregate cannot reproduce, which CI itself settles.", command: {gate: "ts-aggregate"}, expectedOnBase: "green", requiredForMerge: true}
     - {id: "PROOF-07", criterion: "AC-07", establishes: "The current truth and the release state the delivered behaviour.", observable: "The reconciled pages, the state command reference, the decision records and the changeset.", predicate: "Every named page states the bounded stable observation, the salvage verb and dry run, the configurable bound with its cap, the status guidance, ensure and the composed migrate; TDR-0090 and TDR-0092 are byte-identical; the changeset names a minor release.", method: "test", notProven: "A later page that contradicts this one without a change record.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
   tests:
-    - {id: "TC-01", path: "tests/behaviour/state-offline-multiprocess-stress.test.ts", case: "four concurrent OS processes append through the offline path while a fifth verifies, with zero false state.store.torn, one contiguous chain and a verify count equal to the final composed verify"}
-    - {id: "TC-02", path: "tests/behaviour/state-salvage-command.test.ts", case: "the composed salvage verb dry-runs without writing, truncates a genuine terminal tail with quarantine and one state.salvage record, no-ops on a verified ledger and refuses a mid-record tear with every byte identical"}
+    - {id: "TC-01", path: "tests/behaviour/state-torn.test.ts", case: "four concurrent OS processes append through the offline path while a fifth verifies, with zero false state.store.torn, one contiguous chain and a verify count equal to the final composed verify"}
+    - {id: "TC-02", path: "tests/behaviour/state-salvage.test.ts", case: "the composed salvage verb dry-runs without writing, truncates a genuine terminal tail with quarantine and one state.salvage record, no-ops on a verified ledger and refuses a mid-record tear with every byte identical"}
     - {id: "TC-03", path: "tests/behaviour/state-fence-wait.test.ts", case: "a held fence is absorbed inside the default bound, --no-wait is one attempt, --wait-ms bounds the wait, the environment value is honoured and a bound above the cap is clamped and reported"}
-    - {id: "TC-04", path: "tests/behaviour/state-service-activation.test.ts", case: "status names not-running and not-migrated with the fixing command, ensure migrates once and then reports already-current, ensure starts nothing, and a stopped service leaves offline reads answering and offline writes landing with one warning"}
+    - {id: "TC-04", path: "tests/behaviour/state-service-process.test.ts", case: "status names not-running and not-migrated with the fixing command, ensure migrates once and then reports already-current, ensure starts nothing, and a stopped service leaves offline reads answering and offline writes landing with one warning"}
     - {id: "TC-05", path: "tests/behaviour/state-service-migration.test.ts", case: "migrate composes sealed segments and the active ledger on a compacted root, names a genuine gap at its true position, writes nothing on --dry-run and still refuses a real tear"}
     - {id: "TC-06", path: "tests/behaviour/state-service-spec-current-truth.test.ts", case: "the reconciled pages and the state command reference state the observation bound, the salvage verb, the fence bound and cap, the status guidance, ensure and the composed migrate, and TDR-0090 and TDR-0092 are unchanged"}
 work:
@@ -124,9 +124,8 @@ work:
         - "packages/core/src/state/index.ts"
         - "packages/core/src/contracts/state.ts"
         - "packages/core/src/index.ts"
-        - {path: "tests/behaviour/state-offline-multiprocess-stress.test.ts", edit: "add"}
+        - "tests/behaviour/state-torn.test.ts"
         - "tests/fixtures/state/harness.ts"
-        - {path: "tests/behaviour/state-torn.test.ts", access: "read"}
         - {path: "tests/behaviour/state-fence-concurrency-rehearsal.test.ts", access: "read"}
       steps:
         - id: "PH-01-S01"
@@ -134,17 +133,17 @@ work:
           verify: [{cite: "cmd-read-consistency"}]
         - id: "PH-01-S02"
           action: "Make verifiedAllState take one stable observation: list the sealed segments and record the active byte size, verify, re-observe both, and retry a torn verdict only while the observation changed or a live non-stale fence is held"
-          verify: [{cite: "cmd-read-consistency"}, {cite: "cmd-torn"}]
+          verify: [{cite: "cmd-read-consistency"}]
         - id: "PH-01-S03"
           action: "Keep a genuine tear reported: after the bound, two identical observations with no live fence return state.store.torn with the delivered position and the torn matrix stays green"
-          verify: [{cite: "cmd-torn"}]
+          verify: [{cite: "cmd-read-consistency"}]
         - id: "PH-01-S04"
-          action: "Add the four-process stress suite: each child appends a distinct record family through the offline path while a fifth runs state verify, with rounds, a final composed verify, a uniqueness and chain assertion, and zero state.store.torn"
+          action: "Extend the torn-classification suite with the four-process stress: each child appends a distinct record family through the offline path while a fifth runs state verify, with rounds, a final composed verify, a uniqueness and chain assertion, and zero state.store.torn"
           verify: [{cite: "cmd-read-consistency"}]
         - id: "PH-01-S05"
           action: "Prove no read deadlock and no fence acquisition: assert that a read performed while the same process holds the fence still answers, and that no fence file is created by a read"
           verify: [{cite: "cmd-read-consistency"}]
-      verify: [{cite: "cmd-read-consistency"}, {cite: "cmd-torn"}]
+      verify: [{cite: "cmd-read-consistency"}]
       dependsOn: []
       handover:
         required: false
@@ -158,13 +157,13 @@ work:
         - "packages/cli/src/production.ts"
         - "packages/cli/src/help.ts"
         - "packages/core/src/contracts/state.ts"
-        - {path: "tests/behaviour/state-salvage-command.test.ts", edit: "add"}
+        - "tests/behaviour/state-salvage.test.ts"
         - "tests/behaviour/state-salvage-invariants.test.ts"
         - "tests/behaviour/change-surface-entrypoint.test.ts"
         - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
       steps:
         - id: "PH-02-S01"
-          action: "Add the salvage handler and mount the verb in the state family: --dry-run classifies through checkIntegrity and writes nothing, apply acquires the delivered fence, calls store.salvage(handle), releases the fence and maps the delivered refusals unchanged"
+          action: "Add the salvage handler to the state command definition and mount the verb in the state family: --dry-run classifies through checkIntegrity and writes nothing, apply acquires the delivered fence, calls store.salvage(handle), releases the fence and maps the delivered refusals unchanged"
           verify: [{cite: "cmd-salvage"}, {cite: "cmd-salvage-invariants"}]
         - id: "PH-02-S02"
           action: "Shape one deterministic envelope carrying arm, verb, dryRun, salvaged, record counts, removed bytes and records, the quarantine reference and the tear position, stable across a repeat run"
@@ -173,7 +172,7 @@ work:
           action: "Register the verb in help and in the state command reference, and keep the family's refusal line naming the composed verb set"
           verify: [{cite: "cmd-surface"}, {cite: "cmd-salvage"}]
         - id: "PH-02-S04"
-          action: "Prove the four cases: a planted terminal tail truncated with quarantine and one state.salvage record, a dry run with byte-identical ledger, a no-op on a verified ledger and a mid-record tear refused with byte-identical ledger"
+          action: "Prove the four cases in the delivered salvage suite: a planted terminal tail truncated with quarantine and one state.salvage record, a dry run with byte-identical ledger, a no-op on a verified ledger and a mid-record tear refused with byte-identical ledger"
           verify: [{cite: "cmd-salvage"}, {cite: "cmd-salvage-invariants"}]
       verify: [{cite: "cmd-salvage"}, {cite: "cmd-salvage-invariants"}, {cite: "cmd-surface"}]
       dependsOn: ["PH-01"]
@@ -226,7 +225,7 @@ work:
         - "packages/core/src/state/shard/verify.ts"
         - "packages/core/src/state/service/index.ts"
         - "packages/core/src/index.ts"
-        - {path: "tests/behaviour/state-service-activation.test.ts", edit: "add"}
+        - "tests/behaviour/state-service-process.test.ts"
         - "tests/behaviour/state-service-migration.test.ts"
         - "tests/fixtures/state/service-harness.ts"
         - {path: "tests/behaviour/state-service-fallback.test.ts", access: "read"}
@@ -290,13 +289,12 @@ work:
         nextInputs: []
       executor: "doc-syncer"
   commands:
-    - {name: "cmd-read-consistency", spec: {argv: ["bun", "test", "tests/behaviour/state-offline-multiprocess-stress.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-torn", spec: {argv: ["bun", "test", "tests/behaviour/state-torn.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-salvage", spec: {argv: ["bun", "test", "tests/behaviour/state-salvage-command.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-read-consistency", spec: {argv: ["bun", "test", "tests/behaviour/state-torn.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-salvage", spec: {argv: ["bun", "test", "tests/behaviour/state-salvage.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-salvage-invariants", spec: {argv: ["bun", "test", "tests/behaviour/state-salvage-invariants.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-surface", spec: {argv: ["bun", "test", "tests/behaviour/change-surface-entrypoint.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-fence-wait", spec: {argv: ["bun", "test", "tests/behaviour/state-fence-wait.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-activation", spec: {argv: ["bun", "test", "tests/behaviour/state-service-activation.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-activation", spec: {argv: ["bun", "test", "tests/behaviour/state-service-process.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-migration", spec: {argv: ["bun", "test", "tests/behaviour/state-service-migration.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-spec", spec: {argv: ["bun", "test", "tests/behaviour/state-service-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
