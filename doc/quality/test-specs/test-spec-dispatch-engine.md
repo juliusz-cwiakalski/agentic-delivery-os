@@ -3,11 +3,11 @@ ados_distribution: internal
 id: TEST-SPEC-DISPATCH-ENGINE
 status: Current
 created: 2026-11-08
-last_updated: 2026-12-12
+last_updated: 2026-12-13
 owners: ["engineering"]
 service: delivery-os
 links:
-  related_changes: ["GH-239", "GH-275", "GH-277", "GH-279", "GH-286", "GH-289", "GH-293", "GH-347", "GH-354", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-436", "GH-495"]
+  related_changes: ["GH-239", "GH-275", "GH-277", "GH-279", "GH-286", "GH-289", "GH-293", "GH-347", "GH-354", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-436", "GH-475", "GH-495"]
   related_decisions: ["TDR-0049", "TDR-0050", "TDR-0051", "TDR-0052", "TDR-0053", "TDR-0054", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088"]
   feature_spec: doc/spec/features/feature-dispatch-engine.md
 ---
@@ -136,6 +136,7 @@ The GH-413 dispatch-owned watch and `dispatch stop` are covered by:
 - `tests/behaviour/dispatch-peak-determinism.test.ts` — paired-run byte-identical decisions, records, events, and summaries; the armed fetch canary; and the no-timer/no-credential source scan over the new modules.
 - `tests/behaviour/dispatch-peak-production.test.ts` — two arms through the real `createProductionComposer`: a terminate-less harness (`claude-code`) writes no park and `lanes` reads `iteration-start-gating`, and an opencode session whose live terminate identity is already gone parks with `session-state-not-preserved` (one `peak-window` park, no failed attempt naming the stop) instead of the delivered zero-park shape (GH-495 AC-05, TC-PEAK-019).
 - `tests/behaviour/dispatch-stop.test.ts`, `dispatch-stop-cause.test.ts`, `dispatch-stop-refusal.test.ts`, `dispatch-stop-safety.test.ts`, `dispatch-stop-handoff.test.ts`, and `dispatch-stop-race.test.ts` — the peak-window-only grammar with the required `--until`, accepted in the canonical `Z` form (`2026-11-12T12:00:00Z`) or the exact millisecond form, the `until-required` reason at `input.value.rejected` before any lane read, and the past and non-canonical refusals; the running predicate (active, session identity, no open park of any cause) and the not-running `queue.precondition.unmet` refusal with nothing written, including an unconfirmed terminate; the same stop a window-open episode sends (one terminate, the composed grace, TERM before KILL, no second signal path) and the park written only after a confirmed terminate; the record-mediated hand-off with the owning invocation's grace-plus-cadence re-read, its per-step renewal, and its entry into the wait-and-resume path; and the one classified outcome when a request races a session end; the safety posture is re-run green under the GH-495 target rule.
+- `tests/behaviour/dispatch-production-worktree.test.ts` — the production-composition stop coverage: one `dispatch stop` program per invocation over a temporary checkout and state root with the composition clock pinned at `2026-12-13T03:00:00Z` and an injected terminate tree. A live `GH-427` lane with no queue entry parks once with the repository `dispatch status GH-427` reports and the declared `until`, and the terminate seam records exactly one signal for the lane's session pid; both canonical `--until` forms (`2026-12-13T04:00:00Z` and `2026-12-13T04:00:00.000Z`) park the same normalized instant; the bogus `GH-999` with no lane record and no queued entry answers `input.value.rejected` with the summary `the repository identity is unresolvable`, writes no park, and signals nothing; a queued `GH-600` with no lane record answers `queue.precondition.unmet` naming `state=absent` and writes nothing; a malformed project configuration answers `input.value.rejected` with a summary beginning `harness configuration rejected (` and writes no lane, park, queue, or episode record; and a seeded standing operator park is consumed as occupancy with no second park and no second stop.
 
 GH-495 adds to these suites:
 
