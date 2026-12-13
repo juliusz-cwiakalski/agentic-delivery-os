@@ -18,15 +18,22 @@ continuity and manifests — and refuses a torn ledger with the record position,
 mutating nothing. `state split [--rollback]` is the one-time, verified,
 idempotent, resumable cutover from a single ledger to the shard container, with
 an in-window rollback, and `state restore --shard <canonicalRef> [--to <dir>]`
-builds and verifies a temporary shard from the sealed segments. `state fence
-status` reads the invoking store's write fence and writes nothing, and `state
-fence recover` clears exactly a stale fence and reports the token it displaced.
+builds and verifies a temporary shard from the sealed segments. `state salvage
+[--dry-run]` classifies the invoking store through one base-aware composed
+verdict and, on apply, truncates a genuine terminal torn tail with quarantine
+and one `state.salvage` record, while its dry run writes nothing and answers on
+a service-backed store too. `state fence status` reads the invoking store's
+write fence and writes nothing, and `state fence recover` clears exactly a stale
+fence and reports the token it displaced.
 
 `state service` is the resident service arm. `state service start
 --foreground` runs one resident service for the invoking host state root,
-`stop` releases it cleanly, `status` reports liveness and the served shard
-sequences, `stats` reports the named telemetry, and `migrate` loads and
-snapshots the existing ledger idempotently.
+`stop` releases it cleanly, `status` reports liveness, the served shard
+sequences and the fixing command for each not-running or not-migrated state,
+`stats` reports the named telemetry, `migrate` verifies the sealed archive and
+the active ledger through the one composition `state verify` uses and snapshots
+the existing ledger idempotently, and `ensure [--dry-run]` composes that
+idempotent activation without ever starting the service.
 
 ## Help and version
 
@@ -92,7 +99,8 @@ and `--no-service` apply to the invoking store.
 - `--rollback` — restore the verified pre-split source inside the cutover
   window (`split` only).
 - `--wait-ms <n>` — bound the in-process fence wait to `n` milliseconds (the
-  invoking store only; the default is the delivered bound).
+  invoking store only; without it the bound is `JAISHIP_STATE_FENCE_WAIT_MS`,
+  then the 8,000 ms default, clamped to 30,000 ms).
 - `--no-wait` — make one fence attempt instead of waiting (the invoking store
   only).
 - `--no-service` — force the offline file path instead of the resident state
@@ -102,12 +110,16 @@ and `--no-service` apply to the invoking store.
 
 ## Behaviour
 
-Every writing `state` verb opens the invoking store with the delivered default bounded
-fence wait: about 40 attempts at a 25 ms retry base plus 0-10 ms jitter, roughly
-1.0-1.4 s, so transient contention inside the bound is absorbed and no writer
-sees `state.lock.busy` for it. The global `--wait-ms <n>` bounds the wait and
-`--no-wait` makes one attempt; a busy refusal comes only after the bound and
-carries `attempts` and `bound` in its location. A writing command leaves one
+Every writing `state` verb opens the invoking store with a bounded, jittered,
+configurable fence wait. The bound is `--wait-ms <n>` when given, else the
+environment value `JAISHIP_STATE_FENCE_WAIT_MS`, else the declared 8,000 ms
+default, clamped to a 30,000 ms cap that equals the 30 s staleness window; `0`
+and `--no-wait` are one attempt. Pacing is 25 ms doubling to a 500 ms per-delay
+cap plus 0-10 ms jitter, and every delay is clipped to the remaining bound, so
+the elapsed wait cannot exceed the resolved bound by more than one final attempt
+and a released fence is noticed within 500 ms. A busy refusal comes only after
+the bound and carries `attempts`, the elapsed wait and the effective clamped
+`bound` in its location. A writing command leaves one
 host-local append-only telemetry entry beside the ledger — the fence wait, fence
 hold and append durations — written best-effort, and the entry never changes the
 command's exit code or payload.
@@ -187,7 +199,9 @@ store, and is the only verb that truncates a ledger:
   reported no-op in both modes instead of a false `sequence-gap`.
 - `--dry-run` acquires no fence and writes zero bytes; it reports the tear's
   composed record position and the exact byte extent a salvage would truncate
-  and quarantine, and a repeat run prints the same envelope.
+  and quarantine, and a repeat run prints the same envelope. On a service-backed
+  store the dry run answers through the read-only `salvagePreview` operation, so
+  a live resident service never refuses it and no fence is taken.
 - The apply acquires the invoking store's delivered bounded fence, truncates
   exactly to the last valid frame, writes the removed bytes to
   `quarantine.<workspace>/tail-<position>-<prefixBytes>-<tailBytes>.bytes` at

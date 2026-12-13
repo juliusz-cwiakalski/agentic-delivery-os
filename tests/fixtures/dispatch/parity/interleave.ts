@@ -100,6 +100,9 @@ export const admissionSameRefRace = async (
     label: options.label ?? "admit-same-ref",
     delay: latch.delay,
     onAppend: latch.noteAppend,
+    // GH-518: pin a short fence bound so the latch reaches its `claim-fence`
+    // park fast instead of waiting the production default per claim attempt.
+    fenceWaitMs: 250,
   });
   try {
     const held = h.holdFence();

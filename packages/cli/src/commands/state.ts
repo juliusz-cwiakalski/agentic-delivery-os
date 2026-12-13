@@ -317,22 +317,22 @@ const salvageHandler = (
         "state salvage --dry-run needs the offline store: this composition holds no preview",
       );
     }
-    const plan = preview();
-    if (!plan.ok) return salvageRefusal(plan.error);
-    if (plan.value.status === "no-op") {
+    const classification = preview();
+    if (!classification.ok) return salvageRefusal(classification.error);
+    if (classification.value.status === "no-op") {
       return salvageEnvelope(true, {
         salvaged: false,
-        records: plan.value.records,
+        records: classification.value.records,
         removedBytes: 0,
         removedRecords: 0,
       });
     }
     return salvageEnvelope(true, {
       salvaged: false,
-      records: plan.value.keptRecords,
-      removedBytes: plan.value.removedBytes,
-      removedRecords: plan.value.removedRecords,
-      position: plan.value.position,
+      records: classification.value.keptRecords,
+      removedBytes: classification.value.removedBytes,
+      removedRecords: classification.value.removedRecords,
+      position: classification.value.position,
     });
   }
   const acquired = store.acquireFence(runtime.newFenceToken?.() ?? globalThis.crypto.randomUUID());

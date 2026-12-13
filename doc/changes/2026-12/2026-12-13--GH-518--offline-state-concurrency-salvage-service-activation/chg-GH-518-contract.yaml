@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 25
+revision: 26
 generatedBy: "contract revise@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
@@ -277,12 +277,13 @@ work:
       goal: "The state-layer and resident-daemon pages and the state command reference state the stable observation, the salvage verb, the configurable fence bound with its cap, the status guidance, ensure and the composed migrate; TDR-0090 and TDR-0092 stay unamended; the changeset lands and the aggregate gate is green."
       criteria: ["AC-07", "AC-06"]
       paths:
-        - {path: "doc/spec/features/feature-state-layer.md", access: "read"}
-        - {path: "doc/spec/features/feature-resident-daemon.md", access: "read"}
+        - "doc/spec/features/feature-state-layer.md"
+        - "doc/spec/features/feature-resident-daemon.md"
         - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+        - {path: ".changeset/gh-518-offline-state-salvage-minor.md", edit: "add"}
         - {path: "tests/behaviour/state-service-spec-current-truth.test.ts", access: "read"}
         - {path: "tests/checks/doc-conformance.test.ts", access: "read"}
-        - {path: "tests/structure/content-inventory.test.ts", access: "read"}
+        - "tests/structure/content-inventory.test.ts"
         - {path: "doc/decisions/TDR-0090-resident-state-service-architecture.md", access: "read"}
         - {path: "doc/decisions/TDR-0092-state-sharding-and-retention.md", access: "read"}
         - {path: "doc/changes/2026-12/2026-12-13--GH-518--offline-state-concurrency-salvage-service-activation/", access: "read"}

@@ -12,10 +12,7 @@
 
 import { resolveCredentialSourceKey } from "@delivery-os/adapters/credentials";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
-import {
-  STATE_DEFAULT_FENCE_WAIT_MS,
-  STATE_FENCE_WAIT_CAP_MS,
-} from "@delivery-os/core/state";
+import { STATE_DEFAULT_FENCE_WAIT_MS, STATE_FENCE_WAIT_CAP_MS } from "@delivery-os/core/state";
 import {
   type BrandIdentity,
   type CommandResult,

@@ -274,6 +274,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/state/service/engine.ts": [
     "createStateServiceEngine",
+    "loadComposedStateServiceEngine",
     "loadVerifiedStateServiceEngine",
     "stateServiceKeyFamily",
   ],
@@ -3099,7 +3100,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "computeBundleFetchRate",
     "computeBundleFetchRates",
   ],
-  "core/src/state/index.ts": ["createSingleStateStore", "createStateStore"],
+  "core/src/state/index.ts": [
+    "STATE_DEFAULT_FENCE_WAIT_MS",
+    "STATE_FENCE_WAIT_CAP_MS",
+    "createSingleStateStore",
+    "createStateStore",
+  ],
   "core/src/contracts/state-shard.ts": [
     "STATE_ALL_SHARDS_KEY",
     "STATE_CHANGE_SHARD_KINDS",
@@ -3491,6 +3497,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "PROMPT_REQUIRED_COMMANDS",
     "resolveWorkingName",
     "resolveEntrypointBrand",
+    "resolveFenceWait",
     "createEntrypoint",
     "selectPromptRequiredProgram",
     "uncomposedDefinition",

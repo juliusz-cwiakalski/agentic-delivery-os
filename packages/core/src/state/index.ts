@@ -961,12 +961,19 @@ export const createSingleStateStore = (
     if (!header.ok) return header;
     for (let attempt = 1; ; attempt += 1) {
       const before = observeStore();
-      const verified = verifyStoreDirectory({
-        edge,
-        storeDirectory: stateDirectory,
-        workspaceId: identity.workspaceId,
-        shard: "group",
-      });
+      let verified: ReturnType<typeof verifyStoreDirectory>;
+      try {
+        verified = verifyStoreDirectory({
+          edge,
+          storeDirectory: stateDirectory,
+          workspaceId: identity.workspaceId,
+          shard: "group",
+        });
+      } catch {
+        // An unreadable store path is a torn verdict, never an internal fault:
+        // the delivered read classified it the same way (GH-518 keeps that).
+        return torn(ledgerPath, 1);
+      }
       if (verified.ok) {
         return ok({
           records: verified.records,
