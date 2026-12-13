@@ -190,6 +190,12 @@ export const EXPECTED_ALLOWLIST: readonly ExpectedAllowlist[] = [
     path: "tests/behaviour/provider-chain-resolution.test.ts",
     rules: ["secret.connection-string-credential"],
   },
+  {
+    id: "gh-520-capsule-events",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-13--GH-520--gate-outcome-reuse-fast-tier-ci-dedupe/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
 ];
 
 export const fixtureEntry = (index: number, className: string, length = 8): EntryLike => ({
