@@ -3500,6 +3500,7 @@ export {
   type StateServiceShardTarget,
   type StateServiceSnapshot,
   type StateServiceStatusSnapshot,
+  type StateServiceShardOutboxLag,
   type StateServiceTelemetrySnapshot,
   type StateServiceTransportPort,
   type StateServiceWorkflowFold,

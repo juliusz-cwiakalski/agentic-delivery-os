@@ -376,6 +376,25 @@ export type StateServiceTelemetrySnapshot = {
   readonly appendRatePerSec: number;
   readonly clientWaitMs: number;
   readonly snapshotCadenceFrames: number;
+  /**
+   * The per-shard outbox lag (GH-490 API-5): one entry per served shard, the
+   * group store and every change shard, computed by one fold over that shard's
+   * intents. An unloaded or unreadable shard is `unknown` and never counted as
+   * zero.
+   */
+  readonly outbox?: readonly StateServiceShardOutboxLag[];
+};
+
+/** One served shard's outbox lag; `unknown` carries no counts. */
+export type StateServiceShardOutboxLag = {
+  readonly shard: string;
+  readonly state: "known" | "unknown";
+  readonly pending?: number;
+  readonly inFlight?: number;
+  readonly applied?: number;
+  readonly deadLettered?: number;
+  readonly dropped?: number;
+  readonly oldestAgeMs?: number;
 };
 
 /** The `status` reply: the shard identity and its applied position. */

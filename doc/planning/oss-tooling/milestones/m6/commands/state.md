@@ -302,6 +302,23 @@ refusals. The `change.*` refusals project as the delivered user-validation class
 at exit 1; the `state.*` refusals project as the platform-provider class at
 exit 2.
 
+## `state outbox`
+
+The async outbox family (GH-490 API-6). Intents are the delivered
+`outbox.effect` kind under the `outbox.async:<REF>:<effectId>` key; the fold's
+latest transition per effect id is the state.
+
+| Verb | Writes | Reports |
+|---|---|---|
+| `state outbox status [--shard all\|group\|<ref>]` | nothing, no fence | the five counts: queued, in-flight, applied, dead-lettered, dropped |
+| `state outbox list` | nothing, no fence | class, ref, target, state, attempts and the last failure per effect |
+| `state outbox show <effectId>` | nothing, no fence | one effect, including a dropped record addressed by its effect id |
+| `state outbox replay <effectId>` | one queued transition under the shard fence | re-queues a dead-lettered effect with a fresh attempt epoch; an applied or dropped id is a no-op and an unknown id refuses `state.keys.missing` |
+
+The reads never take the writer's fence. A replay is one operator write under
+the shard's own fence, and when it is served by the resident service it leaves
+the one identity audit record the service writes for every gating write.
+
 ## Related
 
 - [Change lifecycle](../../../../../guides/change-lifecycle.md)
