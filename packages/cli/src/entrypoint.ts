@@ -279,11 +279,45 @@ const nonGlobalTokens = (argv: readonly string[]): readonly string[] => {
   return tokens;
 };
 
+/** The declared offline fence-wait default and cap (GH-518 DEC-03). */
+const DEFAULT_FENCE_WAIT_MS = 8_000;
+const FENCE_WAIT_CAP_MS = 30_000;
+
+/** The operator knob's environment name, derived through the branding seam. */
+const fenceWaitEnvironmentName = (brand: BrandIdentity): string =>
+  `${brand.environmentPrefix}STATE_FENCE_WAIT_MS`;
+
+/**
+ * Resolve the offline fence wait (GH-518 DEC-03, API-3): the flag wins, then
+ * the environment value, then the declared 8,000 ms default. The resolved bound
+ * is clamped to the 30,000 ms cap, and the `--no-wait` zero stays one attempt.
+ * The state tier performs no configuration read, so this one resolution is what
+ * every offline writer receives as its injected option.
+ */
+export const resolveFenceWait = (
+  explicit: number | undefined,
+  environment: Readonly<Record<string, string | undefined>>,
+  brand: BrandIdentity,
+): number => {
+  if (explicit !== undefined) {
+    return explicit === 0 ? 0 : Math.min(explicit, FENCE_WAIT_CAP_MS);
+  }
+  const declared = environment[fenceWaitEnvironmentName(brand)];
+  if (declared !== undefined) {
+    const parsed = Number(declared);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      return Math.min(Math.trunc(parsed), FENCE_WAIT_CAP_MS);
+    }
+  }
+  return DEFAULT_FENCE_WAIT_MS;
+};
+
 /**
  * Resolve the global fence-wait override and strip it from the command argv
  * (GH-486 AC-06, API-6). `--no-wait` resolves to `0` (one attempt); a valid
- * `--wait-ms <n>` resolves to `n`; anything else leaves the delivered default.
- * The command parsers never see either flag or the `--wait-ms` value token.
+ * `--wait-ms <n>` resolves to `n`; absent leaves the bound unresolved so the
+ * environment value and the default apply in that order. The command parsers
+ * never see either flag or the `--wait-ms` value token.
  */
 const extractFenceWait = (
   argv: readonly string[],
@@ -528,6 +562,13 @@ export const runEntrypoint = async (
     return emitNoIdentityContainment(first, options, argv.includes("--json"));
   }
   const entrypoint = createEntrypoint(options);
+  // The offline fence-wait bound is resolved once, after the brand is known and
+  // before any command parser runs (GH-518 DEC-03).
+  const fenceWaitMs = resolveFenceWait(
+    fenceWait.fenceWaitMs,
+    options.environment,
+    entrypoint.brand,
+  );
 
   if (first === "--version") {
     return emitSelfDescription(versionText(entrypoint), options, entrypoint);
@@ -599,7 +640,7 @@ export const runEntrypoint = async (
         onCompositionNotice: (notice) => {
           compositionNotices.push(notice);
         },
-        ...(fenceWait.fenceWaitMs === undefined ? {} : { fenceWaitMs: fenceWait.fenceWaitMs }),
+        fenceWaitMs,
         ...(fenceWait.noService ? { noService: true } : {}),
       });
       return selectPromptRequiredProgram(program);
@@ -617,7 +658,7 @@ export const runEntrypoint = async (
   return runCli(
     cliArgv,
     options.streams,
-    dependenciesFor(options, entrypoint, program, runId, registeredSecrets, fenceWait.fenceWaitMs),
+    dependenciesFor(options, entrypoint, program, runId, registeredSecrets, fenceWaitMs),
   );
 };
 

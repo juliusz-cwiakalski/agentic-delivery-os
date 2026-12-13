@@ -79,6 +79,8 @@ export type StateSafeLocation = {
   readonly missingKeys?: readonly string[];
   readonly attempts?: number;
   readonly bound?: number;
+  /** The wait the refused acquisition actually spent, in milliseconds. */
+  readonly elapsedMs?: number;
   /** The encoded size of a refused line (GH-487 AC-20 over-bound evidence). */
   readonly encodedSize?: number;
 };

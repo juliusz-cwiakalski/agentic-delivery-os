@@ -385,6 +385,12 @@ const DEFAULT_FENCE_ATTEMPTS = 40;
 const DEFAULT_FENCE_WAIT_MS = 1_400;
 const FENCE_RETRY_BASE_MS = 25;
 const FENCE_RETRY_JITTER_MS = 10;
+/**
+ * The per-delay ceiling of the bounded fence pacing (GH-518 DEC-03): the delay
+ * doubles from 25 ms to this 500 ms cap, so a released fence is noticed within
+ * the cap and the elapsed wait is clipped to the remaining bound.
+ */
+const FENCE_RETRY_CAP_MS = 500;
 
 /**
  * The bounded stable observation a composed read takes (GH-518 DEC-01): the
@@ -1723,11 +1729,20 @@ export const createSingleStateStore = (
             return fail("state.write.failed", { path: fencePath });
           }
         }
-        // Busy: retry with jitter until the attempt count or the time bound is
-        // spent, then refuse with the additive attempt and bound facts.
+        // Busy: retry with bounded exponential pacing and jitter until the
+        // attempt count or the time bound is spent, then refuse with the
+        // additive attempt, bound and elapsed facts (GH-518 DEC-03). Every delay
+        // is clipped to the remaining bound, so the elapsed wait never overshoots
+        // the resolved bound by more than one final attempt.
         const elapsedMs = edge.now() - waitStartedAt;
         if (requestedWaitMs !== 0 && attempts < maxAttempts && elapsedMs < boundMs) {
-          edge.sleep(FENCE_RETRY_BASE_MS + fenceJitter(token, attempts));
+          const pacing = Math.min(
+            FENCE_RETRY_CAP_MS,
+            FENCE_RETRY_BASE_MS * 2 ** Math.min(attempts - 1, 16),
+          );
+          const remainingMs = boundMs - elapsedMs;
+          const delayMs = Math.max(0, Math.min(pacing + fenceJitter(token, attempts), remainingMs));
+          edge.sleep(delayMs);
           continue;
         }
         // Self-healing mutex: a recoverer that died between the mutex's create
@@ -1750,6 +1765,7 @@ export const createSingleStateStore = (
           path: fencePath,
           attempts,
           bound: boundMs,
+          elapsedMs: Math.max(0, edge.now() - waitStartedAt),
         });
       }
     },
