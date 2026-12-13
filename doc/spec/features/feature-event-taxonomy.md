@@ -8,8 +8,8 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The published event taxonomy v2 on the resident daemon's subscribe surface and its reference command family: six closed topics (`queue` and `lanes` snapshot topics; `queue.graph`, `dispatch.attempt`, `phase.state`, and `blockers.state` event topics), the eight-field event envelope with its per-topic `lane` and `ref` rule, per-`(topic, lane)` process-scoped `sequence` as the only ordering guarantee with gap-to-repoll, preserved overflow carriage stamped `overflow: \"repoll\"`, the peak-pause kinds `stop`/`parked`/`resumed`/`park-edge` carried by taxonomy v2 as the single spoken version with every v1 kind and payload byte-identical and v1 retired, the watcher's episode frames emitted only over records whose episode frame is complete while operator-shaped parks project the `park-edge` alone, the unknown-topic subscribe refusal, the generated `events list` / `events describe <topic>` surface with its three error identities and `{0, 1, 2}` exits, every declared kind with a producer, and the mount as one prompt-required unit."
 links:
-  related_changes: ["GH-290", "GH-292", "GH-294", "GH-295", "GH-413", "GH-422", "GH-434", "GH-436", "GH-487"]
-  related_decisions: ["TDR-0025", "TDR-0005", "TDR-0029", "TDR-0092"]
+  related_changes: ["GH-290", "GH-292", "GH-294", "GH-295", "GH-413", "GH-422", "GH-434", "GH-436", "GH-487", "GH-490"]
+  related_decisions: ["TDR-0025", "TDR-0005", "TDR-0029", "TDR-0092", "TDR-0093"]
   contracts:
     - "packages/core/src/contracts/taxonomy.ts"
     - "packages/core/src/contracts/control.ts"
@@ -89,7 +89,7 @@ carries no event-topic semantics, and is accepted.
 
 The taxonomy observes durable record kinds, and the state layer places each of the 62 delivered kinds in exactly one shard ([State Layer](feature-state-layer.md)). The kinds this taxonomy projects are group-scoped and live in the repository group store: the six `queue.*` kinds, `daemon.lane`, `dispatch.attempt`, and a lane- or repository-scoped blocker that names no change. `phase.transition` is change-scoped and lives in that change's shard at `<root>/changes/<canonicalRef>/`, and a `blocker.question` or `blocker.answer` that names a change ref lands in that change's shard. The four declared `document` families follow the shard of the records they fold: `phase-state.<REF>.json` is change-scoped; `queue-graph.json`, `provider-parks.json` and `dispatch-authority.json` are group-scoped; any other document name is refused.
 
-Routing is total: 14 kinds by kind to change shards, 46 by kind to the group store, `state.salvage` the one shard-local target, and `document` by family. A publish tick's composed read therefore opens the group store and each change shard at that shard's sequence and names each shard's sequence in the evidence; it never claims one global sequence and never composes a gating verdict across shards.
+Routing is total: 14 kinds by kind to change shards, 46 by kind to the group store, `state.salvage` the one shard-local target, and `document` by family. The `outbox.effect` kind is placed by its declared key prefix inside the kind: an async intent under `outbox.async:<canonicalRef>:<effectId>` follows its change's shard, a ref-less one stays group-scoped, and every delivered external `outbox.effects:` effect keeps the group store (TDR-0093), while the routed kind count stays 62. An async effect is a durable ledger record and never a taxonomy topic: the taxonomy projects the sync facts its producers publish, and a change's outbox is read through `state outbox` and its shard, not through `events`. A publish tick's composed read therefore opens the group store and each change shard at that shard's sequence and names each shard's sequence in the evidence; it never claims one global sequence and never composes a gating verdict across shards.
 
 ## Event envelope
 
