@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 44
+revision: 45
 generatedBy: "contract revise@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
@@ -278,7 +278,7 @@ work:
         - "tests/structure/provider-policy-adoption-reference.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Implement the pure reuse decision over the recorded outcomes and the current identities, refusing a dirty tree, a fast-tier outcome for a full-tier question and a same-head duplicate"
+          action: "Implement the pure reuse decision over the recorded outcomes and the current identities, refusing a dirty product path, a fast-tier outcome for a full-tier question and a same-head duplicate"
           verify: [{cite: "cmd-surface"}]
         - id: "PH-03-S02"
           action: "Implement the gate-run orchestration over injected ports: identity, decision, one reused append under the identity-scoped key or one declared tier run, then one recorded outcome under the tier's gate set identity"
