@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 57
+revision: 58
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -400,11 +400,11 @@ work:
         - {path: "packages/core/src/contracts/state-shard.ts", edit: "add"}
         - "packages/core/src/state/index.ts"
         - "packages/core/src/state/service/server.ts"
-        - "packages/core/src/state/service/engine.ts"
+        - {path: "packages/core/src/state/service/engine.ts", access: "read"}
         - "packages/core/src/state/service/client.ts"
         - "packages/cli/src/commands/state.ts"
-        - "packages/cli/src/commands/index.ts"
-        - "packages/cli/src/help.ts"
+        - {path: "packages/cli/src/commands/index.ts", access: "read"}
+        - {path: "packages/cli/src/help.ts", access: "read"}
         - "packages/cli/src/service-main.ts"
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
