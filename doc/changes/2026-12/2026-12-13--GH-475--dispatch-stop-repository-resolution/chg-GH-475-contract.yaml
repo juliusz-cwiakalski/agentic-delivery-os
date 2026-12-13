@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-475"
-revision: 12
+revision: 13
 generatedBy: "contract revise@0.1.0"
 title: "dispatch stop mounts the operator stop surface and resolves a running lane's repository"
 kind: "fix"
@@ -106,13 +106,15 @@ proofs:
     - {id: "PROOF-07", criterion: "AC-05", establishes: "The dispatch page and the test-spec suite list state the mounted stop and the resolution rule.", observable: "The engine-first reconciliation check extended with the new page sentences and the production-composition suite name, run over the two documents.", predicate: "The check exits 0, the page carries the mounted-surface sentence and the ref-derived resolution sentence, and the test-spec row names the stop coverage in dispatch-production-worktree.test.ts.", method: "test", notProven: "That every sentence of the page is scanned; the check's token list is the declared oracle.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-08", criterion: "AC-06", establishes: "The change ships the lockstep changeset and the aggregate battery is green at the quality-gates state.", observable: "The CI ts-aggregate job, whose aggregate check runs the repository changeset precheck before the suites, over the change branch.", predicate: "The job exits 0 and the changeset precheck reports satisfied with one added lockstep minor changeset naming the five fixed-group packages.", method: "command", notProven: "That every local environment reproduces the CI image; the gate is the declared aggregate job.", command: {gate: "ts-aggregate"}, expectedOnBase: "green", requiredForMerge: true}
   tests:
-    - {id: "TC-01", path: "tests/behaviour/dispatch-production-worktree.test.ts", case: "a live GH-427 lane with no queue entry stops through the composed production runtime: exit 0, one peak-window park whose repository equals dispatch status GH-427's identity and whose until is the declared instant, and one terminate call"}
+    - {id: "TC-01", path: "tests/behaviour/dispatch-production-worktree.test.ts", case: "a live GH-427 lane with no queue entry, the composition clock pinned at 2026-12-13T03:00:00Z and an injected terminate tree listing its session pid stops through the composed production runtime: exit 0, one peak-window park whose repository equals dispatch status GH-427's identity and whose until is the declared instant, and exactly one signal call for the lane's pid"}
     - {id: "TC-02", path: "tests/behaviour/dispatch-stop.test.ts", case: "a confirming terminate is called once with the lane's session handle and composed grace, appends exactly one park with the episode id and preservation, and answers the stop episode facts"}
     - {id: "TC-03", path: "tests/behaviour/dispatch-stop-refusal.test.ts", case: "absent, terminal, session-less, already-parked and unconfirmed-terminate lanes answer queue.precondition.unmet with their state summaries and write nothing"}
-    - {id: "TC-04", path: "tests/behaviour/dispatch-production-worktree.test.ts", case: "both canonical until forms are accepted by the composed production surface and append one park with the same normalized instant"}
+    - {id: "TC-04", path: "tests/behaviour/dispatch-production-worktree.test.ts", case: "both canonical until forms are accepted by the composed production surface under the pinned composition clock and append one park with the same normalized instant"}
     - {id: "TC-05", path: "tests/behaviour/dispatch-production-worktree.test.ts", case: "the canonical bogus ref GH-999 with no lane record and no queued entry answers input.value.rejected with summary `the repository identity is unresolvable`, no queue.precondition.unmet, no park and no terminate"}
-    - {id: "TC-06", path: "tests/behaviour/dispatch-stop-handoff.test.ts", case: "a durable operator peak-window park is read as a standing park: the watch reports already-parked, appends no second park, sends no second stop, and resumes the operator's episode"}
+    - {id: "TC-06", path: "tests/behaviour/dispatch-stop-handoff.test.ts", case: "a seeded durable operator peak-window park (the record shape the operator stop writes) is read as a standing park: the watch reports already-parked, appends no second park, sends no second stop, and resumes the operator's episode"}
     - {id: "TC-07", path: "tests/checks/engine-first-doc-reconciliation.test.ts", case: "the dispatch engine page states the mounted stop surface and the ref-derived resolution rule, and the test-spec row names the production-composition stop coverage in dispatch-production-worktree.test.ts"}
+    - {id: "TC-08", path: "tests/behaviour/dispatch-production-worktree.test.ts", case: "a queued GH-600 with no lane record, through the composed production surface, answers queue.precondition.unmet with a summary naming state=absent and writes nothing"}
+    - {id: "TC-09", path: "tests/behaviour/dispatch-production-worktree.test.ts", case: "a malformed project configuration, through the composed production surface, answers input.value.rejected with a summary beginning `harness configuration rejected (` and writes no lane, park, queue or episode record"}
 work:
   phases:
     - id: "PH-01"
