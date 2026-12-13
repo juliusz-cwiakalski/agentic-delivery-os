@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 15
+revision: 16
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -50,9 +50,9 @@ goal:
     - {id: "NG-05", statement: "No gating kind becomes async: step and phase transitions, admission-gating queue claims and leases, parks, merge and closeout records stay sync as classified"}
     - {id: "NG-06", statement: "No private or cloud content and no credential, token or secret in a record, an artifact or a result"}
 criteria:
-  - {id: "AC-01", type: "example", statement: "Given a command that writes one change-shard record and one async intent, when the batch is group-committed, then both records land in one positioned write and one fsync; a crash simulated before the flush leaves neither record and a crash after it leaves both."}
+  - {id: "AC-01", type: "example", statement: "Given a live service and a command that writes one change-shard record and one async intent, when the batch is group-committed, then both records land in one positioned write and one fsync and a crash on either side of the flush leaves both or neither; given no live service, when the same command runs, then the async pair is not written at all, one dropped record names each omitted effect identity, and the command's sync record still lands."}
   - {id: "AC-02", type: "example", statement: "Given a durable intent and a service killed between the flush and the drain, when the service restarts and drains, then each effect is applied exactly once, a second drain of an applied effect appends no second effect, and no receipt is duplicated."}
-  - {id: "AC-03", type: "property", statement: "Given a command that emits an async effect and a drainer that is slow or stopped, when the command runs, then its latency is bounded by the sync batch flush plus the enqueue and not by the apply, and with the pending bound reached the sync record still lands and the omission is counted and visible."}
+  - {id: "AC-03", type: "property", statement: "Given a live service, a command that emits an async effect and a drainer that is slow or stopped, when the command runs, then its latency is bounded by the sync batch flush plus the enqueue and not by the apply; at the pending bound the sync record still lands and one dropped record names the omission; with no live service the command pays the sync flush plus one dropped-record flush and no apply. The dropped count is visible."}
   - {id: "AC-04", type: "example", statement: "Given a failing apply, when the drainer retries, then attempts are spaced by the declared backoff, at most four effects are in flight per shard, and the fifth failed attempt appends one terminal dead-lettered transition that no later drain retries."}
   - {id: "AC-05", type: "example", statement: "Given queued, applied, dead-lettered and dropped effects, when state service stats and the service telemetry artifact are read, then pending, oldest-age, applied and dead-lettered counts are reported beside the delivered five facts and equal the fold."}
   - {id: "AC-06", type: "example", statement: "Given a dead-lettered effect, when state outbox status, list and show run, then they report its class, target, attempt count and last failure and write nothing, and state outbox replay re-queues it with a fresh attempt epoch; an unknown id refuses state.keys.missing and an applied id is a no-op."}
