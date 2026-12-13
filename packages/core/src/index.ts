@@ -1916,6 +1916,7 @@ export {
   type WatchdogPreflightBuildInput,
   type WatchdogPreflightEvaluation,
   type WatchdogRestorationPlan,
+  WORKFLOW_STATE_GUARD_FACTS,
   WORKFLOW_STATE_GUARDS,
   type WorkflowCompletionPlan,
   type WorkflowGuardFact,

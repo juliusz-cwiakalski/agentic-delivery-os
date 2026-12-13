@@ -385,6 +385,7 @@ import {
   type VerifyDocumentClassification,
   validateOpenItemsDocument,
   validateProjectGroupsDocument,
+  WORKFLOW_STATE_GUARD_FACTS,
   type WorkflowGuardFact,
   type WorkflowGuardFacts,
   type WorkspaceLocatedMember,
@@ -10771,16 +10772,22 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ? "no finding is open"
           : `open finding(s): ${listOf(openFindings.map((finding) => finding.id))}`,
       );
-      const ownerAddOns = await ownerAddOnReportOf(changeRef);
+      // RFIND-14: the rule reads the merge base, the diff and a committed blob,
+      // so it runs only when the folded state's guard actually names the fact.
+      const stateGuardFacts: readonly WorkflowGuardFact[] = WORKFLOW_STATE_GUARD_FACTS[fold.state];
+      const ownerGatesNeeded = stateGuardFacts.includes("ownerGatesCleared");
+      const ownerAddOns = ownerGatesNeeded ? await ownerAddOnReportOf(changeRef) : undefined;
       put(
         "ownerGatesCleared",
         ownerAddOns?.ownerGatesCleared,
         "events",
-        ownerAddOns === undefined
-          ? "the owner add-on rule could not read the signatures or the map touch"
-          : ownerAddOns.ownerGatesCleared
-            ? "every applicable owner add-on is met by a recorded signature"
-            : `owner add-on gate(s) unmet: ${listOf(ownerAddOns.missing.map((addOn) => addOn.key))}`,
+        !ownerGatesNeeded
+          ? "the folded state's guard does not read the owner add-on rule"
+          : ownerAddOns === undefined
+            ? "the owner add-on rule could not read the signatures or the map touch"
+            : ownerAddOns.ownerGatesCleared
+              ? "every applicable owner add-on is met by a recorded signature"
+              : `owner add-on gate(s) unmet: ${listOf(ownerAddOns.missing.map((addOn) => addOn.key))}`,
       );
       put(
         "definitionOfDoneMet",
@@ -10985,7 +10992,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       runId: "step-write",
     };
     const workflowRuntime: import("./commands/workflow.js").WorkflowCommandRuntime = {
-      admission,
       guardFacts: workflowGuardFacts,
       read: (ref) => {
         const read = contractRead(ref);

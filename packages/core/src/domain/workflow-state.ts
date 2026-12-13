@@ -309,9 +309,16 @@ export type LateFlagConfirmationReopen = {
   readonly ordinal: number;
 };
 
-/** The flags one `change.classified` event confirms, ready or revisioned. */
+/**
+ * The flags a revision-carrying `contract classify` confirmation names.
+ *
+ * A revision-less `change.classified` is the owner's gate signature
+ * (`blockers answer --flag`): it closes a gate and signs the flag, and never
+ * reopens preflight (GH-517 RFIND-12).
+ */
 const classifiedFlagsOf = (event: CapsuleEvent): readonly string[] => {
   if (event.kind !== "change.classified" || !isRecord(event.payload)) return [];
+  if (typeof event.payload.revision !== "number") return [];
   const flags = event.payload.flags;
   if (Array.isArray(flags)) {
     return flags.filter((flag): flag is string => typeof flag === "string");

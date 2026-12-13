@@ -191,14 +191,37 @@ const preflightGate = (ref: string, sequence: number): string =>
     gates: [{ gateId: "citations", verdict: "pass", reason: "clean" }],
   });
 
-const flagConfirmed = (ref: string, sequence: number, revision: number | undefined): string =>
+const flagConfirmed = (
+  ref: string,
+  sequence: number,
+  revision: number | undefined,
+  flag = "contract",
+): string =>
   seedLine(ref, sequence, "change.classified", "contract", {
-    flag: "contract",
-    flags: ["contract"],
+    flag,
+    flags: [flag],
     ...(revision === undefined ? {} : { revision }),
-    reason: "confirmed contract",
+    reason: `confirmed ${flag}`,
     changeRef: ref,
   });
+
+/** A seed whose nine lifecycle states are all recorded complete. */
+const allCompleteEvents = (ref: string): string =>
+  [
+    seedLine(ref, 1, "capsule.opened", "contract", {
+      contractVersion: "delivery.capsule.v1",
+      workItemRef: ref,
+    }),
+    complete(ref, 2, "intake"),
+    complete(ref, 3, "preflight"),
+    complete(ref, 4, "contract"),
+    complete(ref, 5, "pre_code_read"),
+    complete(ref, 6, "delivery"),
+    complete(ref, 7, "review"),
+    complete(ref, 8, "gates"),
+    complete(ref, 9, "dod"),
+    complete(ref, 10, "pr"),
+  ].join("");
 
 const stepDone = (ref: string, sequence: number, step: string): string =>
   seedLine(ref, sequence, "step.done", "step", {
@@ -1009,6 +1032,27 @@ describe("GH-517 TC-06 flag confirmation before preflight and the late reopen", 
         );
       }),
     ).toHaveLength(1);
+  });
+
+  test("a revision-less owner signature after preflight appends no reopen", async () => {
+    const ref = "GH-907";
+    const probe = await buildProbe([ref], (repo) => {
+      seedChange(
+        repo,
+        ref,
+        `${allCompleteEvents(ref)}${flagConfirmed(ref, 11, undefined, "irreversible")}`,
+        {
+          lint: "pass",
+          flags: ["irreversible"],
+        },
+      );
+    });
+    const before = eventsOf(probe.root, ref).length;
+    const outcome = await run(probe, ["workflow", "next", ref]);
+    expect(outcome.exitCode).toBe(0);
+    expect(dataOf(outcome).state).toBe("pr");
+    expect(dataOf(outcome).reopened).toBeUndefined();
+    expect(eventsOf(probe.root, ref).length).toBe(before);
   });
 });
 

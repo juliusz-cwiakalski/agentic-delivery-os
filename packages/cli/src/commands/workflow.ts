@@ -72,16 +72,6 @@ export type WorkflowCapsuleSnapshot = {
   readonly bytes: string | undefined;
 };
 
-/** The admission verdict: a green preflight or the miss that blocks delivery. */
-export type WorkflowAdmission =
-  | { readonly ok: true }
-  | {
-      readonly ok: false;
-      readonly code: string;
-      readonly detail: string;
-      readonly finding?: string;
-    };
-
 /** The guard facts a read surface supplies and the evidence each delivery fact came from. */
 type WorkflowGuardRead = {
   readonly facts: WorkflowGuardFacts;
@@ -102,7 +92,6 @@ export type WorkflowCommandRuntime = {
    * preflight again on the current base before it reports the delivery state,
    * and a miss blocks the transition with its `RFIND-`. Absent admits.
    */
-  readonly admission?: (changeRef: string) => Promise<WorkflowAdmission> | WorkflowAdmission;
   /** The gating capsule append; a refusal is the command's refusal. */
   readonly append: (request: {
     readonly changeRef: string;
