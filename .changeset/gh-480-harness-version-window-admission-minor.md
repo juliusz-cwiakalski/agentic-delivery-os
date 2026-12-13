@@ -14,7 +14,7 @@ the effective window is the shipped `2.3` and `2.2` with origin `shipped`;
 present, the declared list replaces it with origin `configured`. The key is an
 ordinary typed key available in every layer, and the documented operator path is
 the git-ignored repository-local overlay `<repo>/.jaiship/config.local.yaml`,
-where `harness: versionWindow: ["2.5", "2.4", "2.3", "2.2"]` admits the incident
+where a nested `harness:` block with `versionWindow: ["2.5", "2.4", "2.3", "2.2"]` admits the incident
 2.5.1 line with no rebuild and no downgrade; `CI=true` skips that layer, so the
 shipped default applies there unless a read layer declares the key. The
 `harness.version.unsupported` refusal stays pre-session and one bounded single
