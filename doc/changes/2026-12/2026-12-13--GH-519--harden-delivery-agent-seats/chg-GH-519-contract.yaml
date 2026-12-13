@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-519"
-revision: 8
+revision: 9
 generatedBy: "contract revise@0.1.0"
 title: "Harden the delivery agent seats: the PM non-coding edit boundary, the permitted commit-range gate, the foreground-only runner and the thin committer"
 kind: "feature"
@@ -120,7 +120,7 @@ proofs:
 work:
   phases:
     - id: "PH-01"
-      title: "Author the three hardened delivery seats through the toolsmith"
+      title: "Declare the three hardened delivery seats through the toolsmith"
       goal: "The pm, runner and committer definitions carry the edit boundary, the seeded range allow, the no-direct-implementation rule, the foreground-only execution contract and the no-preflight invocation rule, authored by the definitions author @toolsmith from this phase's dispatch steps, with the commit path, the workflow fold, the state stanza and the CLI-invocation block unchanged."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-06"]
       paths:
