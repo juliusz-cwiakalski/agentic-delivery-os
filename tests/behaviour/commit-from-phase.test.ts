@@ -54,7 +54,7 @@ describe("TC-12 the phase commit subject and body are derived", () => {
 
       expect(run.exitCode).toBe(0);
       const data = dataOf(run);
-      expect(data.subject).toBe(`chore(${COMMIT_REF}): Derive the phase commit subject and body`);
+      expect(data.subject).toBe(`chore(${COMMIT_REF}): derive the phase commit subject and body`);
       expect(data.body).toContain("AC-12");
       expect(data.body).toContain("AC-13");
       expect(data.body).toContain("Done: the derivation builds the draft");
@@ -288,7 +288,7 @@ describe("TC-12 the shipped composition supplies the phase facts", () => {
 
     expect(run.exitCode).toBe(0);
     const data = dataOf(run);
-    expect(data.subject).toBe(`chore(${PROD_REF}): Deliver the probe`);
+    expect(data.subject).toBe(`chore(${PROD_REF}): deliver the probe`);
     expect(data.body).toContain("AC-01: the probe runs");
     expect(data.body).toContain("Done: the probe is written");
     expect(data.body).toContain("Deviations: the probe is one file");

@@ -55,7 +55,7 @@ describe("TC-13 every lifecycle commit subject is derived", () => {
       );
       expect(run.exitCode).toBe(0);
       expect(dataOf(run).subject).toBe(
-        `chore(${COMMIT_REF}): Apply an operation list as one transaction`,
+        `chore(${COMMIT_REF}): apply an operation list as one transaction`,
       );
     });
   });
