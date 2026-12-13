@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 18
+revision: 19
 generatedBy: "contract revise@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
@@ -117,7 +117,7 @@ proofs:
 work:
   phases:
     - id: "PH-01"
-      title: "Make the offline composed read stable under a concurrent writer"
+      title: "Make the offline composed read stable"
       goal: "verifiedState and verifiedAllState observe the sealed segment list and the active ledger inside one bounded stable observation, retry a torn verdict that coincides with a changed observation or a live fence, report a tear only on two identical observations, forward the shard selector through the production store composition so state verify --shard runs a real shard verify, and prove zero false tears under four concurrent OS processes."
       criteria: ["AC-01"]
       paths:
@@ -126,7 +126,7 @@ work:
         - "packages/core/src/index.ts"
         - "packages/cli/src/production.ts"
         - "tests/behaviour/state-torn.test.ts"
-        - "tests/fixtures/state/harness.ts"
+        - {path: "tests/fixtures/state/harness.ts", access: "read"}
         - {path: "tests/behaviour/state-fence-concurrency-rehearsal.test.ts", access: "read"}
       steps:
         - id: "PH-01-S01"
@@ -162,13 +162,14 @@ work:
         - "packages/cli/src/help.ts"
         - "packages/core/src/state/index.ts"
         - "packages/core/src/contracts/state.ts"
+        - "packages/core/src/state/shard/composition.ts"
         - "tests/behaviour/state-salvage.test.ts"
         - "tests/behaviour/state-salvage-invariants.test.ts"
-        - "tests/behaviour/change-surface-entrypoint.test.ts"
+        - {path: "tests/behaviour/change-surface-entrypoint.test.ts", access: "read"}
         - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
       steps:
         - id: "PH-02-S01"
-          action: "Add the salvage handler to the state command definition and mount the verb in the state family: --dry-run and apply classify through the same base-aware composed verdict, with the active ledger verified at the derived segment base exactly as verifyStoreDirectory composes it; --dry-run writes nothing; apply acquires the delivered fence, calls store.salvage(handle), releases the fence and maps the delivered refusals unchanged"
+          action: "Add the salvage handler to the state command definition and mount the verb in the state family: --dry-run and apply classify through the same base-aware composed verdict, with the active ledger verified at the derived segment base exactly as verifyStoreDirectory composes it, forwarding the shard composition's salvage preview to that verdict; --dry-run writes nothing; apply acquires the delivered fence, calls store.salvage(handle), releases the fence and maps the delivered refusals unchanged"
           verify: [{cite: "cmd-salvage"}, {cite: "cmd-salvage-invariants"}]
         - id: "PH-02-S02"
           action: "Shape one deterministic envelope carrying arm, verb, dryRun, salvaged, record counts, removed bytes and records, the quarantine reference and the tear position, stable across a repeat run"
@@ -195,6 +196,7 @@ work:
         - "packages/cli/src/index.ts"
         - "packages/cli/src/production.ts"
         - "tests/behaviour/state-fence-wait.test.ts"
+        - "tests/behaviour/state-fence-acquire-recovery.test.ts"
         - {path: "tests/behaviour/state-fence-cli.test.ts", access: "read"}
       steps:
         - id: "PH-03-S01"
@@ -218,7 +220,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-04"
-      title: "Compose the migrate read and activate the resident service"
+      title: "Compose migrate and activate the service"
       goal: "migrate reads the sealed archive and the active ledger through the one composition entry point that state verify uses and names a genuine gap at its true position under a concurrent writer, state service ensure activates the shard idempotently without starting the service, and status names the not-running and not-migrated states with the command that fixes each."
       criteria: ["AC-04", "AC-05"]
       paths:
@@ -233,7 +235,7 @@ work:
         - "packages/core/src/index.ts"
         - "tests/behaviour/state-service-process.test.ts"
         - "tests/behaviour/state-service-migration.test.ts"
-        - "tests/fixtures/state/service-harness.ts"
+        - {path: "tests/fixtures/state/service-harness.ts", access: "read"}
         - "tests/structure/state-contract.test.ts"
         - {path: "tests/behaviour/state-service-fallback.test.ts", access: "read"}
         - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
@@ -283,7 +285,7 @@ work:
           action: "State the bounded stable observation and the live-fence rule in the state-layer page, replacing the single-read wording, and keep the no-read-lock rule explicit"
           verify: [{cite: "cmd-spec"}]
         - id: "PH-05-S02"
-          action: "State the salvage verb with its dry run, the configurable fence bound, pacing and cap in the state-layer page and the state command reference"
+          action: "State the salvage verb with its dry run, the configurable fence bound, pacing and cap in the state-layer page and the state command reference, and state that salvage --dry-run answers on a service-backed store as well as the offline store, so a live resident service never refuses the read-only dry run"
           verify: [{cite: "cmd-spec"}]
         - id: "PH-05-S03"
           action: "State the composed migrate, ensure and the status guidance in the resident-daemon page, the feature-state-layer page's \"The resident state service\" section, and the state command reference, and leave TDR-0090 and TDR-0092 untouched because the goal lists them as read-only references"
