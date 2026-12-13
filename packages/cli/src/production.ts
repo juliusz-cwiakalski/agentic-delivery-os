@@ -8,6 +8,7 @@
  * command is claimed that is not composed.
  */
 
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
@@ -86,6 +87,7 @@ import {
   createGitFetchSeam,
   createGitMergeSeam,
   createGitPushSeam,
+  createGitTreeReadPort,
   createInstallSourceRead,
   type GitChildRunner,
   type GitPushChildRunner,
@@ -233,6 +235,8 @@ import {
   foldFindings,
   foldStepState,
   foldWorkflowState,
+  type GateRunPorts,
+  type GateRunRequest,
   globToRegExp,
   type HandoverEvidence,
   type HarnessSettings,
@@ -312,6 +316,7 @@ import {
   projectStateRoot,
   proposeFlags,
   queueParkRecordKey,
+  type RecordedGateOutcome,
   rankBlockerQuestions,
   readActiveLeases,
   readDaemonHeartbeat,
@@ -326,6 +331,7 @@ import {
   readQueueEntries,
   readQueueParks,
   readTelemetryAsyncIntent,
+  recordedGateOutcomeOf,
   recoverQueueParks,
   releaseLandedPeakParks,
   releaseQueueLease,
@@ -353,6 +359,7 @@ import {
   runContractWrite,
   runDispatchLanePush,
   runDispatchTrackerLadder,
+  runGateRun,
   runLaneSync,
   runObservationOf,
   runPreflight,
@@ -536,6 +543,7 @@ import {
   TELEMETRY_RUN_ID_UNAVAILABLE,
   type TelemetryIngestSink,
   VERIFY_GATES_CI_RUN_LIMIT,
+  VERIFY_GATES_INTEGRATION_BASE,
   type WorkflowFactSource,
   type WorkflowFactSourceMap,
   type WorkItem,
@@ -3804,12 +3812,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const read = contractRead(changeRef);
       return read.ok ? deriveWorkflowShape(read.document) : undefined;
     };
-    const verifyRuntime = createVerifyCommandRuntime({
-      store,
-      changesDirectory,
-      fs: notesFs,
-      readShape: workflowShapeOf,
-    });
     const readChangeFolder = (changeRef: string): string | undefined =>
       relativeChangeFolder({
         changeRef,
@@ -3817,6 +3819,100 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         repoRoot: cwd,
         fs: notesFs,
       });
+
+    /** The one resolved project configuration's `verify` node, or absent. */
+    const verifyConfigurationNode = (key: string): unknown => {
+      const { acquired, resolved } = projectConfigurationOnce;
+      if (!acquired.ok || resolved === undefined || !resolved.ok) return undefined;
+      const verify = resolved.value.values.verify;
+      return isRecord(verify) ? verify[key] : undefined;
+    };
+    const gateRunTree = createGitTreeReadPort({ cwd });
+    const gateRunCapsule = createCapsuleProducerPort({ changesDirectory, nowIso });
+    const readToolchainPins = ():
+      | { bunVersion: string; packageManager: string; lockfileSha: string }
+      | undefined => {
+      try {
+        const bunVersion = readFileSync(join(cwd, ".bun-version"), "utf8").trim();
+        const manifest: unknown = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
+        const packageManager =
+          isRecord(manifest) && typeof manifest.packageManager === "string"
+            ? manifest.packageManager
+            : undefined;
+        if (bunVersion.length === 0 || packageManager === undefined) return undefined;
+        return {
+          bunVersion,
+          packageManager,
+          lockfileSha: createHash("sha256")
+            .update(readFileSync(join(cwd, "pnpm-lock.yaml")))
+            .digest("hex"),
+        };
+      } catch {
+        return undefined;
+      }
+    };
+    const readGateRunRecorded = (changeRef: string): readonly RecordedGateOutcome[] => {
+      const folder = readChangeFolder(changeRef);
+      if (folder === undefined) return [];
+      const file = join(isAbsolute(folder) ? folder : join(cwd, folder), "events.jsonl");
+      try {
+        const parsed = parseCapsuleEvents(readFileSync(file, "utf8"));
+        if (!parsed.ok) return [];
+        const outcomes: RecordedGateOutcome[] = [];
+        for (const event of parsed.events) {
+          if (event.kind !== "gate.outcome") continue;
+          const outcome = recordedGateOutcomeOf(event.payload);
+          if (outcome !== undefined) outcomes.push(outcome);
+        }
+        return outcomes;
+      } catch {
+        return [];
+      }
+    };
+    const gateRunPorts: GateRunPorts = {
+      readHead: () => {
+        const result = processGitRunner("git", ["rev-parse", "HEAD"], { cwd });
+        return result.status === 0 ? result.stdout.trim() : undefined;
+      },
+      readMergeBase: () => {
+        const result = processGitRunner(
+          "git",
+          ["merge-base", `origin/${VERIFY_GATES_INTEGRATION_BASE}`, "HEAD"],
+          { cwd },
+        );
+        return result.status === 0 ? result.stdout.trim() : undefined;
+      },
+      readTree: gateRunTree,
+      readToolchainPins,
+      readDirty: () => {
+        const result = processGitRunner("git", ["status", "--porcelain"], { cwd });
+        return result.status !== 0 || result.stdout.trim().length > 0;
+      },
+      readRecordedOutcomes: readGateRunRecorded,
+      readTiers: () => verifyConfigurationNode("tiers"),
+      readEvidencePaths: () => verifyConfigurationNode("evidence-paths"),
+      isCommittedDirectory: (prefix) =>
+        processGitRunner("git", ["cat-file", "-e", `HEAD:${prefix}`], { cwd }).status === 0,
+      changeFolderOf: readChangeFolder,
+      appendOutcome: gateRunCapsule,
+      spawnStep: (argv) => {
+        const [file, ...args] = argv;
+        if (file === undefined) return { exitCode: 1 };
+        const result = spawnSync(file, args, { cwd, stdio: "inherit", env: environment });
+        return { exitCode: result.status ?? 1 };
+      },
+    };
+    const verifyRuntime = {
+      ...createVerifyCommandRuntime({
+        store,
+        changesDirectory,
+        fs: notesFs,
+        readShape: workflowShapeOf,
+      }),
+      gateRun: {
+        runGateRun: (request: GateRunRequest) => runGateRun(request, gateRunPorts),
+      },
+    };
 
     const commitOptions = createProductionCommitRuntimeOptions({
       store,

@@ -215,6 +215,14 @@ export {
   recordRedriveRequest,
   recoverCommitEffect,
 } from "./app/effects.js";
+export {
+  type GateRunOutcome,
+  type GateRunPorts,
+  type GateRunReport,
+  type GateRunRequest,
+  type GateStepSpawnResult,
+  runGateRun,
+} from "./app/gate-run.js";
 /**
  * The derived host-index fold (GH-288 F-2, DEC-4, DEC-14, DEC-18): the pure
  * upsert/prune/revision rule over one read, with the DEC-18 key guard.
@@ -524,6 +532,30 @@ export {
   resolveQueueSettings,
   serializeProductionSchema,
 } from "./config/index.js";
+// The declared gate tiers (GH-520 PH-01; DEC-04, DEC-05, API-5): the closed
+// tier vocabulary, the two gate set identities, the closed step table and the
+// ordered tier membership declared once in the contracts subpath.
+export {
+  FAST_TIER_STEP_CEILING_MS,
+  FAST_TIER_STEP_IDS,
+  FAST_TIER_TOTAL_BUDGET_MS,
+  GATE_CHAIN_STEP_IDS,
+  GATE_EVIDENCE_PATH_GRAMMAR,
+  GATE_EVIDENCE_PATH_MAX_CHARS,
+  GATE_EVIDENCE_PATHS_CONFIG_KEY,
+  GATE_SET_BY_TIER,
+  GATE_SET_FAST,
+  GATE_SET_FULL,
+  GATE_STEP_TABLE,
+  GATE_TIER_IDS,
+  GATE_TIER_STEP_IDS,
+  GATE_TIERS_CONFIG_KEY,
+  type GatePlanStep,
+  type GateStepDeclaration,
+  type GateStepIdentifier,
+  type GateTierId,
+  type VerifyTiersDeclaration,
+} from "./contracts/gate-tier.js";
 // GH-346: the install lifecycle contracts and its pure domain (DM-2..DM-6).
 export {
   INSTALL_DEFINITIONS_CONDITIONS,
@@ -587,6 +619,23 @@ export {
   type InstallStatusPayload,
   type InstallTargetStability,
 } from "./contracts/install.js";
+// The product tree identity (GH-520 PH-02; DEC-02, API-2): the identity schema,
+// the digest width and entry cap and the built-in evidence exclusions.
+export {
+  PRODUCT_TREE_CHANGESET_PREFIX,
+  PRODUCT_TREE_EVIDENCE_DIRECTORIES,
+  PRODUCT_TREE_EVIDENCE_FILE_NAMES,
+  PRODUCT_TREE_EVIDENCE_FILE_SUFFIXES,
+  PRODUCT_TREE_HASH_CHARS,
+  PRODUCT_TREE_IDENTITY_SCHEMA,
+  PRODUCT_TREE_MAX_PATH_CHARS,
+  PRODUCT_TREE_MAX_TREE_ENTRIES,
+  type ProductTreeEntry,
+  type ProductTreeIdentity,
+  type ProductTreeIdentityInput,
+  type ToolchainIdentity,
+  type ToolchainPins,
+} from "./contracts/product-tree.js";
 // GH-298: the shared typed message record and the `steer` family's declared
 // contract data. The full vocabulary lives in `@delivery-os/core/contracts`;
 // this entry re-exports the record schema, the shared closed sets, the filing
@@ -659,47 +708,6 @@ export {
   type SurfaceMapParseResult,
   type SurfaceMapPatternFlag,
 } from "./contracts/surface-map.js";
-// The declared gate tiers (GH-520 PH-01; DEC-04, DEC-05, API-5): the closed
-// tier vocabulary, the two gate set identities, the closed step table and the
-// ordered tier membership declared once in the contracts subpath.
-export {
-  FAST_TIER_STEP_CEILING_MS,
-  FAST_TIER_STEP_IDS,
-  FAST_TIER_TOTAL_BUDGET_MS,
-  GATE_CHAIN_STEP_IDS,
-  GATE_EVIDENCE_PATH_GRAMMAR,
-  GATE_EVIDENCE_PATH_MAX_CHARS,
-  GATE_EVIDENCE_PATHS_CONFIG_KEY,
-  GATE_SET_BY_TIER,
-  GATE_SET_FAST,
-  GATE_SET_FULL,
-  GATE_STEP_TABLE,
-  GATE_TIERS_CONFIG_KEY,
-  GATE_TIER_IDS,
-  GATE_TIER_STEP_IDS,
-  type GatePlanStep,
-  type GateStepDeclaration,
-  type GateStepIdentifier,
-  type GateTierId,
-  type VerifyTiersDeclaration,
-} from "./contracts/gate-tier.js";
-// The product tree identity (GH-520 PH-02; DEC-02, API-2): the identity schema,
-// the digest width and entry cap and the built-in evidence exclusions.
-export {
-  PRODUCT_TREE_CHANGESET_PREFIX,
-  PRODUCT_TREE_EVIDENCE_DIRECTORIES,
-  PRODUCT_TREE_EVIDENCE_FILE_NAMES,
-  PRODUCT_TREE_EVIDENCE_FILE_SUFFIXES,
-  PRODUCT_TREE_HASH_CHARS,
-  PRODUCT_TREE_IDENTITY_SCHEMA,
-  PRODUCT_TREE_MAX_PATH_CHARS,
-  PRODUCT_TREE_MAX_TREE_ENTRIES,
-  type ProductTreeEntry,
-  type ProductTreeIdentity,
-  type ProductTreeIdentityInput,
-  type ToolchainIdentity,
-  type ToolchainPins,
-} from "./contracts/product-tree.js";
 export {
   actionOpenDays,
   evaluateActionAging,
@@ -1299,6 +1307,7 @@ export {
   capsuleEventGaps,
   capsuleFoldInputNames,
   capsuleGateEventKey,
+  capsuleGateIdentityEventKey,
   capsulePhaseEventKey,
   capsulePromotionCounts,
   changeBriefNextCommand,
@@ -1369,6 +1378,7 @@ export {
   decideChangeRepair,
   decideCommandPolicy,
   decideCoordinatorClaim,
+  decideGateReuse,
   decideLandingMetadata,
   decideLifecycle,
   decideLightCard,
@@ -1476,8 +1486,16 @@ export {
   formatStallEvidence,
   formatStepIdentifier,
   formatVerifySummary,
+  GATE_REUSE_RUN_REASONS,
+  type GateEvidencePathContext,
+  type GateIdentity,
+  type GatePlanRead,
+  type GateReuseDecision,
+  type GateReuseInput,
+  type GateReuseRunReason,
   gateNameOf,
   gateSetFromValues,
+  gateTierPlan,
   generateCommitMessage,
   generationMoved,
   globToRegExp,
@@ -1522,6 +1540,7 @@ export {
   isGateStepIdentifier,
   isGeneratedNoise,
   isGenerationToken,
+  isGreenGateOutcome,
   isHandoverPhase,
   isHeldByWeight,
   isLaneWorkspacePath,
@@ -1732,6 +1751,8 @@ export {
   preemptionParkCause,
   previousPhaseOf,
   producerLanding,
+  productTreeExcludedPrefixes,
+  productTreeIdentity,
   progressingTickVerdict,
   projectBlockerLaneResume,
   projectBoard,
@@ -1746,13 +1767,10 @@ export {
   projectEntry,
   projectEscalationState,
   projectedPlanArtifactPath,
-  gateTierPlan,
   projectGroupDeclared,
   projectGroupMemberSelectors,
   projectLoopStatus,
   projectReservedSlotQuestions,
-  productTreeExcludedPrefixes,
-  productTreeIdentity,
   promptNamesPrimitives,
   QUEUE_DEPLOY_READ_BUDGET,
   QUEUE_NEXT_DEFAULT,
@@ -1792,6 +1810,7 @@ export {
   queueRefPresent,
   type RankedOpenItem,
   REVIEW_READERS,
+  type RecordedGateOutcome,
   type RequiredJobEvaluation,
   rankBlockerQuestions,
   rankClassIndex,
@@ -1800,6 +1819,8 @@ export {
   readContextSection,
   readWatchdogSignals,
   recordedFailedJobs,
+  recordedGateOutcomeOf,
+  recordedGateTier,
   recordedWaiverAuthorizer,
   recoveredRecord,
   referenceViolations,
@@ -1849,11 +1870,11 @@ export {
   resolvePathRecord,
   resolveQueueWeight,
   resolveRankClass,
+  resolveVerifyEvidencePaths,
   resolveVerifySuiteBreadth,
   resolveVerifySuiteMap,
   resolveVerifySuiteMapFromConfig,
   resolveVerifyTiers,
-  resolveVerifyEvidencePaths,
   restartDelayMs,
   reviewFlowFor,
   reviewRoundsAllowed,
@@ -1889,6 +1910,7 @@ export {
   type StateApplyReport,
   type StateApplyRequest,
   type StateApplyRuntime,
+  sameGateIdentity,
   sanitizeCommitMessage,
   scannedStrings,
   scopeCoversPath,
@@ -1920,8 +1942,6 @@ export {
   unsupportedVersionError,
   utf8Length,
   VERIFY_SUITE_MAP_BRANCH_KEY,
-  type GateEvidencePathContext,
-  type GatePlanRead,
   type VerifyChangeSuccessData,
   type VerifyChangeVerdict,
   type VerifyDocumentClassification,

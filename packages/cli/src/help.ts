@@ -492,11 +492,18 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   entry(
     ["verify"],
     "Verify artifact, gate, and deploy evidence",
-    ["<binary> verify <change|gates|deploy> <ref> [--head <sha>]"],
-    [["--head <sha>", "With `gates`, read the named pushed head's CI only"]],
+    ["<binary> verify <change|gates|gate-run|deploy> <ref> [--head <sha>] [--tier fast|full]"],
+    [
+      [
+        "--head <sha>",
+        "With `gates`, read the named pushed head's CI only; with `gate-run`, evaluate that head",
+      ],
+      ["--tier <fast|full>", "With `gate-run`, run or reuse the declared tier"],
+    ],
     [
       "<binary> verify change GH-242",
       "<binary> verify gates GH-242 --head 0123456789abcdef0123456789abcdef01234567",
+      "<binary> verify gate-run GH-242 --tier fast",
       "<binary> verify deploy GH-242",
     ],
     "verify-change",
@@ -519,6 +526,17 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> verify gates GH-242 --head 0123456789abcdef0123456789abcdef01234567",
     ],
     "verify-gates",
+  ),
+  entry(
+    ["verify", "gate-run"],
+    "Evaluate, reuse or run the declared gate tier",
+    ["<binary> verify gate-run <ref> [--tier fast|full] [--head <sha>]"],
+    [
+      ["--tier <fast|full>", "The declared tier to evaluate; defaults to `full`"],
+      ["--head <sha>", "Evaluate the named commit instead of the current HEAD"],
+    ],
+    ["<binary> verify gate-run GH-242", "<binary> verify gate-run GH-242 --tier fast"],
+    "verify-change",
   ),
   entry(
     ["verify", "deploy"],

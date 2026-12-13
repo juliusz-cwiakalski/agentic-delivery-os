@@ -733,6 +733,32 @@ export {
   parseLcovCoverage,
   proposeFlags,
 } from "./flag-proposal.js";
+export {
+  capsuleGateIdentityEventKey,
+  decideGateReuse,
+  GATE_REUSE_RUN_REASONS,
+  type GateIdentity,
+  type GateReuseDecision,
+  type GateReuseInput,
+  type GateReuseRunReason,
+  isGreenGateOutcome,
+  type RecordedGateOutcome,
+  recordedGateOutcomeOf,
+  recordedGateTier,
+  sameGateIdentity,
+} from "./gate-reuse.js";
+export {
+  declaredTierSteps,
+  evidencePathViolations,
+  type GateEvidencePathContext,
+  type GatePlanRead,
+  gateTierPlan,
+  isGateStepIdentifier,
+  resolveVerifyEvidencePaths,
+  resolveVerifyTiers,
+  type VerifyEvidencePathsRead,
+  type VerifyTiersConfigRead,
+} from "./gate-tier.js";
 export { canonicalHarnessJson } from "./harness-canonical.js";
 export {
   type HarnessCapabilityInspection,
@@ -1037,6 +1063,12 @@ export {
   typedBlockFactsOf,
 } from "./preflight.js";
 export {
+  mergeBaseProductTreeIdentity,
+  productTreeExcludedPrefixes,
+  productTreeIdentity,
+  toolchainIdentity,
+} from "./product-tree.js";
+export {
   createDeployGateState,
   deployEvidenceOf,
   evaluateDependencyGate,
@@ -1216,7 +1248,6 @@ export {
   type SpendJoinReportPhase,
 } from "./spend-join.js";
 export { renderSpendHuman, type SpendHumanOptions } from "./spend-text.js";
-
 export { aggregateStatus, evaluateStatusFindings, renderStatusHuman } from "./status.js";
 export {
   attributedValue,
@@ -1313,24 +1344,6 @@ export {
   type VerifySuiteBreadthWorkflowFacts,
   type VerifySuiteMapNode,
 } from "./verify-gates-suite-map.js";
-export {
-  declaredTierSteps,
-  evidencePathViolations,
-  type GateEvidencePathContext,
-  type GatePlanRead,
-  isGateStepIdentifier,
-  gateTierPlan,
-  resolveVerifyEvidencePaths,
-  resolveVerifyTiers,
-  type VerifyEvidencePathsRead,
-  type VerifyTiersConfigRead,
-} from "./gate-tier.js";
-export {
-  mergeBaseProductTreeIdentity,
-  productTreeExcludedPrefixes,
-  productTreeIdentity,
-  toolchainIdentity,
-} from "./product-tree.js";
 export {
   boundWatchLine,
   createWatchProjection,

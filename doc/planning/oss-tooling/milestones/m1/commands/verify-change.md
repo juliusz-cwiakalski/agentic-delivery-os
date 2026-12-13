@@ -28,6 +28,31 @@ max-restarts, state-unverified, partial, noop-lane-permission,
 noop-lane-nothing-to-do), `phaseLedger`, `missingPhases[]`,
 `variant`.
 
+## verify gate-run
+
+Evaluates one declared gate tier and records exactly one `gate.outcome` under
+that tier's gate-set identity. A green full-tier outcome whose product tree,
+merge-base and toolchain identities equal the current ones is reused for an
+evidence-only head: the reuse is appended at the current head with
+`productTreeHash`, `baseTreeHash`, `toolchainHash`, `tier=full` and
+`reusedFromSha`, and a re-run with the same head and identities appends nothing.
+A fast-tier outcome is never accepted for a full-tier question, and a dirty
+working tree runs the tier instead.
+
+```
+<binary> verify gate-run <ref> [--tier fast|full] [--head <sha>]
+```
+
+The full tier is the delivered `pnpm check` chain and records under
+`delivery.merge.gates.v1`; the fast tier is the declared ten-step projection and
+records under `delivery.gate.fast.v1`.
+
+Text: `tier=`, `mode=`, `head=`, `gateSet=`, `overall=`, `appended=`, the three
+identity hashes, `reusedFromSha` when reused, and one `step <id> exit=<n>` line
+per spawned step. Envelope `data`: `schemaVersion`, `target`, `changeRef`,
+`tier`, `head`, `mode`, `gateSet`, the three hashes, `reusedFromSha?`,
+`appended`, `overall`, `steps[]`.
+
 ## EXIT STATUS
 
 0 verified complete; 1 missing phases named; 2 state-unverified

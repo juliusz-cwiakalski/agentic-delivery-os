@@ -137,6 +137,15 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "parseLcovCoverage",
     "proposeFlags",
   ],
+  "core/src/domain/gate-reuse.ts": [
+    "GATE_REUSE_RUN_REASONS",
+    "capsuleGateIdentityEventKey",
+    "decideGateReuse",
+    "isGreenGateOutcome",
+    "recordedGateOutcomeOf",
+    "recordedGateTier",
+    "sameGateIdentity",
+  ],
   "core/src/domain/gate-tier.ts": [
     "declaredTierSteps",
     "evidencePathViolations",
@@ -387,6 +396,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "runPeakResume",
     "runPeakWatch",
   ],
+  "core/src/app/gate-run.ts": ["runGateRun"],
   "core/src/app/effects.ts": [
     "appendCommandReceipt",
     "appendOutboxEffect",
@@ -3456,6 +3466,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/commands/spend.ts": ["createSpendCommandDefinition"],
   "cli/src/commands/metrics.ts": ["createMetricsCommandDefinition"],
   "cli/src/commands/verify.ts": ["createVerifyCommandDefinition"],
+  "cli/src/commands/verify-gate-run.ts": [
+    "createVerifyGateRunHandler",
+    "isGateRunReport",
+    "renderGateRunHuman",
+  ],
   "cli/src/commands/watchdog.ts": ["createWatchdogCommandDefinition", "renderWatchdogHuman"],
   "cli/src/commands/verify-gates.ts": [
     "createVerifyGatesHandler",

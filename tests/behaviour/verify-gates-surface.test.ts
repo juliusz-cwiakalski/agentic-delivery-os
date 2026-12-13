@@ -1,5 +1,22 @@
 /** TC-VGATES-008..010, 069 — grammar before reads and five-record reporting. */
 import { describe, expect, test } from "bun:test";
+import {
+  type CapsuleProducerRequest,
+  FAST_TIER_STEP_IDS,
+  GATE_CHAIN_STEP_IDS,
+  GATE_SET_FULL,
+  type TreeReadPort,
+} from "../../packages/core/src/contracts/index";
+import {
+  capsuleGateIdentityEventKey,
+  type GateRunPorts,
+  type ProductTreeEntry,
+  productTreeIdentity,
+  type RecordedGateOutcome,
+  recordedGateOutcomeOf,
+  runGateRun,
+  toolchainIdentity,
+} from "../../packages/core/src/index";
 import { baseFacts, clone, EXPECTED_JOBS, run } from "../fixtures/verify-gates/cases/facts";
 import {
   combinedRuntime,
@@ -146,8 +163,148 @@ describe("TC-SPAR-005 the grammar is unchanged by the suite map", () => {
     );
     const definition = createVerifyCommandDefinition(combinedRuntime());
     expect(definition.positionals?.max).toBe(2);
-    // GH-412 R40: `--head` is the one declared flag, scoped to the `gates`
-    // subcommand by the handler; the delivered sibling forms refuse it.
-    expect(definition.flags ?? []).toEqual(["--head"]);
+    // GH-412 R40 / GH-520 API-4: `--head` and `--tier` are the declared
+    // value-taking flags, scoped to `gates` and `gate-run` by the handler; the
+    // delivered sibling forms refuse them.
+    expect(definition.flags ?? []).toEqual(["--head", "--tier"]);
+  });
+});
+
+const GATE_RUN_HEAD = "a".repeat(40);
+const GATE_RUN_BASE = "b".repeat(40);
+const GATE_RUN_PREVIOUS = "c".repeat(40);
+const GATE_RUN_FOLDER =
+  "doc/changes/2026-12/2026-12-13--GH-520--gate-outcome-reuse-fast-tier-ci-dedupe";
+const GATE_RUN_PINS = {
+  bunVersion: "1.4.4",
+  packageManager: "pnpm@10.0.0",
+  lockfileSha: "f".repeat(64),
+};
+const TIER_DECLARATION = {
+  fast: [...FAST_TIER_STEP_IDS],
+  full: [...GATE_CHAIN_STEP_IDS],
+};
+
+const treeEntry = (path: string): ProductTreeEntry => ({
+  path,
+  mode: "100644",
+  type: "blob",
+  blobSha: "d".repeat(40),
+});
+
+const HEAD_TREE = [
+  treeEntry(`${GATE_RUN_FOLDER}/chg-GH-520-contract.yaml`),
+  treeEntry("packages/core/src/index.ts"),
+  treeEntry("package.json"),
+];
+const BASE_TREE = HEAD_TREE;
+
+const currentIdentity = (head = HEAD_TREE, base = BASE_TREE) => ({
+  productTreeHash: productTreeIdentity({
+    entries: head,
+    changeFolder: GATE_RUN_FOLDER,
+    changeRef: "GH-520",
+  }).digest,
+  baseTreeHash: productTreeIdentity({
+    entries: base,
+    changeFolder: GATE_RUN_FOLDER,
+    changeRef: "GH-520",
+  }).digest,
+  toolchainHash: toolchainIdentity(GATE_RUN_PINS).digest,
+});
+
+const gateRunHarness = (recorded: RecordedGateOutcome[]) => {
+  const appended: CapsuleProducerRequest[] = [];
+  const spawned: (readonly string[])[] = [];
+  const outcomes = [...recorded];
+  const port: TreeReadPort = {
+    readTree: async ({ commitSha }) => {
+      const entries =
+        commitSha === GATE_RUN_HEAD
+          ? HEAD_TREE
+          : commitSha === GATE_RUN_BASE
+            ? BASE_TREE
+            : undefined;
+      return entries === undefined
+        ? { ok: false, code: "tree.invalid-commit", detail: "absent" }
+        : { ok: true, entries, truncated: false };
+    },
+  };
+  const ports: GateRunPorts = {
+    readHead: () => GATE_RUN_HEAD,
+    readMergeBase: () => GATE_RUN_BASE,
+    readTree: port,
+    readToolchainPins: () => GATE_RUN_PINS,
+    readDirty: () => false,
+    readRecordedOutcomes: () => outcomes,
+    readTiers: () => TIER_DECLARATION,
+    readEvidencePaths: () => [],
+    isCommittedDirectory: () => true,
+    changeFolderOf: () => GATE_RUN_FOLDER,
+    appendOutcome: {
+      append: (request) => {
+        appended.push(request);
+        const outcome = recordedGateOutcomeOf(request.payload);
+        if (outcome !== undefined) outcomes.push(outcome);
+        return { ok: true, appended: true, sequence: appended.length, eventKey: request.eventKey };
+      },
+    },
+    spawnStep: (argv) => {
+      spawned.push(argv);
+      return { exitCode: 0 };
+    },
+  };
+  return { ports, appended, spawned };
+};
+
+const greenRecord = (head: string, tier: "fast" | "full", gateSet: string) => ({
+  gateSet,
+  headSha: head,
+  gates: [{ gate: "ts-aggregate", verdict: "pass" as const }],
+  tier,
+  ...currentIdentity(),
+});
+
+describe("TC-05 verify gate-run reuses a green full-tier outcome and appends nothing on a re-run", () => {
+  test("an evidence-only head appends exactly one identity-scoped outcome and spawns no step", async () => {
+    const harness = gateRunHarness([greenRecord(GATE_RUN_PREVIOUS, "full", GATE_SET_FULL)]);
+    const first = await runGateRun({ changeRef: "GH-520", tier: "full" }, harness.ports);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.data.mode).toBe("reuse");
+    expect(first.data.appended).toBe(true);
+    expect(first.data.reusedFromSha).toBe(GATE_RUN_PREVIOUS);
+    expect(first.data.gateSet).toBe(GATE_SET_FULL);
+    expect(first.data.productTreeHash).toBe(currentIdentity().productTreeHash);
+    expect(harness.spawned).toEqual([]);
+    expect(harness.appended).toHaveLength(1);
+    const request = harness.appended[0];
+    expect(request?.eventKey).toBe(
+      capsuleGateIdentityEventKey(GATE_SET_FULL, GATE_RUN_HEAD, currentIdentity()),
+    );
+    expect(request?.payload).toMatchObject({ tier: "full", reusedFromSha: GATE_RUN_PREVIOUS });
+
+    const second = await runGateRun({ changeRef: "GH-520", tier: "full" }, harness.ports);
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(second.data.appended).toBe(false);
+    expect(harness.appended).toHaveLength(1);
+    expect(harness.spawned).toEqual([]);
+  });
+
+  test("the mounted grammar accepts gate-run and refuses an unknown tier or a stray --tier", async () => {
+    const harness = gateRunHarness([greenRecord(GATE_RUN_PREVIOUS, "full", GATE_SET_FULL)]);
+    const runtime = {
+      ...combinedRuntime(),
+      gateRun: { runGateRun: (request) => runGateRun(request, harness.ports) },
+    };
+    const accepted = await runVerify(runtime, ["gate-run", "GH-520"]);
+    expect(accepted.exitCode).toBe(0);
+    const acceptedData = accepted.envelope?.data as { target?: string } | undefined;
+    expect(acceptedData?.target).toBe("gate-run");
+    const unknownTier = await runVerify(runtime, ["gate-run", "GH-520", "--tier", "slow"]);
+    expect(errorCode(unknownTier)).toBe("input.value.rejected");
+    const strayTier = await runVerify(runtime, ["gates", "GH-178", "--tier", "fast"]);
+    expect(errorCode(strayTier)).toBe("input.value.rejected");
   });
 });
