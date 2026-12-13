@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 49
+revision: 50
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -314,6 +314,7 @@ work:
         - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
         - "tests/behaviour/state-service-telemetry.test.ts"
         - "tests/behaviour/state-service-process.test.ts"
+        - "packages/core/src/state/service/server.ts"
       steps:
         - id: "PH-04-S01"
           action: "Add per-shard pending, oldest age, applied, dead-lettered and dropped to the stats snapshot, the state service stats verdict (with the optional shard selector) and the telemetry artifact, naming an unloaded shard unknown"
