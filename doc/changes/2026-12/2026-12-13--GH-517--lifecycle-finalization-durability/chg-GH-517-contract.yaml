@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-517"
-revision: 15
+revision: 16
 generatedBy: "contract revise@0.1.0"
 title: "Landed changes reach the final pr state: canonical delivery merge gate, durable completions, and owner add-ons as typed open items"
 kind: "fix"
@@ -348,7 +348,7 @@ work:
         nextInputs: []
     - id: "PH-06"
       title: "Reconcile the current truth and publish the release"
-      goal: "The feature pages, the lifecycle guide, the command references and the registry state the quality-gates recording path, the merge battery authority, durable completions, typed owner gates and the late reopen without contradiction, the doc-conformance case is added, and the patch changeset lands."
+      goal: "The feature pages, the lifecycle guide, the command references and the registry state the quality-gates recording path, the merge battery authority, durable completions, typed owner gates and the late reopen without contradiction, the doc-conformance case is added, and the five-package minor changeset lands as the release gate requires."
       criteria: ["AC-08", "AC-09"]
       paths:
         - "doc/spec/features/feature-workflow-family.md"
@@ -373,7 +373,7 @@ work:
           action: "State blockers sync and the owner-add-on pure rule in the blockers, open-items and brief pages"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-06-S03"
-          action: "State the quality-gates step and the merge authority in the quality-gates page, the lifecycle guide, the coder prompt and the registry, and add the patch changeset"
+          action: "State the quality-gates step and the merge authority in the quality-gates page, the lifecycle guide, the coder prompt and the registry, and add the five-package minor changeset the release gate requires"
           verify: [{cite: "cmd-docs"}, {gate: "ts-aggregate"}]
         - id: "PH-06-S04"
           action: "Add the TC-08 case to tests/checks/doc-conformance.test.ts asserting the reconciled sentences across the named surfaces"
