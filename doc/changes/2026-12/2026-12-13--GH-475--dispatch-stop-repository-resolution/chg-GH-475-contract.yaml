@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-475"
-revision: 3
+revision: 4
 generatedBy: "contract revise@0.1.0"
 title: "dispatch stop mounts the operator stop surface and resolves a running lane's repository"
 kind: "fix"
@@ -63,7 +63,7 @@ facts:
   - {id: "VFACT-10", statement: "Every existing stop suite injects a fixed resolveRepository, so none exercises the production composition.",
      check: {kind: "read", target: "tests/behaviour/dispatch-stop-refusal.test.ts", observed: "The fixture composes resolveRepository: () => REPOSITORY; dispatch-stop.test.ts, dispatch-stop-safety.test.ts and dispatch-stop-race.test.ts use the same fixed resolver."}}
   - {id: "VFACT-11", statement: "The production-composition test pattern composes createProductionComposer over a temporary git repository and state root and drives runCli with an injected harness child runner.",
-     check: {kind: "read", target: "tests/behaviour/dispatch-production-worktree.test.ts#createProductionComposer", observed: "The suite builds createProductionComposer({ cwd, homeDirectory, repositoryFacts, harnessSpawnRunner, harnessSpawnStarter, ... }) over temp directories and invokes the real program through runCli."}}
+     check: {kind: "read", target: "tests/behaviour/dispatch-production-worktree.test.ts", observed: "The suite builds createProductionComposer({ cwd, homeDirectory, repositoryFacts, harnessSpawnRunner, harnessSpawnStarter, ... }) over temp directories and invokes the real program through runCli."}}
   - {id: "VFACT-12", statement: "The in-lane watch treats a standing peak-window park as occupancy and appends no second park.",
      check: {kind: "read", target: "packages/core/src/app/dispatch-peak-pause.ts#observeDispatchPeak", observed: "observeDispatchPeak returns { outcome: already-parked } when standingPeakPark(parks, ref) finds a parked or clear-observed peak-window record, before any stop decision and before any appendPark call."}}
   - {id: "VFACT-13", statement: "The repository declares the thin-coverage threshold at 0.6 and the thin-coverage pattern covers packages sources.",
