@@ -68,6 +68,7 @@ import {
   readDispatchAuthorityFact,
   readDispatchIdentityMarkerText,
   readHostIndexFile,
+  commitlintExecFileRunner,
   readLocalPmContext,
   readOwnerHoldMarker,
   readPmNotesText,
@@ -3872,9 +3873,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // step may legitimately run the whole battery, so the child bound is the
     // tier's own recorded budget rather than a per-step kill.
     const GATE_RUN_STEP_TIMEOUT_MS = 15 * 60 * 1000;
-    const GATE_RUN_STEP_OUTPUT_BYTES = 8 * 1024 * 1024;
     const GATE_RUN_SPAWN_REFUSED_EXIT_CODE = 1;
-    const gateRunChildRunner = createSpawnChildRunner();
     const gateRunPorts: GateRunPorts = {
       readHead: () => {
         const result = processGitRunner("git", ["rev-parse", "HEAD"], { cwd });
@@ -3910,15 +3909,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       changeFolderOf: readChangeFolder,
       appendOutcome: gateRunCapsule,
       redactOutput: (text) => text.split(cwd).join("<repo>").split(homeDirectory).join("~"),
-      spawnStep: (argv) => {
-        const result = gateRunChildRunner({
-          argv,
-          environment,
-          timeoutMs: GATE_RUN_STEP_TIMEOUT_MS,
-          stdoutMaxBytes: GATE_RUN_STEP_OUTPUT_BYTES,
+      spawnStep: async (argv) => {
+        const [file, ...args] = argv;
+        if (file === undefined) return { exitCode: GATE_RUN_SPAWN_REFUSED_EXIT_CODE };
+        const result = await commitlintExecFileRunner(file, args, {
+          cwd,
+          timeout: GATE_RUN_STEP_TIMEOUT_MS,
         });
-        if (!result.ok) return { exitCode: GATE_RUN_SPAWN_REFUSED_EXIT_CODE };
-        return { exitCode: result.exitCode, output: result.stdout };
+        return {
+          exitCode: result.status,
+          output: `${result.stdout}\n${result.stderr}`,
+        };
       },
     };
     const verifyRuntime = {

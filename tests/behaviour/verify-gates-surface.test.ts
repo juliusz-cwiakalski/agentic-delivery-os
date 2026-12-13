@@ -314,7 +314,7 @@ describe("TC-05 verify gate-run reuses a green full-tier outcome and appends not
 
 describe("TC-05/RFIND-27 a failed tier names the first failing step and appends no green outcome", () => {
   const FAILING_STEP = "check:boundaries";
-  const HOST_PATH = "/home/ci/project/worktree";
+  const HOST_PATH = "/srv/build/project/worktree";
   const failingPorts = (base: ReturnType<typeof gateRunHarness>): GateRunPorts => {
     const longOutput = `${HOST_PATH}/build.log: first line\n${"x".repeat(3000)}\nEND-OF-TAIL`;
     return {
@@ -444,5 +444,44 @@ describe("RFIND-30 only product-identity paths make the tree dirty for reuse", (
     if (!result.ok) return;
     expect(result.data.mode).toBe("run");
     expect(harness.spawned).toHaveLength(GATE_CHAIN_STEP_IDS.length);
+  });
+});
+
+describe("RFIND-32 the spawn port captures stdout and stderr into the bounded tail", () => {
+  const failingPortsWithOutput = (output: string): GateRunPorts => {
+    const base = gateRunHarness([]);
+    return {
+      ...base.ports,
+      spawnStep: (argv) => {
+        const declared = GATE_CHAIN_STEP_IDS.find(
+          (id) => GATE_STEP_TABLE[id].argv.join(" ") === argv.join(" "),
+        );
+        return declared === "check:boundaries" ? { exitCode: 2, output } : { exitCode: 0 };
+      },
+    };
+  };
+
+  test("a step writing to stdout and stderr surfaces a non-empty bounded tail", async () => {
+    const result = await runGateRun(
+      { changeRef: "GH-520", tier: "full" },
+      failingPortsWithOutput("stdout line\nstderr line\n"),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    const tail = result.failingStep?.outputTail ?? "";
+    expect(tail).toContain("stdout line");
+    expect(tail).toContain("stderr line");
+    expect(tail.length).toBeLessThanOrEqual(GATE_RUN_OUTPUT_TAIL_CHARS);
+  });
+
+  test("a silent failing step reports an empty tail without crashing", async () => {
+    const result = await runGateRun(
+      { changeRef: "GH-520", tier: "full" },
+      failingPortsWithOutput(""),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failingStep?.outputTail).toBe("");
+    expect(result.summary).toContain("(no output)");
   });
 });

@@ -71,7 +71,9 @@ export type GateRunPorts = {
   readonly isCommittedDirectory: (prefix: string) => boolean;
   readonly changeFolderOf: (changeRef: string) => string | undefined;
   readonly appendOutcome: CapsuleProducerPort;
-  readonly spawnStep: (argv: readonly string[]) => GateStepSpawnResult;
+  readonly spawnStep: (
+    argv: readonly string[],
+  ) => GateStepSpawnResult | Promise<GateStepSpawnResult>;
   /** Redact host roots and secrets before the tail is bounded; optional at the seam. */
   readonly redactOutput?: (text: string) => string;
 };
@@ -325,7 +327,7 @@ export const runGateRun = async (
   let overall: "pass" | "fail" = "pass";
   let failingStep: GateRunFailingStep | undefined;
   for (const step of plan.plan) {
-    const spawned = ports.spawnStep(step.argv);
+    const spawned = await ports.spawnStep(step.argv);
     steps.push({ identifier: step.identifier, exitCode: spawned.exitCode });
     gates.push({ gate: step.identifier, verdict: spawned.exitCode === 0 ? "green" : "red" });
     if (spawned.exitCode !== 0) {
