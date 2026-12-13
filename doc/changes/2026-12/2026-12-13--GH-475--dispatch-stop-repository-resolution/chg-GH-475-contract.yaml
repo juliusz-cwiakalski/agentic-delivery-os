@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-475"
 revision: 8
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "dispatch stop mounts the operator stop surface and resolves a running lane's repository"
 kind: "fix"
 changeType: "fix"
@@ -188,7 +188,7 @@ work:
     - {name: "cmd-engine-doc", spec: {argv: ["bun", "test", "tests/checks/engine-first-doc-reconciliation.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["thin-coverage"]
   removed: []
   risks: []
 notes:
