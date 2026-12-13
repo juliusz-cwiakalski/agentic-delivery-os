@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-521"
-revision: 4
+revision: 5
 generatedBy: "contract revise@0.1.0"
 title: "Compose commit, pull request and squash messages from one typed change context and declarative templates"
 kind: "feature"
@@ -60,13 +60,13 @@ criteria:
   - {id: "AC-05", type: "example", statement: "Given any branch commit and any squash, when it renders, then `Refs: <change ref>` is present, and adding one context field plus one trailer mapping, with no renderer change, makes the new trailer appear in the rendered message."}
   - id: "AC-06"
     type: "table"
-    statement: "Given the evidence strings, when the normalizer runs and the validator checks the declared tracker grammar, then every identifier survives, newlines are preserved, a decision-record identifier is admitted, and a foreign tracker reference is refused."
+    statement: "Given the evidence strings, when the normalizer runs and the validator checks the declared tracker grammar, then every identifier survives, newlines are preserved, a decision-record identifier is admitted, and every tracker reference other than the change ref is refused, a same-project reference such as `GH-999` included."
     vectors:
       - {input: "`Step: PH-05-S04` plus a newline plus `Phase: PH-05` plus a newline plus `Role: doc-syncer`", expected: "the three lines survive unchanged"}
       - {input: "`Finding: RFIND-01` plus a newline plus `Category: code`", expected: "the finding identifier survives"}
       - {input: "`Refs: AC-01, TC-02`", expected: "both identifiers survive"}
-      - {input: "a message naming `TDR-0091`", expected: "admitted, because the tracker grammar is the declared project prefix and a number"}
-      - {input: "a message naming a tracker reference outside the declared grammar", expected: "refused with the tracker-grammar refusal"}
+      - {input: "a message naming `TDR-0091`", expected: "admitted, because the tracker grammar is a declared project prefix and a number, and TDR is not a declared project key"}
+      - {input: "a message naming the tracker ref `GH-999` inside the GH-521 change", expected: "refused, because the only admitted tracker ref is the change ref"}
   - id: "AC-07"
     type: "table"
     statement: "Given the GH-487 87-character title and the GH-497 59-character title, when `commit --from-phase PH-01 --dry-run` runs, then the subject is at most 72 characters and starts lower-case, the full title opens the body, and `lint change` accepts the authored title and warns when the transformed subject is under 20 characters."
@@ -95,9 +95,10 @@ criteria:
       - {input: "a subject of 73 characters or a body line of 73 characters", expected: "refused by the subject maximum or the line width"}
       - {input: "an absent `Refs`, an empty trailer value, or a subject that is a path", expected: "refused by the required-`Refs`, empty-value or path-subject rule"}
       - {input: "a squash body carrying a line in the commit-inventory shape", expected: "refused by the inventory guard"}
+      - {input: "a message naming the tracker ref `GH-999` inside the GH-521 change", expected: "refused by the single-change-ref rule"}
   - {id: "AC-14", type: "example", statement: "Given this change after PH-04, when its own later step, review, workflow, landing and pull request messages are read, then each was produced by the service, its squash is not a commit inventory, and its `commit.telemetry` records carry the template id and version."}
-  - {id: "AC-15", type: "example", statement: "Given the finished change, when the docs are read, then a spec page states the message service, the `message` family has a command reference page, the coder, reviewer, readiness-reviewer, pm and pr-manager definitions name the batch verbs and `message pr`, and the worked examples are stored as golden fixtures under `tests/fixtures/message/`."}
-  - {id: "AC-16", type: "example", statement: "Given N findings in one round and M contract writes in one authoring pass, when `review finding add-batch` and `contract add-batch` run, then each lands exactly one commit and one `review.findings.raised` or `contract.written` message carrying every identifier in its body, a failing operation applies none, and the four writing definitions name the batch verbs as the default."}
+  - {id: "AC-15", type: "example", statement: "Given the finished change, when the docs are read, then a spec page states the message service, the `message` family has a command reference page and a man-page entry, the six agent definitions state their declared rule (the batch verbs named by reviewer, readiness-reviewer, contract-author and pm, and `message pr` by coder and pr-manager), and the worked examples are stored as golden fixtures under `tests/fixtures/message/`."}
+  - {id: "AC-16", type: "example", statement: "Given N findings in one round and M contract writes in one authoring pass, when `review finding add-batch` and `contract add-batch` run with exactly the declared flags, then each lands exactly one commit and one `review.findings.raised` or `contract.written` message carrying every identifier in its body, a failing operation applies none, and the reviewer, readiness-reviewer, contract-author and pm definitions name the batch verbs as the default in both the `.opencode` source and the generated `.ados-claude` copy, while the coder definition keeps only the `message pr` consumer rule."}
   - id: "AC-17"
     type: "table"
     statement: "Given an override declared at one or more layers, when the effective template resolves, then it follows the declared precedence with shipped defaults lowest and repository-local highest, `--layers` prints every declaring layer and the diff it contributes, and a repository with no product skips the product layer silently."
@@ -116,11 +117,13 @@ criteria:
   - {id: "AC-19", type: "property", statement: "Given the finished change, when its diff is read against the base, then it alters no authority, permission, merge-policy or decision-policy surface, changes no GitHub repository setting, and delivers nothing from GH-517, GH-518, GH-519 or GH-520."}
   - id: "AC-20"
     type: "table"
-    statement: "Given an authored `squash.commitMessage` or `deliveryRequest.description` over the declared bound, when the landing or the pull request renders, then the refusal names the exceeded bound and the authored bytes are never truncated or rewritten; within the bound the authored text appears byte-identical."
+    statement: "Given an authored `squash.commitMessage` over the declared landing bound, or an authored `deliveryRequest.description` over the contract schema bound, when the landing or the pull request renders, then the authored bytes are never truncated or rewritten, the refusal names the exceeded bound, and within the bound the authored text appears byte-identical."
     vectors:
       - {input: "an authored squash message of 59 lines and 5,900 characters", expected: "rendered byte-identical inside the bounded evidence tail"}
       - {input: "an authored squash message of 61 lines", expected: "refused naming the line bound, no message created"}
       - {input: "an authored squash message of 6,001 characters", expected: "refused naming the character bound, no message created"}
+      - {input: "an authored `deliveryRequest.description` of 16,000 characters", expected: "the pull request body carries the description byte-identical, then the Evidence and Risk sections"}
+      - {input: "an authored `deliveryRequest.description` of 16,385 characters", expected: "refused at contract write by change.schema.invalid, because 16,384 is the only pull request bound"}
 facts:
   - {id: "VFACT-01", statement: "The sanitizer matches any uppercase prefix, a hyphen and digits, removes every match that is not the change ref, and then collapses every run of two or more whitespace characters, so a phase-step identifier loses its prefix and a newline with indentation becomes one space.",
      check: {kind: "read", target: "packages/core/src/domain/commit-message.ts", observed: "The module compiles an uppercase-prefix tracker-ref global regex, replaces a non-matching candidate with an empty string and collapses whitespace runs; sanitizeCommitMessage calls it on the subject and the body."}}
