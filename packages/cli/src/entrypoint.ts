@@ -13,6 +13,10 @@
 import { resolveCredentialSourceKey } from "@delivery-os/adapters/credentials";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import {
+  STATE_DEFAULT_FENCE_WAIT_MS,
+  STATE_FENCE_WAIT_CAP_MS,
+} from "@delivery-os/core/state";
+import {
   type BrandIdentity,
   type CommandResult,
   type CredentialReference,
@@ -280,8 +284,8 @@ const nonGlobalTokens = (argv: readonly string[]): readonly string[] => {
 };
 
 /** The declared offline fence-wait default and cap (GH-518 DEC-03). */
-const DEFAULT_FENCE_WAIT_MS = 8_000;
-const FENCE_WAIT_CAP_MS = 30_000;
+const DEFAULT_FENCE_WAIT_MS = STATE_DEFAULT_FENCE_WAIT_MS;
+const FENCE_WAIT_CAP_MS = STATE_FENCE_WAIT_CAP_MS;
 
 /** The operator knob's environment name, derived through the branding seam. */
 const fenceWaitEnvironmentName = (brand: BrandIdentity): string =>

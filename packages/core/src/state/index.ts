@@ -377,12 +377,18 @@ export type StateStoreOptions = {
 const DEFAULT_STALE_FENCE_MS = 30_000;
 
 /**
- * The delivered default fence wait (GH-486 DEC-04, note `fence-wait-defaults`):
- * 40 attempts at a 25 ms retry base with 0-10 ms jitter, about 1.0-1.4 s. The
- * bound is reported in the busy envelope; no wall clock is read in core.
+ * The declared default fence wait (GH-518 API-3, DEC-03): 8,000 ms, clamped by
+ * the composition to the 30,000 ms cap, which equals the declared staleness
+ * window. The bound is reported in the busy envelope; no wall clock is read in
+ * core.
  */
+export const STATE_DEFAULT_FENCE_WAIT_MS = 8_000;
+
+/** The declared cap of the resolved fence wait (GH-518 API-3, DEC-03). */
+export const STATE_FENCE_WAIT_CAP_MS = 30_000;
+
 const DEFAULT_FENCE_ATTEMPTS = 40;
-const DEFAULT_FENCE_WAIT_MS = 1_400;
+const DEFAULT_FENCE_WAIT_MS = STATE_DEFAULT_FENCE_WAIT_MS;
 const FENCE_RETRY_BASE_MS = 25;
 const FENCE_RETRY_JITTER_MS = 10;
 /**
