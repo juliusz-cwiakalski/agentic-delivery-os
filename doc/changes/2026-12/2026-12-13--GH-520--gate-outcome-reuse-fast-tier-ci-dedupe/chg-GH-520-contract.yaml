@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 35
+revision: 36
 generatedBy: "contract revise@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
@@ -164,7 +164,7 @@ proofs:
 work:
   phases:
     - id: "PH-01"
-      title: "Declare the gate-outcome provenance and the typed tier declarations"
+      title: "Declare gate-outcome provenance and the tier vocabulary"
       goal: "The gate.outcome payload carries the five optional provenance keys, the closed step table with its input paths and the tier vocabulary exist as data-only contracts with a pure projection, the verify configuration branch declares tiers and the closed evidence-paths grammar with its refusals, and the repository document declares both tiers."
       criteria: ["AC-07", "AC-03", "AC-06", "AC-09"]
       paths:
@@ -204,7 +204,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-02"
-      title: "Derive the product tree identity and read the committed tree"
+      title: "Derive the product tree identity and the tree read port"
       goal: "One pure identity over the committed tree entries with the narrowed evidence exclusions, the merge-base identity and the toolchain identity exist with their vectors, and one injected tree read port answers the bounded entry list of a commit with no network and no working-tree read."
       criteria: ["AC-06", "AC-02"]
       paths:
@@ -293,7 +293,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-04"
-      title: "Restrict the CI run to one branch and pin the topology guard"
+      title: "Restrict CI to one branch and pin the topology guard"
       goal: "One workflow-level concurrency group is keyed on ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}, no run on main or main-tools is cancelled, every one of the seventeen TypeScript and seven bash jobs keeps its display name and its pull_request execution, and the topology guard pins the new posture as additions."
       criteria: ["AC-04", "AC-05"]
       paths:
