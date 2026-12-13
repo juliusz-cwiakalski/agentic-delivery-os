@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
 changeType: "fix"
@@ -214,7 +214,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-04"
-      title: "Activate the resident service and compose the migrate read"
+      title: "Compose the migrate read and activate the resident service"
       goal: "migrate composes the sealed archive and the active ledger exactly as verifyStoreDirectory does and names a genuine gap at its true position, state service ensure activates the shard idempotently without starting the service, and status names the not-running and not-migrated states with the command that fixes each."
       criteria: ["AC-04", "AC-05"]
       paths:
