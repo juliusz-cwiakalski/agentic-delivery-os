@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 61
+revision: 62
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -209,7 +209,7 @@ proofs:
     - {id: "PROOF-34", criterion: "AC-34", establishes: "Closure, reopen and the second seal are reported from the fold, and the verify selector verifies only the selected shards and refuses an invalid value.", observable: "A seven-operation closeout, a reopen, a second closeout, and state verify with --shard all, group, a canonical ref and invalid values.", predicate: "The shard closes and seals only when both clauses hold, reopen un-closes at the next derived base without touching the sealed segment, the second closeout seals a second segment, verify reports the closed state and verifies only the selected shards, and an invalid selector is refused before any read.", method: "test", notProven: "A closeout record written outside the delivered closeout path.", test: "TC-34", expectedOnBase: "red", requiredForMerge: true}
   tests:
     - {id: "TC-01", path: "tests/behaviour/state-shard-independence.test.ts", case: "two change shards never share a fence, a write or a flush"}
-    - {id: "TC-02", path: "tests/behaviour/state-shard-history-latency.test.ts", case: "a fresh ref on a 200k-record root reads one shard within the declared band"}
+    - {id: "TC-02", path: "tests/behaviour/state-shard-history-latency.test.ts", case: "a fresh ref on a 200k-record root reads one shard within DEC-05's 10% p50 / 25% p99 band, same harness and warm-up, with no other tolerance"}
     - {id: "TC-03", path: "tests/behaviour/state-shard-seal.test.ts", case: "a shard seals at the bound into a verified segment and manifest"}
     - {id: "TC-04", path: "tests/behaviour/state-shard-verify-archive.test.ts", case: "state verify covers active and sealed segments, continuity, manifests and the audit chain"}
     - {id: "TC-05", path: "tests/behaviour/state-shard-restore.test.ts", case: "a closed shard reads without a restore and a restore verifies a temporary shard"}
