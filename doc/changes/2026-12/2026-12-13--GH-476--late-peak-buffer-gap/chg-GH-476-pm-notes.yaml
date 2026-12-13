@@ -273,6 +273,39 @@ notes:
     type: info
     date: "2026-12-13"
   - text: >-
+      Store skew resolved and the lane closed its tail. The tear was binary skew, not
+      damage: this worktree's PATH resolved the dev build
+      node_modules/.bin/jaiship (built 06:40 from base 658e7b400), which predates
+      #512 "shard state per change with a bounded archive" (merged 06:41:52 local;
+      the archive/ sibling appears at 06:42), so it read the sharded shared clone
+      ledger as a sequence gap at record 1. The reconciled product binary
+      /home/juliusz/.local/bin/jaiship (build 0010bdc) verifies 63419 records and
+      lands every typed write. With it: evidence commit f18c7861f; `sync`
+      outcome=synced consumed=true iteration=1 baseHead=0010bdc, head
+      f18c7861f -> bc8b49cde, recorded=true, behind=false; range gate PASS over 46
+      commits with 0 offending (merge-base 0010bdc, commitlint
+      node_modules/.bin/commitlint); `push` lanePush=pushed head=bc8b49cde
+      recorded=true; one CI read at bc8b49cde refused verify.gates.unavailable
+      (checks not yet registered), so the decision label is pending and no
+      mergeability is claimed.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Retro (platform, cost about 20 minutes and two refusals). The lane ran the
+      worktree's dev CLI while another lane migrated the shared clone store with the
+      tip product, so every typed write refused `state.store.torn` after #512
+      merged; the refusal named a store defect that was really binary skew, and
+      `state verify`, `state service migrate --dry-run` and `state service start`
+      all reproduced it consistently. Prevention for the next lane: when `state
+      verify` reports torn at record 1, compare `jaiship --version`'s build id with
+      the installed product's (`/home/juliusz/.local/bin/jaiship --version`) before
+      treating the store as damaged; a build older than the newest state-layer merge
+      means the binary must be reconciled, not the store salvaged. The push seam was
+      unaffected and landed the branch before its record, which is why the PR could
+      open at all.
+    type: retro
+    date: "2026-12-13"
+  - text: >-
       Aggregate quality gate at head 1c3815a4c: `TMPDIR=$PWD/tmp/tmpdir pnpm check`
       exit 0, all 21 checks pass, no failing check and no timeout. Evidence in the
       run: lint 4015 files 0 errors (187 warnings, 105 infos), format:check 3867
