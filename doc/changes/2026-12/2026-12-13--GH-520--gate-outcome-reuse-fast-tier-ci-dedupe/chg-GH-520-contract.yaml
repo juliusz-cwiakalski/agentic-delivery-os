@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 28
-generatedBy: "contract set@0.1.0"
+revision: 29
+generatedBy: "contract revise@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
 changeType: "feat"
@@ -295,7 +295,7 @@ work:
         nextInputs: []
     - id: "PH-04"
       title: "Restrict the CI run to one branch and pin the topology guard"
-      goal: "One workflow-level concurrency group is keyed on ${{ github.workflow }}-${{ github.head_ref || github.ref }}, no run on main or main-tools is cancelled, every one of the seventeen TypeScript and seven bash jobs keeps its display name and its pull_request execution, and the topology guard pins the new posture as additions."
+      goal: "One workflow-level concurrency group is keyed on ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}, no run on main or main-tools is cancelled, every one of the seventeen TypeScript and seven bash jobs keeps its display name and its pull_request execution, and the topology guard pins the new posture as additions."
       criteria: ["AC-04", "AC-05"]
       paths:
         - ".github/workflows/ci.yml"
@@ -305,7 +305,7 @@ work:
         - "tests/structure/ci-topology-pin.test.ts"
       steps:
         - id: "PH-04-S01"
-          action: "Add the workflow-level concurrency block with the group ${{ github.workflow }}-${{ github.head_ref || github.ref }} and cancel-in-progress false for refs/heads/main and refs/heads/main-tools and true otherwise, and change no trigger, job or display name"
+          action: "Add the workflow-level concurrency block with the group ${{ github.workflow }}-${{ github.head_ref || github.ref_name }} and cancel-in-progress false for refs/heads/main and refs/heads/main-tools and true otherwise, and change no trigger, job or display name"
           verify: [{cite: "cmd-ci"}]
         - id: "PH-04-S02"
           action: "Revise ci-topology to require the head-keyed group and the integration-ref exception as additions beside the delivered job, diff and trigger rules"
