@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-521"
-revision: 9
+revision: 10
 generatedBy: "contract revise@0.1.0"
 title: "Compose commit, pull request and squash messages from one typed change context and declarative templates"
 kind: "feature"
@@ -666,7 +666,7 @@ flags:
   removed: []
   risks:
     - {id: "RSK-01", statement: "A repository override diverges from the defaults and breaks release tooling.", mitigation: "The override is versioned, message lint validates it, the golden tests compare the rendered examples, and the header grammar is validated before every landing."}
-    - {id: "RSK-02", statement: "Removing the sanitizer admits a fabricated tracker reference.", mitigation: "The tracker grammar is configuration and a foreign reference is refused; the regression tests cover the old false positives and a real foreign reference."}
+    - {id: "RSK-02", statement: "Removing the sanitizer admits a fabricated or mismatched tracker reference.", mitigation: "The tracker grammar is configuration and every tracker reference other than the change ref is refused, a same-project reference included; the regression tests cover the false positives the old scan produced and a same-project foreign reference."}
     - {id: "RSK-03", statement: "The phase title transform produces an awkward subject.", mitigation: "The full title opens the body, lint warns on a too-short or verb-less subject, and the two title fixtures are reviewed as golden files."}
     - {id: "RSK-04", statement: "The evidence block states something false.", mitigation: "Evidence is copied from recorded events only, an absent fact omits its line, and nothing is inferred."}
     - {id: "RSK-05", statement: "The squash body grows again into a commit inventory.", mitigation: "A hard bound at squash-preflight refuses an over-bound body and an inventory body, and authored text over the bound is refused rather than cut."}
