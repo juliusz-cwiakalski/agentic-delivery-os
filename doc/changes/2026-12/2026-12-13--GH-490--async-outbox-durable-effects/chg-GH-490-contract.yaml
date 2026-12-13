@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 53
+revision: 54
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -276,10 +276,10 @@ work:
         - "tests/behaviour/state-service-write-ack.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Start one drain per served shard from the startup shard sweep, load a change shard lazily on its first drain iteration with a non-terminal intent, and apply bounded concurrency, the declared backoff and the durable attempt bound"
+          action: "Start the group store's drain at service start and a change shard's drain when that shard first loads, bound the startup sweep to loaded shards, and apply bounded concurrency, the declared backoff and the durable attempt bound"
           verify: [{cite: "cmd-concurrency"}]
         - id: "PH-03-S02"
-          action: "Re-drive every non-terminal intent in every served shard after a restart without unrelated traffic, resuming the durable attempt epoch"
+          action: "Re-drive every non-terminal intent in every loaded shard after a restart without loading the root, resuming the durable attempt epoch"
           verify: [{cite: "cmd-restart"}]
         - id: "PH-03-S03"
           action: "Prove the command latency is bounded by the enqueue and that a saturated outbox never blocks the sync record"
