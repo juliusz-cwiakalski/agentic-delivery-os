@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-475"
-revision: 4
+revision: 5
 generatedBy: "contract revise@0.1.0"
 title: "dispatch stop mounts the operator stop surface and resolves a running lane's repository"
 kind: "fix"
@@ -69,7 +69,7 @@ facts:
   - {id: "VFACT-13", statement: "The repository declares the thin-coverage threshold at 0.6 and the thin-coverage pattern covers packages sources.",
      check: {kind: "read", target: ".jaiship/config.yaml#surfaceMap", observed: "thinCoverageBelow: 0.6 and the thin-coverage pattern is packages/**/src/**, which covers packages/core/src/app/dispatch-stop.ts and packages/cli/src/production.ts."}}
   - {id: "VFACT-14", statement: "A release-affecting packages change owes an added changeset, and the fixed group names the five lockstep packages.",
-     check: {kind: "read", target: ["scripts/checks/changeset-precheck.ts#main", ".changeset/config.json#fixed"], observed: "The precheck returns missing-changeset with exit 1 when release-affecting paths changed and no changeset was added; fixed lists @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode."}}
+     check: {kind: "read", target: ["scripts/checks/changeset-precheck.ts#evaluatePrecheck", ".changeset/config.json"], observed: "evaluatePrecheck returns missing-changeset with exit 1 when release-affecting paths changed and no changeset was added; the fixed group lists @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode."}}
   - {id: "VFACT-15", statement: "The dispatch engine page owns the operator stop contract and the test-spec page enumerates the stop suites that a new suite must join.",
      check: {kind: "read", target: ["doc/spec/features/feature-dispatch-engine.md#Operator stop", "doc/quality/test-specs/test-spec-dispatch-engine.md#dispatch-stop"], observed: "The page's Operator stop section states the grammar, running predicate, one stop path, writes and hand-off; the test-spec row lists dispatch-stop, dispatch-stop-cause, dispatch-stop-refusal, dispatch-stop-safety, dispatch-stop-handoff and dispatch-stop-race."}}
 decisions:
