@@ -1,0 +1,36 @@
+change_id: GH-518
+title: "Offline concurrent appends produce transient state.store.torn and 6-10% state.lock.busy with no CLI salvage or lock backoff"
+branch: fix/GH-518/offline-state-concurrency-salvage
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Intake. Ticket GH-518 is OPEN, label `change`+`bug`+`priority:high`, milestone `M6: Efficient change delivery` (number 7), attached. No change folder existed. Branch `fix/GH-518/offline-state-concurrency-salvage` created from main-tools tip 5814453 (`feat(GH-490)` #516). Reproduced on this host at 5814453: `jaiship state verify` reports 65,481 records verified over the archived+live composition, while `jaiship state service migrate --dry-run` refuses `state.store.torn: the ledger is torn (sequence-gap) at record 1`; `state service status` reports running=false, shards=none. The live ledger under ~/.jaiship-state/projects/agentic-delivery-os-gh-288-2c548742 is compacted by GH-487 (archive directory present, active ledger starts at seq 63192), and the migrate reader (service-main.ts migrateShard) verifies the active ledger with base 1 instead of the base its sealed segments derive, so the compacted start is mis-reported as a gap at record 1. Out of scope: #517, #519, #520 and every other ticket; no authority, permission, merge-policy or decision-policy change; no hand-edited events."
+    type: info
+    date: "2026-12-13"
+  - text: "Contract revision 8 written by @contract-author: 7 criteria (AC-01..07), 7 proof obligations, 6 test slots over existing suites (state-torn, state-salvage, state-fence-wait, state-service-process, state-service-migration, state-service-spec-current-truth), 5 phases (PH-01..PH-05), 9 commands, 14 facts, 6 decisions, 3 OQ with defaults, 5 risks. changeType `fix`; deliveryRequest title `fix(GH-518): make offline state reads race-safe and compose salvage` (66 chars). Flags active (7), all proposed by `contract classify` and confirmed by the PM (owner role for data, security, irreversible, protected-path): data, security, irreversible, protected-path, contract, thin-coverage, first-of-a-kind. OQ defaults: OQ-01 8,000 ms default fence wait / 30,000 ms cap pending PH-03 measurement; OQ-02 salvage is invoking-store only (a shard tear is its own ticket); OQ-03 `state service ensure` never starts the service. Gates: `lint change` pass (gate.outcome recorded), `preflight` pass 7/7 checks, 0 misses, 48 command runs exit 0; `plan validate` valid/full/ready."
+    type: info
+    date: "2026-12-13"
+  - text: "Contention reproduced in this lane during intake, not only in the ticket's evidence: two consecutive `jaiship workflow next GH-518` calls refused `commit.atomic-abort / state.lock.busy` on the offline O(1) path while other lanes wrote the shared host root, and the same call passed with the documented `--wait-ms 10000` override. This is the ticket's root cause 3 observed live; the lane uses `--wait-ms 10000` on state writes while delivering the fix."
+    type: info
+    date: "2026-12-13"
+  - text: "Pre-code read round 1: NOT_READY, `contract` reopened with RFIND-01 (commit 879db3a7f). Grouped by root cause: (a) salvage classification is base-1, so on the compacted invoking store `--dry-run` reports the ledger verified while apply refuses `state.store.torn` at record 1 — dry-run != apply and the no-op is unreachable (RFIND-01, material); (b) the AC-01 fifth process `state verify --shard <ref>` refuses offline because `trackStateStore` drops `verifyShards` and PH-01 declares no forwarding step/path (RFIND-02, material); (c) `state service migrate`/`ensure` still read the ledger directly with base 1, so activation under live lanes can still report a false tear while PROOF-05 proves only a quiescent root (RFIND-03, material); (d) AC-01's 'every interim verify answer equals the final composed verify' is unsatisfiable (RFIND-04, material). Useful: RFIND-05 (TDRs listed as update targets while PROOF-07 requires them byte-identical), RFIND-06 (env `JAISHIP_STATE_FENCE_WAIT_MS` precedence has no AC), RFIND-07 (migrate/status truth lives in feature-state-layer.md, not only the daemon page), RFIND-08 (check-before-sleep overshoots `--wait-ms` by one delay). Reviewer also reproduced `state verify --shard GH-518` -> 'does not select shards' and hit live state.lock.busy. Scope clean (no creep; no read fence). Remediation: contract revision by @contract-author, then targeted round 2."
+    type: info
+    date: "2026-12-13"
+  - text: "Pre-code read round 2 (targeted, after contract revision 16): NOT_READY, `contract` reopened with RFIND-09 (commit ff7f10526). RFIND-01..08 verified fixed against revisions 9-16 (base-aware salvage shared by dry-run and apply; verifyShards forwarding in PH-01-S06; verifyStoreDirectory as sole composition owner with a concurrent-writer case; AC-01 prefix wording; TDRs read-only; env precedence; state-layer section; delay clipping). New: RFIND-09 (material) PH-05's change-folder path was declared without a trailing slash and with default write access, so `change.paths.unmodified` fails once delivery writes it (probe: bare folder fails, `folder/` passes); RFIND-10 (useful) packages/core/src/state/index.ts missing from PH-02/PH-04 paths. Risk review confirmed reads keep no fence, a genuine tear is reported after the bound absent a live fence, and a fence holder verifies its tail before appending, so no masking and no deadlock. Round 3 earned by RFIND-09. Remediation: path-form revise, then round 3."
+    type: info
+    date: "2026-12-13"
+  - text: "Pre-code read round 3: READY (verdict recorded, commit d1d21d027; all 10 findings closed/settled, DoD met). Ceiling raised once via `review rounds allowed --round 3 --allow --reason 'RFIND-09 is a new round-2 defect, not a repeat'`; the first attempt with a long reason was refused `commit.commitlint-failed` (footer line > 100 chars) and the short reason passed. RFIND-09 verified by an independent probe: 41 declared write paths + 3 change-folder artifacts mutated in a detached worktree, committed (32 paths), `lint change` pass with 0 findings and no `change.paths.unmodified`; the trailing-slash folder entry prefix-matches and `access: read` keeps it out of writeEntries. RFIND-10: `packages/core/src/state/index.ts` now declared in PH-01..PH-04. No new gap; delta 115d3db78..b8b14aa4a is the revision bump plus three path lines."
+    type: info
+    date: "2026-12-13"

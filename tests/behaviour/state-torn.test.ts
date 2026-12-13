@@ -14,6 +14,7 @@ import {
 } from "../../packages/core/src/contracts/index";
 import { analyzeTear, buildRecord, verifyLedger } from "../../packages/core/src/state/ledger";
 import {
+  createTestEdge,
   ledgerPath,
   ledgerText,
   makeIdentity,
@@ -495,6 +496,131 @@ describe("TC-GH222-001/002/003 classification at every read boundary", () => {
       writeFileSync(ledgerPath(identity), text);
       const read = store.readRecords();
       expect(read.ok).toBe(false);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+/**
+ * GH-518 AC-01 (security/data) — the offline composed read is stable under a
+ * concurrent writer: a partial in-flight frame observed at one instant is
+ * re-observed inside the declared bound and never served as verified truth; a
+ * genuine unchanging tear is still refused; and a read takes no fence, so it
+ * creates no fence file and cannot deadlock a same-process append.
+ */
+describe("GH-518 AC-01 the composed read tolerates an in-flight frame and takes no fence", () => {
+  const FENCE_FILE = /^fence\./u;
+
+  /** An edge whose first ledger observation is a mid-append frame, then the stable ledger. */
+  const inFlightEdge = (
+    identity: ReturnType<typeof makeIdentity>,
+    inFlight: string,
+    stable: string,
+  ): TestEdge => {
+    const base = createTestEdge();
+    const path = ledgerPath(identity);
+    const inFlightBytes = Buffer.byteLength(inFlight);
+    const stableBytes = Buffer.byteLength(stable);
+    let ledgerReads = 0;
+    return {
+      ...base,
+      readText: (candidate: string) => {
+        if (candidate !== path) return base.readText(candidate);
+        ledgerReads += 1;
+        return ledgerReads === 1 ? inFlight : stable;
+      },
+      byteSize: (candidate: string) => {
+        if (candidate !== path) return base.byteSize(candidate);
+        return ledgerReads === 0 ? inFlightBytes : stableBytes;
+      },
+    };
+  };
+
+  test("a partial in-flight frame is re-observed into a tear-free contiguous prefix", () => {
+    const root = makeTempRoot("gh518-inflight-frame");
+    try {
+      const identity = makeIdentity(root);
+      const { store } = openStore(identity);
+      seed(store, 3);
+      const stable = ledgerText(identity);
+      const inFlight = `${stable}{"schemaVersion":"delivery.state.v1","kind":"park"`;
+      expect(inFlight).not.toBe(stable);
+      // The partial frame is never written: it exists only in the first observation.
+      const { store: observing } = openStore(identity, {
+        edge: inFlightEdge(identity, inFlight, stable),
+      });
+
+      const read = observing.readRecords();
+
+      expect(read.ok).toBe(true);
+      if (!read.ok) return;
+      // The tear-free contiguous prefix: three complete records, no partial.
+      expect(read.value.records.map((record) => record.sequence)).toEqual([1, 2, 3]);
+      expect(read.value.records.every((record) => typeof record.checksum === "string")).toBe(true);
+      expect(JSON.stringify(read.value)).not.toContain("in-flight");
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("an unchanging tear with no live fence is still refused at its position", () => {
+    const root = makeTempRoot("gh518-genuine-tear");
+    try {
+      const identity = makeIdentity(root);
+      const { store } = openStore(identity);
+      seed(store, 3);
+      writeFileSync(
+        ledgerPath(identity),
+        `${ledgerText(identity)}{"schemaVersion":"delivery.state.v1","kind":"park"`,
+      );
+
+      const read = store.readRecords();
+
+      expect(read.ok).toBe(false);
+      if (!read.ok) {
+        expect(read.error.code).toBe("state.store.torn");
+        expect(read.error.consequence).toBe("not_landed");
+        expect(typeof read.error.location.record).toBe("number");
+      }
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("a read creates no fence file and cannot deadlock a same-process append", () => {
+    const root = makeTempRoot("gh518-read-no-fence");
+    try {
+      const identity = makeIdentity(root);
+      const { store } = openStore(identity);
+      seed(store, 2);
+      const fenceFiles = (): string[] =>
+        readdirSync(root)
+          .filter((name) => FENCE_FILE.test(name))
+          .sort();
+
+      const before = fenceFiles();
+      expect(store.readRecords().ok).toBe(true);
+      // No read lock: the read acquired nothing a writer would have to wait on.
+      expect(fenceFiles()).toEqual(before);
+
+      const acquired = store.acquireFence("reader-append");
+      expect(acquired.ok).toBe(true);
+      if (!acquired.ok) return;
+      try {
+        // The same process holds the fence and still reads, then appends.
+        const whileHeld = store.readRecords();
+        expect(whileHeld.ok).toBe(true);
+        const appended = store.append(acquired.value.handle, {
+          kind: "park",
+          recordKey: "key-3",
+          payload: { index: 3 },
+        });
+        expect(appended.ok).toBe(true);
+        if (appended.ok) expect(appended.value.sequence).toBe(3);
+      } finally {
+        store.releaseFence(acquired.value.handle);
+      }
     } finally {
       removeRoot(root);
     }
