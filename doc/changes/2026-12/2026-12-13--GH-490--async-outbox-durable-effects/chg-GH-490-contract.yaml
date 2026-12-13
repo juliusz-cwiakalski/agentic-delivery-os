@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 64
+revision: 65
 generatedBy: "contract add@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -76,6 +76,14 @@ criteria:
   - {id: "AC-13", type: "example", statement: "Given a dead-lettered async intent in the GH-490 change shard and a service client with an established identity, when state outbox replay is served, then exactly one identity audit record names the operation, root, request id and the client's pid, process start and build id and carries no effect content, the replay appends one queued transition under the shard fence with a fresh attempt epoch, and a replay on a connection with no established identity is refused frame-malformed with every ledger byte-identical."}
   - {id: "AC-14", type: "example", statement: "Given the group store and the GH-490 change shard served at once by two concurrent writers, when their batches land, then each ledger carries its own contiguous sequence space starting at 1, one accepted batch is one positioned write and one flush, an acknowledged write on one shard advances no other shard's sequence, bytes or flush count, a lost acknowledgement replays at the same sequence and lands nothing, and no record appears in both ledgers."}
   - {id: "AC-15", type: "example", statement: "Given one batch that carries the sync record and its async intent to a change shard and a lost acknowledgement, when the client replays the same batch, then both records are durable exactly once, the replay returns the same sequences and appends nothing, and neither the effect nor its receipt is duplicated across the retry."}
+  - id: "AC-16"
+    type: "table"
+    statement: "Given a credential-shaped value in the producer context, a commit message body and a staged file's bytes, when an async intent is produced and observed on the wire frame, the ledger record and the telemetry artifact, then the intent carries only its class's declared bounded content and none of that material appears in the intent, the frame, the artifact or the result."
+    vectors:
+      - {input: "a commit whose model message body carries an assignment-shaped secret", expected: "the body reaches the commit object only; no intent, frame, artifact line or result payload contains it"}
+      - {input: "a staged source file whose bytes carry credential-shaped material", expected: "the intent names effect, class, target and payload digest only; neither the bytes nor the material appear in the record, frame or artifact"}
+      - {input: "a producer context whose environment carries a registered credential value", expected: "no occurrence of that value in the intent, the wire frame, the telemetry artifact or the result"}
+      - {input: "a dropped record written at the pending bound", expected: "reason outbox-full and no effect content, addressed by its effect id"}
 facts:
   - {id: "VFACT-01", statement: "The delivered outbox is one record kind with one payload schema and three effect kinds.",
      check: {kind: "read", target: "packages/core/src/contracts/daemon.ts#OUTBOX_EFFECT_RECORD_KIND", observed: "OUTBOX_EFFECT_RECORD_KIND is outbox.effect, OUTBOX_EFFECT_PAYLOAD_SCHEMA is delivery.outbox.effect.v1, OUTBOX_EFFECT_KEY_PREFIX is outbox.effects: and EFFECT_KINDS is exactly tracker-transition, tracker-comment and commit (effects.ts:13)."}}
