@@ -127,3 +127,36 @@ notes:
       declared path before delivery starts.
     type: retro
     date: "2026-12-13"
+  - text: >-
+      Delivery evidence. PH-01: PH-01-S01 68b202a2c (the two-line committed-config
+      edit), S02/S03 step events, PH-01-S04 3624ce852 (pin suite
+      DELIVERY_WINDOWS/PAID_WINDOWS late bufferBeforeSeconds 7200->300, entry-level
+      7200 pin untouched), phase commit 2aeef0815. Verify: peak-window-gap-policy
+      11/11, pin suite 52/52, pnpm typecheck exit 0, and the suite is red on the base
+      config (6 fail/5 pass). PH-02 (doc-syncer): PH-02-S01 78e7536, PH-02-S02
+      aabb4fe with the handover recording the four spec pages read and unchanged;
+      the guide's adopted-policy section now states the lane-watch 300s margin, the
+      usable 04:05-05:55Z gap and that no overlay is required, while the entry-level
+      admission pause (subscription 7200s at 04:00Z, paid 0s at 06:00Z) is unchanged.
+      Verify: doc-conformance 76/76, doc-distribution guard OK (96 docs). The PH-02
+      phase commit found nothing stageable because the step commits had already
+      staged the guide, events and handover; no hand-commit was made.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Owner gate blocks the fold; lane stops. All declared write paths are written,
+      so `lint change` now fails only on `change.map.protected`: the diff touches
+      `.jaiship/config.yaml`, the contract carries protected-path, but the owner's
+      signature (questions ref 1, `blockers answer GH-476 1 --flag protected-path`)
+      is unsigned. The `contract` guard reads the latest lint outcome, so the fold
+      cannot leave contract until the owner signs; the PM cannot forge the
+      signature. The delivery work is complete and committed ahead of the fold
+      because reopening contract mid-delivery makes the lint's path rule run over
+      the already-started diff, so the phase edit that satisfies it (PH-01-S04 and
+      the PH-02 guide) had to land first. The pre-code round 3 ceiling was raised
+      with a recorded reason to settle RFIND-06, the coder-raised material contract
+      defect. Also recorded: `commit --from-phase` cannot compose a subject from any
+      lint-valid phase title (a capitalised verb is sentence-case to commitlint);
+      `commit --phase delivery` is the delivered fallback (GH-482/GH-493).
+    type: blocker
+    date: "2026-12-13"
