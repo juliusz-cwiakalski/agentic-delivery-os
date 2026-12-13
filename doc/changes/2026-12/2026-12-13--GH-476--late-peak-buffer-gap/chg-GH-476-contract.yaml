@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-476"
 revision: 3
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Leave only the 300-second stop margin on the late peak lane-watch window"
 kind: "fix"
 changeType: "fix"
@@ -154,7 +154,7 @@ work:
         required: false
         nextInputs: []
 flags:
-  active: []
+  active: ["first-of-a-kind", "irreversible", "protected-path"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The lane-watch gap is usable only by in-flight lanes: entry-level admission for the subscription entry still pauses from 04:00Z, so an operator could mistake 04:05-05:55Z for a dispatch-admission window.", mitigation: "AC-05 and PH-02 require the guide to state the two layers distinctly, and NG-01 keeps the entry-level buffers out of scope."}
