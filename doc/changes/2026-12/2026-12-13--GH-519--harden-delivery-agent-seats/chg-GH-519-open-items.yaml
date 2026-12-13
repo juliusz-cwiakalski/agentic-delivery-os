@@ -1,16 +1,11 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-519"
-revision: 2
+revision: 3
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-bdff302e5c5191d530020f38d4925a29"
+  key: "idem-1fdbfe6b5f724a89ad7111819bfcec50"
   outcome: "applied"
-blockers:
-  - ref: 2
-    text: "PH-01/PH-02 cannot land or commit. (1) jaiship commit GH-519 --from-phase PH-01 (and PH-02) refuses commit.commitlint-failed: subject is 78 characters, cap 72; each 63-character phase title must be at most 56 under the derived chore(GH-519): prefix. (2) jaiship step done GH-519 PH-01-S01 refuses change.command.not-allowed at work.commands.cmd-plugin (RFIND-50): tests/checks/contract-plugin-current.test.ts:85 requires the regenerated .ados-claude tree to equal HEAD, which only a commit on the declared path can stage, and the admission preflight blocks every step until then. PM must shorten both titles and decide the commit order (a phase commit stages every tracked pending path, so the first phase commit takes all tracked work)."
-    owner: "pm"
-    due: "PH-01"
-    raisedAt: "2026-12-13T14:58:13.783Z"
+blockers: []
 questions:
   - ref: 1
     text: "Sign the owner flags this change declares: protected-path (.opencode/agents/pm.md, runner.md and committer.md are the product definitions) and irreversible (.changeset/gh-519-seat-hardening-minor.md is the release note). The PM classified the diff; only the owner's answer signs an owner flag, and the signature gates the merge. Answer with: jaiship blockers answer GH-519 <item-ref> --flag protected-path,irreversible --text <sign-off>"
