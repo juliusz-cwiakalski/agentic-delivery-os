@@ -111,10 +111,7 @@ export type OutboxLag = {
  * Pending counts `queued` and `in-flight`; the oldest pending age is taken from
  * the durable recorded time when it is present.
  */
-export const foldOutboxLag = (
-  intents: readonly AsyncEffectIntent[],
-  nowMs?: number,
-): OutboxLag => {
+export const foldOutboxLag = (intents: readonly AsyncEffectIntent[], nowMs?: number): OutboxLag => {
   const latest = new Map<string, AsyncEffectIntent>();
   for (const intent of intents) latest.set(intent.effectId, intent);
   let pending = 0;

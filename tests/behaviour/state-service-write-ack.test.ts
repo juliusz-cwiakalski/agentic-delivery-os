@@ -192,7 +192,10 @@ describe("AC-03 the async enqueue is bounded by the sync flush and saturation ne
     const body = responseBody(reply) as { outcomes?: readonly { sequence: number }[] } | undefined;
     expect(body?.outcomes?.map((outcome) => outcome.sequence)).toEqual([1, 2]);
     expect(edge.syncCount()).toBe(1);
-    const lines = (edge.text(backend.shardLedgerPath(REF)) ?? "").trim().split("\n").filter(Boolean);
+    const lines = (edge.text(backend.shardLedgerPath(REF)) ?? "")
+      .trim()
+      .split("\n")
+      .filter(Boolean);
     expect(lines).toHaveLength(2);
     expect(lines[0]).toContain('"kind":"phase.transition"');
     expect(lines[1]).toContain('"state":"dropped"');

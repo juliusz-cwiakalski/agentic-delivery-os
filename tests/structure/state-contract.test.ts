@@ -426,9 +426,7 @@ describe("TC-CEREMONY-040 the ceremony boundary is additive and declared once", 
 
 /* ------------------- GH-490 AC-10: the async vocabulary ------------------ */
 
-const asyncIntent = (
-  overrides: Partial<AsyncEffectIntent> = {},
-): AsyncEffectIntent => ({
+const asyncIntent = (overrides: Partial<AsyncEffectIntent> = {}): AsyncEffectIntent => ({
   schema: OUTBOX_ASYNC_PAYLOAD_SCHEMA,
   effectId: "effect-1",
   class: "telemetry",

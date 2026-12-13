@@ -8,11 +8,7 @@
  * No message, subject, body, or fingerprint is representable.
  */
 import type { CallerPrincipal } from "./principal.js";
-import type {
-  OUTBOX_ASYNC_PAYLOAD_SCHEMA,
-  OutboxAsyncClass,
-  OutboxAsyncState,
-} from "./outbox.js";
+import type { OUTBOX_ASYNC_PAYLOAD_SCHEMA, OutboxAsyncClass, OutboxAsyncState } from "./outbox.js";
 import type { StateJsonValue } from "./state.js";
 
 export const EFFECT_KINDS = ["tracker-transition", "tracker-comment", "commit"] as const;

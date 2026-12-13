@@ -77,11 +77,7 @@ describe("PH-05 the out-of-scope behaviours are untouched", () => {
         routed: { ok: true, target: { class: "group", key: "group" } },
       });
     }
-    for (const forbidden of [
-      "outbox.effect.async",
-      "admission.declared-path",
-      "admission.path",
-    ]) {
+    for (const forbidden of ["outbox.effect.async", "admission.declared-path", "admission.path"]) {
       expect(STATE_ROUTED_KINDS as readonly string[]).not.toContain(forbidden);
     }
     // The async intent is the delivered kind under its own key prefix, so the

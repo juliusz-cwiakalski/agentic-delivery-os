@@ -335,7 +335,9 @@ export const createStateServiceServer = (
    * The per-shard outbox lag (GH-490 API-5): one fold over each loaded shard's
    * own intents; a served but unloaded shard is named `unknown`, never zero.
    */
-  const outboxFacts = (selector?: string): readonly {
+  const outboxFacts = (
+    selector?: string,
+  ): readonly {
     readonly shard: string;
     readonly state: "known" | "unknown";
     readonly pending?: number;
