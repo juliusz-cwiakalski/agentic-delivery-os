@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-519"
-revision: 12
-generatedBy: "contract revise@0.1.0"
+revision: 13
+generatedBy: "contract add@0.1.0"
 title: "Harden the delivery agent seats: the PM non-coding edit boundary, the permitted commit-range gate, the foreground-only runner and the thin committer"
 kind: "feature"
 changeType: "feat"
@@ -93,6 +93,8 @@ decisions:
    why: "AGENTS.md sends every definition edit through @toolsmith, the PM and coder definitions forbid either role from authoring or editing a definition, and the executor enum admits only coder, doc-syncer and acceptance-author.", consequences: ["No coder step authors or edits a definition", "The regenerated plugin is read as the mechanical result of the authored source", "A definition-authoring executor stays out of the executor enum, which is unchanged"], status: "accepted"}
   - {id: "DEC-07", question: "Which commands may the contract cite?", choice: "Only vectors the merge-base command policy admits: bun test and pnpm typecheck; the build script, pnpm lint and pnpm format:check run as coder or gate evidence outside the contract.",
    why: "The contract write, the lint and the preflight refuse any cited vector outside the declared allowlist, and the allowlist's bun run scripts/checks token admits no script file, so the conformance scripts are cited through their test suites.", consequences: ["The plugin currency is proven by contract-plugin-current, which runs the build script itself", "The prompt, V1-frontmatter, help/guide and changeset scans run as cited bun test suites"], status: "accepted"}
+  - {id: "DEC-08", question: "Is the generated Claude plugin a carrier of the seat permission block?", choice: "No. `scripts/build-claude-plugin.sh` emits a fixed `allowed-tools` list (Read, Write, Edit, Glob, Grep, Bash, WebFetch, mcp__*) and appends the source body unchanged, so `.ados-claude/agents/<name>.md` carries the prompt body and never a `permissions:` block; the seat permission block is an OpenCode-harness carrier, and the generated tree is proven current, not permission-equivalent.",
+   why: "The generator's contract is a body-plus-fixed-frontmatter mirror; requiring the generated file to carry the permission rules makes a required-for-merge proof unpassable (RFIND-06). Stating the limit keeps the mirrored-prompt invariant true and the proof honest.", consequences: ["PROOF-05 proves the regenerated bodies and the changeset, never the permission block", "PROOF-08 keeps the regeneration currency and the four scans green", "PH-03 reconciles the body-only mirror limit in doc/spec/features/feature-claude-plugin-generation.md"], status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "Does the harness match an edit resource against the worktree-relative path, the canonical absolute path, or both?",
    default: "Both forms are declared until a reference-host resolution measures the matcher; a measured single form lets a later change drop the redundant rules, and no form is dropped on assumption."}
