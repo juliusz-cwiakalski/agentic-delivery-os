@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 58
+revision: 59
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -297,6 +297,13 @@ work:
         - {path: "tests/structure/state-shard-document-routing.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-shard-canonical-key.test.ts", edit: "add"}
         - {path: "tests/behaviour/state-service-pre-shard-client.test.ts", access: "read"}
+        - "packages/core/src/state/"
+        - "tests/acceptance/"
+        - "tests/behaviour/"
+        - "tests/checks/"
+        - "tests/conformance/"
+        - "tests/fixtures/"
+        - "tests/structure/"
       steps:
         - id: "PH-01-S01"
           action: "Add the pure kind-to-shard router and the shard key validation: the fourteen change kinds, the forty-six group kinds, the shard-local state.salvage, the work-item requirement and the refusals for a change-scoped append without a ref and for an unrouted kind"
