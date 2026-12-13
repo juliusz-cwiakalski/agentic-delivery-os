@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-PREFLIGHT
 status: Current
 created: 2026-12-04
-last_updated: 2026-12-07
+last_updated: 2026-12-13
 owners: ["engineering"]
 service: delivery-os
-summary: "The `preflight <ref>` check that runs before any reader and again at admission to delivery: seven ordered checks over injected facts (cited paths and anchors, versions through an injected resolver, cited commands once under the command policy, the injected changed-literal set searched across repository, tests, CI and documentation, named CI gates, the proof join, and a ticket's typed block), the deterministic mechanical `RFIND-` returned in the command envelope with no finding store written, a pass that writes no artifact byte while the gate runtime appends exactly one non-gating `gate.outcome` under the `verify` writer, the bounded report with its command and literal evidence, and the re-run on the current base."
+summary: "The `preflight <ref>` check that runs before any reader: seven ordered checks over injected facts (cited paths and anchors, versions through an injected resolver, cited commands once under the command policy, the injected changed-literal set searched across repository, tests, CI and documentation, named CI gates, the proof join, and a ticket's typed block), the deterministic mechanical `RFIND-` returned in the command envelope with no finding store written, a pass that writes no artifact byte while the gate runtime appends exactly one non-gating `gate.outcome` under the `verify` writer, the bounded report with its command and literal evidence, and the durable completion the workflow records over that outcome without re-running the check, cleared only by an explicit reopen or one late flag confirmation."
 links:
-  related_changes: ["GH-435", "GH-436"]
+  related_changes: ["GH-435", "GH-436", "GH-517"]
   decisions: ["ODR-0002"]
   contracts:
     - "packages/core/src/domain/preflight.ts"
@@ -19,11 +19,11 @@ links:
 
 # Feature Specification: Preflight
 
-> **Role of this Document:** Source of truth for the `preflight` check. It describes the current system: the checks, the injected facts, the failure identity, the one event a run records and the admission re-run. The artifact it reads is the [change contract](feature-contract.md); the commands it executes are confined by [Command Policy](feature-command-policy.md); the ordered file lint that precedes it is the `lint change` target of [pm-notes Lint and Phase Transitions](feature-pm-notes-lint-and-phase-transitions.md).
+> **Role of this Document:** Source of truth for the `preflight` check. It describes the current system: the checks, the injected facts, the failure identity, the one event a run records and the durable completion the workflow records over it. The artifact it reads is the [change contract](feature-contract.md); the commands it executes are confined by [Command Policy](feature-command-policy.md); the ordered file lint that precedes it is the `lint change` target of [pm-notes Lint and Phase Transitions](feature-pm-notes-lint-and-phase-transitions.md).
 
 ## 1. Overview
 
-`preflight <ref>` is the tool check that runs after a change's contract passes `lint change` and before any reader meets it, and again at admission to delivery because the base may have moved while the change waited. It answers the questions a file lint cannot: does every cited path exist, does every cited anchor resolve, does every cited version exist, does every cited command run under the policy and meet its expectation, is every literal the change moved searched across the repository, its tests, its CI and its documentation, does every named gate exist, and does every criterion carry an obligation.
+`preflight <ref>` is the tool check that runs after a change's contract passes `lint change` and before any reader meets it. Its completion is durable: the workflow records `preflight` over the run's recorded `change.preflight.v1` outcome and never re-runs the check, so a passing run recorded before a base move still completes and only an explicit reopen or the one late flag-confirmation reopen clears it. It answers the questions a file lint cannot: does every cited path exist, does every cited anchor resolve, does every cited version exist, does every cited command run under the policy and meet its expectation, is every literal the change moved searched across the repository, its tests, its CI and its documentation, does every named gate exist, and does every criterion carry an obligation.
 
 The run is a pure ordered check list over injected facts, so it is deterministic and makes no model call. The production composition supplies those facts by resolving the milestone expectation from the tracker, which resolves a credential and reads the tracker, and reads the ticket's typed block from the tracker once more; when neither the tracker nor the pm-notes milestone resolves, no milestone rule is applied and the report discloses `the milestone source is unreadable; the milestone rule was not applied`. A miss exits `1` and returns one deterministic mechanical `RFIND-` in the command envelope; no finding store is written, because the durable finding record is a later delivery. A pass writes no artifact byte. The one thing any run records is exactly one non-gating `gate.outcome` capsule event under the `verify` writer, appended by the command edge.
 
@@ -32,7 +32,7 @@ The run is a pure ordered check list over injected facts, so it is deterministic
 ### 2.1 Problem Statement
 
 - **Problem:** A reader is otherwise the first to discover that a contract cites a path that does not exist, an anchor that resolves to nothing, a version the workspace does not declare, a command outside the allowlist, a gate the CI does not run, or a criterion with no obligation. Every such round costs a full reader session and produces a finding a tool could have raised first.
-- **Affected Users:** `@contract-author` (which addresses a miss), `@pm` (which runs the preflight before inviting a reader), `@coder` (which runs it at admission), `@readiness-reviewer` and `@reviewer` (whose time the check protects), and the operator reading the recorded `gate.outcome`.
+- **Affected Users:** `@contract-author` (which addresses a miss), `@pm` (which runs the preflight before inviting a reader), `@coder` (whose first step write consults the admission guard), `@readiness-reviewer` and `@reviewer` (whose time the check protects), and the operator reading the recorded `gate.outcome`.
 - **Business Impact:** The mechanical half of readiness failure is caught by a tool before a reader is invoked, so review rounds are spent on judgement rather than on broken citations, and every run leaves one bounded, non-gating evidence event.
 
 ### 2.2 Goals & Success Metrics
@@ -45,7 +45,7 @@ The run is a pure ordered check list over injected facts, so it is deterministic
 ### 3.1 Capabilities
 
 - **Before any reader.** `@pm` runs `lint change <ref>` and then `preflight <ref>` after the contract is written; both must pass before a reader is invoked.
-- **Again at admission.** The delivery guard runs the preflight on the current base: `workflow next <ref>` evaluates it before reporting the delivery state, and the first `step done` of a phase refuses while it is red. The base that moved since the contract was validated is re-checked, not assumed.
+- **A completed preflight is durable.** `workflow next <ref>` never re-runs the check: at `preflight` it completes the state over the recorded `change.preflight.v1` outcome and requires every active flag to be confirmed, so a passing run recorded before a base move still completes. Only an explicit `workflow reopen` clears the completion, and a flag confirmation that lands after it reopens `preflight` once with a deterministic event key and the reason in the landing commit body. Re-verification on a moved base belongs to `verify gates` and the merge transaction, while the `step done` write keeps its declared admission guard.
 - **An ordered check list, stopping at the first miss.** The checks run in the declared order: `citations`, `versions`, `commands`, `literals`, `gates`, `obligations`, `typed-block`. Each reports its subject, its status (`pass`, `miss`, `error` or `skipped`), how many subjects it checked, its misses and an optional detail.
 - **Seven checks.** Every cited `check.kind: read` fact's path exists and its `path#anchor` resolves to the named symbol; every cited `check.kind: version` fact resolves through the injected version resolver and records the resolved version; every cited command runs exactly once under the command policy and meets its declared expected exit; every literal of the injected changed-literal set is searched across the repository, its tests, its CI and its documentation, and every occurrence is reported with its path and surface; every named gate exists in the CI configuration; every criterion has at least one `proofs` entry; and every check of a ticket's typed block has an obligation.
 - **A deterministic mechanical `RFIND-` on a miss.** The identifier is derived from the check's identity — the check id, its category and the subject with the field — so the same miss yields the same identifier across re-runs and a different miss takes a different one. It is returned in the command envelope and stored nowhere.
@@ -64,14 +64,14 @@ flowchart TD
     D --> A
     C -- pass --> E["One non-gating gate.outcome; no artifact byte"]
     E --> F["Reader, then delivery"]
-    F --> G["Admission: preflight again on the current base"]
-    G -- miss --> H["No edit; blocker published; exit 1"]
-    G -- pass --> I["First phase executes"]
+    F --> G["workflow next completes preflight over the recorded outcome"]
+    G --> H["No re-run; a late flag confirmation reopens it once"]
+    G -- red guard --> I["No completion; the remedy is named"]
 ```
 
 **Flow 1: a reader-ready contract.** The author clears `lint change`, then runs `preflight`. On a miss the command exits `1` with the first failing check, its field and the deterministic `RFIND-`; the author addresses it through `contract revise` and re-runs. On a pass the seven reports are success data, the run's one `gate.outcome` is recorded, and the readiness gate and the reader proceed.
 
-**Flow 2: a moved base at admission.** As the delivery guard, `workflow next <ref>` re-runs the preflight on the current base before it reports the delivery state, and the first `step done` of a phase refuses while the guard is red. The report names the tree it read — the head SHA and the worktree — so a base that moved is re-checked rather than assumed; the same seven checks and the same failure identity apply.
+**Flow 2: a moved base and a durable completion.** The passing run records its `change.preflight.v1` outcome and names the tree it read — the head SHA and the worktree. `workflow next <ref>` completes `preflight` over that recorded outcome and never re-runs the check, so a base that moved after the run does not invalidate the completion; re-verification on the current base is the merge transaction's freshness rule. A flag confirmed after the completion reopens `preflight` once so the confirmation is checked before delivery proceeds, and an explicit `workflow reopen` is the only other way to clear it. The first `step done` write keeps its admission guard.
 
 **Flow 3: an off-allowlist command.** A fact or a work step cites a command whose argument vector matches no prefix on the merge-base allowlist. The command is refused `change.command.not-allowed` with its policy decision id, nothing runs, the miss names the vector, and the run exits `1`.
 
@@ -178,7 +178,7 @@ No localization or accessibility surface is added. Check ids, statuses, codes an
 | Behaviour — literals | `tests/behaviour/preflight-literals.test.ts` | Derivation from declared paths and the diff, the generic and short-token skips, the four surfaces and every occurrence reported. |
 | Behaviour — gates and obligations | `tests/behaviour/preflight-gates.test.ts`, `preflight-obligations.test.ts`, `preflight-typed-block.test.ts` | A named gate exists or is a miss; every criterion has a proof or is a `coverage` miss; the typed block is checked, visibly skipped or a miss. |
 | Behaviour — verdict and recording | `tests/behaviour/preflight-pass.test.ts` | First-miss stop, the deterministic `RFIND-` across re-runs, a pass writing no artifact byte, one `gate.outcome`, and a capsule refusal disclosed beside the verdict. |
-| Behaviour — admission | `tests/behaviour/preflight-admission.test.ts` | The whole run repeats on the current base and names the tree it read. |
+| Behaviour — admission and durability | `tests/behaviour/preflight-admission.test.ts`, `tests/behaviour/workflow-guard-completion.test.ts` | The whole run repeats on a moved base and names the tree it read; the `step done` guard blocks or admits; `workflow next` never re-runs the check and completes over the recorded outcome. |
 | Checks | `tests/checks/contract-determinism.test.ts`, `contract-offline.test.ts`, `contract-performance.test.ts`, `contract-privacy.test.ts` | Identical output, no network, the p95 bound, and no host path or secret. |
 | Structure | `tests/structure/contract-gitattributes.test.ts`, `tests/checks/contract-error-table.test.ts` | The event and code surfaces the run uses are the delivered ones. |
 
@@ -207,14 +207,15 @@ The command adds no service, dependency or scheduled job. It runs inside the exi
 - **Depends on** the capsule runtime ([Change Capsule](feature-capsule.md)) for the one `gate.outcome` the command edge appends.
 - **Risk — a cited command runs with a side effect:** mitigated by the confined runner, one execution per command, and the tracker-hint rule.
 - **Risk — an injected fact is wrong:** each fact has one declared home in the composition, so a wrong fact is one reviewable change rather than an ambient read.
-- **Risk — the preflight is skipped at admission:** the coder's prompt and the PM's prompt both run it, and the admission re-run is proven by its own case; a skipped admission is a prompt defect the reviewer sees.
+- **Risk — a stale preflight is treated as current:** the completion is evidence of a recorded passing run, not a fresh claim; the merge transaction's freshness rule re-verifies on the merge candidate, and the `step done` admission guard keeps its own check.
 - **Risk — the mechanical `RFIND-` is mistaken for a stored finding:** it is envelope-only and the run writes no finding store; the durable record is a later delivery.
 
 ## 9. Glossary & References
 
 | Term | Definition |
 |---|---|
-| Preflight | The ordered tool check before any reader and at admission: citations, versions, commands, literals, gates and obligations. |
+| Preflight | The ordered tool check before any reader: citations, versions, commands, literals, gates and obligations, whose recorded outcome completes the `preflight` state durably. |
+| Durable completion | The `phase.transition` the workflow records over the recorded `gate.outcome`, cleared only by an explicit reopen or the one late flag-confirmation reopen. |
 | Check | One of the seven ordered checks, reported with its subject, status and misses. |
 | Miss | A failed subject: one typed `change.*` code, the field and subject, and a deterministic mechanical `RFIND-`. |
 | Mechanical `RFIND-` | The envelope-only identifier derived from the check, category and subject; the same miss yields the same identifier and no finding is stored. |
