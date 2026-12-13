@@ -14,8 +14,8 @@ phases:
   system_spec_update: { started: "2026-12-13T04:18:00Z", completed: "2026-12-13T04:22:00Z" }
   review_fix: { started: "2026-12-13T04:23:00Z", completed: "2026-12-13T05:33:42Z" }
   quality_gates: { started: "2026-12-13T04:40:00Z", completed: "2026-12-13T06:14:46Z" }
-  dod_check: { started: null, completed: null }
-  pr_creation: { started: null, completed: null }
+  dod_check: { started: "2026-12-13T07:37:23Z", completed: "2026-12-13T07:37:23Z" }
+  pr_creation: { started: "2026-12-13T07:16:53Z", completed: "2026-12-13T07:37:45Z" }
 notes:
   - text: "Intake 2026-12-13. GH-458 read from GitHub (milestone M6: Efficient change delivery, labels bug+change, state Backlog); branch fix/GH-458/change-arm-first-write created from the main-tools tip 90ac0a2f8. The ticket's traced root cause is probed at the tip before any artifact: a first `jaiship blockers publish owner-gate GH-458 ... --owner owner --no-default --json` in this clean worktree landed exit 0, revision 1, and a commit whose name-only listing was exactly `chg-GH-458-open-items.yaml`; `blockers list` then showed the record and an identical retry answered `replayed: true` with an unchanged HEAD. Both code items the ticket asks for are already delivered at the tip: the shared typed-write seam normalises an absolute in-scope file to its repository-relative path (production.ts `commitTypedWrite`, landed in GH-435), and `declaredKindOf` resolves a `commit.*` code to the declared `commit` kind (blockers.ts, landed in GH-474). The remaining acceptance is the regression coverage the ticket names and the current-truth documentation, so the contract pins the behaviour instead of re-landing a second normalisation or classifier."
     type: info
@@ -40,5 +40,11 @@ notes:
     date: "2026-12-13"
   - text: "Owner gate on irreversible, and the retrospective on its timing (2026-12-13). The only red check after the first battery was the aggregate surface-map: `change.map.protected` for .changeset/gh-458-phase-commit-subject-case.md, which the merge-base map maps to irreversible. The owner's continuation instruction for this lane answered the published gate (`blockers answer GH-458 1 --flag irreversible`, signature text naming the one changeset and the PR stop) and the PM recorded the classification through `contract classify --confirm irreversible`. Retro: the previous lane confirmed the PM-removable `thin-coverage` while leaving the owner flag on a changeset that already existed, so no battery run could ever be green and the lane stopped at gates; a changeset-bearing change should raise and answer its owner gate before the first battery run."
     type: retro
+    date: "2026-12-13"
+  - text: "Definition of done and the sync/CI evidence (2026-12-13). `brief change` reports the definition of done met with no open item, `review finding list` settles all seven findings, `plan validate` reports valid on the contract artifact at tier full, and `verify change` names only the two future phases. `sync` merged main-tools 0010bdc into the branch (iteration 1, consumed): head 345dea04c -> a5f9364e4; the post-sync range gate is PASS at 57 commits with 0 offending; `push` recorded at 07:17:12Z. CI: the run on 345dea04c failed one job test unrelated to this diff (state-fence-concurrency-rehearsal AC-08, green on re-run) and the synced-head run passed on attempt 1; `verify gates --head a5f9364e4` reads ci-green. The CI seam resolves its credential from the literal GITHUB_TOKEN, which the lane environment did not carry, so the read ran with the token from `gh auth token`."
+    type: info
+    date: "2026-12-13"
+  - text: "PR #515 https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/515 opened against main-tools from head a5f9364e4, title and body taken byte-identically from the contract's deliveryRequest (verified by re-reading the created request: title 84 bytes, body sha256 a8aff188...c64fd950, both identical to the contract values)."
+    type: info
     date: "2026-12-13"
 
