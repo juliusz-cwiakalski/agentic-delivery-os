@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 15
+revision: 16
 generatedBy: "contract revise@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
@@ -275,6 +275,7 @@ work:
         - "tests/checks/doc-conformance.test.ts"
         - {path: "doc/decisions/TDR-0090-resident-state-service-architecture.md", access: "read"}
         - {path: "doc/decisions/TDR-0092-state-sharding-and-retention.md", access: "read"}
+        - {path: "doc/changes/2026-12/2026-12-13--GH-518--offline-state-concurrency-salvage-service-activation", edit: "add"}
       steps:
         - id: "PH-05-S01"
           action: "State the bounded stable observation and the live-fence rule in the state-layer page, replacing the single-read wording, and keep the no-read-lock rule explicit"
@@ -289,7 +290,7 @@ work:
           action: "Add the minor release changeset and link it to the change in its description"
           verify: [{gate: "ts-aggregate"}]
         - id: "PH-05-S05"
-          action: "Run the current-truth audit and the aggregate gate and fix any drift in the same phase"
+          action: "Run the current-truth audit and the aggregate gate and fix any drift in the same phase, and land the change's own artifacts in the phase commit: the pm-notes, the readiness-review and code-review reports and the capsule events under the declared change-folder path"
           verify: [{cite: "cmd-spec"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-spec"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-04"]
