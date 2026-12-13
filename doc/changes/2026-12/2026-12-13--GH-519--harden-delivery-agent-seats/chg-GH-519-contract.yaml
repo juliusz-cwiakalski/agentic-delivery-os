@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-519"
-revision: 16
+revision: 17
 generatedBy: "contract revise@0.1.0"
 title: "Harden the delivery agent seats: the PM non-coding edit boundary, the permitted commit-range gate, the foreground-only runner and the thin committer"
 kind: "feature"
@@ -81,8 +81,8 @@ decisions:
   taken:
   - {id: "DEC-01", question: "Which carrier owns the PM edit boundary?", choice: "The pm definition's permissions list is the one carrier; the golden roster's pm V1 permission map (write entries) and expectedRules move with it, and the project configuration and every profile stay policy-free.",
    why: "The installer delivers the definition and never the project configuration, and the golden is the declaration oracle the repository tests compare against.", consequences: ["The golden's pm permission entries use write, which ACTION_MAP recomputes to edit", "No profile can widen or narrow the seat"], status: "accepted"}
-  - {id: "DEC-02", question: "Which edit rules and path forms does the seat declare?", choice: "Each of packages, tests, scripts, .opencode and .ados-claude is denied in a worktree-relative form and an absolute-carrying (leading `*/`) form, with doc/changes and tmp allowed in both forms after the denies, and no edit wildcard allow.",
-   why: "The harness model matches whole values, and a tool call may carry either a relative or an absolute path, so one form alone would leave the boundary bypassable.", consequences: ["The seat carries fourteen edit rules", "A path under doc/changes remains writable even when a broader segment looks like a denied tree"], status: "accepted"}
+  - {id: "DEC-02", question: "Which edit rules and path forms does the seat declare?", choice: "Each of packages, tests, scripts, .opencode and .ados-claude is denied in a worktree-relative form and an absolute-carrying (leading `*/`) form; the four allows that keep doc/changes and tmp writable in both forms precede the ten denies, and no edit wildcard allow is declared.",
+   why: "The harness model matches whole values and resolves the last match, and a tool call may carry either a relative or an absolute path, so one form alone would leave the boundary bypassable; with the four allows ahead of the ten denies, a path that matches both an allow and a deny resolves deny, so no path inside a denied tree can be re-allowed through a `tmp` or `doc/changes` segment, while a path no deny matches still resolves allow.", consequences: ["The seat carries fourteen edit rules, the four allows ahead of the ten denies", "A path inside a denied tree stays denied even when it carries a `tmp` or `doc/changes` segment, and a path no deny matches still resolves allow"], status: "accepted"}
   - {id: "DEC-03", question: "How does the PM run its own commit-range gate?", choice: "One seeded allow for ./scripts/lint-commit-range.sh* placed after the ./scripts/* deny; no new CLI verb.",
    why: "The script is a delivered pre-PR gate, and adding a verb is a product feature the ticket excludes.", consequences: ["Every other ./scripts/* command stays denied", "The allow is part of the seat's declaration and the golden"], status: "accepted"}
   - {id: "DEC-04", question: "What replaces the runner's background mode?", choice: "One foreground blocking call per command: no run_mode, no background mode, no .pid artifact, no log-tail or kill follow-up, and a report bounded at 1,500 characters with the log path.",

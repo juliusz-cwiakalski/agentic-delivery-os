@@ -55,8 +55,9 @@ This guide describes the operator cadence the tool exists to make possible — *
    its `permissions` allow the lifecycle families on the installed binary and
    the branch-state git reads, deny the CEO's authority verbs, arbitrary build
    and gate execution and raw git writes, bound `edit` to `doc/changes/**` and
-   `tmp/**` while denying `packages`, `tests`, `scripts`, `.opencode` and
-   `.ados-claude` in a worktree-relative and an absolute-carrying form, and seed
+   `tmp/**` while denying `packages`, `tests`, `scripts`, `.opencode` and the
+   generated Claude Code plugin tree in a worktree-relative and an
+   absolute-carrying form, and seed
    one `./scripts/lint-commit-range.sh*` allow after the `./scripts/*` deny so
    the PM's own pre-PR range gate runs from the seat. The same install delivers
    the foreground-only `runner` definition, whose one blocking call replaces any

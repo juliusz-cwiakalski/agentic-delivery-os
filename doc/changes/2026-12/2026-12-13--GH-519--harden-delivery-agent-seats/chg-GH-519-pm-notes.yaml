@@ -3,8 +3,23 @@ title: "Harden delivery agent seats: PM non-coding edit/write boundary, permitte
 branch: feat/GH-519/harden-delivery-agent-seats
 milestone: "M6: Efficient change delivery"
 delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
 notes:
   - text: "Intake. Ticket GH-519 is OPEN, labels `change`, `priority:high`, `agent-improvement`, milestone `M6: Efficient change delivery` attached; body carries four retro-evidence gaps (PM direct source edits on GH-497/GH-481/GH-486, recurring PM denial on ./scripts/lint-commit-range.sh on GH-475/GH-476/GH-480/GH-482, runner background sleep-polling on GH-482/GH-475, committer preflight turns) plus four scope items and five acceptance criteria. No change folder existed. Branch feat/GH-519/harden-delivery-agent-seats created from the main-tools tip 5814453f6 (GH-490 outbox landed). Out of scope by instruction: #517, #518, #520 and every other ticket; no authority, permission, merge-policy or decision-policy change beyond the seat definitions themselves."
+    type: info
+    date: "2026-12-13"
+  - text: "Review round 1: PASS (record code-review/review-iter-1.yaml; range main-tools@5814453f6..HEAD). No material finding, so no further round is earned. Findings: RFIND-08 design/useful — the edit allow rules `*/tmp/**` and `*/doc/changes/**` can match a path inside a denied tree that carries a `tmp/` or `doc/changes/` segment (`packages/tmp/x`), because the allows are declared after the denies under last-match-wins; the PM fixes it by reordering the four edit allows before the ten denies (a deny that matches an overlapping path then wins), through a contract revise of DEC-02 and a toolsmith edit, with the golden and tests moved to the same order. RFIND-09 process/useful — coder.md:86 still says `foreground` mode; accepted by the PM with expiry 2027-03-31 and proposed as its own ticket (outside PH-01 paths). RFIND-10 process/useful — no per-phase pm-notes evidence: remedied by this round of notes (phase id, commit, test result). Phase evidence: PH-01 steps 7da15d5/3e7e092, phase commit 6795b70f3; PH-02 steps f8bf24c/5952ce8/0b8a1c8, phase commit f9f12c0de (seat+containment 42/0, declaration 15/0, role 18/0, plugin 14/0, prompt+v1 25/0, changeset 13/0, typecheck green); PH-03 steps recorded, phase commit 7fa4290e8 (doc-conformance 76/0, seat 42/0, help 10/0)."
     type: info
     date: "2026-12-13"
   - text: "Retro — the blockers primitive is not staging-isolated (2026-12-13). During PH-02 the coder published a blocker with `blockers add`; that write landed `cc4162ad8 feat(GH-519): blockers add`, whose commit staged every tracked pending path — the three definitions, the regenerated `.ados-claude` tree, the four test files and the golden roster — so the whole delivery's definition/test work landed under a `feat(GH-519): blockers add` subject instead of the phase subject. The same run then could not land `commit --from-phase PH-01` (state.lock.busy on three attempts) or `--from-phase PH-02` (commit.commitlint-failed: the 63-char phase titles exceed the 56 a derived `chore(GH-519): ` subject leaves). The phase titles were shortened through the contract family (rev 14) and the phase commits are re-run. Root cause: a typed write's commit uses the worktree's pending set rather than its own declared paths, and the phase-title length is not checked against the derived subject at contract time. Prevent recurrence: the phase-commit subject width should be a contract lint (title + derived prefix <= 72) and the blockers write should stage only its own store and commit."
