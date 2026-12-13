@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 3
+revision: 4
 generatedBy: "contract add@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
@@ -58,7 +58,7 @@ facts:
   - {id: "VFACT-04", statement: "The state family has no salvage verb on the base.",
      check: {kind: "read", target: "packages/cli/src/commands/state.ts#createStateCommandDefinition", observed: "the family dispatches service, outbox, split, restore, repair, migrate, apply, verify and fence, and every other verb refuses fallback.invocation with the line state requires: service, repair, migrate, apply, verify, fence (line 659)."}}
   - {id: "VFACT-05", statement: "The port and the production composition already carry the salvage operation, so no new port member is needed.",
-     check: {kind: "read", target: ["packages/core/src/state/index.ts#salvage", "packages/cli/src/production.ts#state store port"], observed: "the store exposes repairTornTail() at 1659 and salvage(handle) at 1706, and the production composition wires both (production.ts:1620-1631); StateCommandRuntime.store is the delivered StateStorePort (commands/state.ts:96)."}}
+     check: {kind: "read", target: "packages/core/src/contracts/state.ts#StateStorePort", observed: "the port declares repairTornTail and salvage(handle) beside checkIntegrity and the state runtime composes it as its store (commands/state.ts:96); the production composition wires both members (production.ts:1620-1631), and the domain implementation sits at state/index.ts:1659 and 1706."}}
   - {id: "VFACT-06", statement: "Salvage is fence-owned, terminal-tail only, quarantines the removed bytes and appends one state.salvage record, while repairTornTail truncates without a quarantine record.",
      check: {kind: "read", target: "packages/core/src/state/index.ts#salvage", observed: "salvage refuses a schema mismatch first, no-ops a verified or empty ledger with salvaged false, refuses a mid-record tear with state.store.torn before any write, truncates a terminal tail to its last valid frame, quarantines the removed bytes and appends one state.salvage record (1706-1800); repairTornTail (1659-1704) truncates and reports without a quarantine record."}}
   - {id: "VFACT-07", statement: "The delivered fence wait is 40 attempts at a 25 ms base plus 0-10 ms jitter under a 1,400 ms bound.",
