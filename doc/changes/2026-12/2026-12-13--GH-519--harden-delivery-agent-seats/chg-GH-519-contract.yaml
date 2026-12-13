@@ -1,0 +1,207 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-519"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Harden the delivery agent seats: the PM non-coding edit boundary, the permitted commit-range gate, the foreground-only runner and the thin committer"
+kind: "feature"
+changeType: "feat"
+deliveryRequest:
+  title: "feat(GH-519): harden the delivery agent seats"
+  description: "Four agent-seat gaps survived the post-tuning retro of PR #505. The PM seat could edit production code directly: when `jaiship workflow next` hit `state.lock.busy` and `sleep` was denied on GH-497, the PM made 60 production edits across `packages/core` and `packages/cli` with zero `@coder` or `@runner` sessions, and smaller direct edits on GH-481 and GH-486. The PM prompt's own pre-PR gate `./scripts/lint-commit-range.sh --base <ref>` was refused at the seat on four of eight treated lanes. `.opencode/agents/runner.md` still offered `run_mode=background` and log-tail follow-ups while the harness runs subagents asynchronously, and lanes backgrounded `pnpm check` and polled with `sleep 240` (18 sleeps and 4,573 s on GH-482; 8 sleeps and 2,168 s on GH-475). The thin committer spent up to 28-30 turns on staging, branch, identity and commitlint preflight that `jaiship commit` already validates atomically.\n\nThis change hardens four surfaces. The `pm` definition declares an edit boundary: `packages/**`, `tests/**`, `scripts/**`, `.opencode/**` and `.ados-claude/**` are denied in a worktree-relative and an absolute-carrying form, `doc/changes/**` and `tmp/**` stay writable, no `edit|*|allow` is declared, and a seeded allow after the `./scripts/*` deny lets the PM run its own commit-range gate. A new rule states that a lock or tool refusal is never a reason to implement code directly and names `@coder` and `@fixer` as the delegation for source work. The `runner` definition becomes one foreground blocking call with no `run_mode`, no background mode, no `.pid` artifact, no log-tail or kill follow-up, and a report bounded at 1,500 characters carrying the log path. The `committer` definition stays thin: no staging, branch, identity or commitlint preflight before `jaiship commit`, and a calling agent may invoke the primitive directly where its seat permits.\n\nThe golden roster, the seat permission and containment tests, the role-conformance assertions, the regenerated `.ados-claude/` tree, one minor changeset and the current-truth spec, inventory and installer guide move with the definitions.\n\nHonest limit: this is a role boundary, not a sandbox. Harness 2.3.2 does not contain shell, glob or list (#468), and a subagent still carries its own seat; the edit boundary and the new prose are declared and measured on the PM seat's own rules.\n\nOut of scope: no authority, permission, merge-policy or decision-policy change beyond these seat definitions; no new CLI verb; the commit primitive, the workflow fold, the state stanza and the CLI-invocation block are unchanged; nothing from #517, #518 or #520 is absorbed.\n"
+squash:
+  commitTitle: "feat(GH-519): harden the delivery agent seats"
+  commitMessage: "Four agent-seat gaps survived the post-tuning retro of PR #505. The PM seat could edit production code directly: when `jaiship workflow next` hit `state.lock.busy` and `sleep` was denied on GH-497, the PM made 60 production edits across `packages/core` and `packages/cli` with zero `@coder` or `@runner` sessions, and smaller direct edits on GH-481 and GH-486. The PM prompt's own pre-PR gate `./scripts/lint-commit-range.sh --base <ref>` was refused at the seat on four of eight treated lanes. `.opencode/agents/runner.md` still offered `run_mode=background` and log-tail follow-ups while the harness runs subagents asynchronously, and lanes backgrounded `pnpm check` and polled with `sleep 240` (18 sleeps and 4,573 s on GH-482; 8 sleeps and 2,168 s on GH-475). The thin committer spent up to 28-30 turns on staging, branch, identity and commitlint preflight that `jaiship commit` already validates atomically.\n\nThis change hardens four surfaces. The `pm` definition declares an edit boundary: `packages/**`, `tests/**`, `scripts/**`, `.opencode/**` and `.ados-claude/**` are denied in a worktree-relative and an absolute-carrying form, `doc/changes/**` and `tmp/**` stay writable, no `edit|*|allow` is declared, and a seeded allow after the `./scripts/*` deny lets the PM run its own commit-range gate. A new rule states that a lock or tool refusal is never a reason to implement code directly and names `@coder` and `@fixer` as the delegation for source work. The `runner` definition becomes one foreground blocking call with no `run_mode`, no background mode, no `.pid` artifact, no log-tail or kill follow-up, and a report bounded at 1,500 characters carrying the log path. The `committer` definition stays thin: no staging, branch, identity or commitlint preflight before `jaiship commit`, and a calling agent may invoke the primitive directly where its seat permits.\n\nThe golden roster, the seat permission and containment tests, the role-conformance assertions, the regenerated `.ados-claude/` tree, one minor changeset and the current-truth spec, inventory and installer guide move with the definitions.\n\nHonest limit: this is a role boundary, not a sandbox. Harness 2.3.2 does not contain shell, glob or list (#468), and a subagent still carries its own seat; the edit boundary and the new prose are declared and measured on the PM seat's own rules.\n\nOut of scope: no authority, permission, merge-policy or decision-policy change beyond these seat definitions; no new CLI verb; the commit primitive, the workflow fold, the state stanza and the CLI-invocation block are unchanged; nothing from #517, #518 or #520 is absorbed.\n"
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "The PM seat declares a non-coding edit boundary over the repository's source and tooling trees while keeping the change artifacts writable and the delivered commit-range gate runnable, the runner executes every command as one foreground blocking call, the committer stays a thin `jaiship commit` executor with no redundant preflight, and the generated plugin and current truth state the hardened seats."
+  docs:
+    - "doc/spec/features/feature-agents-and-commands.md"
+    - ".opencode/README.md"
+    - "doc/guides/local-install.md"
+  scope:
+    in:
+      - "The pm definition's edit boundary over `packages/**`, `tests/**`, `scripts/**`, `.opencode/**` and `.ados-claude/**` in a worktree-relative and an absolute-carrying form, with `doc/changes/**` and `tmp/**` explicitly preserved and no `edit|*|allow`, plus the seeded `./scripts/lint-commit-range.sh*` shell allow and the no-direct-implementation rule."
+      - "The runner definition rewritten to one foreground blocking call with no `run_mode`, no background mode, no `.pid` artifact and no log-tail or kill follow-up, returning the bounded report with the log path."
+      - "The committer definition kept thin: the no-preflight rule and the caller's permission to invoke `jaiship commit` directly, with every pinned phrase intact."
+      - "The golden roster's pm permission map and expectedRules, the seat permission and containment tests, the role-conformance assertions, the regenerated Claude plugin and one minor changeset."
+      - "The current-truth spec, inventory and installer guide reconciled to the hardened seats and the honest role-boundary limit."
+    interfaces:
+      - {id: "API-1", surface: "the pm seat's resolved permission rule list", impact: "modified", contract: "The seat resolves the existing shell rules plus one seeded `./scripts/lint-commit-range.sh*` allow after the `./scripts/*` deny and fourteen edit rules (ten denies across both path forms, four allows preserving `doc/changes/**` and `tmp/**`), with no `edit|*|allow`."}
+      - {id: "API-2", surface: "the runner seat's execution contract", impact: "modified", contract: "One foreground blocking call per command; no `run_mode` input, background mode, `.pid` artifact, log-tail or kill follow-up; the returned report is bounded at 1,500 characters and carries the log path."}
+      - {id: "API-3", surface: "the committer seat's invocation contract", impact: "modified", contract: "One direct `jaiship commit` invocation with no staging, branch, identity or commitlint preflight; a calling agent may invoke the primitive directly where its seat permits; the primitive keeps staging and message ownership."}
+  nonGoals:
+    - {id: "NG-01", statement: "This change alters no authority, permission, merge policy or decision policy beyond the three seat definitions and the PM's edit and shell rules, and absorbs none of #517, #518 or #520."}
+    - {id: "NG-02", statement: "This change adds no CLI verb and no product behaviour: the range-script allow is a seat rule, and the commit primitive, the workflow fold, the state stanza and the CLI-invocation block are unchanged."}
+    - {id: "NG-03", statement: "This change claims no sandbox: shell, glob and list stay uncontained on harness 2.3.2 (#468), and the edit boundary is a declaration measured on the seat's own rules."}
+    - {id: "NG-04", statement: "This change adds no second owner of the PM policy: the project harness configuration and every profile stay policy-free, and the golden roster is the declaration oracle."}
+criteria:
+  - id: "AC-01"
+    type: "table"
+    statement: "Given the pm seat's resolved permission rules, when an edit or read is requested on the row's path, then the row's declared effect holds."
+    vectors:
+      - {input: "an edit to `packages/core/src/index.ts`", expected: "denied"}
+      - {input: "an edit to `tests/checks/pm-seat-permissions.test.ts`", expected: "denied"}
+      - {input: "an edit to `scripts/install.sh`", expected: "denied"}
+      - {input: "an edit to `.opencode/agents/pm.md`", expected: "denied"}
+      - {input: "an edit to `.ados-claude/agents/pm.md`", expected: "denied"}
+      - {input: "an edit to `doc/changes/2026-12/2026-12-13--GH-519--harden-delivery-agent-seats/chg-GH-519-pm-notes.yaml`", expected: "allowed"}
+      - {input: "an edit to `tmp/run-logs-runner/notes.txt`", expected: "allowed"}
+      - {input: "a read of `packages/core/src/index.ts`", expected: "allowed"}
+      - {input: "an `edit|*|allow` rule on the seat", expected: "no such rule exists"}
+  - {id: "AC-02", type: "example", statement: "Given the pm seat, when the prompt's own gate runs `./scripts/lint-commit-range.sh --base main-tools`, then the last matching rule allows it, the golden carries the same allow at the same position, and any other `./scripts/*` command that is not that script stays denied."}
+  - {id: "AC-03", type: "property", statement: "For every line of `.opencode/agents/runner.md`, when the definition is scanned, then no `run_mode`, background-mode, `.pid`, log-tail or process-kill instruction appears, and the definition mandates one foreground blocking call whose report is bounded at 1,500 characters and carries the log path."}
+  - {id: "AC-04", type: "example", statement: "Given the committer definition, when it is read, then it states that no staging, branch-state, identity or commitlint preflight runs before `jaiship commit`, that a calling agent may invoke the primitive directly where its seat permits, and that the primitive still owns the staging set and the message."}
+  - {id: "AC-05", type: "example", statement: "Given the authored definitions, when `scripts/build-claude-plugin.sh` regenerates `.ados-claude/` and the prompt, V1-frontmatter, help/guide and changeset pre-check scans run, then the regeneration changes no byte, the generated tree matches `.opencode/`, every scan exits 0, and one minor changeset sits under `.changeset/`."}
+  - {id: "AC-06", type: "example", statement: "Given the pm definition, when its rules are read, then it states that a lock or tool refusal is never a reason to implement code directly and names `@coder` and `@fixer` as the delegation for source work."}
+  - {id: "AC-07", type: "example", statement: "Given the change's current truth, when the agents-and-commands spec, the agent inventory and the local-install guide are read, then each states the PM edit boundary, the permitted range gate, the foreground-only runner and the thin committer, and no page claims containment."}
+facts:
+  - {id: "VFACT-01", statement: "The pm definition carries the one permissions list but no edit rule, so the harness default allows a PM edit on any path.",
+     check: {kind: "read", target: ".opencode/agents/pm.md", observed: "The frontmatter's permissions block starts with the github* allow, carries the 16 lifecycle shell allows, the branch-state reads, the read-only git inspection, the authority, build/gate and raw-git denies and the sleep deny, and ends with no edit action at all."}}
+  - {id: "VFACT-02", statement: "The PM prompt runs the delivered commit-range gate at the gates and pr states, and the seat denies every scripts path wholesale.",
+     check: {kind: "read", target: ".opencode/agents/pm.md", observed: "Workflow step 8 and the pr step invoke ./scripts/lint-commit-range.sh --base <base>, while scripts/* and ./scripts/* are denied after the read-only allows, so the gate is refused at the seat."}}
+  - {id: "VFACT-03", statement: "The repository's harness model reads ordered rules where the last match wins, appends an agent definition's own list after the global block, and treats action and resource as whole-value wildcards.",
+     check: {kind: "read", target: "tests/checks/harness-lane-containment.test.ts", observed: "The header states the ordered, last-match, agent-appended, whole-value-wildcard semantics; evaluatePath resolves edit over a canonical absolute path and readPermissions reads a seat's own list."}}
+  - {id: "VFACT-04", statement: "The golden roster is the declaration oracle: the pm entry's V1 maps recompute to expectedRules, and the declaration suite compares the file element by element.",
+     check: {kind: "read", target: ["tests/fixtures/agent-permissions/roster.json", "tests/checks/agent-declaration-surface.test.ts"], observed: "pm declares tools [[github*, true]], a V1 permission map and expectedRules; the suite asserts recompute(tools, permission) equals expectedRules with ACTION_MAP write to edit, and validate(ROOT) finds no drift."}}
+  - {id: "VFACT-05", statement: "The runner definition still offers a background execution mode and its follow-ups.",
+     check: {kind: "read", target: ".opencode/agents/runner.md", observed: "The input contract carries run_mode foreground or background, a Background process rules section starts the command in the background, the metadata carries pid_path, and the output contract accepts tail and kill follow-ups."}}
+  - {id: "VFACT-06", statement: "The committer is already a thin primitive executor, and its pinned phrases are asserted by the role-conformance suite.",
+     check: {kind: "read", target: [".opencode/agents/committer.md", "tests/checks/agent-role-conformance.test.ts"], observed: "The definition invokes jaiship commit <workItemRef> or --from-phase <id>, states the primitive owns the message and staging precision, and the suite pins those exact phrases."}}
+  - {id: "VFACT-07", statement: "The prompt inventory pins the committer's required and forbidden literals, and a negated sentence is allowed.",
+     check: {kind: "read", target: "tests/fixtures/prompt-inventory/lifecycle.json", observed: "The committer entry requires commit and never stage and forbids git add and git commit; the scan exempts a sentence carrying never, not, do not, don't, must not or no."}}
+  - {id: "VFACT-08", statement: "The generated Claude plugin is verified by a regeneration test that fails on any drift from the authored source.",
+     check: {kind: "read", target: "tests/checks/contract-plugin-current.test.ts", observed: "The suite digests the .ados-claude tree, runs scripts/build-claude-plugin.sh, and expects the digest, the unstaged diff and the live index to be unchanged; the generated header names the source file and this command."}}
+  - {id: "VFACT-09", statement: "The repository classifies definition and generated-plugin paths as release-affecting, protects the agent source and marks the changeset directory irreversible.",
+     check: {kind: "read", target: ["scripts/checks/changeset/classification.ts", ".jaiship/config.yaml"], observed: "requiresChangeset names .opencode/agents/coder.md, .ados-claude/agents/coder.md and the tests/checks entries; the surface map protects .opencode/agents/** and lists .changeset/** under irreversible."}}
+  - {id: "VFACT-10", statement: "The contract write, the lint and the preflight run every cited command under the merge-base command policy, whose allowlist admits only six prefixes.",
+     check: {kind: "read", target: [".jaiship/config.yaml", "packages/core/src/domain/command-policy.ts", "packages/core/src/domain/preflight.ts"], observed: "commandPolicy.allow admits bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries and git diff; citedCommands collects every command definition and verify slot, and commandCheck runs each under the policy."}}
+  - {id: "VFACT-11", statement: "The current truth states the PM shell policy, the inventory row and the role-boundary limit, and keeps the runner a neutral executor.",
+     check: {kind: "read", target: ["doc/spec/features/feature-agents-and-commands.md", ".opencode/README.md", "doc/guides/local-install.md"], observed: "F-13 states the shell policy and 'not a sandbox'; the pm inventory row states the shell policy; the installer guide states the role boundary; F-9 keeps @runner a neutral executor carrying no guidance rule."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Which carrier owns the PM edit boundary?", choice: "The pm definition's permissions list is the one carrier; the golden roster's pm V1 permission map (write entries) and expectedRules move with it, and the project configuration and every profile stay policy-free.",
+   why: "The installer delivers the definition and never the project configuration, and the golden is the declaration oracle the repository tests compare against.", consequences: ["The golden's pm permission entries use write, which ACTION_MAP recomputes to edit", "No profile can widen or narrow the seat"], status: "accepted"}
+  - {id: "DEC-02", question: "Which edit rules and path forms does the seat declare?", choice: "Each of packages, tests, scripts, .opencode and .ados-claude is denied in a worktree-relative form and an absolute-carrying (leading `*/`) form, with doc/changes and tmp allowed in both forms after the denies, and no edit wildcard allow.",
+   why: "The harness model matches whole values, and a tool call may carry either a relative or an absolute path, so one form alone would leave the boundary bypassable.", consequences: ["The seat carries fourteen edit rules", "A path under doc/changes remains writable even when a broader segment looks like a denied tree"], status: "accepted"}
+  - {id: "DEC-03", question: "How does the PM run its own commit-range gate?", choice: "One seeded allow for ./scripts/lint-commit-range.sh* placed after the ./scripts/* deny; no new CLI verb.",
+   why: "The script is a delivered pre-PR gate, and adding a verb is a product feature the ticket excludes.", consequences: ["Every other ./scripts/* command stays denied", "The allow is part of the seat's declaration and the golden"], status: "accepted"}
+  - {id: "DEC-04", question: "What replaces the runner's background mode?", choice: "One foreground blocking call per command: no run_mode, no background mode, no .pid artifact, no log-tail or kill follow-up, and a report bounded at 1,500 characters with the log path.",
+   why: "The harness runs subagents asynchronously, and a backgrounded command plus a sleep-poll is the inefficiency the retro recorded.", consequences: ["The pm wait rule is reworded to one foreground blocking runner delegation", "Any surface still naming run_mode after the change is a defect"], status: "accepted"}
+  - {id: "DEC-05", question: "How thin is the committer?", choice: "It invokes jaiship commit once and reports the envelope; it states the no-preflight rule and that a calling agent may invoke the primitive directly where its seat permits, and keeps every pinned phrase.",
+   why: "The primitive already validates staging, identity and the message atomically, so a multi-turn preflight it would repeat spends turns for no evidence.", consequences: ["No behavior change to the primitive", "The role-conformance and prompt-inventory assertions stay valid"], status: "accepted"}
+  - {id: "DEC-06", question: "Who authors the definitions, given the closed executor enum?", choice: "@toolsmith authors the three definitions; the phase names it in the title and goal, the coder's steps are the golden, tests, plugin, changeset and docs, and the executor enum is unchanged.",
+   why: "AGENTS.md sends every definition edit through @toolsmith, and widening the enum is a schema change this ticket does not need.", consequences: ["No coder step authors a prompt", "The regenerated plugin is read as the mechanical result of the authored source"], status: "accepted"}
+  - {id: "DEC-07", question: "Which commands may the contract cite?", choice: "Only vectors the merge-base command policy admits: bun test and pnpm typecheck; the build script, pnpm lint and pnpm format:check run as coder or gate evidence outside the contract.",
+   why: "The contract write, the lint and the preflight refuse any cited vector outside the declared allowlist, and the allowlist's bun run scripts/checks token admits no script file, so the conformance scripts are cited through their test suites.", consequences: ["The plugin currency is proven by contract-plugin-current, which runs the build script itself", "The prompt, V1-frontmatter, help/guide and changeset scans run as cited bun test suites"], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Does the harness match an edit resource against the worktree-relative path, the canonical absolute path, or both?",
+   default: "Both forms are declared until a reference-host resolution measures the matcher; a measured single form lets a later change drop the redundant rules, and no form is dropped on assumption."}
+  - {id: "OQ-02", question: "Should the PM's preserved edit set widen beyond doc/changes and tmp, for example to .ai/local scratch?",
+   default: "No: the base policy already allows .ai/local, and only the two change-artifact roots are named explicitly so the boundary is stated where it is enforced."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "The seat denies edit on the five repository trees in both path forms, preserves the two change-artifact roots, carries no edit wildcard allow, and the golden equals the file (TC-02 and TC-03 run beside it).", observable: "The pm definition's permissions list, the golden's pm expectedRules, and the resolved edit verdicts over one worktree path per table row.", predicate: "The file's edit rules equal the golden's expectedRules element by element; the resolved edit effect is deny for each of the five trees and allow for doc/changes and tmp; no edit|*|allow rule exists.", method: "test", notProven: "It proves the declared rules and the repository model's resolution; it does not prove a live harness session refuses a creative path form, because shell and path matching stay uncontained (#468).", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "The delivered range gate resolves allow while the rest of the scripts tree stays denied, and the golden carries the same rule at the same position.", observable: "The pm permissions list and the resolved verdict for the range command and for another scripts command.", predicate: "A `./scripts/lint-commit-range.sh*` allow follows the `./scripts/*` deny, the range command resolves allow, another ./scripts/* command resolves deny, and the golden's ordered rules carry the same allow.", method: "test", notProven: "It proves the declaration order under the documented last-match semantics; it does not prove a live session on a harness whose matcher differs.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "The runner definition carries no background or follow-up mode and mandates one foreground blocking call with the bounded report.", observable: "The runner definition's frontmatter and body text.", predicate: "No line carries run_mode, background mode, a .pid artifact, or a log-tail or kill follow-up; the single foreground blocking-call instruction and the 1,500-character report with the log path are present.", method: "test", notProven: "It proves the definition text; it does not prove a harness session obeys it, because a prompt is advisory to the model.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "The committer states the no-preflight rule and the direct-invocation permission while keeping every pinned thin-executor phrase.", observable: "The committer definition's text.", predicate: "The definition states that no staging, branch-state, identity or commitlint preflight runs before jaiship commit, states that a calling agent may invoke jaiship commit directly where its seat permits, and keeps every phrase the role-conformance suite pins.", method: "test", notProven: "It proves the definition text; it does not prove a caller chooses the direct invocation, which is a lane observation.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "The generated plugin is the mechanical result of the authored definitions, and the four conformance scans stay green with one minor changeset.", observable: "The regenerated .ados-claude tree, the four scan exit statuses and the changeset file.", predicate: "A regeneration changes no byte and the generated tree equals .opencode/; the prompt, V1-frontmatter, help/guide and changeset pre-check scans exit 0.", method: "test", notProven: "It proves the generated tree and the scans on this checkout; it does not prove a fresh install into another harness or another repository's release.", test: "TC-06", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "The PM definition refuses a lock or tool refusal as a reason to implement code directly and names the source delegation.", observable: "The pm definition's prose.", predicate: "The definition carries the sentence that a lock or tool refusal is never a reason to implement code directly and names @coder and @fixer as the delegation for source work.", method: "test", notProven: "It proves the rule is stated; it does not prove a lane follows it, which the next retro measures.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "The spec, the inventory and the installer guide state the four hardened surfaces and keep the honest limit.", observable: "The three current-truth pages.", predicate: "Each page states the PM edit boundary, the permitted range gate, the foreground-only runner and the thin committer, and the spec keeps 'not a sandbox'.", method: "test", notProven: "It proves the three pages' statements; it proves nothing about a page outside this change's declared docs.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/checks/pm-seat-permissions.test.ts", case: "the edit boundary is declared in both path forms, the range allow follows the scripts deny, and the golden equals the file"}
+    - {id: "TC-02", path: "tests/checks/harness-lane-containment.test.ts", case: "the resolved pm edit effect denies the five source trees and allows doc/changes and tmp inside the worktree"}
+    - {id: "TC-03", path: "tests/checks/agent-declaration-surface.test.ts", case: "the golden recomputes from its V1 write entries and every non-pm entry is unchanged"}
+    - {id: "TC-04", path: "tests/checks/agent-role-conformance.test.ts", case: "the runner runs one foreground blocking call and the PM states the no-direct-implementation rule"}
+    - {id: "TC-05", path: "tests/checks/agent-role-conformance.test.ts", case: "the committer performs no preflight and a caller may invoke the primitive directly"}
+    - {id: "TC-06", path: "tests/checks/contract-plugin-current.test.ts", case: "a regeneration changes no byte and the generated tree matches .opencode"}
+    - {id: "TC-07", path: "tests/checks/pm-seat-permissions.test.ts", case: "the spec, inventory and installer guide state the four hardened surfaces and the role-boundary limit"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Declare the three hardened delivery seats through the toolsmith"
+      goal: "The pm, runner and committer definitions carry the edit boundary, the seeded range allow, the no-direct-implementation rule, the foreground-only execution contract and the no-preflight invocation rule, with the commit path, the workflow fold, the state stanza and the CLI-invocation block unchanged."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-06"]
+      paths:
+        - ".opencode/agents/pm.md"
+        - ".opencode/agents/runner.md"
+        - ".opencode/agents/committer.md"
+      steps:
+        - id: "PH-01-S01"
+          action: "Dispatch the definitions author @toolsmith to author pm.md (the fourteen edit rules, the seeded range allow, the no-direct-implementation rule), runner.md (one foreground blocking call with no run_mode, background, .pid or log-tail follow-up) and committer.md (the no-preflight rule and the direct-invocation permission), keeping every pinned phrase and the state stanza intact."
+          verify: [{cite: "cmd-prompt"}, {cite: "cmd-v1"}]
+        - id: "PH-01-S02"
+          action: "Reword the pm definition's wait rule to one foreground blocking @runner delegation, so no remaining surface names the removed run_mode parameter."
+          verify: [{cite: "cmd-prompt"}]
+      verify: [{cite: "cmd-prompt"}, {cite: "cmd-v1"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Pin the seat boundary in the golden, tests and generated plugin"
+      goal: "The golden's pm entry moves with the file, the seat permission, containment and role tests prove every hardened surface, the Claude plugin is regenerated, and one minor changeset ships."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06"]
+      paths:
+        - "tests/fixtures/agent-permissions/roster.json"
+        - "tests/checks/pm-seat-permissions.test.ts"
+        - "tests/checks/harness-lane-containment.test.ts"
+        - "tests/checks/agent-role-conformance.test.ts"
+        - ".ados-claude/agents/pm.md"
+        - ".ados-claude/agents/runner.md"
+        - ".ados-claude/agents/committer.md"
+        - {path: ".changeset/gh-519-harden-delivery-agent-seats-minor.md", edit: "add"}
+      steps:
+        - id: "PH-02-S01"
+          action: "Move the golden's pm V1 permission map (write entries) and expectedRules to the fourteen edit rules and the seeded range allow, and extend the seat permission, containment and declaration assertions so the resolved effect and the ordered allow are proven."
+          verify: [{cite: "cmd-seat"}, {cite: "cmd-declaration"}]
+        - id: "PH-02-S02"
+          action: "Extend the role-conformance assertions: the runner carries no background or follow-up mode and one foreground blocking call, the committer carries the no-preflight and direct-invocation rules, and the pm carries the no-direct-implementation sentence."
+          verify: [{cite: "cmd-roles"}]
+        - id: "PH-02-S03"
+          action: "Regenerate .ados-claude from the authored definitions with scripts/build-claude-plugin.sh, never by hand, and add the minor changeset naming the five fixed packages."
+          verify: [{cite: "cmd-plugin"}, {cite: "cmd-changeset"}]
+      verify: [{cite: "cmd-seat"}, {cite: "cmd-declaration"}, {cite: "cmd-roles"}, {cite: "cmd-plugin"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Reconcile the current truth for the hardened seats"
+      goal: "The agents-and-commands spec, the agent inventory and the local-install guide state the PM edit boundary, the permitted range gate, the foreground-only runner and the thin committer, keep the role-boundary limit, and pass the doc conformance suite; the release obligation is the PH-02 changeset and the conformance scans."
+      criteria: ["AC-01", "AC-03", "AC-04", "AC-07"]
+      paths:
+        - "doc/spec/features/feature-agents-and-commands.md"
+        - ".opencode/README.md"
+        - "doc/guides/local-install.md"
+      steps:
+        - id: "PH-03-S01"
+          action: "Reconcile F-13 and the F-9 runner sentence in the agents-and-commands spec to the edit boundary, the seeded range allow, the foreground-only runner and the thin committer, keeping 'not a sandbox' and the neutral-executor rule."
+          verify: [{cite: "cmd-docs"}]
+        - id: "PH-03-S02"
+          action: "Update the pm and runner inventory rows and the local-install role-boundary paragraph to the same four surfaces and the same limit."
+          verify: [{cite: "cmd-docs"}, {cite: "cmd-help"}]
+      verify: [{cite: "cmd-docs"}]
+      dependsOn: ["PH-01", "PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+  commands:
+    - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-seat", spec: {argv: ["bun", "test", "tests/checks/pm-seat-permissions.test.ts", "tests/checks/harness-lane-containment.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-declaration", spec: {argv: ["bun", "test", "tests/checks/agent-declaration-surface.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-roles", spec: {argv: ["bun", "test", "tests/checks/agent-role-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-plugin", spec: {argv: ["bun", "test", "tests/checks/contract-plugin-current.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-prompt", spec: {argv: ["bun", "test", "tests/checks/prompt-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-v1", spec: {argv: ["bun", "test", "tests/checks/v1-frontmatter.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-help", spec: {argv: ["bun", "test", "tests/checks/help-guide-coverage.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-changeset", spec: {argv: ["bun", "test", "tests/checks/changeset-precheck.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: []
+  removed: []
+  risks: []
+notes:
+  - {name: "definitions-dispatch", readBy: ["pm", "coder", "toolsmith"], text: "The definitions phase PH-01 is dispatched to @toolsmith by the PM before the coder runs that phase. The coder owns the golden, the tests, the plugin regeneration and the changeset; no coder step authors a prompt. Read .ados-claude as the mechanical result of .opencode and never hand-edit the generated tree."}
+  - {name: "command-policy-bound", readBy: ["pm", "coder", "reviewer"], text: "The contract cites only vectors the merge-base command policy admits: bun test and pnpm typecheck. scripts/build-claude-plugin.sh, pnpm lint and pnpm format:check run as phase evidence or gate commands outside the contract, and each conformance script is cited through its own bun test suite, because the write, the lint and the preflight refuse any other vector; the plugin currency is proven by contract-plugin-current, which runs the build script itself."}
+  - {name: "honest-limit", readBy: ["pm", "readiness-reviewer", "reviewer"], text: "The PM edit boundary is a declaration on the seat, not containment: harness 2.3.2 does not contain shell, glob or list (#468), and a subagent carries its own seat. The boundary is measured on the PM seat's own rules, and no page may claim a sandbox."}
