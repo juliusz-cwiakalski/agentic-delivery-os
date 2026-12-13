@@ -46,7 +46,7 @@ Repo-local OpenCode agents, commands, and skills.
 - `ceo`: autonomous executive for ADOS delivery (Mode A) — manages the backlog, delivers tickets, verifies PM finalization, and merges approved PRs as the inner decision agent of `scripts/ceo-loop.sh`
 - `ceo-assistant`: low-cost executor for `@ceo`: one briefed task per run (research, evidence, housekeeping, tracker work) that returns a short evidence report; the CEO's access and none of its decision authority
 - `coder`: implement plan phases by writing code for a change; reads its bundle, lands every step with `step done`, confirms each phase handover, and commits each phase with `commit --from-phase`; on a light change it is the change's first reader, from a bundle that carries the ticket and the card
-- `committer`: create one Conventional Commit
+- `committer`: create one Conventional Commit by invoking `commit` once; a thin executor that runs no staging, branch-state, identity or commitlint preflight before the primitive, and that a calling agent may bypass by invoking `commit` directly where its seat permits
 - `contract-author`: author the change contract (goal, criteria, facts, decisions, proofs, work) through the `contract` family
 - `designer`: visual design and UI implementation
 - `doc-syncer`: reconcile system docs with change
@@ -56,12 +56,12 @@ Repo-local OpenCode agents, commands, and skills.
 - `image-generator`: generate AI images via text-to-image CLI
 - `image-reviewer`: analyze images, screenshots, and visual artifacts
 - `meeting-organizer`: prepare agendas and summarize meeting docs
-- `pm`: orchestrate changes; manage tickets via MCP; confirms the flags the tool proposes and applies a review's escalation through `contract classify`; reads the lifecycle state with `workflow status`/`workflow next` and the definition-of-done view with `brief change` (reads `.ai/agent/pm-instructions.md`); the definition's `permissions` carry the PM seat's shell policy (lifecycle families, branch-state git reads and read-only git inspection allowed; authority verbs, arbitrary build/gate execution, raw git writes and `sleep` denied); the policy is a role boundary, not a sandbox (#468)
+- `pm`: orchestrate changes; manage tickets via MCP; confirms the flags the tool proposes and applies a review's escalation through `contract classify`; reads the lifecycle state with `workflow status`/`workflow next` and the definition-of-done view with `brief change` (reads `.ai/agent/pm-instructions.md`); the definition's `permissions` carry the PM seat's shell policy (lifecycle families, branch-state git reads and read-only git inspection allowed; authority verbs, arbitrary build/gate execution, raw git writes and `sleep` denied) and its edit boundary (`packages`, `tests`, `scripts`, `.opencode` and `.ados-claude` denied in a worktree-relative and an absolute-carrying form, `doc/changes` and `tmp` allowed, no bare edit wildcard), with one seeded `./scripts/lint-commit-range.sh*` allow after the `./scripts/*` deny so the prompt's own pre-PR range gate runs from the seat; a busy lock, a tool refusal, a denied command or an unavailable tool is never a reason to implement source directly — source work goes to `@coder` and fixes to `@fixer`; the policy is a role boundary, not a sandbox (#468)
 - `pr-manager`: create/update the PR/MR from the contract's `deliveryRequest` (title and body verbatim); a contract with no `deliveryRequest` takes the diff-derived compatibility path
 - `readiness-reviewer`: the pre-code reader for a flagged or phased change — reproduces the ticket's reported behavior and facts, then adversarially critiques the artifacts (the contract, or spec/test-plan/plan) against the source ticket before delivery; occupies the `pre_code_read` state as its reader (Definition of Ready gate); a light change has no pre-code reading
 - `review-feedback-applier`: classify and apply accepted review feedback from PR/MR
 - `reviewer`: review changes against spec, plan, code quality heuristics, and repo rules; reproduces the change, requests mutation through `obligation mutate`, records the escalation a material finding earns, and adds a second seat only for `security` in round 1; records findings and the round verdict through the `review` family (local + remote modes)
-- `runner`: run commands and capture logs
+- `runner`: run each command as one foreground blocking call and capture logs, with no background mode, `.pid` artifact, log tail or kill follow-up; reports a bounded summary whose status is `SUCCESS` or `FAILED`
 - `toolsmith`: create and tune OpenCode tooling
 
 ## Commands

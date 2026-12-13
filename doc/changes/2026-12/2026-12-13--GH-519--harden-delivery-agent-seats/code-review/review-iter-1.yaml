@@ -1,0 +1,89 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-519
+branch: feat/GH-519/harden-delivery-agent-seats
+status: PASS
+summary: >-
+  Reviewed the branch range main-tools@5814453f6..HEAD. The four surfaces hold:
+  the pm edit boundary declares 14 edit rules (five trees denied in both path
+  forms, doc/changes and tmp allowed after the denies, no edit wildcard allow),
+  the seeded ./scripts/lint-commit-range.sh* allow follows the ./scripts/* deny,
+  the runner carries one foreground blocking call with no run_mode/background/
+  .pid/log-tail/kill outside a negated sentence and an output status of
+  SUCCESS|FAILED only, and the committer states the no-preflight and
+  direct-invocation rules while keeping every pinned phrase. The regenerated
+  .ados-claude tree is byte-current (regeneration changes nothing), the plugin
+  carries a fixed allowed-tools list and no permissions: block (DEC-08), and one
+  minor changeset names the five packages. All cited suites and the four
+  conformance scans pass. Three useful non-material findings are recorded
+  (RFIND-08 boundary-pattern segment leak, RFIND-09 stale coder.md mode
+  reference, RFIND-10 pm-notes per-phase evidence); none is material, so the
+  round passes.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 1
+  info: 2
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    finding_ref: RFIND-08
+    severity: low
+    confidence: high
+    category: design
+    location: .opencode/agents/pm.md:99
+    message: >-
+      The edit allow rules */tmp/** and */doc/changes/** match a path inside a
+      denied tree that contains a tmp/ or doc/changes/ segment, so an edit to
+      e.g. packages/tmp/x or tests/doc/changes/y resolves allow under the
+      harness's modeled last-match-wins matcher (reproduced with the fixture's
+      own wildcard logic). Materiality useful: no such path exists in the repo
+      and every AC-01 example path resolves deny.
+    suggestion: >-
+      Order the allow rules before the denies, or qualify them so an allow can
+      never match a path that also carries a denied tree segment, and add a
+      denied-tree-with-allow-segment case to harness-lane-containment.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    finding_ref: RFIND-09
+    severity: info
+    confidence: high
+    category: process
+    location: .opencode/agents/coder.md:86
+    message: >-
+      Outside PH-01's declared paths, coder.md still instructs delegating to
+      @runner in "foreground" mode although the runner's run_mode input is
+      removed by this change (RSK-02's stale-reference risk, unmitigated for
+      coder.md). Recorded once as a useful process finding; a ticket must track
+      the reword.
+    suggestion: >-
+      Reword coder.md:86 to "in the foreground" (no mode parameter) in a
+      follow-up ticket; the coder's own seat stays out of this change's scope.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    finding_ref: RFIND-10
+    severity: info
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-13--GH-519--harden-delivery-agent-seats/chg-GH-519-pm-notes.yaml
+    message: >-
+      The pm-notes carry no per-phase notes: entry naming the plan phase id, the
+      phase commit and the test result for PH-01/PH-02/PH-03 (the phase-10 dod
+      evidence). The phase commits 6795b70f3, f9f12c0de and the doc commits
+      exist and the suites pass, so this is the PM's dod-check recording task,
+      not a plan failure. Materiality useful.
+    suggestion: >-
+      The PM records one notes: entry per completed phase (id, phase commit,
+      test result) before the dod_check; no source change is required.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-13T16:45:00Z
+next_step: PROCEED
