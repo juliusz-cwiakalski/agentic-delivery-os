@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-480"
-revision: 15
-generatedBy: "contract classify@0.1.0"
+revision: 16
+generatedBy: "contract revise@0.1.0"
 title: "Admit a newer harness minor through the configured version window"
 kind: "fix"
 changeType: "fix"
@@ -226,6 +226,7 @@ work:
         - "tests/fixtures/events/error-table-baseline.json"
         - "tests/fixtures/supervise/error-table-baseline.json"
         - "doc/spec/features/feature-result-contract.md"
+        - "tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "Pass the resolved effective window and its origin through createHarnessAdmission into resolveHarnessInstance, and carry them on ProductionHarnessFacts beside kind, observedVersion, versionVerdict, mode and modeOrigin."
