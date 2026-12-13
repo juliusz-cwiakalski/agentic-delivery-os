@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 34
-generatedBy: "contract revise@0.1.0"
+revision: 35
+generatedBy: "contract add@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
 changeType: "feat"
@@ -103,6 +103,12 @@ facts:
      check: {kind: "read", target: "packages/cli/src/commands/state.ts#StateCommandRuntime", observed: "StateCommandRuntime exposes store, migrate, service, split and restore, and the family answers repair, migrate, apply, verify, fence and service; no outbox verb exists."}}
   - {id: "VFACT-15", statement: "The delivered scope-boundary suite names this ticket out of scope and pins the 62 routed kinds.",
      check: {kind: "read", target: "tests/structure/state-shard-scope-boundaries.test.ts#RECONCILED_PAGES", observed: "The suite asserts the 62 routed kinds and names #490's async outbox among the out-of-scope behaviours, so this change rewrites that sentence and keeps the kind count at 62."}}
+  - {id: "VFACT-16", statement: "With no live service, appendBatch flushes each request as its own append, so two requests are never one flush.",
+     check: {kind: "read", target: "packages/core/src/state/index.ts#appendBatch", observed: "appendBatch loops appendRecord over the request list and the runtime edge's appendFile opens, writes and fsyncs per call (state/driver/runtime-edge.ts:230-240), so a two-record batch is two flushes offline."}}
+  - {id: "VFACT-17", statement: "The service loads only the group shard at start and every change shard lazily on first use.",
+     check: {kind: "read", target: "packages/core/src/state/service/server.ts#ensureEngine", observed: "createStateServiceServer loads the group shard for each served root and ensureEngine loads a change shard only when a request first targets it; the stats action loads no shard."}}
+  - {id: "VFACT-18", statement: "A new package file may declare only types unless it is listed in EXECUTABLE_ALLOWANCES.",
+     check: {kind: "read", target: "tests/structure/content-inventory.test.ts#EXECUTABLE_ALLOWANCES", observed: "The suite reads EXECUTABLE_ALLOWANCES per package/relative path and rejects an undeclared executable export or a non-type statement when the file is absent from the table."}}
 decisions:
   taken:
   - {id: "DEC-01", question: "How is an async intent durable in the same WAL commit as the state record it follows, when outbox.effect routes to the group store and telemetry routes to change shards?", choice: "With a live service the async producer record and its intent land in one shard in one group-commit batch and one fsync, so both or neither. With no live service or --no-service the async pair is not written at all: the command's sync record lands unchanged and one dropped async record per batch names each omitted effect identity with reason no-service, so a half pair is never possible. The delivered offline per-record append path is not changed.",
