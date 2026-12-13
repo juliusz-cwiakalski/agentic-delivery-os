@@ -1,5 +1,7 @@
 /** TC-SPEND-006 — `spend change` embeds the delivered report and adds the four figures (AC-F8-1). */
 import { describe, expect, test } from "bun:test";
+import { createSpendCommandDefinition } from "../../packages/cli/src/commands/spend";
+import type { SpendCommandRuntime } from "../../packages/core/src/contracts/index";
 import {
   buildSpendChangeReport,
   spendChangeOutboxGap,
@@ -93,5 +95,40 @@ describe("TC-09 a pending, dead-lettered or dropped effect is a named gap", () =
     });
     expect(projection.outbox).toEqual({ pending: [], deadLettered: [], dropped: [] });
     expect(spendChangeOutboxMissingSource(spendChangeOutboxGap([]))).toBeUndefined();
+  });
+});
+
+describe("TC-09 the CLI projection names the gap in both outputs", () => {
+  test("the machine payload carries the identities and the human digest states PARTIAL", async () => {
+    const report = emptySpendReport();
+    const join = joinSpendByRunId({
+      ref: "GH-490",
+      records: [record("p1", { output: 7 })],
+      events: [phaseEvent("p1", "delivery")],
+    });
+    const gap = {
+      pending: ["pending-1"],
+      deadLettered: ["dead-1"],
+      dropped: ["dropped-1"],
+    };
+    const runtime: SpendCommandRuntime = {
+      resolveActiveRef: () => ({ ref: "GH-490" }),
+      report: () => ({ ok: false, error: { kind: "spend", code: "spend.telemetry-absent" } }),
+      change: () => ({ ok: true, report, join, outbox: gap }),
+    };
+    const definition = createSpendCommandDefinition(runtime);
+    const result = (await definition.handler?.({
+      argv: ["spend", "change", "--ref", "GH-490"],
+    } as never)) as { data?: { report: unknown; outbox?: unknown } };
+    // The delivered `delivery.spend.v1` member is still the same object.
+    expect(result.data?.report).toBe(report);
+    expect(result.data?.outbox).toEqual(gap);
+    const human = definition.humanText?.(result.data, { binaryName: "jaiship" } as never) ?? "";
+    expect(human).toContain("async outbox gap:");
+    expect(human).toContain("pending-1");
+    expect(human).toContain("dead-1");
+    expect(human).toContain("dropped-1");
+    expect(human).toContain("cost row: PARTIAL");
+    expect(human).toContain("missingSource=async outbox gap:");
   });
 });
