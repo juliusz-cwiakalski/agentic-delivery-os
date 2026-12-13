@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 41
+revision: 42
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -132,6 +132,8 @@ decisions:
    why: "Reusing unknown would demand an external query on every retry, and mapping dead-letter to failed would hide the declared terminal bound.", consequences: ["The delivered v1 state machine is untouched.", "The async transition table is pure and tested.", "The durable attempt bound is the only dead-letter trigger.", "A dropped record is the only state with no effect content and no replay, and it is the declared saturation carrier."], status: "accepted"}
   - {id: "DEC-10", question: "Does the async routing amend TDR-0092 D-1 and the read-prefix router?", choice: "Yes, but as a scoped-superseding decision record, not an erratum: TDR-0092's own revisit trigger opens the routing table for a changed kind, the erratum precedent covers implementation detail that changes no constraint, and a D-1 routing row is a constraint. PH-06 routes the amendment to @decision-advisor, lands doc/decisions/TDR-0093-async-outbox-routing-scope.md at the next free TDR id, adds its 00-index.md row, marks TDR-0092 D-1 scoped-superseded for outbox.effect and updates the 00-register row. TDR-0090 D3 and D6 stay unamended because the offline intent is their offline outbox.",
    why: "The delivered routing is by kind for 61 kinds; leaving the amendment implicit would make the TDR and the state-layer page disagree with the code, and an erratum would be the wrong vehicle for a changed constraint.", consequences: ["The routing amendment has a record that states the new constraint.", "The record is indexed in 00-index.md and the register.", "The erratum vehicle is not used for a constraint change.", "STATE_ROUTED_KIND_COUNT stays 62 and no other kind's home or class changes."], status: "accepted"}
+  - {id: "DEC-11", question: "Does the offline intent-first path reverse TDR-0090 D3/D6, which class commit.telemetry async and say the offline write goes to the offline outbox and is replayed?", choice: "No. The offline path writes the intent (the offline outbox) before the sync record and replays it when a service drains it, which is exactly D6's row; D3's async class and D6's offline row stand unamended and no TDR-0090 record is owed. The intent-first order is the implementation that keeps D6's own no-loss promise, and the dropped terminal at the bound is the only case in which an async effect is not written.",
+   why: "D6 already states the fallback this change implements; a scoped-superseding record would be owed only if the offline path wrote nothing, which this revision removes.", consequences: ["D3 and D6 remain current truth.", "The offline path has one durable intent per async effect.", "Only the outbox bound produces a terminal dropped record."], status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "What pending bound and drain throughput the reference host sustains is unmeasured until implementation.",
    default: "The declared 10,000-intent bound and 4 in-flight effects per shard stand; PH-03 records the measured p95 lag and the bound is re-decided only if the measurement misses it."}
