@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 6
-generatedBy: "contract set@0.1.0"
+revision: 7
+generatedBy: "contract add@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
 changeType: "fix"
@@ -300,7 +300,12 @@ work:
 flags:
   active: ["data", "security", "irreversible", "protected-path", "contract", "thin-coverage", "first-of-a-kind"]
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "Raising the default fence bound makes a contended write wait up to 8 s where it used to fail in 1.4 s.", mitigation: "The wait stays bounded, jittered and capped, --no-wait and --wait-ms are unchanged, a released fence is noticed within 500 ms, and PH-03 records the measured wait distribution with OQ-01 as the re-decision hook."}
+    - {id: "RSK-02", statement: "Salvage deletes bytes from durable truth.", mitigation: "It is explicit, fenced, terminal-tail only, quarantines the removed bytes before reporting, appends the delivered state.salvage record, refuses a mid-record tear with zero mutation and is never triggered by a read; the dry run writes nothing."}
+    - {id: "RSK-03", statement: "The bounded re-observation could mask a genuine tear.", mitigation: "A tear is reported once two consecutive observations are identical and no live fence is held; the torn matrix and a planted genuine tear stay asserted, and only a changed observation or a live fence restarts the observation."}
+    - {id: "RSK-04", statement: "Multi-process and contention tests are timing-sensitive and could flake in CI.", mitigation: "Every delay goes through the injected sleeper and clock, the observation and wait bounds are declared constants, the stress suite asserts invariants and a final composed verify rather than a schedule, and setDefaultTimeout is declared as the delivered suites do."}
+    - {id: "RSK-05", statement: "The composed migrate changes which offset a snapshot records.", mitigation: "The snapshot triple keeps its delivered meaning over the active ledger's verified prefix, the delivered idempotency and torn-refusal cases stay asserted, and the compacted and genuine-gap cases are proven together."}
 notes:
   - {name: "declared-constants", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "The observation bound is 5 attempts at 10 ms plus 0-10 ms jitter. The fence bound precedence is --wait-ms, then JAISHIP_STATE_FENCE_WAIT_MS, then 8,000 ms, clamped to 30,000 ms; 0 and --no-wait are one attempt; pacing is 25 ms doubling to a 500 ms per-delay cap plus 0-10 ms jitter; the attempt ceiling is finite. The salvage envelope is arm, verb, dryRun, salvaged, records, removedBytes, removedRecords, quarantine and position. No constant is invented at implementation time without a revision."}
   - {name: "reads-never-lock", readBy: ["coder", "reviewer"], text: "The state layer's reads take no fence and this change keeps that. The fix is bounded re-observation plus the live-fence signal, so an append held by the same process can never deadlock a read; a reader that finds a torn verdict with a live fence waits for the writer instead of classifying the writer's own partial frame."}
