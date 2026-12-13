@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-476"
-revision: 2
+revision: 3
 generatedBy: "contract add@0.1.0"
 title: "Leave only the 300-second stop margin on the late peak lane-watch window"
 kind: "fix"
@@ -156,7 +156,12 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "The lane-watch gap is usable only by in-flight lanes: entry-level admission for the subscription entry still pauses from 04:00Z, so an operator could mistake 04:05-05:55Z for a dispatch-admission window.", mitigation: "AC-05 and PH-02 require the guide to state the two layers distinctly, and NG-01 keeps the entry-level buffers out of scope."}
+    - {id: "RSK-02", statement: ".jaiship/config.yaml is a protected path, so the committed policy every lane reads changes under the owner gate.", mitigation: "The diff is two numeric edits on one line each, the regression suite pins both profiles, and the PM publishes the protected-path owner gate separately before delivery."}
+    - {id: "RSK-03", statement: "The changeset path is irreversible and a landed release cannot retract the change without a new release.", mitigation: "The change edits no code and writes no persisted state; a revert restores the two buffers, and the changeset is one additive file."}
+    - {id: "RSK-04", statement: "The regression reads the committed file, not the resolved effective configuration, so it cannot prove what a host with an operator overlay applies.", mitigation: "That is the intended contract: the committed policy is what every lane receives, the overlay is git-ignored, and OQ-02 records why the test does not pin it."}
+    - {id: "RSK-05", statement: "A 300-second grace equals the before-buffer, so the grace deadline at the open bound is exactly 06:00Z; a later window start or a shorter buffer would move the boundary.", mitigation: "AC-01 and AC-03 pin the actual constants and the derived maximum, and the test asserts the exact grace deadline and until instants."}
 notes:
   - {name: "scope-boundary", readBy: ["pm", "readiness-reviewer", "reviewer"], text: "The fix is the committed profile lane-watch late window only. provider.entries.*.peak.bufferSeconds is the admission layer and is unchanged: the subscription entry keeps 7200 seconds and the paid entry keeps 0, so admission still starts at 04:00Z for the subscription. No packages/** code, no shipped default, no git-ignored overlay, and no authority, permission, merge-policy or decision-policy change. #475, #487, #458 and #490 are not absorbed. The only documentation edit is the adopted-policy section of the guide; the four spec pages are read and left unchanged because they state the mechanism or the unchanged entry-level buffer, not this repository's profile values."}
   - {name: "verify-and-preflight", readBy: ["coder", "reviewer"], text: "Preflight executes every declared command once on the base, so the new regression suite is not a work command: PH-01 cites the ts-test gate, which runs the suite after delivery, and ts-typecheck. The suite is expected red on the base because the committed late buffer is 7200, and TC-02 and TC-03 are guards that pass on the base. The test reads .jaiship/config.yaml directly, never the resolved effective configuration, and calls decidePeakStops with UTC_ZONE_FACTS. AC-06 is the ts-aggregate gate obligation at the quality-gates state."}
