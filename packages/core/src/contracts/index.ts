@@ -2539,6 +2539,13 @@ export type {
   WorkItemStatus,
 } from "./ports.js";
 export {
+  TREE_READ_REFUSAL_CODES,
+  type TreeReadPort,
+  type TreeReadRefusalCode,
+  type TreeReadRequest,
+  type TreeReadResult,
+} from "./ports.js";
+export {
   CALLER_PRINCIPAL_KINDS,
   CALLER_PRINCIPAL_MAX_ID_CHARS,
   type CallerPrincipal,
@@ -4025,6 +4032,25 @@ export {
   type GateTierId,
   type VerifyTiersDeclaration,
 } from "./gate-tier.js";
+// The product tree identity (GH-520 PH-02; DEC-02, API-2): the identity schema,
+// the digest width and entry cap, the built-in evidence exclusions and the
+// declared toolchain pins. Data and types only; the pure digest lives in the
+// core domain tier and the tree read port is declared beside the v1 ports.
+export {
+  PRODUCT_TREE_CHANGESET_PREFIX,
+  PRODUCT_TREE_EVIDENCE_DIRECTORIES,
+  PRODUCT_TREE_EVIDENCE_FILE_NAMES,
+  PRODUCT_TREE_EVIDENCE_FILE_SUFFIXES,
+  PRODUCT_TREE_HASH_CHARS,
+  PRODUCT_TREE_IDENTITY_SCHEMA,
+  PRODUCT_TREE_MAX_PATH_CHARS,
+  PRODUCT_TREE_MAX_TREE_ENTRIES,
+  type ProductTreeEntry,
+  type ProductTreeIdentity,
+  type ProductTreeIdentityInput,
+  type ToolchainIdentity,
+  type ToolchainPins,
+} from "./product-tree.js";
 // The `delivery.watchdog.v1` vocabulary (GH-221 DM-1..DM-5): verdict vocabulary,
 // signals shape, probe kinds, restoration-report types, lane-record types, and
 // the git-port contract. Data and types only; the pure evaluation lives in the

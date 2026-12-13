@@ -683,6 +683,23 @@ export {
   type GateTierId,
   type VerifyTiersDeclaration,
 } from "./contracts/gate-tier.js";
+// The product tree identity (GH-520 PH-02; DEC-02, API-2): the identity schema,
+// the digest width and entry cap and the built-in evidence exclusions.
+export {
+  PRODUCT_TREE_CHANGESET_PREFIX,
+  PRODUCT_TREE_EVIDENCE_DIRECTORIES,
+  PRODUCT_TREE_EVIDENCE_FILE_NAMES,
+  PRODUCT_TREE_EVIDENCE_FILE_SUFFIXES,
+  PRODUCT_TREE_HASH_CHARS,
+  PRODUCT_TREE_IDENTITY_SCHEMA,
+  PRODUCT_TREE_MAX_PATH_CHARS,
+  PRODUCT_TREE_MAX_TREE_ENTRIES,
+  type ProductTreeEntry,
+  type ProductTreeIdentity,
+  type ProductTreeIdentityInput,
+  type ToolchainIdentity,
+  type ToolchainPins,
+} from "./contracts/product-tree.js";
 export {
   actionOpenDays,
   evaluateActionAging,
@@ -1611,6 +1628,7 @@ export {
   mechanicalFinding,
   memberCiReading,
   memberVerdict,
+  mergeBaseProductTreeIdentity,
   mergeBaseRef,
   mergeDefaultFreshnessSeconds,
   mergeEdges,
@@ -1733,6 +1751,8 @@ export {
   projectGroupMemberSelectors,
   projectLoopStatus,
   projectReservedSlotQuestions,
+  productTreeExcludedPrefixes,
+  productTreeIdentity,
   promptNamesPrimitives,
   QUEUE_DEPLOY_READ_BUDGET,
   QUEUE_NEXT_DEFAULT,
@@ -1893,6 +1913,7 @@ export {
   templateCommitMessage,
   templateSubject,
   toBoardData,
+  toolchainIdentity,
   totalBackoffMs,
   typedBlockFactsOf,
   unrecordedEvidenceRuns,

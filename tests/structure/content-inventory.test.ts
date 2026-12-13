@@ -1166,6 +1166,17 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "CALLER_PRINCIPAL_MAX_ID_CHARS",
     "LOCAL_CALLER_PRINCIPAL",
   ],
+  "core/src/contracts/ports.ts": ["TREE_READ_REFUSAL_CODES"],
+  "core/src/contracts/product-tree.ts": [
+    "PRODUCT_TREE_CHANGESET_PREFIX",
+    "PRODUCT_TREE_EVIDENCE_DIRECTORIES",
+    "PRODUCT_TREE_EVIDENCE_FILE_NAMES",
+    "PRODUCT_TREE_EVIDENCE_FILE_SUFFIXES",
+    "PRODUCT_TREE_HASH_CHARS",
+    "PRODUCT_TREE_IDENTITY_SCHEMA",
+    "PRODUCT_TREE_MAX_PATH_CHARS",
+    "PRODUCT_TREE_MAX_TREE_ENTRIES",
+  ],
   "core/src/contracts/memory-record.ts": [
     "HINT_MAX_CHARS",
     "MEMORY_ARCHIVE_INDEX_MAX_LINES",
@@ -2570,6 +2581,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "planDocumentFromValidateData",
     "validatePlan",
     "validatePlanValue",
+  ],
+  "core/src/domain/product-tree.ts": [
+    "mergeBaseProductTreeIdentity",
+    "productTreeExcludedPrefixes",
+    "productTreeIdentity",
+    "toolchainIdentity",
   ],
   "core/src/domain/pm-notes-lint.ts": ["comparedPhaseCount", "firstPhaseDivergence", "lintPmNotes"],
   "core/src/domain/project-groups.ts": [
@@ -4227,6 +4244,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "adapters/src/git/merge.ts": ["createGitMergeSeam", "MERGE_SEAM_OPERATIONS"],
   "adapters/src/git/fetch.ts": ["FETCH_DEFAULT_TIMEOUT_MS", "createGitFetchSeam"],
   "adapters/src/git/push.ts": ["PUSH_DEFAULT_TIMEOUT_MS", "createGitPushSeam"],
+  "adapters/src/git/product-tree.ts": ["createGitTreeReadPort"],
   "adapters/src/github/deploy-trace.ts": ["createGitHubDeployTraceReader", "normalizeDeployTrace"],
   "adapters/src/inference/index.ts": ["COMMIT_MESSAGE_SCHEMA", "createInferenceTransport"],
   "adapters/src/session/commit-one-shot.ts": ["createHarnessOneShotTransport", "readOneShotPrompt"],

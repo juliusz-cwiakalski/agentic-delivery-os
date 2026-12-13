@@ -1326,6 +1326,12 @@ export {
   type VerifyTiersConfigRead,
 } from "./gate-tier.js";
 export {
+  mergeBaseProductTreeIdentity,
+  productTreeExcludedPrefixes,
+  productTreeIdentity,
+  toolchainIdentity,
+} from "./product-tree.js";
+export {
   boundWatchLine,
   createWatchProjection,
   type WatchLine,

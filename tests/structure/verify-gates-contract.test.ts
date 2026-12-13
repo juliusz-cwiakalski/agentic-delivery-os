@@ -4,6 +4,9 @@
  */
 import { describe, expect, test } from "bun:test";
 import {
+  PRODUCT_TREE_CHANGESET_PREFIX,
+  PRODUCT_TREE_HASH_CHARS,
+  type ProductTreeEntry,
   STATUS_CI_RESULTS,
   STATUS_OWNER_ATTENTION_LABELS,
   VERIFY_GATES_CI_RUN_LIMIT,
@@ -33,7 +36,12 @@ import {
   VERIFY_GATES_VERDICTS,
   VERIFY_GATES_WORKFLOW_MAX_BYTES,
 } from "../../packages/core/src/contracts/index";
-import { evaluateVerifyGates } from "../../packages/core/src/domain/index";
+import {
+  evaluateVerifyGates,
+  mergeBaseProductTreeIdentity,
+  productTreeIdentity,
+  toolchainIdentity,
+} from "../../packages/core/src/domain/index";
 import { baseFacts } from "../fixtures/verify-gates/cases/facts";
 
 const validatesOrder = (order: readonly string[]): boolean =>
@@ -308,5 +316,141 @@ describe("TC-VGATES-040/041 citation shape and negative controls", () => {
     expect(citationViolations("ci-green", badReasons)).toContain(
       "reason outside the gate's closed set",
     );
+  });
+});
+
+const CHANGE_FOLDER =
+  "doc/changes/2026-12/2026-12-13--GH-520--gate-outcome-reuse-fast-tier-ci-dedupe";
+const CHANGE_REF = "GH-520";
+const CONTRACT_PATH = `${CHANGE_FOLDER}/chg-${CHANGE_REF}-contract.yaml`;
+
+const entry = (path: string, overrides: Partial<ProductTreeEntry> = {}): ProductTreeEntry => ({
+  path,
+  mode: "100644",
+  type: "blob",
+  blobSha: "a".repeat(40),
+  ...overrides,
+});
+
+const identityOf = (entries: readonly ProductTreeEntry[], evidencePaths?: readonly string[]) =>
+  productTreeIdentity({
+    entries,
+    changeFolder: CHANGE_FOLDER,
+    changeRef: CHANGE_REF,
+    ...(evidencePaths === undefined ? {} : { evidencePaths }),
+  });
+
+const baseTree = (): readonly ProductTreeEntry[] => [
+  entry(CONTRACT_PATH),
+  entry("packages/core/src/index.ts"),
+  entry("package.json", { blobSha: "b".repeat(40) }),
+];
+
+const EVIDENCE_PATHS = [
+  `${CHANGE_FOLDER}/chg-${CHANGE_REF}-pm-notes.yaml`,
+  `${CHANGE_FOLDER}/chg-${CHANGE_REF}-open-items.yaml`,
+  `${CHANGE_FOLDER}/chg-${CHANGE_REF}-handovers.yaml`,
+  `${CHANGE_FOLDER}/events.jsonl`,
+  `${CHANGE_FOLDER}/measurements.md`,
+  `${CHANGE_FOLDER}/candidates/fact-1.yaml`,
+  `${CHANGE_FOLDER}/readiness-review/readiness-iter-1.md`,
+  ".changeset/gh-520-gate-outcome-reuse-minor.md",
+];
+
+describe("TC-03 product tree identity (AC-06, API-2)", () => {
+  test("the digest is deterministic over mode, type and blob sha and is path-ordered", () => {
+    const first = identityOf(baseTree());
+    const reversed = identityOf([...baseTree()].reverse());
+    expect(first.digest).toBe(reversed.digest);
+    expect(first.digest).toHaveLength(PRODUCT_TREE_HASH_CHARS);
+    expect(first.digest).toMatch(/^[0-9a-f]{64}$/u);
+    const mode = identityOf([entry(CONTRACT_PATH, { mode: "100755" }), ...baseTree().slice(1)]);
+    const type = identityOf([entry(CONTRACT_PATH, { type: "commit" }), ...baseTree().slice(1)]);
+    const blob = identityOf([
+      entry(CONTRACT_PATH, { blobSha: "c".repeat(40) }),
+      ...baseTree().slice(1),
+    ]);
+    expect(mode.digest).not.toBe(first.digest);
+    expect(type.digest).not.toBe(first.digest);
+    expect(blob.digest).not.toBe(first.digest);
+  });
+
+  test("every declared evidence artifact and .changeset/ leaves the digest identical", () => {
+    const base = identityOf(baseTree());
+    const extended = identityOf([...baseTree(), ...EVIDENCE_PATHS.map((path) => entry(path))]);
+    expect(extended.digest).toBe(base.digest);
+    expect(extended.excludedPathCount).toBe(EVIDENCE_PATHS.length);
+    expect(extended.excludedPrefixes[0]).toBe(PRODUCT_TREE_CHANGESET_PREFIX);
+  });
+
+  test("an edit to the change's own contract moves the identity", () => {
+    const base = identityOf(baseTree());
+    const edited = identityOf([
+      entry(CONTRACT_PATH, { blobSha: "d".repeat(40) }),
+      ...baseTree().slice(1),
+    ]);
+    expect(edited.digest).not.toBe(base.digest);
+    expect(edited.excludedPrefixes).not.toContain(`${CHANGE_FOLDER}/`);
+  });
+
+  test("every product class in the AC-06 table moves the identity", () => {
+    const base = identityOf(baseTree()).digest;
+    const classes = [
+      "packages/core/src/domain/new.ts",
+      "tests/structure/new.test.ts",
+      "scripts/checks/new.ts",
+      ".opencode/agents/new.md",
+      ".jaiship/config.yaml",
+      ".github/workflows/ci.yml",
+      "pnpm-lock.yaml",
+      "packages/core/package.json",
+      "bunfig.toml",
+    ];
+    for (const path of classes) {
+      const edited = identityOf([...baseTree(), entry(path, { blobSha: "e".repeat(40) })]);
+      expect(edited.digest, path).not.toBe(base);
+    }
+  });
+
+  test("a declared evidence prefix is applied under the exclusion rule", () => {
+    const declared = "doc/archive/";
+    const withDeclared = identityOf([...baseTree(), entry(`${declared}evidence.md`)], [declared]);
+    expect(withDeclared.digest).toBe(identityOf(baseTree()).digest);
+    expect(withDeclared.excludedPathCount).toBe(1);
+    expect(withDeclared.excludedPrefixes.at(-1)).toBe(declared);
+  });
+
+  test("the merge-base identity uses the same computation at the base entries", () => {
+    const baseEntries = baseTree();
+    const baseIdentity = mergeBaseProductTreeIdentity({
+      entries: baseEntries,
+      changeFolder: CHANGE_FOLDER,
+      changeRef: CHANGE_REF,
+    });
+    expect(baseIdentity).toEqual(identityOf(baseEntries));
+    const movedBase = mergeBaseProductTreeIdentity({
+      entries: [...baseEntries, entry("packages/core/src/moved.ts")],
+      changeFolder: CHANGE_FOLDER,
+      changeRef: CHANGE_REF,
+    });
+    expect(movedBase.digest).not.toBe(baseIdentity.digest);
+  });
+
+  test("the toolchain identity moves for any changed pin and is deterministic", () => {
+    const pins = {
+      bunVersion: "1.4.4",
+      packageManager: "pnpm@10.0.0",
+      lockfileSha: "f".repeat(64),
+    };
+    const identity = toolchainIdentity(pins);
+    expect(identity.digest).toHaveLength(PRODUCT_TREE_HASH_CHARS);
+    expect(toolchainIdentity(pins).digest).toBe(identity.digest);
+    for (const changed of [
+      { ...pins, bunVersion: "1.4.5" },
+      { ...pins, packageManager: "pnpm@10.1.0" },
+      { ...pins, lockfileSha: "0".repeat(64) },
+    ]) {
+      expect(toolchainIdentity(changed).digest).not.toBe(identity.digest);
+    }
   });
 });
