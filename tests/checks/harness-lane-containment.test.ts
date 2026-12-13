@@ -526,6 +526,40 @@ describe("GH-519 AC-01 the resolved pm edit effect is the declared boundary", ()
     }
   });
 
+  test("a tmp/ segment inside a denied tree resolves deny in both path forms", () => {
+    const rules = configuredRulesForSeat("pm");
+    for (const path of [
+      "packages/tmp/x",
+      posix.join(WORKTREE, "packages", "tmp", "x"),
+    ]) {
+      const verdict = evaluateAction(rules, "edit", path);
+      expect(verdict.effect, path).toBe("deny");
+      expect(verdict.action, path).toBe("edit");
+    }
+    const viaPath = evaluatePath(
+      { action: "edit", path: posix.join(WORKTREE, "packages", "tmp", "x") },
+      "pm",
+    );
+    expect(viaPath.effect).toBe("deny");
+  });
+
+  test("the allowed roots still resolve allow beside a denied tree segment", () => {
+    const rules = configuredRulesForSeat("pm");
+    const allowed = [
+      "tmp/notes.txt",
+      posix.join(WORKTREE, "tmp", "notes.txt"),
+      "doc/changes/2026-12/2026-12-13--GH-519--harden-delivery-agent-seats/chg-GH-519-pm-notes.yaml",
+      posix.join(
+        WORKTREE,
+        "doc/changes/2026-12/2026-12-13--GH-519--harden-delivery-agent-seats/chg-GH-519-pm-notes.yaml",
+      ),
+    ];
+    for (const path of allowed) {
+      const verdict = evaluateAction(rules, "edit", path);
+      expect(verdict.effect, path).toBe("allow");
+    }
+  });
+
   test("the external and state-root denials stay true for the pm seat", () => {
     const external = evaluatePath(
       { action: "edit", path: posix.join(HOME, "other-project", "README.md") },

@@ -84,7 +84,12 @@ permissions:
   # Edit boundary: the seat writes change artifacts and scratch, never source,
   # tests, scripts, definitions or the generated plugin. Each tree is denied in
   # a worktree-relative and an absolute-carrying form, the two allowed roots
-  # follow the denies, and no bare edit wildcard exists (ordered, last match wins).
+  # come first so an overlapping deny wins over them, and no bare edit wildcard
+  # exists (ordered, last match wins).
+  - { action: edit, resource: "doc/changes/**", effect: allow }
+  - { action: edit, resource: "*/doc/changes/**", effect: allow }
+  - { action: edit, resource: "tmp/**", effect: allow }
+  - { action: edit, resource: "*/tmp/**", effect: allow }
   - { action: edit, resource: "packages/**", effect: deny }
   - { action: edit, resource: "*/packages/**", effect: deny }
   - { action: edit, resource: "tests/**", effect: deny }
@@ -95,10 +100,6 @@ permissions:
   - { action: edit, resource: "*/.opencode/**", effect: deny }
   - { action: edit, resource: ".ados-claude/**", effect: deny }
   - { action: edit, resource: "*/.ados-claude/**", effect: deny }
-  - { action: edit, resource: "doc/changes/**", effect: allow }
-  - { action: edit, resource: "*/doc/changes/**", effect: allow }
-  - { action: edit, resource: "tmp/**", effect: allow }
-  - { action: edit, resource: "*/tmp/**", effect: allow }
 claude:
   model: opus
 ---

@@ -525,18 +525,23 @@ describe("GH-519 AC-01/AC-02 the PM seat declares the edit boundary and the perm
     }
   });
 
-  test("the two change-artifact roots are allowed after the denies and no edit wildcard allow exists", () => {
+  test("the four change-artifact allows precede every deny and no edit wildcard allow exists", () => {
     const editRules = declaredRules().filter((rule) => rule.action === "edit");
-    const lastDeny = editRules.map((rule) => rule.effect).lastIndexOf("deny");
-    expect(lastDeny).toBeGreaterThanOrEqual(0);
+    expect(editRules.length).toBe(14);
+    const firstDeny = editRules.findIndex((rule) => rule.effect === "deny");
+    expect(firstDeny).toBe(EDIT_ALLOWED_ROOTS.length * 2);
     for (const root of EDIT_ALLOWED_ROOTS) {
       for (const resource of [`${root}/**`, `*/${root}/**`]) {
         const index = editRules.findIndex(
           (rule) => rule.resource === resource && rule.effect === "allow",
         );
-        expect(index, resource).toBeGreaterThan(lastDeny);
+        expect(index, resource).toBeGreaterThanOrEqual(0);
+        expect(index, resource).toBeLessThan(firstDeny);
       }
     }
+    // Allows first, denies after: an overlap with a denied tree resolves deny.
+    for (const rule of editRules.slice(0, firstDeny)) expect(rule.effect).toBe("allow");
+    for (const rule of editRules.slice(firstDeny)) expect(rule.effect).toBe("deny");
     expect(
       declaredRules().some(
         (rule) => rule.action === "edit" && rule.resource === "*" && rule.effect === "allow",

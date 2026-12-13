@@ -728,6 +728,10 @@
         ["shell", "git merge-base*", "allow"],
         ["shell", "git reset*", "deny"],
         ["shell", "sleep*", "deny"],
+        ["write", "doc/changes/**", "allow"],
+        ["write", "*/doc/changes/**", "allow"],
+        ["write", "tmp/**", "allow"],
+        ["write", "*/tmp/**", "allow"],
         ["write", "packages/**", "deny"],
         ["write", "*/packages/**", "deny"],
         ["write", "tests/**", "deny"],
@@ -737,11 +741,7 @@
         ["write", ".opencode/**", "deny"],
         ["write", "*/.opencode/**", "deny"],
         ["write", ".ados-claude/**", "deny"],
-        ["write", "*/.ados-claude/**", "deny"],
-        ["write", "doc/changes/**", "allow"],
-        ["write", "*/doc/changes/**", "allow"],
-        ["write", "tmp/**", "allow"],
-        ["write", "*/tmp/**", "allow"]
+        ["write", "*/.ados-claude/**", "deny"]
       ],
       "expectedRules": [
         { "action": "github*", "resource": "*", "effect": "allow" },
@@ -808,6 +808,10 @@
         { "action": "shell", "resource": "git merge-base*", "effect": "allow" },
         { "action": "shell", "resource": "git reset*", "effect": "deny" },
         { "action": "shell", "resource": "sleep*", "effect": "deny" },
+        { "action": "edit", "resource": "doc/changes/**", "effect": "allow" },
+        { "action": "edit", "resource": "*/doc/changes/**", "effect": "allow" },
+        { "action": "edit", "resource": "tmp/**", "effect": "allow" },
+        { "action": "edit", "resource": "*/tmp/**", "effect": "allow" },
         { "action": "edit", "resource": "packages/**", "effect": "deny" },
         { "action": "edit", "resource": "*/packages/**", "effect": "deny" },
         { "action": "edit", "resource": "tests/**", "effect": "deny" },
@@ -817,11 +821,7 @@
         { "action": "edit", "resource": ".opencode/**", "effect": "deny" },
         { "action": "edit", "resource": "*/.opencode/**", "effect": "deny" },
         { "action": "edit", "resource": ".ados-claude/**", "effect": "deny" },
-        { "action": "edit", "resource": "*/.ados-claude/**", "effect": "deny" },
-        { "action": "edit", "resource": "doc/changes/**", "effect": "allow" },
-        { "action": "edit", "resource": "*/doc/changes/**", "effect": "allow" },
-        { "action": "edit", "resource": "tmp/**", "effect": "allow" },
-        { "action": "edit", "resource": "*/tmp/**", "effect": "allow" }
+        { "action": "edit", "resource": "*/.ados-claude/**", "effect": "deny" }
       ]
     },
     {
