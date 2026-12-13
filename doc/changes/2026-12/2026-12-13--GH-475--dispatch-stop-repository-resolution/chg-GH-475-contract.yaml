@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-475"
-revision: 6
-generatedBy: "contract revise@0.1.0"
+revision: 7
+generatedBy: "contract set@0.1.0"
 title: "dispatch stop mounts the operator stop surface and resolves a running lane's repository"
 kind: "fix"
 changeType: "fix"
@@ -39,7 +39,7 @@ criteria:
   - {id: "AC-02", type: "example", statement: "Given a live lane carrying a session identity, when the stop runs, then the composed terminate seam is called once with the lane's exact session handle and the composed grace and the answer carries the stop episode facts; given an absent, terminal, session-less, already-parked or unconfirmed-terminate lane, the answer is the delivered `queue.precondition.unmet` refusal whose summary names that state, and no park, lane, queue or episode record is written."}
   - {id: "AC-03", type: "example", statement: "Given the stop suites, when they run, then the live (park written and terminate called), absent, terminal, session-less, already-parked and unconfirmed-terminate arms are covered and both canonical until forms (`2026-12-13T04:00:00Z` and `2026-12-13T04:00:00.000Z`) are accepted; and given the canonical bogus ref GH-999 with no lane record and no queued entry, the answer is `input.value.rejected` whose summary is `the repository identity is unresolvable`, never `queue.precondition.unmet` and never the taxonomy's generic summary."}
   - {id: "AC-04", type: "example", statement: "Given the park the operator stop writes for a live lane, when the owning invocation's peak watch and post-collection hand-off observe that ref, then they read the same park record, append no second park of any cause, send no second stop, and take the operator's episode into the wait-and-resume path."}
-  - {id: "AC-05", type: "example", statement: "Given the completed change, when the reconciliation checks run, then `doc/spec/features/feature-dispatch-engine.md` states that the composed surface supplies `dispatch stop` and that the request resolves the repository from the ref's own durable fact through the identity `dispatch status` reports, and `doc/quality/test-specs/test-spec-dispatch-engine.md` lists the new production suite."}
+  - {id: "AC-05", type: "example", statement: "Given the completed change, when the reconciliation checks run, then `doc/spec/features/feature-dispatch-engine.md` states that the composed surface supplies `dispatch stop` and that the request resolves the repository from the ref's own durable fact through the identity `dispatch status` reports, and `doc/quality/test-specs/test-spec-dispatch-engine.md` names the production-composition stop coverage in `dispatch-production-worktree.test.ts`."}
   - {id: "AC-06", type: "example", statement: "Given the change branch at the quality-gates state, when the release precheck and the aggregate CI job run, then the lockstep changeset names the five fixed-group packages at minor and the aggregate battery exits 0."}
 facts:
   - {id: "VFACT-01", statement: "The production `dispatch` runtime literal composes the run surface, the registered secrets and the operator read runtime, and no `stop` member, so the CLI stop arm answers before the engine runs.",
@@ -99,16 +99,16 @@ proofs:
     - {id: "PROOF-04", criterion: "AC-03", establishes: "Both canonical until forms are accepted by the composed production surface.", observable: "Two production-composition runs over the same live lane, one with the second-precision form and one with the millisecond form.", predicate: "Both runs exit 0 and append one park whose until is the same normalized instant; neither answers input.value.rejected for the until value.", method: "test", notProven: "That every textual variant is accepted; the criterion covers the two canonical forms.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-05", criterion: "AC-03", establishes: "A canonical bogus ref keeps the named unresolvable-identity refusal.", observable: "A production-composition run for GH-999 with no lane record and no queued entry.", predicate: "The run exits non-zero with error.code input.value.rejected and error.summary `the repository identity is unresolvable`, no queue.precondition.unmet code, no park appended and no terminate call.", method: "test", notProven: "That no other canonical ref shape behaves differently; GH-999 is the ticket's bogus ref and the gate is ref-independent.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-06", criterion: "AC-04", establishes: "The operator park is the one park the owning invocation consumes, with no second park and no second stop.", observable: "The hand-off suite's scenario with a durable operator peak-window park before the owning invocation's collection, plus the operator stop that wrote it.", predicate: "The scenario appends no second peak-window park, the watch reports already-parked for the standing park, the stop seam is not called again, and the resumed episode is the operator's.", method: "test", notProven: "That a real race at every instant is covered; the observable is the hand-off suite's durable-park scenario.", test: "TC-06", expectedOnBase: "green", requiredForMerge: true}
-    - {id: "PROOF-07", criterion: "AC-05", establishes: "The dispatch page and the test-spec suite list state the mounted stop and the resolution rule.", observable: "The engine-first reconciliation check extended with the new page sentences and the new suite name, run over the two documents.", predicate: "The check exits 0, the page carries the mounted-surface sentence and the ref-derived resolution sentence, and the test-spec row names dispatch-stop-production.test.ts.", method: "test", notProven: "That every sentence of the page is scanned; the check's token list is the declared oracle.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-05", establishes: "The dispatch page and the test-spec suite list state the mounted stop and the resolution rule.", observable: "The engine-first reconciliation check extended with the new page sentences and the production-composition suite name, run over the two documents.", predicate: "The check exits 0, the page carries the mounted-surface sentence and the ref-derived resolution sentence, and the test-spec row names the stop coverage in dispatch-production-worktree.test.ts.", method: "test", notProven: "That every sentence of the page is scanned; the check's token list is the declared oracle.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-08", criterion: "AC-06", establishes: "The change ships the lockstep changeset and the aggregate battery is green at the quality-gates state.", observable: "The CI ts-aggregate job, whose aggregate check runs the repository changeset precheck before the suites, over the change branch.", predicate: "The job exits 0 and the changeset precheck reports satisfied with one added lockstep minor changeset naming the five fixed-group packages.", method: "command", notProven: "That every local environment reproduces the CI image; the gate is the declared aggregate job.", command: {gate: "ts-aggregate"}, expectedOnBase: "green", requiredForMerge: true}
   tests:
-    - {id: "TC-01", path: "tests/behaviour/dispatch-stop-production.test.ts", case: "a live GH-427 lane with no queue entry stops through the composed production runtime: exit 0, one peak-window park whose repository equals dispatch status GH-427's identity and whose until is the declared instant, and one terminate call"}
+    - {id: "TC-01", path: "tests/behaviour/dispatch-production-worktree.test.ts", case: "a live GH-427 lane with no queue entry stops through the composed production runtime: exit 0, one peak-window park whose repository equals dispatch status GH-427's identity and whose until is the declared instant, and one terminate call"}
     - {id: "TC-02", path: "tests/behaviour/dispatch-stop.test.ts", case: "a confirming terminate is called once with the lane's session handle and composed grace, appends exactly one park with the episode id and preservation, and answers the stop episode facts"}
     - {id: "TC-03", path: "tests/behaviour/dispatch-stop-refusal.test.ts", case: "absent, terminal, session-less, already-parked and unconfirmed-terminate lanes answer queue.precondition.unmet with their state summaries and write nothing"}
-    - {id: "TC-04", path: "tests/behaviour/dispatch-stop-production.test.ts", case: "both canonical until forms are accepted by the composed production surface and append one park with the same normalized instant"}
-    - {id: "TC-05", path: "tests/behaviour/dispatch-stop-production.test.ts", case: "the canonical bogus ref GH-999 with no lane record and no queued entry answers input.value.rejected with summary `the repository identity is unresolvable`, no queue.precondition.unmet, no park and no terminate"}
+    - {id: "TC-04", path: "tests/behaviour/dispatch-production-worktree.test.ts", case: "both canonical until forms are accepted by the composed production surface and append one park with the same normalized instant"}
+    - {id: "TC-05", path: "tests/behaviour/dispatch-production-worktree.test.ts", case: "the canonical bogus ref GH-999 with no lane record and no queued entry answers input.value.rejected with summary `the repository identity is unresolvable`, no queue.precondition.unmet, no park and no terminate"}
     - {id: "TC-06", path: "tests/behaviour/dispatch-stop-handoff.test.ts", case: "a durable operator peak-window park is read as a standing park: the watch reports already-parked, appends no second park, sends no second stop, and resumes the operator's episode"}
-    - {id: "TC-07", path: "tests/checks/engine-first-doc-reconciliation.test.ts", case: "the dispatch engine page states the mounted stop surface and the ref-derived resolution rule, and the test-spec suite row names dispatch-stop-production.test.ts"}
+    - {id: "TC-07", path: "tests/checks/engine-first-doc-reconciliation.test.ts", case: "the dispatch engine page states the mounted stop surface and the ref-derived resolution rule, and the test-spec row names the production-composition stop coverage in dispatch-production-worktree.test.ts"}
 work:
   phases:
     - id: "PH-01"
@@ -117,7 +117,7 @@ work:
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
       paths:
         - "packages/cli/src/production.ts"
-        - {path: "tests/behaviour/dispatch-stop-production.test.ts", edit: "add"}
+        - "tests/behaviour/dispatch-production-worktree.test.ts"
         - "tests/behaviour/dispatch-stop.test.ts"
         - "tests/behaviour/dispatch-stop-handoff.test.ts"
       steps:
@@ -132,9 +132,9 @@ work:
             - "packages/cli/src/production.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S03"
-          action: "Add tests/behaviour/dispatch-stop-production.test.ts with the production-composition harness: a live GH-427 lane with no queue entry (park written with the status identity, one terminate, exit 0), the bogus GH-999 (input.value.rejected with the unresolvable-identity summary, no park, no terminate), a queued GH-600 with no lane (queue.precondition.unmet state=absent), both canonical until forms, and a standing operator park consumed with no second park."
+          action: "Extend tests/behaviour/dispatch-production-worktree.test.ts with a GH-475 production-composition stop describe: a live GH-427 lane with no queue entry (park written with the status identity, one terminate, exit 0), the bogus GH-999 (input.value.rejected with the unresolvable-identity summary, no park, no terminate), a queued GH-600 with no lane (queue.precondition.unmet state=absent), both canonical until forms, and a standing operator park consumed with no second park."
           paths:
-            - {path: "tests/behaviour/dispatch-stop-production.test.ts", edit: "add"}
+            - "tests/behaviour/dispatch-production-worktree.test.ts"
           verify: [{cite: "cmd-stop-production"}]
         - id: "PH-01-S04"
           action: "Extend the live stop suite to count the terminate call and the one park with its episode facts, and extend the hand-off suite to assert that the operator park is the only peak-window park, the watch reports already-parked, and no second stop occurs."
@@ -142,7 +142,7 @@ work:
             - "tests/behaviour/dispatch-stop.test.ts"
             - "tests/behaviour/dispatch-stop-handoff.test.ts"
           verify: [{cite: "cmd-stop-engine"}, {cite: "cmd-stop-handoff"}]
-      verify: [{cite: "cmd-stop-production"}, {cite: "cmd-stop-engine"}, {cite: "cmd-stop-refusal"}, {cite: "cmd-stop-handoff"}, {gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-stop-production"}, {cite: "cmd-stop-engine"}, {cite: "cmd-stop-refusal"}, {cite: "cmd-stop-safety"}, {cite: "cmd-stop-handoff"}, {gate: "ts-typecheck"}]
       dependsOn: []
       handover:
         required: false
@@ -158,13 +158,13 @@ work:
         - {path: ".changeset/gh-475-dispatch-stop-repository-resolution-minor.md", edit: "add"}
       steps:
         - id: "PH-02-S01"
-          action: "Reconcile the Operator stop section of doc/spec/features/feature-dispatch-engine.md: the composed surface supplies `dispatch stop`, the request resolves the checkout identity exactly as `dispatch status` does when the ref names a lane record or a queued entry, a ref naming neither keeps input.value.rejected with the unresolvable-identity summary, and both canonical until forms are accepted; add the new production suite to the page's suite list and to doc/quality/test-specs/test-spec-dispatch-engine.md."
+          action: "Reconcile the Operator stop section of doc/spec/features/feature-dispatch-engine.md: the composed surface supplies `dispatch stop`, the request resolves the checkout identity exactly as `dispatch status` does when the ref names a lane record or a queued entry, a ref naming neither keeps input.value.rejected with the unresolvable-identity summary, and both canonical until forms are accepted; name the production-composition stop coverage in the page's suite list and in doc/quality/test-specs/test-spec-dispatch-engine.md."
           paths:
             - "doc/spec/features/feature-dispatch-engine.md"
             - "doc/quality/test-specs/test-spec-dispatch-engine.md"
           verify: [{cite: "cmd-engine-doc"}]
         - id: "PH-02-S02"
-          action: "Extend the engine-first reconciliation check's dispatch-page required tokens and its test-spec assertion with the mounted-surface sentence, the ref-derived resolution sentence and the dispatch-stop-production.test.ts suite name, deriving no retired literal."
+          action: "Extend the engine-first reconciliation check's dispatch-page required tokens and its test-spec assertion with the mounted-surface sentence, the ref-derived resolution sentence and the production-composition stop coverage name dispatch-production-worktree.test.ts, deriving no retired literal."
           paths:
             - "tests/checks/engine-first-doc-reconciliation.test.ts"
           verify: [{cite: "cmd-engine-doc"}]
@@ -180,9 +180,10 @@ work:
         nextInputs: []
       executor: "doc-syncer"
   commands:
-    - {name: "cmd-stop-production", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-stop-production.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-stop-production", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-production-worktree.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-stop-engine", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-stop.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-stop-refusal", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-stop-refusal.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-stop-safety", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-stop-safety.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-stop-handoff", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-stop-handoff.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-engine-doc", spec: {argv: ["bun", "test", "tests/checks/engine-first-doc-reconciliation.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
@@ -193,4 +194,4 @@ flags:
 notes:
   - {name: "scope-boundary", readBy: ["pm", "reviewer"], text: "This change owns the operator stop mount and its repository resolution only. It absorbs none of #472, #480, #482, #487, #490 or #497 and changes no authority, permission, merge policy or decision policy. The surface map proposes thin-coverage (packages/**/src/**) and would propose irreversible for .changeset/**; only thin-coverage is declared active. security, data, irreversible and protected-path are history-only proposals with no owner answer and are not confirmed here."}
   - {name: "resolution-rule", readBy: ["coder", "reviewer"], text: "The stop resolver returns resolveProductionRepository(undefined, { persist: false }) exactly when the ref has a lane record under that resolved identity or a queued entry; otherwise it returns undefined. It never passes schedulerKeyForRef, never falls back to the checkout identity for an unknown ref, and never invents a repository. The engine's identity refusal precedes the until and lane checks, so GH-999 keeps summary `the repository identity is unresolvable` and a queued GH-600 answers queue.precondition.unmet state=absent."}
-  - {name: "production-proof", readBy: ["coder", "reviewer"], text: "The production suite drives createProductionComposer with a temporary git repository, a temporary home and state root, an injected harness child runner and a fixed clock, then calls runCli; it asserts exit, envelope and the durable park, never an injected dispatch runtime. The engine matrix uses the existing injected ports. No live provider, tracker or network is used. Every verify vector is one suite path per bun test command because a multi-filter run exits 0 when a filter matches nothing."}
+  - {name: "production-proof", readBy: ["coder", "reviewer"], text: "The production cases live in the existing dispatch-production-worktree suite and drive createProductionComposer with a temporary git repository, a temporary home and state root, an injected harness child runner and a fixed clock, then call runCli; they assert exit, envelope and the durable park, never an injected dispatch runtime. The engine matrix uses the existing injected ports. No live provider, tracker or network is used. Every verify vector is one suite path per bun test command because a multi-filter run exits 0 when a filter matches nothing."}
