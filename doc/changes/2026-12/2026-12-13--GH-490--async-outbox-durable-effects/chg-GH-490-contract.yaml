@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 71
+revision: 72
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -248,6 +248,9 @@ work:
         - {path: "tests/behaviour/commit-command.test.ts", access: "read"}
         - "packages/core/src/domain/commit-act.ts"
         - "packages/cli/src/commands/phase.ts"
+        - "doc/spec/features/feature-ceremony-runner.md"
+        - "doc/spec/features/feature-install-lifecycle.md"
+        - "doc/spec/features/feature-metrics.md"
       steps:
         - id: "PH-02-S01"
           action: "Add the co-built append seam appendTransitionWithEffects and appendCloseoutWithEffects that build the sync record and the async intents before one appendBatch, sync record first live and intent first offline, and return {committed, queued, dropped}"
