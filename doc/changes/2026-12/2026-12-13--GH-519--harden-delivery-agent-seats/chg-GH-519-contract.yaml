@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-519"
-revision: 11
+revision: 12
 generatedBy: "contract revise@0.1.0"
 title: "Harden the delivery agent seats: the PM non-coding edit boundary, the permitted commit-range gate, the foreground-only runner and the thin committer"
 kind: "feature"
@@ -171,18 +171,19 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Reconcile the current truth for the hardened seats"
-      goal: "The agents-and-commands spec, the agent inventory and the local-install guide state the PM edit boundary, the permitted range gate, the foreground-only runner and the thin committer, keep the role-boundary limit, and pass the doc conformance and seat permission suites; the release obligation is the PH-02 changeset and the conformance scans."
+      goal: "The agents-and-commands spec, the agent inventory and the local-install guide state the PM edit boundary, the permitted range gate, the foreground-only runner and the thin committer; the plugin generation spec is read to confirm its F-3 and Build Internals rows state that the generated Claude plugin mirrors the prompt body and carries a fixed `allowed-tools` list with no `permissions:` block; every page keeps the honest role-boundary limit and passes the doc conformance and seat permission suites; the release obligation is the PH-02 changeset and the conformance scans."
       criteria: ["AC-01", "AC-03", "AC-04", "AC-07"]
       paths:
         - "doc/spec/features/feature-agents-and-commands.md"
         - ".opencode/README.md"
         - "doc/guides/local-install.md"
+        - {path: "doc/spec/features/feature-claude-plugin-generation.md", access: "read"}
       steps:
         - id: "PH-03-S01"
-          action: "Reconcile F-13 and the F-9 runner sentence in the agents-and-commands spec to the edit boundary, the seeded range allow, the foreground-only runner and the thin committer, keeping 'not a sandbox' and the neutral-executor rule."
+          action: "Reconcile F-13 and the F-9 runner sentence in the agents-and-commands spec to the edit boundary, the seeded range allow, the foreground-only runner and the thin committer, keeping 'not a sandbox' and the neutral-executor rule; add the explicit limit that the generated Claude plugin mirrors the prompt body and never the OpenCode seat permission block, and confirm the plugin generation spec's F-3 and Build Internals rows document the fixed `allowed-tools` list and the body-append transform, so the seat boundary and range allow stay OpenCode-harness carriers."
           verify: [{cite: "cmd-docs"}]
         - id: "PH-03-S02"
-          action: "Update the pm and runner inventory rows and the local-install role-boundary paragraph to the same four surfaces and the same limit."
+          action: "Update the pm and runner inventory rows and the local-install role-boundary paragraph to the same four surfaces and the same limit, including that the generated Claude plugin mirrors the prompt body, never the OpenCode permission block."
           verify: [{cite: "cmd-docs"}, {cite: "cmd-seat"}, {cite: "cmd-help"}]
       verify: [{cite: "cmd-docs"}, {cite: "cmd-seat"}]
       dependsOn: ["PH-01", "PH-02"]
