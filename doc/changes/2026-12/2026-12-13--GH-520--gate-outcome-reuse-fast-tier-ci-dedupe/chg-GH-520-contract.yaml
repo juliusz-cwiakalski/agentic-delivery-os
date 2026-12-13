@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 38
+revision: 39
 generatedBy: "contract revise@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
@@ -217,6 +217,7 @@ work:
         - {path: "packages/adapters/src/git/product-tree.ts", edit: "add"}
         - "packages/adapters/src/git/index.ts"
         - "tests/structure/verify-gates-contract.test.ts"
+        - "tests/structure/harness-imports.test.ts"
         - {path: "tests/structure/port-contract-inventory.test.ts", access: "read"}
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - "tests/structure/content-inventory.test.ts"
@@ -229,15 +230,15 @@ work:
           action: "Implement the pure identity over the entry list keeping the change's contract, the merge-base identity and the toolchain identity, with a deterministic order and no clock, expressing the digest and its algorithm as closed literals with no delivery.* schema id and no PRODUCT_TREE_IDENTITY_SCHEMA export"
           verify: [{cite: "cmd-verify-contract"}]
         - id: "PH-02-S03"
-          action: "Add the tree read port and its confined git ls-tree -r adapter with one bounded read and no network"
-          verify: [{cite: "cmd-inventory"}]
+          action: "Add the tree read port and its confined git ls-tree -r adapter with one bounded read and no network, and register the adapter in the harness child-process allowlist exactly as the delivered git adapters are registered, changing no other entry"
+          verify: [{cite: "cmd-inventory"}, {gate: "ts-test"}]
         - id: "PH-02-S04"
           action: "Prove every AC-06 vector, the contract-in-identity rule and the determinism of the digest"
           verify: [{cite: "cmd-verify-contract"}]
         - id: "PH-02-S05"
           action: "Remove the dropped schema name from the contract-export inventory fixture and the pinned content inventory, record the product-tree port module and its exports in the fixture for the port this phase adds, add the new files to the file census and keep the exports parity green, leaving the state-additivity baseline byte-unchanged"
           verify: [{cite: "cmd-inventory"}, {gate: "ts-typecheck"}]
-      verify: [{cite: "cmd-verify-contract"}, {cite: "cmd-inventory"}, {gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-verify-contract"}, {cite: "cmd-inventory"}, {gate: "ts-test"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
