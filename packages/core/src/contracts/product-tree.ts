@@ -7,13 +7,11 @@
  * change's contract, and it applies `verify.evidence-paths` prefixes that the
  * configuration layer already validated under the exclusion rule.
  *
- * Data and types only. The pure digest, the toolchain identity and the tree
- * read port's types are declared here; nothing reads a file, a clock or a
- * network in this module.
+ * Data and types only. The identity is a sha256 digest rendered as lower-case
+ * hex at `PRODUCT_TREE_HASH_CHARS`; it stores no schema identifier. The pure
+ * digest, the toolchain identity and the tree read port's types are declared
+ * here; nothing reads a file, a clock or a network in this module.
  */
-
-/** The served identity schema name. */
-export const PRODUCT_TREE_IDENTITY_SCHEMA = "delivery.product-tree.v1" as const;
 
 /** The digest width of every tree and toolchain identity: lower-case hex sha256. */
 export const PRODUCT_TREE_HASH_CHARS = 64 as const;
