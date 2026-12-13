@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-517"
-revision: 3
-generatedBy: "contract set@0.1.0"
+revision: 4
+generatedBy: "contract add@0.1.0"
 title: "Landed changes reach the final pr state: canonical delivery merge gate, durable completions, and owner add-ons as typed open items"
 kind: "fix"
 changeType: "fix"
@@ -330,7 +330,13 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "Two added guard facts change the workflow contract and could surprise a reader that pins the fact list.", mitigation: "No export name changes, the port inventory is untouched, and TC-06 plus the typecheck and aggregate gates cover the vocabulary."}
+    - {id: "RSK-02", statement: "Removing the admission re-run could admit a change whose preflight became stale after a base move.", mitigation: "The merge transaction keeps its freshness rule and verify gates re-verifies on the merge candidate; the completion is evidence of a recorded passing outcome, not a new claim."}
+    - {id: "RSK-03", statement: "A late-confirmation reopen could loop if the key is not stable.", mitigation: "The reopen is keyed by the confirmation event key, and TC-06 asserts a replay appends nothing."}
+    - {id: "RSK-04", statement: "blockers sync could duplicate owner gates on a re-run or a concurrent write.", mitigation: "The gate text and key are deterministic per flag and add-on and the write runs under the delivered change-write transaction; TC-05 asserts one item after two runs."}
+    - {id: "RSK-05", statement: "The generated Claude plugin can drift from the pm prompt.", mitigation: "PH-05 regenerates it in the same change and the delivered verify-claude-build job and the aggregate gate catch a drift."}
+    - {id: "RSK-06", statement: "A prompt-only change to the finalization order could be skipped by an operator running the manual path.", mitigation: "The workflow guard refuses gates without the recorded outcome, so the manual path cannot silently bypass the recorder."}
 notes:
   - {name: "recommended-flags", readBy: ["pm", "reviewer", "readiness-reviewer"], text: "Recommended active flags, to be confirmed or removed by the PM through contract classify, never set here: contract (packages/core/src/contracts/workflow.ts and the guard vocabulary are a contract surface), thin-coverage (packages/**/src/** is touched and the existing suites are extended), protected-path (.opencode/agents/** is touched, opening the owner gate and a deep review), irreversible (.changeset/** is added, owing a rollback plan and sign-off). The surface map proposes contract and thin-coverage from the paths; protected-path and irreversible follow from the prompt and changeset paths."}
   - {name: "preflight-and-suite-choice", readBy: ["coder", "readiness-reviewer"], text: "Preflight executes every declared command, and a command over a not-yet-existing file fails the run, so every cmd-* definition runs files that exist on the base. The proof cases extend those suites; no new test file is declared. pnpm check is the declared ts-aggregate gate rather than an inline command, so the aggregate runs once at PH-06 instead of on every preflight."}
