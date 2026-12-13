@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-COMMIT-PRIMITIVE
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-11
+last_updated: 2026-12-13
 owners: ["engineering"]
 service: delivery-os
 summary: "The delivered commit primitive: a `commit` command that computes a conventional commit from the working tree plus change context (deterministic skeleton, precise staging, deterministic safety, one constrained message call behind an ordered transport seam with a marked template fallback), the plan-phase staging scope behind `commit --phase <phase>` that scopes a commit to a plan phase and records no lifecycle completion, the guarded `workflow next` producer as the only writer of a lifecycle completion, the retained internal `phase` seam that the composed surface does not mount, the `commit.telemetry` state-layer record kind, the non-gating capsule `commit.landed` append with a bounded disclosure, the typed `commit.phaseCommit` configuration key, the five `commit.*` error identities, the commitlint probe's repository-local binary resolution with the named execution failure it reports instead of a rejection, the caller-rendered draft admission with the `Repaired-By`/`Repaired-File` trailer lines, and the `commit --from-phase` message derived from the phase title, its criteria and its handover with no model call."
 links:
-  related_changes: ["GH-227", "GH-240", "GH-238", "GH-242", "GH-410", "GH-434", "GH-435", "GH-436", "GH-474"]
+  related_changes: ["GH-227", "GH-240", "GH-238", "GH-242", "GH-410", "GH-434", "GH-435", "GH-436", "GH-474", "GH-458"]
   related_decisions: ["ADR-0003", "ADR-0005", "TDR-0005", "TDR-0013", "TDR-0014"]
   contracts:
     - "packages/core/src/contracts/commit.ts"
@@ -49,7 +49,7 @@ The primitive is a CLI surface. It performs local staging and local commit-objec
 |---|---|---|
 | `commit [<ref>]` | Lands one computed conventional commit for the stageable pending work of the working tree. The ref comes from the argument when given, otherwise from the embedded ref resolver (the production composition derives it from the branch name). | `0` committed; `1` staging blocked, commitlint failure, safety STOP; `2` platform fault |
 | `commit [<ref>] --phase <phase>` | A phase-scoped commit for that phase's pending work: the staging set is the mapped plan-phase scope union the change folder; a plan-absent standalone commit may stage the change folder; unrelated strays are never staged (`delivery` covers every delivery-kind plan phase, `delivery_planning` the planning-kind phases; other lifecycle phases contribute the change folder and degrade with `plan-absent`). It writes no `phase.transition` and records no lifecycle completion. | `0` landed; `1` as above; `2` `commit.atomic-abort` when staging or the commit object fails and the checkout resets |
-| `commit [<ref>] --from-phase <id>` | The derived phase message: the subject is the phase title, the body carries its criteria then the handover done and deviations lines, `messageSource` is `template`, no transport is selected and no model call is made. A title that is not a verb phrase is refused `change.phase.title.invalid`. | `0` landed; `1` as above; `2` platform fault |
+| `commit [<ref>] --from-phase <id>` | The derived phase message: the subject is `<type>(<ref>): <phase title with its first character lowercased>`, the stored title stays capitalized, the body carries its criteria then the handover done and deviations lines, `messageSource` is `template`, no transport is selected and no model call is made. A title that is not a verb phrase is refused `change.phase.title.invalid`. | `0` landed; `1` as above; `2` platform fault |
 | `commit [<ref>] --dry-run` | Prints the computed message, staging set, and exclusion disclosures; stages nothing, commits nothing, appends no ledger record, emits no telemetry. | `0` |
 
 Grammar resolves through `input.value.rejected` (exit `1`) before any runtime call: an unknown phase id, a ref that does not match the work-item shape, a surplus positional argument, or a combination of `--phase` and `--from-phase`. `--phase` and `--from-phase` compose with `--dry-run`; `--dry-run` belongs to the `commit` surface only. A `--from-phase` identifier is a plan phase identifier or a `PH-<nn>` contract phase identifier.
@@ -119,9 +119,9 @@ The lifecycle completion a change records is therefore separate from the commit 
 
 ### The derived phase commit
 
-`commit --from-phase <id>` reads one stored phase through the plan source and derives the whole message. The subject is `<type>(<ref>): <phase title>`, with the type the skeleton declares. The body carries the phase's criteria, then one `Done:` line per handover done item, then one `Deviations:` line per handover deviation, bounded to ten lines at 72 columns. The envelope reports `messageSource: template`, `transport: none`, and `atomic: true` as the phase-mode marker; it writes no `phase.transition` and records no lifecycle completion.
+`commit --from-phase <id>` reads one stored phase through the plan source and derives the whole message. The subject is `<type>(<ref>): <phase title with its first character lowercased>`, with the type the skeleton declares; the stored title stays capitalized. The body carries the phase's criteria, then one `Done:` line per handover done item, then one `Deviations:` line per handover deviation, bounded to ten lines at 72 columns. The envelope reports `messageSource: template`, `transport: none`, and `atomic: true` as the phase-mode marker; it writes no `phase.transition` and records no lifecycle completion.
 
-The derivation is total and pure. It selects no transport, makes no model call, and cannot drift from the phase it names. A phase title that is not a verb phrase with an object is refused `change.phase.title.invalid` before anything is staged, and a phase identifier that resolves to no stored phase is refused rather than given an invented body. The body is a summary: a longer list is truncated at its declared bound and the phase commit cites the phase, not an essay.
+The derivation is total and pure. It selects no transport, makes no model call, and cannot drift from the phase it names. The subject's post-colon text starts lowercase because a phase title starts with a capitalized verb while the repository's conventional-commit `subject-case` rule rejects a sentence-case subject; only that first character differs, so the artifact title reads unchanged. A phase title that is not a verb phrase with an object is refused `change.phase.title.invalid` before anything is staged, and a phase identifier that resolves to no stored phase is refused rather than given an invented body. The body is a summary: a longer list is truncated at its declared bound and the phase commit cites the phase, not an essay.
 
 ### Retained convergence seam
 
