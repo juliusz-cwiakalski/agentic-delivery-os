@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-519"
-revision: 3
-generatedBy: "contract classify@0.1.0"
+revision: 4
+generatedBy: "contract revise@0.1.0"
 title: "Harden the delivery agent seats: the PM non-coding edit boundary, the permitted commit-range gate, the foreground-only runner and the thin committer"
 kind: "feature"
 changeType: "feat"
@@ -115,6 +115,7 @@ proofs:
     - {id: "TC-05", path: "tests/checks/agent-role-conformance.test.ts", case: "the committer performs no preflight and a caller may invoke the primitive directly"}
     - {id: "TC-06", path: "tests/checks/contract-plugin-current.test.ts", case: "a regeneration changes no byte and the generated tree matches .opencode"}
     - {id: "TC-07", path: "tests/checks/pm-seat-permissions.test.ts", case: "the spec, inventory and installer guide state the four hardened surfaces and the role-boundary limit"}
+    - {id: "TC-08", path: "tests/checks/contract-plugin-current.test.ts", case: "the regenerated pm, runner and committer carry the hardened text and the minor changeset names the five fixed packages"}
 work:
   phases:
     - id: "PH-01"
