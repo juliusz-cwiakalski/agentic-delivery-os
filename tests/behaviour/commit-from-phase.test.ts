@@ -41,7 +41,7 @@ const definitionWithFacts = (harness: CommitHarness, value = facts()) =>
   } satisfies CommitCommandRuntime);
 
 describe("TC-12 the phase commit subject and body are derived", () => {
-  test("the subject is the phase title and the body carries criteria then done and deviations", async () => {
+  test("the subject is the phase title with its first character lowercased and the body carries criteria then done and deviations", async () => {
     await withCommitHarness(async (harness) => {
       seedDirtyTree(harness);
       const before = commitCount(harness);
