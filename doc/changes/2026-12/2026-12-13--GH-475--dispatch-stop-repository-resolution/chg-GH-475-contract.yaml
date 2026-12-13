@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-475"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "dispatch stop mounts the operator stop surface and resolves a running lane's repository"
 kind: "fix"
 changeType: "fix"
