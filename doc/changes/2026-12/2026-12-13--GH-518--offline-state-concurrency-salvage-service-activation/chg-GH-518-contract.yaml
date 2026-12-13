@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 12
+revision: 13
 generatedBy: "contract revise@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
@@ -130,12 +130,13 @@ work:
   phases:
     - id: "PH-01"
       title: "Make the offline composed read stable under a concurrent writer"
-      goal: "verifiedState and verifiedAllState observe the sealed segment list and the active ledger inside one bounded stable observation, retry a torn verdict that coincides with a changed observation or a live fence, report a tear only on two identical observations, and prove zero false tears under four concurrent OS processes."
+      goal: "verifiedState and verifiedAllState observe the sealed segment list and the active ledger inside one bounded stable observation, retry a torn verdict that coincides with a changed observation or a live fence, report a tear only on two identical observations, forward the shard selector through the production store composition so state verify --shard runs a real shard verify, and prove zero false tears under four concurrent OS processes."
       criteria: ["AC-01"]
       paths:
         - "packages/core/src/state/index.ts"
         - "packages/core/src/contracts/state.ts"
         - "packages/core/src/index.ts"
+        - "packages/cli/src/production.ts"
         - "tests/behaviour/state-torn.test.ts"
         - "tests/fixtures/state/harness.ts"
         - {path: "tests/behaviour/state-fence-concurrency-rehearsal.test.ts", access: "read"}
@@ -150,10 +151,13 @@ work:
           action: "Keep a genuine tear reported: after the bound, two identical observations with no live fence return state.store.torn with the delivered position and the torn matrix stays green"
           verify: [{cite: "cmd-read-consistency"}]
         - id: "PH-01-S04"
-          action: "Extend the torn-classification suite with the four-process stress: each child writes the same change shard through its command while a fifth runs state verify --shard, with rounds, a final composed verify, a uniqueness and chain assertion, and zero state.store.torn"
+          action: "Extend the torn-classification suite with the four-process stress: each child writes the same change shard through its command while a fifth runs state verify --shard across rounds, asserting zero state.store.torn, one unique contiguous chain, every interim verify a tear-free contiguous prefix from the derived base with a valid chain, and the post-exit verify equal to the final composed verify of that shard"
           verify: [{cite: "cmd-read-consistency"}]
         - id: "PH-01-S05"
           action: "Prove no read deadlock and no fence acquisition: assert that a read performed while the same process holds the fence still answers, and that no fence file is created by a read"
+          verify: [{cite: "cmd-read-consistency"}]
+        - id: "PH-01-S06"
+          action: "Forward the store's shard verify through the production store composition: trackStateStore passes verifyShards unchanged and omits it when the store declares none, so state verify --shard runs the real shard verify offline instead of refusing fallback.invocation"
           verify: [{cite: "cmd-read-consistency"}]
       verify: [{cite: "cmd-read-consistency"}]
       dependsOn: []
