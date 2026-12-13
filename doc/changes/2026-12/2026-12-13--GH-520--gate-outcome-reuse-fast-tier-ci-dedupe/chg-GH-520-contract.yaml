@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 30
-generatedBy: "contract set@0.1.0"
+revision: 31
+generatedBy: "contract revise@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
 changeType: "feat"
@@ -65,6 +65,9 @@ criteria:
     vectors:
       - {input: "a commit that adds doc/changes/<folder>/chg-GH-520-pm-notes.yaml", expected: "identical product tree identity, reuse applies"}
       - {input: "a commit that adds .changeset/gh-520-gate-outcome-reuse-minor.md", expected: "identical product tree identity, reuse applies"}
+      - {input: "a commit that adds doc/changes/<folder>/chg-GH-520-open-items.yaml", expected: "identical product tree identity, reuse applies"}
+      - {input: "a commit that adds doc/changes/<folder>/chg-GH-520-handovers.yaml", expected: "identical product tree identity, reuse applies"}
+      - {input: "a commit that appends to events.jsonl, measurements.md, candidates/** or readiness-review/** in the change folder", expected: "identical product tree identity, reuse applies"}
       - {input: "a commit that edits the change's own chg-GH-520-contract.yaml under doc/changes/", expected: "the identity changes and the tier runs"}
       - {input: "an edit under packages/", expected: "the identity changes and the tier runs"}
       - {input: "an edit under tests/", expected: "the identity changes and the tier runs"}
@@ -84,6 +87,14 @@ criteria:
       - {input: "an empty value, /, ., a single segment, a value not terminated in /, an absolute path or the whole tree", expected: "refused config.value.invalid"}
       - {input: "a prefix that is not a directory in the committed tree", expected: "refused config.value.invalid"}
   - id: "AC-10"
+    type: "table"
+    statement: "Given the closed evidence-path grammar, when a candidate prefix is read, then every illegal, forbidden or step-reading entry is refused config.value.invalid before any reuse is computed."
+    vectors:
+      - {input: "README.md or any product, test, script, agent, configuration or workflow prefix", expected: "refused config.value.invalid"}
+      - {input: "a prefix a declared fast- or full-tier step reads", expected: "refused config.value.invalid"}
+      - {input: "an empty value, /, ., a single segment, a value not terminated in /, an absolute path or the whole tree", expected: "refused config.value.invalid"}
+      - {input: "a prefix that is not a directory in the committed tree", expected: "refused config.value.invalid"}
+  - id: "AC-11"
     type: "table"
     statement: "Given the closed evidence-path grammar, when a candidate prefix is read, then every illegal, forbidden or step-reading entry is refused config.value.invalid before any reuse is computed."
     vectors:
