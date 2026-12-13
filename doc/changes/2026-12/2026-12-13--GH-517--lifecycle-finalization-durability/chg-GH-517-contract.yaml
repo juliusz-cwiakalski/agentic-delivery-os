@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-517"
-revision: 4
-generatedBy: "contract add@0.1.0"
+revision: 5
+generatedBy: "contract revise@0.1.0"
 title: "Landed changes reach the final pr state: canonical delivery merge gate, durable completions, and owner add-ons as typed open items"
 kind: "fix"
 changeType: "fix"
@@ -78,8 +78,8 @@ facts:
      check: {kind: "command", target: "jaiship workflow status GH-474 --json", observed: "GH-474 reports state preflight with preflightPassed met:true and no preflight phase.transition; GH-486 reports state gates with gatesGreen unknown and its events stop after review complete (ticket evidence, 2026-12-12..13)."}}
   - {id: "VFACT-06", statement: "Flag add-ons are met by fold position and rendered as prose; no owner-gate open item is produced.",
      check: {kind: "read", target: "packages/core/src/domain/change-brief.ts#CHANGE_BRIEF_FLAG_ADD_ONS", observed: "CHANGE_BRIEF_FLAG_ADD_ONS lists each add-on with a due state (change-brief.ts:162-196), addOnMet compares state indexes, and flagLine renders unmet names as prose (change-brief.ts:292-295)."}}
-  - {id: "VFACT-07", statement: "The owner signature is a revision-less change.classified event, while contract classify records the flags array with a revision.",
-     check: {kind: "read", target: ["packages/cli/src/commands/blockers.ts#changeAnswerHandler", "packages/core/src/domain/contract-write.ts#mergeContractValue", "packages/cli/src/production.ts#signedFlagsOf"], observed: "blockers answer --flag appends change.classified with flag, reason and no revision (blockers.ts:684-728); classify appends flag, flags[], revision and reason (contract-write.ts:1245-1262); signedFlagsOf skips an event carrying a revision (production.ts:9639-9662)."}}
+  - {id: "VFACT-07", statement: "The owner signature is revision-less, contract classify records the flags array with a revision, and diagnosisRecorded requires a flags[] confirmation for every active flag.",
+     check: {kind: "read", target: ["packages/cli/src/commands/blockers.ts#changeAnswerHandler", "packages/core/src/domain/contract-write.ts#mergeContractValue", "packages/cli/src/production.ts#signedFlagsOf", "packages/cli/src/production.ts#diagnosisRecorded"], observed: "blockers answer --flag appends change.classified with flag, reason and no revision (blockers.ts:684-728); classify appends flag, flags[], revision and reason (contract-write.ts:1245-1262); signedFlagsOf skips an event carrying a revision (production.ts:9639-9662); diagnosisRecorded requires every active flag in a change.classified flags[] array (production.ts:10186-10198)."}}
   - {id: "VFACT-08", statement: "The delivery merge gate identity is the single shipped schema version.",
      check: {kind: "read", target: "packages/core/src/contracts/merge.ts#MERGE_GATE_SET_SCHEMA_VERSION", observed: "MERGE_GATE_SET_SCHEMA_VERSIONS is [delivery.merge.gates.v1] and MERGE_GATE_SET_SCHEMA_VERSION is delivery.merge.gates.v1 (merge.ts:42-46)."}}
   - {id: "VFACT-09", statement: "The pm prompt names only the CI-only head read at its finalization tail and never runs the non-head recording path.",
