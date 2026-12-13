@@ -125,10 +125,7 @@
     {
       "family": "verify",
       "phrase": "verify gate-run",
-      "requires": [
-        "--tier",
-        "--head"
-      ]
+      "requires": ["--tier", "--head"]
     }
   ]
 }

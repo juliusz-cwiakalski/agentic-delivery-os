@@ -250,7 +250,8 @@ describe("TC-02 the typed tiers and evidence-path declarations refuse every ille
     expect(fullPlan.ok).toBe(true);
     if (fullPlan.ok) {
       expect(fullPlan.plan.map((step) => step.identifier)).toEqual([...GATE_CHAIN_STEP_IDS]);
-      for (const step of fullPlan.plan) expect(step.argv).toEqual(GATE_STEP_TABLE[step.identifier].argv);
+      for (const step of fullPlan.plan)
+        expect(step.argv).toEqual(GATE_STEP_TABLE[step.identifier].argv);
     }
     const fastPlan = gateTierPlan(TIERS, "fast");
     expect(fastPlan.ok).toBe(true);

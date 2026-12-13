@@ -31,7 +31,9 @@ const INVALID = "config.value.invalid" as const;
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const invalid = (detail: string): { readonly ok: false; readonly code: typeof INVALID; readonly detail: string } => ({
+const invalid = (
+  detail: string,
+): { readonly ok: false; readonly code: typeof INVALID; readonly detail: string } => ({
   ok: false,
   code: INVALID,
   detail,
@@ -68,7 +70,9 @@ export type GateEvidencePathContext = {
 const tierIdentifiersOf = (
   tier: GateTierId,
   value: unknown,
-): { readonly ok: true; readonly value: readonly string[] } | { readonly ok: false; readonly detail: string } => {
+):
+  | { readonly ok: true; readonly value: readonly string[] }
+  | { readonly ok: false; readonly detail: string } => {
   if (!Array.isArray(value) || value.length === 0) {
     return { ok: false, detail: `tiers.${tier}.empty-or-not-a-list` };
   }

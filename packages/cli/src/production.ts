@@ -8,7 +8,6 @@
  * command is claimed that is not composed.
  */
 
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
@@ -3869,6 +3868,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return [];
       }
     };
+    // GH-520 DEC-04: each fast-tier step is bounded at 120 s; a full-tier
+    // step may legitimately run the whole battery, so the child bound is the
+    // tier's own recorded budget rather than a per-step kill.
+    const GATE_RUN_STEP_TIMEOUT_MS = 15 * 60 * 1000;
+    const GATE_RUN_STEP_OUTPUT_BYTES = 8 * 1024 * 1024;
+    const GATE_RUN_SPAWN_REFUSED_EXIT_CODE = 1;
+    const gateRunChildRunner = createSpawnChildRunner();
     const gateRunPorts: GateRunPorts = {
       readHead: () => {
         const result = processGitRunner("git", ["rev-parse", "HEAD"], { cwd });
@@ -3896,10 +3902,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       changeFolderOf: readChangeFolder,
       appendOutcome: gateRunCapsule,
       spawnStep: (argv) => {
-        const [file, ...args] = argv;
-        if (file === undefined) return { exitCode: 1 };
-        const result = spawnSync(file, args, { cwd, stdio: "inherit", env: environment });
-        return { exitCode: result.status ?? 1 };
+        const result = gateRunChildRunner({
+          argv,
+          environment,
+          timeoutMs: GATE_RUN_STEP_TIMEOUT_MS,
+          stdoutMaxBytes: GATE_RUN_STEP_OUTPUT_BYTES,
+        });
+        if (!result.ok) return { exitCode: GATE_RUN_SPAWN_REFUSED_EXIT_CODE };
+        return { exitCode: result.exitCode };
       },
     };
     const verifyRuntime = {
