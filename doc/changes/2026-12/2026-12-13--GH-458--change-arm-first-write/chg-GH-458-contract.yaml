@@ -1,0 +1,112 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-458"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "The first typed change-arm write lands in a clean worktree and a commit refusal names its commit code"
+kind: "fix"
+changeType: "fix"
+deliveryRequest:
+  title: "fix(GH-458): pin the first typed change-arm write and its commit-code classification"
+  description: "## Problem\n\nThe typed change-arm channel could not create a change's first\n`chg-<ref>-open-items.yaml`. At the ticket's report, `blockers publish ... --json`\nexited 2 with `fallback.internal` (\"the primitive refused\") and left the store at\nrevision 0: the composition built an absolute `${cwd}/doc/changes` scope, the commit\nprimitive compares git's repository-relative working-tree paths, and the new\nuntracked file was classified as a stray.\n\n## What this change does\n\nThe shared typed-write commit seam already hands the primitive a repository-relative\nscope, and the change arm already classifies a `commit.*` code as its declared\n`commit` kind. This change pins both behaviours with the regression coverage the\nticket asks for and documents the guarantee, so a future edit cannot silently restore\nthe masked refusal.\n\n- A production-composition regression suite proves the first publish in a clean\n  worktree creates, stages and commits only the open-items file, reports revision 1,\n  and that `blockers list` then shows the open record.\n- The same suite proves an identical retry replays with no second commit and that an\n  untracked file outside the declared scope is never staged.\n- A seam test proves a `commit.*` refusal from the change arm reaches the operator as\n  that declared code, never `fallback.internal` with \"the primitive refused\".\n- The open-items, blocker and lifecycle pages state the repository-relative commit\n  scope, the first-write guarantee and the classification rule.\n\n## Out of scope\n\nThe staging safeguard is not weakened: only an untracked file inside the declared\nscope is staged, and a stray stays untracked. No authority, permission, merge-policy\nor decision-policy change, and #472, #475, #480, #487, #490 and #497 are not\nabsorbed."
+squash:
+  commitTitle: "fix(GH-458): pin the first typed change-arm write and its commit-code classification"
+  commitMessage: "The shared typed-write seam already scopes the commit to repository-relative paths\nand classifies a commit.* refusal as its declared commit kind. This change pins the\nfirst clean-worktree write, the idempotent retry, the stray-not-staged safeguard and\nthe commit-code classification with regression tests, and documents the guarantee on\nthe open-items, blocker and lifecycle pages.\n\n- AC-01: the first publish creates and commits only the open-items file at revision 1.\n- AC-02: an identical retry replays and a stray outside the scope is never staged.\n- AC-03: a commit.* refusal names its declared commit code, never fallback.internal."
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "GH-458 locks the change arm's first typed write in a clean worktree: the open-items file is created and committed through the delivered primitive at revision 1 with a repository-relative commit scope, an identical retry replays without a second commit, an untracked stray outside the scope is never staged, a commit.* refusal reaches the operator as its declared commit code rather than fallback.internal, and the current-truth pages state the scope, the first-write guarantee and the classification rule."
+  docs:
+    - "doc/spec/features/feature-open-items-store.md"
+    - "doc/spec/features/feature-blockers.md"
+    - "doc/guides/change-lifecycle.md"
+  scope:
+    in:
+      - "A production-composition regression suite over the blockers change arm that drives the real composer: the first publish in a clean worktree creates the open-items file, stages and commits exactly that file through the delivered primitive, reports revision 1, and `blockers list` then shows the record."
+      - "The same suite pins an identical retry (replayed, no second commit, revision unchanged) and the primitive's safeguard (an untracked file outside the declared scope is never staged, the in-scope file still lands)."
+      - "A seam test over the blockers handler pins that a change-arm `commit.*` refusal is returned with that code and the declared commit kind, not contained as fallback.internal with the summary 'the primitive refused'."
+      - "The open-items, blocker and lifecycle pages state that the change arm's commit scope is repository-relative, that the first typed write in a clean worktree lands revision 1, and that a commit refusal is reported as its own code."
+    interfaces: []
+  nonGoals:
+    - {id: "NG-01", statement: "The change does not widen or weaken the commit primitive's staging rules: only an untracked file inside the declared scope is staged, a stray stays untracked and is never staged, and the explicit pathspec and forbidden-path checks are unchanged."}
+    - {id: "NG-02", statement: "The change does not re-introduce a second commit path, a second change store or a second normalisation; the one shared typed-write seam stays the only commit path for the contract, open-items and repair arms."}
+    - {id: "NG-03", statement: "No authority, permission, merge-policy, decision-policy, error-table row, exit code or state-store behaviour changes, and no new domain kind or exported symbol is added."}
+    - {id: "NG-04", statement: "No current-truth page beyond the three in goal.docs is rewritten, and no documentation area is created."}
+    - {id: "NG-05", statement: "The change does not absorb #472, #475, #480, #487, #490 or #497, and it touches no protected path, credential surface or state-store hot path."}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given a clean change worktree holding the change folder and no chg-GH-458-open-items.yaml, when `blockers publish owner-gate GH-458 \"...\" --owner owner --no-default` runs through the production composer, then it exits 0, the file is created, the commit it lands contains exactly that open-items file, the reported revision is 1, and `blockers list GH-458` returns the open record."}
+  - {id: "AC-02", type: "example", statement: "Given that first publish landed, when the identical publish runs again then it reports replayed with revision 1 and HEAD is unchanged; and given an untracked file outside the declared scope is present, when a further publish lands then the commit contains the open-items file only, the stray stays untracked and the in-scope file still lands."}
+  - {id: "AC-03", type: "example", statement: "Given the change arm's commit seam refuses with a commit.* code, when the blockers handler returns the failure, then the envelope carries that commit code with the declared commit kind and not fallback.internal with the summary 'the primitive refused'; and the open-items, blocker and lifecycle pages state the repository-relative scope, the first-write guarantee and the classification rule."}
+facts:
+  - {id: "VFACT-01", statement: "The shared typed-write commit seam hands the primitive a repository-relative scope, so a first write's new file is not a stray.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#commitTypedWrite", observed: "request.files.map maps every absolute file through relativePath(cwd, file), keeps a relative file unchanged and leaves an outside-root path absolute before runAct receives scope.paths."}}
+  - {id: "VFACT-02", statement: "A change-arm refusal whose code names a declared domain kind classifies as that kind, and commit is a declared domain kind, so a commit.* code resolves to its commit row.",
+     check: {kind: "read", target: ["packages/cli/src/commands/blockers.ts#declaredKindOf", "packages/core/src/contracts/error-table.ts#DOMAIN_KINDS"], observed: "declaredKindOf returns the code's first segment when it is a DOMAIN_KINDS member and otherwise change; DOMAIN_KINDS includes commit and the table declares commit.staging-blocked-untracked, commit.commitlint-failed, commit.safety.secret-suspected, commit.safety.scan-unavailable and commit.atomic-abort."}}
+  - {id: "VFACT-03", statement: "The staging plan stages only untracked files inside the declared scope and classifies an outside untracked file as a stray.",
+     check: {kind: "read", target: "packages/core/src/domain/commit-staging.ts#computeStagingPlan", observed: "An untracked file inside scopePaths is included, an untracked file outside every declared scope is excluded as stray and listed in untrackedNotStaged, and tracked pending work is always included."}}
+  - {id: "VFACT-04", statement: "A production-composition harness drives the real composer over a temp checkout and reads the landed commit object.",
+     check: {kind: "read", target: "tests/structure/contract-production-composition.test.ts#buildComposition", observed: "buildComposition creates a temp git checkout, seeds .jaiship/config.yaml and the change folder, composes createProductionComposer with an injected environment and home, and the suite reads git log and git show back from the landed commit."}}
+  - {id: "VFACT-05", statement: "The open-items specification already states that a first write lands revision 1 and that an absent file is verified-empty.",
+     check: {kind: "read", target: "doc/spec/features/feature-open-items-store.md#3.2 The document", observed: "The section states that a first write which finds no file starts from the verified-empty document at revision 0 and lands revision 1, and that an absent file is verified-empty rather than an error."}}
+  - {id: "VFACT-06", statement: "The blocker page already names the change arm's one write transaction and its commit order.",
+     check: {kind: "read", target: "doc/spec/features/feature-blockers.md#The change arm", observed: "The section states that add, clear, publish and answer run the one write transaction: read, transform, validate the whole file, write canonical bytes atomically, append the optional change.classified event, stage the one file and commit."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Is the first-write scope defect still open at the base, or already landed?", choice: "Already landed. The one shared typed-write seam maps an absolute in-scope file to its repository-relative path before the primitive sees it, and the change arm classifies a commit.* code as the commit kind. This change adds the regression proof the ticket asks for and the documentation of the guarantee; it re-lands no second normalisation and no second classifier.",
+   why: "A live first publish in this lane's clean worktree landed revision 1 with one committed file at the base tip, and a seam read shows both fixes in place. Re-implementing them would create a second path and risk exactly the drift the ticket records.", consequences: ["The new tests are green on the base, because they pin delivered behaviour rather than reproduce a red base.", "The code paths under test are read-confirmed and left single; no production symbol is added.", "The ticket's remaining acceptance is traceable to four proofs plus one manual doc obligation."], status: "accepted"}
+  - {id: "DEC-02", question: "How is the first-write behaviour exercised?", choice: "Through the real production composer over a temp git checkout for the open-items arm, and through the blockers handler's injected change port for the classification case.",
+   why: "A pure-function probe hid the defect at report time because the failure was masked at the envelope. Driving the composed program reads the landed commit object and the exit envelope together; the classification case must inject a commit refusal the real primitive cannot be made to produce deterministically.", consequences: ["The composition suite seeds a temp checkout and reads git log and git show back, as the delivered contract composition suite does.", "The classification test stubs only the change port and asserts the handler's envelope."], status: "accepted"}
+  - {id: "DEC-03", question: "Does pinning the behaviour require declaring a `bun test` verify vector on a not-yet-existing file?", choice: "No. Steps cite the CI gate slots ts-test, ts-typecheck and doc-distribution-guard; the aggregate battery remains the quality-gates state's gate.",
+   why: "Preflight executes every cited command on the base, so a `bun test` vector on a file that does not exist yet would make this contract's own preflight a miss. A gate slot names the CI job that will execute the suite once it lands.", consequences: ["No command vector in this contract fails on the base.", "The new suites execute in the ts-test job and in the quality-gates run."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Should the change arm's commit seam also normalise a path outside the working root?",
+   default: "No. The production composition always runs at the working root and a path outside it stays absolute and is refused as a stray, which is the declared containment rather than a case to admit."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "The first publish in a clean worktree creates and commits only the open-items file at revision 1.", observable: "The composed `blockers publish` envelope, the landed commit's name-only listing, the created file and a following `blockers list` read.", predicate: "Exit 0, data.revision 1, the commit names only chg-GH-458-open-items.yaml, and the list read returns the open owner-gate record.", method: "test", notProven: "It does not exercise a user's live state root or a remote; the observable is the composed program over an injected temp checkout and home.", test: "TC-01", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "An identical retry replays without a second commit.", observable: "The second composed publish envelope and HEAD before and after.", predicate: "data.replayed is true, data.revision stays 1, and HEAD is unchanged.", method: "test", notProven: "It proves replay for the exact same key, not for every verb; the write transaction owns the general replay rule.", test: "TC-02", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-02", establishes: "An untracked stray outside the declared scope is never staged while the in-scope file lands.", observable: "The landed commit's name-only listing, the stray's git status entry and the open-items file after a publish in a tree holding a stray.", predicate: "The commit names the open-items file only, the stray is still untracked, and the file is present.", method: "test", notProven: "It exercises an untracked stray, not a forbidden path or an oversized binary; the primitive's own suite owns those exclusions.", test: "TC-03", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-03", establishes: "A commit.* refusal from the change arm is reported as its declared commit code.", observable: "The blockers handler's envelope over an injected change port whose apply returns commit.staging-blocked-untracked.", predicate: "The envelope error code is commit.staging-blocked-untracked and the error is not fallback.internal with the summary 'the primitive refused'.", method: "test", notProven: "It stubs the change port; the composition suite proves the real first write separately.", test: "TC-04", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-03", establishes: "The three current-truth pages state the repository-relative scope, the first-write guarantee and the classification rule.", observable: "The three pages read side by side: the open-items store, the blocker channel and the change lifecycle guide.", predicate: "Each page states its share of the three rules and no page describes the first write as refused.", method: "manual", notProven: "A manual read is a reviewer obligation, not a gate; the doc-conformance suite runs in the quality-gates state.", expectedOnBase: "green", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/structure/blockers-production-composition.test.ts", case: "the first publish in a clean worktree creates and commits only the open-items file at revision 1 and list shows the record"}
+    - {id: "TC-02", path: "tests/structure/blockers-production-composition.test.ts", case: "an identical publish replays with revision 1 and an unchanged HEAD"}
+    - {id: "TC-03", path: "tests/structure/blockers-production-composition.test.ts", case: "an untracked stray outside the declared scope is not staged while the in-scope open-items file lands"}
+    - {id: "TC-04", path: "tests/structure/blockers-change-arm-refusal.test.ts", case: "a commit.staging-blocked-untracked refusal from the change port reaches the envelope as that code, not fallback.internal"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Pin the first typed change-arm write, its replay and stray safeguard, and its commit-code classification"
+      goal: "Land the composition regression suite, the classification seam test and the three current-truth statements, then record the steps and commit the phase; no production symbol changes, because the shared normalization and classification are already delivered."
+      criteria: ["AC-01", "AC-02", "AC-03"]
+      paths:
+        - {path: "tests/structure/blockers-production-composition.test.ts", edit: "add"}
+        - {path: "tests/structure/blockers-change-arm-refusal.test.ts", edit: "add"}
+        - "doc/spec/features/feature-open-items-store.md"
+        - "doc/spec/features/feature-blockers.md"
+        - "doc/guides/change-lifecycle.md"
+      steps:
+        - id: "PH-01-S01"
+          action: "Author `tests/structure/blockers-production-composition.test.ts` over a temp git checkout: seed the change folder and pm-notes, compose the production program for the blockers family, and run `publish owner-gate` with `--json`; assert exit 0, data.revision 1, the created file, a landed commit whose name-only listing is exactly the open-items file, and a following `blockers list` that returns the open record; then assert an identical retry reports replayed with an unchanged HEAD and revision 1, and that a publish run in a tree holding an untracked stray commits only the open-items file while the stray stays untracked."
+          paths:
+            - {path: "tests/structure/blockers-production-composition.test.ts", edit: "add"}
+          verify: [{gate: "ts-test"}]
+        - id: "PH-01-S02"
+          action: "Author `tests/structure/blockers-change-arm-refusal.test.ts` over the blockers command definition with an injected change port whose apply returns a commit.staging-blocked-untracked refusal; assert the exit and envelope name that code with the commit kind and never fallback.internal, and that the summary is not the old 'the primitive refused' placeholder."
+          paths:
+            - {path: "tests/structure/blockers-change-arm-refusal.test.ts", edit: "add"}
+          verify: [{gate: "ts-test"}]
+        - id: "PH-01-S03"
+          action: "State the guarantee on the three pages: the open-items store names the change arm's repository-relative commit scope and the clean-worktree first write at revision 1; the blocker channel names the same first-write guarantee on its change arm and states that a commit refusal is reported as its own code; the lifecycle guide's open-items bullet states that the first typed command creates the file and that a commit.* refusal is reported as that code, never as an internal fallback."
+          paths:
+            - "doc/spec/features/feature-open-items-store.md"
+            - "doc/spec/features/feature-blockers.md"
+            - "doc/guides/change-lifecycle.md"
+          verify: [{gate: "doc-distribution-guard"}]
+      verify: [{gate: "ts-typecheck"}, {gate: "ts-test"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+flags:
+  active: []
+  removed: []
+  risks: []
