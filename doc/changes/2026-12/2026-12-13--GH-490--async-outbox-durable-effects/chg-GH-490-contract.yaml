@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 47
+revision: 48
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -156,18 +156,18 @@ proofs:
     - {id: "PROOF-11", criterion: "AC-11", establishes: "The command result states what is committed and what is queued.", observable: "The result of commit and of closeout after the sync flush, and the same result across a crash before the drain.", predicate: "Each result names the committed record ids and the queued effect ids, and the queued ids stay true until the restart applies each once.", method: "test", notProven: "A caller that discards the additive member.", test: "TC-11", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-12", criterion: "AC-12", establishes: "The current truth and the release state the outbox.", observable: "The reconciled pages, the state command reference, the scoped-superseding decision record and the changeset.", predicate: "Every page states the outbox, the classification, the bounds, the lag and the replay, both pages restate the ref-aware routing rule, the record and the register row carry the amendment, and the changeset names a minor release.", method: "test", notProven: "A future page that contradicts this one without a change record.", test: "TC-12", expectedOnBase: "red", requiredForMerge: true}
   tests:
-    - {id: "TC-01", path: "tests/behaviour/state-service-crash-idempotency.test.ts", case: "a live async pair lands in one flush, the offline path writes no pair and one named dropped record, and a crash leaves both or neither"}
-    - {id: "TC-02", path: "tests/behaviour/state-service-restart.test.ts", case: "a restart's startup shard sweep re-drives every non-terminal intent in the group store and a change shard, the epoch survives, and a second drain applies nothing"}
-    - {id: "TC-03", path: "tests/behaviour/state-service-write-ack.test.ts", case: "the enqueue bounds the live latency, the bound yields one named drop, and the offline path pays one dropped-record flush"}
+    - {id: "TC-01", path: "tests/behaviour/state-service-crash-idempotency.test.ts", case: "the real phase-commit and closeout compositions land the sync record and its intent in one live flush with the sync record first, the offline path writes the intent first and replays it, and a crash leaves both or neither live or the intent offline"}
+    - {id: "TC-02", path: "tests/behaviour/state-service-restart.test.ts", case: "a restart drains every non-terminal intent in the group store and starts a change shard's drain when it first loads, the epoch survives, and a second drain applies nothing"}
+    - {id: "TC-03", path: "tests/behaviour/state-service-write-ack.test.ts", case: "the live enqueue bounds the latency, the offline path pays one intent flush plus the sync flush, and the bound yields one named drop per omitted effect"}
     - {id: "TC-04", path: "tests/behaviour/state-service-concurrency.test.ts", case: "bounded concurrency, declared backoff, a durable attempt epoch across a restart and one dead-letter after the bound"}
     - {id: "TC-05", path: "tests/behaviour/state-service-telemetry.test.ts", case: "stats and the artifact report the five counts per served shard and name an unloaded shard unknown"}
-    - {id: "TC-06", path: "tests/behaviour/state-service-process.test.ts", case: "state outbox inspects and replays a dead-lettered effect and refuses an unknown id"}
+    - {id: "TC-06", path: "tests/behaviour/state-service-process.test.ts", case: "state outbox inspects and replays a dead-lettered effect, shows a dropped record and no-ops its replay"}
     - {id: "TC-07", path: "tests/structure/state-shard-scope-boundaries.test.ts", case: "the ticket's async and sync classification is the delivered table"}
     - {id: "TC-08", path: "tests/structure/state-shard-routing.test.ts", case: "an async intent follows its ref to one change shard and the routed kind count stays 62"}
     - {id: "TC-09", path: "tests/behaviour/spend-change-live.test.ts", case: "spend change names a pending, dead-lettered or dropped effect instead of a zero"}
     - {id: "TC-10", path: "tests/structure/state-contract.test.ts", case: "the async vocabulary and the per-class idempotency keys are declared and closed"}
     - {id: "TC-11", path: "tests/behaviour/commit-command.test.ts", case: "the commit result names the committed records and the queued effect ids"}
-    - {id: "TC-12", path: "tests/behaviour/state-service-spec-current-truth.test.ts", case: "the reconciled pages, the routing restatement, the scoped-superseding record and the release state the async outbox"}
+    - {id: "TC-12", path: "tests/behaviour/state-service-spec-current-truth.test.ts", case: "the reconciled pages, the TDR-0093 record and its index row, and the release state the async outbox"}
 work:
   phases:
     - id: "PH-01"
