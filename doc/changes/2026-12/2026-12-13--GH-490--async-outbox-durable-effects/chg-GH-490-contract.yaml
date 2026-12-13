@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 27
+revision: 28
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -158,7 +158,7 @@ proofs:
     - {id: "TC-09", path: "tests/behaviour/spend-change-live.test.ts", case: "spend change names a pending, dead-lettered or dropped effect instead of a zero"}
     - {id: "TC-10", path: "tests/structure/state-contract.test.ts", case: "the async vocabulary and the per-class idempotency keys are declared and closed"}
     - {id: "TC-11", path: "tests/behaviour/commit-command.test.ts", case: "the commit result names the committed records and the queued effect ids"}
-    - {id: "TC-12", path: "tests/behaviour/state-service-spec-current-truth.test.ts", case: "the reconciled pages and the release state the async outbox"}
+    - {id: "TC-12", path: "tests/behaviour/state-service-spec-current-truth.test.ts", case: "the reconciled pages, the routing restatement, the scoped-superseding record and the release state the async outbox"}
 work:
   phases:
     - id: "PH-01"
