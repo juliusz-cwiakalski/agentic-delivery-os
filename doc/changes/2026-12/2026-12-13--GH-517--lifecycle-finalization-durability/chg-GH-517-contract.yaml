@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-517"
-revision: 6
-generatedBy: "contract set@0.1.0"
+revision: 7
+generatedBy: "contract add@0.1.0"
 title: "Landed changes reach the final pr state: canonical delivery merge gate, durable completions, and owner add-ons as typed open items"
 kind: "fix"
 changeType: "fix"
@@ -370,6 +370,7 @@ flags:
     - {id: "RSK-04", statement: "blockers sync could duplicate owner gates on a re-run or a concurrent write.", mitigation: "The gate text and key are deterministic per flag and add-on and the write runs under the delivered change-write transaction; TC-05 asserts one item after two runs."}
     - {id: "RSK-05", statement: "The generated Claude plugin can drift from the pm prompt.", mitigation: "PH-05 regenerates it in the same change and the delivered verify-claude-build job and the aggregate gate catch a drift."}
     - {id: "RSK-06", statement: "A prompt-only change to the finalization order could be skipped by an operator running the manual path.", mitigation: "The workflow guard refuses gates without the recorded outcome, so the manual path cannot silently bypass the recorder."}
+    - {id: "RSK-07", statement: "Opening the PR while the workflow fold still reports gates could be read as skipping the gate order.", mitigation: "The full battery is recorded before workflow next advances, the merge transaction still requires a fresh full verification, and the guide and prompts state the order."}
 notes:
   - {name: "recommended-flags", readBy: ["pm", "reviewer", "readiness-reviewer"], text: "Recommended active flags, to be confirmed or removed by the PM through contract classify, never set here: contract (packages/core/src/contracts/workflow.ts and the guard vocabulary are a contract surface), thin-coverage (packages/**/src/** is touched and the existing suites are extended), protected-path (.opencode/agents/** is touched, opening the owner gate and a deep review), irreversible (.changeset/** is added, owing a rollback plan and sign-off). The surface map proposes contract and thin-coverage from the paths; protected-path and irreversible follow from the prompt and changeset paths."}
   - {name: "preflight-and-suite-choice", readBy: ["coder", "readiness-reviewer"], text: "Preflight executes every declared command, and a command over a not-yet-existing file fails the run, so every cmd-* definition runs files that exist on the base. The proof cases extend those suites; no new test file is declared. pnpm check is the declared ts-aggregate gate rather than an inline command, so the aggregate runs once at PH-06 instead of on every preflight. cmd-docs runs only the current-truth doc-conformance suite; conformance-workflow is the live-evidence CI contract and is not touched."}
