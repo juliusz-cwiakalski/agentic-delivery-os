@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 4
+revision: 5
 generatedBy: "contract add@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
@@ -64,7 +64,7 @@ facts:
   - {id: "VFACT-07", statement: "The delivered fence wait is 40 attempts at a 25 ms base plus 0-10 ms jitter under a 1,400 ms bound.",
      check: {kind: "read", target: "packages/core/src/state/index.ts#DEFAULT_FENCE_ATTEMPTS", observed: "DEFAULT_FENCE_ATTEMPTS is 40, DEFAULT_FENCE_WAIT_MS 1400, FENCE_RETRY_BASE_MS 25 and FENCE_RETRY_JITTER_MS 10 (374-377); acquireFence resolves the bound from options.fenceWaitMs, treats 0 as one attempt and derives attempts as ceil(wait/25)+1 (1477-1491), sleeping base plus 0-10 ms jitter (1560)."}}
   - {id: "VFACT-08", statement: "The entrypoint resolves --wait-ms and --no-wait before any command parser sees them.",
-     check: {kind: "read", target: "packages/cli/src/entrypoint.ts#fence wait resolution", observed: "--no-wait resolves the bound to 0 and --wait-ms n to n after stripping either token from argv (262-320), and the command parsers never see either flag."}}
+     check: {kind: "read", target: "packages/cli/src/entrypoint.ts#extractFenceWait", observed: "--no-wait resolves the bound to 0 and --wait-ms n to n after stripping either token from argv (262-320), and the command parsers never see either flag."}}
   - {id: "VFACT-09", statement: "Service status carries and prints no guidance for a stopped or unmigrated shard.",
      check: {kind: "read", target: "packages/cli/src/commands/state-service.ts#renderStatus", observed: "StateServiceStatusData carries running, root, socket, shards, pid and lockToken only (27-34) and renderStatus prints them verbatim (103-110), so a stopped service prints running=false and shards=none with no command that fixes either."}}
   - {id: "VFACT-10", statement: "The resident service start is foreground until a stop signal, so a one-shot ensure cannot start it.",
