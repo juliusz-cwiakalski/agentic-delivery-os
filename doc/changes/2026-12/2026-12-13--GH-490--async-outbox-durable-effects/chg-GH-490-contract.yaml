@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 14
+revision: 15
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -39,7 +39,7 @@ goal:
       - {id: "API-2", surface: "routeRecord and routeReadPrefix", impact: "modified", contract: "outbox.effect gains a ref-aware row: an async intent follows the canonical change ref it names to that change shard, and every delivered external outbox.effect stays in the group store; the read-prefix router reads outbox.async:<REF>: as that change shard; the routed kind count stays 62"}
       - {id: "API-3", surface: "the enqueue seam", impact: "added", contract: "one enqueue seam takes the async producer record and its intent: with a live service it writes both in one appendBatch, one positioned write and one fsync, and returns {committed, queued, dropped}; with no live service or --no-service it writes neither and instead writes one dropped record per batch naming each omitted identity with reason no-service, so no half pair exists; an async-only producer is refused state.outbox.full at the declared bound, and the sync record is never refused, delayed or dropped"}
       - {id: "API-4", surface: "the service outbox drainer", impact: "added", contract: "one drain loop per served shard, started by the startup shard sweep for every served shard (the group store and every change shard) and stopped with the service; a change shard's engine loads lazily on its first drain iteration that finds a non-terminal intent, so no unrelated request is needed; at most 4 in-flight effects per shard, 5 durable attempts with 1,000 ms doubling to a 30,000 ms cap, one terminal dead-lettered transition, and a restart resumes each intent's attempt epoch and re-drives every non-terminal intent"}
-      - {id: "API-5", surface: "state service stats and the telemetry artifact", impact: "modified", contract: "the delivered five facts gain pending, oldest age, applied and dead-lettered counts computed by one fold over the shard's intents, reported by state service stats and appended to service-telemetry.<workspace>.jsonl"}
+      - {id: "API-5", surface: "state service stats and the telemetry artifact", impact: "modified", contract: "the delivered five facts gain per-shard pending, oldest age, applied, dead-lettered and dropped counts computed by one fold over each served shard's intents, reported by state service stats (with an optional --shard all|group|<ref> selector) and appended to service-telemetry.<workspace>.jsonl; an unloaded or unreadable shard is named unknown and never counted as zero"}
       - {id: "API-6", surface: "state outbox", impact: "added", contract: "status, list, show and replay: the first three read the fold and take no fence; replay appends one queued transition carrying a new replay epoch under the shard fence, refuses an unknown id state.keys.missing and no-ops an applied id"}
       - {id: "API-7", surface: "delivery.spend.change.v1", impact: "modified", contract: "the delivered delivery.spend.v1 report member stays byte-identical and the projection gains one optional outbox member naming pending, dead-lettered and dropped effect identities; the closeout cost row is PARTIAL with those identities as missingSource"}
   nonGoals:
