@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-476"
-revision: 3
-generatedBy: "contract classify@0.1.0"
+revision: 4
+generatedBy: "contract add@0.1.0"
 title: "Leave only the 300-second stop margin on the late peak lane-watch window"
 kind: "fix"
 changeType: "fix"
@@ -36,7 +36,7 @@ criteria:
   - {id: "AC-02", type: "example", statement: "Given either committed profile, when a lane is observed at 05:59Z on a weekday, then it is parked because the late window is open, and the park carries until 10:10:00Z."}
   - {id: "AC-03", type: "example", statement: "Given either committed profile's parsed rules, then the early 01:00-04:00Z window keeps bufferBeforeSeconds 1800 and bufferAfterSeconds 300 so it opens at 00:30Z and its effective end is 04:05Z, and the rules validate with graceSeconds 300 equal to the derived grace maximum 300."}
   - {id: "AC-04", type: "property", statement: "Given either committed profile, for every weekday instant in the interval 04:05Z through 05:54Z inclusive, when a lane is observed with UTC zone facts, then decidePeakStops returns no stop decision."}
-  - {id: "AC-05", type: "example", statement: "Given the adopted-policy section of doc/guides/provider-conditions-and-parks.md, when it is read, then it states the lane-watch late-window 300-second stop margin and the usable weekday 04:05-05:55Z gap, and distinguishes them from the entry-level admission pause whose subscription entry keeps its 7200-second buffer."}
+  - {id: "AC-05", type: "example", statement: "Given the adopted-policy section of doc/guides/provider-conditions-and-parks.md, when it is read, then it states the lane-watch late-window 300-second stop margin and the usable weekday 04:05-05:55Z gap, distinguishes them from the entry-level admission pause whose subscription entry keeps its 7200-second buffer, and states that the committed configuration already carries the margin so no operator overlay is required to obtain the gap."}
   - {id: "AC-06", type: "example", statement: "Given the change branch at the quality-gates state, when the ts-aggregate CI job runs the repository aggregate check battery, then it exits 0."}
 facts:
   - {id: "VFACT-01", statement: "Both committed profiles declare the late window with a 7200-second before-buffer at the base.",
