@@ -1,0 +1,163 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-476"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Leave only the 300-second stop margin on the late peak lane-watch window"
+kind: "fix"
+changeType: "fix"
+deliveryRequest:
+  title: "fix(GH-476): leave only the 300-second stop margin on the late peak window"
+  description: "## Problem\n\nThe committed lane-watch policy opened the late 06:00-10:00Z weekday peak window 7200 seconds early. Both committed profiles (`delivery` and `paid`) declared `bufferBeforeSeconds: 7200` on that window, so `peakWindowOpenSeconds` opened it at 04:00Z. A lane observed at 04:05Z was stopped with a grace deadline of 04:10Z and parked with `until` 10:10:00Z, consuming the owner's weekday 04:00-06:00Z gap even though the paid peak itself starts at 06:00Z.\n\n## What changes\n\nThe late window's `bufferBeforeSeconds` becomes 300 on both committed profiles, so the effective open bound is 05:55Z and the park `until` stays 10:10:00Z. `graceSeconds: 300`, the early window's 1800/300 buffers, the late 600-second after-buffer, both multipliers and both weekday day sets are unchanged. A regression test reads the committed `.jaiship/config.yaml` directly, parses each profile's `peakWindows` with `parseProfilePeakWindows`, and asserts the gap and both boundaries for `delivery` and `paid`. The adopted-policy guide is reconciled to state the lane-watch 300-second stop margin and the usable weekday 04:05-05:55Z gap, distinct from the entry-level admission pause whose subscription entry keeps its 7200-second buffer.\n\n## Acceptance\n\n- AC-01 both profiles declare the late 300-second margin; 04:05Z is not parked, and 05:55Z decides one stop with grace deadline 06:00:00Z and `until` 10:10:00Z.\n- AC-02 a lane at 05:59Z is parked with `until` 10:10:00Z.\n- AC-03 the early window keeps 1800/300 (opens 00:30Z, effective end 04:05Z) and the parsed rules keep `graceSeconds` 300 equal to the derived maximum 300.\n- AC-04 every weekday instant from 04:05Z through 05:54Z decides no stop for either profile.\n- AC-05 the adopted-policy guide states the lane-watch margin and the gap, distinct from the unchanged entry-level admission pause.\n- AC-06 the full aggregate battery is green at the quality-gates state.\n\n## Out of scope\n\nNo change to `provider.entries.*.peak.bufferSeconds` or any admission gating, no `packages/**` code or shipped default, no edit to the git-ignored `.jaiship/config.local.yaml` overlay, and no authority, permission, merge-policy or decision-policy change. #475, #487, #458 and #490 are not absorbed."
+squash:
+  commitTitle: "fix(GH-476): leave only the 300-second stop margin on the late peak window"
+  commitMessage: "The committed lane-watch late peak window no longer opens 7200 seconds\nearly: both profiles declare a 300-second before-buffer, so the window opens\nat 05:55Z and a lane observed at 04:05Z is not parked. The early window's\n1800/300 buffers, graceSeconds 300, the late after-buffer and the weekday\nday sets are unchanged, and the park until stays 10:10:00Z.\n\n- AC-01 both profiles declare the late 300-second margin; 04:05Z is not parked, and 05:55Z decides one stop with grace deadline 06:00:00Z and until 10:10:00Z.\n- AC-02 a lane at 05:59Z is parked with until 10:10:00Z.\n- AC-03 the early window keeps 1800/300 (opens 00:30Z, effective end 04:05Z) and the rules validate with graceSeconds 300 equal to the derived maximum 300.\n- AC-04 every weekday instant from 04:05Z through 05:54Z decides no stop for either profile.\n- AC-05 the adopted-policy guide states the lane-watch margin and the gap, distinct from the unchanged entry-level admission pause.\n- AC-06 the full aggregate battery is green at the quality-gates state."
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "GH-476 leaves only the intended 300-second stop margin on the committed lane-watch late peak window: both committed profiles open the 06:00-10:00Z weekday window at 05:55Z instead of 04:00Z, so a lane observed at 04:05Z keeps running through the owner's 04:05-05:55Z gap, a lane observed at 05:55Z is stopped once with grace deadline 06:00Z and parked until 10:10Z, the early window's 1800/300 buffers, graceSeconds 300, the late after-buffer, the multipliers and the day sets stay unchanged, a committed-policy regression test pins the behaviour for both profiles, the lockstep changeset ships, and the adopted-policy guide states the lane-watch margin and gap distinctly from the unchanged entry-level admission pause."
+  docs:
+    - "doc/guides/provider-conditions-and-parks.md"
+  scope:
+    in:
+      - "Set the late 06:00-10:00Z weekday window's bufferBeforeSeconds to 300 on both the delivery and paid profiles in .jaiship/config.yaml, keeping graceSeconds 300, the early 1800/300 buffers, the late 600-second after-buffer, both multipliers and both day sets unchanged."
+      - "Add a committed-policy regression test that reads .jaiship/config.yaml directly, parses each profile's peakWindows with parseProfilePeakWindows, and asserts the 04:05-05:54Z gap, the 05:55Z open, the 05:59Z park, the 10:10Z until and the unchanged early bounds for both profiles."
+      - "Ship the lockstep minor changeset naming the five fixed-group packages."
+      - "Reconcile the adopted-policy section of doc/guides/provider-conditions-and-parks.md with the lane-watch 300-second stop margin and the usable weekday 04:05-05:55Z gap, distinct from the entry-level admission pause whose subscription entry keeps 7200 seconds."
+    interfaces:
+      - {id: "API-01", surface: "provider.profiles.profiles.delivery.peakWindows late window in the committed configuration", impact: "modified", contract: "The 06:00-10:00Z weekday window declares bufferBeforeSeconds 300, so the lane watch opens at 05:55Z and parks until 10:10:00Z; graceSeconds 300, the early 1800/300 buffers, bufferAfterSeconds 600, the multiplier and the mon-fri day set are unchanged."}
+      - {id: "API-02", surface: "provider.profiles.profiles.paid.peakWindows late window in the committed configuration", impact: "modified", contract: "The 06:00-10:00Z weekday window declares bufferBeforeSeconds 300, so the lane watch opens at 05:55Z and parks until 10:10:00Z; graceSeconds 300, the early 1800/300 buffers, bufferAfterSeconds 600, the multiplier and the mon-fri day set are unchanged."}
+      - {id: "API-03", surface: "the in-flight lane-watch decision for a nominated profile (decidePeakStops)", impact: "modified", contract: "A lane observed at a weekday instant in 04:05-05:54Z is not parked; at 05:55Z exactly one bounded-grace stop is decided with grace deadline 06:00:00Z and park until 10:10:00Z; at 05:59Z the park carries until 10:10:00Z."}
+  nonGoals:
+    - {id: "NG-01", statement: "No change to provider.entries.*.peak.bufferSeconds or any admission gating: the subscription entry keeps its 7200-second admission buffer and the paid entry keeps 0."}
+    - {id: "NG-02", statement: "No change to packages/** code or the packages/core/src/config/defaults.ts shipped defaults."}
+    - {id: "NG-03", statement: "No edit to the git-ignored .jaiship/config.local.yaml operator overlay."}
+    - {id: "NG-04", statement: "No authority, permission, merge-policy or decision-policy change; #475, #487, #458 and #490 are not absorbed."}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given the committed configuration's delivery and paid profiles, when each profile's peakWindows is parsed and a lane nominated to it is observed at 04:05Z and at 05:55Z on a weekday, then the late 06:00-10:00Z window declares bufferBeforeSeconds 300 and an effective open bound of 05:55Z, the 04:05Z observation produces no stop decision, and the 05:55Z observation produces exactly one bounded-grace stop whose grace deadline is 06:00:00Z and whose park until is 10:10:00Z."}
+  - {id: "AC-02", type: "example", statement: "Given either committed profile, when a lane is observed at 05:59Z on a weekday, then it is parked because the late window is open, and the park carries until 10:10:00Z."}
+  - {id: "AC-03", type: "example", statement: "Given either committed profile's parsed rules, then the early 01:00-04:00Z window keeps bufferBeforeSeconds 1800 and bufferAfterSeconds 300 so it opens at 00:30Z and its effective end is 04:05Z, and the rules validate with graceSeconds 300 equal to the derived grace maximum 300."}
+  - {id: "AC-04", type: "property", statement: "Given either committed profile, for every weekday instant in the interval 04:05Z through 05:54Z inclusive, when a lane is observed with UTC zone facts, then decidePeakStops returns no stop decision."}
+  - {id: "AC-05", type: "example", statement: "Given the adopted-policy section of doc/guides/provider-conditions-and-parks.md, when it is read, then it states the lane-watch late-window 300-second stop margin and the usable weekday 04:05-05:55Z gap, and distinguishes them from the entry-level admission pause whose subscription entry keeps its 7200-second buffer."}
+  - {id: "AC-06", type: "example", statement: "Given the change branch at the quality-gates state, when the ts-aggregate CI job runs the repository aggregate check battery, then it exits 0."}
+facts:
+  - {id: "VFACT-01", statement: "Both committed profiles declare the late window with a 7200-second before-buffer at the base.",
+     check: {kind: "read", target: ".jaiship/config.yaml", observed: "provider.profiles.profiles.delivery.peakWindows (line 115) and .paid.peakWindows (line 148) each declare graceSeconds 300 and windows 3600-14400 with 1800/300 and 21600-36000 with bufferBeforeSeconds 7200 and bufferAfterSeconds 600, days mon-fri."}}
+  - {id: "VFACT-02", statement: "The lane-watch open bound is max(0, start - bufferBefore), so the late window opens at 04:00Z at the base and at 05:55Z after the fix; the effective end is end + bufferAfter = 10:10Z.",
+     check: {kind: "read", target: "packages/core/src/provider/peak.ts#peakWindowOpenSeconds", observed: "peakWindowOpenSeconds returns Math.max(0, startSecondsOfDay - bufferBeforeSeconds) and peakWindowEndSeconds returns Math.min(86400, endSecondsOfDay + bufferAfterSeconds)."}}
+  - {id: "VFACT-03", statement: "The lane watch stops a lane when its nominated profile's window is open and the park until is the effective window end; the grace deadline is the observation instant plus the profile's graceSeconds.",
+     check: {kind: "read", target: "packages/core/src/domain/daemon-peak-pause.ts#decidePeakStops", observed: "decidePeakStops reads peakWindowOpenAt for the nominated profile and pushes a decision carrying graceDeadline isoOf(nowMs, graceSecondsDefault), graceSeconds, windowEnd and episodeId."}}
+  - {id: "VFACT-04", statement: "A parsed profile's rules validate graceSeconds against the derived maximum, which is the smallest declared window buffer.",
+     check: {kind: "read", target: "packages/core/src/provider/peak-rules.ts#parseProfilePeakWindows", observed: "parseProfilePeakWindows derives graceSecondsMax from the windows and refuses a graceSecondsDefault above it; with buffers 1800, 300, 7200 and 600 the derived maximum is 300, so graceSeconds 300 validates."}}
+  - {id: "VFACT-05", statement: "The operator overlay is git-ignored and absent in this worktree, so the committed policy is the only policy every lane reads.",
+     check: {kind: "read", target: [".gitignore", ".jaiship/config.local.yaml"], observed: ".gitignore line 23 ignores .*/config.local.yaml, and .jaiship/config.local.yaml does not exist in this worktree."}}
+  - {id: "VFACT-06", statement: "The adopted-policy section of the guide currently states only the entry-level admission pause and does not state the lane-watch late-window margin or the weekday gap.",
+     check: {kind: "read", target: "doc/guides/provider-conditions-and-parks.md", observed: "The 'Admission pause' bullet states that the subscription's 7200-second buffer opens its admission pause at 04:00 on a weekday; no bullet states a profile lane-watch buffer, a 300-second stop margin or the 04:05-05:55Z gap."}}
+  - {id: "VFACT-07", statement: "The provider entry peak buffers are a different layer and stay unchanged: the subscription entry declares 7200 seconds and the paid entry 0.",
+     check: {kind: "read", target: ".jaiship/config.yaml", observed: "provider.entries.zai-coding-plan.peak.bufferSeconds is 7200 (line 46) and provider.entries.deepseek.peak.bufferSeconds is 0 (line 61); both declare the 06:00-10:00Z weekday window."}}
+  - {id: "VFACT-08", statement: "The spec pages state the peak-window mechanism and the entry-level or shipped 7200-second buffer only; none states the committed profile window values, so no spec page needs an edit.",
+     check: {kind: "read", target: ["doc/spec/features/feature-peak-pausing.md", "doc/spec/features/feature-provider-profiles.md", "doc/spec/features/feature-provider-engine.md", "doc/spec/features/feature-config-layer.md"], observed: "feature-peak-pausing.md and feature-provider-profiles.md describe profile peakWindows generically with no committed values; feature-provider-engine.md line 92 and feature-config-layer.md line 127 state the shipped or entry-level 7200-second subscription buffer, which this change does not alter."}}
+  - {id: "VFACT-09", statement: "A non-documentation delivery owes one changeset naming the five fixed-group packages at minor.",
+     check: {kind: "read", target: "scripts/checks/changeset/classification.ts", observed: "The classification core treats only the declared documentation classes as documentation-only, and the pre-check message requires one .changeset markdown file listing the five fixed-group packages at minor."}}
+  - {id: "VFACT-10", statement: "The command policy admits bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries and git diff, and the CI topology declares ts-typecheck, ts-test, ts-aggregate and doc-distribution-guard.",
+     check: {kind: "read", target: [".jaiship/config.yaml", "scripts/checks/ci-topology.ts"], observed: "commandPolicy.allow lists the six prefixes and pnpm check is absent; TS_JOBS includes ts-typecheck, ts-test and ts-aggregate, and BASH_JOBS includes doc-distribution-guard."}}
+  - {id: "VFACT-11", statement: "The surface map makes .jaiship/config.yaml protected and .changeset/** irreversible; no delivered change has declared .jaiship/config.yaml or the guide as a write path.",
+     check: {kind: "read", target: ".jaiship/config.yaml", observed: "surfaceMap.protected lists .jaiship/config.yaml and surfaceMap.flags.irreversible lists .changeset/**; no delivered chg-*-contract.yaml declares either path in a work phase."}}
+  - {id: "VFACT-12", statement: "The delivered window-park suite establishes the decidePeakStops call shape the regression test reuses.",
+     check: {kind: "read", target: "tests/behaviour/daemon-peak-window-park.test.ts", observed: "The suite imports decidePeakStops, builds ProviderProfilePeakRules with a derived graceSecondsMax, and asserts graceDeadline and park until over an injected clock."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "What before-buffer does the committed lane-watch late peak window carry?", choice: "300 seconds on both the delivery and paid profiles, so the effective open bound is 05:55Z and the park until stays 10:10:00Z.",
+   why: "The owner rule is to pause when the peak starts and use the 04:00-06:00Z weekday gap; the late peak starts at 06:00Z, so a 300-second stop margin is the intended bound rather than the 7200-second admission buffer.", consequences: ["A lane observed at 04:05Z keeps running until 05:55Z instead of parking at 04:00Z.", "A lane observed at 05:55Z is stopped once with grace deadline 06:00Z and parked until 10:10:00Z.", "graceSeconds 300, the early 1800/300 buffers, the late 600-second after-buffer, both multipliers and both day sets are unchanged."], status: "accepted"}
+  - {id: "DEC-02", question: "Does the regression read the committed configuration or the resolved effective configuration?", choice: "The committed .jaiship/config.yaml read directly, then each profile's peakWindows parsed with parseProfilePeakWindows.",
+   why: "The operator overlay is git-ignored and differs per checkout, so a resolved-effective read would prove a host-specific value rather than the committed policy every lane receives.", consequences: ["The test is red on the base because the committed late buffer is 7200.", "The test never reads .jaiship/config.local.yaml and never requires an overlay.", "Both committed profiles are asserted in the same test file."], status: "accepted"}
+  - {id: "DEC-03", question: "Does the entry-level admission buffer change with the lane watch?", choice: "No. provider.entries.*.peak.bufferSeconds is unchanged: the subscription entry keeps 7200 seconds and the paid entry keeps 0.",
+   why: "The ticket fixes the in-lane lane watch and explicitly excludes admission gating, which is a different layer read by a different decision.", consequences: ["New dispatch admission for the subscription entry still pauses from 04:00Z.", "The guide must distinguish the 04:05-05:55Z lane-watch gap from the unchanged entry-level admission pause.", "No provider entry, chain or policy value is edited."], status: "accepted"}
+  - {id: "DEC-04", question: "Does any doc/spec page need an edit?", choice: "No. The spec pages describe the peak-window mechanism and the shipped or entry-level subscription buffer; only the adopted-policy guide carries this repository's committed profile values.",
+   why: "VFACT-08 reads all four candidate pages: they state generic behaviour or the unchanged entry-level 7200-second buffer, so an edit would duplicate a mechanism or misstate the layer.", consequences: ["PH-02 edits only doc/guides/provider-conditions-and-parks.md.", "The doc-syncer step re-reads the four pages and records that none needs an edit.", "doc-distribution-guard is the phase's documentation gate."], status: "accepted"}
+  - {id: "DEC-05", question: "Which verify vectors does the work section cite?", choice: "Only declared repository gates: ts-typecheck and ts-test for PH-01, and doc-distribution-guard and ts-typecheck for PH-02; AC-06 is the ts-aggregate gate obligation.",
+   why: "Preflight executes every declared command once on the base, so the new regression suite cannot be a command vector while it is red; ts-test is the repository test gate that runs it after delivery, and pnpm check is not a policy vector.", consequences: ["The new test file is executed by the ts-test gate, never by a preflight command.", "The regression suite is expected red on the base and green after the config edit.", "No off-allowlist vector is declared."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Should the weekday 04:05-05:55Z gap also reopen entry-level admission?",
+   default: "No. The ticket keeps the subscription entry's 7200-second admission buffer, so the gap is usable by in-flight lanes only and admission still pauses from 04:00Z."}
+  - {id: "OQ-02", question: "Should the regression pin the operator overlay's value as well?",
+   default: "No. The overlay is git-ignored and per-checkout; the committed policy is the contract, and the test reads only .jaiship/config.yaml."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "Both committed profiles declare the late 300-second margin, and the lane watch keeps a 04:05Z lane running while stopping it once at 05:55Z.", observable: "The committed-policy suite over .jaiship/config.yaml: each profile's parsed late window, and decidePeakStops over one nominated lane at 04:05Z and at 05:55Z with UTC zone facts.", predicate: "The parsed late window's bufferBeforeSeconds is 300 and the effective open bound is 05:55Z; the 04:05Z observation returns zero decisions; the 05:55Z observation returns exactly one decision whose graceDeadline is 2026-12-14T06:00:00.000Z and whose windowEnd is 2026-12-14T10:10:00.000Z.", method: "test", notProven: "That a live daemon host observes the same boundary; the observable is the committed file parsed and the pure decision at injected instants.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "The 300-second margin does not close the late window early: a lane observed at 05:59Z is still parked until 10:10:00Z.", observable: "The committed-policy suite's 05:59Z observation over each parsed profile with UTC zone facts.", predicate: "decidePeakStops returns exactly one decision per profile and its windowEnd is 2026-12-14T10:10:00.000Z.", method: "test", notProven: "That a long-running lane reaches 05:59Z in production; the observable is the pure decision at an injected instant.", test: "TC-02", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "The early window keeps its 1800/300 buffers and the parsed rules keep graceSeconds 300 equal to the derived maximum.", observable: "The committed-policy suite's parsed early window over each profile and the parsed rules' graceSecondsDefault and graceSecondsMax.", predicate: "The early window's bufferBeforeSeconds is 1800 and bufferAfterSeconds is 300; peakWindowOpenSeconds is 1800 (00:30Z) and peakWindowEndSeconds is 14700 (04:05Z); graceSecondsDefault is 300 and graceSecondsMax is 300.", method: "test", notProven: "That every future edit keeps the early buffers; the observable is the committed policy at this revision.", test: "TC-03", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "The owner's weekday 04:05-05:54Z interval is usable: no stop is decided for either profile at any instant in it.", observable: "The committed-policy suite's minute-by-minute scan from 04:05Z through 05:54Z over each parsed profile with UTC zone facts.", predicate: "For every scanned instant and both profiles, decidePeakStops returns zero decisions.", method: "test", notProven: "That every second is scanned; the observable is every minute of the declared interval.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "The adopted-policy guide states the lane-watch margin and the usable gap and keeps the entry-level admission pause distinct.", observable: "The adopted-policy section of doc/guides/provider-conditions-and-parks.md in the delivered tree.", predicate: "It states the lane-watch late-window 300-second stop margin and the usable weekday 04:05-05:55Z gap, and keeps the entry-level admission pause's subscription 7200-second buffer described as unchanged.", method: "manual", notProven: "That a future edit keeps the two statements in agreement; a reader checks the delivered text once.", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "The full aggregate battery is green on the change branch at the quality-gates state.", observable: "The CI ts-aggregate job, which runs the repository aggregate check battery.", predicate: "The job exits 0.", method: "command", notProven: "That every local environment reproduces the CI image; the gate is the declared aggregate job.", command: {gate: "ts-aggregate"}, expectedOnBase: "green", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/peak-window-gap-policy.test.ts", case: "both committed profiles open the late window at 05:55Z: 04:05Z decides no stop and 05:55Z decides one stop with grace deadline 06:00:00Z and until 10:10:00Z"}
+    - {id: "TC-02", path: "tests/behaviour/peak-window-gap-policy.test.ts", case: "a 05:59Z observation parks for both committed profiles with until 10:10:00Z"}
+    - {id: "TC-03", path: "tests/behaviour/peak-window-gap-policy.test.ts", case: "the early window keeps 1800/300, opens at 00:30Z and ends effectively at 04:05Z, and the parsed rules keep graceSeconds 300 equal to the derived maximum 300"}
+    - {id: "TC-04", path: "tests/behaviour/peak-window-gap-policy.test.ts", case: "every minute from 04:05Z through 05:54Z decides no stop for either committed profile"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Apply the 300-second late-window margin and pin it with a regression test"
+      goal: "Both committed profiles open the late peak window at 05:55Z instead of 04:00Z, the regression test pins the gap and both boundaries for both profiles, and the lockstep changeset ships, while the early window, grace, after-buffer, multipliers, day sets and entry-level admission values stay unchanged."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
+      paths:
+        - ".jaiship/config.yaml"
+        - {path: "tests/behaviour/peak-window-gap-policy.test.ts", edit: "add"}
+        - {path: ".changeset/gh-476-late-peak-buffer-gap-minor.md", edit: "add"}
+      steps:
+        - id: "PH-01-S01"
+          action: "Set the late 06:00-10:00Z weekday window's bufferBeforeSeconds to 300 on both provider.profiles.profiles.delivery.peakWindows and provider.profiles.profiles.paid.peakWindows, keeping graceSeconds 300, the early 3600-14400 window's 1800/300 buffers, the late bufferAfterSeconds 600, both multipliers and both mon-fri day sets unchanged; edit no provider.entries peak buffer."
+          paths:
+            - ".jaiship/config.yaml"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-01-S02"
+          action: "Add the committed-policy regression suite: read .jaiship/config.yaml directly, parse delivery and paid peakWindows with parseProfilePeakWindows, and assert TC-01 through TC-04 using decidePeakStops with UTC zone facts, including the 04:05Z no-stop, the 05:55Z single stop with grace deadline 06:00:00Z and until 10:10:00Z, the 05:59Z park, the early 1800/300 bounds and the grace maximum."
+          paths:
+            - "tests/behaviour/peak-window-gap-policy.test.ts"
+          verify: [{gate: "ts-test"}]
+        - id: "PH-01-S03"
+          action: "Add the lockstep changeset at minor for @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode, stating that the committed lane-watch late window's before-buffer changes from 7200 to 300 seconds and the weekday 04:05-05:55Z gap becomes usable."
+          paths:
+            - ".changeset/gh-476-late-peak-buffer-gap-minor.md"
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{gate: "ts-test"}, {gate: "ts-typecheck"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Reconcile the adopted-policy guide with the lane-watch margin and the gap"
+      goal: "The adopted-policy section states the lane-watch late-window 300-second stop margin and the usable weekday 04:05-05:55Z gap, keeps the entry-level admission pause with the subscription's 7200-second buffer described as unchanged, and records that no doc/spec page needs an edit."
+      criteria: ["AC-05", "AC-06"]
+      paths:
+        - "doc/guides/provider-conditions-and-parks.md"
+        - {path: "doc/spec/features/feature-peak-pausing.md", access: "read"}
+        - {path: "doc/spec/features/feature-provider-profiles.md", access: "read"}
+        - {path: "doc/spec/features/feature-provider-engine.md", access: "read"}
+        - {path: "doc/spec/features/feature-config-layer.md", access: "read"}
+      steps:
+        - id: "PH-02-S01"
+          action: "Add or extend the adopted-policy bullet that distinguishes the two layers: the lane-watch late peak window declares a 300-second before-buffer so it opens at 05:55Z and a lane keeps running through the weekday 04:05-05:55Z gap until it is stopped once with a 300-second grace and parked until 10:10Z, while the entry-level admission pause still opens at 04:00Z on the subscription's 7200-second buffer and the paid entry's 0-second buffer still closes admission at 06:00Z."
+          paths:
+            - "doc/guides/provider-conditions-and-parks.md"
+          verify: [{gate: "doc-distribution-guard"}]
+        - id: "PH-02-S02"
+          action: "Re-read the four named spec pages and record that each states the peak-window mechanism or the unchanged shipped/entry-level subscription 7200-second buffer and none states the committed profile window values, so no spec page is edited; keep the aggregate battery as the AC-06 quality-gates obligation."
+          paths:
+            - "doc/spec/features/feature-peak-pausing.md"
+            - "doc/spec/features/feature-provider-profiles.md"
+            - "doc/spec/features/feature-provider-engine.md"
+            - "doc/spec/features/feature-config-layer.md"
+          verify: [{gate: "doc-distribution-guard"}]
+      verify: [{gate: "doc-distribution-guard"}, {gate: "ts-typecheck"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+flags:
+  active: []
+  removed: []
+  risks: []
+notes:
+  - {name: "scope-boundary", readBy: ["pm", "readiness-reviewer", "reviewer"], text: "The fix is the committed profile lane-watch late window only. provider.entries.*.peak.bufferSeconds is the admission layer and is unchanged: the subscription entry keeps 7200 seconds and the paid entry keeps 0, so admission still starts at 04:00Z for the subscription. No packages/** code, no shipped default, no git-ignored overlay, and no authority, permission, merge-policy or decision-policy change. #475, #487, #458 and #490 are not absorbed. The only documentation edit is the adopted-policy section of the guide; the four spec pages are read and left unchanged because they state the mechanism or the unchanged entry-level buffer, not this repository's profile values."}
+  - {name: "verify-and-preflight", readBy: ["coder", "reviewer"], text: "Preflight executes every declared command once on the base, so the new regression suite is not a work command: PH-01 cites the ts-test gate, which runs the suite after delivery, and ts-typecheck. The suite is expected red on the base because the committed late buffer is 7200, and TC-02 and TC-03 are guards that pass on the base. The test reads .jaiship/config.yaml directly, never the resolved effective configuration, and calls decidePeakStops with UTC_ZONE_FACTS. AC-06 is the ts-aggregate gate obligation at the quality-gates state."}
+  - {name: "flags-and-owner-gate", readBy: ["pm", "reviewer"], text: "The diff takes protected-path from .jaiship/config.yaml and irreversible from the changeset, and first-of-a-kind is history-derived because no delivered contract declared .jaiship/config.yaml or the guide as a write path. contract and thin-coverage are recorded as removed: the diff touches no packages/core/src/contracts/** or schemas/** path and no packages/**/src/** file. The PM confirms the active set through contract classify and publishes the protected-path owner gate separately."}
