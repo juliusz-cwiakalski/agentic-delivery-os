@@ -440,6 +440,7 @@ import {
   ECONOMICS_RESTART_SCHEMA_ID,
   type ExternalSystemInstance,
   HARNESS_KINDS,
+  HARNESS_SUPPORTED_VERSION_WINDOW,
   type HandoverState,
   type HarnessCapabilityDeclaration,
   type HarnessEnvironmentBuilder,
@@ -458,6 +459,7 @@ import {
   type HarnessSpawnStarter,
   type HarnessVersionProbe,
   type HarnessVersionVerdict,
+  type HarnessVersionWindowOrigin,
   HOST_INDEX_INITIAL_REVISION,
   type HostIndexEntry,
   IMPLEMENTED_TRACKER_KINDS,
@@ -1986,7 +1988,7 @@ export type ProductionHarnessRefusal = {
   readonly harness?: CommandFailureHarnessDetail;
 };
 
-/** The resolved harness facts one admission discloses (TDR-0041). */
+/** The resolved harness facts one admission discloses (TDR-0041, TDR-0091). */
 export type ProductionHarnessFacts = {
   readonly kind: HarnessKind;
   readonly observedVersion: string | null;
@@ -1994,17 +1996,31 @@ export type ProductionHarnessFacts = {
   readonly mode: HarnessMode;
   /** The mode origin: the delivered default or a declared value (DM-3). */
   readonly modeOrigin?: HarnessModeOrigin;
+  /** The effective window and its origin (GH-480; TDR-0091). */
+  readonly versionWindow: readonly string[];
+  readonly versionWindowOrigin: HarnessVersionWindowOrigin;
 };
+
+/** The exact operator edit the outside refusal names (GH-480; TDR-0091). */
+const HARNESS_VERSION_WINDOW_EDIT_EXAMPLE = 'versionWindow: ["2.5", "2.4", "2.3", "2.2"]' as const;
 
 /** The refusal a resolved facts set implies, or `undefined` when it admits. */
 export const harnessFactsRefusal = (
   facts: ProductionHarnessFacts,
 ): ProductionHarnessRefusal | undefined => {
   if (facts.versionVerdict === "outside") {
+    // One line, each caller-supplied value bounded by the delivered rule; the
+    // effective minors are already grammar-bounded by the configuration
+    // resolver (at most 16 entries of at most 7 characters).
+    const minors = (facts.versionWindow ?? HARNESS_SUPPORTED_VERSION_WINDOW.minors).join(", ");
     return {
       kind: "harness",
       code: "harness.version.unsupported",
-      summary: `observed harness version ${facts.observedVersion ?? "unknown"} is outside the supported window`,
+      summary: `observed harness version ${boundedSummaryValue(
+        facts.observedVersion ?? "unknown",
+      )} is outside harness.versionWindow [${minors}]; declare harness.versionWindow in the repository-local configuration overlay, e.g. ${boundedSummaryValue(
+        HARNESS_VERSION_WINDOW_EDIT_EXAMPLE,
+      )}`,
       harness: {
         kind: facts.kind,
         observedVersion: facts.observedVersion,
@@ -2049,6 +2065,9 @@ export const createHarnessAdmission = (input: {
   readonly kind: HarnessKind;
   readonly mode: HarnessMode;
   readonly modeOrigin?: HarnessModeOrigin;
+  /** The resolved effective window and its origin (GH-480; TDR-0091). */
+  readonly versionWindow: readonly string[];
+  readonly versionWindowOrigin: HarnessVersionWindowOrigin;
   readonly registrations: readonly HarnessAdapterRegistration[];
   readonly versionProbe: HarnessVersionProbe;
   readonly now: () => number;
@@ -2063,6 +2082,7 @@ export const createHarnessAdmission = (input: {
       versionProbe: input.versionProbe,
       now: input.now,
       mode: input.mode,
+      versionWindow: input.versionWindow,
       ...(input.modeOrigin === undefined ? {} : { modeOrigin: input.modeOrigin }),
     });
     if (!instance.ok) {
@@ -2084,6 +2104,8 @@ export const createHarnessAdmission = (input: {
       ...(instance.value.modeOrigin === undefined && input.modeOrigin === undefined
         ? {}
         : { modeOrigin: instance.value.modeOrigin ?? input.modeOrigin }),
+      versionWindow: input.versionWindow,
+      versionWindowOrigin: input.versionWindowOrigin,
     };
     const refusal = harnessFactsRefusal(facts);
     return refusal === undefined ? { ok: true, facts } : { ok: false, error: refusal };
@@ -6379,6 +6401,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         kind: settings.kind,
         mode: settings.mode,
         modeOrigin: settings.modeOrigin,
+        versionWindow: settings.versionWindow.minors,
+        versionWindowOrigin: settings.versionWindow.origin,
         registrations: productionHarnessRegistrations,
         versionProbe: probe,
         now: nowMs,

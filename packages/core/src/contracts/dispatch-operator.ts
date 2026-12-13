@@ -22,7 +22,7 @@ import type {
   DispatchToken,
   SeatBindingBasis,
 } from "./dispatch.js";
-import type { HarnessKind, HarnessOutcome } from "./harness.js";
+import type { HarnessKind, HarnessOutcome, HarnessVersionWindowOrigin } from "./harness.js";
 
 /* ------------------------------------------------------------------------- */
 /* The query family.                                                         */
@@ -279,6 +279,13 @@ export type DispatchStatusData = {
    * absent or `unknown`.
    */
   readonly sessionActivity?: DispatchSessionActivity;
+  /**
+   * The effective version window the lane was admitted under and its origin
+   * (GH-480; TDR-0091). Additive and optional: carried from the lane record,
+   * absent on a pre-change lane and never an envelope member.
+   */
+  readonly versionWindow?: readonly string[];
+  readonly versionWindowOrigin?: HarnessVersionWindowOrigin;
 };
 
 /** `dispatch log <ref> [--tail <n>]` (API-2). */

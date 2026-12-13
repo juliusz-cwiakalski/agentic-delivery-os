@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-480"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-74dc24d2bd9d682e3c885bf00e003cae"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Owner acceptance of the irreversible changeset path: GH-480 adds .changeset/gh-480-harness-version-window-admission-minor.md (surface map pattern .changeset/** = irreversible). The rollback is a plain revert of the change's commits; no migration or data repair is needed because every added record member is optional and validated only when present. Answering with --flag irreversible records the owner's confirmation of that flag; a refusal is a signed removal after review. Nothing in this gate changes authority, permission, merge or decision policy."
+    owner: "owner"
+    askedAt: "2026-12-12T20:07:24.711Z"
+decisions: []

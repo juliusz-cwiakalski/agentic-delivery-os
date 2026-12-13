@@ -1593,7 +1593,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "HARNESS_VERSION_PROBE_TIMEOUT_MS",
     "HARNESS_VERSION_VERDICTS",
     "HARNESS_VERSION_WARNINGS",
+    "HARNESS_VERSION_WINDOW_MAX_MINORS",
+    "HARNESS_VERSION_WINDOW_MINOR_PATTERN",
+    "HARNESS_VERSION_WINDOW_ORIGINS",
     "HARNESS_VERSION_WINDOW_RULE",
+    "isHarnessVersionWindow",
     "normalizeStoredHarnessVersion",
   ],
   "core/src/contracts/harness-telemetry.ts": [

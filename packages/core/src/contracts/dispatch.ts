@@ -20,6 +20,7 @@ import type {
   HarnessSeatBinding,
   HarnessSessionHandle,
   HarnessVersionVerdict,
+  HarnessVersionWindowOrigin,
 } from "./harness.js";
 import type { CommandResultError } from "./result.js";
 
@@ -372,6 +373,13 @@ export type DispatchAttemptRecord = {
   /** The selected integration mode, and its origin (DEC-2, TDR-0042). */
   readonly mode?: HarnessMode;
   readonly modeOrigin?: HarnessModeOrigin;
+  /**
+   * The effective version window this attempt ran under and its origin
+   * (GH-480; TDR-0091). Additive and optional: absent on a pre-change record,
+   * validated when present, and never a failure-envelope member.
+   */
+  readonly versionWindow?: readonly string[];
+  readonly versionWindowOrigin?: HarnessVersionWindowOrigin;
   /**
    * The run this attempt's terminal iteration observed from its start to its
    * end (GH-426 DM-1, DEC-5, DEC-12). Present exactly when the terminal
@@ -786,6 +794,13 @@ export type DispatchLaneRecord = {
    * and whose surfaces answer the `resolved-at-read` basis instead.
    */
   readonly seats?: DispatchLaneSeats;
+  /**
+   * The effective version window the lane was admitted under and its origin
+   * (GH-480; TDR-0091). Additive and optional: absent on a pre-change record
+   * and on a lane whose facts were not resolved; validated when present.
+   */
+  readonly versionWindow?: readonly string[];
+  readonly versionWindowOrigin?: HarnessVersionWindowOrigin;
   readonly recordedAt: string;
 };
 
