@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-475"
-revision: 16
-generatedBy: "contract set@0.1.0"
+revision: 17
+generatedBy: "contract revise@0.1.0"
 title: "dispatch stop mounts the operator stop surface and resolves a running lane's repository"
 kind: "fix"
 changeType: "fix"
@@ -121,7 +121,7 @@ work:
   phases:
     - id: "PH-01"
       title: "Mount the operator stop and resolve a running lane's repository"
-      goal: "The composed production dispatch runtime supplies stop through one factory shared with the inner run composition's stop member, resolving harness settings per invocation so a rejected resolution keeps the run arm's answer; the stop request resolves the checkout identity exactly as status does when the ref names a lane record or a queued entry and answers undefined otherwise, so a live lane parks once and its terminate seam is signalled once, the five refusal arms, both canonical until forms and the queued-entry gate stay as declared, and GH-999 keeps the named identity refusal."
+      goal: "The composed production dispatch runtime supplies stop through one factory shared with the inner run composition's stop member, resolving harness settings per invocation so a rejected resolution answers the stop's own explicitly declared `input.value.rejected`, not the run arm's `resolution.code`; the stop request resolves the checkout identity exactly as status does when the ref names a lane record or a queued entry and answers undefined otherwise, so a live lane parks once and its terminate seam is signalled once, the five refusal arms, both canonical until forms and the queued-entry gate stay as declared, and GH-999 keeps the named identity refusal."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-07"]
       paths:
         - "packages/cli/src/production.ts"
@@ -130,7 +130,7 @@ work:
         - "tests/behaviour/dispatch-stop-handoff.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Extract the run path's stop composition into one factory over the delivered ports (resolveRepository, lanes, parks, terminate from the harness session port built by `harnessFor`, appendPark, newEpisodeId, profileGraceMsFor, killGraceMs, mainCheckout), and mount a `stop` member on the production dispatch runtime literal that resolves the harness settings per invocation and delegates to that factory, so `dispatch stop` reaches executeDispatchStop instead of the missing-surface refusal; a rejected settings resolution answers `input.value.rejected` with summary `harness configuration rejected (<code>)`, the run arm's answer, and writes nothing. Bind the terminate tree inside `harnessFor` as `facts.harnessTerminateTree ?? productionTerminateTree`, and leave the automatic in-lane peak watch's own stop closure unchanged."
+          action: "Extract the run path's stop composition into one factory over the delivered ports (resolveRepository, lanes, parks, terminate from the harness session port built by `harnessFor`, appendPark, newEpisodeId, profileGraceMsFor, killGraceMs, mainCheckout), and mount a `stop` member on the production dispatch runtime literal (API-01) that resolves the harness settings per invocation and delegates to that factory, so `dispatch stop` reaches executeDispatchStop instead of the missing-surface refusal; a rejected settings resolution answers the stop's own explicitly declared `input.value.rejected` with summary `harness configuration rejected (<code>)` and writes nothing, deliberately not the run arm's `code: resolution.code` answer (for example `config.value.invalid`), as AC-07 declares. Bind the terminate tree inside `harnessFor` as `facts.harnessTerminateTree ?? productionTerminateTree`, the API-04 injection seam, and leave the automatic in-lane peak watch's own stop closure unchanged."
           paths:
             - "packages/cli/src/production.ts"
           verify: [{gate: "ts-typecheck"}]
