@@ -1,11 +1,14 @@
 /**
  * The derived phase commit message (GH-436 F-8; DEC-05; AC-12, AC-13).
  *
- * The subject is `feat(<ref>): <phase title>` and the body carries the phase's
- * acceptance criteria, then the handover's `done` and `deviations` lines. The
- * derivation is total and pure: no model call and no transport, so the message
- * cannot drift from the phase it names. A title that is not a verb phrase with
- * an object is refused `change.phase.title.invalid` before anything is staged.
+ * The subject is `feat(<ref>): <phase title with its first character
+ * lowercased>` and the body carries the phase's acceptance criteria, then the
+ * handover's `done` and `deviations` lines. The stored title stays capitalized:
+ * only the subject's post-colon text starts lowercase, which is what satisfies
+ * the repository's conventional-commit `subject-case` rule. The derivation is
+ * total and pure: no model call and no transport, so the message cannot drift
+ * from the phase it names. A title that is not a verb phrase with an object is
+ * refused `change.phase.title.invalid` before anything is staged.
  */
 import type { CommitMessageDraft } from "#contracts";
 import { phaseTitleViolation } from "./lint-change.js";
@@ -37,6 +40,10 @@ export type PhaseCommitDerivation =
 
 const oneLine = (value: string): string => value.replace(/\s+/gu, " ").trim();
 
+/** Lowercase only the first character, so a proper-noun run keeps its shape. */
+const lowerFirst = (value: string): string =>
+  value.length === 0 ? value : `${value.charAt(0).toLowerCase()}${value.slice(1)}`;
+
 const boundedLine = (value: string): string => {
   const line = oneLine(value);
   return line.length <= PHASE_COMMIT_BODY_MAX_COLUMNS
@@ -57,7 +64,10 @@ export const phaseCommitBodyLines = (facts: PhaseCommitFacts): readonly string[]
 
 /**
  * Derive the phase commit. A title that is not a verb phrase is refused with
- * the delivered lint code; a valid title is never truncated. The type is the
+ * the delivered lint code; a valid title is never truncated. The subject starts
+ * lowercase (the stored title's first character is lowercased in the subject
+ * only) so it satisfies the repository's conventional-commit `subject-case`
+ * rule while the artifact keeps its capitalized title. The type is the
  * skeleton's declared type (a lifecycle delivery phase is `feat`, a plan phase
  * with no mapping is the documented default), never a free choice.
  */
@@ -73,7 +83,7 @@ export const derivePhaseCommitMessage = (
   return {
     ok: true,
     message: {
-      subject: `${type}(${facts.changeRef}): ${facts.title.trim()}`,
+      subject: `${type}(${facts.changeRef}): ${lowerFirst(facts.title.trim())}`,
       ...(lines.length === 0 ? {} : { body: lines.join("\n") }),
       breaking: false,
     },
