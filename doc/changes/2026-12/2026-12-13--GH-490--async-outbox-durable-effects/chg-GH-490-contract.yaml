@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 77
+revision: 78
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -257,6 +257,15 @@ work:
         - "tests/structure/ceremony-contract.test.ts"
         - "tests/structure/dispatch-attempts-taxonomy.test.ts"
         - "tests/structure/verify-gates-suite-map-contract.test.ts"
+        - "tests/checks/seat-binding-vocabulary.test.ts"
+        - "tests/structure/merge-classification-conformance.test.ts"
+        - "tests/structure/cross-repository-contract.test.ts"
+        - "tests/structure/supervision-error-family.test.ts"
+        - "tests/behaviour/error-classification.test.ts"
+        - "tests/behaviour/state-error-classification.test.ts"
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
+        - "tests/fixtures/envelope/golden/commit-phase-atomic.json"
+        - "tests/fixtures/envelope/golden/commit-phase-transition-only.json"
       steps:
         - id: "PH-02-S01"
           action: "Add the co-built append seam appendTransitionWithEffects and appendCloseoutWithEffects that build the sync record and the async intents before one appendBatch, sync record first live and intent first offline, and return {committed, queued, dropped}"
@@ -335,6 +344,8 @@ work:
         - "tests/behaviour/state-service-telemetry.test.ts"
         - "tests/behaviour/state-service-process.test.ts"
         - "packages/core/src/state/service/server.ts"
+        - "tests/behaviour/change-surface-entrypoint.test.ts"
+        - "tests/behaviour/change-surface-t4-entrypoint.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Add per-shard pending, oldest age, applied, dead-lettered and dropped to the stats snapshot, the state service stats verdict (with the optional shard selector) and the telemetry artifact, naming an unloaded shard unknown"
