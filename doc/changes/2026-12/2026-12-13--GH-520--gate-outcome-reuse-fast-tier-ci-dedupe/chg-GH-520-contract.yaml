@@ -1,0 +1,339 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-520"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
+kind: "feature"
+changeType: "feat"
+deliveryRequest:
+  title: "feat(GH-520): reuse a green gate outcome for an unchanged tree and dedupe CI"
+  description: "Reuse a green full-tier gate outcome for an unchanged product tree, tier the gates fast versus full, and deduplicate CI runs for one head.\n\nProblem: the local `pnpm check` battery costs 35 to 115 minutes per run and re-runs unchanged for an evidence-only commit under `doc/changes/**`; GitHub Actions runs every `push` and `pull_request` trigger with no concurrency group, so one final head pays three to four full 48 to 60 minute runs.\n\nWhat lands:\n- the capsule `gate.outcome` payload gains the optional provenance keys `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash` and `reusedFromSha`; the payload stays closed and an undeclared key is still refused\n- one pure product tree identity over the committed tree (mode, type and blob sha per path) with the declared evidence-only exclusions, the merge-base identity of the declared integration base and the toolchain identity from the repository pins\n- a reuse rule that accepts only a green full-tier outcome whose product, base and toolchain identities equal the current ones, appends the reuse at the current head inside the recorded gate set, and reports `reusedFromSha` provenance in seconds\n- the `verify gate-run` verb: evaluate, reuse or run the declared tier, then record one `gate.outcome` carrying the tier and the identity\n- one tier declaration in `.jaiship/config.yaml` projected by one closed step table, consumed by both `pnpm check:fast` and the CLI, with `pnpm check` and its twenty-one-step chain unchanged\n- a CI concurrency group keyed on the head identity with `cancel-in-progress` for every ref except `main-tools`, no trigger narrowing and no required job or display-name change\n- the `ci-topology` guard revised to pin the concurrency group and the `main-tools` cancellation exception\n\nCompatibility: no authority, permission, merge-policy or decision-policy change; no capsule event kind added; `pnpm check` keeps its delivered chain and stays the full tier the merge candidate requires.\n\nProof: the contract's eight criteria each carry a proof obligation discharged by a named test in an existing suite, and the machine gates are `jaiship lint change GH-520`, `jaiship preflight GH-520` and `jaiship plan validate GH-520`.\n"
+squash:
+  commitTitle: "feat(GH-520): reuse a green gate outcome for an unchanged tree and dedupe CI"
+  commitMessage: "Reuse a green full-tier gate outcome whose product tree, merge-base and toolchain identities equal the current ones, so an evidence-only commit under `doc/changes/**` or `.changeset/**` reuses the recorded outcome with `productTreeHash` and `reusedFromSha` provenance instead of paying the battery again.\n\nAdd the `verify gate-run` verb and one tier declaration projected by one closed step table, consumed by both `pnpm check:fast` and the CLI. The full tier keeps the delivered twenty-one-step `pnpm check` chain and stays the only evidence the merge candidate accepts.\n\nDeduplicate CI runs with a concurrency group keyed on the head identity, cancelling superseded runs for every ref except `main-tools`, and pin that posture in the revised `ci-topology` guard.\n"
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "A green full-tier gate outcome becomes reusable evidence for a later head with the same product tree identity, the battery gains a declared fast tier beside the unchanged full chain, and the CI workflow cancels superseded runs for one head without a duplicate push and pull-request battery, with every reuse and every tier recorded as a capsule gate.outcome carrying the identity it was decided on."
+  docs:
+    - "doc/spec/features/feature-capsule.md"
+    - "doc/spec/features/feature-verify-gates.md"
+    - "doc/spec/features/feature-config-layer.md"
+    - "doc/spec/features/feature-quality-gates-and-pr.md"
+    - "doc/spec/features/feature-workflow-family.md"
+    - "doc/planning/oss-tooling/milestones/m1/commands/verify-change.md"
+  scope:
+    in:
+      - "The capsule gate.outcome payload gains the optional provenance keys tier, productTreeHash, baseTreeHash, toolchainHash and reusedFromSha, and no other key is added"
+      - "One pure product tree identity over the committed tree (mode, type and blob sha per path) with the declared evidence-only exclusions, the merge-base identity of the declared integration base and the toolchain identity read from the repository pins"
+      - "A reuse rule that accepts only a green full-tier outcome whose product, base and toolchain identities all equal the current ones and appends the reuse at the current head inside the recorded gate set"
+      - "The verify gate-run verb: evaluate, reuse or run the declared tier, then record one gate.outcome carrying the tier and the identity"
+      - "One tier declaration in .jaiship/config.yaml and one closed step table in core, projected once and consumed by both pnpm check:fast and the CLI, with pnpm check and its twenty-one-step chain unchanged"
+      - "A CI concurrency group keyed on the head identity with cancel-in-progress for every ref except main-tools, no trigger narrowing and no required job or display name change"
+      - "The ci-topology guard revised to pin the concurrency group and the main-tools cancellation exception, with its tests"
+      - "The reconciled current truth, the decision record and a minor changeset"
+    interfaces:
+      - {id: "API-1", surface: "the capsule gate.outcome payload", impact: "modified", contract: "required keys gateSet, headSha and gates stay; optional becomes tier, productTreeHash, baseTreeHash, toolchainHash and reusedFromSha, each a bounded one-line string; the payload stays closed, so a key outside those sets is still refused as an undeclared payload key and a payload with only the required keys validates unchanged; tier is fast or full, the three hashes are lower-case hex of the declared digest width, and reusedFromSha is a full 40-character commit sha that names the head whose outcome was reused"}
+      - {id: "API-2", surface: "the product tree identity and the tree read port", impact: "added", contract: "one pure identity over the committed tree entries (path, mode, type and blob sha) that excludes exactly the declared evidence-only prefixes and returns the digest, the excluded-path count and the ordered excluded prefixes; one merge-base identity computed the same way at the merge base of the declared integration base; one toolchain identity over the declared pins; and one injected tree read port that returns the bounded entry list of a commit without a network, a working-tree read or an unbounded walk"}
+      - {id: "API-3", surface: "the reuse decision", impact: "added", contract: "a pure decision over the recorded gate.outcome list and the current identity that answers reuse with the recorded head and gate set, or run with the reason set; it accepts only a green full-tier outcome whose productTreeHash, baseTreeHash and toolchainHash all equal the current ones, refuses a fast-tier outcome for a full-tier question, and refuses reuse when the working tree is not clean"}
+      - {id: "API-4", surface: "the verify family", impact: "modified", contract: "the family gains gate-run beside change, gates and deploy: verify gate-run <ref> [--tier fast|full] [--head <sha>] [--json]; it evaluates the identity, reuses a matching recorded outcome by appending one gate.outcome at the current head, or runs the declared tier step by step and then records the outcome with the tier and the identity; a re-run at the same head appends nothing; the family's other subcommands keep their grammar and exits"}
+      - {id: "API-5", surface: "the typed verify configuration branch and the tier declaration", impact: "modified", contract: "verify keeps suite-map and gains tiers, an ordered map of fast and full to the closed step identifiers, and evidence-paths, the declared extra evidence-only prefixes; the closed step table maps each identifier to one argv vector with no caller-supplied token; the full tier must name every step of the aggregate chain and the fast tier must be a subset of it; a forbidden exclusion prefix, an unknown step identifier or a tier that breaks the subset relation is refused config.value.invalid, and an absent branch keeps the delivered behaviour with no reuse"}
+      - {id: "API-6", surface: "the CI workflow and the topology guard", impact: "modified", contract: "ci.yml gains one workflow-level concurrency block whose group is keyed on the head identity so a push run and a pull-request run for one head share it, with cancel-in-progress false for main-tools and true for every other ref; the triggers, the seventeen TypeScript jobs, the seven bash jobs, their display names and their pull_request execution are unchanged; ci-topology gains the two pinned facts as additions and keeps its job set, its additions-only diff and its delivery-branch push coverage"}
+  nonGoals:
+    - {id: "NG-01", statement: "No authority, permission, merge-policy or decision-policy change, and no owner gate is opened or closed by this change"}
+    - {id: "NG-02", statement: "No capsule event kind, record kind, schema version bump or migration: the gate.outcome payload gains optional keys only"}
+    - {id: "NG-03", statement: "No trigger narrowing and no required check removal: no job id or display name changes, and main-tools keeps its required checks and its uncancelled runs"}
+    - {id: "NG-04", statement: "No change to the verify gates CI read: check-run evidence, the five gate ids, the merge gate set and the merge.gate-verification record keep their delivered semantics"}
+    - {id: "NG-05", statement: "No new dependency, package or subpath, and no network, credential or egress surface"}
+    - {id: "NG-06", statement: "No agent or command prompt change: the tier is a tool surface and the delivered narrow-check rule already routes the repository-wide battery to the gates state"}
+    - {id: "NG-07", statement: "No absorption of tickets #517, #518 or #519, and no private or cloud content, name or surface"}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given a green full-tier gate outcome recorded at a head whose product tree identity equals the current one and a later commit that touches only doc/changes/** or .changeset/**, when verify gate-run <ref> runs, then it appends exactly one gate.outcome at the current head inside the recorded gate set identity, carrying productTreeHash, baseTreeHash, toolchainHash, tier full and reusedFromSha naming the recorded head, appends no second event on a re-run, answers with that provenance, and completes without spawning a gate step."}
+  - {id: "AC-02", type: "example", statement: "Given any edit to a product, test, script, agent, configuration, workflow or lockfile path, a modified or untracked working-tree file, a different merge base or a changed toolchain pin, when verify gate-run <ref> runs, then no recorded outcome matches, the declared tier runs, and a fast-tier outcome is never accepted as evidence for a full-tier question."}
+  - {id: "AC-03", type: "property", statement: "Given the declared tiers, when each tier is read, then every fast-tier step is a member of the full tier's ordered steps, each fast step's measured duration is below 300 s on the reference host and recorded in the change's measurements, the full tier's steps equal the delivered twenty-one-step pnpm check chain, and a full-tier green for the current product tree identity remains the only evidence the merge candidate accepts."}
+  - {id: "AC-04", type: "example", statement: "Given two runs for one head (a push and a pull_request) and a superseded head on the same pull request, when the workflow starts, then both runs share one concurrency group keyed on the head, the superseded run is cancelled, the newer run continues, no run on main-tools is cancelled, every required bash and TypeScript job keeps its pull_request execution and its display name, and the revised topology guard refuses a group that is not head-keyed and a cancellation enabled on main-tools."}
+  - {id: "AC-05", type: "example", statement: "Given the delivered aggregate chain, when pnpm check runs, then its twenty-one steps keep their order and literals, the new check:fast script does not enter the chain, the fast tier adds no step to it, the surface-map and changeset-precheck steps keep their positions, and the gate exits 0 on the change's head."}
+  - id: "AC-06"
+    type: "table"
+    statement: "Given the product tree identity, then each listed edit moves it or leaves it exactly as this table states."
+    vectors:
+      - {input: "a commit that adds doc/changes/<folder>/chg-GH-520-pm-notes.yaml", expected: "identical product tree identity, reuse applies"}
+      - {input: "a commit that adds .changeset/gh-520-gate-outcome-reuse-minor.md", expected: "identical product tree identity, reuse applies"}
+      - {input: "an edit under packages/", expected: "the identity changes and the tier runs"}
+      - {input: "an edit under tests/", expected: "the identity changes and the tier runs"}
+      - {input: "an edit under scripts/", expected: "the identity changes and the tier runs"}
+      - {input: "an edit under .opencode/", expected: "the identity changes and the tier runs"}
+      - {input: "an edit to .jaiship/config.yaml or .github/workflows/**", expected: "the identity changes and the tier runs"}
+      - {input: "an edit to pnpm-lock.yaml or to a package manifest", expected: "the identity changes and the tier runs"}
+      - {input: "a changed bun pin or packageManager field", expected: "the toolchain identity changes and the tier runs"}
+      - {input: "a verify.evidence-paths entry naming README.md or any product, test, script, agent, configuration or workflow prefix", expected: "refused config.value.invalid before any reuse is computed"}
+  - {id: "AC-07", type: "example", statement: "Given the extended gate.outcome payload declaration, when a payload carrying tier, productTreeHash, baseTreeHash, toolchainHash and reusedFromSha is appended, then it validates, a payload carrying a key outside the declared required and optional sets is still refused as an undeclared payload key, a delivered payload with only gateSet, headSha and gates validates unchanged, and the capsule payload table lists exactly the declared sets."}
+  - {id: "AC-08", type: "example", statement: "Given the reconciled pages, the decision record and the release, when the current-truth checks run, then the capsule page states the provenance keys, the verify-gates page states the reuse rule and the tiers, the config-layer page states the two declared keys, the quality-gates page states the fast and full tiers and the CI concurrency posture, the workflow-family page states that a reused outcome satisfies gatesGreen at the current head, TDR-0094 is indexed in 00-index.md and the register, and the changeset names a minor release."}
+facts:
+  - {id: "VFACT-01", statement: "The gate.outcome payload is closed and currently carries no optional key.",
+     check: {kind: "read", target: "packages/core/src/contracts/capsule.ts#CAPSULE_PAYLOAD_FIELDS", observed: "CAPSULE_PAYLOAD_FIELDS declares gate.outcome required gateSet, headSha and gates with optional: [], and CapsuleGatePayload carries exactly those three fields."}}
+  - {id: "VFACT-02", statement: "An undeclared payload key is refused, so optional keys are a declared contract change.",
+     check: {kind: "read", target: "packages/core/src/domain/capsule.ts#payloadFieldViolations", observed: "payloadFieldViolations builds the allowed set from required plus optional and reports undeclared payload key for every other key, so a new key without a declaration is a refusal."}}
+  - {id: "VFACT-03", statement: "The gate event key is the gate set identity plus the head SHA, not a tree identity.",
+     check: {kind: "read", target: "packages/core/src/domain/capsule.ts#capsuleGateEventKey", observed: "capsuleGateEventKey derives the key from [gateSet, headSha], so a second head with the same tree needs its own event key."}}
+  - {id: "VFACT-04", statement: "The gates guard fact reads the latest delivery.merge.gates.v1 outcome and ignores lint and preflight gate sets.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#gatesGreen", observed: "gatesGreen is a gateVerdict over gateSet.startsWith(delivery.merge.gates.v1), while lintPasses and preflightPassed read change.lint.v1 and change.preflight.v1 separately."}}
+  - {id: "VFACT-05", statement: "verify gates reads CI check-run evidence and appends a verification record; it runs no local battery.",
+     check: {kind: "read", target: ["packages/cli/src/commands/verify-gates.ts#appendGateCapsule", "packages/core/src/domain/verify-gates.ts#evaluateHeadCi"], observed: "evaluateHeadCi evaluates check-run facts and appendGateCapsule appends one gate.outcome; the 35 to 115 minute cost the ticket measures is the local aggregate chain the runner executes."}}
+  - {id: "VFACT-06", statement: "verify.suite-map is the one delivered verify key and the branch is typed.",
+     check: {kind: "read", target: ["packages/core/src/config/catalog.ts#VERIFY_BRANCH", "packages/core/src/contracts/verify-gates.ts#VERIFY_SUITE_MAP_CONFIG_KEY"], observed: "VERIFY_BRANCH declares exactly one key, suite-map, and VERIFY_SUITE_MAP_CONFIG_KEY is verify.suite-map, so a new key is a declared branch and schema change."}}
+  - {id: "VFACT-07", statement: "The CLI topology guard pins the job sets, the pull_request target, the delivery-branch push and an additions-only ci.yml edit.",
+     check: {kind: "read", target: ["scripts/checks/ci-topology.ts#BASH_JOBS", "scripts/checks/ci-topology.ts#removedLineViolations"], observed: "BASH_JOBS and TS_JOBS pin the job ids, validate pins pull_request to main-tools and a delivery-branch push, and removedLineViolations refuses every removed ci.yml line outside the bash-tests run block."}}
+  - {id: "VFACT-08", statement: "No ts- gate job may carry a bypass construct.",
+     check: {kind: "read", target: "scripts/checks/ci-bindingness.ts#FORBIDDEN", observed: "FORBIDDEN refuses continue-on-error, || true, set +e, if: always() and exit 0 in every job whose id starts with ts-."}}
+  - {id: "VFACT-09", statement: "The workflow declares no concurrency group today.",
+     check: {kind: "read", target: ".github/workflows/ci.yml#on", observed: "ci.yml triggers on push to main, main-tools, feat/** and fix/** and on pull_request to main and main-tools, and declares no concurrency key."}}
+  - {id: "VFACT-10", statement: "The aggregate check chain has twenty-one steps and its order is pinned.",
+     check: {kind: "read", target: ["package.json#check", "tests/gate/gate-wiring-invariants.test.ts#PRECHECK_STEP"], observed: "package.json check chains lint, format:check, typecheck, the changeset pre-check, test, check:boundaries and the fourteen invariant steps, and the invariants suite asserts steps.length is 21 with the pre-check before pnpm test."}}
+  - {id: "VFACT-11", statement: "The selective test runner is the one declared data-driven selector under pnpm test.",
+     check: {kind: "read", target: "scripts/gate/battery-durations.ts#FAIL_OPEN_CONDITIONS", observed: "battery-durations run is what pnpm test invokes and it declares the five fail-open conditions, so a new tier must reuse it rather than invent a second selector."}}
+  - {id: "VFACT-12", statement: "A new package.json script may not be an alternate aggregate, and check:fast is not one.",
+     check: {kind: "read", target: "scripts/checks/script-surface.ts#ALTERNATE_AGGREGATES", observed: "ALTERNATE_AGGREGATES is verify, ci, all, validate and precommit, so check:fast is permitted while the aggregate check keeps its ordered named chain and its no-bypass rule."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "How does a gate outcome carry the identity it was decided on, when the capsule payload is closed?", choice: "The delivered gate.outcome keeps its required keys and gains five optional provenance keys in CAPSULE_PAYLOAD_FIELDS and in CapsuleGatePayload: tier, productTreeHash, baseTreeHash, toolchainHash and reusedFromSha. No new event kind, record kind or schema id appears. A payload without them stays valid, so every delivered event parses unchanged.",
+   why: "The payload is closed by construction (VFACT-01, VFACT-02), so a key that is written without being declared is a damaged event; declaring the keys in the same revision that writes them is the one change that keeps the record closed and auditable.", consequences: ["The capsule payload table in the capsule page lists the two sets exactly.", "An older binary refuses an event that carries an undeclared key, so the writer and the reader ship in one release and RSK-01 names the downgrade.", "The gates array keeps one bounded entry per evaluated gate, so the reuse record carries the same gate identities it reuses."], status: "accepted"}
+  - {id: "DEC-02", question: "What is the product tree identity, and what does it exclude?", choice: "A digest over git ls-tree -r entries of the head, each contributing its mode, type and blob sha and its path, with the evidence-only prefixes removed: doc/changes/ and .changeset/ are built in, and verify.evidence-paths may add prefixes that are refused config.value.invalid when they name a product, test, script, agent, configuration or workflow prefix. The base identity is the same digest at the merge base of the declared integration base, and the toolchain identity is a digest over the declared pins, being the bun version pin, the packageManager field and the lockfile digest.",
+   why: "One git read is cheap, reproducible and covers every product, test, script, agent, configuration and lockfile path, which is exactly the invalidation the ticket asks for.", consequences: ["An evidence-only commit leaves the identity unchanged.", "An untracked or modified working-tree file is not in the identity, so the reuse decision refuses a dirty tree.", "A submodule pointer and a symlink mode contribute their recorded entry, not their content."], status: "accepted"}
+  - {id: "DEC-03", question: "When may a recorded outcome be reused, and what does the reuse write?", choice: "Only a green full-tier outcome whose productTreeHash, baseTreeHash and toolchainHash all equal the current ones, with a clean working tree, is reusable. The reuse appends one gate.outcome at the current head inside the recorded gate set identity, carrying the same gate entries plus the three hashes, tier full and reusedFromSha. A fast-tier outcome is never reused for a full-tier question, a mismatch runs the tier, and a re-run at the same head appends nothing because the event key is the gate set plus the head.",
+   why: "The guard fact reads the latest delivery.merge.gates.v1 outcome (VFACT-04) and the event key is head-bound (VFACT-03), so a reuse at a new head is the only shape that both satisfies the guard and keeps the record honest.", consequences: ["Seconds-scale reuse is a new record, never a rewrite.", "The merge candidate still needs a full-tier green for the current identity.", "The recorded head stays visible through reusedFromSha."], status: "accepted"}
+  - {id: "DEC-04", question: "What are the fast and full tiers, and which one the merge candidate needs?", choice: "The full tier is the delivered twenty-one-step pnpm check chain, unchanged. The fast tier is a declared subset of those steps that runs no bun test battery: lint, format:check, typecheck, check:boundaries, prompt-conformance, help-guide-coverage, contract-schema-examples, exports-parity and namespace-tree, each measured below 300 s per step. A fast-tier green is recorded with tier fast and is never accepted as merge evidence; the merge candidate requires a full-tier green for the current product tree identity.",
+   why: "The battery dominates the measured cost and a subset that excludes it is the only tier that fits the five-minute bound, while keeping the full chain as the one merge authority avoids a second definition of done.", consequences: ["A fast run cannot silently stand in for a full one.", "A step over 300 s is reported over and re-decided through OQ-01.", "pnpm check keeps its chain, its order and its literals."], status: "accepted"}
+  - {id: "DEC-05", question: "Where does the tier definition live so pnpm check:fast and the CLI cannot drift?", choice: "One closed step table in core maps each step identifier to one argv vector and declares the tier membership; the typed verify.tiers branch declares the ordered identifiers per tier; one pure projection turns the declaration into the ordered plan. package.json check:fast runs scripts/gate/tier.ts fast, which consumes that projection, and verify gate-run consumes the same projection through an injected spawn port. No caller input reaches argv.",
+   why: "Two hand-kept lists would drift on the first new check; one table plus one projection makes the CLI and the script the same definition, and a declared step vector is code, not agent input, so no caller token is ever spawned.", consequences: ["A step added to the chain is added to the table once and the full tier refuses a declaration that omits it.", "The script and the verb print the same ordered steps.", "The spawn port is injected, so the tests need no child process."], status: "accepted"}
+  - {id: "DEC-06", question: "How are duplicate CI runs removed without weakening a required check?", choice: "ci.yml gains one workflow-level concurrency block whose group is keyed on the head identity, so the push run and the pull_request run for one head share a group, with cancel-in-progress false for main-tools and true for every other ref. No trigger is narrowed, no job is removed, renamed or reordered, and every required job keeps its pull_request execution. The ci-topology guard gains the two pinned facts as additions.",
+   why: "The additions-only rule (VFACT-07) makes a concurrency block the only edit that passes untouched, and cancelling on main-tools would drop the run branch protection reads.", consequences: ["A superseded PR head is cancelled and the newer head continues.", "A main-tools run is never cancelled.", "The guard revision pins the posture instead of relaxing a rule."], status: "accepted"}
+  - {id: "DEC-07", question: "Is the ci-topology guard revision a relaxation or an addition?", choice: "An addition: the guard gains a concurrency check that requires a head-keyed group, refuses a group that is not keyed on the head, and requires cancel-in-progress false for main-tools. Its job sets, its additions-only diff, its pull_request target and its delivery-branch push coverage are unchanged.",
+   why: "A dedupe that no guard pins is a comment; a relaxation would let a later change remove a required check silently.", consequences: ["The guard's own tests gain the two refusal cases.", "A hand edit that drops the concurrency block fails ts-invariants.", "No delivered guard rule is weakened."], status: "accepted"}
+  - {id: "DEC-08", question: "What does this change owe the record and the release?", choice: "TDR-0094-gate-outcome-reuse-and-ci-run-dedupe.md at the next free id record the provenance contract, the identity, the reuse rule, the tiers and the CI posture; the register and 00-index gain the row; a minor changeset lands because a new verb and two configuration keys are consumer-visible.",
+   why: "The reuse rule is a hard-to-reverse evidence decision with a cross-repository effect and the config branch is a public shape, so both need a record rather than a comment.", consequences: ["The decision record is indexed and the register row exists.", "The changeset names the five fixed-group packages at minor.", "No delivered decision is superseded."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "What the reference host sustains per fast-tier step is unmeasured until implementation.",
+   default: "The declared nine-step fast tier and the 300 s per-step bound stand; PH-03 records the measured durations and a step over the bound re-opens this decision rather than being restated as met."}
+  - {id: "OQ-02", question: "Does any repository need an evidence-only prefix beyond doc/changes/ and .changeset/?",
+   default: "Only the two built-in prefixes are excluded; any addition is declared in verify.evidence-paths with its own decision because an exclusion can hide a product change."}
+  - {id: "OQ-03", question: "Should reuse carry an age bound as well as an identity bound?",
+   default: "No age bound: the three identities decide, and a toolchain pin change or a base move invalidates the reuse."}
+  - {id: "OQ-04", question: "Should the concurrency group also cancel runs on the integration branch when a newer main-tools commit lands?",
+   default: "No: main-tools is never cancelled, and every other ref is cancelled by the newer head of its own group."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "An evidence-only commit reuses a green full-tier outcome with verifiable provenance.", observable: "verify gate-run over a change whose recorded full-tier outcome matches the current identity and whose only later commits touch doc/changes/** and .changeset/**.", predicate: "Exactly one gate.outcome is appended at the current head inside the recorded gate set, it carries productTreeHash, baseTreeHash, toolchainHash, tier full and reusedFromSha, a re-run appends nothing, and no gate step is spawned.", method: "test", notProven: "An outcome whose recording process was wrong about its own tree, which no local read can detect.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "Any product, test, script, agent, configuration, workflow or lockfile edit, a dirty tree and a fast-tier outcome all force a run.", observable: "The reuse decision over each invalidation vector and over a recorded fast-tier outcome.", predicate: "Each listed edit yields run with its reason, a fast-tier outcome never answers a full-tier question, and only a clean tree with three equal identities yields reuse.", method: "test", notProven: "An untracked build artifact that changes a test outcome without changing the committed tree, which the clean-tree rule covers only while it is untracked.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "The fast tier is a declared subset, bounded per step, and the full tier is the unchanged chain the merge candidate needs.", observable: "The projected plans of both tiers, the aggregate chain literal, and the recorded per-step durations.", predicate: "Every fast step is a full-tier step, the full tier equals the twenty-one-step chain in order, each fast step is recorded below 300 s, and a fast-tier outcome is refused as full-tier evidence.", method: "test", notProven: "Host contention beyond the recorded distribution, which the measurement discloses instead of hiding.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "One head, one battery, and no cancellation on main-tools.", observable: "The parsed workflow concurrency block, the job set and display names, and the revised guard's verdicts over a head-keyed group, a non-head-keyed group and a main-tools cancellation.", predicate: "The group is head-keyed, cancel-in-progress is false for main-tools and true otherwise, every required job keeps its pull_request execution and display name, and the guard refuses the two wrong postures.", method: "test", notProven: "GitHub's own scheduler behaviour, which only a live run can show and which the workflow semantics define.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "The aggregate chain and its order stand and the new surfaces do not enter it.", observable: "The aggregate check command as executed by the ts-aggregate gate.", predicate: "The chain keeps its twenty-one steps in order with the surface-map and changeset-precheck positions, check:fast is absent from it, and the gate exits 0 on the change's head.", method: "command", notProven: "A flaky test failure on a contended host, which the runner records as a failure rather than a pass.", command: {gate: "ts-aggregate"}, expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "The identity moves exactly for the product classes and never for the evidence classes.", observable: "The identity computed over each table vector, and the configuration refusal for a forbidden exclusion prefix.", predicate: "Each expected cell holds: evidence-only edits keep the digest, every product class changes it, a toolchain pin changes the toolchain identity, and a forbidden prefix is refused config.value.invalid.", method: "test", notProven: "A file mode or submodule change that a repository never produces in this change's paths.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "The payload stays closed with the five declared optional keys.", observable: "Payload validation over an extended payload, an undeclared key and a delivered three-key payload, and the capsule payload table.", predicate: "The extended payload validates, the undeclared key is refused, the three-key payload validates unchanged, and the table lists exactly the declared sets.", method: "test", notProven: "A downgraded binary, which RSK-01 names rather than proves.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "The current truth, the record and the release state this change.", observable: "The five reconciled pages, the verify reference page, TDR-0094 and its index and register rows, and the changeset.", predicate: "Each page states its assigned fact, the record is indexed and registered, and the changeset names a minor release.", method: "test", notProven: "A later page that contradicts this one without a change record.", test: "TC-11", expectedOnBase: "red", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/structure/capsule-contract.test.ts", case: "gate.outcome declares tier, productTreeHash, baseTreeHash, toolchainHash and reusedFromSha as optional keys, still refuses an undeclared key, and a delivered three-key payload validates unchanged"}
+    - {id: "TC-02", path: "tests/structure/config-contract.test.ts", case: "verify.tiers and verify.evidence-paths are typed, an unknown step identifier, a full tier that omits a step and a forbidden exclusion prefix are refused config.value.invalid, and an absent branch keeps the delivered behaviour with no reuse"}
+    - {id: "TC-03", path: "tests/structure/verify-gates-contract.test.ts", case: "the product tree identity is deterministic over mode, type and blob sha, excludes exactly the declared evidence prefixes, and moves for every product class in the AC-06 table"}
+    - {id: "TC-04", path: "tests/structure/verify-gates-contract.test.ts", case: "the reuse decision answers reuse only for a clean tree with equal product, base and toolchain identities and otherwise answers run with its reason, never accepting a fast-tier outcome for a full-tier question"}
+    - {id: "TC-05", path: "tests/behaviour/verify-gates-surface.test.ts", case: "verify gate-run on an unchanged tree appends exactly one gate.outcome at the current head carrying the three hashes, tier full and reusedFromSha, appends nothing on a re-run, and spawns no step"}
+    - {id: "TC-06", path: "tests/behaviour/capsule-verify-producer.test.ts", case: "the reused gate outcome binds the current head, keeps the recorded gate set identity and its gate entries, and a fast-tier outcome is never reused for a full-tier question"}
+    - {id: "TC-07", path: "tests/gate/gate-wiring-invariants.test.ts", case: "check:fast resolves the projected fast plan, the aggregate chain keeps its twenty-one steps in order, and the full tier equals the aggregate chain"}
+    - {id: "TC-08", path: "tests/checks/ci-wiring.test.ts", case: "ci.yml declares one head-keyed concurrency group with cancel-in-progress false for main-tools, and every required job keeps its display name and its pull_request execution"}
+    - {id: "TC-09", path: "tests/structure/ci-topology-pin.test.ts", case: "the topology guard pins the concurrency group and the main-tools cancellation exception as additions"}
+    - {id: "TC-10", path: "tests/checks/ci-checks.test.ts", case: "the revised guard refuses a group that is not head-keyed and a cancel-in-progress enabled on main-tools while the delivered job, diff and trigger rules stay intact"}
+    - {id: "TC-11", path: "tests/checks/doc-conformance.test.ts", case: "the capsule, verify-gates, config-layer, quality-gates and workflow-family pages state the provenance, the tiers, the reuse rule and the CI posture, and TDR-0094 is indexed and registered"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Declare the gate-outcome provenance and the typed tier declarations"
+      goal: "The gate.outcome payload carries the five optional provenance keys, the closed step table and the tier vocabulary exist as data-only contracts with a pure projection, the verify configuration branch declares tiers and evidence-paths with its refusals, and the repository document declares both tiers."
+      criteria: ["AC-07", "AC-03", "AC-06"]
+      paths:
+        - "packages/core/src/contracts/capsule.ts"
+        - {path: "packages/core/src/contracts/gate-tier.ts", edit: "add"}
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/config/catalog.ts"
+        - {path: "packages/core/src/domain/gate-tier.ts", edit: "add"}
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - ".jaiship/config.yaml"
+        - "tests/structure/capsule-contract.test.ts"
+        - "tests/structure/config-contract.test.ts"
+        - "tests/structure/content-inventory.test.ts"
+      steps:
+        - id: "PH-01-S01"
+          action: "Add the five optional provenance keys to CAPSULE_PAYLOAD_FIELDS and to CapsuleGatePayload and keep the payload closed"
+          verify: [{cite: "cmd-capsule"}]
+        - id: "PH-01-S02"
+          action: "Declare the tier vocabulary, the closed step table and the tier membership as data-only contracts and register their exports"
+          verify: [{cite: "cmd-capsule"}, {gate: "ts-typecheck"}]
+        - id: "PH-01-S03"
+          action: "Add the pure projection of a declared tier into its ordered plan, with the subset and completeness rules and the closed evidence-path grammar"
+          verify: [{cite: "cmd-inventory"}]
+        - id: "PH-01-S04"
+          action: "Declare verify.tiers and verify.evidence-paths in the typed catalog and refuse an unknown step, an incomplete full tier and a forbidden exclusion prefix"
+          verify: [{cite: "cmd-config"}]
+        - id: "PH-01-S05"
+          action: "Declare both tiers and the evidence-path list in .jaiship/config.yaml and add the new files to the content inventory"
+          verify: [{cite: "cmd-config"}, {cite: "cmd-inventory"}]
+      verify: [{cite: "cmd-capsule"}, {cite: "cmd-config"}, {gate: "ts-invariants"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Compute the product tree identity and read the committed tree"
+      goal: "One pure identity over the committed tree entries, the merge-base identity and the toolchain identity exist with their vectors, and one injected tree read port answers the bounded entry list of a commit with no network and no working-tree read."
+      criteria: ["AC-06", "AC-02"]
+      paths:
+        - {path: "packages/core/src/contracts/product-tree.ts", edit: "add"}
+        - {path: "packages/core/src/domain/product-tree.ts", edit: "add"}
+        - "packages/core/src/contracts/ports.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - {path: "packages/adapters/src/git/product-tree.ts", edit: "add"}
+        - "packages/adapters/src/git/index.ts"
+        - "tests/structure/verify-gates-contract.test.ts"
+        - "tests/structure/port-contract-inventory.test.ts"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/structure/content-inventory.test.ts"
+      steps:
+        - id: "PH-02-S01"
+          action: "Declare the identity shape, the built-in evidence prefixes and the digest width as data-only contracts"
+          verify: [{cite: "cmd-verify-contract"}]
+        - id: "PH-02-S02"
+          action: "Implement the pure identity over the entry list, the merge-base identity and the toolchain identity, with a deterministic order and no clock"
+          verify: [{cite: "cmd-verify-contract"}]
+        - id: "PH-02-S03"
+          action: "Add the tree read port and its confined git ls-tree -r adapter with one bounded read and no network"
+          verify: [{cite: "cmd-inventory"}]
+        - id: "PH-02-S04"
+          action: "Prove every AC-06 vector, the determinism of the digest and the refusal of a forbidden exclusion prefix"
+          verify: [{cite: "cmd-verify-contract"}]
+        - id: "PH-02-S05"
+          action: "Add the port to the port inventory and its fixture and keep the exports parity green"
+          verify: [{cite: "cmd-inventory"}, {gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-verify-contract"}, {cite: "cmd-inventory"}, {gate: "ts-typecheck"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Run a declared tier and reuse a green outcome"
+      goal: "The reuse decision and the gate-run orchestration exist, verify gate-run evaluates, reuses or runs a tier and records one gate.outcome with the tier and the identity, and pnpm check:fast runs the same projection the verb runs."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-05"]
+      paths:
+        - {path: "packages/core/src/domain/gate-reuse.ts", edit: "add"}
+        - {path: "packages/core/src/app/gate-run.ts", edit: "add"}
+        - "packages/core/src/domain/gate-tier.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/cli/src/commands/verify.ts"
+        - {path: "packages/cli/src/commands/verify-gate-run.ts", edit: "add"}
+        - "packages/cli/src/help.ts"
+        - "packages/cli/src/production.ts"
+        - {path: "scripts/gate/tier.ts", edit: "add"}
+        - "package.json"
+        - "doc/planning/oss-tooling/milestones/m1/commands/verify-change.md"
+        - "tests/fixtures/help-guide/coverage.json"
+        - "tests/behaviour/verify-gates-surface.test.ts"
+        - "tests/behaviour/capsule-verify-producer.test.ts"
+        - "tests/gate/gate-wiring-invariants.test.ts"
+        - "tests/checks/help-guide-coverage.test.ts"
+        - "tests/structure/content-inventory.test.ts"
+      steps:
+        - id: "PH-03-S01"
+          action: "Implement the pure reuse decision over the recorded outcomes and the current identity, refusing a dirty tree and a fast-tier outcome for a full-tier question"
+          verify: [{cite: "cmd-surface"}]
+        - id: "PH-03-S02"
+          action: "Implement the gate-run orchestration over injected ports: identity, decision, one reused append or one declared tier run, then one recorded outcome"
+          verify: [{cite: "cmd-surface"}]
+        - id: "PH-03-S03"
+          action: "Mount verify gate-run with its grammar, help entry, reference page and injected spawn port, appending nothing on a re-run at the same head"
+          verify: [{cite: "cmd-surface"}, {gate: "ts-typecheck"}]
+        - id: "PH-03-S04"
+          action: "Add check:fast over the same projection and prove the fast plan is a subset of the unchanged twenty-one-step aggregate chain"
+          verify: [{cite: "cmd-gate-wiring"}]
+        - id: "PH-03-S05"
+          action: "Record the measured per-step fast-tier durations in the change's measurements and re-decide OQ-01 on a miss"
+          verify: [{gate: "ts-test"}]
+      verify: [{cite: "cmd-surface"}, {cite: "cmd-gate-wiring"}, {gate: "ts-test"}, {gate: "ts-typecheck"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Restrict the CI runs to one head and pin the topology guard"
+      goal: "One workflow-level concurrency group is keyed on the head identity, no run on main-tools is cancelled, every required job keeps its display name and its pull_request execution, and the topology guard pins the new posture as additions."
+      criteria: ["AC-04", "AC-05"]
+      paths:
+        - ".github/workflows/ci.yml"
+        - "scripts/checks/ci-topology.ts"
+        - "tests/checks/ci-checks.test.ts"
+        - "tests/checks/ci-wiring.test.ts"
+        - "tests/structure/ci-topology-pin.test.ts"
+      steps:
+        - id: "PH-04-S01"
+          action: "Add the workflow-level concurrency block keyed on the head identity with cancel-in-progress false for main-tools and true otherwise, and change no trigger, job or display name"
+          verify: [{cite: "cmd-ci"}]
+        - id: "PH-04-S02"
+          action: "Revise ci-topology to require the head-keyed group and the main-tools exception as additions beside the delivered job, diff and trigger rules"
+          verify: [{cite: "cmd-ci"}]
+        - id: "PH-04-S03"
+          action: "Prove the two refusals and the preserved job set in the guard's own suites"
+          verify: [{cite: "cmd-ci"}, {gate: "ts-invariants"}]
+      verify: [{cite: "cmd-ci"}, {gate: "ts-invariants"}, {gate: "ts-aggregate"}]
+      dependsOn: ["PH-03"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-05"
+      title: "Reconcile the current truth and publish the release"
+      goal: "The five reconciled pages and the verify reference page state the provenance, the tiers, the reuse rule and the CI posture, TDR-0094 records the decision and is indexed and registered, and the minor changeset lands."
+      criteria: ["AC-08", "AC-05"]
+      paths:
+        - "doc/spec/features/feature-capsule.md"
+        - "doc/spec/features/feature-verify-gates.md"
+        - "doc/spec/features/feature-config-layer.md"
+        - "doc/spec/features/feature-quality-gates-and-pr.md"
+        - "doc/spec/features/feature-workflow-family.md"
+        - {path: "doc/decisions/TDR-0094-gate-outcome-reuse-and-ci-run-dedupe.md", edit: "add"}
+        - "doc/decisions/00-index.md"
+        - "doc/decisions/00-register.md"
+        - {path: ".changeset/gh-520-gate-outcome-reuse-minor.md", edit: "add"}
+        - "tests/checks/doc-conformance.test.ts"
+      steps:
+        - id: "PH-05-S01"
+          action: "State the payload sets, the identity, the reuse rule, the tiers and the CI posture in the five reconciled pages and the verify reference page"
+          verify: [{cite: "cmd-docs"}]
+        - id: "PH-05-S02"
+          action: "Write TDR-0094 with its index row and register row and leave every delivered decision unamended"
+          verify: [{cite: "cmd-docs"}]
+        - id: "PH-05-S03"
+          action: "Add the minor changeset and run the current-truth, distribution and aggregate gates"
+          verify: [{gate: "ts-aggregate"}, {gate: "doc-distribution-guard"}]
+      verify: [{cite: "cmd-docs"}, {gate: "ts-aggregate"}, {gate: "doc-distribution-guard"}]
+      dependsOn: ["PH-04"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+  commands:
+    - {name: "cmd-capsule", spec: {argv: ["bun", "test", "tests/structure/capsule-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-config", spec: {argv: ["bun", "test", "tests/structure/config-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-verify-contract", spec: {argv: ["bun", "test", "tests/structure/verify-gates-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-surface", spec: {argv: ["bun", "test", "tests/behaviour/verify-gates-surface.test.ts", "tests/behaviour/capsule-verify-producer.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-gate-wiring", spec: {argv: ["bun", "test", "tests/gate/gate-wiring-invariants.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-ci", spec: {argv: ["bun", "test", "tests/checks/ci-wiring.test.ts", "tests/checks/ci-checks.test.ts", "tests/structure/ci-topology-pin.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-inventory", spec: {argv: ["bun", "test", "tests/structure/content-inventory.test.ts", "tests/structure/port-contract-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: []
+  removed: []
+  risks: []
+notes:
+  - {name: "bounds-and-identity", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "The declared numbers are the 300 s per fast-tier step and the nine-step fast tier, which is a subset of the unchanged twenty-one-step aggregate chain. The identity covers the committed tree only: mode, type, blob sha and path per entry, with doc/changes/ and .changeset/ excluded and no other prefix unless verify.evidence-paths declares it. A reuse needs a clean working tree and three equal identities, and the three hashes plus reusedFromSha are the only provenance written."}
+  - {name: "test-extension-rule", readBy: ["coder", "reviewer"], text: "Every proof test path exists on the base and this change adds its cases to that file. A new suite file is not used, because a cited command must execute the exact path and pass before delivery, and a path that does not exist makes the citation a filter rather than a proof."}
+  - {name: "out-of-scope-neighbours", readBy: ["readiness-reviewer", "reviewer"], text: "#517, #518 and #519 are not absorbed. No authority, permission, merge-policy or decision-policy changes; no capsule event kind, record kind or schema bump; no trigger narrowing and no required check removed. .jaiship/config.yaml is read from the merge base for the surface map and the command allowlist, so this change does not widen its own classification or allowlist."}
