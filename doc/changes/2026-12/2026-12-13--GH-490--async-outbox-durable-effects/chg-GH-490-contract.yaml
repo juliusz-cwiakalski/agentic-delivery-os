@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 28
+revision: 29
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -218,6 +218,9 @@ work:
         - "tests/structure/error-table.test.ts"
         - "tests/behaviour/state-service-crash-idempotency.test.ts"
         - "tests/behaviour/commit-command.test.ts"
+        - "packages/core/src/domain/commit-act.ts"
+        - "packages/cli/src/commands/phase.ts"
+        - "packages/cli/src/commands/closeout.ts"
       steps:
         - id: "PH-02-S01"
           action: "Add the enqueue seam that writes the producer record and its intent in one appendBatch and returns committed, queued and dropped identities"
@@ -226,11 +229,14 @@ work:
           action: "Register state.outbox.full in the closed error table, its union and the documented table and update every identity pin"
           verify: [{cite: "cmd-state-contract"}]
         - id: "PH-02-S03"
-          action: "Enqueue commit.telemetry instead of appending it inline and carry the committed and queued member on the commit and closeout results"
+          action: "Replace the commit act's appendTelemetry port with the enqueue seam so packages/core/src/domain/commit-act.ts builds the telemetry record with its intent, packages/cli/src/commands/phase.ts carries the queued ids through the command result, and no producer record is written without its intent"
           verify: [{cite: "cmd-commit"}]
         - id: "PH-02-S04"
           action: "Prove the one-flush atomicity and the crash before and after the flush with an injected crash"
           verify: [{cite: "cmd-crash"}]
+        - id: "PH-02-S05"
+          action: "Build the closeout spend-row intent with the closeout record in packages/cli/src/commands/closeout.ts and return the committed and queued ids"
+          verify: [{cite: "cmd-commit"}]
       verify: [{cite: "cmd-crash"}, {cite: "cmd-commit"}, {cite: "cmd-effects"}]
       dependsOn: ["PH-01"]
       handover:
