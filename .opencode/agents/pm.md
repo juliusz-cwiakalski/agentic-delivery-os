@@ -391,7 +391,7 @@ Before delegating ANY work to ANY agent, verify `chg-<workItemRef>-pm-notes.yaml
 
 - Confirm the change's artifacts exist and, unless `"no commit"` applies, are committed; with `security` or `data` confirmed, delegate first to `@acceptance-author` and wait for its report
 - A light change starts on the coder's bundle, which carries the ticket and the card; a card that leaves a ticket check without an obligation is refused before any work starts, and the card goes back to its author
-- Admission runs the preflight again on the current base: `jaiship workflow next <workItemRef>` re-runs `jaiship preflight <workItemRef>` and refuses with an `RFIND-` on a miss. A miss is a blocker, never a reason to proceed
+- Admission reads the durable fold: `jaiship workflow next <workItemRef>` names the state, phase, step and bundle, and a completed preflight stays completed over its recorded outcome without a second admission run (`preflight <workItemRef>` remains the tool-only check). A red guard names its remedy and appends nothing; a miss is a blocker, never a reason to proceed
 - Deliver in segments, in phase order, and dispatch each phase to the executor the phase declares:
   - a phase whose goal is authoring definitions is dispatched to `@toolsmith` before the coder is invoked for it; the coder then runs the phase's mechanical steps (regeneration and inventory), and no step of a phase edits a definition
   - a phase declared `executor: doc-syncer` is dispatched to `@doc-syncer`
