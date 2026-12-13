@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 32
+revision: 33
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -353,6 +353,7 @@ work:
       criteria: ["AC-12"]
       paths:
         - "doc/spec/features/feature-state-layer.md"
+        - "doc/spec/features/feature-resident-daemon.md"
         - "doc/spec/features/feature-cost-join.md"
         - "doc/spec/features/feature-event-taxonomy.md"
         - "doc/spec/features/feature-measurement-baseline.md"
@@ -365,10 +366,10 @@ work:
         - "tests/checks/state-shard-spec-current-truth.test.ts"
       steps:
         - id: "PH-06-S01"
-          action: "State the async outbox, its classification, its bounds, its lag and its replay in the reconciled pages and the state command reference"
+          action: "State the async outbox, its classification, its bounds, its lag and its replay in the reconciled pages and the state command reference, and restate the ref-aware routing rule in the state-layer page and the resident-daemon page's group-scoped outbox sentence"
           verify: [{cite: "cmd-spec"}]
         - id: "PH-06-S02"
-          action: "Record the TDR-0092 erratum for the ref-aware outbox.effect routing row and update the register row"
+          action: "Route the D-1 routing amendment to @decision-advisor as a scoped-superseding decision record, mark TDR-0092 D-1 scoped-superseded for outbox.effect and update the register row"
           verify: [{cite: "cmd-spec"}]
         - id: "PH-06-S03"
           action: "Add the release changeset and run the current-truth and release audits"
