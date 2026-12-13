@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 66
-generatedBy: "contract add@0.1.0"
+revision: 67
+generatedBy: "contract set@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
 changeType: "feat"
@@ -188,7 +188,7 @@ work:
     - id: "PH-01"
       title: "Declare the async outbox vocabulary and its routing"
       goal: "delivery.outbox.effect.async.v1, the five classes, the closed state set, the deterministic idempotency keys and the lag and backpressure folds exist as data-only contracts and pure functions, the async intent routes to its ref's change shard, and the classification table is pinned without changing the 62-kind count."
-      criteria: ["AC-10", "AC-07", "AC-08"]
+      criteria: ["AC-10", "AC-07", "AC-08", "AC-16"]
       paths:
         - {path: "packages/core/src/contracts/outbox.ts", edit: "add"}
         - "packages/core/src/contracts/effects.ts"
@@ -228,7 +228,7 @@ work:
     - id: "PH-02"
       title: "Wire the async enqueue into the command's sync commit"
       goal: "One co-built enqueue seam writes the sync state record and its async intents in one appendBatch, sync record first with a live service and intent first with no live service, the commit and closeout results name committed records and queued or dropped effects, and the commit primitive enqueues its telemetry instead of appending it inline"
-      criteria: ["AC-01", "AC-11"]
+      criteria: ["AC-01", "AC-11", "AC-15"]
       paths:
         - "packages/core/src/app/effects.ts"
         - {path: "packages/core/src/app/outbox.ts", edit: "add"}
@@ -252,23 +252,23 @@ work:
       steps:
         - id: "PH-02-S01"
           action: "Add the co-built append seam appendTransitionWithEffects and appendCloseoutWithEffects that build the sync record and the async intents before one appendBatch, sync record first live and intent first offline, and return {committed, queued, dropped}"
-          verify: [{cite: "cmd-crash"}]
+          verify: [{cite: "cmd-effects"}]
         - id: "PH-02-S02"
           action: "Register state.outbox.full in the closed error table, its union and the documented table and update every identity pin"
           verify: [{cite: "cmd-state-contract"}]
         - id: "PH-02-S03"
           action: "Build the phase transition and its telemetry intent before the append in packages/core/src/domain/commit-act.ts and packages/cli/src/commands/phase.ts, hand both to one appendBatch, and carry the ids through the command result"
-          verify: [{cite: "cmd-commit"}]
+          verify: [{cite: "cmd-effects"}]
         - id: "PH-02-S04"
           action: "Prove the one-flush atomicity and the crash before and after the flush with an injected crash"
-          verify: [{cite: "cmd-crash"}]
+          verify: [{cite: "cmd-effects"}]
         - id: "PH-02-S05"
           action: "Build the closeout spend-row intent with the closeout record in packages/cli/src/commands/closeout.ts and return the committed and queued ids"
-          verify: [{cite: "cmd-commit"}]
+          verify: [{cite: "cmd-effects"}]
         - id: "PH-02-S06"
           action: "Prove the real phase-commit and closeout compositions, not a synthetic batch, in the crash and paired-batch cases"
-          verify: [{cite: "cmd-crash"}]
-      verify: [{cite: "cmd-crash"}, {cite: "cmd-commit"}, {cite: "cmd-effects"}]
+          verify: [{cite: "cmd-effects"}]
+      verify: [{cite: "cmd-effects"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
@@ -276,7 +276,7 @@ work:
     - id: "PH-03"
       title: "Run the outbox drainer inside the resident service"
       goal: "The service drains each served shard through the injected consumer ports with at most four in-flight effects, the declared backoff and one dead-letter after five failed attempts, re-drives every intent without a terminal receipt after a restart, and starts and stops the drain with the service."
-      criteria: ["AC-02", "AC-04", "AC-03"]
+      criteria: ["AC-02", "AC-04", "AC-03", "AC-14"]
       paths:
         - {path: "packages/core/src/app/outbox-drainer.ts", edit: "add"}
         - "packages/core/src/contracts/outbox.ts"
@@ -292,7 +292,7 @@ work:
       steps:
         - id: "PH-03-S01"
           action: "Start the group store's drain at service start and a change shard's drain when that shard first loads, bound the startup sweep to loaded shards, and apply bounded concurrency, the declared backoff and the durable attempt bound"
-          verify: [{cite: "cmd-concurrency"}]
+          verify: [{cite: "cmd-restart"}]
         - id: "PH-03-S02"
           action: "Re-drive every non-terminal intent in every loaded shard after a restart without loading the root, resuming the durable attempt epoch"
           verify: [{cite: "cmd-restart"}]
@@ -301,11 +301,11 @@ work:
           verify: [{cite: "cmd-ack"}]
         - id: "PH-03-S04"
           action: "Start and stop the drain with the service composition and extend the service harness with outbox fixtures"
-          verify: [{cite: "cmd-process"}]
+          verify: [{cite: "cmd-restart"}]
         - id: "PH-03-S05"
           action: "Record the measured p95 lag and the observed pending high-water in the change folder's measurements note and re-decide OQ-01 on a miss"
-          verify: [{cite: "cmd-concurrency"}]
-      verify: [{cite: "cmd-restart"}, {cite: "cmd-concurrency"}, {cite: "cmd-ack"}, {cite: "cmd-process"}]
+          verify: [{cite: "cmd-restart"}]
+      verify: [{cite: "cmd-restart"}, {cite: "cmd-ack"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
@@ -313,7 +313,7 @@ work:
     - id: "PH-04"
       title: "Expose outbox lag and the dead-letter command"
       goal: "state service stats and the service telemetry artifact report pending, oldest age, applied and dead-lettered counts, and state outbox status, list, show and replay inspect and replay a dead-lettered effect with the declared permissions."
-      criteria: ["AC-05", "AC-06"]
+      criteria: ["AC-05", "AC-06", "AC-13"]
       paths:
         - "packages/core/src/contracts/state-service.ts"
         - "packages/core/src/contracts/outbox.ts"
@@ -336,14 +336,14 @@ work:
           verify: [{cite: "cmd-telemetry"}]
         - id: "PH-04-S02"
           action: "Add the state outbox status, list, show and replay verbs with the read-only and operator-write split, the five-state fold and the replay epoch"
-          verify: [{cite: "cmd-process"}]
+          verify: [{cite: "cmd-telemetry"}]
         - id: "PH-04-S03"
           action: "Mount the family, register its help and update the state command reference"
           verify: [{cite: "cmd-state-contract"}]
         - id: "PH-04-S04"
           action: "Prove a replay re-queues a dead-lettered effect, an applied effect is a no-op and an unknown id refuses state.keys.missing"
-          verify: [{cite: "cmd-process"}]
-      verify: [{cite: "cmd-telemetry"}, {cite: "cmd-process"}]
+          verify: [{cite: "cmd-telemetry"}]
+      verify: [{cite: "cmd-telemetry"}]
       dependsOn: ["PH-03"]
       handover:
         required: false
@@ -351,7 +351,7 @@ work:
     - id: "PH-05"
       title: "Apply the classification and name the cost gap"
       goal: "Every listed telemetry and read-telemetry emission moves from an inline append to the enqueue seam while every gating kind stays sync, and spend change and the closeout cost row name a pending, dead-lettered or dropped effect instead of a zero."
-      criteria: ["AC-07", "AC-09"]
+      criteria: ["AC-07", "AC-09", "AC-16"]
       paths:
         - "packages/cli/src/edge.ts"
         - "packages/cli/src/production.ts"
@@ -417,18 +417,14 @@ work:
       executor: "doc-syncer"
   commands:
     - {name: "cmd-effects", spec: {argv: ["bun", "test", "tests/behaviour/daemon-effects.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-crash", spec: {argv: ["bun", "test", "tests/behaviour/state-service-crash-idempotency.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-restart", spec: {argv: ["bun", "test", "tests/behaviour/state-service-restart.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-ack", spec: {argv: ["bun", "test", "tests/behaviour/state-service-write-ack.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-concurrency", spec: {argv: ["bun", "test", "tests/behaviour/state-service-concurrency.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-telemetry", spec: {argv: ["bun", "test", "tests/behaviour/state-service-telemetry.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-process", spec: {argv: ["bun", "test", "tests/behaviour/state-service-process.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-routing", spec: {argv: ["bun", "test", "tests/structure/state-shard-routing.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-state-contract", spec: {argv: ["bun", "test", "tests/structure/state-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-scope", spec: {argv: ["bun", "test", "tests/structure/state-shard-scope-boundaries.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-additivity", spec: {argv: ["bun", "test", "tests/structure/event-state-additivity.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-spend-change", spec: {argv: ["bun", "test", "tests/behaviour/spend-change-live.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-commit", spec: {argv: ["bun", "test", "tests/behaviour/commit-command.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-spec", spec: {argv: ["bun", "test", "tests/behaviour/state-service-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-01", spec: {argv: ["bun", "test", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
