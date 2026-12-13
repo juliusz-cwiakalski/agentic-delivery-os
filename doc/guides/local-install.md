@@ -4,7 +4,7 @@
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/doc/guides/local-install.md
 ados_distribution: redistributable
 links:
-  related_changes: ["GH-365", "GH-415", "GH-480", "GH-482"]
+  related_changes: ["GH-365", "GH-415", "GH-480", "GH-482", "GH-519"]
   related_decisions: ["TDR-0084", "TDR-0091"]
 ---
 # Local Install, Delivery, and Re-Install
@@ -51,13 +51,23 @@ This guide describes the operator cadence the tool exists to make possible — *
    and install from a clean checkout. Going back one step is
    `jaiship install rollback`.
 
-   The delivered `pm` definition is the one carrier of the PM seat's shell
-   policy: its `permissions` allow the lifecycle families on the installed
-   binary and the branch-state git reads, and deny the CEO's authority verbs,
-   arbitrary build and gate execution, and raw git writes. The installed
-   `agents/pm.md` therefore resolves the same list as the source. The policy is
-   a role boundary, not a sandbox: harness 2.3.2 does not contain shell, so a
-   composition or wrapper shape can evade a whole-command rule (#468).
+   The delivered `pm` definition is the one carrier of the PM seat's boundary:
+   its `permissions` allow the lifecycle families on the installed binary and
+   the branch-state git reads, deny the CEO's authority verbs, arbitrary build
+   and gate execution and raw git writes, bound `edit` to `doc/changes/**` and
+   `tmp/**` while denying `packages`, `tests`, `scripts`, `.opencode` and
+   `.ados-claude` in a worktree-relative and an absolute-carrying form, and seed
+   one `./scripts/lint-commit-range.sh*` allow after the `./scripts/*` deny so
+   the PM's own pre-PR range gate runs from the seat. The same install delivers
+   the foreground-only `runner` definition, whose one blocking call replaces any
+   background mode, and the thin `committer` definition, which runs no preflight
+   before `commit` and lets a calling agent invoke the primitive directly where
+   its seat permits. The installed `agents/pm.md`, `agents/runner.md` and
+   `agents/committer.md` therefore resolve the same contract as the source. The
+   boundary is a role boundary, not a sandbox: harness 2.3.2 does not contain
+   shell, so a composition or wrapper shape can evade a whole-command rule
+   (#468). The generated Claude Code plugin mirrors the prompt body and carries
+   a fixed `allowed-tools` list, never the OpenCode `permissions` block.
 
 ## Admissible installation origins
 
