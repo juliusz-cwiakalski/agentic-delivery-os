@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-518"
-revision: 20
+revision: 21
 generatedBy: "contract revise@0.1.0"
 title: "Offline state reads are race-safe, salvage is one composed verb, and the resident service activates cleanly"
 kind: "fix"
@@ -274,7 +274,6 @@ work:
         - {path: "doc/spec/features/feature-state-layer.md", access: "read"}
         - {path: "doc/spec/features/feature-resident-daemon.md", access: "read"}
         - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
-        - {path: ".changeset/gh-518-offline-state-salvage-minor.md", edit: "add"}
         - {path: "tests/behaviour/state-service-spec-current-truth.test.ts", access: "read"}
         - {path: "tests/checks/doc-conformance.test.ts", access: "read"}
         - {path: "doc/decisions/TDR-0090-resident-state-service-architecture.md", access: "read"}
@@ -291,7 +290,7 @@ work:
           action: "State the composed migrate, ensure and the status guidance in the resident-daemon page, the feature-state-layer page's \"The resident state service\" section, and the state command reference, and leave TDR-0090 and TDR-0092 untouched because the goal lists them as read-only references"
           verify: [{cite: "cmd-spec"}]
         - id: "PH-05-S04"
-          action: "Add the minor release changeset and link it to the change in its description"
+          action: "Add the minor release changeset and link it to the change in its description, declaring the changeset path as an added write path in the revise that lands it"
           verify: [{gate: "ts-aggregate"}]
         - id: "PH-05-S05"
           action: "Run the current-truth audit and the aggregate gate and fix any drift in the same phase, and land the change's own artifacts in the phase commit: the pm-notes, the readiness-review and code-review reports and the capsule events under the declared change-folder path"
