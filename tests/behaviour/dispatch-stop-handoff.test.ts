@@ -53,8 +53,10 @@ describe("TC-PEAK-035 the owning invocation takes the stop hand-off after collec
       expect(run.envelope?.data?.lastMessage).toContain("paused until");
       expect(run.envelope?.data?.lastMessage).toContain("resumed at");
       expect(peak.resumed()).toBe(1);
-      // GH-475 AC-04: the operator's park is the only standing park, and the
-      // owning invocation sends no second stop.
+      // GH-475 AC-04: the operator's park is the only standing park, and no
+      // second stop is sent. The watch is not composed here because the park
+      // must land after collection resolves; the watch-enabled case below is
+      // the arm where those two assertions can fail.
       expect(peak.parks.filter((park) => park.recoveryState === "parked")).toHaveLength(1);
       expect(peak.stopCalls).toHaveLength(0);
       const recovered = peak.parks.find((park) => park.recoveryState === "recovered");
@@ -70,7 +72,11 @@ describe("TC-PEAK-035 the owning invocation takes the stop hand-off after collec
       startMs: atUtcHour(6, 30),
       rules: { ...RULES_BY_PROFILE },
       nomination: "delivery",
-      watchEnabled: false,
+      // GH-475 RFIND-10: the in-lane watch stays composed, so the scenario's
+      // own observation path runs and can fail. The window (06:00-10:00 UTC) is
+      // open at every observation, so a watch that did not honour the standing
+      // park as occupancy would decide a stop here.
+      watchEnabled: true,
       standingParkVisibleAtMs: atUtcHour(6, 30) + 1_000,
     });
     peak.parks.push(operatorPark(atUtcHour(6, 30)));
@@ -96,7 +102,9 @@ describe("TC-PEAK-035 the owning invocation takes the stop hand-off after collec
       expect(run.envelope?.data?.episode?.episodeId).toBe("episode-operator");
       expect(peak.resumed()).toBe(1);
       // GH-475 AC-04: the operator's park stayed the only standing park and the
-      // owning invocation sent no second stop.
+      // owning invocation's own in-lane watch sent no second stop. Both now run
+      // against the composed watch, so a second stop or a second park appended
+      // by it would fail here.
       expect(peak.parks.filter((park) => park.recoveryState === "parked")).toHaveLength(1);
       expect(peak.stopCalls).toHaveLength(0);
     } finally {
