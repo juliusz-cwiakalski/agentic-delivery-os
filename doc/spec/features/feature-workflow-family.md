@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-WORKFLOW-FAMILY
 status: Current
 created: 2026-12-07
-last_updated: 2026-12-10
+last_updated: 2026-12-13
 owners: ["engineering"]
 service: delivery-os
 summary: "The workflow family and the state it folds: the nine shipped states parameterized by the light, flagged and phased shapes, the step position read from the same events, the declarative exit guards and their three verdicts, the single completion the tool records when a guard passes, `workflow status` and `workflow next`, the RFIND-/VFACT- reopen, the step family that records progress as a `step.done` event over `PH-<nn>-S<nn>`, the one committed handover file under `change.handover.v1`, and the `commit --from-phase` message derived from the phase title, its criteria and its handover with no model call."
 links:
-  related_changes: ["GH-436", "GH-437", "GH-410"]
+  related_changes: ["GH-436", "GH-437", "GH-410", "GH-458"]
   related_decisions: ["ODR-0008"]
   contracts:
     - "packages/core/src/contracts/workflow.ts"
@@ -129,7 +129,7 @@ The bundle serves the previous phase's entry only. It never serves a transcript,
 
 `commit --from-phase <id>` resolves the stored phase from the contract projection (a `PH-<nn>` identifier or a plan phase identifier) and derives the message:
 
-- The subject is `<type>(<ref>): <phase title>`, with the type the skeleton declares.
+- The subject is `<type>(<ref>): <phase title with its first character lowercased>`, with the type the skeleton declares. The stored phase title stays capitalized: only the subject's post-colon text starts lowercase, which is what satisfies the repository's config-conventional `subject-case` rule.
 - The body carries the phase's criteria, then one `Done:` line per handover done item, then one `Deviations:` line per handover deviation, bounded to ten lines at 72 columns.
 - The envelope reports `messageSource: template`, `transport: none` and no model call.
 
