@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-458"
-revision: 4
+revision: 5
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-bc9eab722574bc3841eb469ffe790ceb"
+  key: "idem-47ab19595129a3af87c9782158f5cf15"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "The change adds .changeset/gh-458-phase-commit-subject-case.md for the package fix packages/core/src/domain/phase-commit-message.ts. The merge-base surface map maps .changeset/** to irreversible, and the aggregate surface-map check fails change.map.protected until the contract carries irreversible active. Confirm irreversible for this changeset with: jaiship contract classify GH-458 --confirm irreversible --role owner. Recommended: confirm it, because the changeset is the release marker for the lockstep minor bump; removing it does not clear the surface-map check."
-    owner: "owner"
-    askedAt: "2026-12-13T05:15:53.918Z"
+questions: []
 decisions: []
