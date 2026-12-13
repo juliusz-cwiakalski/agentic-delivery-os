@@ -717,6 +717,24 @@ export const HARNESS_VERSION_WINDOW_MINOR_PATTERN = /^[0-9]{1,3}\.[0-9]{1,3}$/;
 export const HARNESS_VERSION_WINDOW_MAX_MINORS = 16 as const;
 
 /**
+ * Whether one value is a complete declared version window (GH-480; TDR-0091):
+ * an array of one to `HARNESS_VERSION_WINDOW_MAX_MINORS` entries, each matching
+ * `HARNESS_VERSION_WINDOW_MINOR_PATTERN`, with no duplicates.
+ *
+ * This is the single home of the whole rule: the configuration resolver and
+ * the record validators both call it, so no part of it can be loosened or
+ * tightened at one call site only.
+ */
+export const isHarnessVersionWindow = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.length <= HARNESS_VERSION_WINDOW_MAX_MINORS &&
+  value.every(
+    (entry) => typeof entry === "string" && HARNESS_VERSION_WINDOW_MINOR_PATTERN.test(entry),
+  ) &&
+  new Set(value).size === value.length;
+
+/**
  * The effective version window and the origin it came from (GH-480; TDR-0091).
  *
  * Resolved once by the configuration tier: absent, the shipped minors in order

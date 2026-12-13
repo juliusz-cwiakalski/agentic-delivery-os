@@ -1587,6 +1587,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "HARNESS_VERSION_WINDOW_MINOR_PATTERN",
     "HARNESS_VERSION_WINDOW_ORIGINS",
     "HARNESS_VERSION_WINDOW_RULE",
+    "isHarnessVersionWindow",
     "normalizeStoredHarnessVersion",
   ],
   "core/src/contracts/harness-telemetry.ts": [

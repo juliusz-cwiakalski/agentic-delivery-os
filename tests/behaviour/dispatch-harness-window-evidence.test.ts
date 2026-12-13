@@ -15,6 +15,7 @@ import {
   readDispatchLanes,
 } from "../../packages/core/src/app/dispatch-ledger";
 import { buildStatusData } from "../../packages/core/src/domain/dispatch-operator-view";
+import { renderDispatchStatusText } from "../../packages/cli/src/output/dispatch-text";
 import {
   DISPATCH_ATTEMPT_PAYLOAD_SCHEMA,
   DISPATCH_LANE_PAYLOAD_SCHEMA,
@@ -109,6 +110,12 @@ describe("TC-08 the attempt and lane records carry the window additively", () =>
     });
     expect(status.versionWindow).toEqual([...CONFIGURED]);
     expect(status.versionWindowOrigin).toBe("configured");
+
+    // RFIND-13: the additive human lines are rendered from that data, one each
+    // when the fact is present.
+    const text = renderDispatchStatusText(status);
+    expect(text).toContain(`versionWindow=${CONFIGURED.join(",")}`);
+    expect(text).toContain("versionWindowOrigin=configured");
   });
 });
 
@@ -134,6 +141,10 @@ describe("TC-08 a pre-change record still reads and status omits the absent fact
     });
     expect(Object.hasOwn(status, "versionWindow")).toBe(false);
     expect(Object.hasOwn(status, "versionWindowOrigin")).toBe(false);
+    // RFIND-13: the pre-change rendering carries neither additive line.
+    const text = renderDispatchStatusText(status);
+    expect(text).not.toContain("versionWindow=");
+    expect(text).not.toContain("versionWindowOrigin=");
   });
 
   test("a malformed present window is refused rather than stored", () => {

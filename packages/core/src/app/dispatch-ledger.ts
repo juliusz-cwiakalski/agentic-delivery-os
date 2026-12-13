@@ -64,9 +64,8 @@ import {
   dispatchLaneWorktreeRecordKey,
   HARNESS_KINDS,
   HARNESS_RUN_OUTCOMES,
-  HARNESS_VERSION_WINDOW_MAX_MINORS,
-  HARNESS_VERSION_WINDOW_MINOR_PATTERN,
   HARNESS_VERSION_WINDOW_ORIGINS,
+  isHarnessVersionWindow,
   SEAT_BINDING_MAX_PAYLOAD_BYTES,
   SEAT_BINDING_MAX_RECORD_ENTRIES,
   SEAT_BINDING_SESSION_GROUP_CAP,
@@ -161,20 +160,10 @@ const isSessionIds = (value: unknown): value is readonly string[] =>
   new Set(value).size === value.length;
 
 /**
- * One recorded effective version window (GH-480; TDR-0091): the declared
- * grammar, non-empty, at most the cap, and no duplicates. Validated only when
- * present, so a pre-change record reads unchanged.
+ * One recorded window origin: the closed `shipped`/`configured` vocabulary.
+ * The window's own rule is the contracts-tier predicate, called below, so the
+ * record guard and the configuration resolver cannot drift (GH-480; TDR-0091).
  */
-const isVersionWindow = (value: unknown): value is readonly string[] =>
-  Array.isArray(value) &&
-  value.length > 0 &&
-  value.length <= HARNESS_VERSION_WINDOW_MAX_MINORS &&
-  value.every(
-    (entry) => typeof entry === "string" && HARNESS_VERSION_WINDOW_MINOR_PATTERN.test(entry),
-  ) &&
-  new Set(value).size === value.length;
-
-/** One recorded window origin: the closed `shipped`/`configured` vocabulary. */
 const isVersionWindowOrigin = (value: unknown): boolean =>
   (HARNESS_VERSION_WINDOW_ORIGINS as readonly unknown[]).includes(value);
 
@@ -227,7 +216,7 @@ const isAttemptRecord = (value: unknown): value is DispatchAttemptRecord =>
     value.modeOrigin === "defaults" ||
     value.modeOrigin === "configured") &&
   // GH-480: the effective window and origin, optional and validated when present.
-  (value.versionWindow === undefined || isVersionWindow(value.versionWindow)) &&
+  (value.versionWindow === undefined || isHarnessVersionWindow(value.versionWindow)) &&
   (value.versionWindowOrigin === undefined ||
     isVersionWindowOrigin(value.versionWindowOrigin)) &&
   // GH-426 DM-1: the observed run, optional and validated when present.
@@ -601,7 +590,7 @@ export const isDispatchLaneRecord = (value: unknown): value is DispatchLaneRecor
   // rather than reaching a surface.
   if (value.seats !== undefined && !isLaneSeats(value.seats)) return false;
   // GH-480: the effective window and origin, optional and validated when present.
-  if (value.versionWindow !== undefined && !isVersionWindow(value.versionWindow)) return false;
+  if (value.versionWindow !== undefined && !isHarnessVersionWindow(value.versionWindow)) return false;
   if (
     value.versionWindowOrigin !== undefined &&
     !isVersionWindowOrigin(value.versionWindowOrigin)

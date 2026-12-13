@@ -17,8 +17,7 @@ import {
   HARNESS_KINDS,
   HARNESS_MODES,
   HARNESS_SUPPORTED_VERSION_WINDOW,
-  HARNESS_VERSION_WINDOW_MAX_MINORS,
-  HARNESS_VERSION_WINDOW_MINOR_PATTERN,
+  isHarnessVersionWindow,
   type HarnessExecutionKind,
   type HarnessKind,
   type HarnessMode,
@@ -128,25 +127,13 @@ export const resolveHarnessSettings = (
     origin: "shipped",
   };
   if (declaredWindow !== undefined) {
-    if (
-      !Array.isArray(declaredWindow) ||
-      declaredWindow.length === 0 ||
-      declaredWindow.length > HARNESS_VERSION_WINDOW_MAX_MINORS
-    ) {
+    // The whole rule (non-empty, the cap, the grammar, no duplicates) has one
+    // home in the contracts tier, so the resolver and the record validators
+    // cannot drift (GH-480; TDR-0091).
+    if (!isHarnessVersionWindow(declaredWindow)) {
       return failure("config.value.invalid", origins, "harness.versionWindow");
     }
-    const minors: string[] = [];
-    for (const entry of declaredWindow) {
-      if (
-        typeof entry !== "string" ||
-        !HARNESS_VERSION_WINDOW_MINOR_PATTERN.test(entry) ||
-        minors.includes(entry)
-      ) {
-        return failure("config.value.invalid", origins, "harness.versionWindow");
-      }
-      minors.push(entry);
-    }
-    versionWindow = { minors, origin: "configured" };
+    versionWindow = { minors: [...declaredWindow], origin: "configured" };
   }
 
   const executionKind = lookup(values, ["harness", "execution", "kind"]);

@@ -13,6 +13,7 @@ import {
   HARNESS_VERSION_WINDOW_MINOR_PATTERN,
   HARNESS_VERSION_WINDOW_ORIGINS,
   HARNESS_VERSION_WINDOW_RULE,
+  isHarnessVersionWindow,
 } from "../../packages/core/src/contracts/index";
 import {
   evaluateHarnessVersion,
@@ -66,6 +67,26 @@ describe("TC-HARNESS-005 the pinned window", () => {
     }
     for (const refused of ["2", "2.5.1", "v2.5", "2.x", ""]) {
       expect(HARNESS_VERSION_WINDOW_MINOR_PATTERN.test(refused), refused).toBe(false);
+    }
+  });
+
+  test("one contracts-tier predicate owns the whole window rule", () => {
+    expect(isHarnessVersionWindow([...HARNESS_SUPPORTED_VERSION_WINDOW.minors])).toBe(true);
+    expect(isHarnessVersionWindow(Array.from({ length: 16 }, (_, index) => `2.${index}`))).toBe(
+      true,
+    );
+    const refused: readonly unknown[] = [
+      [],
+      "2.5",
+      Array.from({ length: 17 }, (_, index) => `2.${index}`),
+      ["2"],
+      ["2.5.1"],
+      ["v2.5"],
+      ["2.5", "2.5"],
+      [2.5],
+    ];
+    for (const value of refused) {
+      expect(isHarnessVersionWindow(value), JSON.stringify(value)).toBe(false);
     }
   });
 

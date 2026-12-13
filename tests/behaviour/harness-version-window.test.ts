@@ -1,10 +1,13 @@
 /**
- * TC-HARNESS-004 / TC-HARNESS-005 — the version verdict matrix and the
- * pinned-data window (V-01..V-15).
+ * TC-HARNESS-004 / TC-HARNESS-005 — the version verdict matrix and the window
+ * rule (V-01..V-15).
  *
  * The table is data (tests/fixtures/harness/version.ts); this suite iterates it
- * so parse acceptance and rejection cannot drift apart. The window is pinned
- * data: no configuration value widens or narrows acceptance.
+ * so parse acceptance and rejection cannot drift apart. The shipped default is
+ * the pinned `HARNESS_SUPPORTED_VERSION_WINDOW`; the optional typed
+ * `harness.versionWindow` declares the effective window, so a configured value
+ * replaces acceptance only when it is declared and validated (GH-480;
+ * TDR-0091).
  */
 import { describe, expect, test } from "bun:test";
 import { PRODUCTION_CATALOG } from "../../packages/core/src/config/catalog";
@@ -76,7 +79,7 @@ describe("TC-HARNESS-004 version verdict matrix", () => {
   });
 });
 
-describe("TC-HARNESS-005 the window is pinned data", () => {
+describe("TC-HARNESS-005 the shipped default is pinned data", () => {
   const baseValues = (): Record<string, ConfigValue> =>
     defaultsFor(PRODUCTION_CATALOG) as unknown as Record<string, ConfigValue>;
 
