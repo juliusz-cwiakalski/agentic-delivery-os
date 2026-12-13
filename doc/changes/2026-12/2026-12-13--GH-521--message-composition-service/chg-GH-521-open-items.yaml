@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-521"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-faee28bc4de29202387de077a5ef0397"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Owner signature required for the active owner flags on GH-521. data: additive commit.telemetry.message {templateId,templateVersion,contextHash} record (read-tolerant). irreversible: release changeset under .changeset/** (minor). protected-path: edits to .opencode/agents/** (coder, reviewer, readiness-reviewer, pm, pr-manager) and the contract/config schema. The security flag was proposed from change history only; this change adds no credential surface and reuses the existing secret scan, so remove it with a reason or confirm it. Sign at PR review: jaiship blockers answer GH-521 <item> --flag data,irreversible,protected-path."
+    owner: "owner"
+    askedAt: "2026-12-13T23:02:51.304Z"
+decisions: []
