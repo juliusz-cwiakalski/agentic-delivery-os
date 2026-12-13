@@ -611,9 +611,12 @@ reuse is computed. The grammar and its refusals are in
 **The reuse rule.** A recorded outcome is reusable only when all of these hold:
 it is a green full-tier outcome; its gate-set identity is
 `delivery.merge.gates.v1`; its `productTreeHash`, `baseTreeHash` and
-`toolchainHash` all equal the current ones; and `git status --porcelain` is
-empty, so an ignored file does not count as a modification. A reuse appends one
-`gate.outcome` at the current head under the recorded full-tier gate set,
+`toolchainHash` all equal the current ones; and no dirty path lies inside the
+product identity: a modification confined to the change's excluded evidence
+artifacts (the change folder's recorded events, pm-notes, open items, handovers,
+measurements, candidates and review records) is not dirty for reuse, while any
+product, test, script, agent, configuration, workflow or lockfile path is. A
+reuse appends one `gate.outcome` at the current head under the recorded full-tier gate set,
 carrying the recorded gate entries plus the three hashes, `tier: full` and
 `reusedFromSha` naming the recorded head. The event key is the gate set, the head
 and the three hashes, so a re-run at the same head with the same identities
