@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 11
+revision: 12
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -35,12 +35,12 @@ goal:
       - "Per-shard outbox lag (pending, oldest age, applied, dead-lettered and dropped) in state service stats and the service telemetry artifact, an unloaded shard named unknown and never zero, and a state outbox family that inspects and replays a dead-lettered effect"
       - "The #378 join naming a pending, dead-lettered or dropped effect as a precise gap instead of a zero"
     interfaces:
-      - {id: "API-1", surface: "delivery.outbox.effect.async.v1 async intent", impact: "added", contract: "one data-only payload under the delivered outbox.effect record kind and the outbox.async:<REF>:<effectId> key: the five async classes (telemetry, spend-row, read-telemetry, doc-evidence, notification), the closed state set queued/in-flight/applied/dead-lettered, the attempt count, the class-specific idempotency key, the target and the bounded failure evidence"}
+      - {id: "API-1", surface: "delivery.outbox.effect.async.v1 async intent", impact: "added", contract: "one data-only payload under the delivered outbox.effect record kind and the outbox.async:<REF>:<effectId> key: the five async classes (telemetry, spend-row, read-telemetry, doc-evidence, notification), the closed state set queued/in-flight/applied/dead-lettered/dropped, the durable attempt count and last failure carried by each in-flight transition, the replay epoch carried by a queued transition, the class-specific idempotency key, the target, and for a dropped record the reason (no-service or outbox-full) and the bounded omitted identity list"}
       - {id: "API-2", surface: "routeRecord and routeReadPrefix", impact: "modified", contract: "outbox.effect gains a ref-aware row: an async intent follows the canonical change ref it names to that change shard, and every delivered external outbox.effect stays in the group store; the read-prefix router reads outbox.async:<REF>: as that change shard; the routed kind count stays 62"}
       - {id: "API-3", surface: "the enqueue seam", impact: "added", contract: "one append under the shard fence writes the producer record and its intent in one appendBatch, returns {committed, queued, dropped} of effect identities, refuses an async-only producer with state.outbox.full at the declared bound, and never refuses or delays the sync record"}
       - {id: "API-4", surface: "the service outbox drainer", impact: "added", contract: "one drain loop per served shard started after the load and stopped with the service: at most 4 in-flight effects per shard, 5 attempts with 1,000 ms doubling to a 30,000 ms cap, one terminal dead-lettered transition, and a restart re-drive of every intent without a terminal receipt"}
       - {id: "API-5", surface: "state service stats and the telemetry artifact", impact: "modified", contract: "the delivered five facts gain pending, oldest age, applied and dead-lettered counts computed by one fold over the shard's intents, reported by state service stats and appended to service-telemetry.<workspace>.jsonl"}
-      - {id: "API-6", surface: "state outbox", impact: "added", contract: "status, list, show and replay: the first three read the fold and take no fence; replay appends one queued transition with a fresh attempt epoch under the shard fence, refuses an unknown id state.keys.missing and no-ops an applied id"}
+      - {id: "API-6", surface: "state outbox", impact: "added", contract: "status, list, show and replay: the first three read the fold and take no fence; replay appends one queued transition carrying a new replay epoch under the shard fence, refuses an unknown id state.keys.missing and no-ops an applied id"}
       - {id: "API-7", surface: "delivery.spend.change.v1", impact: "modified", contract: "the delivered delivery.spend.v1 report member stays byte-identical and the projection gains one optional outbox member naming pending, dead-lettered and dropped effect identities; the closeout cost row is PARTIAL with those identities as missingSource"}
   nonGoals:
     - {id: "NG-01", statement: "No sharding or retention change: #487 is landed, only the async outbox routing row is amended, and every other kind keeps its home and class"}
