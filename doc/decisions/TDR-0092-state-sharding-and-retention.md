@@ -1,5 +1,5 @@
 ---
-id: TDR-0091
+id: TDR-0092
 decision_type: tdr
 status: Proposed
 created: 2026-12-12
@@ -59,8 +59,8 @@ revisit_triggers:
   - "A cross-repository store, a host ledger, or a group-wide queue is proposed: it needs its own root, writer and fence (TDR-0090 D7); the per-repository shard placement is reopened deliberately."
   - "A new record kind is added: it takes a routing row and a durability class, never either by analogy."
 links:
-  # doc/decisions/00-index.md ended at TDR-0090 when this record was authored, so the
-  # next free TDR number is TDR-0091.
+  # Renumbered TDR-0091 -> TDR-0092 on 2026-12-13: GH-480's harness version-window
+  # record landed on main-tools as TDR-0091 first, and the next free number was TDR-0092.
   related_changes: ["GH-487", "GH-486", "GH-489", "GH-488"]
   supersedes: ["TDR-0090"]
   superseded_by: []
@@ -88,9 +88,9 @@ links:
   roadmap_items: ["M6"]
 ---
 
-# TDR-0091: State Sharding and Retention — A Change Shard per Work Item, One Small Repository Group Store, One Sequence and Chain per Shard, Segment Sealing with a Derived Base, and a One-Time Split Migration
+# TDR-0092: State Sharding and Retention — A Change Shard per Work Item, One Small Repository Group Store, One Sequence and Chain per Shard, Segment Sealing with a Derived Base, and a One-Time Split Migration
 
-> **Traceability.** Change GH-487 (milestone M6: Efficient change delivery), whose ticket requires this record as its "scope decision, TDR first" before any implementation. This record is authored before the change contract; the contract cites it, and the delivery phases PH-1 to PH-5 implement it. The ticket's premise — that one ledger and one fence serve a whole **project group** — is stale and is corrected here: the delivered state root is already per repository clone (`<host root>/projects/<cloneKey>`, workspace identifier `default`, TDR-0022), so the question this record answers is **not** repository isolation but **what lies between the repository root and a record**. The record is `Proposed`; `decision_date` stays null until the owner accepts it at the GH-487 pull-request review. The record decides; it does not deliver.
+> **Traceability.** Change GH-487 (milestone M6: Efficient change delivery), whose ticket requires this record as its "scope decision, TDR first" before any implementation. This record is authored before the change contract; the contract cites it, and the delivery phases PH-1 to PH-5 implement it. The ticket's premise — that one ledger and one fence serve a whole **project group** — is stale and is corrected here: the delivered state root is already per repository clone (`<host root>/projects/<cloneKey>`, workspace identifier `default`, TDR-0022), so the question this record answers is **not** repository isolation but **what lies between the repository root and a record**. The record is `Proposed`; `decision_date` stays null until the owner accepts it at the GH-487 pull-request review. It was renumbered from TDR-0091 to TDR-0092 on 2026-12-13 when GH-480's harness version-window record landed on `main-tools` as TDR-0091 first; the decision is unchanged. The record decides; it does not deliver.
 
 ## Context
 
@@ -512,7 +512,7 @@ A target that is not measured is not claimed met. The benchmarks are recorded as
 | DEC-09 migration identity as a sidecar marker | Stands; the split marker is a second, distinct sidecar. |
 | D-11 measured targets, D-12 phase order | Stand; #487 is Phase 3 and this record is its decision. |
 
-**The register's Update rule and the index.** The relationship is a scoped supersession, so the register's `State schema` row must name TDR-0091 as a further scoped successor anchor beside TDR-0004 and TDR-0090, with its anchors (`D-1`…`D-8`), and the index must carry one row and one prose paragraph. **TDR-0090 is not edited**: this record carries `links.supersedes: ["TDR-0090"]` in the register's scoped form, and TDR-0090 stays `Proposed` with `superseded_by: []`, exactly as ODR-0004 DC-5 and ODR-0007 §Scoped Supersession require and as TDR-0082 did to TDR-0040. No erratum is added to TDR-0090, because nothing in it reads false: the deferral it wrote is being honoured, and the one clause that moves is recorded here.
+**The register's Update rule and the index.** The relationship is a scoped supersession, so the register's `State schema` row must name TDR-0092 as a further scoped successor anchor beside TDR-0004 and TDR-0090, with its anchors (`D-1`…`D-8`), and the index must carry one row and one prose paragraph. **TDR-0090 is not edited**: this record carries `links.supersedes: ["TDR-0090"]` in the register's scoped form, and TDR-0090 stays `Proposed` with `superseded_by: []`, exactly as ODR-0004 DC-5 and ODR-0007 §Scoped Supersession require and as TDR-0082 did to TDR-0040. No erratum is added to TDR-0090, because nothing in it reads false: the deferral it wrote is being honoured, and the one clause that moves is recorded here.
 
 **TDR-0022 (per-repository state scope).** Every clause stands and is consumed, not reopened: the host root and its override, `<host root>/projects/<cloneKey>`, the create-once clone identity, the linked worktree sharing its main checkout's root, distinct repositories on distinct roots, the 0700/0600 permissions, and — decisively here — C-1's "the workspace identifier stays `default`" and C-7's "move never rewrite" for populated stores. TDR-0022's C-7 governs *directory moves*; the split is a record-level migration inside a root, and it is held to the same standard by C-7 here: the source bytes are preserved and a re-run writes nothing.
 
