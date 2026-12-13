@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-475"
-revision: 14
+revision: 15
 generatedBy: "contract revise@0.1.0"
 title: "dispatch stop mounts the operator stop surface and resolves a running lane's repository"
 kind: "fix"
@@ -121,8 +121,8 @@ work:
   phases:
     - id: "PH-01"
       title: "Mount the operator stop and resolve a running lane's repository"
-      goal: "The composed production dispatch runtime supplies stop through one factory shared with the run path, the stop request resolves the checkout identity exactly as status does when the ref names a lane record or a queued entry and answers undefined otherwise, so a live lane parks once and terminates once, the five refusal arms and both canonical until forms stay as delivered, and GH-999 keeps the named identity refusal."
-      criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
+      goal: "The composed production dispatch runtime supplies stop through one factory shared with the inner run composition's stop member, resolving harness settings per invocation so a rejected resolution keeps the run arm's answer; the stop request resolves the checkout identity exactly as status does when the ref names a lane record or a queued entry and answers undefined otherwise, so a live lane parks once and its terminate seam is signalled once, the five refusal arms, both canonical until forms and the queued-entry gate stay as declared, and GH-999 keeps the named identity refusal."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-07"]
       paths:
         - "packages/cli/src/production.ts"
         - "tests/behaviour/dispatch-production-worktree.test.ts"
@@ -130,22 +130,22 @@ work:
         - "tests/behaviour/dispatch-stop-handoff.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Extract the run path's stop composition into one factory over the delivered ports (resolveRepository, lanes, parks, terminate from the resolved harness, appendPark, newEpisodeId, profileGraceMsFor, killGraceMs, mainCheckout) and mount its result as the stop member of the production dispatch runtime literal, so `dispatch stop` reaches executeDispatchStop instead of the missing-surface refusal; keep the run path's peak stop on the same factory."
+          action: "Extract the run path's stop composition into one factory over the delivered ports (resolveRepository, lanes, parks, terminate from the harness session port built by `harnessFor`, appendPark, newEpisodeId, profileGraceMsFor, killGraceMs, mainCheckout), and mount a `stop` member on the production dispatch runtime literal that resolves the harness settings per invocation and delegates to that factory, so `dispatch stop` reaches executeDispatchStop instead of the missing-surface refusal; a rejected settings resolution answers `input.value.rejected` with summary `harness configuration rejected (<code>)`, the run arm's answer, and writes nothing. Bind the terminate tree inside `harnessFor` as `facts.harnessTerminateTree ?? productionTerminateTree`, and leave the automatic in-lane peak watch's own stop closure unchanged."
           paths:
             - "packages/cli/src/production.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S02"
-          action: "Compose the stop resolver as the checkout identity through resolveProductionRepository(undefined, { persist: false }) only when the ref has a lane record under that identity or a queued entry, and undefined otherwise; never pass schedulerKeyForRef and never return the checkout identity for a ref with neither fact. Keep the delivered engine behavior unchanged."
+          action: "Compose the stop resolver as the checkout identity through resolveProductionRepository(undefined, { persist: false }) only when the ref has a lane record under that identity or a queued entry, and undefined otherwise; never pass schedulerKeyForRef and never return the checkout identity for a ref with neither fact. A queued ref with no lane resolves through its entry and answers the delivered absent-lane refusal. Keep the delivered engine behavior unchanged."
           paths:
             - "packages/cli/src/production.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S03"
-          action: "Extend tests/behaviour/dispatch-production-worktree.test.ts with a GH-475 production-composition stop describe: a live GH-427 lane with no queue entry (park written with the status identity, one terminate, exit 0), the bogus GH-999 (input.value.rejected with the unresolvable-identity summary, no park, no terminate), a queued GH-600 with no lane (queue.precondition.unmet state=absent), both canonical until forms, and a standing operator park consumed with no second park."
+          action: "Extend tests/behaviour/dispatch-production-worktree.test.ts with a GH-475 production-composition stop describe over a pinned composition clock and an injected terminate tree: a live GH-427 lane with no queue entry (exit 0, one park with the status identity, exactly one signal call for the lane's session pid), the bogus GH-999 (input.value.rejected with the unresolvable-identity summary, no park, no signal), a queued GH-600 with no lane (queue.precondition.unmet state=absent), a malformed project configuration (`input.value.rejected` with summary beginning `harness configuration rejected (`), both canonical until forms, and a standing operator park consumed with no second park."
           paths:
             - "tests/behaviour/dispatch-production-worktree.test.ts"
           verify: [{cite: "cmd-stop-production"}]
         - id: "PH-01-S04"
-          action: "Extend the live stop suite to count the terminate call and the one park with its episode facts, and extend the hand-off suite to assert that the operator park is the only peak-window park, the watch reports already-parked, and no second stop occurs."
+          action: "Extend the live stop suite to count the terminate call and the one park with its episode facts, and extend the hand-off suite to assert that the seeded operator park is the only peak-window park, the watch reports already-parked, and no second stop occurs."
           paths:
             - "tests/behaviour/dispatch-stop.test.ts"
             - "tests/behaviour/dispatch-stop-handoff.test.ts"
