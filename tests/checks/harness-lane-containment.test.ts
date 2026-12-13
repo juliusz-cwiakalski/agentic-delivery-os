@@ -528,10 +528,7 @@ describe("GH-519 AC-01 the resolved pm edit effect is the declared boundary", ()
 
   test("a tmp/ segment inside a denied tree resolves deny in both path forms", () => {
     const rules = configuredRulesForSeat("pm");
-    for (const path of [
-      "packages/tmp/x",
-      posix.join(WORKTREE, "packages", "tmp", "x"),
-    ]) {
+    for (const path of ["packages/tmp/x", posix.join(WORKTREE, "packages", "tmp", "x")]) {
       const verdict = evaluateAction(rules, "edit", path);
       expect(verdict.effect, path).toBe("deny");
       expect(verdict.action, path).toBe("edit");
