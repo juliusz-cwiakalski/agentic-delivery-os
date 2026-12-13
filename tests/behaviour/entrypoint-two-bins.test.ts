@@ -9,10 +9,11 @@
  */
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runEntrypoint } from "../../packages/cli/src/entrypoint";
+import { createProductionComposer } from "../../packages/cli/src/production";
 import { allHelpEntries, renderHelp, renderRootHelp } from "../../packages/cli/src/help";
 import { PROMPT_REQUIRED_COMMANDS } from "../../packages/cli/src/help/prompt-required-commands";
 import { resolveBrandIdentity } from "../../packages/core/src/branding";
@@ -202,6 +203,64 @@ describe("TC-BIN-002 the alias keeps byte-identical version and help output", ()
     const source = readFileSync(deliveryOsEntry, "utf8");
     expect(source).not.toContain("priorWorkingName");
     expect(source).toContain("DEFAULT_WORKING_NAME");
+  });
+});
+
+describe("TC-BIN-007 the alias stays silent when a prior artifact is present", () => {
+  test("alias-same-bin: a prior-artifact run is byte-identical to its artifact-free run", async () => {
+    const root = mkdtempSync(join(ROOT, "tmp/tmpdir", "gh482-alias-same-bin-"));
+    const checkout = join(root, "checkout");
+    const home = join(root, "home");
+    mkdirSync(join(checkout, ".git"), { recursive: true });
+    mkdirSync(home, { recursive: true });
+    const environment = { HOME: home, PATH: ghFreeRoot, TMPDIR: process.env.TMPDIR ?? "" };
+    const run = async (): Promise<ProcResult> => {
+      let stdout = "";
+      let stderr = "";
+      const composer = createProductionComposer({
+        harnessVersionProbe: async () => ({
+          status: "answered" as const,
+          stdout: "opencode v2.3.2",
+        }),
+        environment,
+        cwd: checkout,
+        homeDirectory: home,
+        workingName: "delivery-os",
+        clock: {
+          nowMs: () => Date.UTC(2026, 11, 12, 12, 0, 0),
+          nowIso: () => "2026-12-12T12:00:00.000Z",
+        },
+      });
+      const exitCode = await runEntrypoint(["status", "--json"], {
+        streams: {
+          stdout: { write: (chunk: string) => (stdout += chunk) },
+          stderr: { write: (chunk: string) => (stderr += chunk) },
+        },
+        environment,
+        configuredWorkingName: "delivery-os",
+        composeProgram: composer,
+        clock: { now: () => Date.UTC(2026, 11, 12, 12, 0, 0) },
+        newRunId: () => "run-gh482-alias",
+      });
+      return { exitCode, stdout, stderr };
+    };
+    try {
+      const before = await run();
+      // Add the prior identity's configuration directory and host root.
+      mkdirSync(join(checkout, ".delivery-os"), { recursive: true });
+      writeFileSync(
+        join(checkout, ".delivery-os", "config.yaml"),
+        "lane:\n  liveness-interval: 500\n  restart-budget: 4\n",
+      );
+      rmSync(join(home, ".delivery-os-state"), { recursive: true, force: true });
+      mkdirSync(join(home, ".delivery-os-state"), { recursive: true });
+      const after = await run();
+      expect(after.exitCode).toBe(before.exitCode);
+      expect(after.stdout).toBe(before.stdout);
+      expect(after.stderr).not.toContain("prior-identity-fallback");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 

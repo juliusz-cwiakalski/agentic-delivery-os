@@ -3054,15 +3054,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           priorLocation: read.file,
           currentLocation: read.currentFile,
         });
-        return;
-      }
-      const shadowed = prior[0];
-      if (shadowed !== undefined) {
-        emitNotice({
-          reason: "config-skipped",
-          priorLocation: shadowed.file,
-          currentLocation: shadowed.currentFile,
-        });
       }
     };
     // The two layers (GH-288 F-1, DEC-12): the delivered host root holds
@@ -3105,16 +3096,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     if (selection.kind === "prior" && selection.priorDefaultRoot !== undefined) {
       emitNotice({
         reason: "state-read",
-        priorLocation: selection.priorDefaultRoot,
-        currentLocation: selection.currentDefaultRoot,
-      });
-    } else if (
-      selection.kind === "current" &&
-      selection.priorDefaultRoot !== undefined &&
-      selection.priorDefaultRootExists
-    ) {
-      emitNotice({
-        reason: "state-skipped",
         priorLocation: selection.priorDefaultRoot,
         currentLocation: selection.currentDefaultRoot,
       });
