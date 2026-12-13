@@ -31,6 +31,14 @@ export type ShardVerification =
       readonly ok: true;
       readonly entry: StateShardVerifyEntry;
       readonly records: readonly StateRecord[];
+      /**
+       * The active ledger's verified byte offset (GH-518 API-4): the bytes a
+       * snapshot's freshness triple and a migration's engine are built over,
+       * measured on the active segment only, never on the sealed archive.
+       */
+      readonly activeOffset: number;
+      /** The active ledger's own text, as the verdict read it. */
+      readonly activeText: string;
     }
   | { readonly ok: false; readonly failure: ShardVerificationFailure };
 
@@ -99,27 +107,41 @@ export const verifyStoreDirectory = (input: {
         failure: {
           code: "state.store.torn",
           path: segment.path,
-          record: 1,
+          record: expectedFrom,
           detail: `a sealed segment gap: expected a segment from ${expectedFrom}`,
         },
       };
     }
     const verified = verifySegmentText(edge, segment, schemaVersion);
-    if ("code" in verified) return { ok: false, failure: verified };
+    if ("code" in verified) {
+      // The verdict's position is 1-based inside its own segment; the composed
+      // truth's position is absolute, so a gap names its true record (GH-518
+      // AC-05) instead of a segment-relative 1.
+      return {
+        ok: false,
+        failure: { ...verified, record: segment.from + verified.record - 1 },
+      };
+    }
     records.push(...verified.records);
     expectedFrom = segment.to + 1;
   }
   const base = derivedSegmentBase(segments);
   const activePath = activeLedgerPath(storeDirectory, workspaceId);
+  let activeText = "";
+  let activeOffset = 0;
   if (edge.exists(activePath) && edge.byteSize(activePath) > 0) {
-    const verification = verifyLedger(edge.readText(activePath), schemaVersion, base);
+    activeText = edge.readText(activePath);
+    const verification = verifyLedger(activeText, schemaVersion, base);
+    // The active segment verifies at its own base, so its positions are 1-based
+    // inside the segment; every reported position is composed-absolute.
+    const absolute = (position: number): number => base + position - 1;
     if (verification.status === "schema") {
       return {
         ok: false,
         failure: {
           code: "state.schema.mismatch",
           path: activePath,
-          record: verification.position,
+          record: absolute(verification.position),
           detail: `the active segment schema ${verification.version} is not ${schemaVersion}`,
         },
       };
@@ -130,7 +152,7 @@ export const verifyStoreDirectory = (input: {
         failure: {
           code: "state.store.torn",
           path: activePath,
-          record: verification.position,
+          record: absolute(verification.position),
           detail: `the active segment does not verify (${verification.variant})`,
         },
       };
@@ -145,18 +167,21 @@ export const verifyStoreDirectory = (input: {
           failure: {
             code: "state.store.torn",
             path: activePath,
-            record: 1,
+            record: base,
             detail: `the active segment starts at ${first.sequence}, not the derived base ${base}`,
           },
         };
       }
       records.push(...verification.records);
+      activeOffset = edge.byteSize(activePath);
     }
   }
   const closed = input.reportClosure === true ? isShardClosed(records) : undefined;
   return {
     ok: true,
     records,
+    activeOffset,
+    activeText,
     entry: {
       shard,
       base,

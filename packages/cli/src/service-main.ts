@@ -19,6 +19,7 @@ import {
   encodeStateServiceFrame,
   encodeStateServiceSnapshot,
   foldOutboxLag,
+  loadComposedStateServiceEngine,
   loadStateServiceShard,
   loadVerifiedStateServiceEngine,
   type OutboxApplyPorts,
@@ -49,9 +50,16 @@ import {
   type StateServiceTransportPort,
   type StateStorePort,
 } from "@delivery-os/core/contracts";
-import { createNodeStateEdge, createSingleStateStore } from "@delivery-os/core/state";
+import {
+  createNodeStateEdge,
+  createSingleStateStore,
+  listSealedSegments,
+  type StateRuntimeEdge,
+  verifyStoreDirectory,
+} from "@delivery-os/core/state";
 import type {
   StateServiceCommandRuntime,
+  StateServiceEnsureData,
   StateServiceMigrateData,
   StateServiceStatsData,
   StateServiceStatusData,
@@ -75,6 +83,12 @@ export type StateServiceComposition = {
   readonly store: StateStorePort;
   readonly unit: string;
   readonly newToken: () => string;
+  /**
+   * The invoking binary's public name (GH-518 API-5), used to render the exact
+   * command that fixes a not-running or not-migrated state. Absent renders the
+   * verb alone, so an embedder that composes no brand keeps a truthful line.
+   */
+  readonly binaryName?: string;
   /**
    * The injected idempotent outbox consumer (GH-490 API-4). Present means the
    * drain starts with the service: the group store at start and a change shard
@@ -306,19 +320,63 @@ type MigrationOutcome =
   | { readonly ok: false; readonly code: string; readonly summary: string };
 
 /**
- * Verify the existing ledger once, build the in-memory shard, and write a fresh
- * snapshot plus a sidecar migration marker when the snapshot is stale (DEC-07,
- * DEC-09). The ledger is never truncated or rewritten, so an interrupted run
- * resumes on the next call; a snapshot whose (seq, byteLength, lastChecksum)
- * already matches the ledger writes nothing and reports `already-current`.
+ * The state runtime edge over the composed service edge (GH-518 API-4): the
+ * injected edge answers every read and size; the directory listing and the
+ * digest come from the runtime the composition runs on.
+ */
+const composedStateEdge = (composition: StateServiceComposition): StateRuntimeEdge => {
+  const base = createNodeStateEdge();
+  return {
+    ...base,
+    exists: (path) => composition.edge.exists(path),
+    readText: (path) => composition.edge.readText(path) ?? "",
+    byteSize: (path) => composition.edge.byteSize(path),
+  };
+};
+
+/**
+ * The store directory the composition's ledger lives in: the group store for
+ * the group ledger, one change shard for a shard ledger (GH-487 layout).
+ */
+const storeDirectoryOf = (ledgerPath: string): string =>
+  ledgerPath.slice(0, ledgerPath.lastIndexOf("/"));
+
+/**
+ * Verify the existing shard once through the one composition entry point
+ * (`verifyStoreDirectory`), build the in-memory shard over the composed records,
+ * and write a fresh snapshot plus a sidecar migration marker when the snapshot
+ * is stale (GH-518 API-4, DEC-05; DEC-07). The sealed archive and the active
+ * ledger both feed the verdict, so a compacted ledger verifies at its derived
+ * base and a genuine gap is refused at its true record position. The ledger is
+ * never truncated or rewritten, so an interrupted run resumes on the next call.
  */
 const migrateShard = (composition: StateServiceComposition, dryRun: boolean): MigrationOutcome => {
   const edge = composition.edge;
-  const ledgerText = edge.exists(composition.ledgerPath)
-    ? (edge.readText(composition.ledgerPath) ?? "")
-    : "";
-  const verified = loadVerifiedStateServiceEngine({
-    text: ledgerText,
+  const storeDirectory = storeDirectoryOf(composition.ledgerPath);
+  const stateEdge = composedStateEdge(composition);
+  const composed = verifyStoreDirectory({
+    edge: stateEdge,
+    storeDirectory,
+    workspaceId: composition.workspaceId,
+    shard: "group",
+  });
+  if (!composed.ok) {
+    return {
+      ok: false,
+      code: composed.failure.code,
+      summary: `${composed.failure.detail} at record ${composed.failure.record}`,
+    };
+  }
+  // The composed source the migration's digest and byte count describe: every
+  // sealed segment in sequence order followed by the active ledger.
+  const sealedText = listSealedSegments(stateEdge, storeDirectory)
+    .map((segment) => edge.readText(segment.path) ?? "")
+    .join("");
+  const verified = loadComposedStateServiceEngine({
+    records: composed.records,
+    activeText: composed.activeText,
+    activeOffset: composed.activeOffset,
+    sourceText: `${sealedText}${composed.activeText}`,
     schemaVersion: STATE_SCHEMA_VERSION,
   });
   if (!verified.ok) {
@@ -372,6 +430,36 @@ const migrateShard = (composition: StateServiceComposition, dryRun: boolean): Mi
     },
   };
 };
+
+/**
+ * The shard's activation verdict (GH-518 DEC-04): the sidecar marker's presence
+ * and freshness decide it. A marker whose record count is the snapshot's
+ * sequence means the migration that wrote both is the current one.
+ */
+const shardActivation = (composition: StateServiceComposition): "migrated" | "not-migrated" => {
+  const markerText = composition.edge.exists(composition.migrationPath)
+    ? composition.edge.readText(composition.migrationPath)
+    : undefined;
+  if (markerText === undefined) return "not-migrated";
+  const snapshotText = composition.edge.exists(composition.snapshotPath)
+    ? composition.edge.readText(composition.snapshotPath)
+    : undefined;
+  if (snapshotText === undefined) return "not-migrated";
+  try {
+    const marker = JSON.parse(markerText) as Partial<StateServiceMigrationMarker>;
+    const snapshot = parseStateServiceSnapshot(snapshotText);
+    if (snapshot === undefined) return "not-migrated";
+    return marker.recordCount === snapshot.seq ? "migrated" : "not-migrated";
+  } catch {
+    return "not-migrated";
+  }
+};
+
+/** The exact command that fixes one missing condition, brand-derived. */
+const nextCommandFor = (composition: StateServiceComposition, verb: string): string =>
+  composition.binaryName === undefined
+    ? `state service ${verb}`
+    : `${composition.binaryName} state service ${verb}`;
 
 /** Run the resident service until stop; returns the served shard sequences. */
 const runForeground = async (
@@ -787,6 +875,9 @@ export const createStateServiceRuntime = (
           : current.live
             ? [{ root: composition.primaryRoot, seq: 0 }]
             : [];
+      // GH-518 DEC-04: one service line and one shard line name every missing
+      // condition beside the exact command that fixes it.
+      const activation = shardActivation(composition);
       return {
         data: {
           running: current.live,
@@ -795,6 +886,13 @@ export const createStateServiceRuntime = (
           shards,
           ...(current.record === undefined ? {} : { pid: current.record.pid }),
           ...(current.record === undefined ? {} : { lockToken: current.record.token }),
+          service: current.live
+            ? { state: "running" }
+            : { state: "not-running", next: nextCommandFor(composition, "start") },
+          shard:
+            activation === "migrated"
+              ? { state: "migrated" }
+              : { state: "not-migrated", next: nextCommandFor(composition, "migrate") },
         },
       };
     },
@@ -854,6 +952,32 @@ export const createStateServiceRuntime = (
     migrate: async ({ dryRun }): Promise<{ data: StateServiceMigrateData } | Failure> => {
       const migrated = migrateShard(composition, dryRun);
       return migrated.ok ? { data: migrated.data } : failure(migrated.code, migrated.summary);
+    },
+
+    /**
+     * The idempotent activation (GH-518 API-5, DEC-04): one composed migration
+     * plus the status verdict, with the next command for each missing condition.
+     * It never starts the resident service, whose start stays an explicit
+     * foreground act.
+     */
+    ensure: async ({ dryRun }): Promise<{ data: StateServiceEnsureData } | Failure> => {
+      const migrated = migrateShard(composition, dryRun);
+      if (!migrated.ok) return failure(migrated.code, migrated.summary);
+      const running = availability().live;
+      const activation = shardActivation(composition);
+      return {
+        data: {
+          ...migrated.data,
+          service: running
+            ? { state: "running" }
+            : { state: "not-running", next: nextCommandFor(composition, "start") },
+          shard:
+            activation === "migrated"
+              ? { state: "migrated" }
+              : { state: "not-migrated", next: nextCommandFor(composition, "migrate") },
+          started: false,
+        },
+      };
     },
   };
 };

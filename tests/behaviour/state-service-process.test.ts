@@ -6,7 +6,16 @@
  */
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
@@ -29,6 +38,8 @@ import {
   openServiceClient,
   responseBody,
 } from "../fixtures/state/service-harness";
+import { runComposed, stateRootOf } from "../fixtures/state/shard-harness";
+import { SYNTHETIC_BRAND } from "../golden/helpers";
 
 describe("TC-09 single instance and unit", () => {
   test("a second start is refused and the unit carries KillMode=process with no PartOf", () => {
@@ -344,6 +355,176 @@ describe("TC-06 state outbox inspects and replays without writing on the read ve
             .at(-1)
         : undefined;
       expect(latest).toMatchObject({ state: "queued", attempts: 0, replayEpoch: 1 });
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GH-518 AC-04 (security/data) — `state service status` names every not-running
+// and not-migrated condition beside the command that fixes it, `state service
+// ensure` activates the shard idempotently without starting the service, and a
+// stopped service never changes the offline read or write answer.
+// ---------------------------------------------------------------------------
+
+const BINARY = SYNTHETIC_BRAND.binaryName;
+
+/** The `retro action file` append the composed store writes through. */
+const storeWriteArgv = (window: string): string[] => [
+  "retro",
+  "action",
+  "file",
+  "--owner",
+  "agent-role:reviewer",
+  "--owner-kind",
+  "agent-role",
+  "--verb",
+  "add",
+  "--outcome",
+  "gh518-service-fixture",
+  "--tracker",
+  "GH-518",
+  "--due",
+  "2026-11-30T00:00:00Z",
+  "--artifact",
+  "artifact:tests/behaviour/state-service-process.test.ts",
+  "--outcome-evidence",
+  "metric:gh518-service-fixture",
+  "--outcome-window",
+  "2026-12-01T00:00:00Z..2026-12-15T00:00:00Z",
+  "--rollback",
+  "revert the acceptance fixture store",
+  "--window",
+  window,
+  "--json",
+];
+
+const dataOfRun = (run: { readonly envelope?: Record<string, unknown> }): Record<string, unknown> =>
+  (run.envelope?.["data"] ?? {}) as Record<string, unknown>;
+
+/** Every file name under a root, for "wrote nothing" and "started nothing" checks. */
+const fileNamesUnder = (root: string): readonly string[] => {
+  const names: string[] = [];
+  const walk = (directory: string): void => {
+    for (const name of readdirSync(directory)) {
+      const path = join(directory, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else names.push(name);
+    }
+  };
+  walk(root);
+  return names;
+};
+
+describe("GH-518 AC-04 status guidance, idempotent ensure and the stopped-service fallback", () => {
+  test("status names not-running and not-migrated with the exact fixing command", async () => {
+    const root = makeTempRoot("gh518-service-status");
+    try {
+      const status = await runComposed(root, ["state", "service", "status", "--json"]);
+      expect(status.exitCode).toBe(0);
+      const data = dataOfRun(status);
+      expect(data["running"]).toBe(false);
+      expect(data["service"]).toEqual({
+        state: "not-running",
+        next: `${BINARY} state service start`,
+      });
+      expect(data["shard"]).toEqual({
+        state: "not-migrated",
+        next: `${BINARY} state service migrate`,
+      });
+
+      const human = await runComposed(root, ["state", "service", "status"]);
+      expect(human.exitCode).toBe(0);
+      expect(human.stdout).toContain(`running=false next=${BINARY} state service start`);
+      expect(human.stdout).toContain(`shards=not-migrated next=${BINARY} state service migrate`);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("ensure migrates once, reports already-current, and never starts the service", async () => {
+    const root = makeTempRoot("gh518-service-ensure");
+    try {
+      // One composed write seeds the group store through the delivered path.
+      const seeded = await runComposed(root, storeWriteArgv("window-gh518-ensure"));
+      expect(seeded.exitCode).toBe(0);
+      const stateRoot = await stateRootOf(root);
+      const snapshotPath = join(stateRoot, "snapshot.default.json");
+      const markerPath = join(stateRoot, "migration.default.json");
+      expect(existsSync(snapshotPath)).toBe(false);
+
+      const first = await runComposed(root, ["state", "service", "ensure", "--json"]);
+      expect(first.exitCode).toBe(0);
+      const firstData = dataOfRun(first);
+      expect(firstData["result"]).toBe("migrated");
+      expect(firstData["snapshotsWritten"]).toBe(1);
+      expect(firstData["started"]).toBe(false);
+      expect(firstData["service"]).toEqual({
+        state: "not-running",
+        next: `${BINARY} state service start`,
+      });
+      expect(firstData["shard"]).toEqual({ state: "migrated" });
+      expect(existsSync(snapshotPath)).toBe(true);
+      expect(existsSync(markerPath)).toBe(true);
+      const snapshotBytes = readFileSync(snapshotPath);
+      const markerBytes = readFileSync(markerPath);
+      // ensure never starts the resident service: no lock, no process.
+      expect(fileNamesUnder(root).filter((name) => name === "state-service.lock")).toEqual([]);
+
+      const second = await runComposed(root, ["state", "service", "ensure", "--json"]);
+      expect(second.exitCode).toBe(0);
+      const secondData = dataOfRun(second);
+      expect(secondData["result"]).toBe("already-current");
+      expect(secondData["snapshotsWritten"]).toBe(0);
+      expect(secondData["alreadyFresh"]).toBe(true);
+      expect(readFileSync(snapshotPath).equals(snapshotBytes)).toBe(true);
+      expect(readFileSync(markerPath).equals(markerBytes)).toBe(true);
+
+      // The status line follows the marker: the shard now reads migrated.
+      const status = await runComposed(root, ["state", "service", "status", "--json"]);
+      expect(dataOfRun(status)["shard"]).toEqual({ state: "migrated" });
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("ensure --dry-run writes no snapshot and no marker", async () => {
+    const root = makeTempRoot("gh518-service-ensure-dry");
+    try {
+      const seeded = await runComposed(root, storeWriteArgv("window-gh518-ensure-dry"));
+      expect(seeded.exitCode).toBe(0);
+      const stateRoot = await stateRootOf(root);
+      const before = fileNamesUnder(root);
+      const dry = await runComposed(root, ["state", "service", "ensure", "--dry-run", "--json"]);
+      expect(dry.exitCode).toBe(0);
+      const data = dataOfRun(dry);
+      expect(data["result"]).toBe("dry-run");
+      expect(data["snapshotsWritten"]).toBe(0);
+      expect(existsSync(join(stateRoot, "snapshot.default.json"))).toBe(false);
+      expect(existsSync(join(stateRoot, "migration.default.json"))).toBe(false);
+      expect(fileNamesUnder(root)).toEqual(before);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("with the service stopped every composed read answers and a write lands with one warning", async () => {
+    const root = makeTempRoot("gh518-service-stopped");
+    try {
+      const write = await runComposed(root, storeWriteArgv("window-gh518-stopped-write"));
+      expect(write.exitCode).toBe(0);
+      // Exactly the one delivered offline-fallback warning line, on stderr.
+      const warningLines = write.stderr
+        .split("\n")
+        .filter((line) => line.includes("no resident state service is live"));
+      expect(warningLines).toHaveLength(1);
+
+      const read = await runComposed(root, ["state", "verify", "--json"]);
+      expect(read.exitCode).toBe(0);
+      expect(dataOfRun(read)["records"]).toBeGreaterThan(0);
+      // The service stayed stopped through both.
+      expect(fileNamesUnder(root).filter((name) => name === "state-service.lock")).toEqual([]);
     } finally {
       removeRoot(root);
     }

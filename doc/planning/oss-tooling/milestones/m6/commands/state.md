@@ -53,6 +53,7 @@ jaiship state service stop
 jaiship state service status
 jaiship state service stats
 jaiship state service migrate [--dry-run]
+jaiship state service ensure [--dry-run]
 ```
 
 One work-item reference per write verb. `repair` takes one `--file` value,
@@ -67,8 +68,8 @@ and the additive `--to` destination; `split` takes only the additive
 `--rollback` boolean. A missing or malformed reference, a missing required flag,
 an undeclared flag, or a reference supplied to `verify` is the delivered
 `fallback.invocation` refusal. The `state service` verbs take no reference;
-`start` requires `--foreground`, and `service migrate` accepts the additive
-`--dry-run`. The global `--json`, `--verbose`, `--pretty`, `--wait-ms <n>`,
+`start` requires `--foreground`, and `service migrate` and `service ensure`
+accept the additive `--dry-run`. The global `--json`, `--verbose`, `--pretty`, `--wait-ms <n>`,
 `--no-wait` and `--no-service` flags are accepted; the two fence-wait overrides
 and `--no-service` apply to the invoking store.
 
@@ -80,8 +81,9 @@ and `--no-service` apply to the invoking store.
   (`repair` only).
 - `--dry-run` — print the mapping and write nothing (`migrate` only), report
   the migration verdict without writing a snapshot or marker (`state service
-  migrate` only), or report the salvage classification and the exact bytes a
-  salvage would remove without writing any (`salvage` only).
+  migrate` and `state service ensure`), or report the salvage classification
+  and the exact bytes a salvage would remove without writing any (`salvage`
+  only).
 - `--from-file <ops.yaml>` — the ordered operations list (`apply` only).
 - `--shard <selector>` — `all`, `group` or one canonical change ref for
   `verify`; one canonical change ref for `restore`.
@@ -260,15 +262,25 @@ holder's pid; a record whose process is gone is stale and is replaced. The verb
 is always foreground; the unit runs it, with `ExecStart=<binary> state service
 start --foreground`, `KillMode=process` and no `PartOf`.
 
+`ensure [--dry-run]` is the idempotent activation: it composes the one migration
+over the composed verification and reports its verdict with the two status
+lines, and it never starts the resident service, whose start stays an explicit
+foreground act. A second `ensure` reports `already-current` and writes nothing.
+
 `stop` signals the recorded holder with `SIGTERM` and reports `result=stopped`
 with its pid; an absent or dead lock and the service's own process report
-`result=noop`. `status` reports `running`, the root, the socket, the holder's
-pid and the served shard sequences, and never starts a service. `stats` reports
+`result=noop`. `status` reports one service line (`running=true`, or
+`running=false next=<binary> state service start`), the root, the socket, the
+holder's pid and one shard line (`shards=migrated`, or `shards=not-migrated
+next=<binary> state service migrate`), decided by the migration sidecar's
+presence and freshness; it never starts a service. `stats` reports
 `source=live` and the five telemetry facts (queue depth, fsync latency, append
 rate, client wait, snapshot cadence) from the running service, the last recorded
 sample with `source=artifact` when no service is live, and zeroes with
-`source=unavailable` when neither exists. `migrate` verifies the group store's
-ledger once and reports `result=migrated` with one snapshot written,
+`source=unavailable` when neither exists. `migrate` verifies the group store's sealed archive and
+active ledger through the one composition `state verify` uses — the active
+ledger at the base its sealed segments derive — and reports `result=migrated`
+with one snapshot written,
 `result=already-current` when the snapshot already matches the ledger's sequence,
 byte offset and checksum, or `result=dry-run` without writing. The migration's
 identity is the sidecar `migration.<workspace>.json` marker (source digest, byte

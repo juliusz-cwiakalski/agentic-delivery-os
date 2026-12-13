@@ -11207,6 +11207,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           }),
           store,
           unit: `${brand.binaryName}-state.service`,
+          binaryName: brand.binaryName,
           newToken: () => globalThis.crypto.randomUUID(),
           // GH-490 RFIND-20: the production drainer's concrete consumer. The
           // drain hands it the loaded shard's own append surface, so an applied
