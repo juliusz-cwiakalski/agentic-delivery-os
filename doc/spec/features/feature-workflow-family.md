@@ -6,10 +6,10 @@ created: 2026-12-07
 last_updated: 2026-12-13
 owners: ["engineering"]
 service: delivery-os
-summary: "The workflow family and the state it folds: the nine shipped states parameterized by the light, flagged and phased shapes, the step position read from the same events, the declarative exit guards and their three verdicts, the single completion the tool records when a guard passes, `workflow status` and `workflow next`, the RFIND-/VFACT- reopen, the step family that records progress as a `step.done` event over `PH-<nn>-S<nn>`, the one committed handover file under `change.handover.v1`, and the `commit --from-phase` message derived from the phase title, its criteria and its handover with no model call."
+summary: "The workflow family and the state it folds: the nine shipped states parameterized by the light, flagged and phased shapes, the step position read from the same events, the declarative exit guards and their three verdicts, including a `gatesGreen` fact that a reused full-tier `gate.outcome` satisfies at the current head while a fast-tier outcome never does, the single completion the tool records when a guard passes, `workflow status` and `workflow next`, the RFIND-/VFACT- reopen, the step family that records progress as a `step.done` event over `PH-<nn>-S<nn>`, the one committed handover file under `change.handover.v1`, and the `commit --from-phase` message derived from the phase title, its criteria and its handover with no model call."
 links:
-  related_changes: ["GH-436", "GH-437", "GH-410", "GH-458"]
-  related_decisions: ["ODR-0008"]
+  related_changes: ["GH-436", "GH-437", "GH-410", "GH-458", "GH-520"]
+  related_decisions: ["ODR-0008", "TDR-0094"]
   contracts:
     - "packages/core/src/contracts/workflow.ts"
     - "packages/core/src/contracts/step.ts"
@@ -95,6 +95,8 @@ The step position is the first declared step with no `step.done` event in contra
 Each state declares its exit guard as a set of named facts. A read surface observes each fact as true, false or absent. Any observed false fact makes the guard red, any unobserved required fact makes it unknown, and only a complete set observed true passes. A red or unknown guard records nothing. A gate fact reads its gate outcome conservatively: a check reported `pass` or `skipped` is not a failure, while `miss`, `error`, `fail` and an unknown verdict are. A skipped check therefore never blocks a state, and a failed check always does.
 
 `workflow next` evaluates the current state's guard with the facts its read surface supplies. When the guard passes and the state is not already completed, the command appends exactly one `phase.transition` with operation `complete`, commits the event log through the commit primitive with the subject `chore(<ref>): <state> complete`, and prints the next state. A state already complete appends nothing. The completion carries no caller-supplied time: the capsule runtime stamps every event from the tool clock in UTC RFC 3339 with milliseconds.
+
+The `gates` state's `gatesGreen` fact reads the capsule `gate.outcome` with the `delivery.merge.gates.v1` gate set and no tier. A reused outcome satisfies it at the current head: `verify gate-run` appends the reuse at that head, carrying the recorded gate entries and their verdicts, so an evidence-only head carries its own green outcome rather than inheriting one from an older head. A fast-tier outcome records under `delivery.gate.fast.v1`, which the fact never reads, so a fast run cannot advance the state ([Verify Gates](feature-verify-gates.md#gate-tiers-and-outcome-reuse)).
 
 At admission, `workflow next` re-runs `preflight <ref>` on the current base when the folded state is `preflight`. A green preflight writes no artifact byte and admits; a miss returns its classified refusal with its mechanical `RFIND-` and records no completion. The first `step done` of a phase refuses while the admission preflight is red.
 

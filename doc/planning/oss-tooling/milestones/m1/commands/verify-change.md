@@ -37,7 +37,12 @@ evidence-only head: the reuse is appended at the current head with
 `productTreeHash`, `baseTreeHash`, `toolchainHash`, `tier=full` and
 `reusedFromSha`, and a re-run with the same head and identities appends nothing.
 A fast-tier outcome is never accepted for a full-tier question, and a dirty
-working tree runs the tier instead.
+working tree runs the tier instead. The product tree identity covers the
+committed tree and excludes `.changeset/` and the change's evidence artifacts
+under `doc/changes/` while keeping its `chg-<ref>-contract.yaml`, so an
+evidence-only commit reuses and a contract edit runs. The recorded event key is
+the gate set, the head and the three hashes, so a moved base or toolchain at an
+unchanged head records its own outcome rather than colliding with a reused one.
 
 ```
 <binary> verify gate-run <ref> [--tier fast|full] [--head <sha>]
