@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-497"
-revision: 7
+revision: 8
 generatedBy: "contract set@0.1.0"
 title: "Prep wave: contract-only lanes and an overlap-aware delivery order"
 kind: "behavior-change"
@@ -141,6 +141,7 @@ work:
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/queue-surface.test.ts"
         - "scripts/checks/forbidden-literals.registry.json"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
       steps:
         - id: "PH-01-S01"
           action: "Add the overlap payload constants and types to contracts/queue.ts (schemaVersion delivery.queue-overlap.v1, declaration states, flags, finding codes, order reasons, wave shape, bounded payload) and register them in contracts/index.ts."
@@ -149,12 +150,12 @@ work:
             - "packages/core/src/contracts/index.ts"
           verify: [{cite: "typecheck"}]
         - id: "PH-01-S02"
-          action: "Extend plan-overlap.ts with the pure order computation: pairwise rows from computePlanOverlap over each declared scope, shared files with declaring refs, aggregated flags, a deterministic order (producer-first, ties by canonical ref text) and greedy earliest-wave packing bounded by the lane cap; undeclared refs are serialized alone with a finding. Export it from the domain and package barrels."
+          action: "Extend plan-overlap.ts with the pure order computation: pairwise rows from computePlanOverlap over each declared scope, shared files with declaring refs, aggregated flags, a deterministic order (producer-first, ties by canonical ref text) and greedy earliest-wave packing bounded by the lane cap; undeclared refs are serialized alone with a finding. Export it from the domain and package barrels. Keep the delivered guard pins in step: the executable allowlist for the new dispatch outcome constants, the queue flag surface, and the v1 contract-surface fixture for every new contract export."
           paths:
             - "packages/core/src/domain/plan-overlap.ts"
             - "packages/core/src/domain/index.ts"
             - "packages/core/src/index.ts"
-          verify: [{cite: "overlap"}, {cite: "typecheck"}]
+          verify: [{cite: "overlap"}, {cite: "guard-pins"}, {cite: "typecheck"}]
         - id: "PH-01-S03"
           action: "Add the human render for the overlap payload in queue-precedence.ts (order, waves with reasons, shared files, flags, findings, bounded by the same caps) and export it."
           paths:
@@ -179,7 +180,7 @@ work:
             - {path: "tests/behaviour/delivery-order-lane-cap.test.ts", edit: "add"}
             - {path: "tests/behaviour/delivery-order-admission-agreement.test.ts", edit: "add"}
           verify: [{cite: "overlap"}, {cite: "queue-cli"}]
-      verify: [{cite: "overlap"}, {cite: "queue-cli"}, {cite: "typecheck"}]
+      verify: [{cite: "overlap"}, {cite: "guard-pins"}, {cite: "queue-cli"}, {cite: "typecheck"}]
       dependsOn: []
       handover:
         required: false
@@ -286,6 +287,7 @@ work:
     - {name: "prompt", spec: {argv: ["bun", "test", "tests/checks/prompt-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "dispatch-grammar", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-attempts-ref.test.ts", "tests/behaviour/dispatch-bounds.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "guard-pins", spec: {argv: ["bun", "test", "tests/structure/content-inventory.test.ts", "tests/structure/port-contract-inventory.test.ts", "tests/structure/queue-surface.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["thin-coverage", "contract"]
   removed: []
