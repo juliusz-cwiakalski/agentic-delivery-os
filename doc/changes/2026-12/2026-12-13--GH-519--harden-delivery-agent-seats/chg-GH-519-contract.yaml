@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-519"
-revision: 17
+revision: 18
 generatedBy: "contract revise@0.1.0"
 title: "Harden the delivery agent seats: the PM non-coding edit boundary, the permitted commit-range gate, the foreground-only runner and the thin committer"
 kind: "feature"
@@ -157,7 +157,7 @@ work:
         - {path: ".changeset/gh-519-seat-hardening-minor.md", edit: "add"}
       steps:
         - id: "PH-02-S01"
-          action: "Move the golden's pm V1 permission map (write entries) and expectedRules to the fourteen edit rules and the seeded range allow, and extend the seat permission, containment and declaration assertions so the resolved effect and the ordered allow are proven."
+          action: "Move the golden's pm V1 permission map (write entries) and expectedRules to the fourteen edit rules, with the four `doc/changes` and `tmp` allows declared before the ten denies, and the seeded range allow, and extend the seat permission, containment and declaration assertions so the resolved effect, the allows-before-denies order and the ordered shell allow are proven."
           verify: [{cite: "cmd-seat"}, {cite: "cmd-declaration"}]
         - id: "PH-02-S02"
           action: "Extend the role-conformance assertions: a negated-sentence-aware literal scan over the whole runner definition catches `run_mode`, background mode, `.pid` and any log-tail or kill follow-up, the runner runs one foreground blocking call and its output status is SUCCESS or FAILED only, the committer carries the no-preflight and direct-invocation rules, and the pm carries the no-direct-implementation sentence."
