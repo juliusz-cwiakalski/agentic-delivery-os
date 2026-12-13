@@ -1,0 +1,5 @@
+change_id: GH-458
+title: "The typed change-arm write creates the first open-items file and classifies its commit failure"
+branch: fix/GH-458/change-arm-first-write
+milestone: "M6: Efficient change delivery"
+notes: []
