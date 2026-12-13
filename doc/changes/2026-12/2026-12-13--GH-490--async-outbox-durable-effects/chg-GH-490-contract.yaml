@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 2
+revision: 3
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -100,7 +100,7 @@ facts:
   - {id: "VFACT-14", statement: "The state family has no outbox verb on the base.",
      check: {kind: "read", target: "packages/cli/src/commands/state.ts#StateCommandRuntime", observed: "StateCommandRuntime exposes store, migrate, service, split and restore, and the family answers repair, migrate, apply, verify, fence and service; no outbox verb exists."}}
   - {id: "VFACT-15", statement: "The delivered scope-boundary suite names this ticket out of scope and pins the 62 routed kinds.",
-     check: {kind: "read", target: "tests/structure/state-shard-scope-boundaries.test.ts#STATE_ROUTED_KIND_COUNT", observed: "The suite asserts the 62 routed kinds and names #490's async outbox among the out-of-scope behaviours, so this change rewrites that sentence and keeps the kind count at 62."}}
+     check: {kind: "read", target: "tests/structure/state-shard-scope-boundaries.test.ts#RECONCILED_PAGES", observed: "The suite asserts the 62 routed kinds and names #490's async outbox among the out-of-scope behaviours, so this change rewrites that sentence and keeps the kind count at 62."}}
 decisions:
   taken:
   - {id: "DEC-01", question: "How is an async intent durable in the same WAL commit as the state record it follows, when outbox.effect routes to the group store and telemetry routes to change shards?", choice: "The intent and its producer record land in one shard in one group-commit batch: outbox.effect is routed by the canonical ref its async form names, so an effect that names a change ref lands beside commit.telemetry and the harness telemetry kinds in that change shard, and an effect that names no ref or carries the delivered external payload stays in the group store.",
