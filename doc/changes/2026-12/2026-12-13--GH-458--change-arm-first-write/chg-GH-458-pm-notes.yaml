@@ -2,4 +2,11 @@ change_id: GH-458
 title: "The typed change-arm write creates the first open-items file and classifies its commit failure"
 branch: fix/GH-458/change-arm-first-write
 milestone: "M6: Efficient change delivery"
-notes: []
+notes:
+  - text: "Intake 2026-12-13. GH-458 read from GitHub (milestone M6: Efficient change delivery, labels bug+change, state Backlog); branch fix/GH-458/change-arm-first-write created from the main-tools tip 90ac0a2f8. The ticket's traced root cause is probed at the tip before any artifact: a first `jaiship blockers publish owner-gate GH-458 ... --owner owner --no-default --json` in this clean worktree landed exit 0, revision 1, and a commit whose name-only listing was exactly `chg-GH-458-open-items.yaml`; `blockers list` then showed the record and an identical retry answered `replayed: true` with an unchanged HEAD. Both code items the ticket asks for are already delivered at the tip: the shared typed-write seam normalises an absolute in-scope file to its repository-relative path (production.ts `commitTypedWrite`, landed in GH-435), and `declaredKindOf` resolves a `commit.*` code to the declared `commit` kind (blockers.ts, landed in GH-474). The remaining acceptance is the regression coverage the ticket names and the current-truth documentation, so the contract pins the behaviour instead of re-landing a second normalisation or classifier."
+    type: info
+    date: "2026-12-13"
+  - text: "Contract landed (2026-12-13). Light card written by the PM through `contract set --role contract-author`: revision 1, shape light (one phase, three criteria, no active flags). `lint change` pass (all nine steps; the paths check warns only change.paths.not-started before delivery) and `preflight` pass (checks=7, misses=0). Steps cite the CI gate slots `ts-test`, `ts-typecheck` and `doc-distribution-guard` rather than a `bun test` vector, because the two new test files do not exist at contract time and preflight executes every cited vector. The publisher probe's owner-gate question was cleared after it proved the first write, so the store carries no open probe. State advanced intake -> contract -> preflight -> delivery; shape light runs no pre-code reading, so the coder is the change's first reader."
+    type: info
+    date: "2026-12-13"
+
