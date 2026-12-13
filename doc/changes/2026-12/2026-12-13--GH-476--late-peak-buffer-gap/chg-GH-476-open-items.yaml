@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-476"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-24b71df08c022510ac5c1e98bc001d31"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Owner sign-off on protected-path for GH-476: the change edits .jaiship/config.yaml (surfaceMap.protected) to set provider.profiles.profiles.delivery.peakWindows and .paid.peakWindows late-window bufferBeforeSeconds from 7200 to 300 on the 06:00-10:00Z weekday window, so the in-lane watch stops opening the window at 04:00Z and the owner's 04:00-06:00Z weekday gap is usable (04:05-05:55Z) with the intended 300-second stop margin. The early window's 1800/300 buffers, graceSeconds 300, the late bufferAfterSeconds 600 and the entry-level admission buffers (subscription 7200, paid 0) are unchanged. Sign with 'jaiship blockers answer GH-476 <item-ref> --flag protected-path', or refuse with a reason. No default: the merge stays gated until the owner signs."
+    owner: "owner"
+    askedAt: "2026-12-13T04:17:01.647Z"
+decisions: []
