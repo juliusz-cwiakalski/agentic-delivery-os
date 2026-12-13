@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-487"
-revision: 65
+revision: 66
 generatedBy: "contract add@0.1.0"
 title: "State shards per change with a bounded, verifiable archive"
 kind: "feature"
@@ -516,7 +516,7 @@ flags:
   risks:
     - {id: "RSK-01", statement: "The split is a one-time operation on a 58 MB ledger and its rollback window closes at the first post-split write.", mitigation: "A dual-run zero-divergence gate before cutover, the pre-split archive preserved as the rollback record, and a rollback proven inside the window by TC-07."}
     - {id: "RSK-02", statement: "A consumer that pins a derived per-change document path at the root breaks when the document moves into the change shard.", mitigation: "PH-01 carries the consumer seam and the state-layer page names the new location; TC-09 and TC-16 pin the ownership and the page."}
-    - {id: "RSK-03", statement: "The group store remains the single serialisation point for queue, dispatch and audit writes and may still cross the declared bound at a high admission rate.", mitigation: "T-3 records the group store's share and its per-segment counts; a different bound or a group-store archive is a named TDR-0091 D-5 reopen, never a silent change."}
+    - {id: "RSK-03", statement: "The group store remains the single serialisation point for queue, dispatch and audit writes and may still cross the declared bound at a high admission rate.", mitigation: "T-3 records the group store's share and its per-segment counts; a different bound or a group-store archive is a named TDR-0092 D-5 reopen, never a silent change."}
     - {id: "RSK-04", statement: "Sealing changes the verify origin and a full-verify call site that forgets the base could mis-verify a sealed segment.", mitigation: "The base defaults to 1, TC-11 proves both the delivered and the sealed case, and the structure test enumerates every full-verify call site."}
     - {id: "RSK-05", statement: "A record could be lost or duplicated at a shard boundary during the split.", mitigation: "TC-07 asserts multiset equality by (kind, key, payload, checksum) on every path and the resumable shard-granular skip prevents duplication."}
     - {id: "RSK-06", statement: "A shard-aware client speaking to a service that predates sharding would be answered from the group store and silently read the wrong shard.", mitigation: "The hello descriptor carries the shard member and the client refuses to send a selector without it; TC-12 proves the refusal."}
