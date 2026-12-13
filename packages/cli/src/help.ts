@@ -1466,6 +1466,10 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> state verify",
       "<binary> state fence status",
       "<binary> state fence recover",
+      "<binary> state outbox status (per-shard lag and counts fold)",
+      "<binary> state outbox list (read-only listing of the folded effects)",
+      "<binary> state outbox show <effect-id> (read-only inspection of one effect)",
+      "<binary> state outbox replay <effect-id> (re-queue a dead-lettered effect under the shard fence)",
     ],
     [
       ["--foreground", "Run the resident state service in the invoking process"],
@@ -1482,6 +1486,8 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> state repair GH-434 --file doc/changes/2026-12/2026-12-01--GH-434--typed-working-state-and-cost/chg-GH-434-open-items.yaml",
       "<binary> state verify --json",
       "<binary> state fence recover",
+      "<binary> state outbox status",
+      "<binary> state outbox replay effect-1",
     ],
   ),
   // GH-434: the decisions family documents itself in the M6 root.
