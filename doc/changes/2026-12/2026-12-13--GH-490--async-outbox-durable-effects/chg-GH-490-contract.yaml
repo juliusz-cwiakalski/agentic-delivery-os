@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
 revision: 3
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
 changeType: "feat"
@@ -383,7 +383,7 @@ work:
     - {name: "cmd-commit", spec: {argv: ["bun", "test", "tests/behaviour/commit-command.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-spec", spec: {argv: ["bun", "test", "tests/behaviour/state-service-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["contract", "thin-coverage", "first-of-a-kind"]
   removed: []
   risks: []
 notes:
