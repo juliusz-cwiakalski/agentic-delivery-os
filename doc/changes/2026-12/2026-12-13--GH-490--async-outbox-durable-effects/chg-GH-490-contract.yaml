@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 29
+revision: 30
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -260,10 +260,10 @@ work:
         - "tests/behaviour/state-service-write-ack.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Add the drain loop over the shard's intents with the bounded concurrency, the declared backoff and the dead-letter bound"
+          action: "Start one drain per served shard from the startup shard sweep, load a change shard lazily on its first drain iteration with a non-terminal intent, and apply bounded concurrency, the declared backoff and the durable attempt bound"
           verify: [{cite: "cmd-concurrency"}]
         - id: "PH-03-S02"
-          action: "Re-drive every intent without a terminal receipt after a restart and apply each through an idempotent consumer port"
+          action: "Re-drive every non-terminal intent in every served shard after a restart without unrelated traffic, resuming the durable attempt epoch"
           verify: [{cite: "cmd-restart"}]
         - id: "PH-03-S03"
           action: "Prove the command latency is bounded by the enqueue and that a saturated outbox never blocks the sync record"
@@ -271,6 +271,9 @@ work:
         - id: "PH-03-S04"
           action: "Start and stop the drain with the service composition and extend the service harness with outbox fixtures"
           verify: [{cite: "cmd-process"}]
+        - id: "PH-03-S05"
+          action: "Record the measured p95 lag and the observed pending high-water in the change folder's measurements note and re-decide OQ-01 on a miss"
+          verify: [{cite: "cmd-concurrency"}]
       verify: [{cite: "cmd-restart"}, {cite: "cmd-concurrency"}, {cite: "cmd-ack"}, {cite: "cmd-process"}]
       dependsOn: ["PH-02"]
       handover:
