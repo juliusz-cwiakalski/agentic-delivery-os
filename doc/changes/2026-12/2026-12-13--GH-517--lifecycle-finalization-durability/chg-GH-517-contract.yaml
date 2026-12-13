@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-517"
-revision: 12
+revision: 13
 generatedBy: "contract revise@0.1.0"
 title: "Landed changes reach the final pr state: canonical delivery merge gate, durable completions, and owner add-ons as typed open items"
 kind: "fix"
@@ -212,7 +212,7 @@ work:
           action: "Prove the merge transaction still requires its own fresh full battery over a green lifecycle outcome, and extend the persistence, head-mode, fold and structure cases"
           verify: [{cite: "cmd-gates"}, {cite: "cmd-workflow"}, {cite: "cmd-boundary"}]
         - id: "PH-01-S04"
-          action: "Declare and dispatch --quality-gates in the verify command definition's flags and requiresValue, register the verify-gates help page and row, update the content-inventory allowance row for any new export, and prove an undeclared flag is refused before the handler while the accepted form reaches the quality-gates handler"
+          action: "Declare --quality-gates as a boolean flag in the verify command definition's flags list (requiresValue stays --head) and dispatch it to the quality-gates handler, register the verify-gates help page and row, update the content-inventory allowance row for any new export, and prove an undeclared flag is refused before the handler while the accepted form reaches the quality-gates handler"
           verify: [{cite: "cmd-gates"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-gates"}, {cite: "cmd-workflow"}, {cite: "cmd-boundary"}]
       dependsOn: []
