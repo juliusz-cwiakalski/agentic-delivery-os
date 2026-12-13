@@ -21,7 +21,7 @@ import {
   type StateStoreIdentity,
 } from "../../packages/core/src/contracts/index";
 import type { StateRuntimeEdge } from "../../packages/core/src/state/index";
-import { createNodeStateEdge, createStateStore } from "../../packages/core/src/state/index";
+import { createNodeStateEdge, createSingleStateStore } from "../../packages/core/src/state/index";
 import {
   independentChecksum,
   ledgerPath,
@@ -106,7 +106,7 @@ describe("PROOF-09 append latency is independent of ledger size", () => {
         const identity = makeIdentity(root);
         seedLedger(identity, records);
         const counter: ByteCounter = { bytes: 0 };
-        const store = createStateStore(identity, {
+        const store = createSingleStateStore(identity, {
           driver: "jsonl",
           edge: measuringEdge(counter),
         });

@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { runEntrypoint } from "../../packages/cli/src/entrypoint";
 import { createProductionComposer } from "../../packages/cli/src/production";
 import type { StateRuntimeEdge } from "../../packages/core/src/state/index";
-import { createNodeStateEdge, createStateStore } from "../../packages/core/src/state/index";
+import { createNodeStateEdge, createSingleStateStore } from "../../packages/core/src/state/index";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
@@ -61,7 +61,7 @@ describe("AC-06 the default wait retries with jitter to the bound and refuses on
       // Three independent waits: the union proves the delay is jittered, not a
       // constant, without depending on a single short attempt sequence.
       for (let round = 0; round < 3; round += 1) {
-        const store = createStateStore(identity, {
+        const store = createSingleStateStore(identity, {
           driver: "jsonl",
           edge: recordingEdge(sleeps),
         });
@@ -92,7 +92,7 @@ describe("AC-06 the default wait retries with jitter to the bound and refuses on
 
       holder.releaseFence(held.value.handle);
       const sleepsBefore = sleeps.length;
-      const afterRelease = createStateStore(identity, {
+      const afterRelease = createSingleStateStore(identity, {
         driver: "jsonl",
         edge: recordingEdge(sleeps),
       });

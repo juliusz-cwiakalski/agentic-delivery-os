@@ -43,7 +43,7 @@ import { DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA } from "../../packages/core/src/c
 import { isRunInFlight } from "../../packages/core/src/domain/dispatch-resume-observation";
 import {
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   STATE_SCHEMA_VERSION,
 } from "../../packages/core/src/state/index";
 import { DISPATCH_NOW } from "../fixtures/dispatch/harness";
@@ -223,7 +223,7 @@ const makeRealRepoHarness = (label: string) => {
       },
     },
   })(brand);
-  const store: StateStorePort = createStateStore(
+  const store: StateStorePort = createSingleStateStore(
     {
       level: "local",
       workspaceId: "default",

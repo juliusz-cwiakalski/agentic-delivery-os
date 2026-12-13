@@ -9,6 +9,7 @@
  * `migrate`) is composed here over the injected edge, transport and store, so the
  * command handlers stay free of any runtime call.
  */
+import { existsSync, readdirSync } from "node:fs";
 import {
   acquireStateServiceLock,
   createStateServiceEngine,
@@ -24,6 +25,7 @@ import {
   stateServiceAvailability,
   type StateServiceEngine,
 } from "@delivery-os/core";
+import { createNodeStateEdge, createSingleStateStore } from "@delivery-os/core/state";
 import {
   STATE_SCHEMA_VERSION,
   STATE_SERVICE_MIGRATION_SCHEMA,
@@ -40,6 +42,7 @@ import {
   type StateServiceTelemetrySnapshot,
   type StateServiceTransportPort,
   type StateStorePort,
+  isCanonicalChangeRef,
 } from "@delivery-os/core/contracts";
 import type {
   StateServiceCommandRuntime,
@@ -97,8 +100,32 @@ const adminOperation = (
   request: StateServiceOperationRequest,
 ): StateServiceResult<StateJsonValue> => {
   switch (request.operation) {
-    case "checkIntegrity":
     case "verify": {
+      const selector = request.shard.shard ?? "all";
+      const verified = store.verifyShards?.(selector);
+      if (verified !== undefined) {
+        return verified.ok
+          ? {
+              ok: true,
+              value: asJson({
+                status: "verified",
+                store: verified.value.storePath,
+                records: verified.value.records,
+                verifiedEmpty: verified.value.records === 0,
+                entries: verified.value.entries,
+                ...(verified.value.closed === undefined ? {} : { closed: verified.value.closed }),
+              }),
+            }
+          : {
+              ok: true,
+              value: asJson({
+                status: "torn",
+                code: verified.error.code,
+                position: verified.error.location.record ?? null,
+                path: verified.error.location.path,
+              }),
+            };
+      }
       const integrity = store.checkIntegrity();
       return integrity.ok
         ? {
@@ -334,7 +361,11 @@ const runForeground = async (
 ): Promise<
   | {
       readonly ok: true;
-      readonly shards: readonly { readonly root: string; readonly seq: number }[];
+      readonly shards: readonly {
+        readonly root: string;
+        readonly seq: number;
+        readonly shard?: string;
+      }[];
     }
   | { readonly ok: false; readonly code: string; readonly summary: string }
 > => {
@@ -383,15 +414,72 @@ const runForeground = async (
     );
   };
 
+  const workspace = encodeURIComponent(composition.workspaceId);
+  const shardDirectoryOf = (shard: string): string => `${composition.primaryRoot}/changes/${shard}`;
+  const shardLedgerOf = (shard: string): string =>
+    `${shardDirectoryOf(shard)}/ledger.${workspace}.jsonl`;
+  const shardSnapshotOf = (shard: string): string =>
+    `${shardDirectoryOf(shard)}/snapshot.${workspace}.json`;
+
+  const servedShardKeys = (root: string): readonly string[] => {
+    if (root !== composition.primaryRoot) return ["group"];
+    const directory = `${composition.primaryRoot}/changes`;
+    if (!existsSync(directory)) return ["group"];
+    const refs = readdirSync(directory)
+      .filter((name) => isCanonicalChangeRef(name))
+      .sort();
+    return ["group", ...refs];
+  };
+
+  const shardWriters = new Map<string, ReturnType<typeof createStateServiceGroupCommitWriter>>();
+  const shardAdminStores = new Map<string, StateStorePort>();
+
+  const loadShardEngine = (root: string, shard: string): StateServiceResult<StateServiceEngine> => {
+    if (root !== composition.primaryRoot) {
+      return { ok: false, error: { reason: "service-unavailable", detail: "unknown shard root" } };
+    }
+    const directory = shardDirectoryOf(shard);
+    const archive = `${directory}/archive`;
+    const segments = existsSync(archive)
+      ? readdirSync(archive)
+          .filter((name) => /^[0-9]+-[0-9]+\.jsonl$/u.test(name))
+          .sort((left, right) => Number(left.split("-")[0]) - Number(right.split("-")[0]))
+      : [];
+    const sealed = segments.map((name) => edge.readText(`${archive}/${name}`) ?? "").join("");
+    const ledger = shardLedgerOf(shard);
+    const active = edge.exists(ledger) ? (edge.readText(ledger) ?? "") : "";
+    const text = `${sealed}${active}`;
+    if (text.length === 0) return { ok: true, value: createStateServiceEngine({}) };
+    const loadedShard = loadVerifiedStateServiceEngine({ text });
+    if (!loadedShard.ok) {
+      return {
+        ok: false,
+        error: { reason: "service-unavailable", detail: loadedShard.detail },
+      };
+    }
+    const records = loadedShard.engine.snapshot().records;
+    const activeBytes = new TextEncoder().encode(active).length;
+    return {
+      ok: true,
+      value: createStateServiceEngine({
+        records,
+        byteOffset: activeBytes,
+        lastChecksum: records.at(-1)?.checksum ?? "",
+      }),
+    };
+  };
+
   const server = createStateServiceServer({
     buildId: composition.buildId,
     primaryRoot: composition.primaryRoot,
     servedRoots: [composition.primaryRoot],
+    servedShards: servedShardKeys,
     now: edge.now,
     load: (root) =>
       root === composition.primaryRoot
         ? { ok: true, value: engine }
         : { ok: false, error: { reason: "service-unavailable", detail: "unknown shard root" } },
+    loadShard: loadShardEngine,
     commit: (_root, _engine, requests: readonly StateAppendRequest[]) => {
       const committed = writer.appendBatch(
         { path: composition.ledgerPath, schemaVersion: STATE_SCHEMA_VERSION },
@@ -412,7 +500,65 @@ const runForeground = async (
         },
       };
     },
+    commitShard: (_root, shard, shardEngine, requests: readonly StateAppendRequest[]) => {
+      const cached = shardWriters.get(shard);
+      const shardWriter = cached ?? createStateServiceGroupCommitWriter(edge, shardEngine);
+      if (cached === undefined) shardWriters.set(shard, shardWriter);
+      const committed = shardWriter.appendBatch(
+        { path: shardLedgerOf(shard), schemaVersion: STATE_SCHEMA_VERSION },
+        requests,
+      );
+      if (!committed.ok) {
+        return { ok: false, error: { reason: "service-unavailable", detail: committed.detail } };
+      }
+      return {
+        ok: true,
+        value: {
+          outcomes: committed.value.outcomes,
+          records: committed.value.records.length,
+          fsyncLatencyMs: committed.value.fsyncLatencyMs,
+        },
+      };
+    },
     admin: (_root, request) => adminOperation(composition.store, composition, request),
+    adminShard: (_root, shard, request) => {
+      if (request.operation === "verify" || request.operation === "checkIntegrity") {
+        return adminOperation(composition.store, composition, request);
+      }
+      if (shard === "group") return adminOperation(composition.store, composition, request);
+      const allowed = new Set([
+        "salvage",
+        "repairTornTail",
+        "checkIntegrity",
+        "verify",
+        "readStoreArtifact",
+        "ensureStoreArtifact",
+      ]);
+      if (!allowed.has(request.operation)) {
+        return {
+          ok: false,
+          error: {
+            reason: "service-unavailable",
+            detail: `the admin operation ${request.operation} is group-scoped`,
+          },
+        };
+      }
+      const cached = shardAdminStores.get(shard);
+      const shardStore =
+        cached ??
+        createSingleStateStore(
+          {
+            level: "local",
+            workspaceId: composition.workspaceId,
+            fenceNamespace: "cli",
+            schemaVersion: STATE_SCHEMA_VERSION,
+            stateDirectory: shardDirectoryOf(shard),
+          },
+          { driver: "jsonl", edge: createNodeStateEdge() },
+        );
+      if (cached === undefined) shardAdminStores.set(shard, shardStore);
+      return adminOperation(shardStore, composition, request);
+    },
     status: (root, shardEngine): StateServiceStatusSnapshot => ({
       root,
       seq: shardEngine.currentSeq(),
@@ -421,6 +567,18 @@ const runForeground = async (
       records: shardEngine.recordCount(),
     }),
     snapshot: () => persistSnapshot(),
+    snapshotShard: (_root, shard, shardEngine) =>
+      edge.writeSnapshotAtomically(
+        shardSnapshotOf(shard),
+        encodeStateServiceSnapshot(shardEngine.snapshot()),
+      ),
+    statusShard: (root, _shard, shardEngine): StateServiceStatusSnapshot => ({
+      root,
+      seq: shardEngine.currentSeq(),
+      byteOffset: shardEngine.currentByteOffset(),
+      lastChecksum: shardEngine.currentChecksum(),
+      records: shardEngine.recordCount(),
+    }),
     recordTelemetry: (snapshot: StateServiceTelemetrySnapshot) => {
       edge.appendLine(
         composition.telemetryPath,
@@ -446,7 +604,7 @@ const runForeground = async (
     persistSnapshot();
     releaseStateServiceLock(edge, composition.lockPath, record.token);
   }
-  return { ok: true, shards: [{ root: composition.primaryRoot, seq: engine.currentSeq() }] };
+  return { ok: true, shards: server.shards() };
 };
 
 /** Whether the socket probe reaches a live service. */
@@ -495,7 +653,11 @@ export const createStateServiceRuntime = (
       const statusFrame = reachable
         ? await queryService(composition, { operation: "status" }, 1_000)
         : undefined;
-      const shards: { readonly root: string; readonly seq: number }[] =
+      const shards: {
+        readonly root: string;
+        readonly seq: number;
+        readonly shard?: string;
+      }[] =
         statusFrame !== undefined && statusFrame.frame === "response"
           ? [
               {

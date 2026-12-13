@@ -11,11 +11,16 @@ and it restores the canonical emission without changing a parsed value.
 specification, test plan, plan and ledger to one contract, in one commit after
 a backup commit, and refuses to drop content. `state apply <ref> --from-file
 <ops.yaml>` applies an ordered operations list as one transaction, one commit
-and one event per operation. `state verify [--json]` performs the explicit
-whole-ledger verification of the invoking composition's store and refuses a
-torn ledger with the record position, mutating nothing. `state fence status`
-reads the invoking store's write fence and writes nothing, and `state fence
-recover` clears exactly a stale fence and reports the token it displaced.
+and one event per operation. `state verify [--shard
+all|group|<canonicalRef>] [--json]` performs the explicit verification of the
+selected shards of the invoking root — active and sealed segments, their
+continuity and manifests — and refuses a torn ledger with the record position,
+mutating nothing. `state split [--rollback]` is the one-time, verified,
+idempotent, resumable cutover from a single ledger to the shard container, with
+an in-window rollback, and `state restore --shard <canonicalRef> [--to <dir>]`
+builds and verifies a temporary shard from the sealed segments. `state fence
+status` reads the invoking store's write fence and writes nothing, and `state
+fence recover` clears exactly a stale fence and reports the token it displaced.
 
 `state service` is the resident service arm. `state service start
 --foreground` runs one resident service for the invoking host state root,
@@ -37,7 +42,9 @@ jaiship --version
 jaiship state repair <ref> --file <path>
 jaiship state migrate <ref> [--dry-run]
 jaiship state apply <ref> --from-file <ops.yaml>
-jaiship state verify [--json]
+jaiship state verify [--shard all|group|<canonicalRef>] [--json]
+jaiship state split [--rollback]
+jaiship state restore --shard <canonicalRef> [--to <dir>]
 jaiship state fence status
 jaiship state fence recover
 jaiship state service start --foreground
@@ -49,15 +56,18 @@ jaiship state service migrate [--dry-run]
 
 One work-item reference per write verb. `repair` takes one `--file` value,
 `migrate` the additive boolean `--dry-run`, and `apply` one `--from-file` value
-and no other flag. `verify` and `fence status`/`fence recover` take no
-reference: they act on the store the invoking composition resolves for the
-working directory. A missing or malformed
-reference, a missing required flag, an undeclared flag, or a reference supplied
-to `verify` is the delivered `fallback.invocation` refusal. The `state service`
-verbs take no reference; `start` requires `--foreground`, and `service migrate`
-accepts the additive `--dry-run`. The global `--json`, `--verbose`, `--pretty`,
-`--wait-ms <n>`, `--no-wait` and `--no-service` flags are accepted; the two
-fence-wait overrides and `--no-service` apply to the invoking store.
+and no other flag. `verify` takes no reference: it verifies the selected shards
+of the root the invoking composition resolves for the working directory.
+`fence status` and `fence recover` take no reference: they act on the invoking
+store's fence. `restore` takes one `--shard` value — a canonical change ref —
+and the additive `--to` destination; `split` takes only the additive
+`--rollback` boolean. A missing or malformed reference, a missing required flag,
+an undeclared flag, or a reference supplied to `verify` is the delivered
+`fallback.invocation` refusal. The `state service` verbs take no reference;
+`start` requires `--foreground`, and `service migrate` accepts the additive
+`--dry-run`. The global `--json`, `--verbose`, `--pretty`, `--wait-ms <n>`,
+`--no-wait` and `--no-service` flags are accepted; the two fence-wait overrides
+and `--no-service` apply to the invoking store.
 
 ## Inputs
 
@@ -69,6 +79,12 @@ fence-wait overrides and `--no-service` apply to the invoking store.
   the migration verdict without writing a snapshot or marker (`state service
   migrate` only).
 - `--from-file <ops.yaml>` — the ordered operations list (`apply` only).
+- `--shard <selector>` — `all`, `group` or one canonical change ref for
+  `verify`; one canonical change ref for `restore`.
+- `--to <dir>` — the target directory for `restore`; the default is
+  `<root>/restore-<ref>`.
+- `--rollback` — restore the verified pre-split source inside the cutover
+  window (`split` only).
 - `--wait-ms <n>` — bound the in-process fence wait to `n` milliseconds (the
   invoking store only; the default is the delivered bound).
 - `--no-wait` — make one fence attempt instead of waiting (the invoking store
@@ -135,18 +151,50 @@ decides one of four outcomes:
 - Finding identifiers are allocated from the next free `RFIND-<nn>` in operation order. The contract operation then runs through the delivered write transaction, every event is appended, and one commit lands with the derived subject `docs(<ref>): apply <n> operations`.
 - A failure after a write restores the capsule and the contract bytes, so ten findings never land as six. The report carries the operation count, the appended event count, the commit SHA, the contract revision and the allocated identifiers.
 
-`state verify` reads the invoking composition's store and performs the explicit
-whole-ledger verification:
+`state verify` verifies the selected shards of the invoking composition's root:
 
-- Every frame is checked for framing, terminal completeness, contiguous
-  sequence and checksum. A torn or schema-mismatched ledger refuses with
-  `state.store.torn` or `state.schema.mismatch` and, for a torn ledger, names
-  the record position; nothing is written or repaired.
-- A healthy ledger (including a pre-change ledger opened with no migration)
-  reports its record count and the verification classes it applied.
-- This is the only read path that verifies the whole ledger besides an index
+- The selector is `--shard all` (the default), `--shard group` for the
+  repository group store, or `--shard <canonicalRef>` for one change shard,
+  including a closed one. A path, glob, lowercase or leading-zero selector is
+  refused before any shard is read.
+- For each selected shard, every frame is checked for framing, terminal
+  completeness, contiguous sequence from the segment's derived base and
+  checksum; every sealed segment is verified in sequence order with the
+  segment-to-segment continuity and its `delivery.state.archive.v1` manifest
+  digest. A change shard reports its closure from the folded closeout record.
+  A torn or schema-mismatched ledger refuses with `state.store.torn` or
+  `state.schema.mismatch` and, for a torn ledger, names the record position;
+  nothing is written or repaired.
+- A healthy selection reports each shard's base, record and segment counts, the
+  total record count and the verification classes it applied. The no-selector
+  form widens from the invoking store to every shard of the root.
+- This is the only read path that verifies whole segments besides an index
   rebuild; an append reads only a bounded tail and a size-fresh indexed read
   serves without a whole-ledger verification (GH-486).
+
+`state split` performs the one-time cutover from a single ledger to the shard
+container:
+
+- It verifies the source once and writes the pre-split bytes to
+  `archive/pre-split.<sha256>.jsonl` before any replace; each change shard is
+  written create-once and verified, with only the store-scoped sequence
+  re-derived; the group ledger is replaced atomically with the group-scoped
+  records; the dual-run gate compares every written store with the pre-split
+  attribution by `(kind, key, payload, checksum)` and only a zero-divergence run
+  writes the `split.default.json` marker last.
+- A re-run reports `already-split` and writes nothing; an interrupted run leaves
+  the source and the group ledger byte-unchanged until the replace and resumes
+  at shard granularity without duplicating a record. `--rollback` restores the
+  verified pre-split archive over the group ledger by copy-and-verify and
+  removes `changes/` and the marker, only inside the cutover window before the
+  first post-split write; after that the window is closed and the refusal names
+  the store the post-split write landed in.
+
+`state restore --shard <canonicalRef> [--to <dir>]` builds a temporary shard
+directory from the sealed segments in sequence order, verifies it and reports
+its record and segment counts, path and digest; the live shard is never
+rewritten in place and no record is renumbered. An unsealed shard reports
+`state.store.unknown`.
 
 `state fence status` and `state fence recover` are the operator surface of the
 invoking store's write fence:
@@ -169,14 +217,17 @@ invoking store's write fence:
 
 `state service` owns the resident service, one per host state root. `start
 --foreground` acquires the liveness-first `state-service.lock` in the verified
-0700 host root, runs the verify-once migration when the snapshot is absent or
-stale, loads the repository shard from the snapshot plus the ledger tail, binds
-the `0600` local-only `state-service.sock` and serves until a stop signal, then
-writes a final snapshot and releases the lock. A second `start` while the
-recorded holder is alive is refused `state.lock.busy` with the holder's pid; a
-record whose process is gone is stale and is replaced. The verb is always
-foreground; the unit runs it, with `ExecStart=<binary> state service start
---foreground`, `KillMode=process` and no `PartOf`.
+0700 host root, runs the verify-once migration when the group store's snapshot
+is absent or stale, builds the root-to-shard map — the group store keyed `group`
+and every change shard keyed by its canonical ref, each loaded lazily from its
+snapshot plus its active-segment tail — binds the `0600` local-only
+`state-service.sock` and serves until a stop signal, then writes a snapshot per
+shard and releases the lock. The hello advertises one `{root, shard, seq}`
+descriptor per served shard, and group commit is per shard. A second `start`
+while the recorded holder is alive is refused `state.lock.busy` with the
+holder's pid; a record whose process is gone is stale and is replaced. The verb
+is always foreground; the unit runs it, with `ExecStart=<binary> state service
+start --foreground`, `KillMode=process` and no `PartOf`.
 
 `stop` signals the recorded holder with `SIGTERM` and reports `result=stopped`
 with its pid; an absent or dead lock and the service's own process report
@@ -185,13 +236,15 @@ pid and the served shard sequences, and never starts a service. `stats` reports
 `source=live` and the five telemetry facts (queue depth, fsync latency, append
 rate, client wait, snapshot cadence) from the running service, the last recorded
 sample with `source=artifact` when no service is live, and zeroes with
-`source=unavailable` when neither exists. `migrate` verifies the whole ledger
-once and reports `result=migrated` with one snapshot written,
+`source=unavailable` when neither exists. `migrate` verifies the group store's
+ledger once and reports `result=migrated` with one snapshot written,
 `result=already-current` when the snapshot already matches the ledger's sequence,
 byte offset and checksum, or `result=dry-run` without writing. The migration's
 identity is the sidecar `migration.<workspace>.json` marker (source digest, byte
 count, record count, per-root count, completion instant); no ledger record kind
 is added, and an interrupted run leaves the ledger untouched for the next run.
+The one-time `state split` is the separate cutover, with its own
+`split.default.json` sidecar.
 
 ### Service or file path: the fallback and refusal policy
 
@@ -206,7 +259,7 @@ follows the decision:
   file fence.
 - **A live lock with an unreachable socket** refuses a gating write and an
   unreadable read with `state.service.unavailable` and never falls back,
-  because two writers must never exist on one root.
+  because two writers must never share one shard.
 
 A read pinned below the retained sequence base is refused
 `state.service.at-seq`. CI and single-shot invocations therefore never require
@@ -229,15 +282,20 @@ the mapping with zero bytes). The migrate envelope is `arm: "change"`,
 `verb: "migrate"`, `dryRun`, and either the mapping it would write (dry run) or
 the landed report. An apply is success data (the operation count, the
 event count, the commit SHA, the revision and the allocated identifiers). A
-verify is success data (the store path, the record count and the verification
-classes), and a torn ledger is the `state.store.torn` refusal with the record
-position. A fence status is success data (`held`, `stale`, its token); a fence
+verify is success data (the selector, each shard's base, record and segment
+counts, the total record count and the verification classes), and a torn ledger
+is the `state.store.torn` refusal with the record position. A split is success
+data (the status, the pre-split archive path, the per-shard counts, the source
+record count and the dual-run report) or `already-split`; a rollback is success
+data with the restored record count. A restore is success data (the target path,
+record and segment counts and digest). A `state service` verb is success data —
+the start or stop verdict with the pid, the status with its shard sequences, the
+five stats facts with their source, or the migration verdict with its sequence,
+record count and snapshot count — and a second start is the `state.lock.busy`
+refusal naming the holder.
+A fence status is success data (`held`, `stale`, its token); a fence
 recovery is success data (the previous token, the recovering token, the time
 and the path); a live fence is the `state.lock.busy` refusal at exit 2.
-A `state service` verb is success data — the start or stop verdict with
-the pid, the status with its shard sequences, the five stats facts with their
-source, or the migration verdict with its sequence, record count and snapshot
-count — and a second start is the `state.lock.busy` refusal naming the holder.
 `state.service.unavailable` (a live lock whose socket is unreachable) and
 `state.service.at-seq` (a read pinned below the retained base) are `state.*`
 refusals. The `change.*` refusals project as the delivered user-validation class
@@ -249,4 +307,5 @@ exit 2.
 - [Change lifecycle](../../../../../guides/change-lifecycle.md)
 - [State Layer](../../../../../spec/features/feature-state-layer.md#the-resident-state-service)
 - [TDR-0090 resident state service architecture](../../../../../decisions/TDR-0090-resident-state-service-architecture.md)
+- [TDR-0092 state sharding and retention](../../../../../decisions/TDR-0092-state-sharding-and-retention.md)
 - [Blockers](../../m1/commands/blockers.md), [`decisions`](decisions.md)

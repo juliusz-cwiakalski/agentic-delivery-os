@@ -54,7 +54,7 @@ import {
 } from "../../../packages/core/src/contracts/index";
 import {
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   STATE_SCHEMA_VERSION,
 } from "../../../packages/core/src/state/index";
 import { buildRecord, serializeRecord } from "../../../packages/core/src/state/ledger";
@@ -250,7 +250,7 @@ export const createProductionProjectsHarness = (
     }
   })();
   const stateDirectory = resolved?.scope.stateLocation ?? join(host.hostRoot, ".unresolved-scope");
-  const store = createStateStore(
+  const store = createSingleStateStore(
     {
       level: "local",
       workspaceId: "default",
@@ -372,7 +372,7 @@ export const removeDirectoryTree = (directory: string): void => {
  * the projection rather than about a hand-made directory.
  */
 export const projectStoreFor = (hostRoot: string, cloneKey: string) =>
-  createStateStore(
+  createSingleStateStore(
     {
       level: "local",
       workspaceId: "default",

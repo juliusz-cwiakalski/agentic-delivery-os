@@ -24,7 +24,7 @@ import {
 import { foldQueueGraph, queueGraphDocument } from "../../packages/core/src/domain/queue-graph";
 import {
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   type StateRuntimeEdge,
 } from "../../packages/core/src/state/index";
 import {
@@ -92,7 +92,10 @@ describe("AC-05 one fence covers a batch and payloads are pre-built", () => {
     try {
       const identity = makeIdentity(root, { workspaceId: "batch", fenceNamespace: "fence-batch" });
       const counter: Counter = { fenceAcquisitions: 0, ledgerAppends: 0, landedKinds: [] };
-      const store = createStateStore(identity, { driver: "jsonl", edge: countingEdge(counter) });
+      const store = createSingleStateStore(identity, {
+        driver: "jsonl",
+        edge: countingEdge(counter),
+      });
 
       // The caller assembles the payloads before it touches the fence.
       const requests: readonly StateAppendRequest[] = [
@@ -128,7 +131,10 @@ describe("AC-05 one fence covers a batch and payloads are pre-built", () => {
         fenceNamespace: "fence-batch-queue",
       });
       const counter: Counter = { fenceAcquisitions: 0, ledgerAppends: 0, landedKinds: [] };
-      const store = createStateStore(identity, { driver: "jsonl", edge: countingEdge(counter) });
+      const store = createSingleStateStore(identity, {
+        driver: "jsonl",
+        edge: countingEdge(counter),
+      });
 
       // The pre-command fold is the input the command builds every payload
       // from; reading it here (before the command) makes the expectation a
@@ -215,7 +221,10 @@ describe("AC-05 one fence covers a batch and payloads are pre-built", () => {
         fenceNamespace: "fence-batch-queue-concurrent",
       });
       const counter: Counter = { fenceAcquisitions: 0, ledgerAppends: 0, landedKinds: [] };
-      const store = createStateStore(identity, { driver: "jsonl", edge: countingEdge(counter) });
+      const store = createSingleStateStore(identity, {
+        driver: "jsonl",
+        edge: countingEdge(counter),
+      });
 
       // Between the intent's pre-read and its acquisition, a different ref is
       // declared. The derived document must include it, so the document is

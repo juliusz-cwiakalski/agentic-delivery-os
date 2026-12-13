@@ -383,16 +383,18 @@ const appendRecord = (
     readonly payload: StateJsonValue;
     readonly fenceToken: string;
     readonly expectedRecordCount: number;
+    readonly workItemRef?: string;
   },
 ): StateResult<{ readonly append: StateAppendOutcome; readonly fenceReleased: boolean }> => {
   const boundary = createArtifactBoundary(store, BLOCKERS_ARTIFACT_BOUNDARY);
-  const acquired = store.acquireFence(request.fenceToken);
+  const acquired = store.acquireFence(request.fenceToken, request.workItemRef);
   if (!acquired.ok) return acquired;
   const handle = acquired.value.handle;
   const appended = boundary.append(handle, {
     kind: request.kind,
     recordKey: request.recordKey,
     payload: request.payload,
+    ...(request.workItemRef === undefined ? {} : { workItemRef: request.workItemRef }),
   });
   if (!appended.ok) {
     store.releaseFence(handle);
@@ -443,6 +445,9 @@ export const appendBlockerQuestion = (
     payload: questionPayload(request.record),
     fenceToken: request.fenceToken,
     expectedRecordCount: current.value.recordCount,
+    ...(request.record.ref === null || request.record.ref === undefined
+      ? {}
+      : { workItemRef: request.record.ref }),
   });
   if (!appended.ok) return appended;
   return ok({
@@ -479,12 +484,16 @@ export const appendBlockerAnswer = (
     path: store.identity.stateDirectory,
   });
   if (!validated.ok) return validated;
+  const questionRef = current.value.questions.find(
+    (question) => question.id === request.record.questionId,
+  )?.ref;
   const appended = appendRecord(store, {
     kind: BLOCKER_ANSWER_RECORD_KIND,
     recordKey: blockerAnswerRecordKey(request.record.questionId),
     payload: answerPayload(request.record),
     fenceToken: request.fenceToken,
     expectedRecordCount: current.value.recordCount,
+    ...(questionRef === null || questionRef === undefined ? {} : { workItemRef: questionRef }),
   });
   if (!appended.ok) return appended;
   return ok({

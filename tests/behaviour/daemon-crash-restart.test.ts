@@ -22,7 +22,7 @@ import { createDaemonCommandRuntime } from "../../packages/cli/src/daemon-compos
 import { readDaemonHeartbeat, readDaemonInstance } from "../../packages/core/src/app/index";
 import type { DaemonInstanceRecord, DaemonLockPort } from "../../packages/core/src/contracts/index";
 import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
-import { createNodeStateEdge, createStateStore } from "../../packages/core/src/state/index";
+import { createNodeStateEdge, createSingleStateStore } from "../../packages/core/src/state/index";
 import {
   createMountHarness,
   mountComposition,
@@ -349,7 +349,7 @@ import { createDaemonCommandRuntime } from ${JSON.stringify(`${repoRoot}/package
 import {
   createDaemonLockPort,
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
 } from ${JSON.stringify(`${repoRoot}/packages/core/src/state/index.ts`)};
 import { resolveDaemonSettings } from ${JSON.stringify(`${repoRoot}/packages/core/src/config/index.ts`)};
 import { STATE_SCHEMA_VERSION } from ${JSON.stringify(`${repoRoot}/packages/core/src/contracts/index.ts`)};
@@ -362,7 +362,7 @@ const settings = resolveDaemonSettings(
   { stateDirectory },
 );
 if (!settings.ok) process.exit(3);
-const store = createStateStore(
+const store = createSingleStateStore(
   {
     level: "local",
     workspaceId: "default",
@@ -501,7 +501,7 @@ describe("TC-DAEMON-030 post-crash takeover with one real killed child", () => {
       // one the coordinator uses — with the store's staleness bound shortened for
       // the fixture, so the takeover under test stays the daemon lock's
       // (AC-F2-11).
-      const fenceStore = createStateStore(
+      const fenceStore = createSingleStateStore(
         {
           level: "local",
           workspaceId: "default",

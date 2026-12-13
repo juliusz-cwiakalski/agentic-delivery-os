@@ -27,7 +27,7 @@ import {
 import {
   appendMergeWaiver,
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   readAllMergeWaivers,
   readOwnerGateSlaDecisions,
   STATE_SCHEMA_VERSION,
@@ -151,7 +151,7 @@ export const createSelectionHarness = (options: SelectionHarnessOptions): Select
     stateLocations.set(repository.cloneKey, stateLocation);
     storesByKey.set(
       repository.cloneKey,
-      createStateStore(
+      createSingleStateStore(
         {
           level: "local",
           workspaceId: "default",
@@ -191,7 +191,7 @@ export const createSelectionHarness = (options: SelectionHarnessOptions): Select
   let indexReads = 0;
   const indexWrites = 0;
   const composition = {
-    store: createStateStore(
+    store: createSingleStateStore(
       {
         level: "local" as const,
         workspaceId: "default",
@@ -239,7 +239,7 @@ export const createSelectionHarness = (options: SelectionHarnessOptions): Select
       const found = key === undefined ? undefined : storesByKey.get(key);
       return (
         found ??
-        createStateStore(
+        createSingleStateStore(
           {
             level: "local" as const,
             workspaceId: "default",

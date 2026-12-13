@@ -12,7 +12,7 @@ import { classifyDomainKind } from "../../packages/cli/src/classify";
 import { hasForeignAclGrant } from "../../packages/core/src/state/driver/runtime-edge";
 import {
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   type StateRuntimeEdge,
 } from "../../packages/core/src/state/index";
 import {
@@ -201,7 +201,7 @@ describe("TC-STATE-017 Windows ACL contract, platform-conditional", () => {
       const edge: StateRuntimeEdge = createNodeStateEdge();
       expect(edge.platform).toBe("win32");
       const identity = makeIdentity(root);
-      const store = createStateStore(identity, { driver: "jsonl", edge });
+      const store = createSingleStateStore(identity, { driver: "jsonl", edge });
       withinFence(store, "writer", (handle) => {
         store.append(handle, { kind: "park", recordKey: "k", payload: 1 });
       });

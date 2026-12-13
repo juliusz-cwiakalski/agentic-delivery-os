@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
 import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
 import { buildRecord, serializeRecord, verifyLedger } from "../../packages/core/src/state/ledger";
-import { createNodeStateEdge, createStateStore } from "../../packages/core/src/state/index";
+import { createNodeStateEdge, createSingleStateStore } from "../../packages/core/src/state/index";
 import {
   createStateServiceEngine,
   createStateServiceGroupCommitWriter,
@@ -47,7 +47,7 @@ describe("TC-05 ledger audit after service writes", () => {
       chmodSync(root, 0o700);
       const edge = createNodeServiceEdge();
       const ledgerPath = join(root, "ledger.default.jsonl");
-      const store = createStateStore(identityOf(root), {
+      const store = createSingleStateStore(identityOf(root), {
         driver: "jsonl",
         edge: createNodeStateEdge(),
       });

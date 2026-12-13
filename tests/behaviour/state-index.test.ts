@@ -12,7 +12,7 @@ import { classifyDomainKind } from "../../packages/cli/src/classify";
 import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
 import {
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   type StateRuntimeEdge,
 } from "../../packages/core/src/state/index";
 import {
@@ -218,7 +218,7 @@ describe("TC-STATE-007 index divergence and rebuild", () => {
     }
     const root = makeTempRoot("index-matrix");
     try {
-      const identity = createStateStore(
+      const identity = createSingleStateStore(
         { ...makeIdentity(root), schemaVersion: STATE_SCHEMA_VERSION },
         { driver: "sqlite", edge },
       );

@@ -27,7 +27,7 @@ import type {
 import { ownerHoldEnvironmentVariableName } from "../../packages/core/src/domain/index";
 import {
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   STATE_SCHEMA_VERSION,
 } from "../../packages/core/src/state/index";
 import { streamStarterFromRunner } from "../fixtures/harness/stream";
@@ -58,7 +58,7 @@ type Harness = {
   readonly checkout: string;
   readonly stateDirectory: string;
   readonly markerPath: string;
-  readonly store: ReturnType<typeof createStateStore>;
+  readonly store: ReturnType<typeof createSingleStateStore>;
   readonly spawns: { readonly file: string; readonly args: readonly string[] }[];
   readonly transportCalls: string[];
   readonly credentialReads: number;
@@ -172,7 +172,7 @@ const createHarness = (input: {
     },
     gitChildRunner: gitRunner,
   })(brand);
-  const store = createStateStore(
+  const store = createSingleStateStore(
     {
       level: "local",
       workspaceId: "default",

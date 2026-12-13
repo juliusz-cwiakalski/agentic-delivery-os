@@ -55,7 +55,7 @@ import { serializeIdentityMarker } from "../../packages/core/src/domain/dispatch
 import {
   appendEconomicsRestartEvent,
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   readEconomicsRecords,
   STATE_SCHEMA_VERSION,
 } from "../../packages/core/src/state/index";
@@ -159,7 +159,7 @@ describe("the production composer builds a real harness session port", () => {
         home,
         brand,
       }).scope.stateLocation;
-      const store = createStateStore(
+      const store = createSingleStateStore(
         {
           level: "local",
           workspaceId: "default",
@@ -390,7 +390,7 @@ const observeTruth = async (scenario: TruthScenario): Promise<TruthObservation> 
   const requests: string[] = [];
   const gitArgv: string[] = [];
   try {
-    const store = createStateStore(
+    const store = createSingleStateStore(
       {
         level: "local",
         workspaceId: "default",
@@ -834,7 +834,7 @@ const createProductionHarness = (input: {
     input.checkout === undefined
       ? createCheckout(home, `${input.label}checkout`, input.originUrl)
       : { directory: input.checkout, commonDir: join(input.checkout, ".git") };
-  const store = createStateStore(
+  const store = createSingleStateStore(
     {
       level: "local",
       workspaceId: "default",

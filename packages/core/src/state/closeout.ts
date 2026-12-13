@@ -187,7 +187,7 @@ export const readCloseoutHistory = (
   store: StateStorePort,
   workItemRef: string,
 ): StateResult<readonly CloseoutOperationRecord[]> => {
-  const verified = store.readRecords();
+  const verified = store.readRecords(closeoutOperationRecordKey(workItemRef));
   if (!verified.ok) return verified;
   const recordKey = closeoutOperationRecordKey(workItemRef);
   const records: CloseoutOperationRecord[] = [];
@@ -221,6 +221,7 @@ export const appendCloseoutOutcome = (
     kind: CLOSEOUT_OPERATION_RECORD_KIND,
     recordKey: closeoutOperationRecordKey(record.workItemRef),
     payload: payloadFor(record),
+    workItemRef: record.workItemRef,
   });
   if (!appended.ok) return appended;
   const verification = readCoverage(store, record.workItemRef, current.value.length + 1);

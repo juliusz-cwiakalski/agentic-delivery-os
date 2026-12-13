@@ -36,7 +36,7 @@ import type {
   ChangeLockPort,
   StateStorePort,
 } from "@delivery-os/core/contracts";
-import { FALLBACK_INVOCATION_CODE } from "@delivery-os/core/contracts";
+import { FALLBACK_INVOCATION_CODE, isCanonicalChangeRef } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 import {
   renderStateServiceHuman,
@@ -100,6 +100,16 @@ export type StateCommandRuntime = {
    * a classified invocation.
    */
   readonly service?: StateServiceCommandRuntime;
+  /**
+   * The additive split and restore verbs (GH-487 API-07): absent refuses each
+   * verb with a classified invocation.
+   */
+  readonly split?: (
+    flags: Readonly<Record<string, string | true>>,
+  ) => Promise<Record<string, unknown>>;
+  readonly restore?: (
+    flags: Readonly<Record<string, string | true>>,
+  ) => Promise<Record<string, unknown>>;
 };
 
 const invocationFailure = (summary: string) => ({
@@ -230,6 +240,7 @@ const applyHandler = async (
  */
 const verifyHandler = (
   runtime: StateCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
   positionals: readonly string[],
 ): Record<string, unknown> => {
   if (positionals.length > 1) {
@@ -237,6 +248,41 @@ const verifyHandler = (
   }
   if (runtime.store === undefined) {
     return invocationFailure("the state verify runtime is not configured");
+  }
+  const selector = stringFlag(flags, "--shard") ?? "all";
+  if (selector !== "all" && selector !== "group" && !isCanonicalChangeRef(selector)) {
+    return invocationFailure(
+      `state verify --shard accepts all, group or one canonical change ref, not "${selector}"`,
+    );
+  }
+  const sharded =
+    runtime.store.verifyShards === undefined ? undefined : runtime.store.verifyShards(selector);
+  if (sharded !== undefined) {
+    if (!sharded.ok) {
+      const position = sharded.error.location.record;
+      const summary =
+        position === undefined
+          ? `state verify: ${sharded.error.code}`
+          : `state verify: ${sharded.error.code} at record ${position}`;
+      return {
+        error: { kind: sharded.error.kind, code: sharded.error.code, summary },
+      };
+    }
+    return {
+      data: {
+        arm: "state",
+        verb: "verify",
+        selector: sharded.value.selector,
+        store: sharded.value.storePath,
+        records: sharded.value.records,
+        verifiedEmpty: sharded.value.records === 0,
+        entries: sharded.value.entries,
+        ...(sharded.value.closed === undefined ? {} : { closed: sharded.value.closed }),
+      },
+    };
+  }
+  if (selector !== "all") {
+    return invocationFailure("the state verify runtime does not select shards");
   }
   const integrity = runtime.store.checkIntegrity();
   if (!integrity.ok) {
@@ -401,8 +447,8 @@ const repairHandler = async (
 
 /** Build the `state` command definition over the injected runtime. */
 export const createStateCommandDefinition = (runtime: StateCommandRuntime): CommandDefinition => ({
-  flags: ["--dry-run", "--foreground"],
-  requiresValue: ["--file", "--from-file"],
+  flags: ["--dry-run", "--foreground", "--rollback"],
+  requiresValue: ["--file", "--from-file", "--shard", "--to"],
   positionals: { max: 4 },
   humanSuccess: true,
   humanText: (data) => {
@@ -436,6 +482,16 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
       const record = data as { readonly records?: unknown };
       return `state verify (state arm): ${String(record.records ?? 0)} record(s) verified`;
     }
+    if ("verb" in data && (data as { readonly verb?: unknown }).verb === "split") {
+      const record = data as { readonly status?: unknown; readonly records?: unknown };
+      return record.status === "already-split"
+        ? "state split (state arm): already-split"
+        : `state split (state arm): ${String(record.records ?? 0)} record(s) split`;
+    }
+    if ("verb" in data && (data as { readonly verb?: unknown }).verb === "restore") {
+      const record = data as { readonly records?: unknown; readonly path?: unknown };
+      return `state restore (state arm): ${String(record.records ?? 0)} record(s) at ${String(record.path ?? "")}`;
+    }
     if ("verb" in data && (data as { readonly verb?: unknown }).verb === "fence") {
       const record = data as {
         readonly action?: unknown;
@@ -460,11 +516,24 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
     if (positionals[0] === "service") {
       return runStateServiceCommand(runtime.service, flags, positionals);
     }
+    if (positionals[0] === "split") {
+      return runtime.split === undefined
+        ? invocationFailure("the state split runtime is not configured")
+        : runtime.split(flags);
+    }
+    if (positionals[0] === "restore") {
+      return runtime.restore === undefined
+        ? invocationFailure("the state restore runtime is not configured")
+        : runtime.restore(flags);
+    }
     if (positionals[0] === "repair") return repairHandler(runtime, flags, positionals);
     if (positionals[0] === "migrate") return migrateHandler(runtime, flags, positionals);
     if (positionals[0] === "apply") return applyHandler(runtime, flags, positionals);
-    if (positionals[0] === "verify") return verifyHandler(runtime, positionals);
+    if (positionals[0] === "verify") return verifyHandler(runtime, flags, positionals);
     if (positionals[0] === "fence") return fenceHandler(runtime, positionals);
+    // `state` with no verb (and `state --shard <selector>`) is the explicit
+    // whole-store verification the selector extends (GH-487 API-06).
+    if (positionals[0] === undefined) return verifyHandler(runtime, flags, positionals);
     return invocationFailure("state requires: service, repair, migrate, apply, verify, fence");
   },
 });

@@ -83,6 +83,8 @@ export interface StateRuntimeEdge {
   truncateFile(path: string, length: number): void;
   /** Ensures the directory exists with the creation permission matrix. */
   ensureDirectory(path: string): void;
+  /** Removes a directory tree (the split rollback's `changes/` aside). */
+  removeDirectory?(path: string): void;
   listDirectory(path: string): readonly string[];
   /** Applies the creation permission contract for the platform family. */
   applyPermissions(path: string, kind: StatePathKind): void;
@@ -96,6 +98,12 @@ export interface StateRuntimeEdge {
   raiseFault(point: StateEdgeFaultPoint): void;
   /** Cryptographically random lowercase hex from the runtime (DM-5). */
   randomHex(bytes: number): string;
+  /**
+   * The SHA-256 hex digest of a text's UTF-8 bytes (GH-487 archive manifest).
+   * Optional so a runtime-neutral fake need not provide a hash; the archive
+   * falls back to the delivered FNV-1a digest when it is absent.
+   */
+  digestSha256?(text: string): string;
   /** Whether the runtime provides a built-in SQLite binding (TDR-0004). */
   indexAvailable(): boolean;
   /** Returns derived rows, or undefined when the index is missing/unreadable. */
