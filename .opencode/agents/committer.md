@@ -43,6 +43,12 @@ folder's declared discovery path and product roots.
   <rule>The primitive computes the staging set, runs the safety scan, selects the message transport, validates the message, and commits. This agent supplies context only.</rule>
 </inputs>
 
+<preflight>
+<rule>No staging, branch-state, identity or commitlint preflight runs before `jaiship commit`: the primitive validates the message and stages atomically in that one call.</rule>
+<rule>A calling agent may invoke `jaiship commit <workItemRef>` directly, without delegating to this agent, wherever its own seat permits it. Both paths reach the same primitive, which owns the staging set and the message.</rule>
+<rule>When the caller asks for a preview, `jaiship commit --dry-run` answers it, and it stages and commits nothing.</rule>
+</preflight>
+
 <message_contract>
 <rule>The subject is a conventional header in this repository's convention — `type(scope): summary` — carrying the work item reference, for example `chore(<workItemRef>): add the range gate`.</rule>
 <rule>Body and footer lines stay within 100 characters each, counting the whole line.</rule>

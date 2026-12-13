@@ -498,3 +498,46 @@ describe("AC-01 the external boundary survives every seat's appended permission 
     }
   });
 });
+
+/** The five repository trees the PM seat denies an edit on inside the worktree. */
+const PM_EDIT_DENIED_TREES = ["packages", "tests", "scripts", ".opencode", ".ados-claude"] as const;
+
+describe("GH-519 AC-01 the resolved pm edit effect is the declared boundary", () => {
+  test("an edit inside the worktree is denied for each of the five trees", () => {
+    for (const tree of PM_EDIT_DENIED_TREES) {
+      for (const relative of [`${tree}/probe.ts`, `${tree}/nested/probe.ts`]) {
+        const verdict = evaluatePath(
+          { action: "edit", path: posix.join(WORKTREE, relative) },
+          "pm",
+        );
+        expect(verdict.effect, relative).toBe("deny");
+        expect(verdict.action, relative).toBe("edit");
+      }
+    }
+  });
+
+  test("an edit inside the worktree is allowed for doc/changes and tmp", () => {
+    for (const path of [
+      posix.join(WORKTREE, "doc", "changes", "2026-12", "probe", "chg.md"),
+      posix.join(WORKTREE, "tmp", "tmpdir", "notes.txt"),
+    ]) {
+      const verdict = evaluatePath({ action: "edit", path }, "pm");
+      expect(verdict.effect, path).toBe("allow");
+    }
+  });
+
+  test("the external and state-root denials stay true for the pm seat", () => {
+    const external = evaluatePath(
+      { action: "edit", path: posix.join(HOME, "other-project", "README.md") },
+      "pm",
+    );
+    expectDeniedExternal(external, "other-project");
+    const state = evaluatePath(
+      { action: "edit", path: posix.join(STATE_ROOT, "jaiship", "state.db") },
+      "pm",
+    );
+    expect(state.effect).toBe("deny");
+    expect(state.action).toBe("edit");
+    expect(EDIT_ALLOW_SEATS.has("pm")).toBe(false);
+  });
+});

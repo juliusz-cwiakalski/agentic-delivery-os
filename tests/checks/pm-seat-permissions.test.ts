@@ -483,3 +483,83 @@ describe("GH-481 AC-07 the current truth states the authority and the non-contai
     expect(guide).toContain("not a sandbox");
   });
 });
+
+/** The five repository trees the PM seat may never edit. */
+const EDIT_DENIED_TREES = ["packages", "tests", "scripts", ".opencode", ".ados-claude"] as const;
+
+/** The two change-artifact roots the PM seat keeps. */
+const EDIT_ALLOWED_ROOTS = ["doc/changes", "tmp"] as const;
+
+/**
+ * Resolve one shell command over the declared ordered rules with the harness
+ * semantics this ticket's spec pins: whole-value `*`/`?` wildcards and the last
+ * matching rule wins.
+ */
+const shellVerdict = (command: string): string | undefined => {
+  const matches = (pattern: string): boolean => {
+    let source = "^";
+    for (const character of pattern) {
+      if (character === "*") source += ".*";
+      else if (character === "?") source += ".";
+      else source += character.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+    return new RegExp(`${source}$`, "s").test(command);
+  };
+  let effect: string | undefined;
+  for (const rule of declaredShellRules()) {
+    if (matches(rule.resource)) effect = rule.effect;
+  }
+  return effect;
+};
+
+describe("GH-519 AC-01/AC-02 the PM seat declares the edit boundary and the permitted range gate", () => {
+  test("each of the five repository trees is denied an edit in both path forms", () => {
+    const editRules = declaredRules().filter((rule) => rule.action === "edit");
+    for (const tree of EDIT_DENIED_TREES) {
+      for (const resource of [`${tree}/**`, `*/${tree}/**`]) {
+        expect(
+          editRules.some((rule) => rule.resource === resource && rule.effect === "deny"),
+          resource,
+        ).toBe(true);
+      }
+    }
+  });
+
+  test("the two change-artifact roots are allowed after the denies and no edit wildcard allow exists", () => {
+    const editRules = declaredRules().filter((rule) => rule.action === "edit");
+    const lastDeny = editRules.map((rule) => rule.effect).lastIndexOf("deny");
+    expect(lastDeny).toBeGreaterThanOrEqual(0);
+    for (const root of EDIT_ALLOWED_ROOTS) {
+      for (const resource of [`${root}/**`, `*/${root}/**`]) {
+        const index = editRules.findIndex(
+          (rule) => rule.resource === resource && rule.effect === "allow",
+        );
+        expect(index, resource).toBeGreaterThan(lastDeny);
+      }
+    }
+    expect(
+      declaredRules().some(
+        (rule) => rule.action === "edit" && rule.resource === "*" && rule.effect === "allow",
+      ),
+    ).toBe(false);
+  });
+
+  test("the seeded range allow follows the scripts deny and leaves another scripts command denied", () => {
+    const declared = declaredRules();
+    const denyIndex = declared.findIndex(
+      (rule) =>
+        rule.action === "shell" && rule.resource === "./scripts/*" && rule.effect === "deny",
+    );
+    const allowIndex = declared.findIndex(
+      (rule) =>
+        rule.action === "shell" &&
+        rule.resource === "./scripts/lint-commit-range.sh*" &&
+        rule.effect === "allow",
+    );
+    expect(denyIndex).toBeGreaterThanOrEqual(0);
+    expect(allowIndex).toBeGreaterThan(denyIndex);
+    expect(shellVerdict("./scripts/lint-commit-range.sh --base main-tools")).toBe("allow");
+    expect(shellVerdict("./scripts/install.sh")).toBe("deny");
+    expect(shellVerdict("scripts/lint-commit-range.sh --base main-tools")).toBe("deny");
+  });
+});
