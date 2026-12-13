@@ -51,6 +51,7 @@ import {
   type StateServiceResponseFrame,
   type StateServiceShardTarget,
   type StateServiceStatusSnapshot,
+  isCanonicalChangeRef,
   type StateStoreArtifact,
   type StateStoreArtifactReadRequest,
   type StateStoreArtifactRequest,
@@ -175,6 +176,10 @@ export const createStateServiceClient = (
   // The hello's shard descriptor guard (GH-487 AC-28): a shard-aware client
   // sends a change-scoped selector only after the service advertised shards.
   let shardAware: boolean | undefined;
+  // The served shard keys the hello advertised (GH-487 RFIND-12): a reporting
+  // read composes these at per-shard pinned sequences; a bound client never
+  // reads a shard other than its own.
+  const servedShardNames = new Set<string>();
 
   const allocate = (): RequestIds => {
     const helloId = nextId;
@@ -212,9 +217,12 @@ export const createStateServiceClient = (
     if (helloReply.reply.version !== STATE_PROTOCOL_VERSION) {
       throw { code: "state.schema.mismatch", detail: "version-mismatch" };
     }
-    shardAware = helloReply.reply.shards.some(
-      (descriptor) => typeof descriptor.shard === "string" && descriptor.shard.length > 0,
-    );
+    for (const descriptor of helloReply.reply.shards) {
+      if (typeof descriptor.shard === "string" && descriptor.shard.length > 0) {
+        servedShardNames.add(descriptor.shard);
+      }
+    }
+    shardAware = servedShardNames.size > 0;
     const reply = decode(replies[1] as Uint8Array);
     if (reply.frame !== "response" && reply.frame !== "refusal") {
       throw { code: "state.store.unknown", detail: "reply-mismatch" };
@@ -314,8 +322,114 @@ export const createStateServiceClient = (
     return { ok: true, value: result.value as unknown as StateServiceFoldOutcome };
   };
 
+  const boundRef = isCanonicalChangeRef(client.changeRef ?? "") ? client.changeRef : undefined;
+
+  const changeShardsServed = (): readonly string[] =>
+    [...servedShardNames].filter((shard) => shard !== "group").sort();
+
+  const composedEvidence = (
+    records: readonly StateRecord[],
+    atSeq: Readonly<Record<string, number>>,
+    unreadable: readonly { readonly shard: string; readonly code: string }[],
+  ): StateReadEvidence => ({
+    ...evidenceFor(identity, records.length),
+    atSeq,
+    ...(unreadable.length === 0 ? {} : { unreadable }),
+  });
+
+  const composeReadRecords = (
+    prefix: string | undefined,
+  ): StateResult<{
+    readonly records: readonly StateRecord[];
+    readonly evidence: StateReadEvidence;
+  }> => {
+    // The hello is the shard advertisement; one group status performs it before
+    // the first composition so no served change shard is silently omitted.
+    if (servedShardNames.size === 0) status();
+    const records: StateRecord[] = [];
+    const atSeq: Record<string, number> = {};
+    const unreadable: { readonly shard: string; readonly code: string }[] = [];
+    for (const shard of ["group", ...changeShardsServed()]) {
+      const snapshot = status(shard);
+      if (snapshot === undefined) {
+        unreadable.push({ shard, code: STATE_SERVICE_AT_SEQ_CODE });
+        continue;
+      }
+      const result = query({
+        operation: "readRecords",
+        readRecords: {
+          atSeq: snapshot.seq,
+          ...(prefix === undefined ? {} : { keyPrefix: prefix }),
+        },
+        shard: { root: identity.stateDirectory, shard },
+      });
+      if (!result.ok) {
+        unreadable.push({ shard, code: result.error.code });
+        continue;
+      }
+      const body = result.value as unknown as StateServiceRecordsOutcome;
+      atSeq[shard] = snapshot.seq;
+      records.push(...body.records);
+    }
+    const evidence = composedEvidence(records, atSeq, unreadable);
+    pinnedSeq = Math.max(0, ...Object.values(atSeq));
+    recordCount = records.length;
+    return { ok: true, value: { records, evidence } };
+  };
+
+  const composeRead = (request: StateReadRequest): StateResult<StateReadOutcome> => {
+    if (servedShardNames.size === 0) status();
+    const values: Record<string, StateJsonValue> = {};
+    const atSeq: Record<string, number> = {};
+    const unreadable: { readonly shard: string; readonly code: string }[] = [];
+    for (const shard of ["group", ...changeShardsServed()]) {
+      const snapshot = status(shard);
+      if (snapshot === undefined) {
+        unreadable.push({ shard, code: STATE_SERVICE_AT_SEQ_CODE });
+        continue;
+      }
+      const result = query({
+        operation: "read",
+        read: { atSeq: snapshot.seq, keys: request.requiredKeys },
+        shard: { root: identity.stateDirectory, shard },
+      });
+      if (!result.ok) {
+        if (result.error.code !== "state.keys.missing") {
+          unreadable.push({ shard, code: result.error.code });
+        }
+        continue;
+      }
+      const body = result.value as unknown as StateServiceReadOutcome;
+      atSeq[shard] = snapshot.seq;
+      Object.assign(values, body.values);
+    }
+    const missing = request.requiredKeys.filter((key) => !Object.hasOwn(values, key));
+    if (missing.length > 0) {
+      return {
+        ok: false,
+        error: failure(identity, "state.keys.missing", { missingKeys: missing }),
+      };
+    }
+    const picked: Record<string, StateJsonValue> = {};
+    for (const key of request.requiredKeys) picked[key] = values[key] as StateJsonValue;
+    return {
+      ok: true,
+      value: {
+        values: picked,
+        evidence: composedEvidence([], atSeq, unreadable),
+      },
+    };
+  };
+
   const read = (request: StateReadRequest): StateResult<StateReadOutcome> => {
-    const shard = changeRefForKeys(request.requiredKeys);
+    const routed = request.requiredKeys.map((key) => routeReadKey(key));
+    const allGroup = routed.length > 0 && routed.every((target) => target.kind === "group");
+    const shard = allGroup ? undefined : (changeRefForKeys(request.requiredKeys) ?? boundRef);
+    if (shard === undefined && !allGroup) return composeRead(request);
+    if (shard !== undefined && shardAware === false) return unshardedRefusal();
+    if (shard !== undefined && boundRef !== undefined && shard !== boundRef) {
+      return unshardedRefusal();
+    }
     const atSeq = shard === undefined ? ensureSeq() : (status(shard)?.seq ?? 0);
     const result = query({
       operation: "read",
@@ -341,7 +455,14 @@ export const createStateServiceClient = (
     readonly evidence: StateReadEvidence;
   }> => {
     const routed = prefix === undefined ? undefined : routeReadPrefix(prefix);
-    const shard = routed?.kind === "change" ? routed.ref : undefined;
+    let shard = routed?.kind === "change" ? routed.ref : undefined;
+    const reporting = routed === undefined || routed.kind === "all";
+    if (shard === undefined && reporting && boundRef !== undefined) shard = boundRef;
+    if (shard === undefined && reporting) return composeReadRecords(prefix);
+    if (shard !== undefined && shardAware === false) return unshardedRefusal();
+    if (shard !== undefined && boundRef !== undefined && shard !== boundRef) {
+      return unshardedRefusal();
+    }
     const atSeq = shard === undefined ? ensureSeq() : (status(shard)?.seq ?? 0);
     const result = query({
       operation: "readRecords",

@@ -22,11 +22,14 @@ Command: `bun test tests/behaviour/state-shard-independence.test.ts`
   `state.lock.busy`; shard A sequences 1..500, shard B sequences 1..500.
 - No flush carries records of both shards: each append is one positioned write
   and one fsync to its shard's ledger.
-- Under the resident service the delivered single-root composition still serves
-  one group engine; per-shard service routing and per-shard flush are the
-  declared delivery gap (the service advertises a `shard` member and refuses a
-  selector-less change-scoped append, but serves the group store only). This is
-  recorded as an open item, not claimed as measured.
+- The resident service serves the group store and every canonical change shard:
+  the hello advertises one `{root, shard, seq}` descriptor per served shard, a
+  change shard loads lazily on first touch, and each shard has its own sequence,
+  group commit and snapshot (`state-service-shard-commit`,
+  `state-shard-service-guarantees`). A bound consumer's read targets its change
+  shard; a reporting read composes the group store and the named change shards
+  at per-shard `atSeq` and discloses an unreadable shard
+  (`state-shard-service-guarantees` RFIND-12 arm).
 
 ## T-2 Fresh change on a 200,000-record root (AC-02, PROOF-02, TC-02)
 
@@ -50,7 +53,7 @@ Command: `bun test tests/behaviour/state-shard-history-latency.test.ts`
 
 Commands:
 `bun test tests/behaviour/state-shard-seal-boundary.test.ts`
-`bun test tests/behaviour/state-shard-seal.test.ts`
+`bun test tests/behaviour/state-shard-closeout-seal.test.ts`
 `bun test tests/behaviour/state-shard-verify-archive.test.ts`
 
 - A crossing append at 16,777,215 active bytes seals `archive/1-1.jsonl` first
@@ -105,4 +108,10 @@ Commands:
   refusal, next derived base) are the T-3 command's cases.
 - `state verify --shard all|group|<canonicalRef>` verifies only the selected
   shards; a path, glob, lowercase or leading-zero ref is refused before any shard
-  is read.
+  is read. The group store's audit keyed chain is part of the verdict: a
+  rewritten audit record with a recomputed FNV checksum refuses
+  `state.store.torn`, and an intact chain passes
+  (`state-shard-verify-archive` RFIND-13 arm).
+- `state.salvage` is shard-local: a change shard's salvage lands in that shard
+  and verifies there, and the group store receives no salvage record
+  (`state-shard-verify-archive` RFIND-17 arm).

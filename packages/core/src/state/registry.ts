@@ -303,7 +303,7 @@ export const readChangeTransitions = (
     });
   }
   const recordKey = phaseTransitionRecordKey(changeRef);
-  const read = createArtifactBoundary(store, PHASE_TRANSITION_BOUNDARY).read();
+  const read = createArtifactBoundary(store, PHASE_TRANSITION_BOUNDARY).read(recordKey);
   if (!read.ok) return read;
   const artifact = latestArtifactFor(read.value.artifacts, recordKey);
   if (artifact === undefined) {
@@ -350,7 +350,7 @@ export const readChangeTransitionsTolerant = (
     });
   }
   const recordKey = phaseTransitionRecordKey(changeRef);
-  const read = createArtifactBoundary(store, PHASE_TRANSITION_BOUNDARY).read();
+  const read = createArtifactBoundary(store, PHASE_TRANSITION_BOUNDARY).read(recordKey);
   if (!read.ok) return read;
   const artifact = latestArtifactFor(read.value.artifacts, recordKey);
   if (artifact === undefined) {
@@ -359,7 +359,7 @@ export const readChangeTransitionsTolerant = (
       present: false,
       verifiedEmpty: false,
       transitions: [],
-      evidence: probe.value.evidence,
+      evidence: read.value.evidence,
     });
   }
   const parsed = parseTransitions(artifact.payload, {

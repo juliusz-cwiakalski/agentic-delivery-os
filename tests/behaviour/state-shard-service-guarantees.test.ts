@@ -17,6 +17,35 @@ import {
   openServiceClient,
   TEST_CLIENT_IDENTITY,
 } from "../fixtures/state/service-harness";
+import type { StateRecord } from "../../packages/core/src/contracts/index";
+import {
+  appendBlockerQuestion,
+  appendCloseoutOutcome,
+  appendEconomicsRestartEvent,
+  appendMergeGateVerification,
+  appendPhaseTransition,
+  appendTelemetryStep,
+  readBlockerLedger,
+  readChangeTransitionsTolerant,
+  readCloseoutHistory,
+  readEconomicsRecords,
+  readMergeGateVerifications,
+  readTelemetrySteps,
+} from "../../packages/core/src/state/index";
+import { buildRecord } from "../../packages/core/src/state/ledger";
+import { closeoutOutcome } from "../fixtures/state/split-harness";
+import { verificationRecord } from "../fixtures/merge/harness";
+import { restartRecord } from "../fixtures/economics/cases";
+import { makeStepRecord } from "../fixtures/telemetry";
+import { makeQuestion } from "../fixtures/blockers/records";
+import {
+  ledgerIn,
+  makeRoot,
+  openStore,
+  readRecords,
+  removeRoot,
+  shardDirectory,
+} from "../fixtures/state/shard-harness";
 
 const ROOT = "/virtual/gh487/shard-guarantees";
 const A = "GH-487";
@@ -117,5 +146,106 @@ describe("AC-14 service guarantees per shard", () => {
     }
     expect(backend.engine.recordCount()).toBe(1);
     expect(backend.shardEngines.get(A)?.currentSeq()).toBe(3);
+  });
+});
+
+describe("RFIND-12 change-scoped folds read live-service change shards", () => {
+  test("workflow, closeout, merge, telemetry, economics, blockers and a reporting pin map", () => {
+    const source = makeRoot("service-reads-source");
+    try {
+      const store = openStore(source);
+      expect(
+        appendPhaseTransition(store, {
+          changeRef: A,
+          phaseId: "PH-01",
+          operation: "complete",
+          timestamp: "2026-12-12T00:00:00Z",
+          fenceToken: "seed-phase",
+        }).ok,
+      ).toBe(true);
+      const closeoutFence = store.acquireFence("seed-closeout", A);
+      if (closeoutFence.ok) {
+        expect(
+          appendCloseoutOutcome(
+            store,
+            closeoutFence.value.handle,
+            closeoutOutcome(A, "transition-work-item", 1),
+          ).ok,
+        ).toBe(true);
+        store.releaseFence(closeoutFence.value.handle);
+      }
+      expect(
+        appendMergeGateVerification(store, {
+          record: verificationRecord({ changeRef: A }),
+          fenceToken: "seed-merge",
+        }).ok,
+      ).toBe(true);
+      expect(appendTelemetryStep(store, "seed-step", makeStepRecord({ ref: A })).ok).toBe(true);
+      const economics = appendEconomicsRestartEvent(
+        store,
+        "seed-econ",
+        restartRecord({ ordinal: 1, workItemRef: A }),
+      );
+      expect(economics.ok).toBe(true);
+      expect(
+        appendBlockerQuestion(store, {
+          record: makeQuestion({ id: "Q1", ref: A }),
+          fenceToken: "seed-blocker",
+        }).ok,
+      ).toBe(true);
+
+      const shardLedger = ledgerIn(shardDirectory(source, A));
+      if (shardLedger === undefined) throw new Error("no shard ledger");
+      const shardRecords = readRecords(shardLedger) as unknown as StateRecord[];
+      const otherRecord = buildRecord("phase.transition", `phase.transitions:${B}`, 1, {
+        changeRef: B,
+      });
+      const backend = buildServiceBackend({
+        edge: createMemoryEdge(),
+        root: ROOT,
+        shardRecords: { [A]: shardRecords, [B]: [otherRecord] },
+      });
+      const bound = createStateServiceClient({
+        identity: IDENTITY,
+        transport: createSyncClientTransport(backend.server),
+        client: { ...TEST_CLIENT_IDENTITY, changeRef: A },
+      });
+      const transitions = readChangeTransitionsTolerant(bound, A);
+      expect(transitions.ok && transitions.value.present).toBe(true);
+      if (transitions.ok) expect(transitions.value.transitions).toHaveLength(1);
+      const closeout = readCloseoutHistory(bound, A);
+      expect(closeout.ok && closeout.value).toHaveLength(1);
+      const merge = readMergeGateVerifications(bound, A);
+      expect(merge.ok && merge.records).toHaveLength(1);
+      const steps = readTelemetrySteps(bound, A);
+      expect(steps.ok && steps.value.records).toHaveLength(1);
+      const econ = readEconomicsRecords(bound, A);
+      expect(econ.ok && econ.restarts).toHaveLength(1);
+
+      // A bound client never reads another change's shard.
+      const leaked = bound.readRecords(`phase.transitions:${B}`);
+      expect(leaked.ok).toBe(false);
+
+      const reporting = createStateServiceClient({
+        identity: IDENTITY,
+        transport: createSyncClientTransport(backend.server),
+        client: TEST_CLIENT_IDENTITY,
+      });
+      const blockers = readBlockerLedger(reporting);
+      expect(blockers.ok && blockers.value.questions).toHaveLength(1);
+      const all = reporting.readRecords();
+      expect(all.ok).toBe(true);
+      if (all.ok) {
+        expect(all.value.evidence.atSeq?.["group"]).toBe(0);
+        expect(all.value.evidence.atSeq?.[A]).toBe(shardRecords.length);
+        expect(all.value.evidence.atSeq?.[B]).toBe(1);
+        expect(all.value.evidence.unreadable ?? []).toEqual([]);
+        expect(all.value.records.length).toBe(shardRecords.length + 1);
+      }
+      const oneShard = reporting.readRecords(`phase.transitions:${B}`);
+      expect(oneShard.ok && oneShard.value.records).toHaveLength(1);
+    } finally {
+      removeRoot(source);
+    }
   });
 });

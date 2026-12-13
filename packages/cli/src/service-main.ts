@@ -25,6 +25,7 @@ import {
   stateServiceAvailability,
   type StateServiceEngine,
 } from "@delivery-os/core";
+import { createNodeStateEdge, createSingleStateStore } from "@delivery-os/core/state";
 import {
   STATE_SCHEMA_VERSION,
   STATE_SERVICE_MIGRATION_SCHEMA,
@@ -407,6 +408,7 @@ const runForeground = async (
   };
 
   const shardWriters = new Map<string, ReturnType<typeof createStateServiceGroupCommitWriter>>();
+  const shardAdminStores = new Map<string, StateStorePort>();
 
   const loadShardEngine = (root: string, shard: string): StateServiceResult<StateServiceEngine> => {
     if (root !== composition.primaryRoot) {
@@ -495,6 +497,41 @@ const runForeground = async (
       };
     },
     admin: (_root, request) => adminOperation(composition.store, composition, request),
+    adminShard: (_root, shard, request) => {
+      if (shard === "group") return adminOperation(composition.store, composition, request);
+      const allowed = new Set([
+        "salvage",
+        "repairTornTail",
+        "checkIntegrity",
+        "verify",
+        "readStoreArtifact",
+        "ensureStoreArtifact",
+      ]);
+      if (!allowed.has(request.operation)) {
+        return {
+          ok: false,
+          error: {
+            reason: "service-unavailable",
+            detail: `the admin operation ${request.operation} is group-scoped`,
+          },
+        };
+      }
+      const cached = shardAdminStores.get(shard);
+      const shardStore =
+        cached ??
+        createSingleStateStore(
+          {
+            level: "local",
+            workspaceId: composition.workspaceId,
+            fenceNamespace: "cli",
+            schemaVersion: STATE_SCHEMA_VERSION,
+            stateDirectory: shardDirectoryOf(shard),
+          },
+          { driver: "jsonl", edge: createNodeStateEdge() },
+        );
+      if (cached === undefined) shardAdminStores.set(shard, shardStore);
+      return adminOperation(shardStore, composition, request);
+    },
     status: (root, shardEngine): StateServiceStatusSnapshot => ({
       root,
       seq: shardEngine.currentSeq(),

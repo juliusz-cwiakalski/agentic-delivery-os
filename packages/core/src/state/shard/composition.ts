@@ -49,6 +49,7 @@ import {
   type ShardReadTarget,
 } from "./routing.js";
 import { verifyStoreDirectory } from "./verify.js";
+import { verifyAuditChain } from "../audit.js";
 
 /** The single-store factory the composition delegates one shard at a time. */
 export type SingleStoreFactory = (
@@ -288,6 +289,22 @@ export const createShardedStateStore = (
           record: verified.failure.record,
         });
       }
+      if (item.name === "group") {
+        // The group store's audit keyed chain is part of the verify verdict
+        // (AC-04): a rewritten audit record with a recomputed FNV checksum
+        // passes the frame verifier but breaks the HMAC chain.
+        const audit = verifyAuditChain(storeFor(root));
+        if (!audit.ok) {
+          return fail(audit.error.code as StateFailureCode, audit.error.location);
+        }
+        if (!audit.value.verified) {
+          const firstBreak = audit.value.breaks[0];
+          return fail("state.store.torn", {
+            path: audit.value.storePath,
+            ...(firstBreak === undefined ? {} : { record: firstBreak.position }),
+          });
+        }
+      }
       entries.push(verified.entry);
       total += verified.entry.records;
       if (item.name !== "group") singleClosed = verified.entry.closed;
@@ -484,12 +501,20 @@ export const createShardedStateStore = (
     salvage(handle: StateFenceHandle): StateResult<StateSalvageOutcome> {
       const held = activeHandles.get(handle);
       if (held === undefined) return fail("state.lock.busy", { path: root });
-      const target = heldHandleFor(held, root);
-      if ("error" in target) return { ok: false, error: target.error };
-      const sub = storeFor(root);
-      const salvaged = sub.salvage(target.handle);
-      if (target.transient) sub.releaseFence(target.handle);
-      return salvaged;
+      // `state.salvage` is shard-local: a handle bound to one change shard
+      // salvages that shard; a group handle salvages the group store.
+      const changeDirs = [...held.dirs.keys()].filter((directory) => directory !== root);
+      const directory = changeDirs.length === 1 ? (changeDirs[0] as string) : root;
+      const subHandle = held.dirs.get(directory);
+      if (subHandle === undefined) {
+        const target = heldHandleFor(held, directory);
+        if ("error" in target) return { ok: false, error: target.error };
+        const sub = storeFor(directory);
+        const salvaged = sub.salvage(target.handle);
+        if (target.transient) sub.releaseFence(target.handle);
+        return salvaged;
+      }
+      return storeFor(directory).salvage(subHandle);
     },
 
     readStoreArtifact(request: StateStoreArtifactReadRequest): StateResult<StateStoreArtifact> {

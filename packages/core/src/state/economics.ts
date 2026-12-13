@@ -202,7 +202,7 @@ export const readEconomicsRecords = (
   store: StateStorePort,
   workItemRef: string,
 ): EconomicsRecordsRead => {
-  const verified = store.readRecords();
+  const verified = store.readRecords(economicsRecordKey(workItemRef));
   if (!verified.ok) return readFailure(verified.error.code, locationOf(verified.error));
   const key = economicsRecordKey(workItemRef);
   const restarts: EconomicsRestartRecord[] = [];

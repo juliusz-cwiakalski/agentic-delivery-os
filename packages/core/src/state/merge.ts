@@ -270,7 +270,7 @@ const readMergeRecords = <T>(
   changeRef: string,
   spec: ReadSpec<T>,
 ): MergeStateRead<T> => {
-  const verified = store.readRecords();
+  const verified = store.readRecords(`${spec.prefix}${changeRef}`);
   if (!verified.ok) {
     return {
       ok: false,
@@ -308,7 +308,7 @@ const appendMergeRecord = <T extends { readonly changeRef: string }>(
     readonly equals: (value: unknown, expected: T) => value is T;
   },
 ): StateResult<MergeStateAppend> => {
-  const before = store.readRecords();
+  const before = store.readRecords(request.recordKey);
   if (!before.ok) return before;
   const acquired = store.acquireFence(request.fenceToken, request.record.changeRef);
   if (!acquired.ok) return acquired;
@@ -323,7 +323,7 @@ const appendMergeRecord = <T extends { readonly changeRef: string }>(
     store.releaseFence(handle);
     return appended;
   }
-  const after = store.readRecords();
+  const after = store.readRecords(request.recordKey);
   const released = store.releaseFence(handle);
   if (!after.ok) return after;
   // GH-493 AC-09: verify the append by its OWN landed record — the appended
