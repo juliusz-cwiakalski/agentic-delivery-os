@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-490"
-revision: 43
+revision: 44
 generatedBy: "contract revise@0.1.0"
 title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
 kind: "feature"
@@ -56,7 +56,7 @@ criteria:
   - {id: "AC-03", type: "property", statement: "Given a live service, a command that emits an async effect and a drainer that is slow or stopped, when the command runs, then its latency is bounded by the sync batch flush plus the enqueue and not by the apply; with no live service the command pays one intent flush plus the sync flush and no apply; at the pending bound one dropped record per omitted effect replaces the intent and the sync record still lands. The dropped count is visible."}
   - {id: "AC-04", type: "example", statement: "Given a failing apply, when the drainer retries, then attempts are spaced by the declared backoff, at most four effects are in flight per shard, each attempt's count and last failure are durable so a restart resumes the epoch, and the fifth durable attempt appends one terminal dead-lettered transition that no later drain retries."}
   - {id: "AC-05", type: "example", statement: "Given queued, in-flight, applied, dead-lettered and dropped effects across the group store and a change shard, when state service stats and the service telemetry artifact are read, then each served shard reports pending, oldest age, applied, dead-lettered and dropped counts beside the delivered five facts, an unloaded or unreadable shard is named unknown and never zero, and every count equals the fold."}
-  - {id: "AC-06", type: "example", statement: "Given a dead-lettered effect, when state outbox status, list and show run, then they report its class, target, attempt count and last failure and write nothing, and state outbox replay re-queues it with a fresh attempt epoch; an unknown id refuses state.keys.missing and an applied id is a no-op."}
+  - {id: "AC-06", type: "example", statement: "Given a dead-lettered effect and a dropped record, when state outbox status, list and show run, then they report the class, target, attempt count and last failure and write nothing, show addresses a dropped record by its effect id, and replay re-queues a dead-lettered effect with a fresh attempt epoch while an applied or dropped id is a no-op; an unknown id refuses state.keys.missing."}
   - id: "AC-07"
     type: "table"
     statement: "Given the ticket's write classification, then each listed producer is async or sync exactly as the #488 table states."
