@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-527"
-revision: 14
-generatedBy: "contract revise@0.1.0"
+revision: 15
+generatedBy: "contract set@0.1.0"
 title: "Deny the question tool on unattended delivery seats, tolerate additive capsule event keys on read, and guard weekday peak-window parking"
 kind: "fix"
 changeType: "fix"
@@ -24,7 +24,7 @@ goal:
       - "Production workflow status and brief change regression coverage over a capsule events.jsonl carrying additive payload keys, proving exit 0, no fallback.internal and the folded state from the events."
       - "Weekday peak-window regression guards for multiple live lanes at the buffer-inclusive window entry, the effective end, and the no-early-resume interval, across runSupervisionCycle, the dispatch-owned watch and the production configuration composition, with a Saturday control."
       - "Reconciliation of doc/spec/features/feature-capsule.md and doc/spec/features/feature-agents-and-commands.md, a read-only confirmation of doc/spec/features/feature-peak-pausing.md, and the release boundary changeset and aggregate gate."
-      - "An acceptance-author phase PH-05 that authors the data-flag additive-key acceptance cases and concurrent-append rehearsal under tests/acceptance/capsule-additive-keys.acceptance.test.ts for AC-03 and AC-08 before any coder phase, with PROOF-12 and TC-11 discharging the active data flag."
+      - "An acceptance-author phase PH-01 that authors the data-flag additive-key acceptance cases and concurrent-append rehearsal under tests/acceptance/capsule-additive-keys.acceptance.test.ts for AC-03 and AC-08 before any coder phase, with PROOF-12 and TC-11 discharging the active data flag."
     interfaces:
       - {id: "API-1", surface: "Capsule event read parse (parseCapsuleEvents and the injected CapsuleRules.parse)", impact: "modified", contract: "For an accepted schema id and a known event kind, an unknown additive payload key is tolerated and preserved in the parsed event payload; a non-object payload, a missing required key, an unknown kind or writer, a malformed envelope, a bad sequence, an empty event key or occurredAt, a payload over 4 KiB, a post-close line, a torn tail and CRLF framing remain refused with their delivered capsule codes; the strict payload-field check used by the append path is unchanged and still refuses an undeclared key with zero bytes written."}
       - {id: "API-2", surface: "Unattended delivery seat resolved permission rules (pm, coder and contract-author definitions, golden roster and generated plugin mirror)", impact: "modified", contract: "Each of pm, coder and contract-author resolves question with resource \"*\" to deny; pm keeps every delivered ordered rule plus this one appended deny, coder and contract-author declare only this single rule, no other seat's rules change, the golden equals the recomputed and file order, and .ados-claude remains a body mirror with fixed allowed-tools and no permissions block."}
@@ -165,38 +165,6 @@ proofs:
     - {id: "TC-12", path: "tests/checks/harness-lane-containment.test.ts", case: "GH-527 the eleven declaring seats including coder and contract-author deny external read, grep and edit and resolve their state-root edit outcome"}
 work:
   phases:
-    - id: "PH-05"
-      title: "Reconcile the current truth and confirm the release boundary"
-      goal: "The capsule and agents-and-commands current-truth pages state the new read tolerance and seat question deny, the peak-pausing page is confirmed unchanged and consistent, the doc conformance assertions pass, and the release obligation is the PH-02 minor lockstep changeset with the aggregate gate."
-      criteria: ["AC-01", "AC-03", "AC-05", "AC-06", "AC-07"]
-      paths:
-        - "doc/spec/features/feature-capsule.md"
-        - "doc/spec/features/feature-agents-and-commands.md"
-        - {path: "doc/spec/features/feature-peak-pausing.md", access: "read"}
-        - "tests/checks/doc-conformance.test.ts"
-      steps:
-        - id: "PH-05-S01"
-          action: "Reconcile doc/spec/features/feature-capsule.md: state that the reader tolerates and preserves unknown additive payload keys on a known event kind under accepted schema ids while the append refuses undeclared keys and every delivered malformed, required-key, unknown-kind and 4 KiB payload refusal stays; update the payload table sentence and the error-handling bullet to the read and append split."
-          paths:
-            - "doc/spec/features/feature-capsule.md"
-          verify: [{cite: "cmd-docs"}]
-        - id: "PH-05-S02"
-          action: "Reconcile doc/spec/features/feature-agents-and-commands.md F-13: state that pm, coder and contract-author deny the question tool at the seat, that pm keeps its delivered ordered rules plus the appended deny, that coder and contract-author declare only that one rule, and that unattended owner questions go through jaiship blockers publish; keep the body-only fixed allowed-tools generated plugin limit; read doc/spec/features/feature-peak-pausing.md and confirm it already states the weekday window watch with no contradiction or edit."
-          paths:
-            - "doc/spec/features/feature-agents-and-commands.md"
-            - {path: "doc/spec/features/feature-peak-pausing.md", access: "read"}
-          verify: [{cite: "cmd-docs"}]
-        - id: "PH-05-S03"
-          action: "Extend tests/checks/doc-conformance.test.ts with the GH-527 assertion that both pages carry the reconciled statements and the peak page keeps its weekday statements; run the doc conformance, seat permission, declaration, capsule reader and changeset precheck suites, and confirm the one added minor lockstep changeset naming the five fixed packages is the release boundary for the aggregate gate ts-aggregate."
-          paths:
-            - "tests/checks/doc-conformance.test.ts"
-          verify: [{cite: "cmd-docs"}, {cite: "cmd-seat"}, {cite: "cmd-declaration"}, {cite: "cmd-capsule-reader"}, {cite: "cmd-changeset"}, {cite: "cmd-typecheck"}]
-      verify: [{cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-typecheck"}]
-      dependsOn: ["PH-02", "PH-03", "PH-04"]
-      handover:
-        required: false
-        nextInputs: []
-      executor: "doc-syncer"
     - id: "PH-01"
       title: "Write the capsule additive-key acceptance cases first"
       goal: "The data-flag acceptance cases for AC-03 and AC-08 exist under tests/acceptance/capsule-additive-keys.acceptance.test.ts before any coder phase: additive payload keys parse and are preserved on read, the delivered strict refusals and strict append refusal hold, and a concurrency rehearsal races two appenders on one capsule events.jsonl through the shipped file runtime and append lock."
@@ -318,6 +286,38 @@ work:
       handover:
         required: false
         nextInputs: []
+    - id: "PH-05"
+      title: "Reconcile the current truth and confirm the release boundary"
+      goal: "The capsule and agents-and-commands current-truth pages state the new read tolerance and seat question deny, the peak-pausing page is confirmed unchanged and consistent, the doc conformance assertions pass, and the release obligation is the PH-02 minor lockstep changeset with the aggregate gate."
+      criteria: ["AC-01", "AC-03", "AC-05", "AC-06", "AC-07"]
+      paths:
+        - "doc/spec/features/feature-capsule.md"
+        - "doc/spec/features/feature-agents-and-commands.md"
+        - {path: "doc/spec/features/feature-peak-pausing.md", access: "read"}
+        - "tests/checks/doc-conformance.test.ts"
+      steps:
+        - id: "PH-05-S01"
+          action: "Reconcile doc/spec/features/feature-capsule.md: state that the reader tolerates and preserves unknown additive payload keys on a known event kind under accepted schema ids while the append refuses undeclared keys and every delivered malformed, required-key, unknown-kind and 4 KiB payload refusal stays; update the payload table sentence and the error-handling bullet to the read and append split."
+          paths:
+            - "doc/spec/features/feature-capsule.md"
+          verify: [{cite: "cmd-docs"}]
+        - id: "PH-05-S02"
+          action: "Reconcile doc/spec/features/feature-agents-and-commands.md F-13: state that pm, coder and contract-author deny the question tool at the seat, that pm keeps its delivered ordered rules plus the appended deny, that coder and contract-author declare only that one rule, and that unattended owner questions go through jaiship blockers publish; keep the body-only fixed allowed-tools generated plugin limit; read doc/spec/features/feature-peak-pausing.md and confirm it already states the weekday window watch with no contradiction or edit."
+          paths:
+            - "doc/spec/features/feature-agents-and-commands.md"
+            - {path: "doc/spec/features/feature-peak-pausing.md", access: "read"}
+          verify: [{cite: "cmd-docs"}]
+        - id: "PH-05-S03"
+          action: "Extend tests/checks/doc-conformance.test.ts with the GH-527 assertion that both pages carry the reconciled statements and the peak page keeps its weekday statements; run the doc conformance, seat permission, declaration, capsule reader and changeset precheck suites, and confirm the one added minor lockstep changeset naming the five fixed packages is the release boundary for the aggregate gate ts-aggregate."
+          paths:
+            - "tests/checks/doc-conformance.test.ts"
+          verify: [{cite: "cmd-docs"}, {cite: "cmd-seat"}, {cite: "cmd-declaration"}, {cite: "cmd-capsule-reader"}, {cite: "cmd-changeset"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-typecheck"}]
+      dependsOn: ["PH-02", "PH-03", "PH-04"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
   commands:
     - {name: "cmd-seat", spec: {argv: ["bun", "test", "tests/checks/pm-seat-permissions.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-declaration", spec: {argv: ["bun", "test", "tests/checks/agent-declaration-surface.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
@@ -338,6 +338,6 @@ flags:
   removed: []
   risks: []
 notes:
-  - {name: "toolsmith-dispatch", readBy: ["pm", "coder", "toolsmith"], text: "PH-01-S01 is dispatched to @toolsmith by the PM before the coder runs the phase. The closed executor enum admits only coder, doc-syncer and acceptance-author, so the definitions edit is a dispatch instruction, and no coder step edits a definition; the coder owns the golden roster, tests, plugin regeneration and changeset. Read .ados-claude as the mechanical result of .opencode and never hand-edit the generated tree."}
-  - {name: "commands-and-regression-guards", readBy: ["pm", "coder", "reviewer"], text: "The contract cites only merge-base allowlisted vectors: each bun test command names one existing suite path because a multi-filter run exits 0 when a filter matches nothing; pnpm typecheck is cited; AC-07 cites the repository gate ts-aggregate. scripts/build-claude-plugin.sh runs through contract-plugin-current or as coder evidence outside the contract. The peak-park obligations are regression guards over delivered behavior with expectedOnBase green, and reviewer mutation of the watch, day gate or resume gate is the proof that they catch a regression. The data acceptance file tests/acceptance/capsule-additive-keys.acceptance.test.ts is authored by PH-05 and verified with cmd-typecheck, never a command vector because preflight executes every declared command on the base; it becomes a gate through the repository test gate and ts-aggregate after PH-05 creates it. The harness-lane-containment matrix update for coder and contract-author is an existing suite executed by cmd-harness with expectedOnBase green (PROOF-13, TC-12)."}
-  - {name: "scope-boundaries", readBy: ["readiness-reviewer", "reviewer", "pm"], text: "This change touches only the three unattended seat definitions and their generated .ados-claude mirrors, packages/core/src/domain/capsule.ts, existing test suites, the two reconciled spec pages and one changeset. It changes no production peak watch code, no daemon-compose peakPause wiring, no capsule kind, writer, schema id, envelope key or payload-field declaration, no CLI error classification and no generated plugin permissions block. Unknown payload keys are tolerated only on known event kinds under accepted schema ids and preserved on read; the append remains strict. The data flag stays active: PH-05 (executor acceptance-author) authors the additive-key acceptance cases and concurrent-append lock rehearsal for AC-03 and AC-08 before any coder phase, PH-02 makes them green without editing the acceptance file, and PROOF-12 (addedBy data) with TC-11 discharges the flag's rehearsal obligation."}
+  - {name: "toolsmith-dispatch", readBy: ["pm", "coder", "toolsmith"], text: "PH-02-S01 is dispatched to @toolsmith by the PM before the coder runs the phase. The closed executor enum admits only coder, doc-syncer and acceptance-author, so the definitions edit is a dispatch instruction, and no coder step edits a definition; the coder owns the golden roster, tests, plugin regeneration and changeset. Read .ados-claude as the mechanical result of .opencode and never hand-edit the generated tree."}
+  - {name: "commands-and-regression-guards", readBy: ["pm", "coder", "reviewer"], text: "The contract cites only merge-base allowlisted vectors: each bun test command names one existing suite path because a multi-filter run exits 0 when a filter matches nothing; pnpm typecheck is cited; AC-07 cites the repository gate ts-aggregate. scripts/build-claude-plugin.sh runs through contract-plugin-current or as coder evidence outside the contract. The peak-park obligations are regression guards over delivered behavior with expectedOnBase green, and reviewer mutation of the watch, day gate or resume gate is the proof that they catch a regression. The data acceptance file tests/acceptance/capsule-additive-keys.acceptance.test.ts is authored by PH-01 and verified with cmd-typecheck, never a command vector because preflight executes every declared command on the base; it becomes a gate through the repository test gate and ts-aggregate after PH-01 creates it. The harness-lane-containment matrix update for coder and contract-author is an existing suite executed by cmd-harness with expectedOnBase green (PROOF-13, TC-12)."}
+  - {name: "scope-boundaries", readBy: ["readiness-reviewer", "reviewer", "pm"], text: "This change touches only the three unattended seat definitions and their generated .ados-claude mirrors, packages/core/src/domain/capsule.ts, existing test suites, the two reconciled spec pages and one changeset. It changes no production peak watch code, no daemon-compose peakPause wiring, no capsule kind, writer, schema id, envelope key or payload-field declaration, no CLI error classification and no generated plugin permissions block. Unknown payload keys are tolerated only on known event kinds under accepted schema ids and preserved on read; the append remains strict. The data flag stays active: PH-01 (executor acceptance-author) authors the additive-key acceptance cases and concurrent-append lock rehearsal for AC-03 and AC-08 before any coder phase, PH-03 makes them green without editing the acceptance file, and PROOF-12 (addedBy data) with TC-11 discharges the flag's rehearsal obligation."}
