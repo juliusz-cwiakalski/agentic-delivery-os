@@ -159,7 +159,7 @@ work:
     - {name: "cmd-state-conformance", spec: {argv: ["bun", "test", "tests/behaviour/state-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-state-spec", spec: {argv: ["bun", "test", "tests/behaviour/state-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["thin-coverage"]
+  active: ["thin-coverage", "contract"]
   removed: []
   risks: []
 notes:
