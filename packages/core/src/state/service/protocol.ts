@@ -326,9 +326,7 @@ const parsePinnedRead = (value: unknown): StateServicePinnedRead | undefined => 
 const CANONICAL_CURSOR_PATTERN = /^[1-9][0-9]*$/u;
 
 const isCanonicalReadCursor = (value: unknown): value is string =>
-  isString(value) &&
-  CANONICAL_CURSOR_PATTERN.test(value) &&
-  Number.isSafeInteger(Number(value));
+  isString(value) && CANONICAL_CURSOR_PATTERN.test(value) && Number.isSafeInteger(Number(value));
 
 const isPositiveReadLimit = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0;

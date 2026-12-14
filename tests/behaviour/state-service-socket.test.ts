@@ -349,10 +349,7 @@ describe("TC-05 server emits a prompt deterministic refusal for oversize respons
           buffer = merged;
           for (;;) {
             if (buffer.length < 4) return;
-            const declared = new DataView(buffer.buffer, buffer.byteOffset, 4).getUint32(
-              0,
-              false,
-            );
+            const declared = new DataView(buffer.buffer, buffer.byteOffset, 4).getUint32(0, false);
             if (buffer.length < 4 + declared) return;
             const raw = buffer.slice(0, 4 + declared);
             buffer = buffer.slice(4 + declared);

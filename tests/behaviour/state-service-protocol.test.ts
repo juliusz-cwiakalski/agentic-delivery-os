@@ -300,10 +300,10 @@ describe("TC-02 paginated readRecords bounds and refusals", () => {
     const cursorOnly = engine.readRecordsAt(total, SHARD_KEY_PREFIX, { cursor: "2" });
     expect(cursorOnly.ok).toBe(true);
     if (cursorOnly.ok) {
-      expect(cursorOnly.value.records.length).toBe(
-        STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS,
+      expect(cursorOnly.value.records.length).toBe(STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS);
+      expect(cursorOnly.value.nextCursor).toBe(
+        String(2 + STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS),
       );
-      expect(cursorOnly.value.nextCursor).toBe(String(2 + STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS));
     }
 
     // A limit above the declared record bound is capped at 1,000.

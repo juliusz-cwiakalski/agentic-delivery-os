@@ -554,9 +554,7 @@ export const createStateServiceServer = (
             );
           }
           const read = engine.readRecordsAt(frame.readRecords.atSeq, frame.readRecords.keyPrefix, {
-            ...(frame.readRecords.cursor === undefined
-              ? {}
-              : { cursor: frame.readRecords.cursor }),
+            ...(frame.readRecords.cursor === undefined ? {} : { cursor: frame.readRecords.cursor }),
             ...(frame.readRecords.limit === undefined ? {} : { limit: frame.readRecords.limit }),
           });
           return read.ok
