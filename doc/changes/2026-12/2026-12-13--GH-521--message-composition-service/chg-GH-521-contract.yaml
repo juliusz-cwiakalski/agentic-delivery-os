@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-521"
-revision: 36
-generatedBy: "contract set@0.1.0"
+revision: 37
+generatedBy: "contract revise@0.1.0"
 title: "Compose commit, pull request and squash messages from one typed change context and declarative templates"
 kind: "feature"
 changeType: "feat"
@@ -906,6 +906,7 @@ work:
         - "doc/spec/features/feature-quality-gates-and-pr.md"
         - "packages/cli/src/commands/message.ts"
         - "tests/behaviour/message-command.test.ts"
+        - "tests/behaviour/merge-production-composition.test.ts"
       steps:
         - id: "PH-09-S01"
           action: "Return the composed landing body from the merge landing-metadata decision instead of the raw authored bytes, supplying the tool identity, the closing flag and the landing facts so the transmitted squash carries the authored text intact inside its bound followed by the Evidence section when evidence is supplied and the Refs, Areas, Generated-by, Co-authored-by and conditional Closes trailers; update the merge landing-metadata, divergent and acceptance suites to assert the transmitted message equals the rendered body, and state the transmission rule in the pull request and landing specification paragraph."
@@ -915,6 +916,7 @@ work:
             - "tests/behaviour/merge-delivery-metadata-divergent.test.ts"
             - "tests/acceptance/contract-delivery-metadata.acceptance.test.ts"
             - "doc/spec/features/feature-quality-gates-and-pr.md"
+            - "tests/behaviour/merge-production-composition.test.ts"
           verify: [{cite: "cmd-typecheck"}, {cite: "cmd-acceptance"}]
         - id: "PH-09-S02"
           action: "End every non-JSON message verb human output with a trailing newline and assert the terminated stdout in the message command suite."
