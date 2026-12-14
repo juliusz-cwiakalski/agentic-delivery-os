@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-521"
-revision: 29
+revision: 30
 generatedBy: "contract set@0.1.0"
 title: "Compose commit, pull request and squash messages from one typed change context and declarative templates"
 kind: "feature"
@@ -22,13 +22,15 @@ goal:
     - "doc/spec/features/feature-config-layer.md"
     - "doc/spec/features/feature-contract.md"
     - "doc/spec/features/feature-agents-and-commands.md"
+    - "doc/spec/features/feature-result-contract.md"
+    - "doc/spec/features/feature-open-items-store.md"
     - "doc/planning/oss-tooling/milestones/m1/man-page.md"
   scope:
     in:
       - "The `delivery.message.context.v1` context, the declarative template registry, the pure renderer, the validator and the reference-trailer vocabulary in `packages/core/src/messages/**`, with the area map and the tracker grammar as configuration."
-      - "The `message` CLI family (render, show, lint, explain, pr, landing), its help and reference surface, and the `message.templates` configuration branch with the five-layer override precedence."
-      - "The removal of `stripInventedRefs` in favour of `normalizeMessage`, the phase subject transform that lands on the GH-487 and GH-497 title fixtures, and the `lint change` warning that catches an untransformable title."
-      - "Every producer migrated to a context: step, review, workflow, contract, state apply, blockers, decisions and the standalone commit, plus `review finding add-batch` and `contract add-batch` over the `state apply` transaction."
+      - "The `message` CLI family (render, show, lint, explain, pr, landing), its human and machine output, its classified refusals, its help and reference surface, and the `message.templates` configuration branch with the five-layer override precedence."
+      - "The removal of `stripInventedRefs` in favour of `normalizeMessage`, the phase commit rendered through `commit.phase.v1` with the phase subject transform that lands on the two stored title fixtures, and the `lint change` warning that catches an untransformable title."
+      - "Every producer migrated to a context: step, review, workflow, contract, state apply, blockers (including the answer commit), open-items repair, decisions and the standalone commit, plus `review finding add-batch` and `contract add-batch` over the `state apply` transaction."
       - "The landing and pull request text: `landing.squash` transmitted by the merge transaction, a provider fallback that reads the same text, `pr.create` with Evidence and Risk and rollback, and the additive `deliveryRequest.closes` field."
       - "The additive `commit.telemetry.message` members, the current-truth spec pages, the command reference page, the agent definitions that name the batch verbs and `message pr`, the golden fixtures and the release changeset."
     interfaces:
@@ -176,7 +178,7 @@ decisions:
    why: "The owner declared the five-layer precedence and the silent skip; the configuration contract carries no product layer, so the layer is an optional port rather than a new configuration file layer.", consequences: ["The product layer is proven with an injected port", "No repository without a product gains a warning or a new file"], status: "accepted"}
   - {id: "DEC-06", question: "Are the batch verbs in scope, and what do they sit on?", choice: "review finding add-batch and contract add-batch are thin verbs over the delivered state apply transaction, one call and one commit each, and the reviewer, readiness-reviewer, contract-author and pm definitions name them as the default.",
    why: "The owner decided on 2026-12-13 that a round of findings and an authoring pass are one commit each, and state apply already owns the one-file, one-validation, one-commit transaction.", consequences: ["The single-item verbs remain for one-off use", "The batch body carries every finding id and every stored identifier"], status: "accepted"}
-  - {id: "DEC-07", question: "Which commands may this contract cite, and what executes the suites the change adds?", choice: "Only vectors the merge-base command policy admits (bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries, git diff), plus the repository gate ts-test, which runs pnpm test in CI. No verify slot names a file the change creates, because preflight runs every cited vector once on the authoring tree. PH-03 cites the structure directory and the ts-test gate, PH-06 cites the acceptance directory, and PH-07 cites the golden directory, the delivered check suites and the same gate.",
+  - {id: "DEC-07", question: "Which commands may this contract cite, and what executes the suites the change adds?", choice: "Only vectors the merge-base command policy admits (bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries, git diff), plus the repository gate ts-test, which runs pnpm test in CI. No verify slot names a file the change creates, because preflight runs every cited vector once on the authoring tree. PH-03 cites the structure directory and the ts-test gate, PH-06 cites the acceptance directory, PH-07 cites the golden directory, the delivered check suites and the same gate, and PH-08 cites the delivered structure and phase suites, the boundaries check and the same gate.",
    why: "Preflight executes every declared command once per definition and once per citation field on the authoring tree. A cited new file exits 1 there, because bun test reports no match; a behaviour-directory run is not repeatable on a shared host, because two process-heavy cases exceed the 5-second default under load. The ts-test gate runs the whole battery in CI after the suites exist, so it is the honest vector for the behaviour suites a phase authors.", consequences: ["Every preflight vector passes on the authoring tree", "The structure, acceptance and golden directories execute the suites the change adds under those surfaces", "The behaviour suites the change authors are executed by the ts-test gate in CI", "pnpm check, pnpm lint and jaiship message lint run as coder and gate evidence, never as a verify slot"], status: "accepted"}
   - {id: "DEC-08", question: "Where is the context assembled and where is the timestamp read?", choice: "Each producer assembles the context at the command boundary with the timestamp, the actor and the tool identity it already knows; the renderer is pure and reads no clock, filesystem, locale or model.",
    why: "The render pipeline must be deterministic byte for byte, and the facts a message may refer to are known where the operation happens.", consequences: ["The same context and template always produce the same bytes", "A golden string is a stable proof"], status: "accepted"}
@@ -209,7 +211,7 @@ proofs:
     - {id: "PROOF-16", criterion: "AC-16", establishes: "One finding round and one contract authoring pass land one commit each with every identifier in the body, a failing operation applies none, and the reviewer, readiness-reviewer, contract-author and pm definitions name the batch verbs in source and generated copy (TC-23 runs beside it).", observable: "The commit count, the commit body text and the applied operation count for a passing and a failing batch.", predicate: "A passing batch lands exactly one commit whose body carries every finding id or stored identifier; a failing batch applies no operation and writes no commit; the reviewer, readiness-reviewer, contract-author and pm definitions name the batch verbs as the default in both trees.", method: "test", notProven: "It proves the batch composition over the state apply transaction; it does not prove a producer outside this repository.", test: "TC-10", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-17", criterion: "AC-17", establishes: "The five layers resolve by the declared precedence, the layer print names each declaring layer and its diff, and a repository without a product skips the product layer silently.", observable: "The effective template per layer vector, the layers print, and the resolution of a repository composed without a product registry.", predicate: "Each vector resolves the expected effective template; the layers print lists every declaring layer with its contribution; the no-product resolution completes with no warning and no product entry.", method: "test", notProven: "It proves the resolver with the shipped and injected layers; it does not prove a product registry composed by another repository.", test: "TC-24", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-18", criterion: "AC-18", establishes: "Refs is present in both cases, Closes appears only for the true declaration, and lint accepts the additive field with the default false (TC-08 and TC-09 run beside it).", observable: "The rendered pull request body and squash for both declarations, and the lint verdict over a contract without the field.", predicate: "Both renders carry Refs; only the true declaration carries Closes with the pull request number; the contract without the field lints with no refusal and reads as false.", method: "test", notProven: "It proves the rendered text; it does not prove a tracker closure, which closeout owns in every case.", test: "TC-21", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-19", criterion: "AC-19", establishes: "The change alters no authority, permission, merge-policy or decision-policy surface and delivers nothing from the four open items.", observable: "The change branch diff at the review base and the definitions and policy modules it touches.", predicate: "The diff names only the declared surfaces, carries no permission, authority, merge-policy or decision-policy change, and names no delivered item from GH-517, GH-518, GH-519 or GH-520.", method: "manual", notProven: "It is a reviewed boundary, not a machine assertion: the reviewer reads the diff and the owner gate covers the protected definition surface.", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-19", criterion: "AC-19", establishes: "The change alters no authority, permission, merge-policy or decision-policy surface and delivers nothing from the four open items.", observable: "The change branch diff at the review base, the `lint change` verdict, and the definitions and policy modules it touches.", predicate: "`lint change` exits 0 and the diff names only the declared surfaces, carries no permission, authority, merge-policy or decision-policy change, and names no delivered item from GH-517, GH-518, GH-519 or GH-520.", method: "manual", notProven: "It is a reviewed boundary, not a machine assertion: the reviewer reads the diff and the owner gate covers the protected definition surface.", expectedOnBase: "green", requiredForMerge: true}
     - {id: "PROOF-20", criterion: "AC-20", establishes: "An authored body inside the bound renders byte-identical and an authored body over the bound is refused naming the bound, with no truncation, and the pull request description is bounded only by the contract schema (TC-08, TC-09 and TC-27 run beside it).", observable: "The rendered authored text for each vector, the refusal for the two over-bound squash vectors, and the contract-write refusal for an over-bound description.", predicate: "The in-bound authored text appears byte-identical, each over-bound squash vector yields a refusal naming the exceeded line or character bound with no message created, and a description over 16,384 characters is refused at contract write while 16,000 renders unchanged.", method: "test", notProven: "It proves the template, preflight and schema bounds; it does not constrain an authored text a caller writes outside this pipeline.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-21", criterion: "AC-21", establishes: "The additive `commit.telemetry.message` record lands beside every delivered `delivery.commit.telemetry.v1` member with exactly `templateId`, `templateVersion` and a 64-hex `contextHash`, and a record landed without the field still reads.", observable: "tests/acceptance/message-telemetry.acceptance.test.ts: the verified read over a record landed without the field, the type-level contract, and the writer and reader capability probes that read the delivered `appendCommitTelemetry` and `readCommitTelemetry` seams.", predicate: "The suite is green on the base tree for the tolerant read and the additive type contract: a record carrying no `message` reads `ok` with its own `schemaId` and `commitSha` intact and no member invented. Once either capability probe answers, the suite requires the written payload to carry the exact three members with a 64-character lower-case SHA-256 `contextHash`, the verified read to expose them unchanged, and a commit landed through the delivered path to carry the member beside every delivered key with none substituted.", method: "test", notProven: "The positive production arm activates at PH-06, where the producer emits `message`: on the base tree neither capability probe answers, so the run asserts the tolerant read and the type-level contract and records that the base drops the member, and a producer that omits or reshapes the member fails the suite from the revision that lands it.", test: "TC-25", expectedOnBase: "green", requiredForMerge: true}
   tests:
@@ -281,6 +283,43 @@ work:
         - {path: "tests/fixtures/message/", edit: "add"}
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
+        - {path: "packages/core/src/messages/areas.ts", edit: "add"}
+        - {path: "packages/core/src/messages/context.ts", edit: "add"}
+        - {path: "packages/core/src/messages/operation-kinds.ts", edit: "add"}
+        - {path: "packages/core/src/messages/references.ts", edit: "add"}
+        - {path: "packages/core/src/messages/index.ts", edit: "add"}
+        - {path: "tests/fixtures/message/contexts/blockers.published.json", edit: "add"}
+        - {path: "tests/fixtures/message/contexts/change.intake.json", edit: "add"}
+        - {path: "tests/fixtures/message/contexts/commit.phase.json", edit: "add"}
+        - {path: "tests/fixtures/message/contexts/commit.standalone.json", edit: "add"}
+        - {path: "tests/fixtures/message/contexts/contract.classified.json", edit: "add"}
+        - {path: "tests/fixtures/message/contexts/contract.written.json", edit: "add"}
+        - {path: "tests/fixtures/message/contexts/decision.recorded.json", edit: "add"}
+        - {path: "tests/fixtures/message/contexts/landing.squash.json", edit: "add"}
+        - {path: "tests/fixtures/message/contexts/pr.create.json", edit: "add"}
+        - {path: "tests/fixtures/message/contexts/preflight.run.json", edit: "add"}
+        - {path: "tests/fixtures/message/contexts/review.findings.raised.json", edit: "add"}
+        - {path: "tests/fixtures/message/contexts/review.findings.transitioned.json", edit: "add"}
+        - {path: "tests/fixtures/message/contexts/review.round.allowed.json", edit: "add"}
+        - {path: "tests/fixtures/message/contexts/review.verdict.json", edit: "add"}
+        - {path: "tests/fixtures/message/contexts/step.done.json", edit: "add"}
+        - {path: "tests/fixtures/message/contexts/workflow.transition.json", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/blockers.published.md", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/change.intake.md", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/commit.phase.md", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/commit.standalone.md", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/contract.classified.md", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/contract.written.md", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/decision.recorded.md", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/landing.squash.md", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/pr.create.md", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/preflight.run.md", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/review.findings.raised.md", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/review.findings.transitioned.md", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/review.round.allowed.md", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/review.verdict.md", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/step.done.md", edit: "add"}
+        - {path: "tests/fixtures/message/rendered/workflow.transition.md", edit: "add"}
       steps:
         - id: "PH-02-S01"
           action: "Declare `delivery.message.context.v1` as a closed contract type with the change, operation, payload discriminated by the declared operation kinds, optional areas, references, optional evidence and meta members, and export it from the contracts and core entrypoints."
@@ -333,6 +372,18 @@ work:
         - {path: "tests/behaviour/message-validation.test.ts", edit: "add"}
         - {path: "tests/structure/message-registry-schema.test.ts", edit: "add"}
         - {path: "tests/fixtures/message/", edit: "add"}
+        - {path: "packages/core/src/messages/config.ts", edit: "add"}
+        - {path: "packages/core/src/messages/delivery-text.ts", edit: "add"}
+        - {path: "packages/core/src/messages/layers.ts", edit: "add"}
+        - {path: "packages/core/src/messages/registry.ts", edit: "add"}
+        - {path: "packages/core/src/messages/render.ts", edit: "add"}
+        - {path: "packages/core/src/messages/transforms.ts", edit: "add"}
+        - {path: "packages/core/src/messages/validate.ts", edit: "add"}
+        - "packages/cli/src/commands/index.ts"
+        - "tests/behaviour/config-schema.test.ts"
+        - "tests/structure/config-contract.test.ts"
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
       steps:
         - id: "PH-03-S01"
           action: "Add the typed message.templates configuration branch and the layered override resolver: shipped defaults, user-global, product (skipped silently when no product registry is composed), repository-committed and repository-local, with subject and limits deep-merged and body and trailers replaced."
@@ -381,8 +432,6 @@ work:
         - "packages/core/src/domain/index.ts"
         - "packages/core/src/index.ts"
         - "packages/core/src/contracts/commit.ts"
-        - "tests/behaviour/commit-message.test.ts"
-        - "tests/behaviour/commit-subject-derived.test.ts"
         - "tests/behaviour/commit-from-phase.test.ts"
         - "tests/behaviour/phase-commit-message.test.ts"
         - {path: "tests/fixtures/message/phase-titles.json", edit: "add"}
@@ -395,8 +444,6 @@ work:
             - "packages/core/src/domain/commit-act.ts"
             - "packages/core/src/domain/index.ts"
             - "packages/core/src/index.ts"
-            - "tests/behaviour/commit-message.test.ts"
-            - "tests/behaviour/commit-subject-derived.test.ts"
             - "tests/behaviour/commit-message-characterization.test.ts"
           verify: [{cite: "cmd-sanitizer"}]
         - id: "PH-04-S02"
@@ -428,10 +475,8 @@ work:
         - "packages/cli/src/commands/review.ts"
         - "packages/cli/src/commands/workflow.ts"
         - "packages/cli/src/commands/contract.ts"
-        - "packages/cli/src/commands/state.ts"
         - "packages/cli/src/commands/blockers.ts"
         - "packages/cli/src/commands/decisions.ts"
-        - "packages/cli/src/commands/commit.ts"
         - "packages/core/src/domain/contract-write.ts"
         - "packages/core/src/domain/state-apply.ts"
         - "packages/core/src/domain/commit-act.ts"
@@ -444,9 +489,13 @@ work:
         - {path: "tests/fixtures/message/", edit: "add"}
         - "tests/behaviour/commit-command.test.ts"
         - "tests/behaviour/contract-write-transaction.test.ts"
-        - "tests/behaviour/contract-cli-add.test.ts"
         - "tests/behaviour/state-apply-transaction.test.ts"
         - "tests/structure/commit-contract.test.ts"
+        - {path: "packages/core/src/messages/builders.ts", edit: "add"}
+        - "tests/behaviour/step-done-event.test.ts"
+        - "tests/behaviour/step-handover-required.test.ts"
+        - "tests/behaviour/workflow-next-output.test.ts"
+        - "tests/structure/contract-production-composition.test.ts"
       steps:
         - id: "PH-05-S01"
           action: "Migrate step, review, workflow, contract, state apply, blockers and decisions: each command builds its operation context at the boundary and hands it to the renderer, and each existing assertion that pinned the inline subject moves to the rendered form."
@@ -455,20 +504,17 @@ work:
             - "packages/cli/src/commands/review.ts"
             - "packages/cli/src/commands/workflow.ts"
             - "packages/cli/src/commands/contract.ts"
-            - "packages/cli/src/commands/state.ts"
             - "packages/cli/src/commands/blockers.ts"
             - "packages/cli/src/commands/decisions.ts"
             - "packages/core/src/domain/contract-write.ts"
             - "packages/core/src/domain/state-apply.ts"
             - "tests/behaviour/contract-write-transaction.test.ts"
-            - "tests/behaviour/contract-cli-add.test.ts"
             - "tests/behaviour/state-apply-transaction.test.ts"
           verify: [{cite: "cmd-commit"}]
         - id: "PH-05-S02"
           action: "Change the typed-write and commit-command seam to accept the rendered message and refuse a bare subject string, and move the core boundary declarations so the messages module stays pure and runtime-neutral."
           paths:
             - "packages/cli/src/production.ts"
-            - "packages/cli/src/commands/commit.ts"
             - "packages/core/src/domain/commit-act.ts"
             - "packages/core/src/messages/"
             - "tests/structure/commit-contract.test.ts"
@@ -503,12 +549,10 @@ work:
       paths:
         - {path: "packages/core/src/messages/", edit: "add"}
         - "packages/core/src/domain/merge-contract-metadata.ts"
-        - "packages/core/src/domain/merge-landing-subject.ts"
         - "packages/core/src/contracts/contract.ts"
         - "packages/core/src/contracts/commit.ts"
         - "packages/core/src/state/commit-telemetry.ts"
         - "schemas/contract.schema.json"
-        - "packages/cli/src/edge.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/commands/message.ts"
         - {path: "tests/behaviour/message-landing.test.ts", edit: "add"}
@@ -517,18 +561,14 @@ work:
         - {path: "tests/golden/message-examples.test.ts", edit: "add"}
         - {path: "tests/fixtures/message/", edit: "add"}
         - "tests/checks/contract-delivery-mechanics.test.ts"
-        - "tests/checks/contract-bounds.test.ts"
         - "tests/behaviour/commit-telemetry.test.ts"
-        - "tests/behaviour/merge-landing-metadata.test.ts"
-        - "tests/behaviour/merge-landing.test.ts"
+        - "packages/core/src/domain/contract-document.ts"
       steps:
         - id: "PH-06-S01"
           action: "Compose landing.squash: the subject is the declared squash title else the delivery request title, the body is the authored squash text (else the description) inside the 60-line and 6,000-character bound followed by a bounded evidence tail and the trailers, and the merge transaction transmits the rendered title and message; squash-preflight refuses an over-bound and an inventory body."
           paths:
             - {path: "packages/core/src/messages/", edit: "add"}
             - "packages/core/src/domain/merge-contract-metadata.ts"
-            - "packages/core/src/domain/merge-landing-subject.ts"
-            - "packages/cli/src/edge.ts"
             - {path: "packages/cli/src/commands/message.ts", edit: "add"}
             - {path: "tests/behaviour/message-landing.test.ts", edit: "add"}
           verify: [{cite: "cmd-delivery"}]
@@ -550,16 +590,13 @@ work:
             - "tests/behaviour/commit-telemetry.test.ts"
           verify: [{cite: "cmd-commit"}]
         - id: "PH-06-S04"
-          action: "Add deliveryRequest.closes to the contract type, the schema and the lint as an additive boolean with default false, thread the declaration into the pull request body and the squash so Closes appears only when it is true, and extend the delivered metadata, bounds and landing suites."
+          action: "Add deliveryRequest.closes to the contract type, the schema and the lint as an additive boolean with default false, thread the declaration into the pull request body and the squash so Closes appears only when it is true, and extend the delivered delivery-metadata suite over the additive field."
           paths:
             - "packages/core/src/contracts/contract.ts"
             - "schemas/contract.schema.json"
-            - "packages/cli/src/edge.ts"
             - "packages/cli/src/commands/message.ts"
             - "tests/checks/contract-delivery-mechanics.test.ts"
-            - "tests/checks/contract-bounds.test.ts"
-            - "tests/behaviour/merge-landing-metadata.test.ts"
-            - "tests/behaviour/merge-landing.test.ts"
+            - "packages/core/src/domain/contract-document.ts"
           verify: [{cite: "cmd-delivery"}]
       verify: [{cite: "cmd-delivery"}, {cite: "cmd-commit"}, {cite: "cmd-acceptance"}]
       dependsOn: ["PH-05"]
@@ -569,7 +606,7 @@ work:
     - id: "PH-07"
       title: "Reconcile the docs and the definitions, pin the golden examples and dogfood the service"
       goal: "Seven current-truth spec pages, the m6 command reference and the m1 man page state the message service, the additive closing field, the configuration message branch and the new definition behaviour; @toolsmith authors the batch-verb and message pr rule in the six definitions and the generated plugin is regenerated; the worked examples are stored as golden fixtures; one minor changeset ships; and this change's own later messages, landing text and telemetry record the dogfood."
-      criteria: ["AC-14", "AC-15", "AC-19"]
+      criteria: ["AC-14", "AC-15"]
       paths:
         - "doc/spec/features/feature-commit-primitive.md"
         - "doc/spec/features/feature-workflow-family.md"
@@ -602,6 +639,43 @@ work:
         - "doc/planning/oss-tooling/milestones/m1/man-page.md"
         - ".opencode/agents/contract-author.md"
         - ".ados-claude/agents/contract-author.md"
+        - "scripts/checks/forbidden-literals.registry.json"
+        - "scripts/checks/help-guide-coverage.ts"
+        - "tests/behaviour/board-help.test.ts"
+        - "tests/behaviour/ceremony-cli.test.ts"
+        - "tests/behaviour/entrypoint-composition.test.ts"
+        - "tests/behaviour/entrypoint-help-coverage.test.ts"
+        - "tests/behaviour/entrypoint-two-bins.test.ts"
+        - "tests/behaviour/events-mount-help.test.ts"
+        - "tests/behaviour/install-family-surface.test.ts"
+        - "tests/behaviour/repos-help.test.ts"
+        - "tests/behaviour/workflow-reopen-reason.test.ts"
+        - "tests/checks/contract-prompt-inventory.test.ts"
+        - "tests/checks/definition-surface.test.ts"
+        - "tests/checks/dispatch-contract-invariance.test.ts"
+        - "tests/checks/install-conformance-mutants.test.ts"
+        - "tests/checks/install-migration-retirement.test.ts"
+        - "tests/checks/obligation-family-surface.test.ts"
+        - "tests/checks/provider-alias-baseline.test.ts"
+        - "tests/checks/provider-entrypoint-reachability.test.ts"
+        - "tests/checks/reference-page-parity.test.ts"
+        - "tests/fixtures/entrypoint/alias-baseline.json"
+        - "tests/fixtures/events/mount-mutants.ts"
+        - "tests/fixtures/metrics/mounting.ts"
+        - "tests/fixtures/supervise/mounting.ts"
+        - "tests/structure/board-mounting.test.ts"
+        - "tests/structure/daemon-production-composition.test.ts"
+        - "tests/structure/dispatch-attempts-composition.test.ts"
+        - "tests/structure/entrypoint-bin.test.ts"
+        - "tests/structure/events-production-composition.test.ts"
+        - "tests/structure/install-conformance.test.ts"
+        - "tests/structure/loop-production-composition.test.ts"
+        - "tests/structure/loop-production-session.test.ts"
+        - "tests/structure/metrics-mounting.test.ts"
+        - "tests/structure/provider-mounting.test.ts"
+        - "tests/structure/steer-mounting.test.ts"
+        - "tests/structure/supervision-mounting.test.ts"
+        - "tests/structure/vocabulary-conformance.test.ts"
       steps:
         - id: "PH-07-S01"
           action: "Reconcile the seven spec pages, the contract reference page and the m1 man page to the message service: the context, the registry and the layers, the validator, the landing and pull request text with the changed delivery-metadata body rule, the additive closing field, the configuration message branch and the batch verbs as the default."
@@ -657,6 +731,129 @@ work:
       handover:
         required: false
         nextInputs: []
+    - id: "PH-08"
+      title: "Remediate the message CLI, production contexts and remaining producers"
+      goal: "The delivered message family prints real human output for every verb, reports each layer's contributed diff on `show --layers` and honours `--effective`; message failures classify as declared message codes; the production delivery facts populate evidence from recorded capsule events with areas, pull request and co-authors and omit an absent fact instead of asserting its absence; typed-write messages use stored contract metadata, the resulting revision and a real operation timestamp; `commit --from-phase` renders through `commit.phase.v1` with the declared subject, body and trailers; and the blockers answer and open-items repair producers render through message contexts with no migration whitelist, with the current-truth spec pages and the release changeset reconciled to the remediated behaviour."
+      criteria: ["AC-01", "AC-02", "AC-05", "AC-08", "AC-10", "AC-11", "AC-12", "AC-13", "AC-14", "AC-15", "AC-17", "AC-19"]
+      paths:
+        - "packages/cli/src/commands/message.ts"
+        - "packages/core/src/messages/layers.ts"
+        - "tests/behaviour/message-command.test.ts"
+        - "tests/behaviour/message-pr.test.ts"
+        - "tests/behaviour/message-landing.test.ts"
+        - "packages/core/src/contracts/error-table.ts"
+        - "tests/structure/error-table.test.ts"
+        - "tests/checks/error-table-sync.test.ts"
+        - "tests/checks/contract-error-table.test.ts"
+        - "tests/checks/doc-conformance.test.ts"
+        - "doc/spec/features/feature-result-contract.md"
+        - "packages/cli/src/production.ts"
+        - "packages/core/src/messages/delivery-text.ts"
+        - "packages/core/src/domain/contract-write.ts"
+        - "packages/core/src/domain/state-apply.ts"
+        - "tests/behaviour/contract-write-transaction.test.ts"
+        - "tests/behaviour/state-apply-transaction.test.ts"
+        - "packages/cli/src/commands/commit.ts"
+        - "packages/core/src/domain/commit-act.ts"
+        - "packages/core/src/domain/phase-commit-message.ts"
+        - "tests/behaviour/commit-from-phase.test.ts"
+        - "tests/behaviour/phase-commit-message.test.ts"
+        - "packages/cli/src/commands/blockers.ts"
+        - "packages/cli/src/commands/state.ts"
+        - "packages/core/src/messages/builders.ts"
+        - "packages/core/src/contracts/message.ts"
+        - "packages/core/src/messages/registry.ts"
+        - "packages/core/src/messages/context.ts"
+        - "packages/core/src/messages/operation-kinds.ts"
+        - "tests/structure/message-no-inline-subject.test.ts"
+        - "tests/behaviour/blockers-answer-commit.test.ts"
+        - "tests/behaviour/state-repair-trailers.test.ts"
+        - "tests/behaviour/state-repair.test.ts"
+        - "doc/spec/features/feature-open-items-store.md"
+        - "doc/spec/features/feature-commit-primitive.md"
+        - "doc/spec/features/feature-workflow-family.md"
+        - "doc/spec/features/feature-quality-gates-and-pr.md"
+        - "doc/spec/features/feature-config-layer.md"
+        - "doc/spec/features/feature-contract.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/message.md"
+        - ".changeset/gh-521-message-composition-minor.md"
+      steps:
+        - id: "PH-08-S01"
+          action: "Add human output to the message command definition for every verb (show, pr, landing, explain and render) so a non-JSON invocation prints its required stdout, make `show --layers` emit each declaring layer's contributed diff and honour `--effective` or refuse it as the declared flag contract requires, and cover the CLI stdout and layer diff in the message command and delivery-text suites."
+          paths:
+            - "packages/cli/src/commands/message.ts"
+            - "packages/core/src/messages/layers.ts"
+            - "tests/behaviour/message-command.test.ts"
+            - "tests/behaviour/message-pr.test.ts"
+            - "tests/behaviour/message-landing.test.ts"
+          verify: [{cite: "cmd-typecheck"}]
+        - id: "PH-08-S02"
+          action: "Register the message domain kind and the declared message error codes in the error table so a message failure classifies to its declared code instead of the fallback kind, and update the error-table, documentation and conformance pins to the new rows."
+          paths:
+            - "packages/core/src/contracts/error-table.ts"
+            - "packages/cli/src/commands/message.ts"
+            - "tests/structure/error-table.test.ts"
+            - "tests/checks/error-table-sync.test.ts"
+            - "tests/checks/contract-error-table.test.ts"
+            - "tests/checks/doc-conformance.test.ts"
+            - "doc/spec/features/feature-result-contract.md"
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-structure-suite"}]
+        - id: "PH-08-S03"
+          action: "Populate the production delivery facts from recorded capsule events and supplied metadata (evidence, areas, pull request and co-authors), omit an absent evidence line instead of printing a placeholder, and build the contract and state-apply message contexts from stored contract metadata, the resulting revision and the real operation timestamp; pin the production output and context fields in the behaviour suites."
+          paths:
+            - "packages/cli/src/production.ts"
+            - "packages/core/src/messages/delivery-text.ts"
+            - "packages/core/src/domain/contract-write.ts"
+            - "packages/core/src/domain/state-apply.ts"
+            - "tests/behaviour/message-pr.test.ts"
+            - "tests/behaviour/message-landing.test.ts"
+            - "tests/behaviour/contract-write-transaction.test.ts"
+            - "tests/behaviour/state-apply-transaction.test.ts"
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}]
+        - id: "PH-08-S04"
+          action: "Route `commit --from-phase` through the message context and composition using `commit.phase.v1`, assert the rendered subject, body and trailers on the 87-character and 59-character phase-title fixtures, and keep the title refusal before staging."
+          paths:
+            - "packages/cli/src/commands/commit.ts"
+            - "packages/cli/src/production.ts"
+            - "packages/core/src/domain/commit-act.ts"
+            - "packages/core/src/domain/phase-commit-message.ts"
+            - "tests/behaviour/commit-from-phase.test.ts"
+            - "tests/behaviour/phase-commit-message.test.ts"
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-phase"}]
+        - id: "PH-08-S05"
+          action: "Migrate the blockers answer and open-items repair producers to message contexts rendered through the service, remove the pending-migration whitelist from the no-inline-subject structure test, and update the answer-commit and repair byte expectations to the rendered form."
+          paths:
+            - "packages/cli/src/commands/blockers.ts"
+            - "packages/cli/src/commands/state.ts"
+            - "packages/cli/src/production.ts"
+            - "packages/core/src/messages/builders.ts"
+            - "packages/core/src/contracts/message.ts"
+            - "packages/core/src/messages/registry.ts"
+            - "packages/core/src/messages/context.ts"
+            - "packages/core/src/messages/operation-kinds.ts"
+            - "tests/structure/message-no-inline-subject.test.ts"
+            - "tests/behaviour/blockers-answer-commit.test.ts"
+            - "tests/behaviour/state-repair-trailers.test.ts"
+            - "tests/behaviour/state-repair.test.ts"
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-structure-suite"}]
+        - id: "PH-08-S06"
+          action: "Reconcile the current-truth spec pages with the remediated behaviour — the result contract's message rows, the open-items store's rendered answer and repair messages, the commit primitive's rendered phase commit and evidence wording, and the configuration layer's layer diff output — and confirm the release changeset covers every remediated package."
+          paths:
+            - "doc/spec/features/feature-result-contract.md"
+            - "doc/spec/features/feature-open-items-store.md"
+            - "doc/spec/features/feature-commit-primitive.md"
+            - "doc/spec/features/feature-workflow-family.md"
+            - "doc/spec/features/feature-quality-gates-and-pr.md"
+            - "doc/spec/features/feature-config-layer.md"
+            - "doc/spec/features/feature-contract.md"
+            - "doc/planning/oss-tooling/milestones/m6/commands/message.md"
+            - ".changeset/gh-521-message-composition-minor.md"
+          verify: [{cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-typecheck"}, {cite: "cmd-structure-suite"}, {cite: "cmd-phase"}, {cite: "cmd-boundaries"}, {gate: "ts-test"}]
+      dependsOn: ["PH-07"]
+      handover:
+        required: false
+        nextInputs: []
   commands:
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-structure", spec: {argv: ["bun", "test", "tests/structure/commit-contract.test.ts", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
@@ -683,5 +880,5 @@ flags:
     - {id: "RSK-07", statement: "The pull request body breaks a consumer that expects the contract description verbatim.", mitigation: "The title stays verbatim, the body change is called out in the GH-496 spec and tests, and a repository override can restore a description-only body."}
 notes:
   - {name: "command-policy-bound", readBy: ["pm", "coder", "reviewer"], text: "The contract cites only vectors the merge-base command policy admits (bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries, git diff) plus the repository gate ts-test, which runs pnpm test in CI, and no verify slot names a file the change creates, because preflight runs every cited vector once on the authoring tree, where a new suite matches nothing and bun test exits 1. The structure, acceptance and golden directories execute the suites the change adds under those surfaces. The behaviour suites are executed by the ts-test gate: a behaviour-directory run is not repeatable on a shared host (two process-heavy cases exceed the 5-second default under load). pnpm check, pnpm lint and jaiship message lint run as coder and gate evidence outside the contract (DEC-07)."}
-  - {name: "dogfood-sequencing", readBy: ["pm", "coder", "reviewer"], text: "This change's own commits before PH-05 use the delivered inline path; from PH-05 its step, review, workflow and contract commits render through the service, and its landing and pull request text from PH-06. PH-01 authors the acceptance and characterization suites before the coder starts: the acceptance suite is green on the base tree for the tolerant read and the additive type contract, and its positive production arm activates at PH-06, because preflight executes every cited command on the current tree. PH-07 records the dogfood evidence in the change artifacts and in the phase note, never as contract progress. The repository squash setting PR_BODY is an owner action and an operational prerequisite, never a code change; message landing is the backstop that keeps a fallback out of the inventory shape. The work phase ids run PH-01..PH-07 because the plan projection reads a phase id's numeric part as its ordinal and refuses a duplicate: a PH-00 phase projects ordinal 1 and collides with PH-01, so this contract maps the ticket's phase numbering PH-nn to PH-(nn+1), and PH-01 is the prerequisite acceptance phase while the ticket's six phases are PH-02..PH-07."}
+  - {name: "dogfood-sequencing", readBy: ["pm", "coder", "reviewer"], text: "This change's own commits before PH-05 use the delivered inline path; from PH-05 its step, review, workflow and contract commits render through the service, and its landing and pull request text from PH-06. PH-01 authors the acceptance and characterization suites before the coder starts: the acceptance suite is green on the base tree for the tolerant read and the additive type contract, and its positive production arm activates at PH-06, because preflight executes every cited command on the current tree. PH-07 records the dogfood evidence in the change artifacts and in the phase note, never as contract progress. The repository squash setting PR_BODY is an owner action and an operational prerequisite, never a code change; message landing is the backstop that keeps a fallback out of the inventory shape. The work phase ids run PH-01..PH-08 because the plan projection reads a phase id's numeric part as its ordinal and refuses a duplicate: a PH-00 phase projects ordinal 1 and collides with PH-01, so this contract maps the ticket's phase numbering PH-nn to PH-(nn+1), PH-01 is the prerequisite acceptance phase, the ticket's six phases are PH-02..PH-07, and PH-08 is the remediation phase added after review. Review round 1 raised eight findings: PH-08 absorbs the seven code findings (RFIND-12 and RFIND-13 in PH-08-S01, RFIND-14 in PH-08-S02, RFIND-15 and RFIND-16 in PH-08-S03, RFIND-17 in PH-08-S04, RFIND-18 in PH-08-S05, with PH-08-S06 reconciling the current-truth pages and the release changeset), and this revision absorbs RFIND-19 by declaring every diff path on its owning phase and dropping the twelve declared paths the change does not modify."}
   - {name: "definitions-and-flags", readBy: ["pm", "toolsmith", "readiness-reviewer"], text: "The six definitions land through @toolsmith and the .ados-claude tree is regenerated, never hand-edited: the reviewer, readiness-reviewer, contract-author and pm definitions name the batch verbs, and the coder and pr-manager definitions name message pr as the pull request source. Classification is the PM's and the owner gate's, never this author's choice: contract, thin-coverage and first-of-a-kind are the merge-base surface-map proposals, and data, security, irreversible and protected-path are the owner's gate. The change touches .opencode/agents/**, which the merge-base map protects, so the owner gate is what admits PH-07's definitions."}
