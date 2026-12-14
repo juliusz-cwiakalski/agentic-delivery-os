@@ -1,0 +1,30 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-527
+branch: feat/GH-527/seat-event-compat-peak-park
+status: PASS
+summary: >-
+  Targeted closure round 3 for the revealed reviewer ceiling on
+  main-tools@b31990a8e..HEAD. No source code changed since round 2 (commits
+  42769fb04, 629e8e2f3, 15be2cdc5 touch only the change capsule). Verified with
+  `jaiship blockers list GH-527 --json` that blockers sync materialized the two
+  unmet owner add-on gates as open owner questions: ref 1 protected-path
+  ("owner gate: protected-path requires an owner gate when the change touches
+  the map") and ref 2 irreversible ("owner gate: irreversible requires sign-off"),
+  both owner=owner; `jaiship brief change GH-527` shows protected-path and
+  irreversible unmet with both open items. `jaiship review finding list GH-527`
+  showed only RFIND-05 open (resolved by pm), all other findings settled; this
+  round's verdict closed RFIND-05 and the definition of done is met. No new
+  findings stand.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+reviewed_at: 2026-12-14T22:39:35Z
+next_step: PROCEED
