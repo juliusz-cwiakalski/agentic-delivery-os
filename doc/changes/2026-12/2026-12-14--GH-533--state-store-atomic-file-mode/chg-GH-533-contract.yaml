@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-533"
-revision: 7
-generatedBy: "contract add@0.1.0"
+revision: 8
+generatedBy: "contract revise@0.1.0"
 title: "Create state store files atomically with mode 0600 so concurrent writers never observe a transient wide-mode file"
 kind: "fix"
 changeType: "fix"
@@ -140,7 +140,7 @@ work:
           action: "Characterize the pre-change baseline before any edit: run the existing state-permissions, state-fence-concurrency-rehearsal and state-conformance suites green and record their pre-change assertions as the thin-coverage baseline (final 0700/0600 modes under permissive and restrictive umask, widened directory/ledger refusal, 12-writer rehearsal green locally, driver parity) before changing runtime-edge.ts."
           verify: [{cite: "cmd-state-permissions"}, {cite: "cmd-state-rehearsal"}, {cite: "cmd-state-conformance"}]
         - id: "PH-01-S01"
-          action: "Split creation from permission apply inside runtime-edge.ts behind an optional non-port observer passed to createNodeStateEdge(options) that fires after each OS create step and before ensureMode, and update writeFile to pass { mode: 0o600 } to writeFileSync and appendFile to open with openSync(path, 'a', 0o600) so a new header, ledger or other written file is 0600 at creation; keep ensureMode after the write, add no StateRuntimeEdge member, and leave verifyPermissions and openFailure and its checked paths untouched."
+          action: "Split creation from permission apply inside runtime-edge.ts behind an optional non-port observer passed to createNodeStateEdge(options) that fires after each OS create step and before ensureMode, and update writeFile to pass { mode: 0o600 } to writeFileSync and appendFile to open with openSync(path, 'a', 0o600) so a new header, ledger or other written file is 0600 at creation; keep ensureMode after the write, add no StateRuntimeEdge member and keep any observer type non-exported so the exported-symbol content inventory stays unchanged, and leave verifyPermissions and openFailure and its checked paths untouched."
           verify: [{cite: "cmd-state-permissions"}]
         - id: "PH-01-S02"
           action: "Ensure SQLite index creation has no wide-mode window: precreate the index temporary in indexWrite and an absent index path in indexAppend with mode 0600 before openDatabase, notify the non-port creation observer after that creation step and before ensureMode, keep the temporary and final index at 0600 around rename, and preserve the disposable-index error handling."
