@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-521"
-revision: 5
+revision: 6
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -64,4 +64,20 @@ handovers:
     nextInputs:
       - "packages/core/src/domain/commit-message.ts"
       - "tests/fixtures/message/phase-titles.json"
+    evidence: []
+  - phase: "PH-05"
+    done:
+      - "producers build a context and render it"
+      - "the typed seam takes a context, not a subject"
+      - "both batch verbs land one commit"
+      - "the scan, contexts and five goldens are green"
+    deviations:
+      - "agent definitions and the page are PH-07"
+      - "the answer and repair messages stay inline"
+      - "outside-path tests moved to the rendered form"
+      - "the inventory registers the builders module"
+    openRisks:
+      - "the subject names the area; the ref is in Refs"
+    nextInputs:
+      - "packages/core/src/messages/builders.ts"
     evidence: []
