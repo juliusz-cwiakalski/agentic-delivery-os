@@ -30,15 +30,15 @@ Invariant: ALWAYS check whether an open PR/MR already exists for the current bra
 - If an open PR/MR exists: UPDATE it (title/body and base/target if needed). Do not create.
 - If no open PR/MR exists: CREATE one.
 
-Source of the title and body: the change contract, read once with `jaiship contract show <ref> --json`. `deliveryRequest.title` is the PR/MR title and `deliveryRequest.description` is the body, both copied **verbatim**. The resolved `<ref>` comes from the branch or the caller; the contract is the one source, and this agent generates no title or body of its own when the contract declares them.
+Source of the title and body: the message service, read once with `jaiship message pr <ref> --json`. It prints the title and the body rendered from the change contract: the title is `deliveryRequest.title` and the body is `deliveryRequest.description` followed by the `## Evidence` and `## Risk and rollback` sections. Both are taken verbatim — do not compose, extend, reformat or re-order either. The resolved `<ref>` comes from the branch or the caller; the service is the one source, and this agent generates no title or body of its own when the contract declares them.
 
-The title MUST equal `deliveryRequest.title` exactly: the merge primitive refuses a provider-asserted title that diverges after whitespace normalization with `merge.landing-metadata-divergent` and the reason `title-mismatch`, before any landing call. `squash.commitTitle` and `squash.commitMessage` are the landing text; never regenerate them.
+The title MUST equal `deliveryRequest.title` exactly: the merge primitive refuses a provider-asserted title that diverges after whitespace normalization with `merge.landing-metadata-divergent` and the reason `title-mismatch`, before any landing call. The landing text comes from `jaiship message landing <ref>`; never regenerate it.
 
 This agent:
 
-1. Resolves `<ref>` and reads the contract with `jaiship contract show <ref> --json`.
+1. Resolves `<ref>` and reads the rendered text with `jaiship message pr <ref> --json`.
 2. Detects GitHub vs GitLab from the `origin` remote.
-3. Creates or updates the PR/MR via the platform tooling defined in `.ai/agent/pr-instructions.md`, using the contract's `deliveryRequest` values.
+3. Creates or updates the PR/MR via the platform tooling defined in `.ai/agent/pr-instructions.md`, using the title and body the service printed.
 
 Compatibility path: only when the resolved contract declares no `deliveryRequest` (a contract written before this change) does this agent generate a title and body from the branch diff, per the rules below. That is the only case in which it authors either value.
 
@@ -115,7 +115,7 @@ If unknown flags are provided: output `NEEDS_INPUT` with an exact rerun suggesti
 </argument_parsing>
 
 <work_item_ref_detection>
-Detect an optional `workItemRef` (ticket id) to resolve `<ref>` for the contract read; on the compatibility path it also occupies the PR/MR title scope.
+Detect an optional `workItemRef` (ticket id) to resolve `<ref>` for the `message pr` read; on the compatibility path it also occupies the PR/MR title scope.
 
 Format:
 
@@ -135,7 +135,7 @@ Preserve selected casing exactly. On the compatibility path, use the workItemRef
   </work_item_ref_detection>
 
 <ticket_context_enrichment>
-When `workItemRef` is detected, fetch ticket context from external trackers to enrich the compatibility-path description with the "why". On the contract path the body is the contract's verbatim `deliveryRequest.description`, so ticket context does not alter it.
+When `workItemRef` is detected, fetch ticket context from external trackers to enrich the compatibility-path description with the "why". On the contract path the body is the service's rendered text — the description, then Evidence, then Risk and rollback — so ticket context does not alter it.
 
 <when_to_fetch>
 
@@ -223,8 +223,8 @@ Exact structure (both paths):
 
 Contract path (the resolved contract declares `deliveryRequest`):
 
-- Line 1 is `deliveryRequest.title` verbatim; do not reformat it, re-scope it, or insert a ticket reference the contract does not carry.
-- Line 3+ is `deliveryRequest.description` verbatim; do not add, trim, or re-order its sections.
+- Line 1 is the title `jaiship message pr <ref>` printed, which is `deliveryRequest.title` verbatim; do not reformat it, re-scope it, or insert a ticket reference the contract does not carry.
+- Line 3+ is the body it printed: the description, then `## Evidence`, then `## Risk and rollback`. Do not add, trim, or re-order its sections.
 - Author nothing here: copy the two values and write the file.
 
 Compatibility title rules (no `deliveryRequest`; match `@committer` heuristics):
@@ -322,14 +322,14 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
   </step>
   <step id="5.1">
     Resolve the change reference and fetch ticket context (if available):
-    - Resolve one optional workItemRef from caller, branch, and existing-title sources exactly per `<work_item_ref_detection>`; this workItemRef is `<ref>` for the contract read; do not scan arbitrary tokens or bodies.
+    - Resolve one optional workItemRef from caller, branch, and existing-title sources exactly per `<work_item_ref_detection>`; this workItemRef is `<ref>` for the `message pr` read; do not scan arbitrary tokens or bodies.
     - If those sources are unresolved, defer commit-scope fallback until merge-base is available in step 6.1.
     - If a workItemRef is found AND `tmp/pr/<branchPath>/tickets-context.md` does not exist (or `--refresh-tickets` flag):
       - Determine tracker type per `<tracker_detection>`.
       - Fetch ticket data via MCP per `<mcp_operations>`.
       - Write `tmp/pr/<branchPath>/tickets-context.md` per `<ticket_context_enrichment>`.
     - If MCP tools are unavailable or fetch fails: log a warning and continue (do not block PR/MR creation).
-    - Store the resolved workItemRef as `<ref>` for the contract read and, on the compatibility path, as the title scope.
+    - Store the resolved workItemRef as `<ref>` for the `message pr` read and, on the compatibility path, as the title scope.
   </step>
   <step id="6">
     Resolve desired base branch:
@@ -397,14 +397,14 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
   <step id="7">
     Build the PR/MR title and description from the resolved delivery metadata source:
 
-    Read the contract once with `jaiship contract show <ref> --json` and branch on its answer.
+    Read the rendered text once with `jaiship message pr <ref> --json` and branch on its answer.
 
-    Contract path (`deliveryRequest` present):
-    - Set title = `deliveryRequest.title` and body = `deliveryRequest.description`, verbatim (see output_contract).
+    Contract path (it prints a title and a body):
+    - Set title = the printed title and body = the printed body, verbatim (see output_contract).
     - Write `tmp/pr/<branchPath>/description.md`: line 1 = title, line 2 empty, line 3+ = body.
     - Skip the diff review below; do not synthesize, reformat, re-scope, or enrich either value.
 
-    Compatibility path (`deliveryRequest` absent):
+    Compatibility path (`deliveryRequest` absent, so the service refuses with `message.context.invalid` and this path generates as below):
     - Prefer diffing against `origin/<base>` when it exists; otherwise use `<base>`.
     - Compute merge-base between the chosen base ref and HEAD.
     - Inspect:
@@ -431,8 +431,8 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
   </step>
   <step id="8">
     Split `tmp/pr/<branchPath>/description.md` for CLI updates:
-    - Title = line 1 (on the contract path, exactly `deliveryRequest.title`)
-    - Body = line 3+ (on the contract path, exactly `deliveryRequest.description`)
+    - Title = line 1 (on the contract path, exactly the title `jaiship message pr <ref>` printed)
+    - Body = line 3+ (on the contract path, exactly the body it printed)
     Create `tmp/pr/<branchPath>/body.md` from line 3+ (do not echo content to stdout).
   </step>
   <step id="9">
@@ -466,7 +466,7 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
   <rule>Never merge, approve, or close the PR/MR.</rule>
   <rule>If the worktree is dirty, commit via the `commit` primitive (or the thin `@committer`) and continue (do not stop and ask the user).</rule>
   <rule>Branch MUST be pushed to remote before any PR/MR create/update. A PR/MR for a non-existent remote branch will fail or create an empty diff.</rule>
-  <rule>When the contract declares `deliveryRequest`, copy `deliveryRequest.title` and `deliveryRequest.description` verbatim and regenerate neither; the PR/MR title MUST equal `deliveryRequest.title` exactly, because a divergent provider-asserted title refuses the merge.</rule>
+  <rule>When the contract declares `deliveryRequest`, use the title and body `jaiship message pr <ref>` printed and regenerate neither; the PR/MR title MUST equal `deliveryRequest.title` exactly, which that title is, because a divergent provider-asserted title refuses the merge.</rule>
   <rule>On the compatibility path, do not fabricate change intent; base the title/body on the diff, commits, and ticket context.</rule>
   <rule>On the compatibility path, if there is no diff vs base: still write the file and explain why in the body.</rule>
   <rule>Create is forbidden unless the existence check (step 5) succeeded and returned empty.</rule>

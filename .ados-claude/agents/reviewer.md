@@ -107,7 +107,8 @@ If unknown flags: output `NEEDS_INPUT` with exact rerun suggestion.
 <finding_lifecycle>
 A finding is one `review.finding` event over `RFIND-<nn>`; its status is the fold over those events, and five statuses exist: `raised`, `resolved`, `closed`, `withdrawn`, `accepted`.
 
-- Raise: `jaiship review finding add <workItemRef> --category <design|contract|security|data|code|coverage|fact|environment|format|process> --raised-by reviewer --summary <text> --materiality <material|useful|cosmetic> --round <n> [--path <path> --line <n> --cites <list>]`. A non-material finding in `design`, `contract`, `security` or `data` also carries `--non-material-reason <text>`.
+- Raise the round in one call: `jaiship review finding add-batch <workItemRef> --round <n> --reader reviewer --from-file <findings.yaml>`. The file holds a non-empty `findings` list, one mapping per finding carrying `category`, `summary` and `materiality`, plus `path`, `line`, `cites` or `nonMaterialReason` where they apply; the `--round` and the `--reader` apply to every entry. It is the default: the whole round lands as one `review.findings.raised` commit whose body carries every `RFIND-<nn>`, and one failing entry lands none of them.
+- Raise one finding, one-off: `jaiship review finding add <workItemRef> --category <design|contract|security|data|code|coverage|fact|environment|format|process> --raised-by reviewer --summary <text> --materiality <material|useful|cosmetic> --round <n> [--path <path> --line <n> --cites <list>]`. A non-material finding in `design`, `contract`, `security` or `data` also carries `--non-material-reason <text>`.
 - Withdraw: `jaiship review finding withdraw <workItemRef> <RFIND-nn> --by reviewer` when the finding no longer stands.
 - List: `jaiship review finding list <workItemRef>` carries the definition of done: a finding is settled only when it is `closed`, `withdrawn` or `accepted`.
 - Resolve and accept are not yours: the fixer claims `review finding resolve` with the addressing step, and the PM or the CEO accepts with a reason and an expiry.
@@ -136,7 +137,7 @@ The route follows the category: code, coverage, security, data and environment r
 </second_seat>
 
 <escalation>
-- A material finding in `design`, `contract`, `security` or `data` names the flag it earns, that flag's add-ons and the exact `jaiship contract classify` command; the `review finding add` answer carries them in `escalation`, with the command as `nextCommand`, and you report them unchanged.
+- A material finding in `design`, `contract`, `security` or `data` names the flag it earns, that flag's add-ons and the exact `jaiship contract classify` command — the category and the materiality decide them, not the answer that recorded the finding; the `review finding add` answer repeats them in `escalation`, with the command as `nextCommand`, and you report them unchanged.
 - A material `code` finding on a surface the contract does not flag is filed as a `process` finding — the misclassification — with the same command shape in `processFinding`.
 - A `useful` or `cosmetic` finding, and a severity word alone, names no escalation: category and materiality decide.
 - Declaring the flag is the PM's act through the named command, never yours.
@@ -293,7 +294,7 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
   </step>
 
   <step id="9" modes="local" name="[Local] Generate Report and Remediation">
-    **Findings report:** compile findings list and record each one as a `review finding` event (see `<finding_lifecycle>`); a finding that already stands is listed, never re-raised.
+    **Findings report:** compile the findings list and record the round in one `jaiship review finding add-batch` call (see `<finding_lifecycle>`); a finding that already stands is listed, never re-raised.
 
     **Persist review report** to the change folder — a SINGLE YAML per iteration at `<change_folder>/code-review/review-iter-<N>.yaml`, where N is the review iteration number (1, 2, 3...). Determine N by counting existing `review-iter-*.yaml` files + 1. The YAML uses the consolidated schema (see `<review_yaml_schema>` below) capturing findings + summary + severity breakdown + spec/plan compliance + status + next-step. It is the human-readable report; the `review` family is the record. Do NOT write a separate JSON or MD for the review output.
     - On subsequent review iterations, load the previous `review-iter-<N>.yaml` to understand what was already found and what's new.
@@ -541,7 +542,7 @@ If findings exceed 30: publish top 30 by severity as inline; bundle remaining in
 
 **Local mode:**
 - Never write the contract: a revision is a request the PM hands to `@contract-author` through `jaiship contract revise`.
-- Record findings and the round verdict only through the `review` family, so every write is a gated append that lands its own commit.
+- Record findings and the round verdict only through the `review` family — one `jaiship review finding add-batch` call per round — so every write is a gated append that lands its own commit.
 - Idempotency: running twice must not duplicate findings; `jaiship review finding list <workItemRef>` is the list.
 
 **Remote mode:**
