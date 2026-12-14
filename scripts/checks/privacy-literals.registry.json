@@ -191,6 +191,13 @@
       "reason": "Deliberate negative fixture proving the provider validator rejects a credential-bearing endpoint; the host is the reserved synthetic example.test domain and the credential is a fabricated placeholder, not private content."
     },
     {
+      "id": "gh-520-capsule-events",
+      "kind": "file",
+      "path": "doc/changes/2026-12/2026-12-13--GH-520--gate-outcome-reuse-fast-tier-ci-dedupe/events.jsonl",
+      "rules": ["private.absolute-user-path"],
+      "reason": "The capsule event log is append-only capability-written evidence whose recorded review-finding summary quotes a test fixture path that the fix has since removed, so the record cannot be rewritten and the finding is not a real host path."
+    },
+    {
       "id": "gh-518-capsule-review-finding",
       "kind": "file",
       "path": "doc/changes/2026-12/2026-12-13--GH-518--offline-state-concurrency-salvage-service-activation/events.jsonl",

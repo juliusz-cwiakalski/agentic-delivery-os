@@ -109,6 +109,7 @@ export const WORKFLOW_GUARD_FACTS = [
   "contractValidated",
   "lintPasses",
   "preflightPassed",
+  "flagsConfirmed",
   "noMaterialFinding",
   "stepsComplete",
   "handoversConfirmed",
@@ -119,6 +120,7 @@ export const WORKFLOW_GUARD_FACTS = [
   "gatesGreen",
   "criteriaProved",
   "findingsClosed",
+  "ownerGatesCleared",
   "definitionOfDoneMet",
   "requestOpen",
 ] as const;

@@ -21,7 +21,10 @@ import {
 } from "../../scripts/checks/ci-supply-chain";
 import {
   BASH_JOBS,
+  CONCURRENCY_CANCEL_EXPRESSION,
+  CONCURRENCY_GROUP,
   collectWorkflowWiring,
+  concurrencyFailures,
   removedLineViolations,
   TS_JOBS,
   validate as validateTopology,
@@ -253,6 +256,40 @@ const makeWiringTree = (workflows: Record<string, string>): string => {
 describe("CI topology", () => {
   test("bash jobs intact, TS jobs complete, triggers and wiring correct", () => {
     expect(validateTopology(ROOT)).toEqual([]);
+  });
+
+  test("the workflow declares the head-keyed concurrency posture", () => {
+    const workflow = parseYaml(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8")) as {
+      concurrency?: unknown;
+    };
+    expect(concurrencyFailures(workflow.concurrency)).toEqual([]);
+    expect(concurrencyFailures({ ...(workflow.concurrency as object) })).toEqual([]);
+  });
+
+  test("a missing block, a group that is not head-keyed and an integration-ref cancellation are refused", () => {
+    const correct = {
+      group: CONCURRENCY_GROUP,
+      "cancel-in-progress": CONCURRENCY_CANCEL_EXPRESSION,
+    };
+    expect(concurrencyFailures(correct)).toEqual([]);
+    expect(concurrencyFailures(undefined).length).toBeGreaterThan(0);
+    expect(
+      concurrencyFailures({ ...correct, group: "${{ github.workflow }}-${{ github.ref }}" }).some(
+        (message) => message.includes("head-keyed"),
+      ),
+    ).toBe(true);
+    for (const cancel of [
+      "true",
+      "${{ github.ref != 'refs/heads/main' }}",
+      "${{ github.ref == 'refs/heads/main' }}",
+    ]) {
+      expect(
+        concurrencyFailures({ ...correct, "cancel-in-progress": cancel }).some((message) =>
+          message.includes("cancel-in-progress"),
+        ),
+        cancel,
+      ).toBe(true);
+    }
   });
 
   test("a module named only inside a workflow file counts as wired", () => {

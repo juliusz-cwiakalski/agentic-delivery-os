@@ -1585,6 +1585,46 @@ describe("GH-374 TC-POL-DRIFT-007 verify.suite-map is untouched and one sibling 
           "exports-parity",
         ],
       },
+      // GH-520 DEC-04/DEC-05: the declared tiers and the extra evidence-only
+      // prefixes sit beside the delivered suite map, pinned exactly.
+      tiers: {
+        fast: [
+          "lint",
+          "format:check",
+          "typecheck",
+          "test-structure",
+          "check:boundaries",
+          "prompt-conformance",
+          "help-guide-coverage",
+          "contract-schema-examples",
+          "exports-parity",
+          "check:namespace-tree",
+        ],
+        full: [
+          "lint",
+          "format:check",
+          "typecheck",
+          "changeset-precheck",
+          "test",
+          "check:boundaries",
+          "allowlist-tripwire",
+          "check:memory",
+          "check:forbidden-literals",
+          "new-code-naming",
+          "check:vocabulary-prose",
+          "check:namespace-tree",
+          "id-prefix-register",
+          "harness-seat-binding",
+          "prompt-conformance",
+          "v1-frontmatter",
+          "help-guide-coverage",
+          "contract-schema-examples",
+          "surface-map",
+          "retired-phase-callers",
+          "exports-parity",
+        ],
+      },
+      "evidence-paths": [],
     });
   });
 

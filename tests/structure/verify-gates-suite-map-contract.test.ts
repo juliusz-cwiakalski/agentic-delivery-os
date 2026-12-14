@@ -64,10 +64,28 @@ describe("TC-SMAP-001 the suite constants are declared exactly once", () => {
     const verify = PRODUCTION_CATALOG.verify;
     expect(verify.type).toBe("object");
     if (verify.type !== "object") return;
-    expect(Object.keys(verify.fields)).toEqual(["suite-map"]);
+    // GH-520 API-5: the branch declares the delivered suite map plus the two
+    // declared tier keys; the whole key set is pinned in its declared order.
+    expect(Object.keys(verify.fields)).toEqual(["suite-map", "tiers", "evidence-paths"]);
     const mapField = verify.fields["suite-map"];
     expect(mapField?.type).toBe("object");
     expect(mapField?.default).toBeUndefined();
+    const tiersField = verify.fields.tiers;
+    expect(tiersField?.type).toBe("object");
+    expect(tiersField?.default).toBeUndefined();
+    if (tiersField?.type !== "object") return;
+    expect(Object.keys(tiersField.fields)).toEqual(["fast", "full"]);
+    for (const tier of ["fast", "full"] as const) {
+      const field = tiersField.fields[tier];
+      expect(field?.type).toBe("array");
+      if (field?.type !== "array") return;
+      expect(field.items).toEqual({ type: "string" });
+      expect(field.default).toBeUndefined();
+    }
+    const evidenceField = verify.fields["evidence-paths"];
+    expect(evidenceField?.type).toBe("array");
+    expect(evidenceField?.default).toBeUndefined();
+    if (evidenceField?.type === "array") expect(evidenceField.items).toEqual({ type: "string" });
     const text = read("packages/core/src/config/catalog.ts");
     expect(text.split("verify: VERIFY_BRANCH").length - 1).toBe(1);
   });

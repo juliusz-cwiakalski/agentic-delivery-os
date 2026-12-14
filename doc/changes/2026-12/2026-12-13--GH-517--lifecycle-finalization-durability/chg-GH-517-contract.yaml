@@ -1,0 +1,410 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-517"
+revision: 16
+generatedBy: "contract revise@0.1.0"
+title: "Landed changes reach the final pr state: canonical delivery merge gate, durable completions, and owner add-ons as typed open items"
+kind: "fix"
+changeType: "fix"
+deliveryRequest:
+  title: "fix(GH-517): reach the final pr state without a finalization waiver"
+  description: "A change delivered through the full lifecycle reaches the terminal pr state without a manual finalization waiver. The quality_gates phase records the delivery quality-gates outcome through the non-head verify gates --quality-gates mode under its own delivery.quality-gates.v1 identity, workflow next completes gates, dod and pr over durable events after squash onto a moved base, an unconfirmed flag blocks preflight and a late confirmation reopens it once, and each owner-signable unmet add-on is a typed owner-gate open item closed by blockers answer --flag. The merge transaction's fresh full delivery.merge.gates.v1 battery remains authoritative."
+squash:
+  commitTitle: "fix(GH-517): reach the final pr state without a finalization waiver"
+  commitMessage: "A landed change now reaches the terminal pr state on its own. The quality_gates phase records the delivery quality-gates outcome through verify gates --quality-gates under a separate delivery.quality-gates.v1 identity that gatesGreen accepts; the merge transaction's fresh full delivery.merge.gates.v1 battery stays authoritative. workflow next no longer re-runs admission at preflight and keeps completed states durable, flag confirmation is required before preflight with a keyed reopen for a late confirmation, and an owner-signable unmet add-on is a typed owner gate that blockers answer closes."
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "A change delivered through the full lifecycle reaches the terminal pr state without a manual finalization waiver: quality_gates records the delivery quality-gates outcome through the non-head verify gates --quality-gates mode under the separate delivery.quality-gates.v1 identity that gatesGreen accepts, workflow next completes gates, dod and pr over events that stay durable after squash onto a moved base, an unconfirmed flag blocks preflight and a late confirmation reopens it once with a deterministic key and the reason in the landing commit body, and each owner-signable unmet add-on is a typed owner-gate open item whose met-ness is one pure rule over the add-on table and recorded signatures. The merge transaction's fresh full delivery.merge.gates.v1 battery remains authoritative."
+  docs:
+    - "doc/spec/features/feature-workflow-family.md"
+    - "doc/spec/features/feature-verify-gates.md"
+    - "doc/spec/features/feature-blockers.md"
+    - "doc/spec/features/feature-open-items-store.md"
+    - "doc/spec/features/feature-delivery-lifecycle.md"
+    - "doc/spec/features/feature-brief.md"
+    - "doc/spec/features/feature-quality-gates-and-pr.md"
+    - "doc/spec/features/feature-preflight.md"
+    - "doc/guides/change-lifecycle.md"
+    - "doc/planning/oss-tooling/milestones/m1/commands/blockers.md"
+    - "doc/planning/oss-tooling/milestones/m6/commands/workflow.md"
+    - "doc/planning/oss-tooling/cli-command-registry.md"
+    - ".opencode/agents/pm.md"
+    - ".opencode/agents/coder.md"
+  scope:
+    in:
+      - "The non-head verify gates gains a --quality-gates mode that runs the repository's declared aggregate quality command once, records one delivery.quality-gates.v1:<suite ids> gate.outcome with the declared local suite set, writes no merge record, and leaves the full delivery.merge.gates.v1 battery and the --head read unchanged; gatesGreen accepts both identities as lifecycle evidence"
+      - "The folded preflight, gates, dod and pr completions stay durable after base movement or squash landing: preflight completion reads the recorded change.preflight.v1 outcome instead of re-running admission, and only an explicit workflow reopen invalidates a completed state"
+      - "Every active flag is confirmed before the preflight state completes, and a confirmation that lands after a preflight completion appends exactly one reopen of preflight with a deterministic per-confirmation event key and the reason in the landing commit body"
+      - "One pure rule over the active flags, the add-on table, the change's surface-map touch and the recorded revision-less change.classified signatures derives every add-on's met-ness and ownerGatesCleared; blockers sync materializes exactly the unmet owner-signable add-ons and blockers answer --flag closes them"
+      - "The current-truth specs, the lifecycle guide and the pm and coder prompts state the quality-gates recording path, the merge battery authority, the durable completion rule, the owner-gate pure rule and the late-confirmation reopen"
+    interfaces:
+      - {id: "API-1", surface: "workflow next guards and transitions", impact: "modified", contract: "gatesGreen accepts a gate.outcome whose gateSet starts delivery.merge.gates.v1 or delivery.quality-gates.v1; the read surface supplies flagsConfirmed and ownerGatesCleared beside the delivered facts; preflight requires preflightPassed and flagsConfirmed, dod requires gatesGreen, criteriaProved, docsReconciled, findingsClosed and ownerGatesCleared, pr requires definitionOfDoneMet, requestOpen and ownerGatesCleared; at gates with no accepted outcome the projection names verify gates <ref> --quality-gates and appends nothing; a confirmation that postdates a completed preflight appends one phase.transition reopen of preflight with the delivered payload only and a deterministic event key per confirmation, and its landing commit body carries reason flag-confirmed:<confirmation eventKey>"}
+      - {id: "API-2", surface: "verify gates --quality-gates mode", impact: "added", contract: "verify gates <ref> --quality-gates resolves the repository's declared aggregate quality command (package.json scripts.check, the command the verify.suite-map local set pins) and runs it once through the delivered bounded spawn with the delivered payload cap and a declared timeout, outside the contract command-policy allowlist because it is the product's own action; on a resolved exit it appends one gate.outcome with gateSet delivery.quality-gates.v1:<local suite ids> and one gate entry per declared local suite carrying the aggregate exit verdict, and writes no merge.gate-verification record; it reads no pm-notes phase ledger and no CI; the full non-head battery and the --head CI-only mode are unchanged"}
+      - {id: "API-3", surface: "blockers sync change-arm verb", impact: "added", contract: "blockers sync <ref> reads the contract's active flags, the surface-map touch and the events, derives exactly the applicable unmet owner-signable add-ons (irreversible sign-off; protected-path owner gate when the change touches the map), appends each missing gate through the change-arm write transaction with a deterministic text keyed by flag and add-on, writes no duplicate on a re-run, and returns the allocated refs; it writes only chg-<ref>-open-items.yaml"}
+      - {id: "API-4", surface: "owner add-on met-ness pure rule", impact: "added", contract: "one pure function over the active flags, the add-on table, the recorded revision-less change.classified signatures and the boolean surface-map touch returns each add-on's met-ness and ownerGatesCleared; irreversible sign-off is met only by an irreversible signature; the protected-path owner gate is applicable only when the change touches the map and is met only by a protected-path signature; every other add-on stays position-met by the fold; the brief and the dod/pr guards consume this one function"}
+      - {id: "API-5", surface: "workflow guard fact vocabulary", impact: "modified", contract: "WORKFLOW_GUARD_FACTS gains flagsConfirmed and ownerGatesCleared; WORKFLOW_STATE_GUARD_FACTS assigns them to preflight and dod/pr as API-1 states, and no other fact changes meaning"}
+      - {id: "API-6", surface: "surface-map touch fact", impact: "added", contract: "one pure read of the merge-base surface map and the change's changed paths supplies touchesMap to API-4; it reuses the delivered checkSurfaceMap read, adds no map pattern and no policy rule, and reads only committed blobs at the merge base and the change tip"}
+      - {id: "API-7", surface: "quality-gates identity constant", impact: "added", contract: "QUALITY_GATES_GATE_SET is delivery.quality-gates.v1 in packages/core/src/contracts/verify-gates.ts; production.ts's gatesGreen accepts it beside delivery.merge.gates.v1; the merge gate-set schema, default set and freshness comparator are untouched, and the two identities are never presented as the same battery"}
+  nonGoals:
+    - {id: "NG-01", statement: "No authority, permission, merge-policy or decision-policy change: the merge transaction, its freshness rule, the gate battery and the owner labels are untouched"}
+    - {id: "NG-02", statement: "No absorption of #518, #519, #520 or any other ticket, and no change to another change folder"}
+    - {id: "NG-03", statement: "No hand-edited event and no invented evidence: every completion, reopen and gate outcome is appended through the owning command, and a red or unknown guard appends nothing"}
+    - {id: "NG-04", statement: "No change to the delivery.merge.gates.v1 identity, the gate-set schema or the merge battery composition"}
+    - {id: "NG-05", statement: "No new package, subpath, runtime dependency, network listener or state record kind"}
+    - {id: "NG-06", statement: "No rewrite of a delivered change's history and no reuse of the pm-notes notes collection as a typed store"}
+    - {id: "NG-07", statement: "No pre-PR subset is recorded under delivery.merge.gates.v1 and no lifecycle quality-gates outcome is presented as the merge battery: the merge transaction still requires its own fresh full delivery.merge.gates.v1 record"}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given a fixture change delivered through all phases by the production composition, with the quality-gates outcome recorded and the PR URL in pm-notes, when workflow next records the states and the change is squash-merged onto main-tools, then workflow status reports state pr with green guards before and after the squash, and no manual finalization waiver is needed."}
+  - {id: "AC-02", type: "example", statement: "Given a change whose review state completed and whose pm-notes carries the PR URL, when verify gates --quality-gates runs the real aggregate quality command, then exactly one gate.outcome with gateSet delivery.quality-gates.v1:<suite ids> and a passing gate list is appended, and workflow next advances gates to dod to pr on the real fold; the same run on the base is red because no quality-gates mode or outcome exists."}
+  - {id: "AC-03", type: "example", statement: "Given the GH-486-modeled events that stop after review complete, when the quality-gates outcome is recorded and the change is afterwards replayed on a moved base, then gates completes and no completed state regresses or stalls at gates or preflight."}
+  - {id: "AC-04", type: "example", statement: "Given the GH-474-modeled state that records a passing change.preflight.v1 outcome but no preflight phase.transition, when workflow next runs on a moved checkout, then it records the preflight completion without re-running admission and the fold advances."}
+  - {id: "AC-05", type: "example", statement: "Given a confirmed flag whose owner-signable add-on is unmet, when brief change reads before blockers sync, then the add-on is unmet and ownerGatesCleared is false; after blockers sync exactly one typed owner-gate item per applicable missing add-on is stored and listed; after blockers answer <ref> <item-ref> --flag <flag> the signature makes the add-on met and ownerGatesCleared true."}
+  - {id: "AC-06", type: "example", statement: "Given an active flag with no confirmation, when workflow next reaches preflight, then it records no completion and names contract classify --confirm; given a confirmation after a preflight completion, then workflow next appends exactly one phase.transition reopen of preflight with the delivered payload and a deterministic per-confirmation event key, its landing commit body carries reason flag-confirmed:<confirmation eventKey>, and a replay appends nothing."}
+  - id: "AC-07"
+    type: "table"
+    statement: "Given the delivered invariants, when the change is reviewed, then each invariant holds."
+    vectors:
+      - {input: "the merge identity and the lifecycle quality identity", expected: "delivery.merge.gates.v1 and delivery.quality-gates.v1 are distinct; gatesGreen accepts both, and neither is presented as the other's battery"}
+      - {input: "the CI-only head read verify gates --head <sha>", expected: "it appends no merge.gate-verification record and no capsule gate.outcome"}
+      - {input: "a hand-edited or synthesized event", expected: "no accepted path writes one; the change-write transaction stages only the written files and appends the event after the committed-blob comparison, and a refusal appends nothing"}
+      - {input: "authority, permission, merge policy and decision policy", expected: "unchanged; the shipped merge registry, default set, freshness comparator and error-taxonomy shape stay as the structure cases pin them"}
+      - {input: "the tickets named out of scope", expected: "#518, #519 and #520 are declared in nonGoals and reviewed in the change diff; no contract path or decision names their behaviour"}
+  - {id: "AC-08", type: "example", statement: "Given the reconciled change, when the current-truth checks run, then the workflow, verify-gates, blockers, open-items-store, delivery-lifecycle, brief, quality-gates and preflight pages, the lifecycle guide, the pm and coder prompts and the blockers and workflow command references and the command registry state the quality-gates recording path, the merge battery authority, the durable completion rule, the owner-gate pure rule and the late-confirmation reopen."}
+  - {id: "AC-09", type: "example", statement: "Given the completed change, when pnpm check runs, then every aggregate step, including the prompt-conformance, help-guide-coverage, schema-examples, surface-map and exports-parity checks, passes."}
+  - {id: "AC-10", type: "example", statement: "Given a green delivery.quality-gates.v1 lifecycle outcome and a missing or stale delivery.merge.gates.v1 verification, when the merge transaction runs, then it refuses with its delivered freshness or absent-verification code and does not land."}
+facts:
+  - {id: "VFACT-01", statement: "gatesGreen is observed only from a gate.outcome whose gateSet starts with delivery.merge.gates.v1, and preflightPassed from change.preflight.v1.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#gatesGreen", observed: "gatesGreen matches gateSet.startsWith(delivery.merge.gates.v1) at production.ts:10572 and preflightPassed matches PREFLIGHT_GATE_SET at production.ts:10571."}}
+  - {id: "VFACT-02", statement: "The non-head verify gates path is the only writer of the delivery gate outcome, and the head mode appends nothing.",
+     check: {kind: "read", target: ["packages/cli/src/commands/verify-gates.ts#appendGateCapsule", "packages/cli/src/commands/verify-gates.ts#createVerifyGatesHeadHandler"], observed: "appendGateCapsule appends gate.outcome with gateSet <schemaVersion>:<ids> under writer verify (verify-gates.ts:160-203) and is called at 469 and 576; createVerifyGatesHeadHandler performs no append (verify-gates.ts:618-701)."}}
+  - {id: "VFACT-03", statement: "workflow next re-runs admission when the folded state is preflight, before any completion is planned.",
+     check: {kind: "read", target: "packages/cli/src/commands/workflow.ts#nextHandler", observed: "nextHandler calls runtime.admission when fold.state is preflight (workflow.ts:303-309) and returns its refusal before planWorkflowCompletion (workflow.ts:340-360)."}}
+  - {id: "VFACT-04", statement: "A completion is appended only when the guard passes and the state is not already complete.",
+     check: {kind: "read", target: "packages/core/src/domain/workflow-state.ts#planWorkflowCompletion", observed: "planWorkflowCompletion appends only when evaluateWorkflowGuard passes and completed excludes the state (workflow-state.ts:236-268); preflight guards on preflightPassed and gates on reviewVerdictStands and gatesGreen (workflow-state.ts:370-397)."}}
+  - {id: "VFACT-05", statement: "The reported GH-474 and GH-486 evidence shows a passing preflight outcome without a completion and an unknown gatesGreen without a delivery gate outcome.",
+     check: {kind: "command", target: "jaiship workflow status GH-474 --json", observed: "GH-474 reports state preflight with preflightPassed met:true and no preflight phase.transition; GH-486 reports state gates with gatesGreen unknown and its events stop after review complete (ticket evidence, 2026-12-12..13)."}}
+  - {id: "VFACT-06", statement: "Flag add-ons are met by fold position and rendered as prose; no owner-gate open item is produced.",
+     check: {kind: "read", target: "packages/core/src/domain/change-brief.ts#CHANGE_BRIEF_FLAG_ADD_ONS", observed: "CHANGE_BRIEF_FLAG_ADD_ONS lists each add-on with a due state (change-brief.ts:162-196), addOnMet compares state indexes, and flagLine renders unmet names as prose (change-brief.ts:292-295)."}}
+  - {id: "VFACT-07", statement: "The owner signature is revision-less, contract classify records the flags array with a revision, and diagnosisRecorded requires a flags[] confirmation for every active flag.",
+     check: {kind: "read", target: ["packages/cli/src/commands/blockers.ts#changeAnswerHandler", "packages/core/src/domain/contract-write.ts#mergeContractValue", "packages/cli/src/production.ts#signedFlagsOf", "packages/cli/src/production.ts#diagnosisRecorded"], observed: "blockers answer --flag appends change.classified with flag, reason and no revision (blockers.ts:684-728); classify appends flag, flags[], revision and reason (contract-write.ts:1245-1262); signedFlagsOf skips an event carrying a revision (production.ts:9639-9662); diagnosisRecorded requires every active flag in a change.classified flags[] array (production.ts:10186-10198)."}}
+  - {id: "VFACT-08", statement: "The delivery merge gate identity is the single shipped schema version.",
+     check: {kind: "read", target: "packages/core/src/contracts/merge.ts#MERGE_GATE_SET_SCHEMA_VERSION", observed: "MERGE_GATE_SET_SCHEMA_VERSIONS is [delivery.merge.gates.v1] and MERGE_GATE_SET_SCHEMA_VERSION is delivery.merge.gates.v1 (merge.ts:42-46)."}}
+  - {id: "VFACT-09", statement: "The pm prompt names only the CI-only head read at its finalization tail and never runs the non-head recording path.",
+     check: {kind: "read", target: ".opencode/agents/pm.md", observed: "the pm prompt names verify gates <workItemRef> --head <sha> at the CI read and the pr_creation step, and no non-head verify gates invocation appears."}}
+  - {id: "VFACT-10", statement: "The workflow family page states the admission re-run and the preflight and gates guard facts.",
+     check: {kind: "read", target: "doc/spec/features/feature-workflow-family.md", observed: "the page states that at admission workflow next re-runs preflight on the current base when the folded state is preflight, and states the guard facts per state."}}
+  - {id: "VFACT-11", statement: "The verify-gates page states the non-gating capsule append on the non-refused non-head path and the append-free head read.",
+     check: {kind: "read", target: "doc/spec/features/feature-verify-gates.md", observed: "the page states the capsule gate.outcome append on the non-head path and that the CI-only head read appends no verification record and no capsule event."}}
+  - {id: "VFACT-12", statement: "Owner gates are questions without a default, written only by the blockers change arm and the decisions family.",
+     check: {kind: "read", target: "doc/spec/features/feature-open-items-store.md", observed: "the store lists blockers, questions, owner gates and decisions; an owner gate carries no default or expiry and is closed by blockers answer with the answer commit as its record (feature-open-items-store.md:51-53, 96-97)."}}
+  - {id: "VFACT-13", statement: "The brief carries the flags with add-on met-ness and the ranked open items and writes nothing.",
+     check: {kind: "read", target: "doc/spec/features/feature-brief.md", observed: "brief change carries the folded state, the ranked open items, every active flag with its add-ons and whether the fold reached each one, and it writes nothing (feature-brief.md:56)."}}
+  - {id: "VFACT-14", statement: "The workflow guard-completion suite already exercises the production composition in a real repository.",
+     check: {kind: "read", target: "tests/behaviour/workflow-guard-completion.test.ts", observed: "the suite seeds a real git repository, composes the production program and asserts each state completion when its guard passes (TC-43)."}}
+  - {id: "VFACT-15", statement: "The command policy allowlist at the merge base permits only the delivered command prefixes.",
+     check: {kind: "read", target: ".jaiship/config.yaml#commandPolicy.allow", observed: "the allowlist is bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries and git diff."}}
+  - {id: "VFACT-16", statement: "The aggregate gate job is named in the CI configuration.",
+     check: {kind: "read", target: ".github/workflows/ci.yml#jobs.ts-aggregate", observed: "the ts-aggregate job is named TS aggregate check and invokes the repository aggregate gate."}}
+  - {id: "VFACT-17", statement: "The verify-gates persistence and head-mode suites exist on the base.",
+     check: {kind: "read", target: ["tests/behaviour/verify-gates-persistence.test.ts", "tests/behaviour/verify-gates-head-mode.test.ts"], observed: "verify-gates-persistence.test.ts proves the shipped composition appends one fenced record and verify-gates-head-mode.test.ts proves the head read appends nothing."}}
+  - {id: "VFACT-18", statement: "The full variant requires all eleven lifecycle phases including pr_creation, and lifecycle-finalization is finished only when none is missing.",
+     check: {kind: "read", target: ["packages/core/src/contracts/pm-notes.ts#PM_NOTES_REQUIRED_PHASES_BY_VARIANT", "packages/core/src/domain/verify-change.ts#EvaluateVerifyChange"], observed: "PM_NOTES_REQUIRED_PHASES_BY_VARIANT lists all eleven lifecycle phases for full including pr_creation (pm-notes.ts:70-72); EvaluateVerifyChange returns finished only when missingPhases is empty (verify-change.ts:340-365)."}}
+  - {id: "VFACT-19", statement: "ci-green fails head-unresolved unless a resolved open delivery request supplies the check runs.",
+     check: {kind: "read", target: ["packages/core/src/domain/verify-gates.ts#evaluateVerifyGates", "packages/core/src/domain/verify-gates.ts#ciGate"], observed: "evaluateVerifyGates evaluates ci-green from the delivery-request detail and check-run facts (verify-gates.ts:1213); ciGate returns fail head-unresolved when the delivery request or head is unresolved (verify-gates.ts:406-500)."}}
+  - {id: "VFACT-20", statement: "The surface-map touch is one pure check over the merge-base map and the changed paths.",
+     check: {kind: "read", target: "packages/core/src/domain/surface-map.ts#checkSurfaceMap", observed: "checkSurfaceMap takes the surface-map read and the changed paths and returns the touch verdict the lint uses (surface-map.ts:376); it reads committed blobs at the merge base and the change tip."}}
+  - {id: "VFACT-21", statement: "The change-write transaction compares the committed blob, stages exactly the written files and appends the event only after validation.",
+     check: {kind: "read", target: "tests/behaviour/change-write-transaction.test.ts", observed: "the suite asserts the declared transaction order, that the staged set is exactly the written file, that a state-carrying write stages the target and the capsule with the committed event as the tail, and that a refusal writes zero bytes and appends no event."}}
+  - {id: "VFACT-22", statement: "The merge contract structure suite pins the shipped registry, default set, identity and freshness comparator.",
+     check: {kind: "read", target: "tests/structure/merge-contract.test.ts", observed: "the suite pins the shipped registry, default set, bound and comparator, the effective identity as the schema version plus the entry-id sequence, and fails by name when a built-in id is renamed or tracker-freshness is dropped."}}
+  - {id: "VFACT-23", statement: "The lifecycle quality-gates identity is separate from the merge identity and both are accepted by gatesGreen.",
+     check: {kind: "read", target: ["packages/core/src/contracts/verify-gates.ts#VERIFY_SUITE_MAP_CONFIG_KEY", "packages/cli/src/production.ts#gatesGreen"], observed: "verify.suite-map is the one committed declaration with the local suite set (verify-gates.ts:166-183); gatesGreen currently matches only gateSet.startsWith(delivery.merge.gates.v1) at production.ts:10572."}}
+  - {id: "VFACT-24", statement: "The repository declares one aggregate quality command and the suite-map local set pins its suites.",
+     check: {kind: "read", target: ["package.json#scripts.check", ".jaiship/config.yaml#verify.suite-map.local"], observed: "package.json scripts.check chains lint, format:check, typecheck, the guard checks, test, boundaries and exports-parity; verify.suite-map.local lists tests, lint, format, typecheck, boundaries, prompt-conformance, help-guide-coverage and exports-parity."}}
+  - {id: "VFACT-25", statement: "The merge transaction refuses a stale or absent full-battery verification.",
+     check: {kind: "read", target: "tests/behaviour/merge-freshness.test.ts", observed: "TC-MERGE-007/008/009/010 prove a fresh same-head verification lands, a stale one refuses merge.gates-stale at exit 1, the at-bound comparator is stale, and a head or gate-set mismatch refuses."}}
+  - {id: "VFACT-26", statement: "Only the --head CI-only read waits on CI, bounded by lane.ci-wait.",
+     check: {kind: "read", target: ["packages/cli/src/commands/verify-gates.ts#createVerifyGatesHeadHandler", "packages/core/src/config/catalog.ts#LANE_DEFAULTS"], observed: "createVerifyGatesHeadHandler loops on the injected clock to LANE_DEFAULTS.ciWaitMs (verify-gates.ts:626-701); the non-head battery reads check runs once and appends before overall evaluation (verify-gates.ts:576-701)."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Which command records the lifecycle gate outcome the workflow consumes, and how does it relate to the merge battery?", choice: "A new verify gates <ref> --quality-gates mode records the lifecycle quality-gates outcome under delivery.quality-gates.v1, and gatesGreen accepts it beside delivery.merge.gates.v1. quality_gates invokes the mode; the merge transaction's fresh full delivery.merge.gates.v1 battery remains the only merge evaluation. At gates with no accepted outcome, workflow next names verify gates <ref> --quality-gates and appends nothing.",
+   why: "The full battery cannot pass before pr_creation and CI exist (VFACT-18/19), and the lifecycle has no composed ledger writer for the pm-notes phases verify-change reads (RFIND-01/RFIND-09 reproduction). A separate lifecycle identity records the real local quality battery without touching the merge identity or its freshness rule.", consequences: ["The lifecycle outcome is quality-gates evidence, never the merge evaluation.", "The merge battery, freshness rule and merge transaction are unchanged.", "No pre-PR subset is recorded under delivery.merge.gates.v1."], status: "accepted"}
+  - {id: "DEC-02", question: "How do preflight and gates completions stay durable after base movement or squash landing?", choice: "workflow next stops re-running admission at the preflight state. It completes preflight over the recorded change.preflight.v1 outcome, exactly as every other completion reads its recorded evidence, and a completed phase.transition is invalidated only by an explicit workflow reopen. Re-verification on a moved base belongs to verify gates and the merge transaction, not to a transition re-run.",
+   why: "The duplicate admission call refuses on a moved checkout after the change already passed (VFACT-03), leaving GH-474 with preflightPassed true and no completion (VFACT-05). The fold is over events (VFACT-04), so a recorded completion is durable by construction once the duplicate gate is removed.", consequences: ["A passing preflight recorded before a base move still completes.", "A stale preflight is caught by the merge battery's freshness rule.", "workflow next becomes a pure fold-and-record step with no hidden verification run."], status: "accepted"}
+  - {id: "DEC-03", question: "How is flag confirmation enforced before preflight, and what happens to a confirmation that lands after it?", choice: "The preflight guard requires flagsConfirmed, derived from the same change.classified fold that intake uses. When a confirmation postdates a recorded preflight completion, workflow next appends exactly one phase.transition reopen of preflight using only the delivered capsule payload (phaseId, operation, outcome), with a deterministic event key derived from the confirmation event key so a replay appends nothing. The reason flag-confirmed:<confirmation eventKey> is carried in the landing commit body; the capsule payload is not extended and the registry-only phase.state reopened projection is not claimed.",
+   why: "The capsule phase.transition payload rejects an undeclared reason key (capsule.ts:87-96; domain/capsule.ts:60-75), and the phase.state reopened projection reads registry reasons, not capsule events (event-projection.ts:465-485). Keeping the delivered payload and putting the reason in the commit body is the smaller truthful change; a typed payload field would need both a schema and a projection change.", consequences: ["No capsule schema change and no undeclared key.", "The reopen event is append-free on a replay by its deterministic key.", "AC-06 and PROOF-06 assert the event and the commit-body reason, not a capsule reason field."], status: "accepted"}
+  - {id: "DEC-04", question: "How does an unmet owner add-on become a typed open item that blockers answer can close?", choice: "Add one pure rule over the active flags, the add-on table, the recorded revision-less change.classified signatures and the boolean surface-map touch. Exactly two add-ons are owner-signable: irreversible sign-off, met only by an irreversible signature, and the protected-path owner gate when the change touches the map, applicable only on a touch and met only by a protected-path signature. Every other add-on stays position-met by the fold. The same function feeds the brief's met-ness and ownerGatesCleared, so neither reads the materialized store as its met-ness source. blockers sync materializes exactly the applicable unmet owner gates through the change-arm write transaction, and blockers answer <ref> <item-ref> --flag <flag> records the signature.",
+   why: "The add-on table is position-met today (VFACT-06), the surface-map touch is one pure read (VFACT-20), the store plus answer path exist (VFACT-12, VFACT-07), and deriving met-ness from the store alone would be true before sync, reproducing the unmet/open-items-none defect.", consequences: ["One typed owner gate per outstanding owner add-on.", "A sync re-run writes no duplicate.", "The brief's unmet line and the open-items list cannot disagree."], status: "accepted"}
+  - {id: "DEC-05", question: "Which current-truth surfaces state the new behaviour, and who owns the reconciliation?", choice: "Phase PH-06 routes the reconciliation to @doc-syncer over the eight feature pages (workflow, verify-gates, blockers, open-items, delivery-lifecycle, brief, quality-gates, preflight), the lifecycle guide, the two command references and the registry; PH-05 changes the pm and coder prompts and regenerates both Claude definitions. The release is one changeset at minor for the five fixed packages, as the delivered release gate TC-RELEASE-001/TC-SYNC-011 requires.",
+   why: "The behaviour spans the workflow, verify-gates, quality-gates, blockers, open-items and preflight pages, and the prompts are the operational source the page mirrors. The repository release gate requires the five fixed packages at minor, and the delivered changeset uses that bump with the aggregate gate green. feature-event-taxonomy is not reconciled because the reopen reason lives in the commit body, not the projection.", consequences: ["A prompt change and its regenerated plugin land together.", "The changeset names a minor release for @delivery-os/core, adapters, cli, mcp and opencode, as TC-RELEASE-001/TC-SYNC-011 require.", "No decision record is owed because no constraint or policy changes."], status: "accepted"}
+  - {id: "DEC-06", question: "Do the new proof cases need new test files?", choice: "No. Every proof extends an existing suite that the base already runs: workflow-guard-completion, verify-gates-persistence, verify-gates-head-mode, merge-freshness, blockers-owner-gate, blockers-brief, brief-change-state, blockers-change-arm, change-write-transaction, merge-contract, doc-conformance, workflow-fold and preflight-gates. The declared verify commands run only files that exist on the base.",
+   why: "preflight executes every declared command, and a command over a not-yet-existing file fails the run; the delivered GH-487 practice is existing-suite verify commands with new cases added to those suites. This keeps the first preflight green without inventing a passing test.", consequences: ["No new test file path is declared.", "Each proof case lands in a suite the aggregate already runs.", "preflight stays green on the base."], status: "accepted"}
+  - {id: "DEC-07", question: "Does removing the admission re-run or adding guard facts change the merge gate or the delivery shape?", choice: "No. The merge transaction, its freshness rule, the gate battery, the owner labels and the decision policy are untouched; the two added guard facts only parameterize the workflow fold, and the shape stays derived from the contract in its delivered order. No authority or permission is added.",
+   why: "The ticket bounds the change to lifecycle finalization durability and forbids authority, permission, merge-policy and decision-policy changes; the guard vocabulary and the owner-gate rule are workflow data, and the quality-gates identity is lifecycle evidence, not merge policy.", consequences: ["The merge gate keeps its delivered evidence.", "A change's shape is unchanged by this fix.", "No new role or owner label exists."], status: "accepted"}
+  - {id: "DEC-08", question: "How does the canonical delivery gate outcome get recorded before the workflow gates completion without changing merge authority?", choice: "The real ordering: the pr_creation tail opens the PR, records its URL and the finished eleven-phase ledger, then runs the non-head verify gates full battery, then records the workflow completions. quality_gates no longer runs verify gates. The merge transaction still consumes only a fresh full-battery fenced merge.gate-verification record; the capsule gate.outcome is workflow evidence and its identity is unchanged. A pre-PR subset battery under the same identity is rejected.",
+   why: "RFIND-01 reproduced that the battery cannot pass before pr_creation and ci-green exist; reordering the recording point keeps one battery and does not weaken the identity, whereas a pre-PR subset would let gatesGreen pass without the PR-dependent gates. The ordering is a prompt/guide and workflow-next projection change, not a battery change.", consequences: ["Superseded by DEC-09: the PR-then-battery ordering is circular because no composed command writes the pm-notes phases verify-change reads, and the battery cannot pass before pr_creation and CI."], status: "superseded"}
+  - {id: "DEC-09", question: "How is the delivery quality-gates outcome recorded before the PR, and how is the merge battery kept authoritative?", choice: "Add verify gates <ref> --quality-gates: it resolves package.json scripts.check (the command the verify.suite-map local set pins), runs it once through the delivered bounded spawn (bun run check) with the delivered payload cap and a declared timeout, outside the contract command-policy allowlist, and appends one gate.outcome with gateSet delivery.quality-gates.v1:<local suite ids> and one gate entry per declared local suite carrying the aggregate exit verdict. It writes no merge.gate-verification record, reads no pm-notes ledger and no CI. production.ts gatesGreen accepts delivery.quality-gates.v1 beside delivery.merge.gates.v1. The merge transaction still requires its own fresh full delivery.merge.gates.v1 verification.",
+   why: "This is the ticket's quality-gates completion path and the reviewer's recommended design: it breaks the circularity (no ledger or PR dependency), records the real local suite battery, and leaves the merge battery, identity and freshness rule untouched. A pm-notes ledger writer would add a retired-writer surface and still not solve ci-green.", consequences: ["The lifecycle outcome is delivery.quality-gates.v1; the merge outcome is delivery.merge.gates.v1.", "A stale or absent merge verification still refuses the merge (PROOF-13).", "The lifecycle reads no CI and adds no wait; the merge battery remains the CI authority."], status: "accepted"}
+  - {id: "DEC-10", question: "How does the PR tail handle CI when the lifecycle no longer runs the full battery?", choice: "The lifecycle quality-gates recorder reads no CI and waits on nothing. The pr_creation tail keeps the delivered CI-only verify gates <ref> --head <sha> read within lane.ci-wait before the PR is opened, unchanged. The merge transaction's full battery is the CI authority; a pending or unknown ci-green at its bound refuses the merge and the operator re-runs verify gates after CI, and a fresh full record supersedes the pending one. No new wait or retry is added to the lifecycle recorder.",
+   why: "Only the --head mode waits on CI (VFACT-26), and the non-head battery reads check runs once. Making the lifecycle recorder depend on CI would reintroduce the PR-dependent deadlock; leaving CI to the merge battery and its delivered freshness rule is consistent and adds no surface.", consequences: ["Pending CI cannot stall the lifecycle quality-gates recording.", "The merge keeps the delivered CI wait and freshness behaviour.", "The PR tail's head read is unchanged."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Should blockers sync also materialize non-owner add-ons such as the pre-code reader or characterization tests?",
+   default: "No: only owner-signable add-ons become owner gates; the others stay workflow-position add-ons that the fold meets, and a later ticket may add a blocker kind."}
+  - {id: "OQ-02", question: "Should a squash landing record a fresh delivery gate outcome for the merged head?",
+   default: "No new outcome is invented: the PR-head outcome stays the recorded evidence, and a lane that re-runs verify gates on the merged head appends its own outcome under the same identity."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "A full-lifecycle fixture delivered by the production composition reports pr before and after the landing.", observable: "workflow status on the PR head and on main-tools after the squash, over a fixture whose quality-gates outcome is recorded and whose pm-notes carries the PR URL.", predicate: "Both reads report state pr with every guard fact met and no open finding, and neither read reports preflight or gates.", method: "test", notProven: "A provider merge that rewrites the change folder's events outside git history.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "The quality-gates recorder appends the lifecycle outcome and the real fold advances gates to pr; the base has no such outcome.", observable: "The production verify-gates composition in a real fixture repository whose package.json scripts.check is a real passing command, the appended capsule event, and the real workflow next fold with the change's contract, events and pm-notes PR URL.", predicate: "The recorder's flag grammar refuses an undeclared flag before the handler and accepts --quality-gates; the recorder exits 0 and appends exactly one gate.outcome with gateSet delivery.quality-gates.v1:<suite ids> and a passing gate list; workflow next then records gates, dod and pr; without the recorded outcome the fold appends nothing at gates, and the base has no quality-gates mode so it cannot record one.", method: "test", notProven: "A fixture aggregate command that does not exercise the declared suite set.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "No completed state regresses or stalls after the GH-486 model is replayed on a moved base.", observable: "A GH-486-modeled event log that stops after review complete, advanced through verify gates and workflow next, then replayed against a moved base.", predicate: "gates completes, and no state completed before the move is reopened and no state stalls at gates or preflight.", method: "test", notProven: "A base move that deletes a committed event from the change folder.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "A recorded passing preflight completes without a fresh admission run.", observable: "A GH-474-modeled state with a passing change.preflight.v1 outcome, no preflight phase.transition and a moved checkout.", predicate: "workflow next records the preflight completion without invoking admission, and the fold advances.", method: "test", notProven: "A preflight outcome whose gate list is not all pass or skipped.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "An unmet owner add-on is surfaced by the pure rule before sync and answered through the store.", observable: "brief change before blockers sync, the store after sync, blockers list and blockers answer --flag.", predicate: "Before sync the add-on is unmet and ownerGatesCleared is false; after sync exactly one owner gate per applicable missing add-on is stored, listed and idempotent on a re-run; the signature makes the add-on met and ownerGatesCleared true.", method: "test", notProven: "An owner answer on a transport that records no change.classified event.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "A late confirmation reopens preflight once, append-free on replay, with the reason in the commit body.", observable: "workflow next at preflight with an unconfirmed flag, and a confirmation event appended after a preflight completion.", predicate: "The unconfirmed state records no completion and names contract classify --confirm; the late confirmation appends exactly one phase.transition reopen of preflight with the delivered payload and its deterministic per-confirmation event key, the landing commit body carries reason flag-confirmed:<eventKey>, and a replay appends nothing.", method: "test", notProven: "A confirmation that reuses an already-applied event key.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "The two identities are distinct and the head read stays append-free.", observable: "The merge and quality identity constants, the gatesGreen acceptance and two head-mode reads.", predicate: "delivery.merge.gates.v1 and delivery.quality-gates.v1 are distinct and both accepted by gatesGreen, the shipped default gate set is unchanged, and both head reads append nothing.", method: "test", notProven: "A writer outside the composed command paths.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "The current truth states the PR-then-battery ordering, durable completions, owner rule and late reopen.", observable: "The eight feature pages, the lifecycle guide, the pm and coder prompts, the two command references and the registry.", predicate: "Each surface states the quality-gates recording path, the merge battery authority, the durable completion rule, the owner-gate pure rule and the late-confirmation reopen with no contradicting sentence, and the conformance checks pass.", method: "test", notProven: "A page updated after this change without a new change record.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-09", establishes: "The aggregate quality gate stays green.", observable: "The repository aggregate gate over the completed change.", predicate: "The ts-aggregate gate exits 0 with every step green.", method: "command", notProven: "A flaky step that fails once and is not re-run.", command: {gate: "ts-aggregate"}, expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-10", criterion: "AC-07", establishes: "No accepted path writes a hand-edited or synthesized event.", observable: "The change-write transaction over a successful write and a refused write.", predicate: "The transaction compares the committed blob, stages exactly the written files, appends the event after validation, and a refusal writes zero bytes and appends no event.", method: "test", notProven: "A hand edit made outside the composed write paths.", test: "TC-09", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-11", criterion: "AC-07", establishes: "Authority, permission, merge policy and decision policy are unchanged.", observable: "The shipped merge registry, default set, identity, freshness comparator and the error-taxonomy shape.", predicate: "The merge contract structure case pins the shipped registry, default set, bound, comparator and effective identity, and no merge condition or owner label is added.", method: "test", notProven: "A policy change landed in another change without amending these cases.", test: "TC-10", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-12", criterion: "AC-07", establishes: "No new authority, permission or decision-policy surface appears.", observable: "The merge classification and error-taxonomy shape.", predicate: "No error-table row, domain kind or exit class is added, and every merge refusal still resolves to a declared member; the #518/#519/#520 exclusion is declared in nonGoals and reviewed in the diff.", method: "test", notProven: "A policy change landed without amending this case.", test: "TC-11", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-13", criterion: "AC-10", establishes: "A green lifecycle quality-gates outcome never satisfies the merge transaction.", observable: "The merge freshness cases over a green delivery.quality-gates.v1 outcome with a missing and with a stale full-battery verification.", predicate: "The merge refuses with its delivered absent or stale verification code and does not land; a fresh full battery with the same head and gate-set is the only verification that lands.", method: "test", notProven: "A merge path that consumes the capsule event instead of the fenced record.", test: "TC-12", expectedOnBase: "green", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/workflow-guard-completion.test.ts", case: "AC-01 a full-lifecycle fixture reports pr before and after the landing"}
+    - {id: "TC-02", path: "tests/behaviour/verify-gates-persistence.test.ts", case: "AC-02 the verify flag grammar refuses an undeclared flag and accepts --quality-gates, the real composition records delivery.quality-gates.v1 and the real fold advances gates through pr, and the base has no such mode"}
+    - {id: "TC-03", path: "tests/behaviour/workflow-guard-completion.test.ts", case: "AC-03 the GH-486 model keeps every completed state after a moved base and still reaches pr"}
+    - {id: "TC-04", path: "tests/behaviour/workflow-guard-completion.test.ts", case: "AC-04 a recorded passing preflight completes without a fresh admission run"}
+    - {id: "TC-05", path: "tests/behaviour/blockers-owner-gate.test.ts", case: "AC-05 an unmet owner add-on becomes one typed owner gate that blockers answer closes"}
+    - {id: "TC-06", path: "tests/behaviour/workflow-guard-completion.test.ts", case: "AC-06 an unconfirmed flag blocks preflight and a late confirmation reopens it once with the commit-body reason"}
+    - {id: "TC-07", path: "tests/behaviour/verify-gates-head-mode.test.ts", case: "AC-07 the two identities are distinct, gatesGreen accepts both, and both head reads append nothing"}
+    - {id: "TC-08", path: "tests/checks/doc-conformance.test.ts", case: "AC-08 the reconciled current-truth surfaces state the quality-gates path, merge authority, durable completions and owner gates"}
+    - {id: "TC-09", path: "tests/behaviour/change-write-transaction.test.ts", case: "AC-07 a state-carrying write stages the written files and appends the event only after validation, and a refusal appends nothing"}
+    - {id: "TC-10", path: "tests/structure/merge-contract.test.ts", case: "AC-07 the shipped merge registry, default set, identity, comparator and error taxonomy are unchanged"}
+    - {id: "TC-11", path: "tests/structure/merge-classification-conformance.test.ts", case: "AC-07 no error-table row, domain kind or exit class is added and every merge refusal resolves to a declared member"}
+    - {id: "TC-12", path: "tests/behaviour/merge-freshness.test.ts", case: "AC-10 a green lifecycle quality-gates outcome does not satisfy the merge transaction; a missing or stale full battery refuses"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Record the delivery quality-gates outcome"
+      goal: "The non-head verify gates --quality-gates mode records the delivery.quality-gates.v1 lifecycle outcome from the real aggregate quality command, gatesGreen accepts it beside the merge identity, workflow next completes gates over it, and the merge transaction still requires its own fresh full delivery.merge.gates.v1 battery."
+      criteria: ["AC-02", "AC-07", "AC-10"]
+      paths:
+        - "packages/cli/src/commands/verify-gates.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/commands/workflow.ts"
+        - "packages/core/src/domain/workflow-state.ts"
+        - "packages/core/src/contracts/verify-gates.ts"
+        - "tests/behaviour/verify-gates-persistence.test.ts"
+        - "tests/behaviour/verify-gates-head-mode.test.ts"
+        - "tests/behaviour/workflow-guard-completion.test.ts"
+        - "tests/behaviour/merge-freshness.test.ts"
+        - "tests/structure/merge-contract.test.ts"
+        - "tests/structure/merge-classification-conformance.test.ts"
+        - "packages/cli/src/commands/verify.ts"
+        - "packages/cli/src/help.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "tests/behaviour/verify-gates-surface.test.ts"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/structure/cli-edge-seam.test.ts"
+      steps:
+        - id: "PH-01-S01"
+          action: "Add the delivery.quality-gates.v1 identity and the --quality-gates mode: resolve package.json scripts.check, run it once under the confined runner, and append one gate.outcome with the declared local suite set and no merge record"
+          verify: [{cite: "cmd-gates"}]
+        - id: "PH-01-S02"
+          action: "Accept both identities in gatesGreen, make workflow next at gates append nothing without an accepted outcome and name verify gates <ref> --quality-gates, and complete gates only over the recorded outcome"
+          verify: [{cite: "cmd-workflow"}]
+        - id: "PH-01-S03"
+          action: "Prove the merge transaction still requires its own fresh full battery over a green lifecycle outcome, and extend the persistence, head-mode, fold and structure cases"
+          verify: [{cite: "cmd-gates"}, {cite: "cmd-workflow"}, {cite: "cmd-boundary"}]
+        - id: "PH-01-S04"
+          action: "Declare --quality-gates as a boolean flag in the verify command definition's flags list (requiresValue stays --head) and dispatch it to the quality-gates handler, register the verify-gates help page and row, update the content-inventory allowance row for any new export, and prove an undeclared flag is refused before the handler while the accepted form reaches the quality-gates handler"
+          verify: [{cite: "cmd-gates"}, {gate: "ts-aggregate"}]
+        - id: "PH-01-S05"
+          action: "Compose the --quality-gates handler in the CLI edge seam, re-export the quality identity from the core contracts index, and update the public surface inventory and CLI seam pins"
+          verify: [{cite: "cmd-gates"}, {cite: "cmd-boundary"}]
+      verify: [{cite: "cmd-gates"}, {cite: "cmd-workflow"}, {cite: "cmd-boundary"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Make preflight and gates completions durable"
+      goal: "A completed preflight or gates state stays completed after base movement or squash landing, and a recorded passing preflight outcome completes without a second admission run."
+      criteria: ["AC-03", "AC-04"]
+      paths:
+        - "packages/cli/src/commands/workflow.ts"
+        - "packages/core/src/domain/workflow-state.ts"
+        - "packages/cli/src/production.ts"
+        - "tests/behaviour/workflow-guard-completion.test.ts"
+        - "tests/behaviour/workflow-fold.test.ts"
+        - "tests/behaviour/admission-preflight.test.ts"
+      steps:
+        - id: "PH-02-S01"
+          action: "Remove the duplicate admission re-run at the preflight state and complete preflight over the recorded change.preflight.v1 outcome"
+          verify: [{cite: "cmd-workflow"}]
+        - id: "PH-02-S02"
+          action: "Keep the fold completion-only: a completed phase.transition is invalidated only by an explicit reopen, and no later read re-evaluates a completed state"
+          verify: [{cite: "cmd-workflow"}]
+        - id: "PH-02-S03"
+          action: "Replay the GH-474 and GH-486 models against a moved base in the admission-preflight, guard-completion and fold suites"
+          verify: [{cite: "cmd-workflow"}]
+        - id: "PH-02-S04"
+          action: "Typecheck the core and cli changes"
+          verify: [{cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-workflow"}, {cite: "cmd-typecheck"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Enforce flag confirmation before preflight"
+      goal: "Every active flag is confirmed before the preflight state completes, and a confirmation after a preflight completion appends exactly one reopen of preflight with the delivered payload, a deterministic per-confirmation key and the reason in the landing commit body."
+      criteria: ["AC-06"]
+      paths:
+        - "packages/core/src/contracts/workflow.ts"
+        - "packages/core/src/domain/workflow-state.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/commands/workflow.ts"
+        - "tests/behaviour/workflow-guard-completion.test.ts"
+      steps:
+        - id: "PH-03-S01"
+          action: "Add flagsConfirmed to the guard vocabulary and the preflight guard, derived from the change.classified fold the intake guard already reads"
+          verify: [{cite: "cmd-workflow"}]
+        - id: "PH-03-S02"
+          action: "Append one preflight reopen with the delivered capsule payload and a deterministic event key per confirmation, carry reason flag-confirmed:<eventKey> in the landing commit body, and keep a replay append-free"
+          verify: [{cite: "cmd-workflow"}]
+        - id: "PH-03-S03"
+          action: "Assert the unconfirmed preflight refusal names contract classify --confirm and the late confirmation reopens once with its commit-body reason"
+          verify: [{cite: "cmd-workflow"}, {cite: "cmd-preflight"}]
+      verify: [{cite: "cmd-workflow"}, {cite: "cmd-preflight"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Expose owner add-ons as typed owner gates"
+      goal: "One pure rule over the active flags, the add-on table, the surface-map touch and the recorded signatures derives owner add-on met-ness and ownerGatesCleared; each applicable missing gate is materialized idempotently through the blockers change arm, surfaced by the brief and closed by blockers answer --flag."
+      criteria: ["AC-05"]
+      paths:
+        - "packages/core/src/domain/change-brief.ts"
+        - "packages/core/src/contracts/workflow.ts"
+        - "packages/cli/src/commands/blockers.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/help.ts"
+        - "tests/behaviour/blockers-owner-gate.test.ts"
+        - "tests/behaviour/brief-change-state.test.ts"
+        - "doc/planning/oss-tooling/milestones/m1/commands/blockers.md"
+        - "doc/planning/oss-tooling/cli-command-registry.md"
+        - "packages/cli/src/commands/brief.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+      steps:
+        - id: "PH-04-S01"
+          action: "Derive one pure rule over the active flags, the add-on table, the revision-less signatures and the surface-map touch, enumerate exactly irreversible sign-off and the conditional protected-path owner gate as owner-signable, and reuse checkSurfaceMap for the touch"
+          verify: [{cite: "cmd-owner"}]
+        - id: "PH-04-S02"
+          action: "Add blockers sync to the change arm: one owner gate per missing add-on, deterministic text and key, no duplicate on a re-run, one write transaction"
+          verify: [{cite: "cmd-owner"}]
+        - id: "PH-04-S03"
+          action: "Project the stored owner gates in brief change and make the unmet line and ownerGatesCleared consume the same pure rule before and after sync"
+          verify: [{cite: "cmd-owner"}]
+        - id: "PH-04-S04"
+          action: "Add ownerGatesCleared to the guard vocabulary and the dod and pr guards from the pure rule, and close the gate through blockers answer --flag"
+          verify: [{cite: "cmd-owner"}]
+        - id: "PH-04-S05"
+          action: "Mount the sync verb, register its help and update the blockers reference and the command registry"
+          verify: [{cite: "cmd-owner"}, {cite: "cmd-typecheck"}]
+        - id: "PH-04-S06"
+          action: "Wire the brief command projection and re-export the owner-add-on pure rule from the core domain and package index surfaces"
+          verify: [{cite: "cmd-owner"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-owner"}, {cite: "cmd-typecheck"}]
+      dependsOn: ["PH-03"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-05"
+      title: "Wire the lifecycle command surface"
+      goal: "The pm and coder prompts and the lifecycle guide state the quality-gates recording path and the merge battery authority, remove the admission re-run sentence, invoke blockers sync at finalization and state the PR tail CI wait; both generated Claude definitions are regenerated."
+      criteria: ["AC-01", "AC-02"]
+      paths:
+        - ".opencode/agents/pm.md"
+        - ".ados-claude/agents/pm.md"
+        - ".opencode/agents/coder.md"
+        - ".ados-claude/agents/coder.md"
+        - "doc/guides/change-lifecycle.md"
+      steps:
+        - id: "PH-05-S01"
+          action: "Remove the admission re-run sentence from the pm prompt's delivery step and state verify gates --quality-gates at quality_gates and the merge battery as the merge authority"
+          verify: [{cite: "cmd-docs"}]
+        - id: "PH-05-S02"
+          action: "State the owner-gate materialization and the late-confirmation reopen with its commit-body reason in the pm finalization steps"
+          verify: [{cite: "cmd-docs"}]
+        - id: "PH-05-S03"
+          action: "Remove the admission re-run sentence from the coder prompt, state the delivered --head CI wait in the PR tail, regenerate both Claude definitions, and state the same order in the lifecycle guide"
+          verify: [{cite: "cmd-workflow"}, {cite: "cmd-docs"}]
+      verify: [{cite: "cmd-workflow"}, {cite: "cmd-docs"}]
+      dependsOn: ["PH-01", "PH-04"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-06"
+      title: "Reconcile the current truth and publish the release"
+      goal: "The feature pages, the lifecycle guide, the command references and the registry state the quality-gates recording path, the merge battery authority, durable completions, typed owner gates and the late reopen without contradiction, the doc-conformance case is added, and the five-package minor changeset lands as the release gate requires."
+      criteria: ["AC-08", "AC-09"]
+      paths:
+        - "doc/spec/features/feature-workflow-family.md"
+        - "doc/spec/features/feature-verify-gates.md"
+        - "doc/spec/features/feature-blockers.md"
+        - "doc/spec/features/feature-open-items-store.md"
+        - "doc/spec/features/feature-delivery-lifecycle.md"
+        - "doc/spec/features/feature-brief.md"
+        - "doc/spec/features/feature-quality-gates-and-pr.md"
+        - "doc/spec/features/feature-preflight.md"
+        - "doc/guides/change-lifecycle.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/blockers.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/workflow.md"
+        - "doc/planning/oss-tooling/cli-command-registry.md"
+        - {path: ".changeset/gh-517-lifecycle-finalization-durability.md", edit: "add"}
+        - "tests/checks/doc-conformance.test.ts"
+      steps:
+        - id: "PH-06-S01"
+          action: "State the quality-gates recording path, the merge battery authority, the removal of the admission re-run and the durable completion rule in the workflow, verify-gates and preflight pages and the workflow reference"
+          verify: [{cite: "cmd-docs"}]
+        - id: "PH-06-S02"
+          action: "State blockers sync and the owner-add-on pure rule in the blockers, open-items and brief pages"
+          verify: [{cite: "cmd-docs"}]
+        - id: "PH-06-S03"
+          action: "State the quality-gates step and the merge authority in the quality-gates page, the lifecycle guide, the coder prompt and the registry, and add the five-package minor changeset the release gate requires"
+          verify: [{cite: "cmd-docs"}, {gate: "ts-aggregate"}]
+        - id: "PH-06-S04"
+          action: "Add the TC-08 case to tests/checks/doc-conformance.test.ts asserting the reconciled sentences across the named surfaces"
+          verify: [{cite: "cmd-docs"}]
+      verify: [{cite: "cmd-docs"}, {gate: "ts-aggregate"}]
+      dependsOn: ["PH-05"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+  commands:
+    - {name: "cmd-workflow", spec: {argv: ["bun", "test", "tests/behaviour/workflow-guard-completion.test.ts", "tests/behaviour/workflow-fold.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-gates", spec: {argv: ["bun", "test", "tests/behaviour/verify-gates-persistence.test.ts", "tests/behaviour/verify-gates-head-mode.test.ts", "tests/behaviour/verify-change-rejections.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-owner", spec: {argv: ["bun", "test", "tests/behaviour/blockers-owner-gate.test.ts", "tests/behaviour/blockers-brief.test.ts", "tests/behaviour/brief-change-state.test.ts", "tests/behaviour/blockers-change-arm.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-preflight", spec: {argv: ["bun", "test", "tests/behaviour/preflight-gates.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-boundary", spec: {argv: ["bun", "test", "tests/behaviour/change-write-transaction.test.ts", "tests/behaviour/merge-freshness.test.ts", "tests/structure/merge-contract.test.ts", "tests/structure/merge-classification-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: ["contract", "thin-coverage", "protected-path", "irreversible"]
+  removed: []
+  risks:
+    - {id: "RSK-01", statement: "Two added guard facts change the workflow contract and could surprise a reader that pins the fact list.", mitigation: "No export name changes, the port inventory is untouched, and TC-06 plus the typecheck and aggregate gates cover the vocabulary."}
+    - {id: "RSK-02", statement: "Removing the admission re-run could admit a change whose preflight became stale after a base move.", mitigation: "The merge transaction keeps its freshness rule and verify gates re-verifies on the merge candidate; the completion is evidence of a recorded passing outcome, not a new claim."}
+    - {id: "RSK-03", statement: "A late-confirmation reopen could loop if the key is not stable.", mitigation: "The reopen is keyed by the confirmation event key, and TC-06 asserts a replay appends nothing."}
+    - {id: "RSK-04", statement: "blockers sync could duplicate owner gates on a re-run or a concurrent write.", mitigation: "The gate text and key are deterministic per flag and add-on and the write runs under the delivered change-write transaction; TC-05 asserts one item after two runs."}
+    - {id: "RSK-05", statement: "The generated Claude plugin can drift from the pm prompt.", mitigation: "PH-05 regenerates it in the same change and the delivered verify-claude-build job and the aggregate gate catch a drift."}
+    - {id: "RSK-06", statement: "A prompt-only change to the finalization order could be skipped by an operator running the manual path.", mitigation: "The workflow guard refuses gates without the recorded outcome, so the manual path cannot silently bypass the recorder."}
+    - {id: "RSK-07", statement: "Opening the PR while the workflow fold still reports gates could be read as skipping the gate order.", mitigation: "The full battery is recorded before workflow next advances, the merge transaction still requires a fresh full verification, and the guide and prompts state the order."}
+    - {id: "RSK-08", statement: "A reader could mistake the delivery.quality-gates.v1 lifecycle outcome for the merge battery and land without a fresh full verification.", mitigation: "The two identities are distinct, gatesGreen accepts both only as lifecycle evidence, the merge transaction still consumes only a fresh delivery.merge.gates.v1 fenced record, and TC-12 proves a green lifecycle outcome with a missing or stale full battery refuses."}
+notes:
+  - {name: "recommended-flags", readBy: ["pm", "reviewer", "readiness-reviewer"], text: "Recommended active flags, to be confirmed or removed by the PM through contract classify, never set here: contract (packages/core/src/contracts/workflow.ts and the guard vocabulary are a contract surface), thin-coverage (packages/**/src/** is touched and the existing suites are extended), protected-path (.opencode/agents/** is touched, opening the owner gate and a deep review), irreversible (.changeset/** is added, owing a rollback plan and sign-off). The surface map proposes contract and thin-coverage from the paths; protected-path and irreversible follow from the prompt and changeset paths."}
+  - {name: "preflight-and-suite-choice", readBy: ["coder", "readiness-reviewer"], text: "Preflight executes every declared command, and a command over a not-yet-existing file fails the run, so every cmd-* definition runs files that exist on the base. The proof cases extend those suites; no new test file is declared. pnpm check is the declared ts-aggregate gate rather than an inline command, so the aggregate runs once at PH-06 instead of on every preflight. cmd-docs runs only the current-truth doc-conformance suite."}
+  - {name: "durability-and-reopen-rationale", readBy: ["reviewer", "readiness-reviewer"], text: "The fix keeps the fold event-sourced: state stays the fold over events, a completion is appended only by workflow next when its guard passes, a reopen is appended only by workflow next for a post-preflight confirmation with the delivered capsule payload and a deterministic per-confirmation event key (the reason lives in the landing commit body, not the payload), and the quality-gates outcome is appended only by verify gates --quality-gates. The merge transaction still consumes only a fresh full delivery.merge.gates.v1 fenced record."}

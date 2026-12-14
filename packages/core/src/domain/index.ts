@@ -115,6 +115,9 @@ export {
   changeBriefProjection,
   definitionOfDoneOf,
   isChangeBriefPayload,
+  type OwnerAddOnEntry,
+  type OwnerAddOnReport,
+  ownerAddOnsOf,
   renderChangeBriefHuman,
 } from "./change-brief.js";
 export { computeChangeGeneration, generationMoved } from "./change-generation.js";
@@ -733,6 +736,32 @@ export {
   parseLcovCoverage,
   proposeFlags,
 } from "./flag-proposal.js";
+export {
+  capsuleGateIdentityEventKey,
+  decideGateReuse,
+  GATE_REUSE_RUN_REASONS,
+  type GateIdentity,
+  type GateReuseDecision,
+  type GateReuseInput,
+  type GateReuseRunReason,
+  isGreenGateOutcome,
+  type RecordedGateOutcome,
+  recordedGateOutcomeOf,
+  recordedGateTier,
+  sameGateIdentity,
+} from "./gate-reuse.js";
+export {
+  declaredTierSteps,
+  evidencePathViolations,
+  type GateEvidencePathContext,
+  type GatePlanRead,
+  gateTierPlan,
+  isGateStepIdentifier,
+  resolveVerifyEvidencePaths,
+  resolveVerifyTiers,
+  type VerifyEvidencePathsRead,
+  type VerifyTiersConfigRead,
+} from "./gate-tier.js";
 export { canonicalHarnessJson } from "./harness-canonical.js";
 export {
   type HarnessCapabilityInspection,
@@ -1037,6 +1066,13 @@ export {
   typedBlockFactsOf,
 } from "./preflight.js";
 export {
+  mergeBaseProductTreeIdentity,
+  productTreeDirtyPaths,
+  productTreeExcludedPrefixes,
+  productTreeIdentity,
+  toolchainIdentity,
+} from "./product-tree.js";
+export {
   createDeployGateState,
   deployEvidenceOf,
   evaluateDependencyGate,
@@ -1216,7 +1252,6 @@ export {
   type SpendJoinReportPhase,
 } from "./spend-join.js";
 export { renderSpendHuman, type SpendHumanOptions } from "./spend-text.js";
-
 export { aggregateStatus, evaluateStatusFindings, renderStatusHuman } from "./status.js";
 export {
   attributedValue,
@@ -1868,17 +1903,21 @@ export {
   type SupervisionClassification,
   summarizeSupervision,
 } from "./supervise.js";
+export { protectedTouches } from "./surface-map.js";
 export {
   buildWorkflowCompletionEvent,
   buildWorkflowNext,
+  buildWorkflowReopenEvent,
   buildWorkflowStatus,
   completionCountOf,
   deriveWorkflowShape,
   evaluateWorkflowGuard,
   foldWorkflowState,
   isWorkflowReopenReason,
+  type LateFlagConfirmationReopen,
   mergeWorkflowTransitions,
   nextWorkflowStep,
+  planLateFlagConfirmationReopen,
   planWorkflowCompletion,
   WORKFLOW_GUARD_FACTS,
   WORKFLOW_LIFECYCLE_PHASE_STATES,

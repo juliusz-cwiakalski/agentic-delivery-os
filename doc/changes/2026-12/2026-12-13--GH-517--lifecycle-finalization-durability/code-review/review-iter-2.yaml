@@ -1,0 +1,73 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-517
+branch: fix/GH-517/lifecycle-finalization-durability
+status: PASS
+summary: >-
+  Round 2 verifies the RFIND-12 remediation only. planLateFlagConfirmationReopen
+  now counts only numeric-revision `contract classify` change.classified events
+  and ignores revision-less `blockers answer --flag` owner signatures; a new
+  test "a revision-less owner signature after preflight appends no reopen"
+  covers the previously-missed shape, and the revision-carrying classify path
+  still reopens once with an append-free replay (TC-06). Reproduced against this
+  change's own events: seq 114/115 owner signatures are now excluded by the
+  planner (returns undefined; the seq 118 reopen was the bug). RFIND-13 (dead
+  admission port + wiring removed; DEC-02 no-rerun retained) and RFIND-14
+  (ownerGatesCleared computed only when the folded state's guard names it;
+  guard facts unchanged) are fixed. No new material finding stands; one cosmetic
+  orphaned admission JSDoc was observed, recorded, and withdrawn as a
+  non-gating observation for the coder to drop opportunistically.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: code
+    location: packages/core/src/domain/workflow-state.ts:319
+    message: >-
+      RFIND-12 closed. classifiedFlagsOf now returns [] unless the
+      change.classified carries a numeric revision, so revision-less owner
+      signatures no longer count as confirmations; reproduced against the
+      change's own events (planner returns undefined).
+    suggestion: None; fixed by 8bca5f77e.
+    suppressed: false
+  - id: F-2
+    severity: low
+    confidence: high
+    category: code
+    location: packages/cli/src/commands/workflow.ts:105
+    message: >-
+      RFIND-13 closed. The optional admission port, the WorkflowAdmission type
+      and the production wiring are removed; DEC-02 no-rerun behaviour retained.
+    suggestion: None; fixed by 8bca5f77e.
+    suppressed: false
+  - id: F-3
+    severity: low
+    confidence: high
+    category: code
+    location: packages/cli/src/production.ts:10774
+    message: >-
+      RFIND-14 closed. ownerGatesCleared derives only when
+      WORKFLOW_STATE_GUARD_FACTS[fold.state] names the fact; guard facts
+      unchanged.
+    suggestion: None; fixed by 8bca5f77e.
+    suppressed: false
+observations:
+  - id: RFIND-15
+    materiality: cosmetic
+    status: withdrawn
+    location: packages/cli/src/commands/workflow.ts:91
+    note: >-
+      The RFIND-13 fix left the orphaned admission JSDoc (workflow.ts:91-93)
+      above `readonly append`, still stating the removed re-run. Cosmetic,
+      non-blocking; the coder should delete the two-comment block in a follow-up.
+reviewed_at: 2026-12-13T22:45:00Z
+next_step: PROCEED

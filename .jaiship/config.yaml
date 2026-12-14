@@ -24,6 +24,49 @@ verify:
       - prompt-conformance
       - help-guide-coverage
       - exports-parity
+  # GH-520 DEC-04/DEC-05: the declared tiers, projected by the closed step table
+  # in core and consumed by both `pnpm check:fast` and the CLI. The full tier is
+  # the delivered aggregate chain and records under delivery.merge.gates.v1; the
+  # fast tier records under delivery.gate.fast.v1 and is never merge evidence.
+  tiers:
+    fast:
+      - lint
+      - "format:check"
+      - typecheck
+      - test-structure
+      - "check:boundaries"
+      - prompt-conformance
+      - help-guide-coverage
+      - contract-schema-examples
+      - exports-parity
+      - "check:namespace-tree"
+    full:
+      - lint
+      - "format:check"
+      - typecheck
+      - changeset-precheck
+      - test
+      - "check:boundaries"
+      - allowlist-tripwire
+      - "check:memory"
+      - "check:forbidden-literals"
+      - new-code-naming
+      - "check:vocabulary-prose"
+      - "check:namespace-tree"
+      - id-prefix-register
+      - harness-seat-binding
+      - prompt-conformance
+      - v1-frontmatter
+      - help-guide-coverage
+      - contract-schema-examples
+      - surface-map
+      - retired-phase-callers
+      - exports-parity
+  # GH-520 DEC-02/OQ-02: no extra evidence-only prefix is declared. The built-in
+  # exclusions (.changeset/ and the change's evidence artifacts) suffice for this
+  # repository; an addition must pass the closed grammar and takes its own
+  # decision because an exclusion can hide a product change.
+  evidence-paths: []
 provider:
   defaultChain: subscription-first
   credentials:

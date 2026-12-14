@@ -3792,3 +3792,343 @@ describe("GH-435 the three one-contract pages are registered and indexed", () =>
     );
   });
 });
+
+/**
+ * GH-520 TC-11 — the pages PH-05 reconciled state the facts this change
+ * delivered, and TDR-0094 is present with its index and register rows. Each
+ * row pins the page's current wording; every other case in this suite stays
+ * untouched.
+ */
+const CHG520_PAGES = [
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    required: [
+      "| `gate.outcome` | `gateSet`, `headSha`, `gates` | `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash`, `reusedFromSha` |",
+      "The five optional `gate.outcome` keys are the outcome's provenance",
+      "a payload carrying a key outside the required and optional sets is still an undeclared payload key",
+      "from the gate set, the head SHA and the three hashes when they are present",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    required: [
+      "## Gate tiers and outcome reuse",
+      "| `full` | The delivered twenty-one-step `pnpm check` chain, in its declared order | `delivery.merge.gates.v1` |",
+      "`delivery.gate.fast.v1` | Whole tier below 300 s, every step below 120 s on the reference host |",
+      "A recorded outcome is reusable only when all of these hold",
+      "it is a green full-tier outcome",
+      "fast-tier outcome is never accepted for a full-tier question",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "| `verify.tiers` | `{ fast, full }`, each an ordered list of step identifiers | absent |",
+      "| `verify.evidence-paths` | `string[]` | absent |",
+      "are refused `config.value.invalid` before any reuse is computed",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    required: [
+      "The fast tier completes below 300 s in total with a 120 s per-step ceiling on the reference host",
+      "the recorded reference-host run measured 122.46 s",
+      "group is `${{ github.workflow }}-${{ github.head_ref || github.ref_name }}`",
+      "`cancel-in-progress` is `${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/main-tools') }}`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      "A reused outcome satisfies it at the current head",
+      "A fast-tier outcome records under `delivery.gate.fast.v1`",
+    ],
+  },
+] as const;
+
+const TDR0094 = "TDR-0094-gate-outcome-reuse-and-ci-run-dedupe.md";
+
+export const chg520Violations = (
+  rows: readonly { readonly page: string; readonly required: readonly string[] }[],
+  pageText: (page: string) => string | undefined,
+  decisions: {
+    readonly record?: string;
+    readonly index?: string;
+    readonly register?: string;
+  },
+): string[] => {
+  const failures: string[] = [];
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`missing page: ${row.page}`);
+      continue;
+    }
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`missing required phrase: ${phrase} (${row.page})`);
+    }
+  }
+  if (decisions.record === undefined) failures.push("missing decision record: TDR-0094");
+  if (!(decisions.index ?? "").includes(`](${TDR0094})`)) {
+    failures.push("TDR-0094 is missing from doc/decisions/00-index.md");
+  }
+  if (!(decisions.register ?? "").includes(`](${TDR0094})`)) {
+    failures.push("TDR-0094 is missing from doc/decisions/00-register.md");
+  }
+  return failures;
+};
+
+describe("GH-520 TC-11 the reconciled pages and TDR-0094 state this change's facts", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+  const decisions = () => ({
+    record: pageText(`doc/decisions/${TDR0094}`),
+    index: pageText("doc/decisions/00-index.md"),
+    register: pageText("doc/decisions/00-register.md"),
+  });
+
+  test("every declared page states its facts and TDR-0094 is present and indexed", () => {
+    expect(chg520Violations(CHG520_PAGES, pageText, decisions())).toEqual([]);
+  });
+
+  test("a removed page phrase and a removed decision row each fail by name", () => {
+    const capsule = CHG520_PAGES[0];
+    const phrase = capsule.required[0];
+    const withoutPhrase = (page: string): string | undefined => {
+      const text = pageText(page);
+      return page === capsule.page && text !== undefined ? text.split(phrase).join("") : text;
+    };
+    expect(chg520Violations(CHG520_PAGES, withoutPhrase, decisions()).join("\n")).toContain(
+      `missing required phrase: ${phrase}`,
+    );
+    const withoutIndex = { ...decisions(), index: "" };
+    expect(chg520Violations(CHG520_PAGES, pageText, withoutIndex).join("\n")).toContain(
+      "TDR-0094 is missing from doc/decisions/00-index.md",
+    );
+    const withoutRegister = { ...decisions(), register: "" };
+    expect(chg520Violations(CHG520_PAGES, pageText, withoutRegister).join("\n")).toContain(
+      "TDR-0094 is missing from doc/decisions/00-register.md",
+    );
+  });
+});
+
+/**
+ * GH-517 TC-08 — the current-truth reconciliation for lifecycle finalization
+ * durability: the eight feature pages, the lifecycle guide, the two command
+ * references and the registry state the quality-gates recording path, the merge
+ * battery authority, the durable completion rule, the owner-gate pure rule and
+ * the late-confirmation reopen. A self-contained page-claim table (the GH-419
+ * idiom): every row carries at least one stale and one required phrase, and both
+ * directions are driven non-vacuously.
+ */
+type Gh517Row = {
+  readonly page: string;
+  readonly stale: readonly string[];
+  readonly required: readonly string[];
+};
+
+const GH517_PAGES = [
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-blockers.md",
+  "doc/spec/features/feature-open-items-store.md",
+  "doc/spec/features/feature-delivery-lifecycle.md",
+  "doc/spec/features/feature-brief.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-preflight.md",
+  "doc/guides/change-lifecycle.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/blockers.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+  "doc/planning/oss-tooling/cli-command-registry.md",
+] as const;
+
+const GH517_ROWS: readonly Gh517Row[] = [
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    stale: ["At admission, `workflow next` re-runs `preflight <ref>` on the current base"],
+    required: [
+      "A completed state is durable",
+      "`flagsConfirmed` and `ownerGatesCleared`",
+      "contract classify <ref> --confirm",
+      "flag-confirmed:<confirmation eventKey>",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    stale: ["`gates`-only value flag; `change` and `deploy`"],
+    required: [
+      "delivery.quality-gates.v1",
+      "runs it once as `bun run check`",
+      "no `merge.gate-verification` record",
+      "never satisfies the merge's freshness",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-blockers.md",
+    stale: ["five change-arm subcommands"],
+    required: [
+      "`sync` materializes each applicable unmet owner-signable add-on as one typed owner gate",
+      "Exactly two add-ons are",
+      "`irreversible` sign-off, met only by an `irreversible` signature,",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-open-items-store.md",
+    stale: ["(`add`, `clear`, `list`, `publish`, `answer`) and the `decisions` family"],
+    required: [
+      "owner gate: <flag> requires <name>",
+      "The brief's flag met-ness and `ownerGatesCleared` read the one pure rule",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-delivery-lifecycle.md",
+    stale: ["state reopening, the per-change artifact set, variant-aware"],
+    required: [
+      "Durable state completions (F-12)",
+      "Every applicable owner add-on is also cleared",
+      "delivery.quality-gates.v1",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-brief.md",
+    stale: ["whether the fold has reached each one"],
+    required: [
+      "cannot print `unmet` beside `open items: none`",
+      "`irreversible` sign-off is met only by an `irreversible` signature",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    stale: ["quality gates (/check, /check-fix), the fast changeset pre-check"],
+    required: [
+      "Lifecycle quality-gates recording (F-10)",
+      "fresh full `delivery.merge.gates.v1` battery",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-preflight.md",
+    stale: ["and again at admission to delivery"],
+    required: [
+      "A completed preflight is durable",
+      "never re-runs the check",
+      "the `step done` write keeps its declared admission guard",
+    ],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    stale: ["phase is reopened. `verify gates <ref>` evaluates"],
+    required: [
+      "The finalization order is",
+      "reason flag-confirmed:<eventKey>",
+      "delivery.quality-gates.v1",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/blockers.md",
+    stale: ["deterministic text and key and writes no duplicate on a re-run"],
+    required: [
+      "owner gate: <flag> requires <name>",
+      "two add-ons are",
+      "met only by a `protected-path` signature",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    stale: ["re-runs `preflight <ref>` on the current base"],
+    required: [
+      "A recorded completion is durable",
+      "`ownerGatesCleared`",
+      "flag-confirmed:<confirmation eventKey>",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/cli-command-registry.md",
+    stale: ["records one completion when the state's guard passes"],
+    required: [
+      "the non-head `--quality-gates` mode is the lifecycle recorder",
+      "one durable completion",
+    ],
+  },
+];
+
+export const gh517Violations = (
+  rows: readonly Gh517Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH517_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-517 page set is not the declared twelve");
+  }
+  for (const row of rows) {
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    for (const phrase of row.stale) {
+      if (text.includes(phrase)) failures.push(`${row.page}: stale phrase present: ${phrase}`);
+    }
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`${row.page}: missing required phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-517 TC-08 the current-truth surfaces state finalization durability", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the twelve declared pages are reconciled in both directions", () => {
+    expect(gh517Violations(GH517_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every stale arm fails by name", () => {
+    expect(gh517Violations(GH517_ROWS.slice(0, 11), pageText).join("\n")).toContain(
+      "is not the declared twelve",
+    );
+    const failures: string[] = [];
+    for (const row of GH517_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh517Violations(GH517_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every required arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH517_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? original.split(phrase).join("") : pageText(page);
+        const found = gh517Violations(GH517_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});

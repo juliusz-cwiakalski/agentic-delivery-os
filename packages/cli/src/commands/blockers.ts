@@ -9,18 +9,19 @@
 
 import {
   addOpenItem,
-  type ChangeTransactionOutcome,
-  deriveChangeIdempotencyKey,
-  highestRef,
-  type RankedOpenItem,
-  rankedOpenItems,
-  removeOpenItem,
   buildBlockerAnswerData,
   buildBlockerListData,
   buildBlockerPublishData,
+  type ChangeTransactionOutcome,
+  deriveChangeIdempotencyKey,
   evaluateBlockerGuard,
   formatBlockerQuestionId,
+  highestRef,
+  type OwnerAddOnReport,
   projectBlockerLaneResume,
+  type RankedOpenItem,
+  rankedOpenItems,
+  removeOpenItem,
   renderBlockerAnswerHuman,
   renderBlockerPublishHuman,
   renderBlockersHuman,
@@ -74,6 +75,10 @@ export type ChangeArmRuntime = {
   readonly clockIso: () => string;
   readonly read: (changeRef: string) => ChangeArmRead;
   readonly apply: (request: ChangeArmWrite) => Promise<ChangeTransactionOutcome>;
+  /** The one pure owner add-on rule over the change's signatures (GH-517 API-4). */
+  readonly readOwnerAddOns?: (
+    changeRef: string,
+  ) => Promise<OwnerAddOnReport | undefined> | OwnerAddOnReport | undefined;
 };
 
 /** The optional session port: recorded only, never called by this change (v0). */
@@ -345,12 +350,15 @@ export const createBlockersCommandDefinition = (
       if (subcommand === "answer" && positionals.length === 3 && isChangeRef(positionals[1])) {
         return changeAnswerHandler(runtime, flags, positionals);
       }
+      if (subcommand === "sync" && positionals.length === 2 && isChangeRef(positionals[1])) {
+        return changeSyncHandler(runtime, positionals);
+      }
     }
     if (subcommand === "list") return listHandler(runtime, flags, positionals);
     if (subcommand === "answer") return answerHandler(runtime, flags, positionals);
     if (subcommand === "publish") return publishHandler(runtime, flags, positionals);
     return invocationFailure(
-      "blockers requires one of: list, answer, publish (lane) or add, clear, list, publish, answer (change)",
+      "blockers requires one of: list, answer, publish (lane) or add, clear, list, publish, answer, sync (change)",
     );
   },
 });
@@ -679,6 +687,66 @@ const changePublishHandler = async (
       }),
     { role: "pm", keyParts: [type, text, owner, fallback ?? "", expiry ?? ""] },
   );
+};
+
+/**
+ * `blockers sync <ref>` — materialize exactly the applicable unmet
+ * owner-signable add-ons as typed owner gates (GH-517 API-3, DEC-04).
+ *
+ * One owner gate per missing add-on, with deterministic text and key, written
+ * through the one change-arm transaction; a re-run finds the stored gates and
+ * writes nothing.
+ */
+const changeSyncHandler = async (
+  runtime: BlockersCommandRuntime,
+  positionals: readonly string[],
+): Promise<BlockerSuccess | BlockerFailure> => {
+  const ref = positionals[1];
+  if (!isChangeRef(ref) || positionals.length !== 2) {
+    return invocationFailure("blockers sync requires: sync <ref>");
+  }
+  const arm = runtime.change;
+  if (arm === undefined) return invocationFailure("the change arm is not composed");
+  const report = await arm.readOwnerAddOns?.(ref);
+  if (report === undefined) {
+    return invocationFailure("the owner add-on read is not composed or is unreadable");
+  }
+  if (report.missing.length === 0) {
+    return { data: { arm: "change", ref, added: [], missing: [] } };
+  }
+  const read = arm.read(ref);
+  if (!read.ok) return changeFailure(read.code, read.detail);
+  const existingTexts = new Set(read.document.questions.map((question) => question.text));
+  const pending = report.missing.filter((addOn) => !existingTexts.has(addOn.text));
+  if (pending.length === 0) {
+    return { data: { arm: "change", ref, added: [], missing: [] } };
+  }
+  const added: number[] = [];
+  const result = await changeMutation(
+    runtime,
+    ref,
+    "sync",
+    (current) => {
+      let next = { ...current, generatedBy: "blockers sync@0.1.0" };
+      const texts = new Set(next.questions.map((question) => question.text));
+      for (const addOn of pending) {
+        if (texts.has(addOn.text)) continue;
+        const itemRef = highestRef(next) + 1;
+        next = addOpenItem(next, "questions", {
+          ref: itemRef,
+          text: addOn.text,
+          owner: "owner",
+          askedAt: arm.clockIso(),
+        });
+        texts.add(addOn.text);
+        added.push(itemRef);
+      }
+      return next;
+    },
+    { role: "pm", keyParts: pending.map((addOn) => addOn.key) },
+  );
+  if ("error" in result) return result;
+  return { data: { ...result.data, added, missing: pending.map((addOn) => addOn.key) } };
 };
 
 const changeAnswerHandler = async (
