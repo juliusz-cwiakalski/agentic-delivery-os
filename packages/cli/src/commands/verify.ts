@@ -30,6 +30,12 @@ import {
   type VerifyDeployRuntime,
 } from "./verify-deploy.js";
 import {
+  createVerifyGateRunHandler,
+  isGateRunReport,
+  renderGateRunHuman,
+  type VerifyGateRunCommandRuntime,
+} from "./verify-gate-run.js";
+import {
   createVerifyGatesHandler,
   createVerifyGatesHeadHandler,
   createVerifyGatesQualityHandler,
@@ -72,6 +78,8 @@ export type VerifyCommandRuntime = {
   readonly gates?: VerifyGatesCommandRuntime;
   /** The deploy reads; absent means the `deploy` subcommand is not composed. */
   readonly deploy?: VerifyDeployRuntime;
+  /** The gate-run orchestration; absent means `gate-run` is not composed. */
+  readonly gateRun?: VerifyGateRunCommandRuntime;
 };
 
 type VerifyFailure = { readonly ok: false; readonly error: Record<string, unknown> };
@@ -85,7 +93,7 @@ const failure = (
   summary: string,
 ): VerifyFailure => ({ ok: false, error: { kind, code, summary } });
 
-type VerifySubcommand = "change" | "gates" | "deploy";
+type VerifySubcommand = "change" | "gates" | "deploy" | "gate-run";
 
 type ParsedVerifyGrammar = {
   readonly subcommand: VerifySubcommand;
@@ -98,7 +106,10 @@ const parseGrammar = (positionals: readonly string[]): ParsedVerifyGrammar | Ver
   const changeRef = positionals[1];
   if (
     positionals.length !== 2 ||
-    (subcommand !== "change" && subcommand !== "gates" && subcommand !== "deploy") ||
+    (subcommand !== "change" &&
+      subcommand !== "gates" &&
+      subcommand !== "deploy" &&
+      subcommand !== "gate-run") ||
     changeRef === undefined ||
     changeRef.length === 0
   ) {
@@ -132,6 +143,9 @@ const gatesHandlerFor = (runtime: VerifyCommandRuntime): CommandHandler | undefi
 
 const deployHandlerFor = (runtime: VerifyCommandRuntime): CommandHandler | undefined =>
   runtime.deploy === undefined ? undefined : createVerifyDeployHandler(runtime.deploy);
+
+const gateRunHandlerFor = (runtime: VerifyCommandRuntime): CommandHandler | undefined =>
+  runtime.gateRun === undefined ? undefined : createVerifyGateRunHandler(runtime.gateRun);
 
 const isHeadReport = (
   data: unknown,
@@ -179,9 +193,9 @@ const isGatesReport = (data: unknown): data is VerifyGatesReport =>
 /**
  * Build the one verify command definition. `positionals.max` is two so a third
  * positional is rejected by the parser (`fallback.invocation`) before the
- * handler; `--head` is the one declared value-taking flag, scoped to the
- * `gates` subcommand by the handler. The first positional dispatches
- * `change` or `gates` after grammar validation.
+ * handler; `--head` and `--tier` are the declared value-taking flags, scoped to
+ * `gates` and `gate-run` by the handler. The first positional dispatches
+ * `change`, `gates`, `gate-run` or `deploy` after grammar validation.
  */
 export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): CommandDefinition => {
   const gatesHandler = gatesHandlerFor(runtime);
@@ -190,12 +204,13 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
   const gatesQualityHandler =
     runtime.gates === undefined ? undefined : createVerifyGatesQualityHandler(runtime.gates);
   const deployHandler = deployHandlerFor(runtime);
+  const gateRunHandler = gateRunHandlerFor(runtime);
   return {
     // GH-412 R40: `--head` is a flag of the `gates` subcommand only; the
     // single definition parses it for the sibling forms too, which the handler
     // refuses before any read.
-    flags: ["--head", "--quality-gates"],
-    requiresValue: ["--head"],
+    flags: ["--head", "--tier", "--quality-gates"],
+    requiresValue: ["--head", "--tier"],
     positionals: { max: 2 },
     humanSuccess: true,
     /**
@@ -203,30 +218,41 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
      * delivered single-target path keeps its error envelope and exit taxonomy.
      */
     exitProjection: (data) =>
-      isCrossRepositoryVerifyGatesReport(data) && data.overall === "fail"
+      (isCrossRepositoryVerifyGatesReport(data) && data.overall === "fail") ||
+      (isGateRunReport(data) && data.overall === "fail")
         ? "user-validation"
         : "success",
     humanText: (data, brand) =>
-      isHeadReport(data)
-        ? renderHeadHuman(data)
-        : isCrossRepositoryVerifyGatesReport(data)
-          ? renderCrossRepositoryVerifyGatesHuman(data, brand)
-          : isGatesReport(data)
-            ? renderVerifyGatesHuman(data, brand)
-            : isDeployReport(data)
-              ? renderDeployHuman(data, brand)
-              : undefined,
+      isGateRunReport(data)
+        ? renderGateRunHuman(data)
+        : isHeadReport(data)
+          ? renderHeadHuman(data)
+          : isCrossRepositoryVerifyGatesReport(data)
+            ? renderCrossRepositoryVerifyGatesHuman(data, brand)
+            : isGatesReport(data)
+              ? renderVerifyGatesHuman(data, brand)
+              : isDeployReport(data)
+                ? renderDeployHuman(data, brand)
+                : undefined,
     handler: (invocation) => {
       const grammar = parseGrammar(invocation.positionals);
       if ("ok" in grammar && grammar.ok === false) {
         return { error: grammar.error };
       }
       if (!("changeRef" in grammar)) return grammar;
+      const headFlag = invocation.flags["--head"];
+      const tierFlag = invocation.flags["--tier"];
       if (
-        (invocation.flags["--head"] !== undefined ||
-          invocation.flags["--quality-gates"] !== undefined) &&
-        grammar.subcommand !== "gates"
+        headFlag !== undefined &&
+        grammar.subcommand !== "gates" &&
+        grammar.subcommand !== "gate-run"
       ) {
+        return { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error };
+      }
+      if (invocation.flags["--quality-gates"] !== undefined && grammar.subcommand !== "gates") {
+        return { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error };
+      }
+      if (tierFlag !== undefined && grammar.subcommand !== "gate-run") {
         return { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error };
       }
       if (grammar.subcommand === "gates") {
@@ -249,6 +275,11 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
         return gatesHandler === undefined
           ? { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error }
           : gatesHandler(invocation);
+      }
+      if (grammar.subcommand === "gate-run") {
+        return gateRunHandler === undefined
+          ? { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error }
+          : gateRunHandler(invocation);
       }
       if (grammar.subcommand === "deploy") {
         return deployHandler === undefined

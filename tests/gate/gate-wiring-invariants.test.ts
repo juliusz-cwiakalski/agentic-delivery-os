@@ -12,6 +12,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import {
+  FAST_TIER_STEP_IDS,
+  GATE_CHAIN_STEP_IDS,
+  GATE_STEP_TABLE,
+} from "../../packages/core/src/contracts/index";
+import { gateTierPlan, resolveVerifyTiers } from "../../packages/core/src/domain/index";
+import {
   ALTERNATE_AGGREGATES,
   NAMED_CHECKS,
   validate as validateScriptSurface,
@@ -387,6 +393,77 @@ describe("TC-GHYG-001 the scratch file is ignored and every emitted byte is rela
         expect(value.includes(".."), value).toBe(false);
         expect(value).not.toContain("~");
         expect(value).not.toContain("://");
+      }
+    }
+  });
+});
+
+const TIER_CONFIG = (): unknown => parseYaml(read(".jaiship/config.yaml"));
+
+const declaredTierNode = (tier: "fast" | "full"): unknown => {
+  const document = TIER_CONFIG();
+  if (typeof document !== "object" || document === null || Array.isArray(document))
+    return undefined;
+  const verify = (document as Readonly<Record<string, unknown>>).verify;
+  if (typeof verify !== "object" || verify === null || Array.isArray(verify)) return undefined;
+  const raw = (verify as Readonly<Record<string, unknown>>).tiers;
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
+  return (raw as Readonly<Record<string, unknown>>)[tier];
+};
+
+describe("TC-07 the declared fast tier is a subset of the unchanged aggregate chain", () => {
+  const tiers = resolveVerifyTiers({
+    fast: declaredTierNode("fast"),
+    full: declaredTierNode("full"),
+  });
+
+  test("the declared tiers resolve and check:fast runs the shared projection", () => {
+    expect(tiers.ok).toBe(true);
+    expect(scripts()["check:fast"]).toBe("bun run scripts/gate/tier.ts fast");
+    expect(read("scripts/gate/tier.ts")).toContain("gateTierPlan");
+  });
+
+  test("the aggregate chain keeps its twenty-one declared argv vectors in order", () => {
+    const chain = scripts().check?.split(" && ") ?? [];
+    expect(chain).toEqual(GATE_CHAIN_STEP_IDS.map((id) => GATE_STEP_TABLE[id].argv.join(" ")));
+    expect(chain.length).toBe(21);
+    expect(scripts().check?.includes("check:fast")).toBe(false);
+    expect(scripts().check?.includes("scripts/gate/tier.ts")).toBe(false);
+  });
+
+  test("the fast tier projects ten steps including the structure step and no chain member is added", () => {
+    expect(tiers.ok).toBe(true);
+    if (!tiers.ok || !tiers.declared) return;
+    const fast = gateTierPlan(tiers.value, "fast");
+    expect(fast.ok).toBe(true);
+    if (!fast.ok) return;
+    expect(fast.plan.map((step) => step.identifier)).toEqual([...FAST_TIER_STEP_IDS]);
+    expect(fast.plan).toHaveLength(10);
+    expect(fast.plan.map((step) => step.identifier)).toContain("test-structure");
+    for (const step of fast.plan) {
+      const declaration = GATE_STEP_TABLE[step.identifier];
+      const refines = declaration.refines ?? step.identifier;
+      expect(GATE_CHAIN_STEP_IDS).toContain(refines);
+      expect(step.argv).toEqual(declaration.argv);
+    }
+    const full = gateTierPlan(tiers.value, "full");
+    expect(full.ok).toBe(true);
+    if (full.ok) expect(full.plan.map((step) => step.identifier)).toEqual([...GATE_CHAIN_STEP_IDS]);
+  });
+
+  test("every declared step's input paths avoid every declared evidence prefix", () => {
+    const document = TIER_CONFIG() as Readonly<Record<string, unknown>>;
+    const verify = document.verify as Readonly<Record<string, unknown>>;
+    const evidencePaths = (verify["evidence-paths"] as readonly string[] | undefined) ?? [];
+    for (const evidencePath of evidencePaths) {
+      const prefix = evidencePath.replace(/\/$/u, "");
+      for (const declaration of Object.values(GATE_STEP_TABLE)) {
+        for (const inputPath of declaration.inputPaths) {
+          const input = inputPath.replace(/\/$/u, "");
+          const overlaps =
+            prefix === input || prefix.startsWith(`${input}/`) || input.startsWith(`${prefix}/`);
+          expect(overlaps, `${evidencePath} vs ${inputPath}`).toBe(false);
+        }
       }
     }
   });
