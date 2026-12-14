@@ -52,6 +52,30 @@ const stems = (directory: string): readonly string[] =>
     .map((entry) => entry.slice(0, -3))
     .sort();
 
+const splitFrontmatter = (
+  text: string,
+): { readonly frontmatter: string; readonly body: string } => {
+  const lines = text.split("\n");
+  const close = lines.indexOf("---", 1);
+  if (lines.indexOf("---") !== 0 || close < 0) return { frontmatter: "", body: text };
+  return {
+    frontmatter: lines.slice(1, close).join("\n"),
+    body: lines.slice(close + 1).join("\n"),
+  };
+};
+
+/** The fixed Claude Code allowed-tools list for every generated agent. */
+const FIXED_ALLOWED_TOOLS = [
+  "Read",
+  "Write",
+  "Edit",
+  "Glob",
+  "Grep",
+  "Bash",
+  "WebFetch",
+  "mcp__*",
+] as const;
+
 const git = (args: readonly string[]): string =>
   spawnSync("git", args, { cwd: ROOT, encoding: "utf8" }).stdout ?? "";
 
@@ -331,6 +355,43 @@ describe("GH-519 AC-05 the regenerated seats carry the hardened text and the min
 
   test("one minor changeset names the five fixed packages", () => {
     const path = ".changeset/gh-519-seat-hardening-minor.md";
+    expect(existsSync(join(ROOT, path))).toBe(true);
+    const text = read(path);
+    const front = /^---\r?\n([\s\S]*?)\r?\n---/u.exec(text);
+    expect(front?.[1]).toBeDefined();
+    const entries = parseYaml(front?.[1] ?? "") as Record<string, unknown>;
+    expect(entries).toEqual({
+      "@delivery-os/core": "minor",
+      "@delivery-os/adapters": "minor",
+      "@delivery-os/cli": "minor",
+      "@delivery-os/mcp": "minor",
+      "@delivery-os/opencode": "minor",
+    });
+  });
+});
+
+describe("GH-527 AC-02 the regenerated seats mirror their bodies with a fixed allowed-tools list and no permissions block", () => {
+  test("pm, coder and contract-author generated bodies mirror the prompt bodies byte for byte", () => {
+    for (const name of ["pm", "coder", "contract-author"]) {
+      const source = read(`.opencode/agents/${name}.md`);
+      const generated = read(`${PLUGIN}/agents/${name}.md`);
+      expect(source, name).toContain("permissions:");
+      expect(splitFrontmatter(generated).body, name).toBe(splitFrontmatter(source).body);
+    }
+  });
+
+  test("each generated seat carries the fixed allowed-tools list and no permissions block", () => {
+    for (const name of ["pm", "coder", "contract-author"]) {
+      const text = read(`${PLUGIN}/agents/${name}.md`);
+      const front = parseYaml(splitFrontmatter(text).frontmatter) as Record<string, unknown>;
+      expect(front["allowed-tools"], name).toEqual([...FIXED_ALLOWED_TOOLS]);
+      expect(front.permissions, name).toBeUndefined();
+      expect(text, name).not.toContain("permissions:");
+    }
+  });
+
+  test("one minor changeset names the five fixed packages", () => {
+    const path = ".changeset/gh-527-seat-event-compat-peak-park-minor.md";
     expect(existsSync(join(ROOT, path))).toBe(true);
     const text = read(path);
     const front = /^---\r?\n([\s\S]*?)\r?\n---/u.exec(text);

@@ -4,6 +4,8 @@
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/.opencode/agents/contract-author.md
 description: Author the change contract through the contract family
 mode: all
+permissions:
+  - { action: question, resource: "*", effect: deny }
 claude:
   model: opus
 ---

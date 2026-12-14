@@ -40,3 +40,6 @@ notes:
   - text: "Pre-code read round 3 (final, ceiling): READY/PASS (verdict commit 3ea6ba8e5, record readiness-review/readiness-iter-3.md). RFIND-03 verified resolved on the rev 15 renumbering delta; RFIND-01 and RFIND-02 substance intact; no new findings; the verdict closed RFIND-01/02/03 (DoD met). Gates at rev 15: lint change pass, preflight pass (checks 7, misses 0), plan validate valid tier=full. Proceeding to delivery; `data` flag is active, so PH-01 (executor acceptance-author) runs first before the coder phases."
     type: info
     date: "2026-12-14"
+  - text: "PH-01 complete (acceptance-author, executor declared by contract): authored tests/acceptance/capsule-additive-keys.acceptance.test.ts for AC-03/AC-08/TC-11 (additive-key parse/preserve, capsuleDigest, v1/v2/v3, strict refusal table, strict append refusal, concurrent-append lock rehearsal). Step PH-01-S01 recorded (876a6f684); phase commit 59dc8a0c3. Verify: pnpm typecheck exit 0; pre-coder base run expected-red (9 tests: 1 pass, 8 fail where additive-read cases fail as expected). Handover not required for PH-01 (drafted only). Working tree clean."
+    type: info
+    date: "2026-12-14"
