@@ -172,6 +172,274 @@ describe("TC-STATE-016 POSIX permission matrix and fail-closed", () => {
   });
 });
 
+describe("GH-533 atomic creation at mode 0600 (TC-01, TC-02, TC-04)", () => {
+  const headerPathOf = (root: string, workspaceId = "workspace-a"): string =>
+    join(root, `header.${encodeURIComponent(workspaceId)}.json`);
+  const indexPathOf = (root: string, workspaceId = "workspace-a"): string =>
+    join(root, `index.${encodeURIComponent(workspaceId)}.sqlite`);
+  const documentPathOf = (root: string, name: string, workspaceId = "workspace-a"): string =>
+    join(root, `documents.${encodeURIComponent(workspaceId)}`, name);
+
+  test("TC-01 creation creates store files at exact 0600 under permissive umask 0o000", () => {
+    if (!POSIX) return;
+    process.umask(0o000);
+    const root = makeTempRoot("permissions-atomic-final");
+    try {
+      const identity = makeIdentity(root);
+      const edge = createNodeStateEdge();
+      const store = createSingleStateStore(identity, { driver: "sqlite", edge });
+      const acquired = store.acquireFence("writer");
+      expect(acquired.ok).toBe(true);
+      if (!acquired.ok) throw new Error("acquire failed");
+      expect(
+        store.append(acquired.value.handle, { kind: "park", recordKey: "k", payload: 1 }).ok,
+      ).toBe(true);
+      expect(
+        store.replaceDocument(acquired.value.handle, { name: "doc", content: { v: 1 } }).ok,
+      ).toBe(true);
+      const artifact = store.ensureStoreArtifact({
+        name: "audit-key.workspace-a.json",
+        randomBytes: 8,
+        create: (randomHex) => JSON.stringify({ key: randomHex }),
+        guardKinds: [],
+      });
+      expect(artifact.ok).toBe(true);
+      const artifactPath = artifact.ok
+        ? artifact.value.path
+        : join(root, "audit-key.workspace-a.json");
+      store.releaseFence(acquired.value.handle);
+
+      expect(mode(root)).toBe(0o700);
+      for (const path of [
+        headerPathOf(root),
+        ledgerPath(identity),
+        indexPathOf(root),
+        artifactPath,
+        documentPathOf(root, "doc"),
+      ]) {
+        expect(mode(path)).toBe(0o600);
+      }
+    } finally {
+      process.umask(originalUmask);
+      removeRoot(root);
+    }
+  });
+
+  test("TC-02 the creation observer sees only 0600 before ensureMode under umask 0o000", () => {
+    if (!POSIX) return;
+    process.umask(0o000);
+    const root = makeTempRoot("permissions-atomic-observe");
+    try {
+      const identity = makeIdentity(root);
+      const observations: { readonly path: string; readonly mode: number }[] = [];
+      const edge = createNodeStateEdge({
+        onFileCreated: (path: string) => {
+          observations.push({ path, mode: mode(path) });
+        },
+      });
+      const store = createSingleStateStore(identity, { driver: "sqlite", edge });
+      const acquired = store.acquireFence("writer");
+      expect(acquired.ok).toBe(true);
+      if (!acquired.ok) throw new Error("acquire failed");
+      expect(
+        store.append(acquired.value.handle, { kind: "park", recordKey: "k", payload: 1 }).ok,
+      ).toBe(true);
+      expect(
+        store.replaceDocument(acquired.value.handle, { name: "doc", content: { v: 1 } }).ok,
+      ).toBe(true);
+      const artifact = store.ensureStoreArtifact({
+        name: "audit-key.workspace-a.json",
+        randomBytes: 8,
+        create: (randomHex) => JSON.stringify({ key: randomHex }),
+        guardKinds: [],
+      });
+      expect(artifact.ok).toBe(true);
+      const artifactPath = artifact.ok
+        ? artifact.value.path
+        : join(root, "audit-key.workspace-a.json");
+      store.releaseFence(acquired.value.handle);
+
+      // On the base the factory ignores the option: no observations arrive.
+      expect(observations.length).toBeGreaterThan(0);
+      for (const observation of observations) {
+        expect({ path: observation.path, mode: observation.mode }).toEqual({
+          path: observation.path,
+          mode: 0o600,
+        });
+      }
+      const indexPath = indexPathOf(root);
+      const documentPath = documentPathOf(root, "doc");
+      const observedPaths = new Set(observations.map((observation) => observation.path));
+      for (const expected of [
+        headerPathOf(root),
+        ledgerPath(identity),
+        `${indexPath}.tmp`,
+        indexPath,
+        artifactPath,
+      ]) {
+        expect(observedPaths.has(expected)).toBe(true);
+      }
+      expect(observedPaths.has(`${documentPath}.tmp`) || observedPaths.has(documentPath)).toBe(
+        true,
+      );
+    } finally {
+      process.umask(originalUmask);
+      removeRoot(root);
+    }
+  });
+
+  test("TC-04 widened store paths and artifacts still fail closed and recover after repair", () => {
+    if (!POSIX) return;
+    const cases = [
+      { label: "header", widened: 0o644, restored: 0o600, pathOf: headerPathOf },
+      {
+        label: "ledger",
+        widened: 0o644,
+        restored: 0o600,
+        pathOf: (root: string): string => ledgerPath(makeIdentity(root)),
+      },
+      { label: "index", widened: 0o644, restored: 0o600, pathOf: indexPathOf },
+      {
+        label: "directory",
+        widened: 0o755,
+        restored: 0o700,
+        pathOf: (root: string): string => root,
+      },
+    ];
+    for (const item of cases) {
+      const root = makeTempRoot(`permissions-atomic-widened-${item.label}`);
+      try {
+        const identity = makeIdentity(root);
+        const seeded = createSingleStateStore(identity, {
+          driver: "sqlite",
+          edge: createNodeStateEdge(),
+        });
+        const acquired = seeded.acquireFence("seed");
+        expect(acquired.ok).toBe(true);
+        if (!acquired.ok) throw new Error("seed acquire failed");
+        expect(
+          seeded.append(acquired.value.handle, { kind: "park", recordKey: "k", payload: 1 }).ok,
+        ).toBe(true);
+        seeded.releaseFence(acquired.value.handle);
+
+        const target = item.pathOf(root);
+        const ledgerBefore = readFileSync(ledgerPath(identity));
+        chmodSync(target, item.widened);
+        const violated = createSingleStateStore(identity, {
+          driver: "sqlite",
+          edge: createNodeStateEdge(),
+        });
+        const read = violated.read({ requiredKeys: [] });
+        expect(read.ok).toBe(false);
+        if (!read.ok) {
+          expect(read.error.code).toBe("state.permission.denied");
+          expect(read.error.consequence).toBe("not_landed");
+          expect(read.error.location.path).toBe(target);
+        }
+        const attempted = violated.acquireFence("writer");
+        expect(attempted.ok).toBe(false);
+        if (!attempted.ok) {
+          expect(attempted.error.code).toBe("state.permission.denied");
+          expect(attempted.error.consequence).toBe("not_landed");
+        }
+        expect(readFileSync(ledgerPath(identity)).equals(ledgerBefore)).toBe(true);
+
+        chmodSync(target, item.restored);
+        const restored = createSingleStateStore(identity, {
+          driver: "sqlite",
+          edge: createNodeStateEdge(),
+        });
+        expect(restored.read({ requiredKeys: ["k"] }).ok).toBe(true);
+        const reacquired = restored.acquireFence("writer");
+        expect(reacquired.ok).toBe(true);
+        if (!reacquired.ok) throw new Error("restored acquire failed");
+        expect(
+          restored.append(reacquired.value.handle, { kind: "park", recordKey: "k2", payload: 2 })
+            .ok,
+        ).toBe(true);
+        restored.releaseFence(reacquired.value.handle);
+      } finally {
+        removeRoot(root);
+      }
+    }
+  });
+
+  test("TC-04 a widened artifact refuses on readStoreArtifact and ensureStoreArtifact, not on open", () => {
+    if (!POSIX) return;
+    const root = makeTempRoot("permissions-atomic-artifact");
+    try {
+      const identity = makeIdentity(root);
+      const seeded = createSingleStateStore(identity, {
+        driver: "sqlite",
+        edge: createNodeStateEdge(),
+      });
+      const acquired = seeded.acquireFence("seed");
+      expect(acquired.ok).toBe(true);
+      if (!acquired.ok) throw new Error("seed acquire failed");
+      expect(
+        seeded.append(acquired.value.handle, { kind: "park", recordKey: "k", payload: 1 }).ok,
+      ).toBe(true);
+      seeded.releaseFence(acquired.value.handle);
+
+      const artifactName = "audit-key.workspace-a.json";
+      const request = {
+        name: artifactName,
+        randomBytes: 8,
+        create: (randomHex: string): string => JSON.stringify({ key: randomHex }),
+        guardKinds: [] as string[],
+      };
+      const created = seeded.ensureStoreArtifact(request);
+      expect(created.ok).toBe(true);
+      if (!created.ok) throw new Error("artifact seed failed");
+      const artifactPath = created.value.path;
+      expect(mode(artifactPath)).toBe(0o600);
+
+      chmodSync(artifactPath, 0o644);
+      const violated = createSingleStateStore(identity, {
+        driver: "sqlite",
+        edge: createNodeStateEdge(),
+      });
+      // openFailure does not check artifacts; refusal lives on the artifact seam.
+      expect(violated.read({ requiredKeys: [] }).ok).toBe(true);
+
+      const readBack = violated.readStoreArtifact({ name: artifactName });
+      expect(readBack.ok).toBe(false);
+      if (!readBack.ok) {
+        expect(readBack.error.code).toBe("state.permission.denied");
+        expect(readBack.error.consequence).toBe("not_landed");
+        expect(readBack.error.location.path).toBe(artifactPath);
+      }
+      const ensured = violated.ensureStoreArtifact(request);
+      expect(ensured.ok).toBe(false);
+      if (!ensured.ok) {
+        expect(ensured.error.code).toBe("state.permission.denied");
+        expect(ensured.error.consequence).toBe("not_landed");
+        expect(ensured.error.location.path).toBe(artifactPath);
+      }
+
+      chmodSync(artifactPath, 0o600);
+      const repaired = createSingleStateStore(identity, {
+        driver: "sqlite",
+        edge: createNodeStateEdge(),
+      });
+      const repairedRead = repaired.readStoreArtifact({ name: artifactName });
+      expect(repairedRead.ok).toBe(true);
+      if (repairedRead.ok) {
+        expect(repairedRead.value.path).toBe(artifactPath);
+        expect(repairedRead.value.content).toBe(created.value.content);
+      }
+      const repairedEnsure = repaired.ensureStoreArtifact(request);
+      expect(repairedEnsure.ok).toBe(true);
+      if (repairedEnsure.ok) {
+        expect(repairedEnsure.value.created).toBe(false);
+        expect(repairedEnsure.value.content).toBe(created.value.content);
+      }
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
 describe("TC-STATE-017 Windows ACL contract, platform-conditional", () => {
   test("the foreign-grant matcher rejects every non-current-user principal form", () => {
     expect(hasForeignAclGrant("BUILTIN\\Users:(RX)")).toBe(true);
