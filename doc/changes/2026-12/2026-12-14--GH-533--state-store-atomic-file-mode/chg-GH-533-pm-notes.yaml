@@ -1,0 +1,24 @@
+change_id: GH-533
+title: "State store files are created atomically with mode 0600 so concurrent writers never observe a transient wide-mode file and refuse state.permission.denied"
+branch: fix/GH-533/state-store-atomic-file-mode
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Intake. Ticket GH-533 is OPEN with labels bug/change/priority:high and milestone `M6: Efficient change delivery` (number 7) attached; the earlier blocked milestone note in .ai/local/pm-context.yaml is superseded by the attachment. No change folder and no pull request existed; worktree was detached at the main-tools tip b31990a8e (equal to origin/main-tools), and branch `fix/GH-533/state-store-atomic-file-mode` is created from that tip. Ticket scope: state store files (header, ledger, index, artifacts) are created atomically with mode 0600 so concurrent writers never observe a transient 0644 window and refuse state.permission.denied; a deterministic regression test proves creation never exposes a wider mode and the GH-472 concurrency rehearsal passes reliably; permission verification is not weakened (a genuinely widened file still refuses state.permission.denied). Spec cross-check: feature-state-layer.md §3 least-privilege permissions states 0600 is applied after creation and verified on open, so the parenthetical deferred mode-set window is a documentation gap this change must reconcile in the system_spec_update phase."
+    type: info
+    date: "2026-12-14"
+  - text: "Contract revision 1 authored by @contract-author through the contract family (commit 7c13cdd14): changeType fix, 6 criteria AC-01..06, 10 facts, 4 decisions, 3 OQ with defaults, 6 proofs, 5 test slots, 2 phases (PH-01 atomic 0600 creation at the runtime edge plus deterministic regression/conformance/rehearsal; PH-02 reconcile feature-state-layer.md permission wording and patch changeset), deliveryRequest title `fix(GH-533): create state store files atomically at mode 0600`, milestone `M6: Efficient change delivery`. Flags proposed from the declared paths and confirmed: thin-coverage, contract, first-of-a-kind (pm role), data, irreversible, security, protected-path (owner role; owner-authored ticket and owner's standing delivery direction). Shape flagged (active flags, 2 phases). `lint change` exit 0, `preflight` pass 7/7 checks 0 misses 15 commands exit 0, `plan validate` valid/full/readyForDevelopment true. Fold progressed intake -> contract -> preflight through `workflow next`."
+    type: info
+    date: "2026-12-14"
