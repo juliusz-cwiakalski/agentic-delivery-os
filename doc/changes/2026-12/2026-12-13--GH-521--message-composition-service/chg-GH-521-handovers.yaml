@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-521"
-revision: 2
+revision: 3
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -32,4 +32,20 @@ handovers:
     nextInputs:
       - "packages/core/src/messages/registry.ts"
       - "the context fixtures under tests/fixtures/message/contexts/"
+    evidence: []
+  - phase: "PH-03"
+    done:
+      - "message.template registry, five-layer resolver and config branch with TC-05 tests"
+      - "pure renderer with golden fixtures and determinism (TC-04)"
+      - "validator rules and commitlint-last coverage (TC-07)"
+      - "read-only message family render/show/lint/explain/pr/landing (TC-06)"
+    deviations:
+      - "changeset .changeset/gh-521-message-composition-minor.md landed now, before the first full-suite gate; the plan declares it at PH-07"
+      - "root-help registration deferred to PH-07: the structure mount tests equate the help family set with PROMPT_REQUIRED_COMMANDS, which the plan assigns to PH-07"
+      - "config-baseline, port inventory, config-schema and dispatch-invariance snapshots updated for the additive message branch"
+    openRisks:
+      - "PH-03 title is 97 chars with the header; --from-phase refuses pre-fix (PH-04)"
+    nextInputs:
+      - "packages/core/src/messages/render.ts"
+      - "packages/cli/src/commands/message.ts"
     evidence: []
