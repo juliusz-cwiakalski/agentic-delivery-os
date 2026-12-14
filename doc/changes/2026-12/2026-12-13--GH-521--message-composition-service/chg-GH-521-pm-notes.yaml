@@ -85,3 +85,6 @@ notes:
   - text: "DoD blocked on the owner gate: state dod, brief revision 37. All dod facts met except ownerGatesCleared — owner add-on gate(s) unmet: irreversible:sign-off (surface map proposes irreversible on .changeset/**). `jaiship blockers sync GH-521` materialized typed owner gate question ref 1 'owner gate: irreversible requires sign-off' (owner: owner) on the change arm (revision 5). The owner must sign with `jaiship blockers answer GH-521 1 --flag irreversible`; then run `jaiship workflow next GH-521` to complete dod and reach the pr state. PM did not forge the owner signature."
     type: info
     date: "2026-12-14"
+  - text: "Owner gate signed by CEO-agent under user-delegated autonomous authority (change.classified irreversible event 2026-12-14T22:04:39Z); fold advanced dod -> pr (dod complete commit dac1a2731). pr state: sync up-to-date (behind false, consumed false — no-work arm, no synced-head gate/push/CI acts); branch pushed via `jaiship push GH-521` (head dac1a2731, verdict pushed); pull request created by @pr-manager from `jaiship message pr GH-521 --json` verbatim (title feat(core): compose commit, pr and squash messages from one context; base main-tools <- head feat/GH-521/message-composition-service; no Closes). PR URL: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/535"
+    type: info
+    date: "2026-12-14"
