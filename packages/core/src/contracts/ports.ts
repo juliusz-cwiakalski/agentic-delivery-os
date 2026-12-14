@@ -12,6 +12,7 @@
  */
 import type { AdapterCapabilityDeclaration } from "./adapter-capabilities.js";
 import type { CredentialReference } from "./credentials.js";
+import type { ProductTreeEntry } from "./product-tree.js";
 
 /** The provider class an external system instance represents (DM-1). */
 export type ExternalSystemKind = "tracker" | "vcs" | "ci";
@@ -420,4 +421,38 @@ export type ChangeRepositoryPort = {
 /** The injected clock the transaction stamps writes with. */
 export type ChangeClockPort = {
   readonly nowIso: () => string;
+};
+
+/** The closed tree-read refusal codes (GH-520 PH-02, API-2). */
+export const TREE_READ_REFUSAL_CODES = [
+  "tree.invalid-commit",
+  "tree.read-failed",
+  "tree.oversized",
+  "tree.malformed",
+] as const;
+
+/** One tree-read refusal code. */
+export type TreeReadRefusalCode = (typeof TREE_READ_REFUSAL_CODES)[number];
+
+/** One bounded tree-read request: one commit, no path filter and no walk. */
+export type TreeReadRequest = {
+  readonly commitSha: string;
+};
+
+/** The bounded tree read: the entries or one classified refusal. */
+export type TreeReadResult =
+  | {
+      readonly ok: true;
+      readonly entries: readonly ProductTreeEntry[];
+      readonly truncated: false;
+    }
+  | {
+      readonly ok: false;
+      readonly code: TreeReadRefusalCode;
+      readonly detail: string;
+    };
+
+/** The injected tree read port: one bounded committed-tree read per request. */
+export type TreeReadPort = {
+  readonly readTree: (request: TreeReadRequest) => Promise<TreeReadResult>;
 };

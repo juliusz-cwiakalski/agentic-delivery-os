@@ -68,6 +68,7 @@ import {
   readDispatchAuthorityFact,
   readDispatchIdentityMarkerText,
   readHostIndexFile,
+  commitlintExecFileRunner,
   readLocalPmContext,
   readOwnerHoldMarker,
   readPmNotesText,
@@ -86,6 +87,7 @@ import {
   createGitFetchSeam,
   createGitMergeSeam,
   createGitPushSeam,
+  createGitTreeReadPort,
   createInstallSourceRead,
   type GitChildRunner,
   type GitPushChildRunner,
@@ -236,6 +238,8 @@ import {
   foldFindings,
   foldStepState,
   foldWorkflowState,
+  type GateRunPorts,
+  type GateRunRequest,
   globToRegExp,
   type HandoverEvidence,
   type HarnessSettings,
@@ -317,6 +321,7 @@ import {
   proposeFlags,
   protectedTouches,
   queueParkRecordKey,
+  type RecordedGateOutcome,
   rankBlockerQuestions,
   readActiveLeases,
   readDaemonHeartbeat,
@@ -331,6 +336,7 @@ import {
   readQueueEntries,
   readQueueParks,
   readTelemetryAsyncIntent,
+  recordedGateOutcomeOf,
   recoverQueueParks,
   releaseLandedPeakParks,
   releaseQueueLease,
@@ -358,6 +364,7 @@ import {
   runContractWrite,
   runDispatchLanePush,
   runDispatchTrackerLadder,
+  runGateRun,
   runLaneSync,
   runObservationOf,
   runPreflight,
@@ -552,6 +559,7 @@ import {
   TELEMETRY_RUN_ID_UNAVAILABLE,
   type TelemetryIngestSink,
   VERIFY_GATES_CI_RUN_LIMIT,
+  VERIFY_GATES_INTEGRATION_BASE,
   type WorkflowFactSource,
   type WorkflowFactSourceMap,
   type WorkItem,
@@ -3838,12 +3846,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const read = contractRead(changeRef);
       return read.ok ? deriveWorkflowShape(read.document) : undefined;
     };
-    const verifyRuntime = createVerifyCommandRuntime({
-      store,
-      changesDirectory,
-      fs: notesFs,
-      readShape: workflowShapeOf,
-    });
     const readChangeFolder = (changeRef: string): string | undefined =>
       relativeChangeFolder({
         changeRef,
@@ -3851,6 +3853,121 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         repoRoot: cwd,
         fs: notesFs,
       });
+
+    /** The one resolved project configuration's `verify` node, or absent. */
+    const verifyConfigurationNode = (key: string): unknown => {
+      const { acquired, resolved } = projectConfigurationOnce;
+      if (!acquired.ok || resolved === undefined || !resolved.ok) return undefined;
+      const verify = resolved.value.values.verify;
+      return isRecord(verify) ? verify[key] : undefined;
+    };
+    const gateRunTree = createGitTreeReadPort({ cwd });
+    const gateRunCapsule = createCapsuleProducerPort({ changesDirectory, nowIso });
+    const readToolchainPins = ():
+      | { bunVersion: string; packageManager: string; lockfileSha: string }
+      | undefined => {
+      try {
+        const bunVersion = readFileSync(join(cwd, ".bun-version"), "utf8").trim();
+        const manifest: unknown = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
+        const packageManager =
+          isRecord(manifest) && typeof manifest.packageManager === "string"
+            ? manifest.packageManager
+            : undefined;
+        if (bunVersion.length === 0 || packageManager === undefined) return undefined;
+        return {
+          bunVersion,
+          packageManager,
+          lockfileSha: createHash("sha256")
+            .update(readFileSync(join(cwd, "pnpm-lock.yaml")))
+            .digest("hex"),
+        };
+      } catch {
+        return undefined;
+      }
+    };
+    const readGateRunRecorded = (changeRef: string): readonly RecordedGateOutcome[] => {
+      const folder = readChangeFolder(changeRef);
+      if (folder === undefined) return [];
+      const file = join(isAbsolute(folder) ? folder : join(cwd, folder), "events.jsonl");
+      try {
+        const parsed = parseCapsuleEvents(readFileSync(file, "utf8"));
+        if (!parsed.ok) return [];
+        const outcomes: RecordedGateOutcome[] = [];
+        for (const event of parsed.events) {
+          if (event.kind !== "gate.outcome") continue;
+          const outcome = recordedGateOutcomeOf(event.payload);
+          if (outcome !== undefined) outcomes.push(outcome);
+        }
+        return outcomes;
+      } catch {
+        return [];
+      }
+    };
+    // GH-520 DEC-04: the orchestration passes the tier-aware bound through
+    // the injected spawn port — the fast tier carries 120_000 ms from
+    // context.timeoutMs, while the full tier passes undefined and this port
+    // forwards 0 (execFile timeout 0 means no per-step kill), so a full-tier
+    // step may legitimately run the whole battery.
+    const GATE_RUN_SPAWN_REFUSED_EXIT_CODE = 1;
+    const gateRunPorts: GateRunPorts = {
+      readHead: () => {
+        const result = processGitRunner("git", ["rev-parse", "HEAD"], { cwd });
+        return result.status === 0 ? result.stdout.trim() : undefined;
+      },
+      readMergeBase: () => {
+        const result = processGitRunner(
+          "git",
+          ["merge-base", `origin/${VERIFY_GATES_INTEGRATION_BASE}`, "HEAD"],
+          { cwd },
+        );
+        return result.status === 0 ? result.stdout.trim() : undefined;
+      },
+      readTree: gateRunTree,
+      readToolchainPins,
+      readDirtyPaths: () => {
+        const result = processGitRunner("git", ["status", "--porcelain"], { cwd });
+        if (result.status !== 0) return ["."];
+        return result.stdout
+          .split("\n")
+          .filter((line) => line.length > 0)
+          .map((line) => {
+            const raw = line.slice(3);
+            const arrow = raw.indexOf(" -> ");
+            return arrow < 0 ? raw : raw.slice(arrow + 4);
+          });
+      },
+      readRecordedOutcomes: readGateRunRecorded,
+      readTiers: () => verifyConfigurationNode("tiers"),
+      readEvidencePaths: () => verifyConfigurationNode("evidence-paths"),
+      isCommittedDirectory: (prefix) =>
+        processGitRunner("git", ["cat-file", "-e", `HEAD:${prefix}`], { cwd }).status === 0,
+      changeFolderOf: readChangeFolder,
+      appendOutcome: gateRunCapsule,
+      redactOutput: (text) => text.split(cwd).join("<repo>").split(homeDirectory).join("~"),
+      spawnStep: async (argv, context) => {
+        const [file, ...args] = argv;
+        if (file === undefined) return { exitCode: GATE_RUN_SPAWN_REFUSED_EXIT_CODE };
+        const result = await commitlintExecFileRunner(file, args, {
+          cwd,
+          timeout: context.timeoutMs ?? 0,
+        });
+        return {
+          exitCode: result.status,
+          output: `${result.stdout}\n${result.stderr}`,
+        };
+      },
+    };
+    const verifyRuntime = {
+      ...createVerifyCommandRuntime({
+        store,
+        changesDirectory,
+        fs: notesFs,
+        readShape: workflowShapeOf,
+      }),
+      gateRun: {
+        runGateRun: (request: GateRunRequest) => runGateRun(request, gateRunPorts),
+      },
+    };
 
     const commitOptions = createProductionCommitRuntimeOptions({
       store,

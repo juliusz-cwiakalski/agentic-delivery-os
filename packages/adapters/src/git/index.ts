@@ -775,6 +775,10 @@ export {
   type WatchdogGitSeam,
   type WatchdogGitSeamOptions,
 } from "./watchdog.js";
+export {
+  createGitTreeReadPort,
+  type GitTreeReadPortOptions,
+} from "./product-tree.js";
 
 /**
  * The synchronous local runner the install source reads consume (GH-415 DM-7).

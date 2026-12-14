@@ -5,6 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parse } from "yaml";
 
 const ROOT = process.cwd();
 const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
@@ -94,6 +95,54 @@ describe("GH-418 V1-frontmatter invariant wiring", () => {
       "tests/checks/agent-resolution-fixture.test.ts",
     ]) {
       expect(existsSync(join(ROOT, file)), file).toBe(true);
+    }
+  });
+});
+
+type WorkflowJob = {
+  readonly name?: string;
+  readonly if?: unknown;
+};
+
+type CiWorkflow = {
+  readonly on?: {
+    readonly push?: { readonly branches?: readonly string[] };
+    readonly pull_request?: { readonly branches?: readonly string[] };
+  };
+  readonly concurrency?: { readonly group?: unknown; readonly ["cancel-in-progress"]?: unknown };
+  readonly jobs?: Readonly<Record<string, WorkflowJob>>;
+};
+
+const CI_GROUP = "${{ github.workflow }}-${{ github.head_ref || github.ref_name }}";
+const CI_CANCEL =
+  "${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/main-tools') }}";
+
+/** The declared cancellation rule, evaluated for one ref (the expression's meaning). */
+const cancels = (ref: string): boolean =>
+  !(ref === "refs/heads/main" || ref === "refs/heads/main-tools");
+
+describe("GH-520 CI run dedupe", () => {
+  const workflow = parse(ci) as CiWorkflow;
+
+  test("one head-keyed group dedupes a push and a pull_request of one branch", () => {
+    expect(workflow.concurrency?.group).toBe(CI_GROUP);
+    expect(workflow.concurrency?.["cancel-in-progress"]).toBe(CI_CANCEL);
+    expect(cancels("refs/heads/main")).toBe(false);
+    expect(cancels("refs/heads/main-tools")).toBe(false);
+    expect(cancels("refs/heads/feat/GH-520/gate-outcome")).toBe(true);
+    expect(cancels("refs/pull/520/merge")).toBe(true);
+  });
+
+  test("the triggers and the twenty-four jobs keep their posture", () => {
+    expect(workflow.on?.push?.branches).toEqual(["main", "main-tools", "feat/**", "fix/**"]);
+    expect(workflow.on?.pull_request?.branches).toEqual(["main", "main-tools"]);
+    const jobs = Object.entries(workflow.jobs ?? {});
+    expect(jobs).toHaveLength(24);
+    for (const [jobId, job] of jobs) {
+      expect(typeof job.name, jobId).toBe("string");
+      expect(job.name?.length ?? 0, jobId).toBeGreaterThan(0);
+      // No job-level event condition: every job still runs on both triggers.
+      expect(job.if, jobId).toBeUndefined();
     }
   });
 });

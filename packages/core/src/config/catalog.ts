@@ -363,13 +363,20 @@ const MERGE_BRANCH = {
 } as const satisfies CatalogField;
 
 /**
- * The typed `verify` branch (GH-300 DM-1, D-6 item 6).
+ * The typed `verify` branch (GH-300 DM-1, D-6 item 6; GH-520 API-5).
  *
- * One key, `verify.suite-map`, default absent: no default map is invented. The
- * branch constrains whole-document validity for consumers that resolve the
- * merged tree; it is NOT a validator for this node (it cannot express the
- * identifier grammar, the length and cap bounds, or list uniqueness), and the
- * gates surface never consumes its whole-document outcome for the map.
+ * `verify.suite-map` constrains whole-document validity for consumers that
+ * resolve the merged tree; it is NOT a validator for this node (it cannot
+ * express the identifier grammar, the length and cap bounds, or list
+ * uniqueness), and the gates surface never consumes its whole-document outcome
+ * for the map.
+ *
+ * `verify.tiers` declares the ordered step identifiers per tier and
+ * `verify.evidence-paths` the extra evidence-only prefixes. The branch declares
+ * their shape only; the pure reader in `#domain` owns the closed step
+ * vocabulary, the tier membership, the full tier's chain order and the closed
+ * evidence-path grammar. Every key is default absent: no tier and no extra
+ * prefix is invented.
  */
 export const VERIFY_BRANCH = {
   type: "object",
@@ -391,6 +398,14 @@ export const VERIFY_BRANCH = {
         local: { type: "array", items: { type: "string" } },
       },
     },
+    tiers: {
+      type: "object",
+      fields: {
+        fast: { type: "array", items: { type: "string" } },
+        full: { type: "array", items: { type: "string" } },
+      },
+    },
+    "evidence-paths": { type: "array", items: { type: "string" } },
   },
 } as const satisfies CatalogField;
 

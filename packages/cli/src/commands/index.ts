@@ -181,6 +181,12 @@ export type {
   VerifyDeployRuntime,
 } from "./verify-deploy.js";
 export { createVerifyDeployHandler, isDeployReport } from "./verify-deploy.js";
+export {
+  createVerifyGateRunHandler,
+  isGateRunReport,
+  renderGateRunHuman,
+  type VerifyGateRunCommandRuntime,
+} from "./verify-gate-run.js";
 export type { VerifyGatesCommandRuntime } from "./verify-gates.js";
 export type { WatchdogCommandRuntime } from "./watchdog.js";
 export { createWatchdogCommandDefinition } from "./watchdog.js";
