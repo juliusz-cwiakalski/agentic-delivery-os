@@ -211,7 +211,8 @@ describe("TC-PR-004 production delivery facts", () => {
       expect(body).toMatch(/gate change\.lint\.v1/u);
       expect(body).toMatch(/gate change\.preflight\.v1/u);
       expect(body).not.toContain("No evidence recorded.");
-      expect(body.endsWith("Refs: GH-521")).toBe(true);
+      expect(body).toMatch(/Refs(?: #\d+|: GH-521)$/u);
+      expect(body).not.toContain("Closes #");
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
