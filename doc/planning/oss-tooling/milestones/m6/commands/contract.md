@@ -37,10 +37,12 @@ Seven verbs, one work-item reference and one declared `--role` on every write. N
 verb reads stdin and none prompts. The global `--json`, `--verbose` and
 `--pretty` flags are accepted. Every write lands one commit whose message is
 rendered from a `delivery.message.context.v1` object by the one message service:
-`<changeType>(contract): <the verb>` — `docs(contract): contract set`,
-`chore(contract): classify the change flags` — with the reason and one line per
-stored identifier in the body, and `Refs`, `Contract-Revision`, `Role`, `Areas`
-and `Generated-by` as the trailers.
+`<changeType>(contract): <the verb>` — the stored contract's `changeType`, or the
+creation form's, with `docs` as the write fallback and `chore` for a
+classification — with the reason and one line per stored identifier in the body,
+the stored title and `changeType`, the resulting revision and the operation
+timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
+`Generated-by` as the trailers.
 
 ## Inputs
 

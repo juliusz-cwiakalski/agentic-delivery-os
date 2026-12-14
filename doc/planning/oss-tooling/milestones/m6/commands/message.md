@@ -31,7 +31,12 @@ jaiship message landing <ref> [--json]
 Six verbs. Only `render` reads stdin (`--context -`); no verb prompts. The
 declared flags are `--context`, `--channel`, `--layers` and `--effective`, and the
 global `--json`, `--verbose` and `--pretty` are accepted; an undeclared flag is
-refused. Each verb prints one machine envelope with `--json`.
+refused. Each verb prints one machine envelope with `--json`. Without `--json` every verb
+prints deterministic human text from the same data: `render` prints the whole
+message, `show` prints each template line and with `--layers` each layer's
+contributed diff, `lint` prints the template count and failures, `explain` prints
+the sha, operation, template, context hash and trailer lines, and `pr` and
+`landing` print the title and body.
 
 ## Inputs
 
@@ -62,8 +67,8 @@ refused. Each verb prints one machine envelope with `--json`.
 | `show` | Every template the operation kind declares, with its id, channel, winning layer, declaring layers and the template body; `--layers` adds each declaring layer, the templates it contributes and their contributed override diffs. |
 | `lint` | The template count and every failure: a template whose `from` path does not exist for its operation, a trailer key outside the vocabulary, a limit above the global cap, and a layer document that does not parse. A failure exits 1 with the user-validation projection. |
 | `explain` | The operation, template id, template version, context hash and trailers `commit.telemetry` recorded for that commit; a commit with no record is refused rather than guessed. |
-| `pr` | `{ref, surface: "pr", title, body}`: the title is the contract's delivery request title, and the body is the description, then `## Evidence`, then `## Risk and rollback` with at most three declared risk pairs, then `Refs #<n>` or, when the contract declares `deliveryRequest.closes`, `Closes #<n>`. |
-| `landing` | `{ref, surface: "landing", title, body}`: the declared squash title and the authored squash body with its bounded `Evidence:` block, its trailers and `Closes: #<n>` only under the same declaration. |
+| `pr` | `{ref, surface: "pr", title, body}`: the title is the contract's delivery request title, and the body is the description, then `## Evidence` when evidence is supplied, then `## Risk and rollback` with at most three declared risk pairs, then `Closes #<n>` when the contract declares `deliveryRequest.closes` and a pull request number is resolved, `Refs #<n>` when a number is resolved otherwise, or the `Refs: <ref>` trailer when none is. |
+| `landing` | `{ref, surface: "landing", title, body}`: the declared squash title and the authored squash body with its bounded `Evidence:` block when evidence is supplied, its `Refs`, optional `Areas`, `Generated-by`, optional `Co-authored-by` trailers and `Closes: #<n>` only under the same declaration. |
 
 The renderer is pure: the same context and template produce the same bytes on
 every run and under every locale, because it reads no clock, filesystem, locale or
@@ -80,9 +85,15 @@ without a warning.
 | `message.registry.missing` | `show` names an operation kind no template declares. |
 | `message.authored.over-bound` | `pr` reads a description over the declared bound, or `landing` reads an authored squash body over the 60-line or 6,000-character bound; nothing is truncated. |
 | `message.layer.invalid` | `lint` reads a layer document that does not parse. |
+| `message.template.from.missing`, `message.template.trailer.unknown`, `message.template.limit.exceeded`, `message.template.channel.missing`, `message.registry.duplicate`, `message.registry.invalid` | `lint` reports a template source, trailer key, limit, channel/operation, duplicate id or channel coverage failure; each is a declared `message` kind identity with the user-validation projection. |
 | `input.value.rejected` | A verb is called without its required argument or flag, or `render` is given a channel other than `commit`, `pr` or `squash`. |
 
-A refusal creates no message and writes nothing.
+A rendered message that breaks a validator rule returns its declared `message.*`
+code (`message.header.invalid`, `message.scope.unknown`,
+`message.subject.too-long`, `message.line.too-long`, `message.body.too-long`,
+`message.refs.missing`, `message.refs.foreign`, `message.trailer.empty`,
+`message.subject.path`, `message.squash.inventory`). A refusal creates no message
+and writes nothing.
 
 ## What stays unchanged
 

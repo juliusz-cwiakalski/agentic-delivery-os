@@ -109,7 +109,7 @@ The ranking is one pure order over the three lists: blockers first, then questio
 
 `blockers answer <ref> <item-ref> [--text <answer>]` closes a question or an owner gate as the owner. The item leaves the store through the write transaction, and the commit that removes it is the answer's record: the verb builds a `delivery.message.context.v1` for the `blockers.answered` operation and hands that context to the transaction, so the commit primitive renders it through the `blockers.answered.v1` template, validates the bytes, selects no transport, makes no model call and spends no tokens ([Commit Primitive](feature-commit-primitive.md)).
 
-The rendered subject is `feat(change): blockers answer`; the scope is the derived area and the change ref rides the `Refs` trailer. The body opens with the `Question:` line, a newline, then `Answer: ` and the answer, followed by the rendered `Refs`, `Areas` and `Generated-by` trailers:
+The rendered subject is `feat(change): blockers answer`; the scope is the operation domain `change` and the change ref rides the `Refs` trailer. The body opens with the `Question:` line, a newline, then `Answer: ` and the answer, followed by the rendered `Refs`, `Areas` and `Generated-by` trailers:
 
 | Part | Rule |
 |---|---|

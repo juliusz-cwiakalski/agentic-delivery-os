@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-521"
-revision: 34
+revision: 35
 generatedBy: "contract revise@0.1.0"
 title: "Compose commit, pull request and squash messages from one typed change context and declarative templates"
 kind: "feature"
@@ -796,6 +796,7 @@ work:
         - "tests/structure/cross-repository-contract.test.ts"
         - "tests/structure/supervision-error-family.test.ts"
         - "tests/structure/content-inventory.test.ts"
+        - "doc/guides/change-lifecycle.md"
       steps:
         - id: "PH-08-S01"
           action: "Add human output to the message command definition for every verb (show, pr, landing, explain and render) so a non-JSON invocation prints its required stdout, make `show --layers` emit each declaring layer's contributed diff and honour `--effective` or refuse it as the declared flag contract requires, and cover the CLI stdout and layer diff in the message command and delivery-text suites."
@@ -886,6 +887,7 @@ work:
             - "doc/spec/features/feature-contract.md"
             - "doc/planning/oss-tooling/milestones/m6/commands/message.md"
             - ".changeset/gh-521-message-composition-minor.md"
+            - "doc/guides/change-lifecycle.md"
           verify: [{cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-typecheck"}, {cite: "cmd-structure-suite"}, {cite: "cmd-phase"}, {cite: "cmd-boundaries"}, {gate: "ts-test"}]
       dependsOn: ["PH-07"]

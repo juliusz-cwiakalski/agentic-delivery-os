@@ -140,7 +140,7 @@ because the family completes the surface this page describes for M1.
 | Verb | Usage |
 |---|---|
 | `message render` | `<binary> message render <operation> --context <file\|-> [--channel commit\|pr\|squash] [--json]` — render a message from a `delivery.message.context.v1` context |
-| `message show` | `<binary> message show <operation> [--effective] [--layers] [--json]` — print the effective template and the layer that won; `--layers` prints every declaring layer |
+| `message show` | `<binary> message show <operation> [--effective] [--layers] [--json]` — print the effective template and the layer that won; `--layers` prints every declaring layer, the templates it contributes and each template's contributed override diff |
 | `message lint` | `<binary> message lint [--json]` — validate the registry and the repository override against the context schema |
 | `message explain` | `<binary> message explain <sha> [--json]` — print the operation, template id and version, context hash and trailers recorded for a landed commit |
 | `message pr` | `<binary> message pr <ref> [--json]` — print the pull request title and body |

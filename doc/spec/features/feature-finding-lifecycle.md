@@ -63,7 +63,7 @@ jaiship review rounds allowed <ref> --reader <pre-code-reader|reviewer> --round 
 jaiship review verdict <ref> --reader <pre-code-reader|reviewer> --round <n> --verdict <pass|fail>
 ```
 
-No verb reads stdin and none prompts. Every write is gating: a refused append is the command's refusal, the capsule bytes are restored, and one commit records the event log. Every commit message is rendered from a `delivery.message.context.v1` object — the change, the operation with the reader as actor and `review` as domain, the payload of that operation kind, the references, the evidence and the tool identity — through the one pure renderer and validator ([Commit Primitive](feature-commit-primitive.md)). The change ref lands in `Refs`, the scope is the `review` operation domain, and a raise carries `Findings`, `Review-Round`, `Reviewed-By`, `Areas` and `Generated-by`.
+No verb reads stdin and none prompts. Every write is gating: a refused append is the command's refusal, the capsule bytes are restored, and one commit records the event log. Every commit message is rendered from a `delivery.message.context.v1` object — the change, the operation with the reader as actor and `review` as domain, the payload of that operation kind, the references, the evidence and the tool identity — through the one pure renderer and validator ([Commit Primitive](feature-commit-primitive.md)). The `state apply` context carries the stored contract's title and `changeType`, the resulting revision and a real operation timestamp. The change ref lands in `Refs`, the scope is the `review` operation domain, and a raise carries `Findings`, `Review-Round`, `Reviewed-By`, `Areas` and `Generated-by`.
 
 ### 3.1.1 A whole round lands in one call
 
