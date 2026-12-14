@@ -6,9 +6,9 @@ created: 2026-12-07
 last_updated: 2026-12-13
 owners: ["engineering"]
 service: delivery-os
-summary: "The workflow family and the state it folds: the nine shipped states parameterized by the light, flagged and phased shapes, the step position read from the same events, the declarative exit guards and their three verdicts, including a `gatesGreen` fact that a reused full-tier `gate.outcome` satisfies at the current head while a fast-tier outcome never does, the single completion the tool records when a guard passes, `workflow status` and `workflow next`, the RFIND-/VFACT- reopen, the step family that records progress as a `step.done` event over `PH-<nn>-S<nn>`, the one committed handover file under `change.handover.v1`, and the `commit --from-phase` message derived from the phase title, its criteria and its handover with no model call."
+summary: "The workflow family and the state it folds: the nine shipped states parameterized by the light, flagged and phased shapes, the step position read from the same events, the declarative exit guards and their three verdicts (including the `flagsConfirmed` and `ownerGatesCleared` facts, and a `gatesGreen` fact that a reused full-tier `gate.outcome` satisfies at the current head while a fast-tier outcome never does), the single durable completion the tool records when a guard passes over the recorded gate outcome and cleared by an explicit reopen or the one late-confirmation reopen, `workflow status` and `workflow next`, the RFIND-/VFACT- reopen, the one late-confirmation preflight reopen keyed by the confirmation event, the step family that records progress as a `step.done` event over `PH-<nn>-S<nn>`, the one committed handover file under `change.handover.v1`, and the `commit --from-phase` message derived from the phase title, its criteria and its handover with no model call."
 links:
-  related_changes: ["GH-436", "GH-437", "GH-410", "GH-458", "GH-520"]
+  related_changes: ["GH-436", "GH-437", "GH-410", "GH-458", "GH-517", "GH-520"]
   related_decisions: ["ODR-0008", "TDR-0094"]
   contracts:
     - "packages/core/src/contracts/workflow.ts"
@@ -96,9 +96,13 @@ Each state declares its exit guard as a set of named facts. A read surface obser
 
 `workflow next` evaluates the current state's guard with the facts its read surface supplies. When the guard passes and the state is not already completed, the command appends exactly one `phase.transition` with operation `complete`, commits the event log through the commit primitive with the subject `chore(<ref>): <state> complete`, and prints the next state. A state already complete appends nothing. The completion carries no caller-supplied time: the capsule runtime stamps every event from the tool clock in UTC RFC 3339 with milliseconds.
 
+The guard facts include `flagsConfirmed` and `ownerGatesCleared` beside the delivered facts. `preflight` requires `preflightPassed` and `flagsConfirmed`; `dod` requires `gatesGreen`, `criteriaProved`, `docsReconciled`, `findingsClosed` and `ownerGatesCleared`; `pr` requires `definitionOfDoneMet`, `requestOpen` and `ownerGatesCleared`. `flagsConfirmed` is true when every active flag has a `change.classified` confirmation, and `ownerGatesCleared` is true when the owner add-on rule reports no applicable unmet owner-signable add-on ([Brief](feature-brief.md)).
+
 The `gates` state's `gatesGreen` fact reads the capsule `gate.outcome` with the `delivery.merge.gates.v1` gate set and no tier. A reused outcome satisfies it at the current head: `verify gate-run` appends the reuse at that head, carrying the recorded gate entries and their verdicts, so an evidence-only head carries its own green outcome rather than inheriting one from an older head. A fast-tier outcome records under `delivery.gate.fast.v1`, which the fact never reads, so a fast run cannot advance the state ([Verify Gates](feature-verify-gates.md#gate-tiers-and-outcome-reuse)).
 
-At admission, `workflow next` re-runs `preflight <ref>` on the current base when the folded state is `preflight`. A green preflight writes no artifact byte and admits; a miss returns its classified refusal with its mechanical `RFIND-` and records no completion. The first `step done` of a phase refuses while the admission preflight is red.
+A completed state is durable. `workflow next` never re-runs `preflight <ref>`: at `preflight` it completes over the recorded `change.preflight.v1` outcome through `preflightPassed`, so a passing preflight recorded before a base move still completes, and a completion is cleared by an explicit `workflow reopen` or the one late-confirmation reopen below. Re-verification on a moved base belongs to `verify gates` and the merge transaction, and the `step done` write keeps its declared admission guard. At `preflight` with an unconfirmed active flag the projection records nothing and names `contract classify <ref> --confirm`; at `gates` with no accepted outcome it names `verify gates <ref> --quality-gates`.
+
+A flag confirmation that lands after a recorded `preflight` completion reopens `preflight` exactly once. `workflow next` appends one `phase.transition` with operation `reopen` and the delivered payload (`phaseId`, `operation`, `outcome`) only; the event key is derived from the confirmation's own event key, so a replay appends nothing, and the reason `flag-confirmed:<confirmation eventKey>` is carried by the landing commit body rather than the capsule payload.
 
 ### 3.5 `workflow status` and `workflow next`
 
@@ -197,7 +201,8 @@ The machine payload is the authority. The human render prints the state, the pha
 | Behaviour | `tests/behaviour/workflow-reopen.test.ts` | A finding and a verified fact reopen with a reason |
 | Behaviour | `tests/behaviour/step-handover.test.ts` | A required handover refuses the last step, and the next bundle serves it |
 | Behaviour | `tests/behaviour/phase-commit-derivation.test.ts` | The subject, the body and `messageSource: template` |
-| Behaviour | `tests/behaviour/preflight-admission.test.ts` | The admission re-run blocks or admits |
+| Behaviour | `tests/behaviour/workflow-guard-completion.test.ts` | The durable completions over the recorded outcomes, the two identities, the flag-confirmation guard and the one late reopen |
+| Behaviour | `tests/behaviour/preflight-admission.test.ts` | The `step done` admission guard blocks or admits and `workflow next` never re-runs it |
 | Behaviour | `tests/behaviour/change-surface-entrypoint.test.ts` | The families through the shipped entrypoint |
 
 ## 7. Operational and Support

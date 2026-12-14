@@ -6,9 +6,9 @@ created: 2026-10-31
 last_updated: 2026-12-13
 owners: ["engineering"]
 service: delivery-os
-summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
+summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the additive non-head `--quality-gates` lifecycle recorder that runs `package.json` `scripts.check` once and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-493", "GH-520"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-493", "GH-517", "GH-520"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032", "TDR-0094"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -89,13 +89,15 @@ discriminator dropped, while `member` stays on every report record.
 | `verify gates GH-178` | Evaluate the declared battery (default five gates); a success prints the deterministic six-line human report; a failure prints the bounded gate summary. |
 | `verify gates GH-178 --json` | Exactly one machine envelope on stdout; on success `data` is the full `delivery.verify-gates.v1` report, on failure there is no `data` — except a negative cross-repository report, which is data-bearing at exit `1`. |
 | `verify gates GH-178 --head <sha>` | The CI-only head read: evaluate the named pushed head's required checks with no open pull request, skipping the lifecycle and pull-request gates, and append no verification record and no capsule event. See below. |
+| `verify gates GH-178 --quality-gates` | The non-head lifecycle recorder: run the declared aggregate quality command once and append one `delivery.quality-gates.v1` outcome with one gate per declared local suite; write no merge record and read no ledger and no CI. See below. |
 | `verify gates` / `verify gates GH-178 extra` / unknown flag | Rejected before any read: a missing or empty ref is `input.value.rejected`; a third positional or unknown flag is `fallback.invocation`. |
 | `verify gate-run GH-178` / `--tier fast\|full` / `--head <sha>` | Evaluate the declared tier, or reuse a matching green full-tier outcome, then record one `gate.outcome` under the tier's gate-set identity. See [Gate tiers and outcome reuse](#gate-tiers-and-outcome-reuse). |
 
 `verify` is one top-level command with four subcommands, `change`, `gates`,
 `gate-run` and `deploy`, each followed by exactly one change ref. `--head <sha>`
 is a `gates` and `gate-run` value flag; `--tier <fast|full>` is a `gate-run`
-value flag; `change` and `deploy` take no command-specific flag.
+value flag; `--quality-gates` is a boolean `gates`-only flag that cannot be
+combined with `--head`; `change` and `deploy` take no command-specific flag.
 `verify change` stays ledger-only and network-free; `verify gates`
 evaluates the declared battery; `verify gate-run` runs or reuses a declared
 tier; `verify deploy` reads the deploy job trace as
@@ -120,6 +122,35 @@ That is deliberate: a CI-only evaluation must not feed `merge`'s freshness
 envelope, so it can never be consumed as merge evidence. `merge` and
 `verify deploy` reject `--head`, and the delivery tail's CI window is
 `lane.ci-wait` (default 1 800 000 ms).
+
+### The lifecycle quality-gates recorder (`--quality-gates`)
+
+`verify gates <ref> --quality-gates` is the recorder the lifecycle
+`quality_gates` step runs. It is not the merge battery and never writes merge
+evidence. It resolves the repository's declared aggregate quality command — the
+root `package.json` `scripts.check` entry the `verify.suite-map` local suite set
+pins — and runs it once as `bun run check` through the delivered bounded spawn
+(`QUALITY_GATES_TIMEOUT_MS` 1 800 000 ms with `QUALITY_GATES_PAYLOAD_CAP_BYTES`
+1 048 576 bytes of captured payload). It reads the declared local suite set from
+`verify.suite-map`; an absent declaration or an empty local set is
+`config.value.invalid` with no gate recorded.
+
+The run appends exactly one `gate.outcome` capsule event under the `verify`
+writer with the gate-set identity
+`delivery.quality-gates.v1:<local suite ids>` and one
+`{ gateId, verdict, reason }` entry per declared local suite, each carrying the
+one aggregate exit verdict and the reason `aggregate-check-passed`,
+`aggregate-check-failed`, or `aggregate-check-timed-out`. A non-zero or timed-out
+run reports `verify.gates.failed` at exit `1` after the same append. It writes
+no `merge.gate-verification` record, reads no pm-notes ledger, no gate-set
+declaration and no CI, and adds no error-table row.
+
+The workflow fold's `gatesGreen` fact accepts the lifecycle identity beside
+`delivery.merge.gates.v1`, so `workflow next` completes `gates` over this
+outcome. The two identities stay distinct: the merge transaction still requires
+its own fresh full `delivery.merge.gates.v1` battery, and a green
+`delivery.quality-gates.v1` outcome never satisfies the merge's freshness
+envelope ([Merge and Verify Deploy](feature-merge-verify-deploy.md)).
 
 ## Gate rules
 
@@ -238,6 +269,10 @@ and the run appends neither the verification record nor the capsule event.
 | `VERIFY_GATES_MAX_SUMMARY_BYTES` | 4096 | Maximum failure-summary bytes. |
 | `VERIFY_GATES_MAX_MACHINE_BYTES` | 65536 | Maximum serialized machine report bytes. |
 | `VERIFY_GATES_MAX_MEMBERS` | 8 | Maximum declared members evaluated in one cross-repository report; `blockingMembers[]` is never truncated. |
+| `QUALITY_GATES_GATE_SET` | `delivery.quality-gates.v1` | The lifecycle quality-gates identity the non-head recorder writes and `gatesGreen` accepts beside the merge identity. |
+| `QUALITY_GATES_SCRIPT_NAME` | `check` | The root `package.json` script the recorder resolves and runs once. |
+| `QUALITY_GATES_TIMEOUT_MS` | 1 800 000 | The declared bound for the one aggregate run. |
+| `QUALITY_GATES_PAYLOAD_CAP_BYTES` | 1 048 576 | The declared stdout/stderr cap for the one aggregate run. |
 | `VERIFY_SUITE_MAP_SCHEMA_VERSION` | `delivery.verify.suite-map.v1` | The declared suite-to-job map schema. |
 | `VERIFY_SUITE_MAP_CONFIG_KEY` | `verify.suite-map` | The declaration key. |
 | `VERIFY_SUITE_MAP_MAX_JOBS` | 64 | Maximum declared `jobs[]` entries. |
@@ -642,7 +677,7 @@ unreadable tree, merge base or pin set reports `verify.gates.unavailable`.
 
 ## Capsule gate append
 
-After the gate-verification state append, a full battery evaluation that is not refused for narrowed suite breadth also appends one `gate.outcome` capsule event when a capsule producer port is injected; a `verify.narrowed-scope` refusal appends no capsule event. The event carries the gate-set identity (`<schemaVersion>:<id,id,...>`), the head SHA, and one bounded `{gateId, verdict, reason}` entry per evaluated gate. The event key is derived from the gate-set identity and head SHA, so a re-run of the same evaluation appends nothing. `verify gate-run` appends one `gate.outcome` the same way for every evaluated tier, under the tier's gate-set identity and the identity-scoped key ([Gate tiers and outcome reuse](#gate-tiers-and-outcome-reuse)). The append is non-gating: a failed or thrown append becomes a bounded `capsule` disclosure on the success data or on the classified failure envelope, and the gate verdicts, the verification record, and the exit projection are unchanged. The capsule contract is in [Change Capsule](feature-capsule.md).
+After the gate-verification state append, a full battery evaluation that is not refused for narrowed suite breadth also appends one `gate.outcome` capsule event when a capsule producer port is injected; a `verify.narrowed-scope` refusal appends no capsule event. The `--quality-gates` recorder is the other producer of the same event shape: it appends its one lifecycle `gate.outcome` and no state record at all. The event carries the gate-set identity (`<schemaVersion>:<id,id,...>`), the head SHA, and one bounded `{gateId, verdict, reason}` entry per evaluated gate. The event key is derived from the gate-set identity and head SHA, so a re-run of the same evaluation appends nothing. `verify gate-run` appends one `gate.outcome` the same way for every evaluated tier, under the tier's gate-set identity and the identity-scoped key ([Gate tiers and outcome reuse](#gate-tiers-and-outcome-reuse)). The append is non-gating: a failed or thrown append becomes a bounded `capsule` disclosure on the success data or on the classified failure envelope, and the gate verdicts, the verification record, and the exit projection are unchanged. The capsule contract is in [Change Capsule](feature-capsule.md).
 
 ## Related
 

@@ -150,6 +150,8 @@ export type ChangeBriefInput = {
   readonly handover?: ChangeBriefHandoverInput;
   /** The host-local read measures, folded from the store; absent adds no line. */
   readonly readTelemetry?: BundleReadReport;
+  /** The one pure owner add-on rule's answer; absent falls back to position-met. */
+  readonly ownerAddOns?: OwnerAddOnReport;
 };
 
 /**
@@ -200,15 +202,106 @@ const stateIndex = (state: WorkflowState): number =>
 export const addOnMet = (state: WorkflowState, due: WorkflowState): boolean =>
   stateIndex(state) >= stateIndex(due);
 
+/** The owner-signable add-on names, declared once (GH-517 API-4, DEC-04). */
+const OWNER_SIGN_OFF_FLAG = "irreversible" as const;
+const OWNER_SIGN_OFF_NAME = "sign-off" as const;
+const PROTECTED_TOUCH_FLAG = "protected-path" as const;
+const PROTECTED_TOUCH_NAME = "an owner gate when the change touches the map" as const;
+
+/** One add-on's derived met-ness (GH-517 API-4). */
+export type OwnerAddOnEntry = {
+  readonly flag: ContractFlag;
+  readonly name: string;
+  readonly due: WorkflowState;
+  readonly ownerSignable: boolean;
+  readonly applicable: boolean;
+  readonly met: boolean;
+  /** The deterministic key and text a stored owner gate is materialized with. */
+  readonly key: string;
+  readonly text: string;
+};
+
+/** The one pure owner add-on rule's answer (GH-517 API-4). */
+export type OwnerAddOnReport = {
+  readonly addOns: readonly OwnerAddOnEntry[];
+  /** The applicable, owner-signable, unmet add-ons a sync materializes. */
+  readonly missing: readonly OwnerAddOnEntry[];
+  readonly ownerGatesCleared: boolean;
+};
+
+const ownerGateTextOf = (flag: ContractFlag, name: string): string =>
+  `owner gate: ${flag} requires ${name}`;
+
+/**
+ * Derive every active flag's add-on met-ness and `ownerGatesCleared` (GH-517
+ * API-4, DEC-04).
+ *
+ * Position-met is the delivered rule for every add-on except the two the owner
+ * signs: `irreversible` sign-off is met only by an `irreversible` signature, and
+ * the `protected-path` owner gate is applicable only when the change touches the
+ * map and met only by a `protected-path` signature. The function reads no clock,
+ * file, environment or event store; the caller supplies the flags, the folded
+ * state, the recorded signatures and the touch fact.
+ */
+export const ownerAddOnsOf = (input: {
+  readonly activeFlags: readonly ContractFlag[];
+  readonly state: WorkflowState;
+  readonly signedFlags: readonly string[];
+  readonly touchesMap: boolean;
+}): OwnerAddOnReport => {
+  const signed = new Set(input.signedFlags);
+  const addOns: OwnerAddOnEntry[] = [];
+  for (const flag of input.activeFlags) {
+    for (const addOn of CHANGE_BRIEF_FLAG_ADD_ONS[flag]) {
+      const signOff = flag === OWNER_SIGN_OFF_FLAG && addOn.name === OWNER_SIGN_OFF_NAME;
+      const protectedTouch = flag === PROTECTED_TOUCH_FLAG && addOn.name === PROTECTED_TOUCH_NAME;
+      const ownerSignable = signOff || protectedTouch;
+      const applicable = protectedTouch ? input.touchesMap : true;
+      const met = signOff
+        ? signed.has(OWNER_SIGN_OFF_FLAG)
+        : protectedTouch
+          ? !input.touchesMap || signed.has(PROTECTED_TOUCH_FLAG)
+          : addOnMet(input.state, addOn.due);
+      addOns.push({
+        flag,
+        name: addOn.name,
+        due: addOn.due,
+        ownerSignable,
+        applicable,
+        met,
+        key: `${flag}:${addOn.name}`,
+        text: ownerGateTextOf(flag, addOn.name),
+      });
+    }
+  }
+  const missing = addOns.filter((addOn) => addOn.ownerSignable && addOn.applicable && !addOn.met);
+  return {
+    addOns,
+    missing,
+    ownerGatesCleared: missing.length === 0,
+  };
+};
+
 /** Project one active flag and its add-ons. */
-const flagOf = (flag: ContractFlag, state: WorkflowState): ChangeBriefFlag => ({
-  flag,
-  addOns: CHANGE_BRIEF_FLAG_ADD_ONS[flag].map((addOn) => ({
-    name: addOn.name,
-    due: addOn.due,
-    met: addOnMet(state, addOn.due),
-  })),
-});
+const flagOf = (
+  flag: ContractFlag,
+  state: WorkflowState,
+  report: OwnerAddOnReport | undefined,
+): ChangeBriefFlag => {
+  const derived = new Map(
+    (report?.addOns ?? [])
+      .filter((addOn) => addOn.flag === flag)
+      .map((addOn) => [addOn.name, addOn.met] as const),
+  );
+  return {
+    flag,
+    addOns: CHANGE_BRIEF_FLAG_ADD_ONS[flag].map((addOn) => ({
+      name: addOn.name,
+      due: addOn.due,
+      met: derived.get(addOn.name) ?? addOnMet(state, addOn.due),
+    })),
+  };
+};
 
 /** Project one ranked open item without any time value (DEC-07, AC-07). */
 const openItemOf = (ranked: ReturnType<typeof rankedOpenItems>[number]): ChangeBriefOpenItem => {
@@ -257,7 +350,7 @@ export const changeBriefProjection = (input: ChangeBriefInput): ChangeBriefPaylo
     revision: document.revision,
     state: input.state,
     openItems,
-    flags: document.flags.active.map((flag) => flagOf(flag, input.state)),
+    flags: document.flags.active.map((flag) => flagOf(flag, input.state, input.ownerAddOns)),
     decisions,
     handover:
       input.handover === undefined

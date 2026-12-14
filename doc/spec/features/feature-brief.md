@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-BRIEF
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-07
+last_updated: 2026-12-13
 owners: ["engineering"]
 service: delivery-os
-summary: "The read-only brief command: its delivery.brief.v1 portfolio payload as one deterministic, decision-first, one-screen render projected from the same injected collector facts as the status digest (ten closed render surfaces, two named placeholders, three decision-first anchor groups, the spend citation, and the providers park fields), and its additive `brief change <ref>` form as delivery.change-brief.v1 carrying the folded state, the ranked typed open items, the flags with unmet add-ons, the accepted decisions, the last handover summary, the host-local read measures, and the missing list, with no timestamp, duration, token count or retrospective note."
+summary: "The read-only brief command: its delivery.brief.v1 portfolio payload as one deterministic, decision-first, one-screen render projected from the same injected collector facts as the status digest (ten closed render surfaces, two named placeholders, three decision-first anchor groups, the spend citation, and the providers park fields), and its additive `brief change <ref>` form as delivery.change-brief.v1 carrying the folded state, the ranked typed open items, the flags with add-on met-ness from the one pure owner add-on rule, the accepted decisions, the last handover summary, the host-local read measures, and the missing list, with no timestamp, duration, token count or retrospective note."
 links:
-  related_changes: ["GH-228", "GH-243", "GH-230", "GH-242", "GH-241", "GH-277", "GH-291", "GH-294", "GH-297", "GH-338", "GH-413", "GH-436"]
+  related_changes: ["GH-228", "GH-243", "GH-230", "GH-242", "GH-241", "GH-277", "GH-291", "GH-294", "GH-297", "GH-338", "GH-413", "GH-436", "GH-517"]
   contracts:
     - "packages/core/src/contracts/brief.ts"
 ---
@@ -53,7 +53,9 @@ The command handler owns no stream writes and chooses no exit code. It collects 
 
 ### The change brief
 
-`brief change <ref>` returns `delivery.change-brief.v1`, the PM's state plus the asks. The payload carries the change and its revision, the folded workflow state, the ranked open items, every active flag with its add-ons and whether the fold has reached each one, one line per accepted decision, the last confirmed handover summary and the sections it could not read. It reads the change's folded state from the capsule events and the delivery registry through the size-fresh indexed state read, and it writes nothing.
+`brief change <ref>` returns `delivery.change-brief.v1`, the PM's state plus the asks. The payload carries the change and its revision, the folded workflow state, the ranked open items, every active flag with its add-ons and whether each one is met, one line per accepted decision, the last confirmed handover summary and the sections it could not read. It reads the change's folded state from the capsule events and the delivery registry through the size-fresh indexed state read, and it writes nothing.
+
+Each add-on's met-ness comes from the one pure owner add-on rule over the active flags, the recorded revision-less `change.classified` signatures and the surface-map touch ([Typed Open-Items Store](feature-open-items-store.md)). `irreversible` sign-off is met only by an `irreversible` signature, the `protected-path` owner gate is applicable only when the change touches the map and met only by a `protected-path` signature, and every other add-on stays position-met by the fold. The same rule renders `ownerGatesCleared`. `blockers sync <ref>` materializes each applicable unmet owner-signable add-on as a typed owner gate, so an `unmet` flag line always has its open item and the brief cannot print `unmet` beside `open items: none`.
 
 The handover is `present` with its phase, `done` and `deviations`, or `absent`. The missing list names `open-items` when the typed store is absent and `handover` when no entry is committed. The brief adds no timestamp, duration, token count or retrospective note: the payload type declares none, by construction.
 
@@ -261,6 +263,8 @@ One invocation performs the same work as one status invocation: at most three ou
 - **Depends on** the status digest ([feature-status-digest.md](feature-status-digest.md)) for the collector facts, the six projected sections plus `typed-questions`, the five-value states, the evidence reasons, the counts, the truncation model, the declared bounds, and the `stateSource` identity.
 - **Shares the state source with** the board ([feature-board.md](feature-board.md)), whose gates, asks, and parked sections render the same facts and whose payload carries the same `stateSource`.
 - **Depends on** the typed blocker channel ([feature-blockers.md](feature-blockers.md)) for the ranked open-question items and the shared ordering the mirrored `typed-questions` surface and `blocker-questions` group consume.
+- **Depends on** the one owner add-on rule ([Typed Open-Items Store](feature-open-items-store.md)) for each flag's add-on met-ness and `ownerGatesCleared`; the brief derives both from the rule, never from the materialized store.
+- **Depends on** `blockers sync` to materialize each applicable unmet owner-signable add-on as a typed owner gate, so an `unmet` flag line and an empty `open items:` list can never appear together.
 - **Depends on** the result contract ([feature-result-contract.md](feature-result-contract.md)) for the envelope, the `{0,1,2}` exit projection, existing failure identities, and the sole redaction path.
 - **Depends on** queue ready ([feature-queue-ready.md](feature-queue-ready.md)) for the observed-approval merge-ready convention the ready-to-merge anchor must not contradict.
 - **Depends on** verify gates ([feature-verify-gates.md](feature-verify-gates.md)) for gate-verdict ownership; the brief never issues a verdict.

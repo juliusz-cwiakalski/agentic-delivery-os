@@ -115,6 +115,9 @@ export {
   changeBriefProjection,
   definitionOfDoneOf,
   isChangeBriefPayload,
+  type OwnerAddOnEntry,
+  type OwnerAddOnReport,
+  ownerAddOnsOf,
   renderChangeBriefHuman,
 } from "./change-brief.js";
 export { computeChangeGeneration, generationMoved } from "./change-generation.js";
@@ -1900,17 +1903,21 @@ export {
   type SupervisionClassification,
   summarizeSupervision,
 } from "./supervise.js";
+export { protectedTouches } from "./surface-map.js";
 export {
   buildWorkflowCompletionEvent,
   buildWorkflowNext,
+  buildWorkflowReopenEvent,
   buildWorkflowStatus,
   completionCountOf,
   deriveWorkflowShape,
   evaluateWorkflowGuard,
   foldWorkflowState,
   isWorkflowReopenReason,
+  type LateFlagConfirmationReopen,
   mergeWorkflowTransitions,
   nextWorkflowStep,
+  planLateFlagConfirmationReopen,
   planWorkflowCompletion,
   WORKFLOW_GUARD_FACTS,
   WORKFLOW_LIFECYCLE_PHASE_STATES,

@@ -358,7 +358,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     "Record, close, list and answer typed questions and owner gates: the lane arm with --lane, or the change arm on a resolved change ref",
     [
       "<binary> blockers <publish|answer|list> --lane <id> [options]",
-      "<binary> blockers <add|clear|list|publish|answer> <ref> [options]",
+      "<binary> blockers <add|clear|list|publish|answer|sync> <ref> [options]",
     ],
     [
       ["--lane <id>", "Lane arm: publishing lane identity"],
@@ -379,6 +379,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> blockers list GH-434",
       '<binary> blockers add GH-434 "Write the item" --owner pm --due PH-03',
       '<binary> blockers publish owner-gate GH-434 "Sign the gate" --owner owner --no-default',
+      "<binary> blockers sync GH-434",
       '<binary> blockers publish decision --lane lane-1 "Which gate applies?"',
       "<binary> blockers answer question-1 --choice 2",
     ],
@@ -413,6 +414,14 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       ["--text <text>", "Free-text answer"],
     ],
     ["<binary> blockers answer question-1 --choice 2"],
+    "blockers",
+  ),
+  entry(
+    ["blockers", "sync"],
+    "Materialize the applicable unmet owner add-ons as typed owner gates",
+    ["<binary> blockers sync <ref>"],
+    [],
+    ["<binary> blockers sync GH-434"],
     "blockers",
   ),
   entry(
@@ -492,16 +501,23 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   entry(
     ["verify"],
     "Verify artifact, gate, and deploy evidence",
-    ["<binary> verify <change|gates|gate-run|deploy> <ref> [--head <sha>] [--tier fast|full]"],
+    [
+      "<binary> verify <change|gates|gate-run|deploy> <ref> [--head <sha>] [--tier fast|full] [--quality-gates]",
+    ],
     [
       [
         "--head <sha>",
         "With `gates`, read the named pushed head's CI only; with `gate-run`, evaluate that head",
       ],
       ["--tier <fast|full>", "With `gate-run`, run or reuse the declared tier"],
+      [
+        "--quality-gates",
+        "With `gates`, run the aggregate quality command once and record the lifecycle outcome",
+      ],
     ],
     [
       "<binary> verify change GH-242",
+      "<binary> verify gates GH-242 --quality-gates",
       "<binary> verify gates GH-242 --head 0123456789abcdef0123456789abcdef01234567",
       "<binary> verify gate-run GH-242 --tier fast",
       "<binary> verify deploy GH-242",
@@ -518,11 +534,18 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   ),
   entry(
     ["verify", "gates"],
-    "Verify CI gate evidence",
-    ["<binary> verify gates <ref> [--head <sha>]"],
-    [["--head <sha>", "Read the named pushed head's CI only; no pull request, no lifecycle gate"]],
+    "Verify CI gate evidence or record the lifecycle quality-gates outcome",
+    ["<binary> verify gates <ref> [--head <sha>] [--quality-gates]"],
+    [
+      ["--head <sha>", "Read the named pushed head's CI only; no pull request, no lifecycle gate"],
+      [
+        "--quality-gates",
+        "Run the aggregate quality command once and append the delivery.quality-gates.v1 lifecycle outcome",
+      ],
+    ],
     [
       "<binary> verify gates GH-242",
+      "<binary> verify gates GH-242 --quality-gates",
       "<binary> verify gates GH-242 --head 0123456789abcdef0123456789abcdef01234567",
     ],
     "verify-gates",

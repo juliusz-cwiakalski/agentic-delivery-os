@@ -36,12 +36,16 @@ const lane = (): DispatchLaneRecord => ({
 
 const stopWith = async () => {
   const appended: QueueParkRecord[] = [];
+  const calls: { readonly handle: HarnessSessionHandle; readonly graceMs: number }[] = [];
   const outcome = await executeDispatchStop(
     {
       resolveRepository: () => REPOSITORY,
       lanes: () => [lane()],
       parks: () => [],
-      terminate: async () => ({ ok: true, terminated: true }),
+      terminate: async (input) => {
+        calls.push(input);
+        return { ok: true, terminated: true };
+      },
       appendPark: (record) => {
         appended.push(record);
         return true;
@@ -59,14 +63,31 @@ const stopWith = async () => {
       nowMs: NOW,
     },
   );
-  return { outcome, appended };
+  return { outcome, appended, calls };
 };
 
 describe("TC-PEAK-018 the operator stop equals a window-open stop payload", () => {
   test("cause, profile, until, grace deadline, window end, stop instant, and preservation agree", async () => {
-    const { outcome, appended } = await stopWith();
+    const { outcome, appended, calls } = await stopWith();
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
+    // GH-475 TC-02: the composed terminate seam is called exactly once with the
+    // lane's exact session handle and the composed grace, and the one park
+    // carries the episode facts the answer reports.
+    expect(calls).toEqual([
+      {
+        handle: {
+          harnessKind: "opencode",
+          sessionId: "ses-1",
+          treeRoot: "/work/repo",
+          workItemRef: "GH-413",
+        },
+        graceMs: 20_000,
+      },
+    ]);
+    expect(appended).toHaveLength(1);
+    expect(appended[0]?.episodeId).toBe("episode-1");
+    expect(appended[0]?.preservation).toBe("preserved");
     expect(outcome.data).toEqual({
       query: "stop",
       ref: "GH-413",

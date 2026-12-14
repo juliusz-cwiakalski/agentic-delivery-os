@@ -2095,6 +2095,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "definitionOfDoneOf",
     "isChangeBriefPayload",
     "changeBriefProjection",
+    "ownerAddOnsOf",
     "renderChangeBriefHuman",
   ],
   "core/src/domain/change-open-items.ts": [
@@ -3241,6 +3242,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/domain/workflow-state.ts": [
     "buildWorkflowCompletionEvent",
     "buildWorkflowNext",
+    "buildWorkflowReopenEvent",
     "buildWorkflowStatus",
     "completionCountOf",
     "deriveWorkflowShape",
@@ -3249,6 +3251,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "isWorkflowReopenReason",
     "mergeWorkflowTransitions",
     "nextWorkflowStep",
+    "planLateFlagConfirmationReopen",
     "planWorkflowCompletion",
     "WORKFLOW_GUARD_FACTS",
     "WORKFLOW_LIFECYCLE_PHASE_STATES",
@@ -3494,6 +3497,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/commands/verify-gates.ts": [
     "createVerifyGatesHandler",
     "createVerifyGatesHeadHandler",
+    "createVerifyGatesQualityHandler",
     "VERIFY_GATES_CI_POLL_MS",
   ],
   "cli/src/edge.ts": [
@@ -3980,6 +3984,10 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "WATCHDOG_VERDICTS",
   ],
   "core/src/contracts/verify-gates.ts": [
+    "QUALITY_GATES_GATE_SET",
+    "QUALITY_GATES_PAYLOAD_CAP_BYTES",
+    "QUALITY_GATES_SCRIPT_NAME",
+    "QUALITY_GATES_TIMEOUT_MS",
     "VERIFY_GATES_CI_READINGS",
     "VERIFY_GATES_CI_RUN_LIMIT",
     "VERIFY_GATES_CI_WORKFLOW_PATH",
