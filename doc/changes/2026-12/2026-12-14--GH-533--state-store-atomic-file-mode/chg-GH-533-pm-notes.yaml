@@ -31,3 +31,6 @@ notes:
   - text: "Pre-code read round 2 (targeted, after revision 8): NOT_READY (verdict fail recorded; record readiness-review/readiness-iter-2.md). RFIND-01..08 all verified resolved and closed. New RFIND-09 material: phase re-id contradiction — PH-04 (acceptance-author) is first in work.phases array but id-sorts after PH-01..PH-03; nextWorkflowStep uses array order while coder/run-plan use id order and ignore dependsOn, so acceptance tests could run last (same defect as GH-493 round 2). New RFIND-10 useful: scope-and-classification note still says shape flagged while four phases derive phased. Reopened `contract` with RFIND-09; remediation delegated to @contract-author to renumber phases so PH-01 is acceptance-author and array order equals id order, refresh shape wording; then round 3 targeted at the delta with ceiling raise recorded."
     type: info
     date: "2026-12-14"
+  - text: "Contract revision 10 by @contract-author (commits f67dd371c, 0e33f24c3) closes RFIND-09/10: phases array order equals id order with PH-01 acceptance-author, PH-02 coder, PH-03 doc-syncer, PH-04 coder release; dependsOn, step ids and references updated; shape note now phased. Gates after revision: `lint change` exit 0, `preflight` pass 7/7 checks 0 misses, `plan validate` valid/full/readyForDevelopment true."
+    type: info
+    date: "2026-12-14"
