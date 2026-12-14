@@ -7,7 +7,11 @@
  * the delivered refusal and appends nothing (GH-495 DEC-05).
  */
 import { describe, expect, test } from "bun:test";
-import type { QueueParkRecord, StateRecord } from "../../packages/core/src/contracts/index";
+import type {
+  ProviderProfilePeakRules,
+  QueueParkRecord,
+  StateRecord,
+} from "../../packages/core/src/contracts/index";
 import { createEventProjector } from "../../packages/core/src/domain/event-projection";
 import {
   createCommandScenario,
@@ -280,6 +284,87 @@ describe("AC-05 an accepted-by-none stop appends no park and keeps its refusal",
       expect(run.envelope?.data?.error?.code).toBe("dispatch.state-unverified");
       expect(peak.stopCalls.length).toBeGreaterThanOrEqual(1);
       expect(peak.parks.filter((park) => park.cause === "peak-window")).toHaveLength(0);
+    } finally {
+      scenario.dispose();
+    }
+  });
+});
+
+/**
+ * GH-527 AC-05 / TC-06 — the dispatch-owned watch weekday guard.
+ *
+ * Monday-Friday 01:00-04:00Z with 300s buffers: effective open 00:55:00Z and
+ * effective end 04:05:00Z. Starting at 00:54:00Z the watch stops the lane at
+ * its first observation at or after entry, parks it until the effective end,
+ * and resumes it only at or after that end; the Saturday control over the same
+ * weekday rules yields no stop, park or resume.
+ */
+const WEEKDAY_WATCH_RULES: Readonly<Record<string, ProviderProfilePeakRules>> = {
+  weekday: {
+    windows: [
+      {
+        timezone: "UTC",
+        startSecondsOfDay: 3_600,
+        endSecondsOfDay: 14_400,
+        multiplier: 2,
+        bufferBeforeSeconds: 300,
+        bufferAfterSeconds: 300,
+        days: ["mon", "tue", "wed", "thu", "fri"],
+      },
+    ],
+    graceSecondsDefault: 20,
+    graceSecondsMax: 300,
+  },
+};
+const WEEKDAY_EFFECTIVE_OPEN = Date.parse("2026-12-14T00:55:00.000Z");
+const WEEKDAY_EFFECTIVE_END = "2026-12-14T04:05:00.000Z";
+
+describe("GH-527 AC-05 the dispatch watch honors the weekday window and its Saturday control", () => {
+  test("starting 00:54:00Z on Monday the lane stops once, parks until 04:05:00Z, and resumes at or after it", async () => {
+    const { peak, scenario } = scenarioWithPeak(
+      "gh527-watch-weekday",
+      Date.parse("2026-12-14T00:54:00.000Z"),
+      WEEKDAY_WATCH_RULES,
+      "weekday",
+      5,
+    );
+    try {
+      const run = await scenario.invoke(["dispatch", "GH-413", "--json"]);
+      expect(run.exit).toBe(0);
+      expect(peak.stopCalls).toHaveLength(1);
+      const parked = peak.parks.filter((park) => park.recoveryState === "parked");
+      expect(parked).toHaveLength(1);
+      expect(parked[0]?.cause).toBe("peak-window");
+      expect(parked[0]?.until).toBe(WEEKDAY_EFFECTIVE_END);
+      expect(Date.parse(parked[0]?.stoppedAt ?? "")).toBeGreaterThanOrEqual(WEEKDAY_EFFECTIVE_OPEN);
+      const recovered = peak.parks.filter((park) => park.recoveryState === "recovered");
+      expect(recovered).toHaveLength(1);
+      expect(recovered[0]?.cause).toBe("peak-window");
+      expect(Date.parse(recovered[0]?.recordedAt ?? "")).toBeGreaterThanOrEqual(
+        Date.parse(WEEKDAY_EFFECTIVE_END),
+      );
+      expect(Date.parse(recovered[0]?.recoveredAt ?? "")).toBeGreaterThanOrEqual(
+        Date.parse(WEEKDAY_EFFECTIVE_END),
+      );
+      expect(peak.resumed()).toBe(1);
+    } finally {
+      scenario.dispose();
+    }
+  });
+
+  test("starting Saturday 2026-12-19T01:00:00Z under the same weekday rules stops, parks and resumes nothing", async () => {
+    const { peak, scenario } = scenarioWithPeak(
+      "gh527-watch-saturday",
+      Date.parse("2026-12-19T01:00:00.000Z"),
+      WEEKDAY_WATCH_RULES,
+      "weekday",
+    );
+    try {
+      const run = await scenario.invoke(["dispatch", "GH-413", "--json"]);
+      expect(run.exit).toBe(0);
+      expect(peak.stopCalls).toHaveLength(0);
+      expect(peak.parks.filter((park) => park.cause === "peak-window")).toHaveLength(0);
+      expect(peak.resumed()).toBe(0);
     } finally {
       scenario.dispose();
     }

@@ -28,6 +28,7 @@ import type {
 import { QUEUE_PARK_RECORD_KIND } from "../../packages/core/src/contracts/index";
 import { shapeDaemonLane } from "../../packages/core/src/domain/daemon-lane";
 import { decidePeakStops } from "../../packages/core/src/domain/daemon-peak-pause";
+import { UTC_ZONE_FACTS } from "../../packages/core/src/provider/peak";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 
 const REPOSITORY = "github.com/owner/repo";
@@ -548,5 +549,243 @@ describe("GH-382 TC-WDAY-024 the lane watch follows the declared day set", () =>
     const weekdayDecision = run(pair, monday);
     expect(weekdayDecision).toHaveLength(1);
     expect(weekdayDecision[0]?.windowEnd).toBe(tenUtc(monday));
+  });
+});
+
+/**
+ * GH-527 AC-05 / TC-05 — the weekday peak-window supervision guard.
+ *
+ * Monday-Friday 01:00-04:00Z with bufferBefore 1800s and bufferAfter 300s:
+ * buffer-inclusive entry 00:30:00Z, effective end 04:05:00Z. Three delivering
+ * lanes on the weekday profile and one lane on a no-window profile prove the
+ * whole boundary on the injected clock over `runSupervisionCycle` with both
+ * the watch and resume half-ports.
+ */
+describe("GH-527 AC-05 the weekday window parks multiple live lanes and resumes only at the effective end", () => {
+  const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri"] as const;
+  const BRANCH = "feat/GH-527/seat-event-compat-peak-park";
+  const WEEKDAY_PROFILE = "weekday";
+  const NO_WINDOW_PROFILE = "no-window";
+  const NOMINATED = ["GH-900", "GH-901", "GH-902"] as const;
+  const UNTOUCHED = "GH-903";
+  const EFFECTIVE_END = "2026-12-14T04:05:00.000Z";
+  const weekdayRules: ProviderProfilePeakRules = rulesOf(
+    [
+      {
+        timezone: "UTC",
+        startSecondsOfDay: 3_600,
+        endSecondsOfDay: 14_400,
+        multiplier: 2,
+        bufferBeforeSeconds: 1_800,
+        bufferAfterSeconds: 300,
+        days: [...WEEKDAYS],
+      },
+    ],
+    120,
+  );
+
+  const buildWeekdayFixture = (label: string, startIso: string) => {
+    const root = makeTempRoot(`gh527-weekday-${label}`);
+    const { store, fenceToken } = openStore(makeIdentity(root));
+    const clock = createClock(startIso);
+    const stopCalls: Array<{ readonly ref: string; readonly graceDeadline: string }> = [];
+    const resumeCalls: Array<{
+      readonly ref: string;
+      readonly sessionRef: string;
+      readonly branch: string;
+    }> = [];
+    let episodeOrdinal = 0;
+
+    const seed = (ref: string, providerProfile: string): void => {
+      const appended = appendDaemonLane(
+        store,
+        fenceToken,
+        shapeDaemonLane({
+          ref,
+          state: "delivering",
+          sessionId: `session-${ref}`,
+          spawnOrdinal: 1,
+          providerProfile,
+          recordedAt: clock.nowIso(),
+        }),
+      );
+      if (!appended.ok) throw new Error("lane seed refused");
+    };
+    for (const ref of NOMINATED) seed(ref, WEEKDAY_PROFILE);
+    seed(UNTOUCHED, NO_WINDOW_PROFILE);
+
+    const readParks = (): readonly QueueParkRecord[] => {
+      const read = readQueueParks(store);
+      if (!read.ok) throw new Error("park read refused");
+      return read.records;
+    };
+
+    const activePeakRefs = (): readonly string[] => {
+      const latest = new Map<string, QueueParkRecord>();
+      for (const record of readParks()) latest.set(record.ref, record);
+      const nowMs = clock.nowMs();
+      return [...latest.values()]
+        .filter(
+          (record) =>
+            record.cause === "peak-window" &&
+            record.recoveryState === "parked" &&
+            record.until !== undefined &&
+            Date.parse(record.until) > nowMs,
+        )
+        .map((record) => record.ref);
+    };
+
+    const appendRecord = (record: QueueParkRecord): boolean => {
+      const acquired = store.acquireFence(`peak-${record.episodeId ?? record.ref}`);
+      if (!acquired.ok) return false;
+      const appended = store.append(acquired.value.handle, {
+        kind: QUEUE_PARK_RECORD_KIND,
+        recordKey: queueParkRecordKey(record.ref),
+        payload: record as never,
+      });
+      store.releaseFence(acquired.value.handle);
+      return appended.ok;
+    };
+
+    const runCycle = async (): Promise<void> => {
+      await runSupervisionCycle({
+        store,
+        fenceToken,
+        ports: {
+          executor: {
+            availability: () => ({ available: true }),
+            start: async () => undefined,
+            observe: async () => ({ observable: true, progress: "progressing", done: false }),
+            collect: async () => ({ ok: true }),
+            resume: async () => true,
+          },
+          nextAction: () => undefined,
+          claim: () => ({ ok: true, leaseId: "lease" }),
+          release: () => true,
+          nowIso: clock.nowIso,
+          peakPause: {
+            parkedRefs: activePeakRefs,
+            rulesFor: (name: string) => (name === WEEKDAY_PROFILE ? weekdayRules : undefined),
+            zoneFactsFor: (zone: string) => (zone === "UTC" ? UTC_ZONE_FACTS : undefined),
+            nowMs: clock.nowMs,
+            nowIso: clock.nowIso,
+            stop: async (input: { readonly ref: string; readonly graceDeadline: string }) => {
+              stopCalls.push({ ref: input.ref, graceDeadline: input.graceDeadline });
+              return "preserved" as const;
+            },
+            appendPark: appendRecord,
+            newEpisodeId: () => {
+              episodeOrdinal += 1;
+              return `episode-${episodeOrdinal}`;
+            },
+            repository: REPOSITORY,
+            expiredPeakParks: () => readParks().filter((record) => record.cause === "peak-window"),
+            holdActive: () => false,
+            sessionRefOf: (ref: string) => `session-${ref}`,
+            branchOf: () => BRANCH,
+            restartCountOf: () => 0,
+            restartBound: () => 3,
+            economicsOf: () => ({ prefillCost: null, uniqueProgress: null }),
+            appendRecovery: appendRecord,
+            resumeSession: async (input) => {
+              resumeCalls.push(input);
+              return true;
+            },
+            reenterLane: async () => true,
+            escalateExhaustion: () => undefined,
+          },
+        },
+      });
+    };
+
+    return {
+      clock,
+      stopCalls,
+      resumeCalls,
+      runCycle,
+      readParks,
+      dispose: (): void => removeRoot(root),
+    };
+  };
+
+  test("three weekday lanes stop and park at 00:30:00Z, stay parked, resume at 04:05:00Z, and Saturday does not park", async () => {
+    const monday = buildWeekdayFixture("monday", "2026-12-14T00:20:00.000Z");
+    try {
+      monday.clock.advanceTo("2026-12-14T00:29:59.000Z");
+      await monday.runCycle();
+      expect(monday.stopCalls).toEqual([]);
+      expect(monday.readParks()).toEqual([]);
+      expect(monday.resumeCalls).toEqual([]);
+
+      monday.clock.advanceTo("2026-12-14T00:30:00.000Z");
+      await monday.runCycle();
+      expect(monday.stopCalls.map((call) => call.ref).sort()).toEqual([...NOMINATED]);
+      expect(monday.stopCalls.some((call) => call.ref === UNTOUCHED)).toBe(false);
+      for (const call of monday.stopCalls) {
+        const graceMs = Date.parse(call.graceDeadline) - monday.clock.nowMs();
+        expect(graceMs).toBe(120_000);
+        expect(graceMs).toBeLessThanOrEqual(300_000);
+      }
+      const parked = monday.readParks();
+      expect(parked).toHaveLength(3);
+      expect(parked.map((record) => record.ref).sort()).toEqual([...NOMINATED]);
+      for (const record of parked) {
+        expect(record.cause).toBe("peak-window");
+        expect(record.providerProfile).toBe(WEEKDAY_PROFILE);
+        expect(record.until).toBe(EFFECTIVE_END);
+        expect(record.recoveryState).toBe("parked");
+        expect(record.preservation).toBe("preserved");
+      }
+      expect(parked.some((record) => record.ref === UNTOUCHED)).toBe(false);
+      expect(monday.resumeCalls).toEqual([]);
+
+      for (const instant of [
+        "2026-12-14T01:01:00.000Z",
+        "2026-12-14T03:59:00.000Z",
+        "2026-12-14T04:04:59.000Z",
+      ]) {
+        monday.clock.advanceTo(instant);
+        await monday.runCycle();
+        expect(monday.resumeCalls).toEqual([]);
+        expect(monday.stopCalls).toHaveLength(3);
+        const records = monday.readParks();
+        expect(records).toHaveLength(3);
+        for (const record of records) {
+          expect(record.recoveryState).toBe("parked");
+          expect(record.until).toBe(EFFECTIVE_END);
+        }
+      }
+
+      monday.clock.advanceTo("2026-12-14T04:05:00.000Z");
+      await monday.runCycle();
+      expect(monday.stopCalls).toHaveLength(3);
+      expect(monday.resumeCalls).toHaveLength(3);
+      expect(monday.resumeCalls.map((call) => call.ref).sort()).toEqual([...NOMINATED]);
+      for (const call of monday.resumeCalls) {
+        expect(call.sessionRef).toBe(`session-${call.ref}`);
+        expect(call.branch).toBe(BRANCH);
+      }
+      const recovered = monday.readParks().filter((record) => record.recoveryState === "recovered");
+      expect(recovered).toHaveLength(3);
+      expect(recovered.map((record) => record.ref).sort()).toEqual([...NOMINATED]);
+      for (const record of recovered) {
+        expect(record.cause).toBe("peak-window");
+        expect(record.until).toBe(EFFECTIVE_END);
+        expect(record.recordedAt).toBe("2026-12-14T04:05:00.000Z");
+      }
+
+      const saturday = buildWeekdayFixture("saturday", "2026-12-19T00:59:00.000Z");
+      try {
+        saturday.clock.advanceTo("2026-12-19T01:00:00.000Z");
+        await saturday.runCycle();
+        expect(saturday.stopCalls).toEqual([]);
+        expect(saturday.readParks()).toEqual([]);
+        expect(saturday.resumeCalls).toEqual([]);
+      } finally {
+        saturday.dispose();
+      }
+    } finally {
+      monday.dispose();
+    }
   });
 });
