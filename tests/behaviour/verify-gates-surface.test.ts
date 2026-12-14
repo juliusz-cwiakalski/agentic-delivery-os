@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   type CapsuleProducerRequest,
+  FAST_TIER_STEP_CEILING_MS,
   FAST_TIER_STEP_IDS,
   GATE_CHAIN_STEP_IDS,
   GATE_SET_FULL,
@@ -483,5 +484,36 @@ describe("RFIND-32 the spawn port captures stdout and stderr into the bounded ta
     if (result.ok) return;
     expect(result.failingStep?.outputTail).toBe("");
     expect(result.summary).toContain("(no output)");
+  });
+});
+
+describe("RFIND-35 the step spawn bound is tier-aware", () => {
+  test("fast tier passes the 120 s per-step ceiling and full tier passes no 15-min kill", async () => {
+    const seen: { readonly tier: string; readonly timeoutMs: number | undefined }[] = [];
+    const base = gateRunHarness([]);
+    const ports: GateRunPorts = {
+      ...base.ports,
+      spawnStep: (_argv, context) => {
+        seen.push(context);
+        return { exitCode: 0 };
+      },
+    };
+    const fast = await runGateRun({ changeRef: "GH-520", tier: "fast" }, ports);
+    expect(fast.ok).toBe(true);
+    expect(seen.length).toBe(FAST_TIER_STEP_IDS.length);
+    expect(FAST_TIER_STEP_CEILING_MS).toBe(120_000);
+    for (const context of seen) {
+      expect(context.tier).toBe("fast");
+      expect(context.timeoutMs).toBe(FAST_TIER_STEP_CEILING_MS);
+    }
+    seen.length = 0;
+    const full = await runGateRun({ changeRef: "GH-520", tier: "full" }, ports);
+    expect(full.ok).toBe(true);
+    expect(seen.length).toBe(GATE_CHAIN_STEP_IDS.length);
+    for (const context of seen) {
+      expect(context.tier).toBe("full");
+      expect(context.timeoutMs).toBeUndefined();
+      expect(context.timeoutMs).not.toBe(15 * 60 * 1000);
+    }
   });
 });

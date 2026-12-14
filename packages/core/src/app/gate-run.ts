@@ -10,6 +10,7 @@
  */
 import {
   type CapsuleProducerPort,
+  FAST_TIER_STEP_CEILING_MS,
   GATE_SET_BY_TIER,
   type GateTierId,
   type ToolchainPins,
@@ -73,6 +74,7 @@ export type GateRunPorts = {
   readonly appendOutcome: CapsuleProducerPort;
   readonly spawnStep: (
     argv: readonly string[],
+    context: { readonly tier: GateTierId; readonly timeoutMs: number | undefined },
   ) => GateStepSpawnResult | Promise<GateStepSpawnResult>;
   /** Redact host roots and secrets before the tail is bounded; optional at the seam. */
   readonly redactOutput?: (text: string) => string;
@@ -326,8 +328,14 @@ export const runGateRun = async (
   const gates: Readonly<Record<string, unknown>>[] = [];
   let overall: "pass" | "fail" = "pass";
   let failingStep: GateRunFailingStep | undefined;
+  // DEC-04: the fast tier bounds each step at 120 s; the full tier's steps may
+  // legitimately run the whole battery, so they carry no per-step kill.
+  const stepTimeoutMs = request.tier === "fast" ? FAST_TIER_STEP_CEILING_MS : undefined;
   for (const step of plan.plan) {
-    const spawned = await ports.spawnStep(step.argv);
+    const spawned = await ports.spawnStep(step.argv, {
+      tier: request.tier,
+      timeoutMs: stepTimeoutMs,
+    });
     steps.push({ identifier: step.identifier, exitCode: spawned.exitCode });
     gates.push({ gate: step.identifier, verdict: spawned.exitCode === 0 ? "green" : "red" });
     if (spawned.exitCode !== 0) {
