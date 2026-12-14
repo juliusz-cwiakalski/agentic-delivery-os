@@ -124,6 +124,7 @@ import {
   createOpencodeTranscriptReader,
   mapCoordinatorNewTurn,
   OPENCODE_CAPABILITIES,
+  type OpencodeHarnessOptions,
 } from "@delivery-os/adapters/harness";
 import {
   COMMAND_POLICY_DECLARATION_PATH,
@@ -159,6 +160,7 @@ import type {
   HarnessBindingResolution,
   HarnessProfileView,
   HarnessSelectionView,
+  OwnerAddOnReport,
   QueueDeclaredScope,
 } from "@delivery-os/core";
 import {
@@ -282,6 +284,7 @@ import {
   normalizeRepositoryKey,
   normalizeRepositoryRemote,
   orderProjectEntries,
+  ownerAddOnsOf,
   PREFLIGHT_GATE_SET,
   PRIOR_NAMESPACE_NAMES,
   PRODUCTION_DEFAULTS,
@@ -312,6 +315,7 @@ import {
   projectMemberOutcomeOfHealth,
   projectStateRoot,
   proposeFlags,
+  protectedTouches,
   queueParkRecordKey,
   rankBlockerQuestions,
   readActiveLeases,
@@ -383,6 +387,7 @@ import {
   type VerifyDocumentClassification,
   validateOpenItemsDocument,
   validateProjectGroupsDocument,
+  WORKFLOW_STATE_GUARD_FACTS,
   type WorkflowGuardFact,
   type WorkflowGuardFacts,
   type WorkspaceLocatedMember,
@@ -489,6 +494,7 @@ import {
   MERGE_GATE_ERROR_PREFIX,
   MERGE_GATE_ERROR_SUFFIX,
   MERGE_GATE_ERROR_TEMPLATE,
+  MERGE_GATE_SET_SCHEMA_VERSION,
   MERGE_MERGED_READ_FALLBACK_LIMIT,
   type MergeDeliveryRequestInput,
   type MilestoneReadObservation,
@@ -511,6 +517,9 @@ import {
   type ProviderSleep,
   type ProviderWorkItemRefResolution,
   type ProviderZoneFacts,
+  QUALITY_GATES_GATE_SET,
+  QUALITY_GATES_SCRIPT_NAME,
+  QUALITY_GATES_TIMEOUT_MS,
   QUEUE_DEFAULT_NEXT_ACTIONS,
   QUEUE_PARK_RECORD_KIND,
   QUEUE_REF_PATTERN,
@@ -1297,6 +1306,15 @@ export type ProductionCompositionFacts = {
    */
   readonly harnessSpawnStarter?: HarnessSpawnStarter;
   /**
+   * The injected process-tree seam for the terminate contract (GH-475 API-04).
+   * It has the shape the opencode adapter declares for `terminateTree`; the
+   * composition binds it where the adapter is built, so production keeps the
+   * host seam when it is absent and a composition test can inject a tree that
+   * reports the lane's session pid and records its signal calls. No
+   * configuration key is added.
+   */
+  readonly harnessTerminateTree?: NonNullable<OpencodeHarnessOptions["terminateTree"]>;
+  /**
    * The injected GitHub transport. Production uses native `fetch`; tests inject
    * a recording transport so the truth read is proven without network access.
    */
@@ -1589,59 +1607,67 @@ const withWarning = (result: unknown, warning: string): unknown => {
  * a write prints one line). A read, a fence status, an integrity read, or a
  * command that never touches the store prints nothing.
  */
-const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePort => ({
-  identity: store.identity,
-  read: (request) => store.read(request),
-  readRecords: (prefix) => store.readRecords(prefix),
-  append: (handle, request) => {
-    mark();
-    return store.append(handle, request);
-  },
-  ...(store.appendBatch === undefined
-    ? {}
-    : {
-        appendBatch: (
-          handle: Parameters<NonNullable<StateStorePort["appendBatch"]>>[0],
-          requests: Parameters<NonNullable<StateStorePort["appendBatch"]>>[1],
-        ) => {
-          mark();
-          return store.appendBatch?.(handle, requests) as ReturnType<
-            NonNullable<StateStorePort["appendBatch"]>
-          >;
-        },
-      }),
-  replaceDocument: (handle, request) => {
-    mark();
-    return store.replaceDocument(handle, request);
-  },
-  acquireFence: (token) => {
-    mark();
-    return store.acquireFence(token);
-  },
-  releaseFence: (handle) => {
-    mark();
-    return store.releaseFence(handle);
-  },
-  fenceStatus: () => store.fenceStatus(),
-  recoverFence: (token) => {
-    mark();
-    return store.recoverFence(token);
-  },
-  checkIntegrity: () => store.checkIntegrity(),
-  repairTornTail: () => {
-    mark();
-    return store.repairTornTail();
-  },
-  salvage: (handle) => {
-    mark();
-    return store.salvage(handle);
-  },
-  readStoreArtifact: (request) => store.readStoreArtifact(request),
-  ensureStoreArtifact: (request) => {
-    mark();
-    return store.ensureStoreArtifact(request);
-  },
-});
+const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePort => {
+  const verifyShards = store.verifyShards;
+  const salvagePreview = store.salvagePreview;
+  return {
+    identity: store.identity,
+    read: (request) => store.read(request),
+    readRecords: (prefix) => store.readRecords(prefix),
+    append: (handle, request) => {
+      mark();
+      return store.append(handle, request);
+    },
+    ...(store.appendBatch === undefined
+      ? {}
+      : {
+          appendBatch: (
+            handle: Parameters<NonNullable<StateStorePort["appendBatch"]>>[0],
+            requests: Parameters<NonNullable<StateStorePort["appendBatch"]>>[1],
+          ) => {
+            mark();
+            return store.appendBatch?.(handle, requests) as ReturnType<
+              NonNullable<StateStorePort["appendBatch"]>
+            >;
+          },
+        }),
+    replaceDocument: (handle, request) => {
+      mark();
+      return store.replaceDocument(handle, request);
+    },
+    acquireFence: (token) => {
+      mark();
+      return store.acquireFence(token);
+    },
+    releaseFence: (handle) => {
+      mark();
+      return store.releaseFence(handle);
+    },
+    fenceStatus: () => store.fenceStatus(),
+    recoverFence: (token) => {
+      mark();
+      return store.recoverFence(token);
+    },
+    checkIntegrity: () => store.checkIntegrity(),
+    repairTornTail: () => {
+      mark();
+      return store.repairTornTail();
+    },
+    salvage: (handle) => {
+      mark();
+      return store.salvage(handle);
+    },
+    readStoreArtifact: (request) => store.readStoreArtifact(request),
+    ensureStoreArtifact: (request) => {
+      mark();
+      return store.ensureStoreArtifact(request);
+    },
+    ...(salvagePreview === undefined ? {} : { salvagePreview: () => salvagePreview() }),
+    ...(verifyShards === undefined
+      ? {}
+      : { verifyShards: (selector?: string) => verifyShards(selector) }),
+  };
+};
 
 /** Append one lazy warning to a handler outcome when the predicate became true. */
 const withLazyWarning = (
@@ -4732,6 +4758,59 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         });
         return result.ok ? { ok: true } : { ok: false, code: result.error.code };
       },
+      // GH-517 API-2, DEC-09: the lifecycle recorder resolves the repository's
+      // declared `scripts.check`, runs it once through the delivered bounded
+      // spawn, and records the declared local suite set. It reads no contract
+      // allowlist, no pm-notes ledger and no CI.
+      qualityGates: {
+        readAggregateCommand: () => {
+          let manifest: unknown;
+          try {
+            manifest = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
+          } catch {
+            return {
+              ok: false as const,
+              code: "config.value.invalid",
+              detail: "package.json is absent or unreadable",
+            };
+          }
+          const scripts =
+            typeof manifest === "object" && manifest !== null
+              ? (manifest as Record<string, unknown>).scripts
+              : undefined;
+          const command =
+            typeof scripts === "object" && scripts !== null
+              ? (scripts as Record<string, unknown>)[QUALITY_GATES_SCRIPT_NAME]
+              : undefined;
+          if (typeof command !== "string" || command.length === 0) {
+            return {
+              ok: false as const,
+              code: "config.value.invalid",
+              detail: `package.json scripts.${QUALITY_GATES_SCRIPT_NAME} is absent`,
+            };
+          }
+          return { ok: true as const, file: "bun", args: ["run", QUALITY_GATES_SCRIPT_NAME], cwd };
+        },
+        runAggregate: async (command) => {
+          const environment: Record<string, string> = {};
+          for (const [key, value] of Object.entries(facts.environment)) {
+            if (typeof value === "string") environment[key] = value;
+          }
+          return harnessSpawnRunner(command.file, [...command.args], {
+            cwd: command.cwd,
+            env: environment,
+            timeout: QUALITY_GATES_TIMEOUT_MS,
+          });
+        },
+        readLocalSuites: () => {
+          const map = readSuiteMap();
+          return map.ok && map.declared ? map.value.local : [];
+        },
+        readHeadSha: () => commitRuntime.currentHead(),
+        // The lifecycle recorder's one non-gating `gate.outcome` append goes
+        // through the same change capsule the other verify writers use.
+        capsule: { append: (request) => changeCapsule.append(request) },
+      },
     });
 
     /** The declared integration base the checkout's base reference resolves to. */
@@ -5522,7 +5601,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               // bound HERE, at the composition edge, so the adapter carries no
               // ambient process access. GH-495 DEC-04: the seam reports each
               // row's group and exposes the exact-pid and group primitives.
-              terminateTree: productionTerminateTree,
+              terminateTree: facts.harnessTerminateTree ?? productionTerminateTree,
               telemetrySinkFor: ({ workItemRef }) => {
                 const resolution = resolveProductionHarnessSettings();
                 if (!resolution.ok) return undefined;
@@ -6933,6 +7012,86 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       };
     };
 
+    /**
+     * GH-475 DEC-01: the checkout identity answers a stop request only for a ref
+     * that carries a durable fact in this checkout — a lane record under that
+     * identity or a queued entry — so a bogus ref keeps the delivered named
+     * identity refusal instead of turning into an absent-lane answer. No
+     * scheduler key is consulted here: the answer is the identity `dispatch
+     * status` reports.
+     */
+    const stopRepositoryFor = (ref: string): string | undefined => {
+      const identity = resolveProductionRepository(undefined, { persist: false });
+      if (identity === undefined) return undefined;
+      const lanes = readDispatchLanes(store);
+      if (
+        lanes.ok &&
+        lanes.records.some((record) => record.ref === ref && record.repository === identity)
+      ) {
+        return identity;
+      }
+      const entries = readQueueEntries(store);
+      return entries.ok && entries.latest.some((entry) => entry.ref === ref) ? identity : undefined;
+    };
+
+    /**
+     * GH-475 DEC-02: the one stop composition. The inner run composition's
+     * `stop` member and the operator surface spread this same factory, so the
+     * single terminate call, the one park append and the delivered refusals are
+     * shared. The automatic in-lane peak watch's own stop closure is a different
+     * member and stays unchanged.
+     */
+    const composeStopRuntime = (input: {
+      readonly killGraceMs: number;
+      readonly terminate: HarnessSessionPort["terminate"];
+    }): NonNullable<DispatchCommandRuntime["stop"]> => ({
+      stop: async ({ ref, cause, until }) => {
+        const outcome = await executeDispatchStop(
+          {
+            resolveRepository: stopRepositoryFor,
+            lanes: () => {
+              const read = readDispatchLanes(store);
+              return read.ok ? read.records : [];
+            },
+            parks: () => {
+              const read = readQueueParks(store);
+              return read.ok ? read.records : [];
+            },
+            terminate: async ({ handle, graceMs }) => {
+              if (input.terminate === undefined) {
+                return { ok: false, terminated: false };
+              }
+              const result = await input.terminate({ handle, graceMs });
+              return result.ok
+                ? {
+                    ok: true,
+                    terminated: result.value.terminated,
+                    escalated: result.value.escalated,
+                    reaped: result.value.reaped,
+                  }
+                : { ok: false, terminated: false };
+            },
+            appendPark: appendQueueParkRecord,
+            newEpisodeId: (target) => `peak-${target}-${newFenceToken()}`,
+            profileGraceMsFor: peakProfileGraceMsFor,
+            killGraceMs: input.killGraceMs,
+            mainCheckout: cwd,
+          },
+          { ref, cause, until, nowIso: nowIso(), nowMs: nowMs() },
+        );
+        return outcome.ok
+          ? { ok: true, data: outcome.data }
+          : {
+              ok: false,
+              error: {
+                kind: outcome.kind,
+                code: outcome.code,
+                ...(outcome.summary === undefined ? {} : { summary: outcome.summary }),
+              },
+            };
+      },
+    });
+
     const dispatchComposition = (
       settings: HarnessSettings,
       lane: LaneSettings,
@@ -7216,56 +7375,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           },
         };
       })(),
-      stop: {
-        stop: async ({ ref, cause, until }) => {
-          const sessionPort = harnessFor(settings.kind);
-          const termination = sessionPort.terminate;
-          const outcome = await executeDispatchStop(
-            {
-              resolveRepository: (target) =>
-                resolveProductionRepository(schedulerKeyForRef(target), { persist: false }),
-              lanes: () => {
-                const read = readDispatchLanes(store);
-                return read.ok ? read.records : [];
-              },
-              parks: () => {
-                const read = readQueueParks(store);
-                return read.ok ? read.records : [];
-              },
-              terminate: async ({ handle, graceMs }) => {
-                if (termination === undefined) {
-                  return { ok: false, terminated: false };
-                }
-                const result = await termination({ handle, graceMs });
-                return result.ok
-                  ? {
-                      ok: true,
-                      terminated: result.value.terminated,
-                      escalated: result.value.escalated,
-                      reaped: result.value.reaped,
-                    }
-                  : { ok: false, terminated: false };
-              },
-              appendPark: appendQueueParkRecord,
-              newEpisodeId: (target) => `peak-${target}-${newFenceToken()}`,
-              profileGraceMsFor: peakProfileGraceMsFor,
-              killGraceMs,
-              mainCheckout: cwd,
-            },
-            { ref, cause, until, nowIso: nowIso(), nowMs: nowMs() },
-          );
-          return outcome.ok
-            ? { ok: true, data: outcome.data }
-            : {
-                ok: false,
-                error: {
-                  kind: outcome.kind,
-                  code: outcome.code,
-                  ...(outcome.summary === undefined ? {} : { summary: outcome.summary }),
-                },
-              };
-        },
-      },
+      // GH-475 DEC-02: the run composition's stop member is the one shared stop
+      // composition; the operator surface spreads the same factory.
+      stop: composeStopRuntime({
+        killGraceMs,
+        terminate: harnessFor(settings.kind).terminate,
+      }),
       releaseLease: (ref, _cause, expectedHeartbeatAt) => {
         const released = releaseQueueLease(store, {
           ref,
@@ -7520,6 +7635,29 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           return resolution.ok ? resolution.lane.maxConcurrentLanes : 1;
         },
         runPrep: (ref) => runLane({ ref, mode: "prep" }),
+      },
+      // GH-475 AC-07: the operator stop resolves the harness settings per
+      // invocation and answers the stop's own explicitly declared refusal,
+      // writing nothing. That answer is deliberately not the run arm's
+      // `resolution.code`.
+      stop: {
+        stop: async (input) => {
+          const resolution = resolveProductionHarnessSettings();
+          if (!resolution.ok) {
+            return {
+              ok: false,
+              error: {
+                kind: "input",
+                code: "input.value.rejected",
+                summary: `harness configuration rejected (${resolution.code})`,
+              },
+            };
+          }
+          return composeStopRuntime({
+            killGraceMs: resolution.killGraceMs,
+            terminate: harnessFor(resolution.settings.kind).terminate,
+          }).stop(input);
+        },
       },
       // The operator read surfaces (GH-354 DEC-7): the same single store, a
       // persistence-disabled repository resolution, and the advisory probe.
@@ -9518,6 +9656,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const changeArm: import("./commands/blockers.js").ChangeArmRuntime = {
       clockIso: nowIso,
       messageMeta,
+      readOwnerAddOns: (ref) => ownerAddOnReportOf(ref),
       read: (ref: string) => {
         const located = changeStore.resolve(ref);
         if (!located.ok) return { ok: false, code: located.code, detail: located.detail };
@@ -10214,6 +10353,32 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const merged = mergeWorkflowTransitions(fromRegistry, fromEvents);
       return foldWorkflowState(deriveWorkflowShape(read.document), merged.transitions).state;
     };
+    /**
+     * The one owner add-on rule over the contract's active flags, the folded
+     * state, the recorded revision-less signatures and the merge-base map touch
+     * (GH-517 API-4, API-6, DEC-04). An unreadable base, diff or map is absent,
+     * never a fabricated clear.
+     */
+    const ownerAddOnReportOf = async (ref: string): Promise<OwnerAddOnReport | undefined> => {
+      const read = contractRead(ref);
+      if (!read.ok) return undefined;
+      const base = await mergeBaseOf();
+      if (base === undefined) return undefined;
+      const changed = await gitBranches.changedPathsSince({ ref: base });
+      if (changed === undefined) return undefined;
+      const revision = await readSurfaceMapRevision(base);
+      if (revision.status !== "read") return undefined;
+      const touchesMap =
+        revision.revision.map === undefined
+          ? false
+          : protectedTouches(revision.revision.map, changed).length > 0;
+      return ownerAddOnsOf({
+        activeFlags: read.document.flags.active,
+        state: foldedStateOf(ref),
+        signedFlags: signedFlagsOf(ref),
+        touchesMap,
+      });
+    };
     const changeBriefRuntime: import("./commands/brief.js").ChangeBriefRuntime = {
       read: (ref) => {
         const read = contractRead(ref);
@@ -10262,6 +10427,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         };
       },
       state: (ref) => foldedStateOf(ref),
+      ownerAddOns: (ref) => ownerAddOnReportOf(ref),
       // GH-436 DEC-17, AC-32: the brief reports the fetch rate per role and
       // phase and the served-read amplification from the host-local store. Both
       // are reported signals against their targets, never a gate; a missing or
@@ -10775,7 +10941,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           : undefined;
       const lintPasses = gateVerdict((gateSet) => gateSet === LINT_CHANGE_GATE_SET);
       const preflightPassed = gateVerdict((gateSet) => gateSet === PREFLIGHT_GATE_SET);
-      const gatesGreen = gateVerdict((gateSet) => gateSet.startsWith("delivery.merge.gates.v1"));
+      const gatesGreen = gateVerdict(
+        (gateSet) =>
+          gateSet === MERGE_GATE_SET_SCHEMA_VERSION ||
+          gateSet.startsWith(`${MERGE_GATE_SET_SCHEMA_VERSION}:`) ||
+          gateSet === QUALITY_GATES_GATE_SET ||
+          gateSet.startsWith(`${QUALITY_GATES_GATE_SET}:`),
+      );
       const unprovedCriteria = document.criteria.filter(
         (criterion) =>
           !document.proofs.obligations.some((obligation) => obligation.criterion === criterion.id),
@@ -10834,6 +11006,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       put("lintPasses", lintPasses, "events", gateReason(lintPasses, "lint change"));
       put("preflightPassed", preflightPassed, "events", gateReason(preflightPassed, "preflight"));
       put(
+        "flagsConfirmed",
+        document.flags.active.length === 0 ? true : unconfirmedFlags.length === 0,
+        "events",
+        document.flags.active.length === 0
+          ? "the contract declares no active flag"
+          : unconfirmedFlags.length === 0
+            ? `every active flag (${document.flags.active.length}) is confirmed`
+            : `active flag(s) without a change.classified event: ${listOf(unconfirmedFlags)}`,
+      );
+      put(
         "noMaterialFinding",
         noMaterialFinding,
         "events",
@@ -10872,6 +11054,23 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         openFindings.length === 0
           ? "no finding is open"
           : `open finding(s): ${listOf(openFindings.map((finding) => finding.id))}`,
+      );
+      // RFIND-14: the rule reads the merge base, the diff and a committed blob,
+      // so it runs only when the folded state's guard actually names the fact.
+      const stateGuardFacts: readonly WorkflowGuardFact[] = WORKFLOW_STATE_GUARD_FACTS[fold.state];
+      const ownerGatesNeeded = stateGuardFacts.includes("ownerGatesCleared");
+      const ownerAddOns = ownerGatesNeeded ? await ownerAddOnReportOf(changeRef) : undefined;
+      put(
+        "ownerGatesCleared",
+        ownerAddOns?.ownerGatesCleared,
+        "events",
+        !ownerGatesNeeded
+          ? "the folded state's guard does not read the owner add-on rule"
+          : ownerAddOns === undefined
+            ? "the owner add-on rule could not read the signatures or the map touch"
+            : ownerAddOns.ownerGatesCleared
+              ? "every applicable owner add-on is met by a recorded signature"
+              : `owner add-on gate(s) unmet: ${listOf(ownerAddOns.missing.map((addOn) => addOn.key))}`,
       );
       put(
         "definitionOfDoneMet",
@@ -11076,7 +11275,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       runId: "step-write",
     };
     const workflowRuntime: import("./commands/workflow.js").WorkflowCommandRuntime = {
-      admission,
       guardFacts: workflowGuardFacts,
       read: (ref) => {
         const read = contractRead(ref);
@@ -11550,6 +11748,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           }),
           store,
           unit: `${brand.binaryName}-state.service`,
+          binaryName: brand.binaryName,
           newToken: () => globalThis.crypto.randomUUID(),
           // GH-490 RFIND-20: the production drainer's concrete consumer. The
           // drain hands it the loaded shard's own append surface, so an applied

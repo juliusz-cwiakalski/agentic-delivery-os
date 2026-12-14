@@ -1719,6 +1719,8 @@ export type VerifyGatesRuntimeOptions = {
   readonly readShape?: VerifyGatesCommandRuntime["readShape"];
   /** The non-gating capsule producer port (GH-240 F-2). */
   readonly capsule?: CapsuleProducerPort;
+  /** The lifecycle quality-gates recorder seam (GH-517 API-2). */
+  readonly qualityGates?: VerifyGatesCommandRuntime["qualityGates"];
   /**
    * The additive cross-repository seam (GH-310 F-3, F-6): the declared member
    * read plus the injected landing/review observations. Absent keeps the
@@ -1900,6 +1902,7 @@ export const createVerifyGatesCommandRuntime = (
     ...(options.ciWaitMs === undefined ? {} : { ciWaitMs: options.ciWaitMs }),
     ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
     ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
+    ...(options.qualityGates === undefined ? {} : { qualityGates: options.qualityGates }),
     ...(options.members === undefined ? {} : { members: options.members }),
     ...(options.readSuiteMap === undefined ? {} : { readSuiteMap: options.readSuiteMap }),
     ...(options.readShape === undefined ? {} : { readShape: options.readShape }),

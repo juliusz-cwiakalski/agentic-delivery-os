@@ -32,6 +32,7 @@ import {
 import {
   createVerifyGatesHandler,
   createVerifyGatesHeadHandler,
+  createVerifyGatesQualityHandler,
   type VerifyGatesCommandRuntime,
 } from "./verify-gates.js";
 
@@ -159,7 +160,7 @@ const renderHeadHuman = (data: {
   readonly remedy?: string;
 }): string =>
   [
-    `target=gates`,
+    "target=gates",
     `mode=head`,
     `head=${data.head}`,
     `verdict=${data.verdict}`,
@@ -186,12 +187,14 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
   const gatesHandler = gatesHandlerFor(runtime);
   const gatesHeadHandler =
     runtime.gates === undefined ? undefined : createVerifyGatesHeadHandler(runtime.gates);
+  const gatesQualityHandler =
+    runtime.gates === undefined ? undefined : createVerifyGatesQualityHandler(runtime.gates);
   const deployHandler = deployHandlerFor(runtime);
   return {
     // GH-412 R40: `--head` is a flag of the `gates` subcommand only; the
     // single definition parses it for the sibling forms too, which the handler
     // refuses before any read.
-    flags: ["--head"],
+    flags: ["--head", "--quality-gates"],
     requiresValue: ["--head"],
     positionals: { max: 2 },
     humanSuccess: true,
@@ -219,14 +222,29 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
         return { error: grammar.error };
       }
       if (!("changeRef" in grammar)) return grammar;
-      if (invocation.flags["--head"] !== undefined && grammar.subcommand !== "gates") {
+      if (
+        (invocation.flags["--head"] !== undefined ||
+          invocation.flags["--quality-gates"] !== undefined) &&
+        grammar.subcommand !== "gates"
+      ) {
         return { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error };
       }
       if (grammar.subcommand === "gates") {
+        if (
+          invocation.flags["--head"] !== undefined &&
+          invocation.flags["--quality-gates"] !== undefined
+        ) {
+          return { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error };
+        }
         if (invocation.flags["--head"] !== undefined) {
           return gatesHeadHandler === undefined
             ? { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error }
             : gatesHeadHandler(invocation);
+        }
+        if (invocation.flags["--quality-gates"] !== undefined) {
+          return gatesQualityHandler === undefined
+            ? { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error }
+            : gatesQualityHandler(invocation);
         }
         return gatesHandler === undefined
           ? { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error }

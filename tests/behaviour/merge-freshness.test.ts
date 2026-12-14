@@ -27,7 +27,7 @@ import {
   type MergeHarness,
   verificationRecord,
 } from "../fixtures/merge/harness";
-import { ledgerText, removeRoot } from "../fixtures/state/harness";
+import { ledgerText } from "../fixtures/state/harness";
 import { baseFacts, clone, request } from "../fixtures/verify-gates/cases/facts";
 import { combinedRuntime, runVerify } from "../fixtures/verify-gates/cases/harness";
 
@@ -110,6 +110,35 @@ describe("TC-MERGE-007 fresh verification passes the envelope", () => {
       expect(harness.transactions()).toHaveLength(1);
       expect(errorSummary(result)).not.toContain("merge.gates-stale");
       expect(errorSummary(result)).not.toContain("merge.state-unverified");
+    } finally {
+      harness.cleanup();
+    }
+  });
+});
+
+describe("GH-517 TC-12 the lifecycle quality-gates outcome never satisfies the merge", () => {
+  test("a green delivery.quality-gates.v1 record is stale against the merge identity", async () => {
+    const harness = withFreshRecord(-4 * MINUTE, {
+      gateSet: {
+        schemaVersion: "delivery.quality-gates.v1",
+        ids: [
+          "tests",
+          "lint",
+          "format",
+          "typecheck",
+          "boundaries",
+          "prompt-conformance",
+          "help-guide-coverage",
+          "exports-parity",
+        ],
+      },
+    });
+    try {
+      const result = await harness.run();
+      expect(result.exitCode).toBe(1);
+      expect(errorCode(result)).toBe("merge.gates-stale");
+      expect(harness.transactions()).toHaveLength(0);
+      expect(harness.waivers()).toHaveLength(0);
     } finally {
       harness.cleanup();
     }

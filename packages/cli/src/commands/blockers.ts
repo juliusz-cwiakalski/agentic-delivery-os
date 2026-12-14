@@ -22,6 +22,7 @@ import {
   formatBlockerQuestionId,
   highestRef,
   messageMetaOf,
+  type OwnerAddOnReport,
   projectBlockerLaneResume,
   type RankedOpenItem,
   rankedOpenItems,
@@ -87,6 +88,10 @@ export type ChangeArmRuntime = {
   readonly apply: (request: ChangeArmWrite) => Promise<ChangeTransactionOutcome>;
   /** The tool identity a context carries; absent reads the product default. */
   readonly messageMeta?: () => MessageMeta;
+  /** The one pure owner add-on rule over the change's signatures (GH-517 API-4). */
+  readonly readOwnerAddOns?: (
+    changeRef: string,
+  ) => Promise<OwnerAddOnReport | undefined> | OwnerAddOnReport | undefined;
 };
 
 /** The optional session port: recorded only, never called by this change (v0). */
@@ -358,12 +363,15 @@ export const createBlockersCommandDefinition = (
       if (subcommand === "answer" && positionals.length === 3 && isChangeRef(positionals[1])) {
         return changeAnswerHandler(runtime, flags, positionals);
       }
+      if (subcommand === "sync" && positionals.length === 2 && isChangeRef(positionals[1])) {
+        return changeSyncHandler(runtime, positionals);
+      }
     }
     if (subcommand === "list") return listHandler(runtime, flags, positionals);
     if (subcommand === "answer") return answerHandler(runtime, flags, positionals);
     if (subcommand === "publish") return publishHandler(runtime, flags, positionals);
     return invocationFailure(
-      "blockers requires one of: list, answer, publish (lane) or add, clear, list, publish, answer (change)",
+      "blockers requires one of: list, answer, publish (lane) or add, clear, list, publish, answer, sync (change)",
     );
   },
 });
@@ -459,7 +467,8 @@ const changeMutation = async (
     readonly expectedRevision?: number;
     readonly stateEvent?: ChangeArmWrite["stateEvent"];
     readonly keyParts: readonly (string | number)[];
-    readonly item: { readonly ref: string; readonly question: string };
+    readonly item?: { readonly ref: string; readonly question: string };
+    readonly items?: readonly { readonly ref: string; readonly question: string }[];
     /** The producer-built context; absent renders the publication context. */
     readonly message?: MessageContext;
   },
@@ -477,7 +486,9 @@ const changeMutation = async (
         command: `blockers ${verb} ${ref}`,
         at: runtime.clock.nowIso(),
       },
-      payload: blockersPublishedPayload({ items: [extras.item] }),
+      payload: blockersPublishedPayload({
+        items: extras.items ?? (extras.item === undefined ? [] : [extras.item]),
+      }),
       references: { changeRef: ref },
       meta: arm.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
     });
@@ -642,6 +653,73 @@ const changePublishHandler = async (
       item: { ref: String(itemRef), question: text },
     },
   );
+};
+
+/**
+ * `blockers sync <ref>` — materialize exactly the applicable unmet
+ * owner-signable add-ons as typed owner gates (GH-517 API-3, DEC-04).
+ *
+ * One owner gate per missing add-on, with deterministic text and key, written
+ * through the one change-arm transaction; a re-run finds the stored gates and
+ * writes nothing.
+ */
+const changeSyncHandler = async (
+  runtime: BlockersCommandRuntime,
+  positionals: readonly string[],
+): Promise<BlockerSuccess | BlockerFailure> => {
+  const ref = positionals[1];
+  if (!isChangeRef(ref) || positionals.length !== 2) {
+    return invocationFailure("blockers sync requires: sync <ref>");
+  }
+  const arm = runtime.change;
+  if (arm === undefined) return invocationFailure("the change arm is not composed");
+  const report = await arm.readOwnerAddOns?.(ref);
+  if (report === undefined) {
+    return invocationFailure("the owner add-on read is not composed or is unreadable");
+  }
+  if (report.missing.length === 0) {
+    return { data: { arm: "change", ref, added: [], missing: [] } };
+  }
+  const read = arm.read(ref);
+  if (!read.ok) return changeFailure(read.code, read.detail);
+  const existingTexts = new Set(read.document.questions.map((question) => question.text));
+  const pending = report.missing.filter((addOn) => !existingTexts.has(addOn.text));
+  if (pending.length === 0) {
+    return { data: { arm: "change", ref, added: [], missing: [] } };
+  }
+  const added: number[] = [];
+  const result = await changeMutation(
+    runtime,
+    ref,
+    "sync",
+    (current) => {
+      let next = { ...current, generatedBy: "blockers sync@0.1.0" };
+      const texts = new Set(next.questions.map((question) => question.text));
+      for (const addOn of pending) {
+        if (texts.has(addOn.text)) continue;
+        const itemRef = highestRef(next) + 1;
+        next = addOpenItem(next, "questions", {
+          ref: itemRef,
+          text: addOn.text,
+          owner: "owner",
+          askedAt: arm.clockIso(),
+        });
+        texts.add(addOn.text);
+        added.push(itemRef);
+      }
+      return next;
+    },
+    {
+      role: "pm",
+      keyParts: pending.map((addOn) => addOn.key),
+      items: pending.map((addOn, index) => ({
+        ref: String(highestRef(read.document) + index + 1),
+        question: addOn.text,
+      })),
+    },
+  );
+  if ("error" in result) return result;
+  return { data: { ...result.data, added, missing: pending.map((addOn) => addOn.key) } };
 };
 
 const changeAnswerHandler = async (

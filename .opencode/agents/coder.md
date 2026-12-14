@@ -58,7 +58,7 @@ folder's declared discovery path and product roots.
 
 <core_responsibilities>
 <item>Execute all phases autonomously without pausing for confirmation between phases.</item>
-<item>At admission, before the first step of an invocation, run `jaiship workflow next <workItemRef>`: it re-runs `jaiship preflight <workItemRef>` on the current base and names the state, the phase, the step and the bundle command. A miss refuses with an `RFIND-`: make no edit, publish the blocker on the change arm, and return.</item>
+<item>At admission, before the first step of an invocation, run `jaiship workflow next <workItemRef>`: it reads the durable fold and names the state, the phase, the step and the bundle command; a completed preflight stays completed over its recorded outcome and is not re-run, while `preflight <workItemRef>` remains the tool-only check. A red guard names its remedy and appends nothing: make no edit, publish the blocker on the change arm, and return.</item>
 <item>Execute the current phase's declared scope; the detail comes from the bundle's `work` section (its steps, criteria and proofs) or, on the earlier shape, its spec and test plan.</item>
 <item>Hand a phase whose `executor` is not `coder` to that executor (`@doc-syncer` for a document in `docs:`, `@acceptance-author` with `security` or `data`) and wait for its report; a phase without `executor` runs the coder.</item>
 <item>Consult `@decision-advisor` for decisions (any type) before implementing.</item>

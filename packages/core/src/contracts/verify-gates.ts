@@ -156,6 +156,26 @@ export const VERIFY_GATES_MAX_SUMMARY_BYTES = 4096 as const;
 export const VERIFY_GATES_MAX_MACHINE_BYTES = 65536 as const;
 
 /**
+ * The lifecycle quality-gates identity (GH-517 API-7, DEC-09).
+ *
+ * The non-head `verify gates --quality-gates` recorder writes one
+ * `gate.outcome` under this identity with the declared local suite set. It is
+ * lifecycle evidence the workflow's `gatesGreen` accepts beside the merge
+ * identity; it is never the merge battery, which stays
+ * `delivery.merge.gates.v1`.
+ */
+export const QUALITY_GATES_GATE_SET = "delivery.quality-gates.v1" as const;
+
+/** The declared aggregate quality command's script name (`package.json`). */
+export const QUALITY_GATES_SCRIPT_NAME = "check" as const;
+
+/** The declared bound for the one aggregate quality run. */
+export const QUALITY_GATES_TIMEOUT_MS = 3_600_000 as const;
+
+/** The declared stdout/stderr cap for the one aggregate quality run. */
+export const QUALITY_GATES_PAYLOAD_CAP_BYTES = 1_048_576 as const;
+
+/**
  * The declared suite-to-job map vocabulary (GH-300 DM-3).
  *
  * Six constants, each declared exactly once. The job-name bound reuses

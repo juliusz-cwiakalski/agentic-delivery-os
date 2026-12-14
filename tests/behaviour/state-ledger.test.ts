@@ -104,6 +104,8 @@ describe("TC-STATE-005 append envelope and append-only order", () => {
         "repairTornTail",
         "replaceDocument",
         "salvage",
+        "salvagePreview",
+        "verifyShards",
       ]);
       for (const forbidden of ["prune", "delete", "expire", "compact", "clear"]) {
         expect(operations).not.toContain(forbidden);

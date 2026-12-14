@@ -1,0 +1,58 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-475
+branch: fix/GH-475/dispatch-stop-repository-resolution
+status: PASS
+summary: >-
+  The mounted operator stop reaches executeDispatchStop through the shared stop-composition
+  factory and resolves the checkout identity only for a ref that carries a lane record under it
+  or a queued entry, so GH-427 parks once with the status identity and the declared until, a
+  confirming terminate signals exactly one session pid, GH-999 keeps the named
+  unresolvable-identity refusal, and a rejected harness configuration answers input.value.rejected
+  with `harness configuration rejected (…)` and writes nothing. All ten proofs are genuinely
+  exercised (the suites run through the composed runtime and the real engine/peak functions) and
+  the change stays inside its scope guard. Two useful (non-material) findings are recorded.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 2
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: low
+    confidence: high
+    category: fact
+    materiality: useful
+    rfind: RFIND-09
+    location: doc/spec/features/feature-dispatch-engine.md
+    message: >-
+      The spec page (pinned by the TC-ENGINE-066 token list) states the shared stop factory
+      "supplies ... the one-shot run path's own in-lane stop", contradicting API-01/NG-03: the
+      in-lane peak-watch stop closure is a separate member and unchanged, and the factory's actual
+      second consumer is the run composition's stop member, which the one-shot run arm never invokes.
+    suggestion: >-
+      State that the factory supplies the operator runtime's stop member and the run composition's
+      stop member (as DEC-02 does); drop the "in-lane stop" phrasing from the page and the token pin.
+    suppressed: false
+  - id: F-2
+    severity: low
+    confidence: high
+    category: coverage
+    materiality: useful
+    rfind: RFIND-10
+    location: tests/behaviour/dispatch-stop-handoff.test.ts
+    message: >-
+      The new TC-06 scenario assertions assert only what a disabled watch returns: both cases run
+      createPeakScenario with watchEnabled:false, so peak.stopCalls is vacuously empty and the parked
+      count is never at risk of a second append; only the direct observeDispatchPeak call establishes
+      already-parked.
+    suggestion: >-
+      Enable the in-lane watch in the scenario, or drop/redirect the vacuous stopCalls assertion to
+      the direct observeDispatchPeak call that actually exercises the function.
+    suppressed: false
+reviewed_at: 2026-12-13T03:34:14Z
+next_step: PROCEED

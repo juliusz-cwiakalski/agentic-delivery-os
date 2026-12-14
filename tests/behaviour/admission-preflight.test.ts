@@ -184,9 +184,13 @@ describe("TC-22 admission preflight", () => {
     expect(appends).toHaveLength(1);
   });
 
-  test("workflow next blocks the preflight state with the RFIND-", async () => {
+  test("workflow next never re-runs admission at the preflight state", async () => {
+    let admissionCalls = 0;
     const definition = createWorkflowCommandDefinition(
-      workflowRuntime(async () => MISS, [event("intake"), event("contract")]),
+      workflowRuntime(async () => {
+        admissionCalls += 1;
+        return MISS;
+      }, [event("intake"), event("contract")]),
     );
     const outcome = (await definition.handler({
       positionals: ["next", "GH-999"],
@@ -194,8 +198,12 @@ describe("TC-22 admission preflight", () => {
       brand: SYNTHETIC_BRAND,
     })) as unknown as Outcome;
 
-    expect(outcome.error?.code).toBe("change.command.not-allowed");
-    expect(String(outcome.error?.summary)).toContain("RFIND-42");
+    // GH-517 API-1: a completed preflight is durable; workflow next reads the
+    // recorded outcome and never re-runs admission. With no preflight gate
+    // outcome it records nothing and reports the preflight state.
+    expect(admissionCalls).toBe(0);
+    expect(outcome.error).toBeUndefined();
+    expect(outcome.data?.state).toBe("preflight");
   });
 
   test("workflow next reports the preflight state when the admission guard passes", async () => {

@@ -40,14 +40,16 @@ import type {
   ChangeLockPort,
   CommitType,
   MessageMeta,
+  StateFailure,
   StateStorePort,
 } from "@delivery-os/core/contracts";
 import {
+  FALLBACK_INVOCATION_CODE,
+  isCanonicalChangeRef,
   OUTBOX_ASYNC_KEY_PREFIX,
   OUTBOX_EFFECT_RECORD_KIND,
   outboxAsyncRecordKey,
 } from "@delivery-os/core/contracts";
-import { FALLBACK_INVOCATION_CODE, isCanonicalChangeRef } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 import {
   renderStateServiceHuman,
@@ -273,6 +275,112 @@ const stringFlag = (
 /** One mapping line for the dry run: the source fact, its home and its value. */
 const mappingLine = (entry: MigrationMappingEntry): string =>
   `${entry.from} -> ${entry.to} (${entry.form}): ${entry.value}`;
+
+/** The salvage refusal: the delivered code, and its position when it names one. */
+const salvageRefusal = (error: StateFailure): Record<string, unknown> => ({
+  error: {
+    kind: error.kind,
+    code: error.code,
+    summary:
+      error.location.record === undefined
+        ? `state salvage: ${error.code}`
+        : `state salvage: ${error.code} at record ${error.location.record}`,
+    ...(error.location.record === undefined ? {} : { record: error.location.record }),
+  },
+});
+
+/** The one deterministic salvage envelope both modes print (DEC-02). */
+const salvageEnvelope = (
+  dryRun: boolean,
+  outcome: {
+    readonly salvaged: boolean;
+    readonly records: number;
+    readonly removedBytes: number;
+    readonly removedRecords: number;
+    readonly quarantine?: string;
+    readonly position?: number;
+  },
+): Record<string, unknown> => ({
+  data: {
+    arm: "state",
+    verb: "salvage",
+    dryRun,
+    salvaged: outcome.salvaged,
+    records: outcome.records,
+    removedBytes: outcome.removedBytes,
+    removedRecords: outcome.removedRecords,
+    quarantine: outcome.quarantine ?? null,
+    position: outcome.position ?? null,
+  },
+});
+
+/**
+ * The composed salvage verb (GH-518 API-1, DEC-02): one base-aware
+ * classification serves `--dry-run` and the apply. The dry run reads the store's
+ * classification and writes nothing; the apply acquires the delivered bounded
+ * fence, calls the delivered `salvage(handle)`, releases the fence, and maps the
+ * delivered refusals unchanged.
+ */
+const salvageHandler = (
+  runtime: StateCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Record<string, unknown> => {
+  if (positionals.length > 1)
+    return invocationFailure("state salvage takes no work-item reference");
+  const store = runtime.store;
+  if (store === undefined) {
+    return invocationFailure("the state salvage runtime is not configured");
+  }
+  const dryRun = flags["--dry-run"] === true;
+  if (dryRun) {
+    const preview = store.salvagePreview;
+    if (preview === undefined) {
+      return invocationFailure(
+        "state salvage --dry-run needs the offline store: this composition holds no preview",
+      );
+    }
+    const classification = preview();
+    if (!classification.ok) return salvageRefusal(classification.error);
+    if (classification.value.status === "no-op") {
+      return salvageEnvelope(true, {
+        salvaged: false,
+        records: classification.value.records,
+        removedBytes: 0,
+        removedRecords: 0,
+      });
+    }
+    return salvageEnvelope(true, {
+      salvaged: false,
+      records: classification.value.keptRecords,
+      removedBytes: classification.value.removedBytes,
+      removedRecords: classification.value.removedRecords,
+      position: classification.value.position,
+    });
+  }
+  const acquired = store.acquireFence(runtime.newFenceToken?.() ?? globalThis.crypto.randomUUID());
+  if (!acquired.ok) return salvageRefusal(acquired.error);
+  const salvaged = store.salvage(acquired.value.handle);
+  store.releaseFence(acquired.value.handle);
+  if (!salvaged.ok) return salvageRefusal(salvaged.error);
+  if (!salvaged.value.salvaged) {
+    return salvageEnvelope(false, {
+      salvaged: false,
+      records: salvaged.value.evidence.recordCount,
+      removedBytes: 0,
+      removedRecords: 0,
+    });
+  }
+  const report = salvaged.value.report;
+  return salvageEnvelope(false, {
+    salvaged: true,
+    records: report.keptRecords + 1,
+    removedBytes: report.quarantinedBytes,
+    removedRecords: report.discardedFrames,
+    quarantine: report.quarantinePath,
+    position: report.sequence,
+  });
+};
 
 /**
  * The additive `migrate` verb (GH-435 F-10, AC-F10-3).
@@ -665,6 +773,27 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
       const record = data as { readonly records?: unknown; readonly path?: unknown };
       return `state restore (state arm): ${String(record.records ?? 0)} record(s) at ${String(record.path ?? "")}`;
     }
+    if ("verb" in data && (data as { readonly verb?: unknown }).verb === "salvage") {
+      const record = data as {
+        readonly dryRun?: unknown;
+        readonly salvaged?: unknown;
+        readonly records?: unknown;
+        readonly removedBytes?: unknown;
+        readonly removedRecords?: unknown;
+        readonly quarantine?: unknown;
+        readonly position?: unknown;
+      };
+      const mode = record.dryRun === true ? " --dry-run" : "";
+      if (record.salvaged !== true) {
+        // A verified or empty ledger carries no position (the JSON envelope
+        // keeps `position: null`), so a null position is the no-op branch in
+        // both the dry run and the apply (GH-518 RFIND-12).
+        return record.position === undefined || record.position === null
+          ? `state salvage${mode} (state arm): no terminal tail, nothing removed`
+          : `state salvage${mode} (state arm): a terminal tail at record ${String(record.position)}, ${String(record.removedBytes)} byte(s) would be removed`;
+      }
+      return `state salvage (state arm): removed ${String(record.removedBytes)} byte(s) at record ${String(record.position)}, quarantined at ${String(record.quarantine ?? "")}, ${String(record.records ?? 0)} record(s) verified`;
+    }
     if ("verb" in data && (data as { readonly verb?: unknown }).verb === "fence") {
       const record = data as {
         readonly action?: unknown;
@@ -706,10 +835,13 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
     if (positionals[0] === "migrate") return migrateHandler(runtime, flags, positionals);
     if (positionals[0] === "apply") return applyHandler(runtime, flags, positionals);
     if (positionals[0] === "verify") return verifyHandler(runtime, flags, positionals);
+    if (positionals[0] === "salvage") return salvageHandler(runtime, flags, positionals);
     if (positionals[0] === "fence") return fenceHandler(runtime, positionals);
     // `state` with no verb (and `state --shard <selector>`) is the explicit
     // whole-store verification the selector extends (GH-487 API-06).
     if (positionals[0] === undefined) return verifyHandler(runtime, flags, positionals);
-    return invocationFailure("state requires: service, repair, migrate, apply, verify, fence");
+    return invocationFailure(
+      "state requires: service, repair, migrate, apply, verify, salvage, fence, outbox",
+    );
   },
 });

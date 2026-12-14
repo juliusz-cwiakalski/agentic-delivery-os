@@ -14,27 +14,17 @@
  */
 
 import {
-  type BrandIdentity,
-  type CapsuleAppendResult,
-  type CapsuleEvent,
-  type ContractDocument,
-  FALLBACK_INVOCATION_CODE,
-  type PhaseTransitionRecord,
-  type WorkflowFactSource,
-  type WorkflowFactSourceMap,
-  type WorkflowGuardFactObservation,
-  WORKFLOW_STATES,
-} from "@delivery-os/core/contracts";
-import {
   buildMessageContext,
   buildWorkflowCompletionEvent,
   buildWorkflowNext,
+  buildWorkflowReopenEvent,
   buildWorkflowStatus,
   deriveWorkflowShape,
   foldWorkflowState,
   isWorkflowReopenReason,
   mergeWorkflowTransitions,
   messageMetaOf,
+  planLateFlagConfirmationReopen,
   planWorkflowCompletion,
   WORKFLOW_STATE_GUARDS,
   type WorkflowCompletionPlan,
@@ -44,6 +34,18 @@ import {
   workflowTransitionsOf,
   workflowTransitionPayload,
 } from "@delivery-os/core";
+import {
+  type BrandIdentity,
+  type CapsuleAppendResult,
+  type CapsuleEvent,
+  type ContractDocument,
+  FALLBACK_INVOCATION_CODE,
+  type PhaseTransitionRecord,
+  WORKFLOW_STATES,
+  type WorkflowFactSource,
+  type WorkflowFactSourceMap,
+  type WorkflowGuardFactObservation,
+} from "@delivery-os/core/contracts";
 import { workflowTransitionsFromRegistry } from "@delivery-os/core/state";
 import type { MessageChange, MessageContext, MessageMeta } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
@@ -74,16 +76,6 @@ export type WorkflowCapsuleSnapshot = {
   readonly bytes: string | undefined;
 };
 
-/** The admission verdict: a green preflight or the miss that blocks delivery. */
-export type WorkflowAdmission =
-  | { readonly ok: true }
-  | {
-      readonly ok: false;
-      readonly code: string;
-      readonly detail: string;
-      readonly finding?: string;
-    };
-
 /** The guard facts a read surface supplies and the evidence each delivery fact came from. */
 type WorkflowGuardRead = {
   readonly facts: WorkflowGuardFacts;
@@ -104,7 +96,6 @@ export type WorkflowCommandRuntime = {
    * preflight again on the current base before it reports the delivery state,
    * and a miss blocks the transition with its `RFIND-`. Absent admits.
    */
-  readonly admission?: (changeRef: string) => Promise<WorkflowAdmission> | WorkflowAdmission;
   /** The gating capsule append; a refusal is the command's refusal. */
   readonly append: (request: {
     readonly changeRef: string;
@@ -288,16 +279,10 @@ const nextHandler = async (
   const document = inputs.value.read.document;
   const events = inputs.value.events.events;
   const fold = foldWorkflowState(deriveWorkflowShape(document), inputs.transitions.transitions);
-  // The admission guard runs again before the delivery state is reported
-  // (GH-436 DEC-15): a green preflight writes no artifact byte, a miss blocks
-  // the transition with its RFIND-.
-  if (fold.state === "preflight" && runtime.admission !== undefined) {
-    const admitted = await runtime.admission(changeRef);
-    if (!admitted.ok) {
-      const finding = admitted.finding === undefined ? "" : `; finding ${admitted.finding}`;
-      return refusalOf(admitted.code, `${admitted.detail}${finding}`);
-    }
-  }
+  // A completed preflight is durable and is completed over the recorded
+  // preflight gate outcome the guard facts read; `workflow next` never re-runs
+  // admission (GH-517 API-1, DEC-02). Only an explicit reopen clears a
+  // completed state.
   // The read surface supplies the facts and, when the layer reads phase-level
   // evidence, the source of each delivery fact (GH-436 AC-47).
   const guardRead =
@@ -318,6 +303,64 @@ const nextHandler = async (
     ...(guardRead === undefined ? {} : { factObservations: guardRead.observations }),
     ...(guardRead?.factSources === undefined ? {} : { factSources: guardRead.factSources }),
   });
+  // A confirmation that landed after a recorded preflight completion reopens
+  // preflight exactly once, with the delivered capsule payload and the
+  // confirmation's own deterministic event key; the reason rides the landing
+  // commit body (GH-517 API-1, DEC-03). A replay appends nothing.
+  const reopen = planLateFlagConfirmationReopen({ changeRef, events });
+  if (reopen !== undefined) {
+    const snapshot = runtime.snapshot?.(inputs.value.events.folder);
+    const landed = runtime.append(
+      buildWorkflowReopenEvent({ changeRef, eventKey: reopen.eventKey }),
+    );
+    if (!landed.ok) {
+      if (snapshot !== undefined) runtime.restore?.(snapshot);
+      return refusalOf(
+        landed.code,
+        `${landed.detail}${landed.retryable === true ? " (retryable)" : ""}`,
+      );
+    }
+    const after = runtime.events(changeRef);
+    if (!after.ok) {
+      if (snapshot !== undefined) runtime.restore?.(snapshot);
+      return refusalOf(after.code, after.detail);
+    }
+    const committed = await runtime.commit(
+      [after.file],
+      `chore(${changeRef}): reopen preflight`,
+      `reason flag-confirmed:${reopen.confirmationEventKey}`,
+    );
+    if (!committed.ok) {
+      if (snapshot !== undefined) runtime.restore?.(snapshot);
+      return refusalOf(committed.code, committed.detail);
+    }
+    const afterMerge = transitionsOf(runtime, changeRef, after.events);
+    const projectedAfter = buildWorkflowNext({
+      changeRef,
+      document,
+      events: after.events,
+      binary: brand.binaryName,
+      transitions: afterMerge.transitions,
+      stateSource: afterMerge.stateSource,
+      ...(afterMerge.stateSources === undefined ? {} : { stateSources: afterMerge.stateSources }),
+      ...(guardRead === undefined ? {} : { factSource: guardRead.factSource }),
+      ...(guardRead?.factSources === undefined ? {} : { factSources: guardRead.factSources }),
+      ...(guardRead === undefined ? {} : { factObservations: guardRead.observations }),
+    });
+    return {
+      data: {
+        arm: "workflow-next",
+        changeRef,
+        ...projectedAfter,
+        reopened: {
+          state: "preflight",
+          operation: "reopen",
+          eventKey: reopen.eventKey,
+          ordinal: reopen.ordinal,
+        },
+      },
+    };
+  }
   // The ONE producer (GH-436 AC-44, DEC-11): evaluate the folded state's guard
   // with the facts the read surface supplied and, when it passes and the state
   // is not already complete, append exactly one completion through the capsule

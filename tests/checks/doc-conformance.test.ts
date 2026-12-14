@@ -3792,3 +3792,219 @@ describe("GH-435 the three one-contract pages are registered and indexed", () =>
     );
   });
 });
+
+/**
+ * GH-517 TC-08 — the current-truth reconciliation for lifecycle finalization
+ * durability: the eight feature pages, the lifecycle guide, the two command
+ * references and the registry state the quality-gates recording path, the merge
+ * battery authority, the durable completion rule, the owner-gate pure rule and
+ * the late-confirmation reopen. A self-contained page-claim table (the GH-419
+ * idiom): every row carries at least one stale and one required phrase, and both
+ * directions are driven non-vacuously.
+ */
+type Gh517Row = {
+  readonly page: string;
+  readonly stale: readonly string[];
+  readonly required: readonly string[];
+};
+
+const GH517_PAGES = [
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-blockers.md",
+  "doc/spec/features/feature-open-items-store.md",
+  "doc/spec/features/feature-delivery-lifecycle.md",
+  "doc/spec/features/feature-brief.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-preflight.md",
+  "doc/guides/change-lifecycle.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/blockers.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+  "doc/planning/oss-tooling/cli-command-registry.md",
+] as const;
+
+const GH517_ROWS: readonly Gh517Row[] = [
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    stale: ["At admission, `workflow next` re-runs `preflight <ref>` on the current base"],
+    required: [
+      "A completed state is durable",
+      "`flagsConfirmed` and `ownerGatesCleared`",
+      "contract classify <ref> --confirm",
+      "flag-confirmed:<confirmation eventKey>",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    stale: ["`gates`-only value flag; `change` and `deploy`"],
+    required: [
+      "delivery.quality-gates.v1",
+      "runs it once as `bun run check`",
+      "no `merge.gate-verification` record",
+      "never satisfies the merge's freshness",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-blockers.md",
+    stale: ["five change-arm subcommands"],
+    required: [
+      "`sync` materializes each applicable unmet owner-signable add-on as one typed owner gate",
+      "Exactly two add-ons are",
+      "`irreversible` sign-off, met only by an `irreversible` signature,",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-open-items-store.md",
+    stale: ["(`add`, `clear`, `list`, `publish`, `answer`) and the `decisions` family"],
+    required: [
+      "owner gate: <flag> requires <name>",
+      "The brief's flag met-ness and `ownerGatesCleared` read the one pure rule",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-delivery-lifecycle.md",
+    stale: ["state reopening, the per-change artifact set, variant-aware"],
+    required: [
+      "Durable state completions (F-12)",
+      "Every applicable owner add-on is also cleared",
+      "delivery.quality-gates.v1",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-brief.md",
+    stale: ["whether the fold has reached each one"],
+    required: [
+      "cannot print `unmet` beside `open items: none`",
+      "`irreversible` sign-off is met only by an `irreversible` signature",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    stale: ["quality gates (/check, /check-fix), the fast changeset pre-check"],
+    required: [
+      "Lifecycle quality-gates recording (F-10)",
+      "fresh full `delivery.merge.gates.v1` battery",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-preflight.md",
+    stale: ["and again at admission to delivery"],
+    required: [
+      "A completed preflight is durable",
+      "never re-runs the check",
+      "the `step done` write keeps its declared admission guard",
+    ],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    stale: ["phase is reopened. `verify gates <ref>` evaluates"],
+    required: [
+      "The finalization order is",
+      "reason flag-confirmed:<eventKey>",
+      "delivery.quality-gates.v1",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/blockers.md",
+    stale: ["deterministic text and key and writes no duplicate on a re-run"],
+    required: [
+      "owner gate: <flag> requires <name>",
+      "two add-ons are",
+      "met only by a `protected-path` signature",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    stale: ["re-runs `preflight <ref>` on the current base"],
+    required: [
+      "A recorded completion is durable",
+      "`ownerGatesCleared`",
+      "flag-confirmed:<confirmation eventKey>",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/cli-command-registry.md",
+    stale: ["records one completion when the state's guard passes"],
+    required: [
+      "the non-head `--quality-gates` mode is the lifecycle recorder",
+      "one durable completion",
+    ],
+  },
+];
+
+export const gh517Violations = (
+  rows: readonly Gh517Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH517_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-517 page set is not the declared twelve");
+  }
+  for (const row of rows) {
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    for (const phrase of row.stale) {
+      if (text.includes(phrase)) failures.push(`${row.page}: stale phrase present: ${phrase}`);
+    }
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`${row.page}: missing required phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-517 TC-08 the current-truth surfaces state finalization durability", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the twelve declared pages are reconciled in both directions", () => {
+    expect(gh517Violations(GH517_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every stale arm fails by name", () => {
+    expect(gh517Violations(GH517_ROWS.slice(0, 11), pageText).join("\n")).toContain(
+      "is not the declared twelve",
+    );
+    const failures: string[] = [];
+    for (const row of GH517_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh517Violations(GH517_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every required arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH517_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? original.split(phrase).join("") : pageText(page);
+        const found = gh517Violations(GH517_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});

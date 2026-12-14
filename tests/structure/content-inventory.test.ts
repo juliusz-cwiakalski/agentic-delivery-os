@@ -274,6 +274,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/state/service/engine.ts": [
     "createStateServiceEngine",
+    "loadComposedStateServiceEngine",
     "loadVerifiedStateServiceEngine",
     "stateServiceKeyFamily",
   ],
@@ -318,7 +319,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "createNodeServiceTransport",
   ],
   "cli/src/commands/state-service.ts": ["renderStateServiceHuman", "runStateServiceCommand"],
-  "cli/src/service-main.ts": ["createStateServiceRuntime"],
+  "cli/src/service-main.ts": ["createStateServiceRuntime", "stateServiceAdminOperation"],
   "core/src/state/action-registry.ts": [
     "appendActionClosureRecord",
     "appendActionRecord",
@@ -2128,6 +2129,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "definitionOfDoneOf",
     "isChangeBriefPayload",
     "changeBriefProjection",
+    "ownerAddOnsOf",
     "renderChangeBriefHuman",
   ],
   "core/src/domain/change-open-items.ts": [
@@ -3185,7 +3187,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "computeBundleFetchRate",
     "computeBundleFetchRates",
   ],
-  "core/src/state/index.ts": ["createSingleStateStore", "createStateStore"],
+  "core/src/state/index.ts": [
+    "STATE_DEFAULT_FENCE_WAIT_MS",
+    "STATE_FENCE_WAIT_CAP_MS",
+    "createSingleStateStore",
+    "createStateStore",
+  ],
   "core/src/contracts/state-shard.ts": [
     "STATE_ALL_SHARDS_KEY",
     "STATE_CHANGE_SHARD_KINDS",
@@ -3239,7 +3246,15 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "sealActiveSegment",
     "segmentDigest",
   ],
-  "core/src/state/shard/verify.ts": ["verifyStoreDirectory"],
+  "core/src/state/shard/verify.ts": [
+    "STABLE_OBSERVATION_ATTEMPTS",
+    "STABLE_OBSERVATION_BASE_MS",
+    "observeStoreDirectory",
+    "sameStoreObservation",
+    "stableObservationJitter",
+    "verifyStoreDirectory",
+    "verifyStoreDirectoryStable",
+  ],
   "core/src/state/shard/restore.ts": ["restoreShard", "restoredBase"],
   "core/src/state/shard/split.ts": ["rollbackSplit", "splitStateRoot"],
   "core/src/state/shard/dual-run.ts": ["compareShard", "dualRunReport"],
@@ -3257,6 +3272,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/domain/workflow-state.ts": [
     "buildWorkflowCompletionEvent",
     "buildWorkflowNext",
+    "buildWorkflowReopenEvent",
     "buildWorkflowStatus",
     "completionCountOf",
     "deriveWorkflowShape",
@@ -3265,6 +3281,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "isWorkflowReopenReason",
     "mergeWorkflowTransitions",
     "nextWorkflowStep",
+    "planLateFlagConfirmationReopen",
     "planWorkflowCompletion",
     "WORKFLOW_GUARD_FACTS",
     "WORKFLOW_LIFECYCLE_PHASE_STATES",
@@ -3506,6 +3523,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/commands/verify-gates.ts": [
     "createVerifyGatesHandler",
     "createVerifyGatesHeadHandler",
+    "createVerifyGatesQualityHandler",
     "VERIFY_GATES_CI_POLL_MS",
   ],
   "cli/src/edge.ts": [
@@ -3578,6 +3596,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "PROMPT_REQUIRED_COMMANDS",
     "resolveWorkingName",
     "resolveEntrypointBrand",
+    "resolveFenceWait",
     "createEntrypoint",
     "selectPromptRequiredProgram",
     "uncomposedDefinition",
@@ -3992,6 +4011,10 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "WATCHDOG_VERDICTS",
   ],
   "core/src/contracts/verify-gates.ts": [
+    "QUALITY_GATES_GATE_SET",
+    "QUALITY_GATES_PAYLOAD_CAP_BYTES",
+    "QUALITY_GATES_SCRIPT_NAME",
+    "QUALITY_GATES_TIMEOUT_MS",
     "VERIFY_GATES_CI_READINGS",
     "VERIFY_GATES_CI_RUN_LIMIT",
     "VERIFY_GATES_CI_WORKFLOW_PATH",

@@ -178,8 +178,9 @@ const bodyOf = (
       const items = listItems(context, section);
       if (items.length > 0) {
         const lines: string[] = [];
+        const itemWidth = template.limits.lineMax - 2;
         for (const item of items) {
-          const wrapped = wrapMessageText(oneLine(item), template.limits.lineMax);
+          const wrapped = wrapMessageText(oneLine(item), itemWidth);
           const first = wrapped[0] ?? "";
           lines.push(`- ${first}`);
           for (const continuation of wrapped.slice(1)) lines.push(continuation);

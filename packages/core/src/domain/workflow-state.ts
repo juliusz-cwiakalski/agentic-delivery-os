@@ -302,6 +302,99 @@ export const buildWorkflowCompletionEvent = (input: {
   payload: { phaseId: input.state, operation: "complete", outcome: "landed" },
 });
 
+/** One late flag confirmation's deterministic preflight reopen (GH-517 API-1). */
+export type LateFlagConfirmationReopen = {
+  readonly confirmationEventKey: string;
+  readonly eventKey: string;
+  readonly ordinal: number;
+};
+
+/**
+ * The flags a revision-carrying `contract classify` confirmation names.
+ *
+ * A revision-less `change.classified` is the owner's gate signature
+ * (`blockers answer --flag`): it closes a gate and signs the flag, and never
+ * reopens preflight (GH-517 RFIND-12).
+ */
+const classifiedFlagsOf = (event: CapsuleEvent): readonly string[] => {
+  if (event.kind !== "change.classified" || !isRecord(event.payload)) return [];
+  if (typeof event.payload.revision !== "number") return [];
+  const flags = event.payload.flags;
+  if (Array.isArray(flags)) {
+    return flags.filter((flag): flag is string => typeof flag === "string");
+  }
+  const flag = event.payload.flag;
+  return typeof flag === "string" && flag.length > 0 ? [flag] : [];
+};
+
+/**
+ * Plan the one preflight reopen a confirmation that landed after a recorded
+ * preflight completion owes (GH-517 API-1, DEC-03).
+ *
+ * The delivered capsule payload is the only bytes written, and the event key is
+ * derived from the confirmation's own event key, so a replay appends nothing.
+ * The reason is carried by the landing commit body, never by the payload.
+ */
+export const planLateFlagConfirmationReopen = (input: {
+  readonly changeRef: string;
+  readonly events: readonly CapsuleEvent[];
+}): LateFlagConfirmationReopen | undefined => {
+  let completionIndex = -1;
+  for (let index = input.events.length - 1; index >= 0; index -= 1) {
+    const event = input.events[index];
+    if (event === undefined || event.kind !== "phase.transition" || !isRecord(event.payload)) {
+      continue;
+    }
+    if (event.payload.phaseId === "preflight" && event.payload.operation === "complete") {
+      completionIndex = index;
+      break;
+    }
+  }
+  if (completionIndex < 0) return undefined;
+  const late = input.events
+    .slice(completionIndex + 1)
+    .filter((event) => classifiedFlagsOf(event).length > 0);
+  const confirmation = late.at(-1);
+  if (confirmation === undefined) return undefined;
+  const eventKey = capsulePhaseEventKey({
+    changeRef: input.changeRef,
+    phaseId: "preflight",
+    operation: "reopen",
+    transitionId: `flag-confirmed:${confirmation.eventKey}`,
+  });
+  if (input.events.some((event) => event.eventKey === eventKey)) return undefined;
+  const ordinal = input.events.filter(
+    (event) =>
+      event.kind === "phase.transition" &&
+      isRecord(event.payload) &&
+      event.payload.phaseId === "preflight" &&
+      event.payload.operation === "reopen",
+  ).length;
+  return { confirmationEventKey: confirmation.eventKey, eventKey, ordinal };
+};
+
+/** The one preflight reopen append the plan writes; nothing else is written. */
+export const buildWorkflowReopenEvent = (input: {
+  readonly changeRef: string;
+  readonly eventKey: string;
+}): {
+  readonly changeRef: string;
+  readonly kind: "phase.transition";
+  readonly writer: "phase";
+  readonly eventKey: string;
+  readonly payload: {
+    readonly phaseId: "preflight";
+    readonly operation: "reopen";
+    readonly outcome: "landed";
+  };
+} => ({
+  changeRef: input.changeRef,
+  kind: "phase.transition",
+  writer: "phase",
+  eventKey: input.eventKey,
+  payload: { phaseId: "preflight", operation: "reopen", outcome: "landed" },
+});
+
 /** The phase and step the change stands on, with the executor that runs it. */
 export type WorkflowStepPosition = {
   readonly phase: string;
@@ -356,11 +449,16 @@ export const WORKFLOW_STATE_GUARDS = {
   ],
   dod: [
     "the gates are green",
-    "every criterion has a recorded proof, docs: is reconciled, and every finding is closed, withdrawn or accepted",
+    "every criterion has a recorded proof, docs: is reconciled, every finding is closed, withdrawn or accepted, and every owner add-on gate is cleared",
   ],
-  pr: ["the definition of done is met", "the request is open with its goal, criteria and flags"],
+  pr: [
+    "the definition of done is met",
+    "the request is open with its goal, criteria and flags",
+    "every owner add-on gate is cleared",
+  ],
 } as const satisfies Readonly<Record<WorkflowState, readonly string[]>>;
 
+export type { WorkflowGuardFact };
 /**
  * The guard facts a state's exit owes (AC-44; DEC-11). The vocabulary lives in
  * the contracts tier; a fact is `true` when the read surface observed the
@@ -369,7 +467,6 @@ export const WORKFLOW_STATE_GUARDS = {
  * guard unknown and nothing is recorded.
  */
 export { WORKFLOW_GUARD_FACTS };
-export type { WorkflowGuardFact };
 
 /**
  * The one declarative guard table (12, the state table).
@@ -381,13 +478,13 @@ export type { WorkflowGuardFact };
 export const WORKFLOW_STATE_GUARD_FACTS = {
   intake: ["ticketBound", "diagnosisRecorded"],
   contract: ["contractValidated", "lintPasses"],
-  preflight: ["preflightPassed"],
+  preflight: ["preflightPassed", "flagsConfirmed"],
   pre_code_read: ["noMaterialFinding"],
   delivery: ["stepsComplete", "handoversConfirmed", "docsReconciled"],
   review: ["diffComplete", "noFurtherRound"],
   gates: ["reviewVerdictStands", "gatesGreen"],
-  dod: ["gatesGreen", "criteriaProved", "docsReconciled", "findingsClosed"],
-  pr: ["definitionOfDoneMet", "requestOpen"],
+  dod: ["gatesGreen", "criteriaProved", "docsReconciled", "findingsClosed", "ownerGatesCleared"],
+  pr: ["definitionOfDoneMet", "requestOpen", "ownerGatesCleared"],
 } as const satisfies Readonly<Record<WorkflowState, readonly WorkflowGuardFact[]>>;
 
 /** The fact values a read surface supplies for one evaluation. */
@@ -464,7 +561,11 @@ export const workflowBundleOf = (input: {
     return `${bundle} --for ${input.agent}${input.phase === undefined ? "" : ` --phase ${input.phase}`}`;
   }
   if (input.state === "review") return `${bundle} --for reviewer --ref ${input.changeRef}`;
-  if (input.state === "gates") return `${bundle} --for runner`;
+  // At gates the fold completes only over an accepted lifecycle outcome, so the
+  // command a reader runs is the recorder, not a bundle read (GH-517 API-1).
+  if (input.state === "gates") {
+    return `${input.binary} verify gates ${input.changeRef} --quality-gates`;
+  }
   if (input.state === "dod") return `${input.binary} brief change ${input.changeRef}`;
   if (input.state === "pr") return `${bundle} --for pr-manager`;
   // intake reads the ticket; the preflight prints its findings and reads nothing.
@@ -560,13 +661,6 @@ export const buildWorkflowNext = (input: WorkflowInput): WorkflowNext => {
     fold.state === "delivery" && position !== undefined
       ? position.agent
       : WORKFLOW_STATE_AGENTS[fold.state];
-  const bundle = workflowBundleOf({
-    state: fold.state,
-    changeRef: input.changeRef,
-    agent,
-    phase: fold.state === "delivery" ? position?.phase : undefined,
-    binary: input.binary,
-  });
   const judgment = workflowJudgmentOf(fold.state, input.changeRef, input.binary);
   // The folded state's own exit guard is disclosed fact by fact (AC-47): each
   // required fact carries the value the read surface observed and one bounded
@@ -600,6 +694,20 @@ export const buildWorkflowNext = (input: WorkflowInput): WorkflowNext => {
     fold.state === "delivery" && position !== undefined && !positionFromUnbackfilledLedger
       ? position.step
       : undefined;
+  // A preflight whose active flags are not all confirmed records nothing and
+  // names the confirmation command instead of the reader bundle (GH-517 API-1).
+  const flagsUnconfirmed =
+    fold.state === "preflight" &&
+    facts.some((fact) => fact.id === "flagsConfirmed" && fact.met === false);
+  const bundle = flagsUnconfirmed
+    ? `${input.binary} contract classify ${input.changeRef} --confirm`
+    : workflowBundleOf({
+        state: fold.state,
+        changeRef: input.changeRef,
+        agent,
+        phase: fold.state === "delivery" ? position?.phase : undefined,
+        binary: input.binary,
+      });
   const base = {
     state: fold.state,
     ...(phaseShown === undefined ? {} : { phase: phaseShown }),

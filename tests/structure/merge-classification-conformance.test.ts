@@ -35,6 +35,11 @@ const emittedKindOf = (code: string): string | undefined => {
 };
 
 describe("TC-ENGINE-054 the emittable declaration is total and non-vacuous", () => {
+  test("GH-517 adds no error row, domain kind or exit class for the lifecycle identity", () => {
+    expect(ERROR_TABLE.filter((entry) => entry.code.includes("quality-gates"))).toEqual([]);
+    expect((DOMAIN_KINDS as readonly string[]).includes("quality-gates")).toBe(false);
+    expect(members.some((code) => code.includes("quality-gates"))).toBe(false);
+  });
   test("non-empty, duplicate-free, and spanning the declared kinds it can emit", () => {
     expect(members.length).toBeGreaterThan(0);
     expect(new Set(members).size).toBe(members.length);
