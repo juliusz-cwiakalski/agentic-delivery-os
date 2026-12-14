@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-521"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-5608b04c6356fe6b593f9e27551474a1"
+  key: "idem-d7a390bed891d914c22c2c2ce01a5edb"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "PH-06-S02 cannot land: its declared action text names a foreign tracker reference, and the change's own message validator refuses the step commit. Reword the action to drop the foreign reference, then resume."
-    owner: "pm"
-    askedAt: "2026-12-14T06:31:27.950Z"
+questions: []
 decisions: []
