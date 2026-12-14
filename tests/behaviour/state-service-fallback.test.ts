@@ -800,3 +800,36 @@ describe("AC-13 no unrelated record payload leaks over the service", () => {
     }
   });
 });
+
+describe("TC-04 live-service queue and lanes reads stay within allowed prefixes", () => {
+  test("TC-04 queue list, queue add and lanes list transmit only queue., dispatch. and daemon. records", async () => {
+    const live = await createLiveServiceCli("tc04", liveGroupRecords());
+    try {
+      const listed = await live.run(["queue", "list", "--json"]);
+      expect(listed.exitCode, `${listed.stdout}\n${listed.stderr}`).toBe(0);
+      const added = await live.run(["queue", "add", "GH-901", "--json"]);
+      expect(added.exitCode, `${added.stdout}\n${added.stderr}`).toBe(0);
+      const lanes = await live.run(["lanes", "list", "--json"]);
+      expect(lanes.exitCode, `${lanes.stdout}\n${lanes.stderr}`).toBe(0);
+
+      const requests = live.observed.observation.readRecordsRequests;
+      expect(requests.length).toBeGreaterThan(0);
+      for (const request of requests) {
+        const prefix = request.keyPrefix;
+        expect(typeof prefix).toBe("string");
+        if (typeof prefix === "string") expect(prefix).toMatch(ALLOWED_READ_PREFIX);
+      }
+      const keys = live.observed.observation.responseRecordKeys;
+      expect(keys.length).toBeGreaterThan(0);
+      expect(keys.filter((key) => !ALLOWED_READ_PREFIX.test(key))).toEqual([]);
+      expect(JSON.stringify(live.observed.observation.responseRecordPayloads)).not.toContain(
+        SENTINEL,
+      );
+      for (const frame of live.observed.observation.replyFrames) {
+        expect(new TextDecoder().decode(frame)).not.toContain(SENTINEL);
+      }
+    } finally {
+      live.dispose();
+    }
+  });
+});

@@ -650,7 +650,7 @@ const verifiedSnapshot = (
   view?: readonly StateRecord[],
 ): VerifiedSnapshot =>
   view === undefined
-    ? store.readRecords()
+    ? store.readRecords("queue.")
     : {
         ok: true,
         value: {
@@ -929,7 +929,7 @@ const verifyAppends = (
   appended: readonly { readonly sequence: number }[],
   expected: readonly { readonly kind: string; readonly recordKey: string }[],
 ): QueueIntentFailure | undefined => {
-  const after = store.readRecords();
+  const after = store.readRecords("queue.");
   if (!after.ok) return stateFailureOf(after.error);
   if (after.value.records.length !== before.length + appended.length) {
     return {
@@ -1099,7 +1099,7 @@ const mutateIntent = (
     if (!desiredInside.entryChanged && !desiredInside.edgesChanged) {
       return intentOutcome("noop", desiredInside.record, desiredInside.edges, inside.value);
     }
-    const before = store.readRecords();
+    const before = store.readRecords("queue.");
     if (!before.ok) return stateFailureOf(before.error);
     const effectSame = sameDesired(desired, desiredInside);
     const appends = effectSame ? preparedAppends : intentAppends(desiredInside, request);
@@ -1560,7 +1560,7 @@ export const removeQueueEntryWithinFence = (
       recordKey: queueRemovalRecordKey(ref),
       payload: removalPayload(removal),
     });
-    const before = store.readRecords();
+    const before = store.readRecords("queue.");
     if (!before.ok) return stateFailureOf(before.error);
     const appended: { readonly sequence: number }[] = [];
     for (const append of appends) {
@@ -1742,7 +1742,7 @@ export const removeQueueDependency = (
       recordedAt: request.recordedAt,
       callerPrincipal: LOCAL_CALLER_PRINCIPAL,
     };
-    const before = store.readRecords();
+    const before = store.readRecords("queue.");
     if (!before.ok) return stateFailureOf(before.error);
     const append: StateAppendRequest = {
       kind: QUEUE_DEPENDENCY_RECORD_KIND,
@@ -2245,7 +2245,7 @@ const appendLeaseRecords = (
   handle: StateFenceHandle,
   appends: readonly StateAppendRequest[],
 ): { readonly ok: true; readonly sequences: readonly number[] } | QueueLeaseFailure => {
-  const before = store.readRecords();
+  const before = store.readRecords("queue.");
   if (!before.ok) return stateFailureOf(before.error);
   const appended: { readonly sequence: number }[] = [];
   for (const append of appends) {

@@ -168,9 +168,32 @@ const auditedAdminOperation = (operation: StateServiceOperationRequest["operatio
   operation === "salvage" ||
   operation === "ensureStoreArtifact";
 
-const encodeOrEmpty = (frame: StateServiceFrame): Uint8Array => {
+const encodeRefusalFrame = (requestId: number, refusal: StateServiceRefusal): Uint8Array => {
+  const encoded = encodeStateServiceFrame(refusalFrame(requestId, refusal));
+  if (encoded.ok) return encoded.value;
+  const payload = new TextEncoder().encode(
+    JSON.stringify({
+      frame: "refusal",
+      requestId,
+      refusal: { reason: "frame-oversize", detail: `${STATE_SERVICE_MAX_FRAME_BYTES}` },
+    }),
+  );
+  const bytes = new Uint8Array(4 + payload.length);
+  new DataView(bytes.buffer, bytes.byteOffset, 4).setUint32(0, payload.length, false);
+  bytes.set(payload, 4);
+  return bytes;
+};
+
+const encodeResponseFrame = (frame: StateServiceFrame, requestId: number): Uint8Array => {
   const encoded = encodeStateServiceFrame(frame);
-  return encoded.ok ? encoded.value : new Uint8Array(0);
+  if (encoded.ok) return encoded.value;
+  const reason: StateServiceRefusal["reason"] =
+    encoded.error.reason === "frame-malformed" ? "frame-malformed" : "frame-oversize";
+  const detail =
+    reason === "frame-malformed"
+      ? `the response frame is malformed against the ${STATE_SERVICE_MAX_FRAME_BYTES}-byte bound`
+      : `the response frame exceeds the ${STATE_SERVICE_MAX_FRAME_BYTES}-byte bound`;
+  return encodeRefusalFrame(requestId, refusalReason(reason, detail));
 };
 
 const concat = (left: Uint8Array, right: Uint8Array): Uint8Array => {
@@ -689,9 +712,10 @@ export const createStateServiceServer = (
     const processOne = (frameBytes: Uint8Array): Uint8Array => {
       const decoded = decodeStateServiceFrame(frameBytes);
       if (!decoded.ok) {
-        return encodeOrEmpty(refusalFrame(lastRequestId + 1, decoded.error));
+        return encodeRefusalFrame(lastRequestId + 1, decoded.error);
       }
-      return encodeOrEmpty(handleFrame(decoded.value));
+      const reply = handleFrame(decoded.value);
+      return encodeResponseFrame(reply, decoded.value.requestId);
     };
 
     const receive = (bytes: Uint8Array): readonly Uint8Array[] => {
@@ -703,13 +727,11 @@ export const createStateServiceServer = (
         if (declared === undefined) break;
         if (declared > STATE_SERVICE_MAX_FRAME_BYTES) {
           output.push(
-            encodeOrEmpty(
-              refusalFrame(
-                lastRequestId + 1,
-                refusalReason(
-                  "frame-oversize",
-                  `the declared frame length ${declared} is above the bound`,
-                ),
+            encodeRefusalFrame(
+              lastRequestId + 1,
+              refusalReason(
+                "frame-oversize",
+                `the declared frame length ${declared} is above the ${STATE_SERVICE_MAX_FRAME_BYTES}-byte bound`,
               ),
             ),
           );
