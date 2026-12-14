@@ -32,7 +32,7 @@ Invariant: ALWAYS check whether an open PR/MR already exists for the current bra
 
 Source of the title and body: the message service, read once with `jaiship message pr <ref> --json`. It prints the title and the body rendered from the change contract: the title is `deliveryRequest.title` and the body is `deliveryRequest.description` followed by the `## Evidence` and `## Risk and rollback` sections. Both are taken verbatim — do not compose, extend, reformat or re-order either. The resolved `<ref>` comes from the branch or the caller; the service is the one source, and this agent generates no title or body of its own when the contract declares them.
 
-The title MUST equal `deliveryRequest.title` exactly: the merge primitive refuses a provider-asserted title that diverges after whitespace normalization with `merge.landing-metadata-divergent` and the reason `title-mismatch`, before any landing call. The landing text comes from `jaiship message landing <ref>`; never regenerate it.
+The title MUST equal `deliveryRequest.title` exactly: the merge primitive refuses a provider-asserted title that diverges after whitespace normalization with `merge.landing-metadata-divergent` and the reason `title-mismatch`, before any landing call. `squash.commitTitle` and `squash.commitMessage` are the landing text, composed and printed by `jaiship message landing <ref>`; never regenerate them.
 
 This agent:
 
