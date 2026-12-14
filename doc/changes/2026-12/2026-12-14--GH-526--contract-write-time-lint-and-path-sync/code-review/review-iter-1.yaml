@@ -1,0 +1,105 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-526
+branch: fix/GH-526/contract-write-time-lint-and-path-sync
+base_ref: b31990a8e
+head_sha: 5e68cbcd1
+status: FAIL
+summary: >-
+  Reviewed change GH-526 (contract revision 20, 3 phases, flags contract,
+  thin-coverage, protected-path, irreversible) against its criteria, proofs and
+  work section. The declared gate commands pass: cmd-write (47), cmd-scope (19),
+  cmd-path-sync (55), cmd-docs (106) and pnpm typecheck are green; every changed
+  file outside doc/changes is a declared phase path; all 12 plan steps carry
+  step.done events and each phase has an evidence note with test results. The
+  shared write-time invariant gate, PH-00 projection/plan-validate fix, bounded
+  path-sync verb, production and harness generatedBy recognition, and the
+  reconciled surfaces are sound; the protected-path/irreversible owner gates are
+  open and unsigned as expected. One material defect blocks the round: the
+  aggregate gate pnpm check fails at pnpm format:check with 9 unformatted files,
+  all inside this change's diff, so AC-09 and PROOF-10 (ts-aggregate) are not
+  proven. Two non-material findings are recorded (stale spec pages outside
+  declared scope; a cosmetic import alias in lint-change.ts). Mutation was not
+  available: no fault set is declared under .jaiship/mutation. Verdict FAIL.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 2
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    finding_ref: RFIND-08
+    severity: high
+    materiality: material
+    confidence: high
+    category: code
+    route: coder
+    location: packages/core/src/domain/contract-write.ts:1051
+    message: >-
+      pnpm check exits 1 at pnpm format:check before any later aggregate step
+      runs. biome format reports 9 changed files needing formatting:
+      packages/core/src/domain/contract-write.ts, packages/core/src/domain/plan-validate.ts,
+      tests/behaviour/contract-cli-set.test.ts,
+      tests/behaviour/contract-write-transaction.test.ts,
+      tests/behaviour/dispatch-lane-overlap-admission.test.ts,
+      tests/behaviour/lint-change.test.ts, tests/behaviour/queue-plan-overlap.test.ts,
+      tests/fixtures/contract/write/harness.ts and
+      tests/structure/contract-production-composition.test.ts. AC-09 and
+      PROOF-10 require pnpm check to exit 0, so the ts-aggregate gate is
+      unproven (the delivery note records the aggregate was not run). Evidence:
+      pnpm check log / pnpm format:check output at HEAD.
+    suggestion: >-
+      Run biome format --write over the nine changed files (or pnpm exec biome
+      format --write <paths>) and re-run pnpm check to green; no behavioural
+      change is expected.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    finding_ref: RFIND-09
+    severity: low
+    materiality: useful
+    confidence: high
+    category: process
+    route: pm
+    location: doc/spec/features/feature-capsule.md:225
+    message: >-
+      Three current-truth spec pages outside the declared reconciliation scope
+      still describe the pre-path-sync contract surface: feature-capsule.md:225
+      lists contract.written producers as set/add/revise (omitting path-sync),
+      feature-cli-entrypoint.md:93 and :123 list contract verbs and handler
+      names without path-sync, and feature-change-write-transaction.md:157 says
+      "the four write verbs". Recorded once as a useful process finding; a
+      follow-up ticket must reconcile them.
+    suggestion: >-
+      File or use an existing follow-up ticket to add contract path-sync to
+      the capsule producer table, the CLI entrypoint verb list and the
+      change-write-transaction module map; out of this change's declared scope.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    finding_ref: RFIND-10
+    severity: low
+    materiality: cosmetic
+    confidence: high
+    category: code
+    route: coder
+    location: packages/core/src/domain/lint-change.ts:40
+    message: >-
+      lint-change.ts imports phaseTitleViolation as phaseTitleViolationRule,
+      then declares `const phaseTitleViolation = phaseTitleViolationRule;`
+      between import statements. The alias adds indirection and interrupts the
+      import block for no effect.
+    suggestion: >-
+      Import phaseTitleViolation directly from contract-document.js and remove
+      the alias/const; keep import declarations contiguous.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-14T22:20:00Z
+next_step: RETURN_TO_DELIVERY
