@@ -337,7 +337,7 @@ export const runGateRun = async (
       timeoutMs: stepTimeoutMs,
     });
     steps.push({ identifier: step.identifier, exitCode: spawned.exitCode });
-    gates.push({ gate: step.identifier, verdict: spawned.exitCode === 0 ? "green" : "red" });
+    gates.push({ gate: step.identifier, verdict: spawned.exitCode === 0 ? "pass" : "fail" });
     if (spawned.exitCode !== 0) {
       overall = "fail";
       const tail = gateRunOutputTail(spawned.output ?? "", ports.redactOutput);

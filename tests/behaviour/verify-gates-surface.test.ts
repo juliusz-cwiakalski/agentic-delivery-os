@@ -346,8 +346,10 @@ describe("TC-05/RFIND-27 a failed tier names the first failing step and appends 
     expect(result.summary).toContain(`step ${FAILING_STEP} exit=3`);
     expect(base.appended).toHaveLength(1);
     const appended = base.appended[0]?.payload.gates as readonly { verdict?: string }[];
-    expect(appended.at(-1)?.verdict).toBe("red");
-    expect(appended.every((gate) => gate.verdict === "green")).toBe(false);
+    expect(appended.at(-1)?.verdict).toBe("fail");
+    expect(appended.at(-1)?.gate).toBe(FAILING_STEP);
+    expect(appended.every((gate) => gate.verdict === "pass" || gate.verdict === "fail")).toBe(true);
+    expect(appended.every((gate) => gate.verdict === "pass")).toBe(false);
   });
 
   test("the machine envelope carries the same failing step under error.detail", async () => {
@@ -515,5 +517,43 @@ describe("RFIND-35 the step spawn bound is tier-aware", () => {
       expect(context.timeoutMs).toBeUndefined();
       expect(context.timeoutMs).not.toBe(15 * 60 * 1000);
     }
+  });
+});
+
+describe("RFIND-38 a green gate-run outcome records pass verdicts the workflow guard accepts", () => {
+  test("all recorded gates carry pass, and a failing run carries fail on the failing step", async () => {
+    const base = gateRunHarness([]);
+    const result = await runGateRun({ changeRef: "GH-520", tier: "full" }, base.ports);
+    expect(result.ok).toBe(true);
+    const appended = base.appended[0]?.payload.gates as readonly {
+      readonly gate?: string;
+      readonly verdict?: string;
+    }[];
+    expect(appended.length).toBe(GATE_CHAIN_STEP_IDS.length);
+    expect(appended.every((gate) => gate.verdict === "pass")).toBe(true);
+
+    const failing = gateRunHarness([]);
+    const failed = await runGateRun(
+      { changeRef: "GH-520", tier: "full" },
+      {
+        ...failing.ports,
+        spawnStep: (argv) => {
+          const declared = GATE_CHAIN_STEP_IDS.find(
+            (id) => GATE_STEP_TABLE[id].argv.join(" ") === argv.join(" "),
+          );
+          return declared === "typecheck" ? { exitCode: 1 } : { exitCode: 0 };
+        },
+      },
+    );
+    expect(failed.ok).toBe(false);
+    const failedGates = failing.appended[0]?.payload.gates as readonly {
+      readonly gate?: string;
+      readonly verdict?: string;
+    }[];
+    const failingGate = failedGates.find((gate) => gate.gate === "typecheck");
+    expect(failingGate?.verdict).toBe("fail");
+    expect(
+      failedGates.filter((gate) => gate.gate !== "typecheck").every((g) => g.verdict === "pass"),
+    ).toBe(true);
   });
 });
