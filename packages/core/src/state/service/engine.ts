@@ -144,6 +144,40 @@ export const loadVerifiedStateServiceEngine = (input: {
   };
 };
 
+/**
+ * Build the in-memory shard over one composed verification (GH-518 API-4,
+ * DEC-05): the sealed archive's verified records plus the active ledger's, with
+ * the active ledger's verified byte offset as the engine's byte offset. The
+ * caller owns the composition — `verifyStoreDirectory` is its one owner — so
+ * migrate, ensure and `state verify` cannot drift on what a verified shard
+ * means, and a compacted (archived) ledger is never reported as a gap at
+ * record 1.
+ */
+export const loadComposedStateServiceEngine = (input: {
+  readonly records: readonly StateRecord[];
+  readonly activeText: string;
+  readonly activeOffset: number;
+  /** The composed source text the migration digest covers (sealed plus active). */
+  readonly sourceText?: string;
+  readonly schemaVersion?: string;
+}): StateServiceVerifiedLoad => {
+  const schemaVersion = input.schemaVersion ?? STATE_SCHEMA_VERSION;
+  const last = input.records.at(-1);
+  const engine = createStateServiceEngine({
+    records: input.records,
+    byteOffset: input.activeOffset,
+    lastChecksum: last?.checksum ?? "",
+    schemaVersion,
+  });
+  return {
+    ok: true,
+    engine,
+    recordCount: input.records.length,
+    byteCount: utf8Length(input.sourceText ?? input.activeText),
+    sourceDigest: ledgerTextDigest(input.sourceText ?? input.activeText),
+  };
+};
+
 type ValueEntry = {
   readonly sequence: number;
   readonly payload: StateJsonValue;

@@ -4,10 +4,11 @@
  * salvage on a mid-record break refuses with zero byte mutation.
  */
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ERROR_TABLE, type ErrorTableEntry } from "../../packages/core/src/contracts/index";
 import {
+  createTestEdge,
   digestPaths,
   ledgerBytes,
   ledgerDigest,
@@ -18,6 +19,7 @@ import {
   openStore,
   quarantineDirectory,
   quarantineFiles,
+  quarantinePath,
   removeRoot,
   salvageTail,
   withinFence,
@@ -288,6 +290,88 @@ describe("TC-GH222-011 salvage on a mid-record tear refuses with zero byte mutat
       if (salvaged.ok) expect(salvaged.value.salvaged).toBe(false);
       expect(readFileSync(ledgerPath(identity)).equals(before)).toBe(true);
       expect(existsSync(quarantineDirectory(identity))).toBe(false);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+/**
+ * GH-518 AC-02 (security/data) — salvage is fail-closed on the two write edges
+ * it owns. A storage-exhausted quarantine or ledger write fails with a typed
+ * identity and zero ledger mutation, and an unwritable quarantine refuses rather
+ * than truncating truth without a preserved copy.
+ */
+describe("GH-518 AC-02 salvage write failures are fail-closed with zero mutation", () => {
+  const TERMINAL_TEAR = '{"schemaVersion":"delivery.state.v1","kind":"park","key":"tail"';
+
+  test("a storage-exhausted quarantine write is typed and leaves every ledger byte", () => {
+    const root = makeTempRoot("gh518-salvage-exhausted-quarantine");
+    try {
+      const identity = makeIdentity(root);
+      const edge = createTestEdge();
+      const { store } = openStore(identity, { edge });
+      seedRecords(store, 3);
+      writeFileSync(ledgerPath(identity), `${ledgerText(identity)}${TERMINAL_TEAR}`);
+      const before = ledgerBytes(identity);
+      const beforeDigest = ledgerDigest(identity);
+
+      edge.armExhaustion(["salvage-quarantine-write"]);
+      const attempted = salvageTail(store);
+
+      expect(attempted.ok).toBe(false);
+      if (!attempted.ok) {
+        expect(attempted.error.kind).toBe("state");
+        expect(attempted.error.code).toBe("state.storage.exhausted");
+        expect(attempted.error.consequence).toBe("not_landed");
+        expect(attempted.error.location.path).toContain(identity.stateDirectory);
+      }
+      expect(ledgerBytes(identity).equals(before)).toBe(true);
+      expect(ledgerDigest(identity)).toBe(beforeDigest);
+      expect(quarantineFiles(identity)).toHaveLength(0);
+      expect(ledgerText(identity)).not.toContain("state.salvage");
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("an unwritable quarantine artifact refuses instead of truncating truth", () => {
+    const root = makeTempRoot("gh518-salvage-unwritable-quarantine");
+    try {
+      const identity = makeIdentity(root);
+      const { store } = openStore(identity);
+      seedRecords(store, 3);
+      const torn = `${ledgerText(identity)}${TERMINAL_TEAR}`;
+      writeFileSync(ledgerPath(identity), torn);
+      const prefixCharacters = torn.lastIndexOf("\n") + 1;
+      const prefixBytes = new TextEncoder().encode(torn.slice(0, prefixCharacters)).length;
+      const tailBytes = new TextEncoder().encode(torn).length - prefixBytes;
+      const position = torn.split("\n").length;
+      const artifact = quarantinePath(
+        identity,
+        `tail-${position}-${prefixBytes}-${tailBytes}.bytes`,
+      );
+      // The artifact path is occupied by a directory: the preserved copy cannot
+      // be written, so salvage must refuse before it touches the ledger.
+      mkdirSync(quarantineDirectory(identity), { recursive: true });
+      mkdirSync(artifact);
+      const before = ledgerBytes(identity);
+      const beforeDigest = ledgerDigest(identity);
+
+      const attempted = salvageTail(store);
+
+      expect(attempted.ok).toBe(false);
+      if (!attempted.ok) {
+        expect(attempted.error.kind).toBe("state");
+        expect(["state.write.failed", "state.storage.exhausted"]).toContain(attempted.error.code);
+        expect(attempted.error.consequence).toBe("not_landed");
+        expect(attempted.error.location.path).toContain(quarantineDirectory(identity));
+      }
+      // Truth is untouched: no truncation without a preserved copy.
+      expect(ledgerBytes(identity).equals(before)).toBe(true);
+      expect(ledgerDigest(identity)).toBe(beforeDigest);
+      expect(ledgerText(identity)).not.toContain("state.salvage");
+      expect(existsSync(artifact)).toBe(true);
     } finally {
       removeRoot(root);
     }

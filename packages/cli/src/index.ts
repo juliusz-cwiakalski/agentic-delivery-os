@@ -38,6 +38,10 @@ import { classifyThrown, resolveAppErrorCode } from "./classify.js";
 import { type CliStreams, redact, serializeStreamLine, writeOutput } from "./output/serialize.js";
 import { projectExitCode } from "./projection.js";
 
+// The one offline fence-wait resolution (GH-518 API-3): the precedence of the
+// flag, the environment value and the declared default, clamped to the cap.
+export { resolveFenceWait } from "./entrypoint.js";
+
 export type { CliSink, CliStreams } from "./output/serialize.js";
 
 /** Flags parsed for a command invocation. */
@@ -840,6 +844,10 @@ export async function runCli(
     // Prefer the store's achieved count; `--no-wait` is always one attempt.
     const attempts = storeAttempts ?? (deps.fenceWaitMs === 0 ? 1 : undefined);
     if (attempts !== undefined) error.attempts = attempts;
+    // GH-518 AC-03: the refusal reports the wait it actually spent beside the
+    // effective clamped bound.
+    const storeElapsed = typeof location?.elapsedMs === "number" ? location.elapsedMs : undefined;
+    if (storeElapsed !== undefined) error.elapsedMs = storeElapsed;
   }
   const outcomeClass: ProjectionClass =
     outcome.type === "success" ? successProjection : outcome.entry.projectionClass;

@@ -14,6 +14,7 @@
  * the engine returns the prior sequence and checksum and lands nothing.
  */
 import {
+  isCanonicalChangeRef,
   STATE_PROTOCOL_VERSION,
   type StateAppendOutcome,
   type StateAppendRequest,
@@ -35,6 +36,7 @@ import {
   type StateRepairOutcome,
   type StateResult,
   type StateSalvageOutcome,
+  type StateSalvagePlan,
   type StateServiceAppendOutcome,
   type StateServiceClientIdentity,
   type StateServiceClientTransportPort,
@@ -53,14 +55,13 @@ import {
   type StateServiceStatusSnapshot,
   type StateShardVerifyEntry,
   type StateShardVerifyOutcome,
-  isCanonicalChangeRef,
   type StateStoreArtifact,
   type StateStoreArtifactReadRequest,
   type StateStoreArtifactRequest,
   type StateStoreIdentity,
   type StateStorePort,
 } from "#contracts";
-import { routeReadPrefix, routeReadKey, routeRecord } from "../shard/routing.js";
+import { routeReadKey, routeReadPrefix, routeRecord } from "../shard/routing.js";
 import { decodeStateServiceFrame, encodeStateServiceFrame } from "./protocol.js";
 
 /** The classified refusal a live-but-unreachable service returns. */
@@ -691,6 +692,58 @@ export const createStateServiceClient = (
   };
 
   /**
+   * The read-only composed classification served by the live service (GH-518
+   * API-1, DEC-02): the service runs the same base-aware verdict its apply
+   * reads, so a dry run answers without a fence and writes no byte.
+   */
+  const salvagePreview = (): StateResult<StateSalvagePlan> => {
+    const result = query({
+      operation: "salvagePreview",
+      shard: { root: identity.stateDirectory },
+    });
+    if (!result.ok) return result;
+    const body = result.value as unknown as {
+      readonly status?: string;
+      readonly code?: string;
+      readonly position?: number | null;
+      readonly records?: number;
+      readonly keptRecords?: number;
+      readonly truncationOffset?: number;
+      readonly removedBytes?: number;
+      readonly removedRecords?: number;
+      readonly quarantinedBytes?: number;
+    };
+    if (body.status === "torn") {
+      const code =
+        body.code !== undefined && isStateFailureCode(body.code) ? body.code : "state.store.torn";
+      return {
+        ok: false,
+        error: failure(identity, code, {
+          ...(typeof body.position === "number" ? { record: body.position } : {}),
+        }),
+      };
+    }
+    if (body.status === "no-op") {
+      const records = Number(body.records ?? 0);
+      recordCount = records;
+      return { ok: true, value: { status: "no-op", records, evidence: evidence(records) } };
+    }
+    const removedBytes = Number(body.removedBytes ?? 0);
+    return {
+      ok: true,
+      value: {
+        status: "salvageable",
+        position: Number(body.position ?? 0),
+        keptRecords: Number(body.keptRecords ?? 0),
+        truncationOffset: Number(body.truncationOffset ?? 0),
+        removedBytes,
+        removedRecords: Number(body.removedRecords ?? 0),
+        quarantinedBytes: Number(body.quarantinedBytes ?? removedBytes),
+      },
+    };
+  };
+
+  /**
    * Verify the selected shards through the service (GH-487 RFIND-22): the
    * service's admin `verify` composes the group store's audit chain and the
    * change shards exactly as the offline selector does.
@@ -783,6 +836,7 @@ export const createStateServiceClient = (
     checkIntegrity,
     repairTornTail,
     salvage,
+    salvagePreview,
     readStoreArtifact,
     ensureStoreArtifact,
     probe: status,
@@ -816,6 +870,7 @@ const unavailableStore = (identity: StateStoreIdentity): StateStorePort => {
     checkIntegrity: refuse,
     repairTornTail: refuse,
     salvage: refuse,
+    salvagePreview: refuse,
     readStoreArtifact: refuse,
     ensureStoreArtifact: refuse,
   };
