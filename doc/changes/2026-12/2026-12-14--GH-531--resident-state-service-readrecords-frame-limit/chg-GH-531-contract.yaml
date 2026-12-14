@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-531"
-revision: 15
+revision: 16
 generatedBy: "contract add@0.1.0"
 title: "Paginate resident state service readRecords and refuse oversize frames promptly"
 kind: "fix"
@@ -120,6 +120,12 @@ proofs:
     - {id: "TC-04", path: "tests/behaviour/state-service-fallback.test.ts", case: "AC-04 queue list, queue add and lanes list over the live service issue only queue., dispatch.* and daemon.* prefix reads and transmit no unrelated bulk records"}
     - {id: "TC-05", path: "tests/behaviour/state-service-socket.test.ts", case: "AC-05 a server frame encode failure or oversize-declared frame returns a prompt deterministic refusal frame echoing the decoded request's requestId or lastRequestId+1 when undecodable, with frame-oversize, without an empty frame or real socket timeout"}
     - {id: "TC-06", path: "tests/behaviour/state-service-spec-current-truth.test.ts", case: "AC-07 the state-layer and scheduling-engine pages state paged readRecords, prompt refusal and narrow queue/lanes service reads, and the five-package minor changeset exists"}
+    - {id: "TC-07", path: "tests/behaviour/state-service-socket.test.ts", case: "AC-08 oversize encode and declared-length frames return a non-empty refusal frame: an unencodable response returns a non-empty frame-oversize refusal echoing the requestId; an oversize declared length returns a non-empty frame-oversize refusal at lastRequestId + 1; a malformed JSON frame returns a non-empty frame-malformed refusal at lastRequestId + 1"}
+    - {id: "TC-08", path: "tests/behaviour/state-service-protocol.test.ts", case: "AC-09 malformed pagination input is refused frame-malformed without records: non-canonical or non-numeric cursors are refused frame-malformed; non-positive or non-integer limits are refused frame-malformed; valid canonical cursor and positive integer limit still decode"}
+    - {id: "TC-09", path: "tests/behaviour/state-service-fallback.test.ts", case: "AC-10 narrow family reads transmit no unrelated records: AC-10 queue list, queue add and lanes list transmit only allowed family records"}
+    - {id: "TC-10", path: "tests/behaviour/state-service-fallback.test.ts", case: "AC-11 a store over the 16 MB frame bound serves live reads and writes: AC-11 queue list, queue add and client.readRecords succeed without unavailable or oversize frames"}
+    - {id: "TC-11", path: "tests/behaviour/state-service-routing.test.ts", case: "AC-12 a refused later page fails the whole read with no partial result: client.readRecords returns no records or evidence when page two is refused"}
+    - {id: "TC-12", path: "tests/behaviour/state-service-fallback.test.ts", case: "AC-13 no unrelated record payload leaks over the service: AC-13 wire frames, returned records and command output never contain the unrelated sentinel"}
 work:
   phases:
     - id: "PH-01"
