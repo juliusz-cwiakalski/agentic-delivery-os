@@ -122,7 +122,45 @@ type Workflow = {
     push?: { branches?: string[] };
     pull_request?: { branches?: string[] };
   };
+  concurrency?: unknown;
   jobs?: Record<string, unknown>;
+};
+
+/** The one head-keyed group: a push and a pull_request of one branch share it. */
+export const CONCURRENCY_GROUP =
+  "${{ github.workflow }}-${{ github.head_ref || github.ref_name }}" as const;
+
+/** The refs whose runs are never cancelled. */
+export const CONCURRENCY_PROTECTED_REFS = ["refs/heads/main", "refs/heads/main-tools"] as const;
+
+/** The declared cancellation expression: false on the protected refs, true otherwise. */
+export const CONCURRENCY_CANCEL_EXPRESSION =
+  "${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/main-tools') }}" as const;
+
+/**
+ * GH-520 DEC-06/DEC-07: the workflow-level concurrency posture. A group that is
+ * not head-keyed and a cancellation that can fire on an integration ref are
+ * both refused; the block declares exactly its two keys.
+ */
+export const concurrencyFailures = (concurrency: unknown): string[] => {
+  const failures: string[] = [];
+  if (typeof concurrency !== "object" || concurrency === null || Array.isArray(concurrency)) {
+    return ["ci.yml: concurrency must declare a group and a cancellation"];
+  }
+  const block = concurrency as Readonly<Record<string, unknown>>;
+  const keys = Object.keys(block).sort();
+  if (keys.length !== 2 || keys[0] !== "cancel-in-progress" || keys[1] !== "group") {
+    failures.push("ci.yml: concurrency must declare exactly group and cancel-in-progress");
+  }
+  if (block.group !== CONCURRENCY_GROUP) {
+    failures.push(`ci.yml: concurrency group must be head-keyed (${CONCURRENCY_GROUP})`);
+  }
+  if (block["cancel-in-progress"] !== CONCURRENCY_CANCEL_EXPRESSION) {
+    failures.push(
+      `ci.yml: cancel-in-progress must be false on ${CONCURRENCY_PROTECTED_REFS.join(" and ")} and true otherwise`,
+    );
+  }
+  return failures;
 };
 
 export type RemovedLinePolicy = {
@@ -303,6 +341,7 @@ export const validate = (root: string): string[] => {
 
   failures.push(...scanJobFailures(root, workflow));
   failures.push(...treeJobFailures(root, workflow));
+  failures.push(...concurrencyFailures(workflow.concurrency));
 
   const branches = workflow.on?.pull_request?.branches ?? [];
   if (!branches.includes("main-tools")) {

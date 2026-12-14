@@ -210,6 +210,7 @@ describe("GH-527 additive payload keys on read", () => {
     productTreeHash: "1".repeat(40),
     baseTreeHash: "2".repeat(40),
     toolchainHash: "3".repeat(40),
+    futureKey: "preserve-me",
   };
   const PHASE_ADDITIVE: CapsulePayload = {
     ...payloadFor("phase.transition"),
@@ -254,6 +255,7 @@ describe("GH-527 additive payload keys on read", () => {
     expect(gate.payload.productTreeHash).toBe("1".repeat(40));
     expect(gate.payload.baseTreeHash).toBe("2".repeat(40));
     expect(gate.payload.toolchainHash).toBe("3".repeat(40));
+    expect(gate.payload.futureKey).toBe("preserve-me");
 
     const phase = parsed.find((event) => event.kind === "phase.transition");
     if (phase === undefined) throw new Error("phase.transition missing");
@@ -373,14 +375,14 @@ describe("GH-527 additive payload keys on read", () => {
         writer: "verify",
         kind: "gate.outcome",
         eventKey: "new-additive-append",
-        payload: { ...payloadFor("gate.outcome"), tier: "T2" },
+        payload: { ...payloadFor("gate.outcome"), futureKey: "preserve-me" },
         runId: "run-0002",
       });
       expect(attempt.ok).toBe(false);
       if (!attempt.ok) {
         expect(attempt.code).toBe("capsule.invalid-vocabulary");
         expect(attempt.detail).toContain("undeclared payload key");
-        expect(attempt.detail).toContain("tier");
+        expect(attempt.detail).toContain("futureKey");
       }
       expect(stat(fixture.file)).toEqual(before);
     } finally {

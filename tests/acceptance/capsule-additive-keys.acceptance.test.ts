@@ -53,6 +53,7 @@ const GATE_ADDITIVE_PAYLOAD: CapsulePayload = {
   productTreeHash: "1".repeat(40),
   baseTreeHash: "2".repeat(40),
   toolchainHash: "3".repeat(40),
+  futureKey: "preserve-me",
 };
 
 const PHASE_ADDITIVE_PAYLOAD: CapsulePayload = {
@@ -92,6 +93,7 @@ const assertAdditivePreserved = (events: readonly CapsuleEvent[]): void => {
   expect(gate.payload.productTreeHash).toBe("1".repeat(40));
   expect(gate.payload.baseTreeHash).toBe("2".repeat(40));
   expect(gate.payload.toolchainHash).toBe("3".repeat(40));
+  expect(gate.payload.futureKey).toBe("preserve-me");
 
   const phase = events.find((event) => event.kind === "phase.transition");
   if (phase === undefined) throw new Error("the phase.transition event is missing");
@@ -345,7 +347,7 @@ describe("AC-03 the delivered strict refusal table stays for additive-key fixtur
         writer: "verify",
         kind: "gate.outcome",
         eventKey: "acceptance-undeclared-append",
-        payload: { ...payloadFor("gate.outcome"), tier: "T2" },
+        payload: { ...payloadFor("gate.outcome"), futureKey: "preserve-me" },
         runId: "run-undeclared",
       });
 
@@ -353,7 +355,7 @@ describe("AC-03 the delivered strict refusal table stays for additive-key fixtur
       if (attempt.ok) throw new Error("expected the undeclared-key append to be refused");
       expect(attempt.code).toBe("capsule.invalid-vocabulary");
       expect(attempt.detail).toContain("undeclared payload key");
-      expect(attempt.detail).toContain("tier");
+      expect(attempt.detail).toContain("futureKey");
       expect(readFileSync(eventsFile).equals(beforeBytes)).toBe(true);
     } finally {
       tree.cleanup();
@@ -609,7 +611,7 @@ describe("AC-08 concurrent appends serialize on the capsule lock with additive k
       writer: "verify",
       kind: "gate.outcome",
       eventKey: "acceptance-undeclared-race",
-      payload: { ...payloadFor("gate.outcome"), tier: "T2" },
+      payload: { ...payloadFor("gate.outcome"), futureKey: "preserve-me" },
       runId: "run-undeclared-race",
     });
 
@@ -617,7 +619,7 @@ describe("AC-08 concurrent appends serialize on the capsule lock with additive k
     if (rejected.ok) throw new Error("expected the undeclared-key append to be refused");
     expect(rejected.code).toBe("capsule.invalid-vocabulary");
     expect(rejected.detail).toContain("undeclared payload key");
-    expect(rejected.detail).toContain("tier");
+    expect(rejected.detail).toContain("futureKey");
 
     expect(writesToEvents).toEqual([]);
     expect(memory.files.get(EVENTS)).toBe(seedText);

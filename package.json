@@ -26,6 +26,7 @@
     "pretypecheck": "pnpm build",
     "pretest": "pnpm build",
     "check:prompt": "bun run scripts/checks/prompt-conformance.ts",
+    "check:fast": "bun run scripts/gate/tier.ts fast",
     "check:help": "bun run scripts/checks/help-guide-coverage.ts",
     "check:vocabulary-prose": "bun run scripts/checks/vocabulary-prose.ts",
     "check:memory": "bun run scripts/checks/memory-lint.ts",

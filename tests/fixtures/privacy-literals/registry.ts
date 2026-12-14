@@ -191,6 +191,12 @@ export const EXPECTED_ALLOWLIST: readonly ExpectedAllowlist[] = [
     rules: ["secret.connection-string-credential"],
   },
   {
+    id: "gh-520-capsule-events",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-13--GH-520--gate-outcome-reuse-fast-tier-ci-dedupe/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
+  {
     id: "gh-518-capsule-review-finding",
     kind: "file",
     path: "doc/changes/2026-12/2026-12-13--GH-518--offline-state-concurrency-salvage-service-activation/events.jsonl",

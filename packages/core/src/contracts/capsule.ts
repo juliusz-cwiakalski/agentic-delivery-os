@@ -99,7 +99,9 @@ export const CAPSULE_PAYLOAD_FIELDS = {
   },
   "gate.outcome": {
     required: ["gateSet", "headSha", "gates"],
-    optional: [],
+    // GH-520 DEC-01: the declared provenance keys stay optional, so a delivered
+    // three-key payload parses unchanged and an undeclared key is still refused.
+    optional: ["tier", "productTreeHash", "baseTreeHash", "toolchainHash", "reusedFromSha"],
   },
   "review.verdict": {
     required: ["iteration", "verdict"],
@@ -413,11 +415,21 @@ export type CapsuleCommitPayload = {
   readonly changeRef?: string;
 };
 
-/** The gate-outcome event payload (F-2). */
+/** The gate-outcome event payload (F-2; GH-520 DEC-01 provenance). */
 export type CapsuleGatePayload = {
   readonly gateSet: string;
   readonly headSha: string;
   readonly gates: readonly Readonly<Record<string, unknown>>[];
+  /** The tier the outcome decided, when provenance is recorded. */
+  readonly tier?: "fast" | "full";
+  /** The product tree identity the outcome was decided on. */
+  readonly productTreeHash?: string;
+  /** The merge-base identity the outcome was decided on. */
+  readonly baseTreeHash?: string;
+  /** The toolchain identity the outcome was decided on. */
+  readonly toolchainHash?: string;
+  /** The recorded head whose outcome a reuse appended. */
+  readonly reusedFromSha?: string;
 };
 
 /** The review-verdict event payload (F-3). */
