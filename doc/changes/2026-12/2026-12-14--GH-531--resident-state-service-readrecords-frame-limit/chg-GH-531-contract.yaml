@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-531"
-revision: 7
+revision: 8
 generatedBy: "contract revise@0.1.0"
 title: "Paginate resident state service readRecords and refuse oversize frames promptly"
 kind: "fix"
