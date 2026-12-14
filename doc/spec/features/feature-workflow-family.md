@@ -39,7 +39,7 @@ A phase hands the next session a bounded artifact rather than its transcript. Th
 
 Every message this family lands is rendered, not authored. A step landing, a completion and a reopen each build one `delivery.message.context.v1` object — the change, the operation with its actor and domain, the payload of that operation kind, the references, the evidence and the tool identity — and the one pure renderer and validator turn it into subject, body and trailers. The change ref lands in the `Refs:` trailer, the scope is a section of the codebase for a step commit and the operation domain for a typed write, and `Generated-by` names the tool and the template version. The registry, the five override layers and the renderer are specified with the commit primitive in [Commit Primitive](feature-commit-primitive.md).
 
-The phase commit is derived, not composed. `commit --from-phase <id>` takes the stored phase's title, its criteria, its landed steps and its confirmed handover, and produces the subject and body with `messageSource: template`, no transport and no model call.
+The phase commit is derived, not authored. `commit --from-phase <id>` takes the stored phase's title, its criteria, its landed steps and its confirmed handover, builds a `commit.phase` context and renders the `commit.phase.v1` template with `messageSource: template`, no transport and no model call.
 
 ## 2. Business Context
 
@@ -131,11 +131,11 @@ The bundle serves the previous phase's entry only. It never serves a transcript,
 
 ### 3.9 The derived phase commit
 
-`commit --from-phase <id>` resolves the stored phase from the contract projection (a `PH-<nn>` identifier or a plan phase identifier) and derives the message:
+`commit --from-phase <id>` resolves the stored phase from the contract projection (a `PH-<nn>` identifier or a plan phase identifier), builds a `commit.phase` `delivery.message.context.v1` and renders the `commit.phase.v1` template:
 
-- The subject is `<type>(<ref>): <phase title with its first word lowercased>`, truncated at a word boundary at 72 characters, with the type the skeleton declares. The stored phase title stays capitalized: only the subject's post-colon text starts lowercase, which is what satisfies the repository's config-conventional `subject-case` rule.
-- The body opens with the full authored title, then carries the identifiers of the criteria the phase serves, one `Steps:` line naming the first and last landed step and the count, then one `Done:` line per handover done item and one `Deviations:` line per handover deviation, wrapped at 72 columns and bounded to fourteen lines.
-- The envelope reports `messageSource: template`, `transport: none` and no model call.
+- The subject is `<type>(commit): <phase title with its first character lowercased>`, truncated at a word boundary at 72 characters, with the stored `changeType` when known and the type the skeleton declares otherwise. The stored phase title stays capitalized: only the subject's post-colon text starts lowercase, which is what satisfies the repository's config-conventional `subject-case` rule.
+- The body opens with the full authored title, then carries the identifiers of the criteria the phase serves and the landed step identifiers as list items, then the handover `done:` and `deviations:` evidence items when present, wrapped at 72 columns and bounded to fourteen lines.
+- `Refs`, `Phase`, `Areas` and `Generated-by` are the trailers; the envelope reports `messageSource: template`, `transport: none` and no model call, and the telemetry records the `commit.phase.v1` template id, template version and context hash.
 
 A phase title that is not a verb phrase with an object is refused `change.phase.title.invalid` before anything is staged. A missing stored phase is refused rather than given an invented body. `lint change` accepts the authored capitalised title and warns `change.phase.subject.weak` when the transformed subject would be shorter than 20 characters, so a title that cannot carry a readable subject is reported while the contract is written.
 
@@ -163,7 +163,7 @@ The fold and the next projection are pure functions over the parsed contract and
 | `packages/core/src/domain/step-state.ts` | The step fold, done and reopen append builders, and the caller-time refusal. |
 | `packages/core/src/contracts/handover.ts` | The handover schema identifier, file pattern, header and entry keys, and both bounds. |
 | `packages/core/src/domain/handover-draft.ts` | The draft from events, the entry parser, the canonical emission and the byte bounds. |
-| `packages/core/src/domain/phase-commit-message.ts` | The derived phase subject and body, its bounds and its title refusal. |
+| `packages/core/src/domain/phase-commit-message.ts` | The derived phase commit context, its rendered subject and body, its bounds and its title refusal. |
 | `packages/core/src/messages/**` | The message service the step, completion and reopen writes render through: the typed context, the shipped registry, the layered resolver, the pure renderer and the validator ([Commit Primitive](feature-commit-primitive.md)). |
 | `packages/cli/src/commands/workflow.ts` | The status, next and reopen handlers and the one completion write. |
 | `packages/cli/src/commands/step.ts` | The done, reopen and handover handlers and the admission guard. |

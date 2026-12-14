@@ -40,7 +40,8 @@ refused. Each verb prints one machine envelope with `--json`.
   `review.findings.raised`, `review.findings.transitioned`, `review.verdict`,
   `review.round.allowed`, `step.done`, `workflow.transition`,
   `commit.standalone`, `commit.phase`, `landing.squash`, `pr.create`,
-  `blockers.published` and `decision.recorded`.
+  `blockers.published`, `blockers.answered`, `state.repair` and
+  `decision.recorded`.
 - `--context <file|->` — required by `render`: a JSON file holding one
   `delivery.message.context.v1`, or `-` for stdin. The context's own
   `operation.kind` must equal the `<operation>` argument.
@@ -48,7 +49,8 @@ refused. Each verb prints one machine envelope with `--json`.
   the operation kind declares, and any other value is refused.
 - `--effective` — names the default resolution of `show` explicitly: the
   effective template and the layer that won.
-- `--layers` — adds every declaring layer and the templates it contributes.
+- `--layers` — adds every declaring layer, the templates it contributes and
+  each template's contributed override diff.
 - `<sha>` — the landed commit `explain` reads.
 - `<ref>` — the tracker work-item reference `pr` and `landing` read.
 
@@ -57,7 +59,7 @@ refused. Each verb prints one machine envelope with `--json`.
 | Verb | What it prints |
 |---|---|
 | `render` | The operation, the channel, the template id and version, the SHA-256 context hash, the subject, the body, the trailer lines and the whole message. |
-| `show` | Every template the operation kind declares, with its id, channel, winning layer, declaring layers and the template body; `--layers` adds each layer and the templates it contributes. |
+| `show` | Every template the operation kind declares, with its id, channel, winning layer, declaring layers and the template body; `--layers` adds each declaring layer, the templates it contributes and their contributed override diffs. |
 | `lint` | The template count and every failure: a template whose `from` path does not exist for its operation, a trailer key outside the vocabulary, a limit above the global cap, and a layer document that does not parse. A failure exits 1 with the user-validation projection. |
 | `explain` | The operation, template id, template version, context hash and trailers `commit.telemetry` recorded for that commit; a commit with no record is refused rather than guessed. |
 | `pr` | `{ref, surface: "pr", title, body}`: the title is the contract's delivery request title, and the body is the description, then `## Evidence`, then `## Risk and rollback` with at most three declared risk pairs, then `Refs #<n>` or, when the contract declares `deliveryRequest.closes`, `Closes #<n>`. |
