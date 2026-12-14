@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-527"
-revision: 13
+revision: 14
 generatedBy: "contract revise@0.1.0"
 title: "Deny the question tool on unattended delivery seats, tolerate additive capsule event keys on read, and guard weekday peak-window parking"
 kind: "fix"
