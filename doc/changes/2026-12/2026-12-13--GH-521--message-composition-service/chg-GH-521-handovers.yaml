@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-521"
-revision: 3
+revision: 4
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -48,4 +48,20 @@ handovers:
     nextInputs:
       - "packages/core/src/messages/render.ts"
       - "packages/cli/src/commands/message.ts"
+    evidence: []
+  - phase: "PH-04"
+    done:
+      - "stripInventedRefs removed; normalizeMessage preserves newlines and identifiers"
+      - "tracker grammar is the declared prefix set; GH-999 refused, TDR/PH/RFIND/AC admitted"
+      - "phase subject lower-first, word-boundary truncation at 72, full title opens the body"
+      - "GH-487 (87) and GH-497 (59) title fixtures land through --from-phase"
+      - "lint change warns change.phase.subject.weak under 20 characters"
+    deviations:
+      - "phase-titles fixture uses type chore so the pre-fix subject lengths are 102 and 74 as measured"
+      - "root-help registration for message remains deferred to PH-07"
+    openRisks:
+      - "the PR/squash authored-text surfaces are PH-03 templates; PH-06 owns telemetry"
+    nextInputs:
+      - "packages/core/src/domain/commit-message.ts"
+      - "tests/fixtures/message/phase-titles.json"
     evidence: []
