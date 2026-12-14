@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-526"
-revision: 25
+revision: 26
 generatedBy: "contract revise@0.1.0"
 title: "Close contract write-time lint blind spots and add bounded path-sync reconciliation"
 kind: "fix"
@@ -218,7 +218,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Reconcile docs, prompts and release metadata"
-      goal: "The current-truth pages, M6 contract reference page, command registry, lifecycle guide, contract-author and coder prompts and generated Claude plugin state the write-time invariant gate and bounded path-sync verb without contradiction, the protected-path and irreversible owner gates are materialized and signed by the owner before phase completion (no signature is recorded yet; the irreversible sign-off includes the rollback plan add-on), and the minor changeset lands as the release gate requires."
+      goal: "The current-truth pages including feature-capsule, feature-cli-entrypoint and feature-change-write-transaction, the M6 contract reference page, command registry, lifecycle guide, contract-author and coder prompts and generated Claude plugin state the write-time invariant gate and bounded path-sync verb without contradiction, the mechanical formatter and redundant phaseTitleViolation alias removal are complete, the protected-path and irreversible owner gates are materialized and signed by the owner before phase completion (no signature is recorded yet; the irreversible sign-off includes the rollback plan add-on), and the minor changeset lands as the release gate requires."
       criteria: ["AC-08", "AC-09"]
       paths:
         - "doc/spec/features/feature-contract.md"
@@ -235,6 +235,19 @@ work:
         - ".ados-claude/agents/coder.md"
         - {path: ".changeset/gh-526-contract-write-time-lint-minor.md", edit: "add"}
         - "tests/checks/doc-conformance.test.ts"
+        - "doc/spec/features/feature-capsule.md"
+        - "doc/spec/features/feature-cli-entrypoint.md"
+        - "doc/spec/features/feature-change-write-transaction.md"
+        - "packages/core/src/domain/contract-write.ts"
+        - "packages/core/src/domain/plan-validate.ts"
+        - "packages/core/src/domain/lint-change.ts"
+        - "tests/behaviour/contract-cli-set.test.ts"
+        - "tests/behaviour/contract-write-transaction.test.ts"
+        - "tests/behaviour/dispatch-lane-overlap-admission.test.ts"
+        - "tests/behaviour/lint-change.test.ts"
+        - "tests/behaviour/queue-plan-overlap.test.ts"
+        - "tests/fixtures/contract/write/harness.ts"
+        - "tests/structure/contract-production-composition.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "State the write-time invariant gate, PH-00 refusal and path-sync verb in feature-contract, feature-plan-schema, feature-pm-notes-lint-and-phase-transitions, feature-workflow-family and feature-preflight, the M6 contract reference page, cli-command-registry and change-lifecycle"
@@ -245,6 +258,28 @@ work:
         - id: "PH-03-S03"
           action: "Add the doc-conformance case asserting the reconciled sentences and run the help-guide coverage, plugin current and aggregate gates"
           verify: [{cite: "cmd-docs"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
+        - id: "PH-03-S04"
+          action: "As @doc-syncer, reconcile doc/spec/features/feature-capsule.md (add contract path-sync as a capsule producer), feature-cli-entrypoint.md (add path-sync to the verb and handler lists) and feature-change-write-transaction.md (include contract path-sync among the contract write verbs) with the delivered path-sync behaviour"
+          paths:
+            - "doc/spec/features/feature-capsule.md"
+            - "doc/spec/features/feature-cli-entrypoint.md"
+            - "doc/spec/features/feature-change-write-transaction.md"
+          verify: [{cite: "cmd-docs"}]
+        - id: "PH-03-S05"
+          action: "Coder remediation: apply biome formatting to the 9 affected changed files (packages/core/src/domain/contract-write.ts, packages/core/src/domain/plan-validate.ts, tests/behaviour/contract-cli-set.test.ts, tests/behaviour/contract-write-transaction.test.ts, tests/behaviour/dispatch-lane-overlap-admission.test.ts, tests/behaviour/lint-change.test.ts, tests/behaviour/queue-plan-overlap.test.ts, tests/fixtures/contract/write/harness.ts, tests/structure/contract-production-composition.test.ts), remove the unnecessary phaseTitleViolation alias/const in packages/core/src/domain/lint-change.ts, extend tests/checks/doc-conformance.test.ts for the three newly reconciled pages, and run cmd-docs + cmd-typecheck (the full aggregate ts-aggregate gate is recorded in quality-gates state)"
+          paths:
+            - "packages/core/src/domain/contract-write.ts"
+            - "packages/core/src/domain/plan-validate.ts"
+            - "packages/core/src/domain/lint-change.ts"
+            - "tests/behaviour/contract-cli-set.test.ts"
+            - "tests/behaviour/contract-write-transaction.test.ts"
+            - "tests/behaviour/dispatch-lane-overlap-admission.test.ts"
+            - "tests/behaviour/lint-change.test.ts"
+            - "tests/behaviour/queue-plan-overlap.test.ts"
+            - "tests/fixtures/contract/write/harness.ts"
+            - "tests/structure/contract-production-composition.test.ts"
+            - "tests/checks/doc-conformance.test.ts"
+          verify: [{cite: "cmd-docs"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-docs"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-02"]
       handover:
