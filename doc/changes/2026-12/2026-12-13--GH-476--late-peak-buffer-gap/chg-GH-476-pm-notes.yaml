@@ -333,3 +333,19 @@ notes:
       offending.
     type: retro
     date: "2026-12-14"
+  - text: >-
+      Merge-forward and aggregate quality gates at head 15b51d112
+      (origin/main-tools e342b94 merged; merge commit 15b51d112). Recorded with
+      the installed CLI `jaiship verify gates GH-476 --quality-gates --no-service
+      --json`: exit 0, gateSet delivery.quality-gates.v1 (8 gates), 8 passed,
+      0 failed, 0 unknown, command `bun run check`, status 0, totalMs 1036305,
+      test tail 16056 pass / 4 skip / 0 fail, 198296 expects across 1940 files.
+      Host CPU accommodation per CEO-D-232: the recorder ran with
+      GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=commit.gpgsign
+      GIT_CONFIG_VALUE_0=false and BUN_OPTIONS="--timeout=15000" so temp-repo
+      commits in tests do not invoke host GPG under load; no product code,
+      test, or configuration was weakened for the accommodation. Commit-range
+      gate over base e342b9408: VERDICT PASS, 54 commits in range, 0 offending
+      commits, commitlint node_modules/.bin/commitlint (repository-local).
+    type: info
+    date: "2026-12-14"
