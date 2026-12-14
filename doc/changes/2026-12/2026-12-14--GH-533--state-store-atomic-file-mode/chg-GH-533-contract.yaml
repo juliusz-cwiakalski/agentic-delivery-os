@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-533"
-revision: 9
-generatedBy: "contract set@0.1.0"
+revision: 10
+generatedBy: "contract revise@0.1.0"
 title: "Create state store files atomically with mode 0600 so concurrent writers never observe a transient wide-mode file"
 kind: "fix"
 changeType: "fix"
@@ -117,7 +117,7 @@ work:
         - {path: "tests/acceptance/state-store-atomic-file-mode.acceptance.test.ts", edit: "add"}
       steps:
         - id: "PH-01-S01"
-          action: "Write the command-level security and data acceptance cases for AC-07 under tests/acceptance/state-store-atomic-file-mode.acceptance.test.ts: atomic 0600 creation observations for header, ledger, index temporary/final, artifact and derived file through the production creation hook under umask 0o000; concurrent writers landing with no state.permission.denied; widened header, ledger, index or directory refused with state.permission.denied on fresh-store open; and widened artifact refused with state.permission.denied on readStoreArtifact and ensureStoreArtifact. Author the file before any coder phase and run PH-01 before PH-02 in the same lane so delivery admission is taken while the acceptance set is authored-red; verify with ts-typecheck because the file does not exist on the base."
+          action: "Write the command-level security and data acceptance cases for AC-07 under tests/acceptance/state-store-atomic-file-mode.acceptance.test.ts: atomic 0600 creation observations for header, ledger, index temporary/final, artifact and derived file through the production creation hook under umask 0o000; concurrent writers landing with no state.permission.denied; widened header, ledger, index or directory refused with state.permission.denied on fresh-store open; and widened artifact refused with state.permission.denied on readStoreArtifact and ensureStoreArtifact. Author the file before any coder phase and run PH-01 before PH-02 in the same lane so delivery admission is taken while the acceptance set is authored-red; verify with ts-typecheck because the file does not exist on the base. Array order equals id order (PH-01, PH-02, PH-03, PH-04) and PH-02..PH-04 depend on their predecessor, so `workflow next`, the coder/run-plan id-order rule, and the dependsOn chain all execute this acceptance phase first."
           verify: [{gate: "ts-typecheck"}]
       verify: [{gate: "ts-typecheck"}]
       dependsOn: []
