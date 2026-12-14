@@ -31,7 +31,7 @@ import {
 import type { EconomicsView } from "../../../packages/core/src/contracts/index";
 import {
   createEconomicsResumeStorePort,
-  createStateStore,
+  createSingleStateStore,
   readEconomicsRecords as readEconomicsViewRecords,
 } from "../../../packages/core/src/state/index";
 import { createTestEdge, makeIdentity, type TestEdge } from "../state/harness";
@@ -127,7 +127,7 @@ export const createEconomicsRuntime = (options: EconomicsRuntimeOptions = {}): E
   const root = mkdtempSync(join(tmpdir(), `gh235-${options.label ?? "economics"}-`));
   const identity = makeIdentity(root);
   const edge = createTestEdge();
-  const store = createStateStore(identity, { driver: "jsonl", edge });
+  const store = createSingleStateStore(identity, { driver: "jsonl", edge });
   const execution = createExecutionDouble();
   const bound = options.bound ?? 3;
   const runId = options.runId ?? "run-economics-fixture";

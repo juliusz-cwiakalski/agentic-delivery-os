@@ -5,7 +5,7 @@
  * byte-identically, and derivation is read-only with no harness query.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { createStateStore, readEconomicsRecords } from "../../packages/core/src/state/index";
+import { createSingleStateStore, readEconomicsRecords } from "../../packages/core/src/state/index";
 import { createTestEdge, makeIdentity } from "../fixtures/state/harness";
 import { deriveEconomicsView } from "../../packages/core/src/domain/index";
 import {
@@ -27,7 +27,10 @@ const runtime = (label: string): EconomicsRuntime => {
 };
 
 const deriveFromFreshHandle = (root: string) => {
-  const store = createStateStore(makeIdentity(root), { driver: "jsonl", edge: createTestEdge() });
+  const store = createSingleStateStore(makeIdentity(root), {
+    driver: "jsonl",
+    edge: createTestEdge(),
+  });
   const read = readEconomicsRecords(store, "GH-235");
   if (!read.ok) throw new Error(`read failed: ${read.code}`);
   const view = deriveEconomicsView({

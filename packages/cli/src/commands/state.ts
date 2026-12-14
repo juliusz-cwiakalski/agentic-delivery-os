@@ -32,11 +32,19 @@ import {
   repairTrailerLines,
 } from "@delivery-os/core";
 import type {
+  AsyncEffectIntent,
   ChangeCommitRequest,
   ChangeLockPort,
+  StateFailure,
   StateStorePort,
 } from "@delivery-os/core/contracts";
-import { FALLBACK_INVOCATION_CODE } from "@delivery-os/core/contracts";
+import {
+  FALLBACK_INVOCATION_CODE,
+  isCanonicalChangeRef,
+  OUTBOX_ASYNC_KEY_PREFIX,
+  OUTBOX_EFFECT_RECORD_KIND,
+  outboxAsyncRecordKey,
+} from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 import {
   renderStateServiceHuman,
@@ -100,6 +108,129 @@ export type StateCommandRuntime = {
    * a classified invocation.
    */
   readonly service?: StateServiceCommandRuntime;
+  /**
+   * The additive split and restore verbs (GH-487 API-07): absent refuses each
+   * verb with a classified invocation.
+   */
+  readonly split?: (
+    flags: Readonly<Record<string, string | true>>,
+  ) => Promise<Record<string, unknown>>;
+  readonly restore?: (
+    flags: Readonly<Record<string, string | true>>,
+  ) => Promise<Record<string, unknown>>;
+};
+
+/** The async intents the shard holds, one per effect id, latest wins. */
+const intentsOfStore = (store: StateStorePort): readonly AsyncEffectIntent[] => {
+  const read = store.readRecords(OUTBOX_ASYNC_KEY_PREFIX);
+  if (!read.ok) return [];
+  const latest = new Map<string, AsyncEffectIntent>();
+  for (const record of read.value.records) {
+    if (record.kind !== OUTBOX_EFFECT_RECORD_KIND) continue;
+    const payload = record.payload as Partial<AsyncEffectIntent>;
+    if (typeof payload.effectId !== "string" || typeof payload.state !== "string") continue;
+    latest.set(payload.effectId, payload as AsyncEffectIntent);
+  }
+  return [...latest.values()];
+};
+
+const outboxView = (intent: AsyncEffectIntent): Record<string, unknown> => ({
+  effectId: intent.effectId,
+  class: intent.class,
+  ref: intent.ref,
+  target: intent.target,
+  state: intent.state,
+  attempts: intent.attempts,
+  ...(intent.lastFailure === undefined ? {} : { lastFailure: intent.lastFailure }),
+  ...(intent.reason === undefined ? {} : { reason: intent.reason }),
+  ...(intent.replayEpoch === undefined ? {} : { replayEpoch: intent.replayEpoch }),
+});
+
+/**
+ * The `state outbox` family (GH-490 API-6): status, list and show read the fold
+ * and take no fence; show addresses a dropped record by its effect id; replay
+ * appends one queued transition with a fresh attempt epoch under the shard
+ * fence, no-ops an applied or dropped id and refuses an unknown id.
+ */
+const outboxHandler = (
+  runtime: StateCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Record<string, unknown> => {
+  const [, verb, effectId, ...extra] = positionals;
+  if (extra.length > 0) return invocationFailure("state outbox takes at most one effect id");
+  if (verb !== "status" && verb !== "list" && verb !== "show" && verb !== "replay") {
+    return invocationFailure("state outbox needs status, list, show or replay");
+  }
+  const store = runtime.store;
+  if (store === undefined) {
+    return invocationFailure("state outbox needs a state store in this composition");
+  }
+  const intents = intentsOfStore(store);
+  if (verb === "status") {
+    const counts = { queued: 0, inFlight: 0, applied: 0, deadLettered: 0, dropped: 0 };
+    for (const intent of intents) {
+      if (intent.state === "queued") counts.queued += 1;
+      else if (intent.state === "in-flight") counts.inFlight += 1;
+      else if (intent.state === "applied") counts.applied += 1;
+      else if (intent.state === "dead-lettered") counts.deadLettered += 1;
+      else if (intent.state === "dropped") counts.dropped += 1;
+    }
+    return {
+      data: { arm: "state", verb: "outbox status", shard: flags["--shard"] ?? "all", counts },
+    };
+  }
+  if (verb === "list") {
+    return { data: { arm: "state", verb: "outbox list", effects: intents.map(outboxView) } };
+  }
+  if (effectId === undefined) return invocationFailure(`state outbox ${verb} needs an effect id`);
+  const found = intents.find((intent) => intent.effectId === effectId);
+  if (found === undefined) {
+    return {
+      error: { kind: "state", code: "state.keys.missing", summary: `no async effect ${effectId}` },
+    };
+  }
+  if (verb === "show") {
+    return { data: { arm: "state", verb: "outbox show", effect: outboxView(found) } };
+  }
+  if (found.state === "applied" || found.state === "dropped") {
+    return {
+      data: {
+        arm: "state",
+        verb: "outbox replay",
+        effectId,
+        outcome: "no-op",
+        reason: found.state === "dropped" ? found.reason : "applied",
+      },
+    };
+  }
+  const replayed: AsyncEffectIntent = {
+    ...found,
+    state: "queued",
+    attempts: 0,
+    replayEpoch: (found.replayEpoch ?? 0) + 1,
+  };
+  const fenceName = runtime.newFenceToken?.() ?? globalThis.crypto.randomUUID();
+  const acquired = store.acquireFence(fenceName, found.ref === "" ? undefined : found.ref);
+  if (!acquired.ok) return { error: acquired.error };
+  const handle = acquired.value.handle;
+  const appended = store.append(handle, {
+    kind: OUTBOX_EFFECT_RECORD_KIND,
+    recordKey: outboxAsyncRecordKey(found.ref, found.effectId),
+    payload: replayed as never,
+    ...(found.ref === "" ? {} : { workItemRef: found.ref }),
+  });
+  store.releaseFence(handle);
+  if (!appended.ok) return { error: appended.error };
+  return {
+    data: {
+      arm: "state",
+      verb: "outbox replay",
+      effectId,
+      outcome: "replayed",
+      replayEpoch: replayed.replayEpoch,
+    },
+  };
 };
 
 const invocationFailure = (summary: string) => ({
@@ -121,6 +252,112 @@ const stringFlag = (
 /** One mapping line for the dry run: the source fact, its home and its value. */
 const mappingLine = (entry: MigrationMappingEntry): string =>
   `${entry.from} -> ${entry.to} (${entry.form}): ${entry.value}`;
+
+/** The salvage refusal: the delivered code, and its position when it names one. */
+const salvageRefusal = (error: StateFailure): Record<string, unknown> => ({
+  error: {
+    kind: error.kind,
+    code: error.code,
+    summary:
+      error.location.record === undefined
+        ? `state salvage: ${error.code}`
+        : `state salvage: ${error.code} at record ${error.location.record}`,
+    ...(error.location.record === undefined ? {} : { record: error.location.record }),
+  },
+});
+
+/** The one deterministic salvage envelope both modes print (DEC-02). */
+const salvageEnvelope = (
+  dryRun: boolean,
+  outcome: {
+    readonly salvaged: boolean;
+    readonly records: number;
+    readonly removedBytes: number;
+    readonly removedRecords: number;
+    readonly quarantine?: string;
+    readonly position?: number;
+  },
+): Record<string, unknown> => ({
+  data: {
+    arm: "state",
+    verb: "salvage",
+    dryRun,
+    salvaged: outcome.salvaged,
+    records: outcome.records,
+    removedBytes: outcome.removedBytes,
+    removedRecords: outcome.removedRecords,
+    quarantine: outcome.quarantine ?? null,
+    position: outcome.position ?? null,
+  },
+});
+
+/**
+ * The composed salvage verb (GH-518 API-1, DEC-02): one base-aware
+ * classification serves `--dry-run` and the apply. The dry run reads the store's
+ * classification and writes nothing; the apply acquires the delivered bounded
+ * fence, calls the delivered `salvage(handle)`, releases the fence, and maps the
+ * delivered refusals unchanged.
+ */
+const salvageHandler = (
+  runtime: StateCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Record<string, unknown> => {
+  if (positionals.length > 1)
+    return invocationFailure("state salvage takes no work-item reference");
+  const store = runtime.store;
+  if (store === undefined) {
+    return invocationFailure("the state salvage runtime is not configured");
+  }
+  const dryRun = flags["--dry-run"] === true;
+  if (dryRun) {
+    const preview = store.salvagePreview;
+    if (preview === undefined) {
+      return invocationFailure(
+        "state salvage --dry-run needs the offline store: this composition holds no preview",
+      );
+    }
+    const classification = preview();
+    if (!classification.ok) return salvageRefusal(classification.error);
+    if (classification.value.status === "no-op") {
+      return salvageEnvelope(true, {
+        salvaged: false,
+        records: classification.value.records,
+        removedBytes: 0,
+        removedRecords: 0,
+      });
+    }
+    return salvageEnvelope(true, {
+      salvaged: false,
+      records: classification.value.keptRecords,
+      removedBytes: classification.value.removedBytes,
+      removedRecords: classification.value.removedRecords,
+      position: classification.value.position,
+    });
+  }
+  const acquired = store.acquireFence(runtime.newFenceToken?.() ?? globalThis.crypto.randomUUID());
+  if (!acquired.ok) return salvageRefusal(acquired.error);
+  const salvaged = store.salvage(acquired.value.handle);
+  store.releaseFence(acquired.value.handle);
+  if (!salvaged.ok) return salvageRefusal(salvaged.error);
+  if (!salvaged.value.salvaged) {
+    return salvageEnvelope(false, {
+      salvaged: false,
+      records: salvaged.value.evidence.recordCount,
+      removedBytes: 0,
+      removedRecords: 0,
+    });
+  }
+  const report = salvaged.value.report;
+  return salvageEnvelope(false, {
+    salvaged: true,
+    records: report.keptRecords + 1,
+    removedBytes: report.quarantinedBytes,
+    removedRecords: report.discardedFrames,
+    quarantine: report.quarantinePath,
+    position: report.sequence,
+  });
+};
 
 /**
  * The additive `migrate` verb (GH-435 F-10, AC-F10-3).
@@ -230,6 +467,7 @@ const applyHandler = async (
  */
 const verifyHandler = (
   runtime: StateCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
   positionals: readonly string[],
 ): Record<string, unknown> => {
   if (positionals.length > 1) {
@@ -237,6 +475,41 @@ const verifyHandler = (
   }
   if (runtime.store === undefined) {
     return invocationFailure("the state verify runtime is not configured");
+  }
+  const selector = stringFlag(flags, "--shard") ?? "all";
+  if (selector !== "all" && selector !== "group" && !isCanonicalChangeRef(selector)) {
+    return invocationFailure(
+      `state verify --shard accepts all, group or one canonical change ref, not "${selector}"`,
+    );
+  }
+  const sharded =
+    runtime.store.verifyShards === undefined ? undefined : runtime.store.verifyShards(selector);
+  if (sharded !== undefined) {
+    if (!sharded.ok) {
+      const position = sharded.error.location.record;
+      const summary =
+        position === undefined
+          ? `state verify: ${sharded.error.code}`
+          : `state verify: ${sharded.error.code} at record ${position}`;
+      return {
+        error: { kind: sharded.error.kind, code: sharded.error.code, summary },
+      };
+    }
+    return {
+      data: {
+        arm: "state",
+        verb: "verify",
+        selector: sharded.value.selector,
+        store: sharded.value.storePath,
+        records: sharded.value.records,
+        verifiedEmpty: sharded.value.records === 0,
+        entries: sharded.value.entries,
+        ...(sharded.value.closed === undefined ? {} : { closed: sharded.value.closed }),
+      },
+    };
+  }
+  if (selector !== "all") {
+    return invocationFailure("the state verify runtime does not select shards");
   }
   const integrity = runtime.store.checkIntegrity();
   if (!integrity.ok) {
@@ -401,8 +674,8 @@ const repairHandler = async (
 
 /** Build the `state` command definition over the injected runtime. */
 export const createStateCommandDefinition = (runtime: StateCommandRuntime): CommandDefinition => ({
-  flags: ["--dry-run", "--foreground"],
-  requiresValue: ["--file", "--from-file"],
+  flags: ["--dry-run", "--foreground", "--rollback"],
+  requiresValue: ["--file", "--from-file", "--shard", "--to"],
   positionals: { max: 4 },
   humanSuccess: true,
   humanText: (data) => {
@@ -436,6 +709,37 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
       const record = data as { readonly records?: unknown };
       return `state verify (state arm): ${String(record.records ?? 0)} record(s) verified`;
     }
+    if ("verb" in data && (data as { readonly verb?: unknown }).verb === "split") {
+      const record = data as { readonly status?: unknown; readonly records?: unknown };
+      return record.status === "already-split"
+        ? "state split (state arm): already-split"
+        : `state split (state arm): ${String(record.records ?? 0)} record(s) split`;
+    }
+    if ("verb" in data && (data as { readonly verb?: unknown }).verb === "restore") {
+      const record = data as { readonly records?: unknown; readonly path?: unknown };
+      return `state restore (state arm): ${String(record.records ?? 0)} record(s) at ${String(record.path ?? "")}`;
+    }
+    if ("verb" in data && (data as { readonly verb?: unknown }).verb === "salvage") {
+      const record = data as {
+        readonly dryRun?: unknown;
+        readonly salvaged?: unknown;
+        readonly records?: unknown;
+        readonly removedBytes?: unknown;
+        readonly removedRecords?: unknown;
+        readonly quarantine?: unknown;
+        readonly position?: unknown;
+      };
+      const mode = record.dryRun === true ? " --dry-run" : "";
+      if (record.salvaged !== true) {
+        // A verified or empty ledger carries no position (the JSON envelope
+        // keeps `position: null`), so a null position is the no-op branch in
+        // both the dry run and the apply (GH-518 RFIND-12).
+        return record.position === undefined || record.position === null
+          ? `state salvage${mode} (state arm): no terminal tail, nothing removed`
+          : `state salvage${mode} (state arm): a terminal tail at record ${String(record.position)}, ${String(record.removedBytes)} byte(s) would be removed`;
+      }
+      return `state salvage (state arm): removed ${String(record.removedBytes)} byte(s) at record ${String(record.position)}, quarantined at ${String(record.quarantine ?? "")}, ${String(record.records ?? 0)} record(s) verified`;
+    }
     if ("verb" in data && (data as { readonly verb?: unknown }).verb === "fence") {
       const record = data as {
         readonly action?: unknown;
@@ -460,11 +764,30 @@ export const createStateCommandDefinition = (runtime: StateCommandRuntime): Comm
     if (positionals[0] === "service") {
       return runStateServiceCommand(runtime.service, flags, positionals);
     }
+    if (positionals[0] === "outbox") {
+      return outboxHandler(runtime, flags, positionals);
+    }
+    if (positionals[0] === "split") {
+      return runtime.split === undefined
+        ? invocationFailure("the state split runtime is not configured")
+        : runtime.split(flags);
+    }
+    if (positionals[0] === "restore") {
+      return runtime.restore === undefined
+        ? invocationFailure("the state restore runtime is not configured")
+        : runtime.restore(flags);
+    }
     if (positionals[0] === "repair") return repairHandler(runtime, flags, positionals);
     if (positionals[0] === "migrate") return migrateHandler(runtime, flags, positionals);
     if (positionals[0] === "apply") return applyHandler(runtime, flags, positionals);
-    if (positionals[0] === "verify") return verifyHandler(runtime, positionals);
+    if (positionals[0] === "verify") return verifyHandler(runtime, flags, positionals);
+    if (positionals[0] === "salvage") return salvageHandler(runtime, flags, positionals);
     if (positionals[0] === "fence") return fenceHandler(runtime, positionals);
-    return invocationFailure("state requires: service, repair, migrate, apply, verify, fence");
+    // `state` with no verb (and `state --shard <selector>`) is the explicit
+    // whole-store verification the selector extends (GH-487 API-06).
+    if (positionals[0] === undefined) return verifyHandler(runtime, flags, positionals);
+    return invocationFailure(
+      "state requires: service, repair, migrate, apply, verify, salvage, fence, outbox",
+    );
   },
 });

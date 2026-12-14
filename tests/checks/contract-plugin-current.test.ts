@@ -13,6 +13,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import {
   appendFileSync,
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -295,5 +296,52 @@ describe("TC-INV-005 plan phase 11 declares the five prompt surfaces required", 
     ]);
     expect(phase).toContain("bun test tests/checks/contract-prompt-surfaces.test.ts");
     expect(phase).toContain("@toolsmith");
+  });
+});
+
+describe("GH-519 AC-05 the regenerated seats carry the hardened text and the minor changeset ships", () => {
+  test("the generated pm, runner and committer bodies carry the authored hardened text", () => {
+    const pmBody = read(`${PLUGIN}/agents/pm.md`);
+    expect(pmBody).toContain("never a reason to implement source code directly");
+    expect(pmBody).toContain("`@coder`");
+    expect(pmBody).toContain("`@fixer`");
+
+    const runnerBody = read(`${PLUGIN}/agents/runner.md`);
+    expect(runnerBody).toContain("One command, one foreground blocking call.");
+    expect(runnerBody).toContain("- **Status**: `SUCCESS` | `FAILED`");
+    expect(runnerBody).not.toContain("run_mode");
+    expect(runnerBody).not.toContain(".pid");
+
+    const committerBody = read(`${PLUGIN}/agents/committer.md`);
+    expect(committerBody).toContain(
+      "No staging, branch-state, identity or commitlint preflight runs before `jaiship commit`",
+    );
+    expect(committerBody).toContain(
+      "A calling agent may invoke `jaiship commit <workItemRef>` directly",
+    );
+  });
+
+  test("the generated seats mirror the prompt body with a fixed allowed-tools list and no permissions block", () => {
+    for (const name of ["pm", "runner", "committer"]) {
+      const text = read(`${PLUGIN}/agents/${name}.md`);
+      expect(text, name).toContain("allowed-tools:");
+      expect(text, name).not.toContain("permissions:");
+    }
+  });
+
+  test("one minor changeset names the five fixed packages", () => {
+    const path = ".changeset/gh-519-seat-hardening-minor.md";
+    expect(existsSync(join(ROOT, path))).toBe(true);
+    const text = read(path);
+    const front = /^---\r?\n([\s\S]*?)\r?\n---/u.exec(text);
+    expect(front?.[1]).toBeDefined();
+    const entries = parseYaml(front?.[1] ?? "") as Record<string, unknown>;
+    expect(entries).toEqual({
+      "@delivery-os/core": "minor",
+      "@delivery-os/adapters": "minor",
+      "@delivery-os/cli": "minor",
+      "@delivery-os/mcp": "minor",
+      "@delivery-os/opencode": "minor",
+    });
   });
 });

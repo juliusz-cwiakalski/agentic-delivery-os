@@ -310,6 +310,7 @@ const STATE_ROWS = [
   ["state.schema.mismatch", "platform", false, "not_landed", "platform-provider"],
   ["state.keys.missing", "platform", false, "not_landed", "platform-provider"],
   ["state.lock.busy", "transient", true, "not_landed", "platform-provider"],
+  ["state.outbox.full", "transient", true, "not_landed", "platform-provider"],
   ["state.permission.denied", "user", false, "not_landed", "user-validation"],
   ["state.write.failed", "transient", true, "not_landed", "platform-provider"],
   ["state.storage.exhausted", "transient", true, "not_landed", "platform-provider"],
@@ -319,10 +320,10 @@ const STATE_ROWS = [
   ["state.service.at-seq", "user", false, "not_landed", "user-validation"],
 ] as const;
 
-describe("TC-STATE-018 eleven exact state identities and containment", () => {
-  test("the table declares exactly the eleven state rows with their fixed fields", () => {
+describe("TC-STATE-018 twelve exact state identities and containment", () => {
+  test("the table declares exactly the twelve state rows with their fixed fields", () => {
     const state = entries.filter((entry) => entry.domainKind === "state");
-    expect(state).toHaveLength(11);
+    expect(state).toHaveLength(12);
     expect(state.map((entry) => entry.code)).toEqual(STATE_ROWS.map(([code]) => code));
     for (const [code, category, retryable, consequence, projectionClass] of STATE_ROWS) {
       expect(classifyDomainKind("state", code)).toMatchObject({

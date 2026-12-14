@@ -39,7 +39,7 @@ import {
   appendMergeGateVerification,
   appendMergeTransaction,
   appendMergeWaiver,
-  createStateStore,
+  createSingleStateStore,
   readMergeGateVerifications,
   readMergeTransactions,
   readMergeWaivers,
@@ -231,7 +231,7 @@ export type MergeHarnessOptions = {
 /** One harness handle. */
 export type MergeHarness = {
   readonly ref: string;
-  readonly store: ReturnType<typeof createStateStore>;
+  readonly store: ReturnType<typeof createSingleStateStore>;
   readonly identity: ReturnType<typeof makeIdentity>;
   readonly edge: TestEdge;
   readonly runtime: MergeCommandRuntime;
@@ -312,7 +312,7 @@ export const createMergeHarness = (options: MergeHarnessOptions = {}): MergeHarn
   const root = makeTempRoot("merge");
   const identity = makeIdentity(root);
   const edge = createTestEdge();
-  const store = createStateStore(identity, { driver: "jsonl", edge });
+  const store = createSingleStateStore(identity, { driver: "jsonl", edge });
   const git = options.git ?? createFakeGit();
   const branch = options.branch ?? "feat/GH-301/merge";
   const policy = options.policy ?? OWNER_GATE_SLA_POLICY;

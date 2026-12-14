@@ -14,6 +14,7 @@
  * the engine returns the prior sequence and checksum and lands nothing.
  */
 import {
+  isCanonicalChangeRef,
   STATE_PROTOCOL_VERSION,
   type StateAppendOutcome,
   type StateAppendRequest,
@@ -35,6 +36,7 @@ import {
   type StateRepairOutcome,
   type StateResult,
   type StateSalvageOutcome,
+  type StateSalvagePlan,
   type StateServiceAppendOutcome,
   type StateServiceClientIdentity,
   type StateServiceClientTransportPort,
@@ -49,13 +51,17 @@ import {
   type StateServiceRefusalFrame,
   type StateServiceRequestFrame,
   type StateServiceResponseFrame,
+  type StateServiceShardTarget,
   type StateServiceStatusSnapshot,
+  type StateShardVerifyEntry,
+  type StateShardVerifyOutcome,
   type StateStoreArtifact,
   type StateStoreArtifactReadRequest,
   type StateStoreArtifactRequest,
   type StateStoreIdentity,
   type StateStorePort,
 } from "#contracts";
+import { routeReadKey, routeReadPrefix, routeRecord } from "../shard/routing.js";
 import { decodeStateServiceFrame, encodeStateServiceFrame } from "./protocol.js";
 
 /** The classified refusal a live-but-unreachable service returns. */
@@ -170,6 +176,13 @@ export const createStateServiceClient = (
   let nextId = 1;
   let pinnedSeq: number | undefined;
   let recordCount: number | undefined;
+  // The hello's shard descriptor guard (GH-487 AC-28): a shard-aware client
+  // sends a change-scoped selector only after the service advertised shards.
+  let shardAware: boolean | undefined;
+  // The served shard keys the hello advertised (GH-487 RFIND-12): a reporting
+  // read composes these at per-shard pinned sequences; a bound client never
+  // reads a shard other than its own.
+  const servedShardNames = new Set<string>();
 
   const allocate = (): RequestIds => {
     const helloId = nextId;
@@ -178,7 +191,11 @@ export const createStateServiceClient = (
     return { helloId, requestId };
   };
 
-  const exchangeOnce = (request: StateServiceOperationRequest, ids: RequestIds): Reply => {
+  type QueryRequest = StateServiceOperationRequest & {
+    readonly shard?: StateServiceShardTarget;
+  };
+
+  const exchangeOnce = (request: QueryRequest, ids: RequestIds): Reply => {
     const hello: StateServiceHelloFrame = {
       frame: "hello",
       requestId: ids.helloId,
@@ -203,6 +220,12 @@ export const createStateServiceClient = (
     if (helloReply.reply.version !== STATE_PROTOCOL_VERSION) {
       throw { code: "state.schema.mismatch", detail: "version-mismatch" };
     }
+    for (const descriptor of helloReply.reply.shards) {
+      if (typeof descriptor.shard === "string" && descriptor.shard.length > 0) {
+        servedShardNames.add(descriptor.shard);
+      }
+    }
+    shardAware = servedShardNames.size > 0;
     const reply = decode(replies[1] as Uint8Array);
     if (reply.frame !== "response" && reply.frame !== "refusal") {
       throw { code: "state.store.unknown", detail: "reply-mismatch" };
@@ -213,10 +236,7 @@ export const createStateServiceClient = (
     return reply;
   };
 
-  const call = (
-    request: StateServiceOperationRequest,
-    options: { readonly retry?: boolean } = {},
-  ): Reply => {
+  const call = (request: QueryRequest, options: { readonly retry?: boolean } = {}): Reply => {
     const ids = allocate();
     try {
       return exchangeOnce(request, ids);
@@ -241,7 +261,7 @@ export const createStateServiceClient = (
   };
 
   const query = (
-    request: StateServiceOperationRequest,
+    request: QueryRequest,
     options: { readonly retry?: boolean } = {},
   ): StateResult<StateJsonValue> => {
     try {
@@ -254,8 +274,11 @@ export const createStateServiceClient = (
     }
   };
 
-  const status = (): StateServiceStatusSnapshot | undefined => {
-    const result = query({ operation: "status" });
+  const status = (shard?: string): StateServiceStatusSnapshot | undefined => {
+    const result = query({
+      operation: "status",
+      ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
+    });
     if (!result.ok) return undefined;
     const body = result.value as Partial<StateServiceStatusSnapshot>;
     return {
@@ -267,29 +290,151 @@ export const createStateServiceClient = (
     };
   };
 
-  const ensureSeq = (): number => {
-    if (pinnedSeq !== undefined) return pinnedSeq;
-    const snapshot = status();
-    pinnedSeq = snapshot?.seq ?? 0;
-    recordCount = snapshot?.records ?? 0;
-    return pinnedSeq;
-  };
-
   const evidence = (seq: number): StateReadEvidence => evidenceFor(identity, recordCount ?? seq);
+
+  const changeRefForKeys = (keys: readonly string[]): string | undefined => {
+    const refs = new Set(
+      keys
+        .map((key) => routeReadKey(key))
+        .filter((target): target is { kind: "change"; ref: string } => target.kind === "change")
+        .map((target) => target.ref),
+    );
+    return refs.size === 1 ? ([...refs][0] as string) : undefined;
+  };
 
   const foldAt = (
     fold: StateServiceFoldKind,
     atSeq?: number,
   ): StateResult<StateServiceFoldOutcome> => {
-    const pinned = atSeq ?? ensureSeq();
-    const result = query({ operation: "fold", fold: { atSeq: pinned, fold } });
+    const shard = client.changeRef;
+    const pinned =
+      atSeq ?? (shard === undefined ? (status()?.seq ?? 0) : (status(shard)?.seq ?? 0));
+    const result = query({
+      operation: "fold",
+      fold: { atSeq: pinned, fold },
+      ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
+    });
     if (!result.ok) return result;
     return { ok: true, value: result.value as unknown as StateServiceFoldOutcome };
   };
 
+  const boundRef = isCanonicalChangeRef(client.changeRef ?? "") ? client.changeRef : undefined;
+
+  const changeShardsServed = (): readonly string[] =>
+    [...servedShardNames].filter((shard) => shard !== "group").sort();
+
+  const composedEvidence = (
+    recordCount: number,
+    atSeq: Readonly<Record<string, number>>,
+    unreadable: readonly { readonly shard: string; readonly code: string }[],
+  ): StateReadEvidence => ({
+    ...evidenceFor(identity, recordCount),
+    atSeq,
+    ...(unreadable.length === 0 ? {} : { unreadable }),
+  });
+
+  const composeReadRecords = (
+    prefix: string | undefined,
+  ): StateResult<{
+    readonly records: readonly StateRecord[];
+    readonly evidence: StateReadEvidence;
+  }> => {
+    // The hello is the shard advertisement; one group status performs it before
+    // the first composition so no served change shard is silently omitted.
+    if (servedShardNames.size === 0) status();
+    const records: StateRecord[] = [];
+    const atSeq: Record<string, number> = {};
+    const unreadable: { readonly shard: string; readonly code: string }[] = [];
+    for (const shard of ["group", ...changeShardsServed()]) {
+      const snapshot = status(shard);
+      if (snapshot === undefined) {
+        unreadable.push({ shard, code: STATE_SERVICE_AT_SEQ_CODE });
+        continue;
+      }
+      const result = query({
+        operation: "readRecords",
+        readRecords: {
+          atSeq: snapshot.seq,
+          ...(prefix === undefined ? {} : { keyPrefix: prefix }),
+        },
+        shard: { root: identity.stateDirectory, shard },
+      });
+      if (!result.ok) {
+        unreadable.push({ shard, code: result.error.code });
+        continue;
+      }
+      const body = result.value as unknown as StateServiceRecordsOutcome;
+      atSeq[shard] = snapshot.seq;
+      records.push(...body.records);
+    }
+    const evidence = composedEvidence(records.length, atSeq, unreadable);
+    pinnedSeq = Math.max(0, ...Object.values(atSeq));
+    recordCount = records.length;
+    return { ok: true, value: { records, evidence } };
+  };
+
+  const composeRead = (request: StateReadRequest): StateResult<StateReadOutcome> => {
+    if (servedShardNames.size === 0) status();
+    const values: Record<string, StateJsonValue> = {};
+    const atSeq: Record<string, number> = {};
+    const unreadable: { readonly shard: string; readonly code: string }[] = [];
+    let recordCount = 0;
+    for (const shard of ["group", ...changeShardsServed()]) {
+      const snapshot = status(shard);
+      if (snapshot === undefined) {
+        unreadable.push({ shard, code: STATE_SERVICE_AT_SEQ_CODE });
+        continue;
+      }
+      recordCount += snapshot.records;
+      const result = query({
+        operation: "read",
+        read: { atSeq: snapshot.seq, keys: request.requiredKeys },
+        shard: { root: identity.stateDirectory, shard },
+      });
+      if (!result.ok) {
+        if (result.error.code !== "state.keys.missing") {
+          unreadable.push({ shard, code: result.error.code });
+        }
+        continue;
+      }
+      const body = result.value as unknown as StateServiceReadOutcome;
+      atSeq[shard] = snapshot.seq;
+      Object.assign(values, body.values);
+    }
+    const missing = request.requiredKeys.filter((key) => !Object.hasOwn(values, key));
+    if (missing.length > 0) {
+      return {
+        ok: false,
+        error: failure(identity, "state.keys.missing", { missingKeys: missing }),
+      };
+    }
+    const picked: Record<string, StateJsonValue> = {};
+    for (const key of request.requiredKeys) picked[key] = values[key] as StateJsonValue;
+    return {
+      ok: true,
+      value: {
+        values: picked,
+        evidence: composedEvidence(recordCount, atSeq, unreadable),
+      },
+    };
+  };
+
   const read = (request: StateReadRequest): StateResult<StateReadOutcome> => {
-    const atSeq = ensureSeq();
-    const result = query({ operation: "read", read: { atSeq, keys: request.requiredKeys } });
+    const routed = request.requiredKeys.map((key) => routeReadKey(key));
+    const allGroup = routed.length > 0 && routed.every((target) => target.kind === "group");
+    const shard = allGroup ? undefined : (changeRefForKeys(request.requiredKeys) ?? boundRef);
+    if (shard === undefined && !allGroup) return composeRead(request);
+    if (shard !== undefined && shardAware === false) return unshardedRefusal();
+    if (shard !== undefined && boundRef !== undefined && shard !== boundRef) {
+      return unshardedRefusal();
+    }
+    const snapshot = shard === undefined ? status() : status(shard);
+    const atSeq = snapshot?.seq ?? 0;
+    const result = query({
+      operation: "read",
+      read: { atSeq, keys: request.requiredKeys },
+      ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
+    });
     if (!result.ok) return result;
     const body = result.value as unknown as StateServiceReadOutcome;
     pinnedSeq = body.seq;
@@ -299,7 +444,13 @@ export const createStateServiceClient = (
         error: failure(identity, "state.keys.missing", { missingKeys: body.missing }),
       };
     }
-    return { ok: true, value: { values: body.values, evidence: evidence(body.seq) } };
+    return {
+      ok: true,
+      value: {
+        values: body.values,
+        evidence: evidenceFor(identity, snapshot?.records ?? 0),
+      },
+    };
   };
 
   const readRecords = (
@@ -308,20 +459,65 @@ export const createStateServiceClient = (
     readonly records: readonly StateRecord[];
     readonly evidence: StateReadEvidence;
   }> => {
-    const atSeq = ensureSeq();
+    const routed = prefix === undefined ? undefined : routeReadPrefix(prefix);
+    let shard = routed?.kind === "change" ? routed.ref : undefined;
+    const reporting = routed === undefined || routed.kind === "all";
+    if (shard === undefined && reporting && boundRef !== undefined) shard = boundRef;
+    if (shard === undefined && reporting) return composeReadRecords(prefix);
+    if (shard !== undefined && shardAware === false) return unshardedRefusal();
+    if (shard !== undefined && boundRef !== undefined && shard !== boundRef) {
+      return unshardedRefusal();
+    }
+    const snapshot = shard === undefined ? status() : status(shard);
+    const atSeq = snapshot?.seq ?? 0;
     const result = query({
       operation: "readRecords",
       readRecords: { atSeq, ...(prefix === undefined ? {} : { keyPrefix: prefix }) },
+      ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
     });
     if (!result.ok) return result;
     const body = result.value as unknown as StateServiceRecordsOutcome;
     pinnedSeq = body.seq;
     recordCount = body.records.length;
-    return { ok: true, value: { records: body.records, evidence: evidence(body.seq) } };
+    return {
+      ok: true,
+      value: {
+        records: body.records,
+        evidence: evidenceFor(identity, snapshot?.records ?? 0),
+      },
+    };
   };
 
+  const changeShardOf = (request: StateAppendRequest): string | undefined => {
+    const routed = routeRecord({
+      kind: request.kind,
+      recordKey: request.recordKey,
+      ...(request.workItemRef === undefined ? {} : { workItemRef: request.workItemRef }),
+    });
+    return routed.ok && routed.target.class === "change" ? routed.target.key : undefined;
+  };
+
+  const unshardedRefusal = (): StateResult<never> => ({
+    ok: false,
+    error: {
+      kind: "state",
+      code: "state.service.unavailable",
+      consequence: "not_landed",
+      location: { path: identity.stateDirectory },
+    },
+  });
+
   const applyOne = (request: StateAppendRequest): StateResult<StateAppendOutcome> => {
-    const result = query({ operation: "append", append: request }, { retry: true });
+    const shard = changeShardOf(request);
+    if (shard !== undefined && shardAware !== true) return unshardedRefusal();
+    const result = query(
+      {
+        operation: "append",
+        append: request,
+        ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
+      } as never,
+      { retry: true },
+    );
     if (!result.ok) return result;
     const body = result.value as unknown as StateServiceAppendOutcome;
     pinnedSeq = Math.max(pinnedSeq ?? 0, body.sequence);
@@ -341,7 +537,19 @@ export const createStateServiceClient = (
     _handle: StateFenceHandle,
     requests: readonly StateAppendRequest[],
   ): StateResult<readonly StateAppendOutcome[]> => {
-    const result = query({ operation: "appendBatch", appendBatch: { requests } }, { retry: true });
+    const shards = requests.map(changeShardOf);
+    if (shards.some((shard) => shard !== undefined) && shardAware !== true) {
+      return unshardedRefusal();
+    }
+    const selected = new Set(shards.filter((shard): shard is string => shard !== undefined));
+    const selector =
+      selected.size === 1
+        ? { shard: { root: identity.stateDirectory, shard: [...selected][0] as string } }
+        : {};
+    const result = query(
+      { operation: "appendBatch", appendBatch: { requests }, ...selector } as never,
+      { retry: true },
+    );
     if (!result.ok) return result;
     const body = result.value as unknown as {
       readonly outcomes: readonly StateServiceAppendOutcome[];
@@ -483,6 +691,113 @@ export const createStateServiceClient = (
     return { ok: true, value: result.value as unknown as StateSalvageOutcome };
   };
 
+  /**
+   * The read-only composed classification served by the live service (GH-518
+   * API-1, DEC-02): the service runs the same base-aware verdict its apply
+   * reads, so a dry run answers without a fence and writes no byte.
+   */
+  const salvagePreview = (): StateResult<StateSalvagePlan> => {
+    const result = query({
+      operation: "salvagePreview",
+      shard: { root: identity.stateDirectory },
+    });
+    if (!result.ok) return result;
+    const body = result.value as unknown as {
+      readonly status?: string;
+      readonly code?: string;
+      readonly position?: number | null;
+      readonly records?: number;
+      readonly keptRecords?: number;
+      readonly truncationOffset?: number;
+      readonly removedBytes?: number;
+      readonly removedRecords?: number;
+      readonly quarantinedBytes?: number;
+    };
+    if (body.status === "torn") {
+      const code =
+        body.code !== undefined && isStateFailureCode(body.code) ? body.code : "state.store.torn";
+      return {
+        ok: false,
+        error: failure(identity, code, {
+          ...(typeof body.position === "number" ? { record: body.position } : {}),
+        }),
+      };
+    }
+    if (body.status === "no-op") {
+      const records = Number(body.records ?? 0);
+      recordCount = records;
+      return { ok: true, value: { status: "no-op", records, evidence: evidence(records) } };
+    }
+    const removedBytes = Number(body.removedBytes ?? 0);
+    return {
+      ok: true,
+      value: {
+        status: "salvageable",
+        position: Number(body.position ?? 0),
+        keptRecords: Number(body.keptRecords ?? 0),
+        truncationOffset: Number(body.truncationOffset ?? 0),
+        removedBytes,
+        removedRecords: Number(body.removedRecords ?? 0),
+        quarantinedBytes: Number(body.quarantinedBytes ?? removedBytes),
+      },
+    };
+  };
+
+  /**
+   * Verify the selected shards through the service (GH-487 RFIND-22): the
+   * service's admin `verify` composes the group store's audit chain and the
+   * change shards exactly as the offline selector does.
+   */
+  const verifyShards = (selector?: string): StateResult<StateShardVerifyOutcome> => {
+    const chosen = selector === undefined || selector === "" ? "all" : selector;
+    if (chosen !== "all" && chosen !== "group" && !isCanonicalChangeRef(chosen)) {
+      return {
+        ok: false,
+        error: {
+          kind: "state",
+          code: "state.store.unknown",
+          consequence: "not_landed",
+          location: { path: identity.stateDirectory },
+        },
+      };
+    }
+    const result = query({
+      operation: "verify",
+      shard: { root: identity.stateDirectory, shard: chosen },
+    });
+    if (!result.ok) return result;
+    const body = result.value as unknown as {
+      readonly status?: string;
+      readonly code?: string;
+      readonly position?: number | null;
+      readonly path?: string;
+      readonly entries?: readonly StateShardVerifyEntry[];
+      readonly records?: number;
+      readonly store?: string;
+      readonly closed?: boolean;
+    };
+    if (body.status === "torn") {
+      const code =
+        body.code !== undefined && isStateFailureCode(body.code) ? body.code : "state.store.torn";
+      return {
+        ok: false,
+        error: failure(identity, code, {
+          ...(typeof body.position === "number" ? { record: body.position } : {}),
+        }),
+      };
+    }
+    return {
+      ok: true,
+      value: {
+        selector: chosen,
+        entries: body.entries ?? [],
+        records: Number(body.records ?? 0),
+        storePath: body.store ?? identity.stateDirectory,
+        ...(body.closed === undefined ? {} : { closed: body.closed }),
+      },
+    };
+  };
+
   const readStoreArtifact = (
     request: StateStoreArtifactReadRequest,
   ): StateResult<StateStoreArtifact> => {
@@ -507,7 +822,7 @@ export const createStateServiceClient = (
     return { ok: true, value: result.value as unknown as StateStoreArtifact };
   };
 
-  return {
+  const port: StateServiceClient = {
     identity,
     read,
     readRecords,
@@ -521,11 +836,19 @@ export const createStateServiceClient = (
     checkIntegrity,
     repairTornTail,
     salvage,
+    salvagePreview,
     readStoreArtifact,
     ensureStoreArtifact,
     probe: status,
     foldAt,
   };
+  Object.defineProperty(port, "verifyShards", {
+    value: verifyShards,
+    enumerable: false,
+    writable: true,
+    configurable: true,
+  });
+  return port;
 };
 
 const unavailableStore = (identity: StateStoreIdentity): StateStorePort => {
@@ -547,6 +870,7 @@ const unavailableStore = (identity: StateStoreIdentity): StateStorePort => {
     checkIntegrity: refuse,
     repairTornTail: refuse,
     salvage: refuse,
+    salvagePreview: refuse,
     readStoreArtifact: refuse,
     ensureStoreArtifact: refuse,
   };

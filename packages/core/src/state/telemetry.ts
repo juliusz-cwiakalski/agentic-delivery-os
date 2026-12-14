@@ -526,13 +526,14 @@ export const appendTelemetryStep = (
   fenceToken: string,
   record: TelemetryStepRecord,
 ): StateResult<{ readonly appended: boolean; readonly append?: StateAppendOutcome }> => {
-  const acquired = store.acquireFence(fenceToken);
+  const acquired = store.acquireFence(fenceToken, record.workItemRef);
   if (!acquired.ok) return acquired;
   const handle = acquired.value.handle;
   const appended = store.append(handle, {
     kind: TELEMETRY_STEP_RECORD_KIND,
     recordKey: telemetryStepKey(record.workItemRef),
     payload: stepPayload(record),
+    workItemRef: record.workItemRef,
   });
   const released = store.releaseFence(handle);
   if (!appended.ok) return appended;
@@ -546,7 +547,7 @@ export const appendTelemetryBaseline = (
   fenceToken: string,
   record: TelemetryBaselineRecord,
 ): StateResult<{ readonly appended: boolean; readonly append?: StateAppendOutcome }> => {
-  const acquired = store.acquireFence(fenceToken);
+  const acquired = store.acquireFence(fenceToken, record.workItemRef);
   if (!acquired.ok) return acquired;
   const handle = acquired.value.handle;
   // The idempotency read runs inside the fence: two concurrent captures of one
@@ -568,6 +569,7 @@ export const appendTelemetryBaseline = (
     kind: TELEMETRY_BASELINE_RECORD_KIND,
     recordKey: telemetryBaselineKey(record.workItemRef),
     payload: baselinePayload(record),
+    workItemRef: record.workItemRef,
   });
   const released = store.releaseFence(handle);
   if (!appended.ok) return appended;
@@ -598,13 +600,14 @@ export const appendTelemetryCaptureOutcome = (
   fenceToken: string,
   record: TelemetryIngestCaptureRecord,
 ): StateResult<{ readonly appended: boolean; readonly append?: StateAppendOutcome }> => {
-  const acquired = store.acquireFence(fenceToken);
+  const acquired = store.acquireFence(fenceToken, record.workItemRef);
   if (!acquired.ok) return acquired;
   const handle = acquired.value.handle;
   const appended = store.append(handle, {
     kind: TELEMETRY_CAPTURE_RECORD_KIND,
     recordKey: telemetryCaptureKey(record.workItemRef),
     payload: capturePayload(record),
+    workItemRef: record.workItemRef,
   });
   const released = store.releaseFence(handle);
   if (!appended.ok) return appended;

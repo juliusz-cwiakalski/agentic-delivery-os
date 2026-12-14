@@ -8,13 +8,25 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
-  ERROR_TABLE,
-  type ErrorTableEntry,
+  type AsyncEffectIntent,
+  asyncOutboxRefOfKey,
   CEREMONY_RECORD_BOUNDARY_DECLARATION,
   CEREMONY_RUN_RECORD_KEY_PREFIX,
   CEREMONY_RUN_RECORD_KIND,
   CEREMONY_STEP_RECORD_KEY_PREFIX,
   CEREMONY_STEP_RECORD_KIND,
+  ERROR_TABLE,
+  type ErrorTableEntry,
+  OUTBOX_ASYNC_CLASSES,
+  OUTBOX_ASYNC_DROP_REASON,
+  OUTBOX_ASYNC_KEY_PREFIX,
+  OUTBOX_ASYNC_PAYLOAD_SCHEMA,
+  OUTBOX_ASYNC_PENDING_BOUND,
+  OUTBOX_ASYNC_STATES,
+  OUTBOX_ASYNC_TERMINAL_STATES,
+  OUTBOX_EFFECT_SCHEMA,
+  outboxAsyncIdempotencyKey,
+  outboxAsyncRecordKey,
   STATE_ARTIFACT_FIELD_TYPES,
   STATE_BOUNDARY_VERDICTS,
   STATE_LEVELS,
@@ -24,8 +36,19 @@ import {
   type StateStoreIdentity,
 } from "../../packages/core/src/contracts/index";
 import {
+  afterAsyncApply,
+  asyncAttemptBackoffMs,
+  claimAsyncEffect,
+  decideOutboxEnqueue,
+  foldOutboxLag,
+  isAsyncEffectIntent,
+  isAsyncOutboxFull,
+  isTerminalAsyncState,
+  replayAsyncEffect,
+} from "../../packages/core/src/index";
+import {
   createArtifactBoundary,
-  createStateStore,
+  createSingleStateStore,
   readSpendLedger,
   type StateEdgeFaultPoint,
   type StateRuntimeEdge,
@@ -104,7 +127,7 @@ describe("TC-STATE-001 injected identity and zero derivation", () => {
           throw new Error("ambient clock read");
         },
       };
-      const store = createStateStore(identity, { driver: "jsonl", edge });
+      const store = createSingleStateStore(identity, { driver: "jsonl", edge });
       const read = store.read({ requiredKeys: [] });
       expect(read.ok).toBe(true);
       if (read.ok) expect(read.value.evidence.verifiedEmpty).toBe(true);
@@ -234,7 +257,7 @@ describe("TC-STATE-003 levels and unsupported rejection", () => {
           },
           indexWrite: (path) => created.push(path),
         };
-        const store = createStateStore(identity, { driver: "jsonl", edge });
+        const store = createSingleStateStore(identity, { driver: "jsonl", edge });
         const read = store.read({ requiredKeys: ["k"] });
         expect(read.ok).toBe(false);
         if (!read.ok) {
@@ -266,7 +289,7 @@ describe("TC-STATE-003 levels and unsupported rejection", () => {
     try {
       const identity = makeIdentity(root, { level: "project" });
       const substituteLocal = (candidate: StateStoreIdentity) =>
-        createStateStore(
+        createSingleStateStore(
           { ...candidate, level: "local" },
           { driver: "jsonl", edge: createTestEdge() },
         );
@@ -398,5 +421,215 @@ describe("TC-CEREMONY-040 the ceremony boundary is additive and declared once", 
     } finally {
       removeRoot(root);
     }
+  });
+});
+
+/* ------------------- GH-490 AC-10: the async vocabulary ------------------ */
+
+const asyncIntent = (overrides: Partial<AsyncEffectIntent> = {}): AsyncEffectIntent => ({
+  schema: OUTBOX_ASYNC_PAYLOAD_SCHEMA,
+  effectId: "effect-1",
+  class: "telemetry",
+  ref: "GH-490",
+  target: "commit.telemetry:GH-490",
+  state: "queued",
+  attempts: 0,
+  idempotencyKey: outboxAsyncIdempotencyKey({
+    effectClass: "telemetry",
+    identity: "commit.telemetry:GH-490:sha-1",
+  }),
+  recordedAt: "2026-12-13T10:00:00Z",
+  ...overrides,
+});
+
+describe("AC-10 the async intent payload is declared once and refused when unknown", () => {
+  test("the five classes, the closed state set and the declared bounds are data", () => {
+    expect(OUTBOX_ASYNC_CLASSES).toEqual([
+      "telemetry",
+      "spend-row",
+      "read-telemetry",
+      "doc-evidence",
+      "notification",
+    ]);
+    expect(OUTBOX_ASYNC_STATES).toEqual([
+      "queued",
+      "in-flight",
+      "applied",
+      "dead-lettered",
+      "dropped",
+    ]);
+    expect(OUTBOX_ASYNC_TERMINAL_STATES).toEqual(["applied", "dead-lettered", "dropped"]);
+    expect(OUTBOX_ASYNC_PENDING_BOUND).toBe(10_000);
+    expect(OUTBOX_ASYNC_PAYLOAD_SCHEMA).toBe("delivery.outbox.effect.async.v1");
+    expect(OUTBOX_ASYNC_KEY_PREFIX).toBe("outbox.async:");
+    expect(OUTBOX_ASYNC_DROP_REASON).toBe("outbox-full");
+  });
+
+  test("the idempotency key is derived exactly from the class and the identity", () => {
+    const key = outboxAsyncIdempotencyKey({
+      effectClass: "spend-row",
+      identity: "closeout:GH-490",
+    });
+    expect(key).toBe("outbox-async:spend-row:closeout:GH-490");
+    expect(
+      outboxAsyncIdempotencyKey({ effectClass: "spend-row", identity: "closeout:GH-490" }),
+    ).toBe(key);
+    expect(
+      outboxAsyncIdempotencyKey({ effectClass: "notification", identity: "closeout:GH-490" }),
+    ).not.toBe(key);
+    expect(outboxAsyncRecordKey("GH-490", "effect-1")).toBe("outbox.async:GH-490:effect-1");
+    expect(asyncOutboxRefOfKey("outbox.async:GH-490:effect-1")).toBe("GH-490");
+    expect(asyncOutboxRefOfKey("outbox.effects:effect-1")).toBeUndefined();
+  });
+
+  test("an unknown schema or class is refused and the delivered v1 payload still parses", () => {
+    expect(isAsyncEffectIntent(asyncIntent())).toBe(true);
+    expect(isAsyncEffectIntent({ ...asyncIntent(), schema: "delivery.outbox.effect.v2" })).toBe(
+      false,
+    );
+    expect(isAsyncEffectIntent({ ...asyncIntent(), class: "billing" })).toBe(false);
+    expect(isAsyncEffectIntent({ ...asyncIntent(), state: "accepted" })).toBe(false);
+    expect(OUTBOX_EFFECT_SCHEMA).toBe("delivery.outbox.effect.v1");
+    const delivered = {
+      schema: OUTBOX_EFFECT_SCHEMA,
+      effectId: "effect-1",
+      intentId: "intent-1",
+      ref: "GH-490",
+      effectKind: "commit",
+      target: "commit:GH-490:delivery",
+      payloadDigest: "digest",
+      idempotencyKey: "key",
+      state: "accepted",
+      attempts: 0,
+      checkStrategy: "query-by-log-since",
+      recordedAt: "2026-12-13T10:00:00Z",
+    } as const;
+    expect(isAsyncEffectIntent(delivered)).toBe(false);
+    expect(JSON.parse(JSON.stringify(delivered)).schema).toBe("delivery.outbox.effect.v1");
+  });
+
+  test("the transition table is pure: one claim, one apply, one dead-letter at the bound", () => {
+    const queued = asyncIntent();
+    expect(isTerminalAsyncState("queued")).toBe(false);
+    expect(isTerminalAsyncState("dead-lettered")).toBe(true);
+    const claimed = claimAsyncEffect(queued);
+    expect(claimed).toMatchObject({ state: "in-flight", attempts: 1 });
+    const applied = afterAsyncApply(claimed, { status: "applied" }, 1_000);
+    expect(applied.state).toBe("applied");
+    const retry = afterAsyncApply(claimed, { status: "failed", failure: "boom" }, 1_000);
+    expect(retry).toMatchObject({
+      state: "queued",
+      lastFailure: "boom",
+      nextAttemptAtMs: 2_000,
+    });
+    const bound = afterAsyncApply(
+      { ...claimed, attempts: 5 },
+      { status: "failed", failure: "boom" },
+      1_000,
+    );
+    expect(bound).toMatchObject({ state: "dead-lettered", lastFailure: "boom" });
+    expect(asyncAttemptBackoffMs(1)).toBe(1_000);
+    expect(asyncAttemptBackoffMs(2)).toBe(2_000);
+    expect(asyncAttemptBackoffMs(9)).toBe(30_000);
+  });
+
+  test("the lag fold counts each terminal state and the latest transition wins", () => {
+    const lag = foldOutboxLag(
+      [
+        asyncIntent({ effectId: "a", state: "queued" }),
+        asyncIntent({ effectId: "b", state: "in-flight", attempts: 1 }),
+        asyncIntent({ effectId: "c", state: "applied" }),
+        asyncIntent({ effectId: "d", state: "dead-lettered", attempts: 5 }),
+        asyncIntent({ effectId: "e", state: "dropped", reason: "outbox-full" }),
+        asyncIntent({ effectId: "c", state: "queued" }),
+      ],
+      1_000,
+    );
+    expect(lag).toMatchObject({ pending: 3, inFlight: 1, applied: 0, deadLettered: 1, dropped: 1 });
+  });
+
+  test("at the pending bound every omitted effect is one dropped record with no content", () => {
+    const full = decideOutboxEnqueue({ pending: 10_000, intents: [asyncIntent()] });
+    expect(full.accepted).toEqual([]);
+    expect(full.dropped).toHaveLength(1);
+    const dropped = full.dropped[0] as AsyncEffectIntent;
+    expect(dropped).toMatchObject({
+      state: "dropped",
+      reason: "outbox-full",
+      attempts: 0,
+      effectId: "effect-1",
+    });
+    expect(dropped.content).toBeUndefined();
+    expect(isAsyncOutboxFull(10_000)).toBe(true);
+    expect(isAsyncOutboxFull(9_999)).toBe(false);
+    const room = decideOutboxEnqueue({
+      pending: 9_999,
+      intents: [asyncIntent({ effectId: "x" }), asyncIntent({ effectId: "y" })],
+    });
+    expect(room.accepted.map((intent) => intent.effectId)).toEqual(["x"]);
+    expect(room.dropped.map((intent) => intent.effectId)).toEqual(["y"]);
+    const replayed = replayAsyncEffect(asyncIntent({ state: "dead-lettered", attempts: 5 }));
+    expect(replayed).toMatchObject({ state: "queued", attempts: 0, replayEpoch: 1 });
+  });
+});
+
+/**
+ * GH-518 (AC-02/AC-04/AC-05): one composition owner and one registered surface.
+ * The salvage verb and the ensure verb are named where an operator reads them,
+ * the family's refusal line names the composed verb set, and migrate composes
+ * the sealed archive through `verifyStoreDirectory` instead of a second loop.
+ */
+describe("GH-518 the salvage and ensure surface and the one composition owner", () => {
+  const sourceOf = (path: string): string => readFileSync(join(process.cwd(), path), "utf8");
+
+  test("help and the state reference name the salvage and ensure verbs", () => {
+    const help = sourceOf("packages/cli/src/help.ts");
+    expect(help).toContain("<binary> state salvage [--dry-run]");
+    expect(help).toContain("<binary> state service ensure [--dry-run]");
+
+    const reference = sourceOf("doc/planning/oss-tooling/milestones/m6/commands/state.md");
+    expect(reference).toContain("jaiship state salvage [--dry-run]");
+    expect(reference).toContain("jaiship state service ensure [--dry-run]");
+    // The declared envelope field set is stated where an operator reads it.
+    for (const field of [
+      "arm",
+      "verb",
+      "dryRun",
+      "salvaged",
+      "records",
+      "removedBytes",
+      "removedRecords",
+      "quarantine",
+      "position",
+    ]) {
+      expect(reference).toContain(`\`${field}\``);
+    }
+  });
+
+  test("the state family refusal line names the composed verb set", () => {
+    const command = sourceOf("packages/cli/src/commands/state.ts");
+    expect(command).toContain("state requires: service, repair, migrate, apply, verify, salvage");
+    expect(command).toContain('if (positionals[0] === "salvage") return salvageHandler');
+  });
+
+  test("migrate composes the sealed archive through the one stable verify, not a second loop", () => {
+    const serviceMain = sourceOf("packages/cli/src/service-main.ts");
+    const inspectShard = serviceMain.slice(
+      serviceMain.indexOf("const inspectComposedShard"),
+      serviceMain.indexOf("const shardActivation = ("),
+    );
+    expect(inspectShard).toContain("verifyStoreDirectoryStable(");
+    expect(inspectShard).toContain("loadComposedStateServiceEngine({");
+    expect(inspectShard).not.toContain("loadVerifiedStateServiceEngine({");
+    const migrateShard = serviceMain.slice(
+      serviceMain.indexOf("const migrateShard"),
+      serviceMain.indexOf("const shardActivation = ("),
+    );
+    expect(migrateShard).toContain("inspectComposedShard(composition)");
+    // ensure composes the migration and never starts the resident service.
+    const ensure = serviceMain.slice(serviceMain.indexOf("ensure: async"));
+    expect(ensure).toContain("migrateShard(composition, dryRun)");
+    expect(ensure).toContain("started: false");
+    expect(ensure).not.toContain("runForeground(");
   });
 });

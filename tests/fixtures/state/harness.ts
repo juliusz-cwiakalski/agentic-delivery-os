@@ -37,7 +37,7 @@ import {
   type AuditAppendOutcome,
   appendAuditInvocation,
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   readAuditLedger,
   type StateEdgeFaultPoint,
   type StateRuntimeEdge,
@@ -118,7 +118,7 @@ export const openStore = (
   options: { driver?: StateDriverKind; edge?: TestEdge; staleFenceMs?: number } = {},
 ): { store: StateStorePort; edge: TestEdge } => {
   const edge = options.edge ?? createTestEdge();
-  const store = createStateStore(identity, {
+  const store = createSingleStateStore(identity, {
     driver: options.driver ?? "jsonl",
     edge,
     ...(options.staleFenceMs !== undefined ? { staleFenceMs: options.staleFenceMs } : {}),
@@ -237,14 +237,14 @@ export const makeAuditStore = (label = "audit", workspaceId = "workspace-a"): Au
   const root = makeTempRoot(`gh223-${label}`);
   const identity = makeIdentity(root, { workspaceId });
   const edge = createTestEdge();
-  const store = createStateStore(identity, { driver: "jsonl", edge });
+  const store = createSingleStateStore(identity, { driver: "jsonl", edge });
   return { root, identity, edge, store };
 };
 
 /** Reopen the same temp root with a fresh edge/store instance. */
 export const reopenStore = (identity: StateStoreIdentity): AuditStoreFixture => {
   const edge = createTestEdge();
-  const store = createStateStore(identity, { driver: "jsonl", edge });
+  const store = createSingleStateStore(identity, { driver: "jsonl", edge });
   return { root: identity.stateDirectory, identity, edge, store };
 };
 

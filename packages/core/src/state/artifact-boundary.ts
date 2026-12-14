@@ -26,7 +26,7 @@ import type {
 /** One validated artifact boundary over an injected store port. */
 export type StateArtifactBoundary = {
   readonly declaration: StateArtifactBoundaryDeclaration;
-  read(): StateResult<StateArtifactRead>;
+  read(prefixOverride?: string): StateResult<StateArtifactRead>;
   append(handle: StateFenceHandle, request: StateAppendRequest): StateResult<StateAppendOutcome>;
 };
 
@@ -107,12 +107,13 @@ export const createArtifactBoundary = (
   return {
     declaration,
 
-    read(): StateResult<StateArtifactRead> {
-      const verified = store.readRecords(declaration.recordKeyPrefix);
+    read(prefixOverride?: string): StateResult<StateArtifactRead> {
+      const prefix = prefixOverride ?? declaration.recordKeyPrefix;
+      const verified = store.readRecords(prefix);
       if (!verified.ok) return verified;
       const artifacts: StateArtifactRecord[] = [];
       for (const record of verified.value.records) {
-        if (!record.key.startsWith(declaration.recordKeyPrefix)) continue;
+        if (!record.key.startsWith(prefix)) continue;
         const location: StateSafeLocation = {
           path: verified.value.evidence.storePath,
           record: record.sequence,

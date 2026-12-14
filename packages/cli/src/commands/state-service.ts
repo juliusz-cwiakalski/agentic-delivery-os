@@ -23,7 +23,13 @@ export type StateServiceStopData = {
   readonly pid?: number;
 };
 
-/** The status verdict: liveness, the holder and the served shards. */
+/** One named condition with the exact command that fixes it (GH-518 DEC-04). */
+export type StateServiceCondition =
+  | { readonly state: "running" | "migrated" }
+  | { readonly state: "not-running"; readonly next: string }
+  | { readonly state: "not-migrated"; readonly next: string };
+
+/** The status verdict: liveness, the holder, the served shards and the guidance. */
 export type StateServiceStatusData = {
   readonly running: boolean;
   readonly root: string;
@@ -31,6 +37,21 @@ export type StateServiceStatusData = {
   readonly shards: readonly { readonly root: string; readonly seq: number }[];
   readonly pid?: number;
   readonly lockToken?: string;
+  /** The one service line: running, or not-running beside its fixing command. */
+  readonly service: StateServiceCondition;
+  /** The one shard line: migrated, or not-migrated beside its fixing command. */
+  readonly shard: StateServiceCondition;
+};
+
+/**
+ * The `ensure` verdict (GH-518 API-5): the composed migration's data plus the
+ * two status lines. `started` is always false — ensure never starts the
+ * resident service.
+ */
+export type StateServiceEnsureData = StateServiceMigrateData & {
+  readonly service: StateServiceCondition;
+  readonly shard: StateServiceCondition;
+  readonly started: false;
 };
 
 /** The stats verdict: the five named telemetry facts plus their source. */
@@ -72,6 +93,11 @@ export type StateServiceCommandRuntime = {
   readonly migrate: (input: {
     readonly dryRun: boolean;
   }) => Promise<Result<StateServiceMigrateData>>;
+  /**
+   * The idempotent activation (GH-518 API-5): the composed migration plus the
+   * status verdict, without ever starting the resident service.
+   */
+  readonly ensure: (input: { readonly dryRun: boolean }) => Promise<Result<StateServiceEnsureData>>;
 };
 
 const invocationFailure = (summary: string): Failure => ({
@@ -100,14 +126,31 @@ const renderStats = (data: StateServiceStatsData): string =>
     `snapshot_cadence_frames=${data.snapshotCadenceFrames}`,
   ].join("\n");
 
-const renderStatus = (data: StateServiceStatusData): string =>
-  [
-    `running=${String(data.running)}`,
+/**
+ * One condition line: the state, its fixing command when it needs one, and the
+ * served shards when the service is running.
+ */
+const renderCondition = (
+  kind: "running" | "shards" | "service",
+  condition: StateServiceCondition,
+  shards: readonly { readonly root: string; readonly seq: number }[],
+): string => {
+  const next = "next" in condition ? ` next=${condition.next}` : "";
+  const served =
+    kind === "shards" && shards.length > 0 ? ` ${shards.map(renderShard).join(",")}` : "";
+  return `${kind}=${condition.state}${next}${served}`;
+};
+
+const renderStatus = (data: StateServiceStatusData): string => {
+  const next = "next" in data.service ? ` next=${data.service.next}` : "";
+  return [
+    `running=${String(data.running)}${next}`,
     `root=${data.root}`,
     `socket=${data.socket}`,
     ...(data.pid === undefined ? [] : [`pid=${data.pid}`]),
-    `shards=${data.shards.map((shard) => renderShard(shard)).join(",") || "none"}`,
+    renderCondition("shards", data.shard, data.shards),
   ].join("\n");
+};
 
 /**
  * Handle one `state service <verb>` invocation over the injected runtime. The
@@ -148,8 +191,15 @@ export const runStateServiceCommand = async (
       if ("error" in result) return result;
       return { data: { arm: "state", verb: "service-migrate", ...result.data } };
     }
+    case "ensure": {
+      const result = await runtime.ensure({ dryRun: flags["--dry-run"] === true });
+      if ("error" in result) return result;
+      return { data: { arm: "state", verb: "service-ensure", ...result.data } };
+    }
     default:
-      return invocationFailure("state service requires: start, stop, status, stats, migrate");
+      return invocationFailure(
+        "state service requires: start, stop, status, stats, migrate, ensure",
+      );
   }
 };
 
@@ -168,6 +218,20 @@ export const renderStateServiceHuman = (data: unknown): string | undefined => {
       return [`result=${stop.result}`, ...(stop.pid === undefined ? [] : [`pid=${stop.pid}`])].join(
         "\n",
       );
+    }
+    case "service-ensure": {
+      const ensure = data as StateServiceEnsureData;
+      return [
+        `result=${ensure.result}`,
+        `seq=${ensure.seq}`,
+        `byte_offset=${ensure.byteOffset}`,
+        `records=${ensure.records}`,
+        `snapshots_written=${ensure.snapshotsWritten}`,
+        `already_fresh=${String(ensure.alreadyFresh)}`,
+        renderCondition("service", ensure.service, []),
+        renderCondition("shards", ensure.shard, []),
+        "started=false",
+      ].join("\n");
     }
     case "service-migrate": {
       const migrate = data as StateServiceMigrateData;

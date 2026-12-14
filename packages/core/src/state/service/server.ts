@@ -13,6 +13,8 @@
  * and codec stay in the PH-01 protocol module.
  */
 import {
+  type AsyncEffectIntent,
+  isCanonicalChangeRef,
   STATE_PROTOCOL_VERSION,
   STATE_SERVICE_MAX_FRAME_BYTES,
   STATE_SERVICE_SNAPSHOT_CADENCE_FRAMES,
@@ -32,6 +34,7 @@ import {
   type StateServiceStatusSnapshot,
   type StateServiceTelemetrySnapshot,
 } from "#contracts";
+import { routeRecord } from "../shard/routing.js";
 import type { StateServiceEngine } from "./engine.js";
 import {
   completeStateServiceHello,
@@ -54,11 +57,43 @@ export type StateServiceServerHandlers = {
   /** Every served shard root; the hello reply advertises them. */
   readonly servedRoots: readonly string[];
   readonly now: () => number;
-  /** Load (once) a shard engine; a torn ledger refuses `state.store.torn`. */
+  /** Load (once) the group store's engine; a torn ledger refuses `state.store.torn`. */
   readonly load: (root: string) => StateServiceResult<StateServiceEngine>;
+  /** Load (once) one change shard's engine, lazily on first touch (GH-487). */
+  readonly loadShard?: (root: string, shard: string) => StateServiceResult<StateServiceEngine>;
+  /**
+   * Called once after a shard's engine loads (GH-490 AC-02): the drainer starts
+   * when the shard the drain serves first loads. Never called for an unloaded
+   * shard, so a startup sweep stays bounded to the loaded set.
+   */
+  readonly onShardLoaded?: (root: string, shard: string) => void;
+  /** Every served shard key of one root; the group store is always `group`. */
+  readonly servedShards?: (root: string) => readonly string[];
+  /**
+   * The pure lag fold the stats snapshot uses (GH-490 API-5): the state tier
+   * imports contracts only, so the composition supplies the domain fold.
+   */
+  readonly foldOutboxLag: (
+    intents: readonly AsyncEffectIntent[],
+    nowMs?: number,
+  ) => {
+    readonly pending: number;
+    readonly inFlight: number;
+    readonly applied: number;
+    readonly deadLettered: number;
+    readonly dropped: number;
+    readonly oldestAgeMs?: number;
+  };
   /** Group-commit one batch against an engine and the durable ledger. */
   readonly commit: (
     root: string,
+    engine: StateServiceEngine,
+    requests: readonly StateAppendRequest[],
+  ) => StateServiceResult<StateServiceCommitOutcome>;
+  /** Group-commit one batch against one change shard's ledger (GH-487). */
+  readonly commitShard?: (
+    root: string,
+    shard: string,
     engine: StateServiceEngine,
     requests: readonly StateAppendRequest[],
   ) => StateServiceResult<StateServiceCommitOutcome>;
@@ -68,8 +103,20 @@ export type StateServiceServerHandlers = {
     request: StateServiceOperationRequest,
   ) => StateServiceResult<StateJsonValue>;
   readonly status: (root: string, engine: StateServiceEngine) => StateServiceStatusSnapshot;
+  readonly statusShard?: (
+    root: string,
+    shard: string,
+    engine: StateServiceEngine,
+  ) => StateServiceStatusSnapshot;
   /** Persist a rebuildable snapshot; the composition owns the atomic write. */
   readonly snapshot?: (root: string, engine: StateServiceEngine) => void;
+  readonly snapshotShard?: (root: string, shard: string, engine: StateServiceEngine) => void;
+  /** One service-owned admin operation against a change shard's file store. */
+  readonly adminShard?: (
+    root: string,
+    shard: string,
+    request: StateServiceOperationRequest,
+  ) => StateServiceResult<StateJsonValue>;
   /** Append one telemetry line to the host-local artifact. */
   readonly recordTelemetry?: (snapshot: StateServiceTelemetrySnapshot) => void;
   /** Append one gating-write identity record to the host-local audit artifact. */
@@ -85,8 +132,12 @@ export type StateServiceSession = {
 /** The service the transport drives: one shared shard map, many connections. */
 export type StateServiceServer = {
   openConnection: (connection: StateServiceConnectionPort) => StateServiceSession;
-  shards: () => readonly { readonly root: string; readonly seq: number }[];
-  engineFor: (root: string) => StateServiceEngine | undefined;
+  shards: () => readonly {
+    readonly root: string;
+    readonly seq: number;
+    readonly shard?: string;
+  }[];
+  engineFor: (root: string, shard?: string) => StateServiceEngine | undefined;
 };
 
 const refusalFrame = (requestId: number, refusal: StateServiceRefusal): StateServiceFrame => ({
@@ -142,26 +193,134 @@ const declaredLength = (bytes: Uint8Array): number | undefined => {
 export const createStateServiceServer = (
   handlers: StateServiceServerHandlers,
 ): StateServiceServer => {
+  type ShardTarget = { readonly root: string; readonly shard: string };
   const engines = new Map<string, StateServiceEngine>();
   const loaded = new Set<string>();
-  const ensureEngine = (root: string): StateServiceEngine | undefined => {
-    const existing = engines.get(root);
+  const keyOf = (target: ShardTarget): string => `${target.root}\u0000${target.shard}`;
+
+  const ensureEngine = (target: ShardTarget): StateServiceEngine | undefined => {
+    const key = keyOf(target);
+    const existing = engines.get(key);
     if (existing !== undefined) return existing;
-    if (loaded.has(root)) return undefined;
-    loaded.add(root);
-    const loadedEngine = handlers.load(root);
-    if (!loadedEngine.ok) return undefined;
-    engines.set(root, loadedEngine.value);
+    if (loaded.has(key)) return undefined;
+    loaded.add(key);
+    const loadedEngine =
+      target.shard === "group"
+        ? handlers.load(target.root)
+        : handlers.loadShard?.(target.root, target.shard);
+    if (loadedEngine === undefined || !loadedEngine.ok) return undefined;
+    engines.set(key, loadedEngine.value);
+    handlers.onShardLoaded?.(target.root, target.shard);
     return loadedEngine.value;
   };
 
-  for (const root of handlers.servedRoots) ensureEngine(root);
+  for (const root of handlers.servedRoots) ensureEngine({ root, shard: "group" });
 
-  const shards = (): readonly { readonly root: string; readonly seq: number }[] =>
-    handlers.servedRoots.map((root) => ({
-      root,
-      seq: engines.get(root)?.currentSeq() ?? 0,
-    }));
+  const servedShardKeys = (root: string): readonly string[] => [
+    "group",
+    ...(handlers.servedShards?.(root) ?? []).filter((shard) => shard !== "group"),
+  ];
+
+  const shards = (): readonly {
+    readonly root: string;
+    readonly seq: number;
+    readonly shard?: string;
+  }[] =>
+    handlers.servedRoots.flatMap((root) =>
+      servedShardKeys(root).map((shard) => ({
+        root,
+        shard,
+        seq: engines.get(keyOf({ root, shard }))?.currentSeq() ?? 0,
+      })),
+    );
+
+  /** The append requests a frame carries, for a shard derived from the ref. */
+  const requestsOf = (frame: StateServiceRequestFrame): readonly StateAppendRequest[] => {
+    if (frame.operation === "append") return [frame.append];
+    if (frame.operation === "appendBatch") return frame.appendBatch.requests;
+    return [];
+  };
+
+  /**
+   * The target a frame names: an explicit `{root, shard}` selector wins, an
+   * append whose requests all name one canonical ref targets that change shard,
+   * and everything else targets the primary group store.
+   */
+  const targetOf = (frame: StateServiceRequestFrame): ShardTarget => {
+    if (frame.shard !== undefined) {
+      return { root: frame.shard.root, shard: frame.shard.shard ?? "group" };
+    }
+    const refs = new Set(
+      requestsOf(frame)
+        .map((request) => request.workItemRef)
+        .filter((ref): ref is string => ref !== undefined && isCanonicalChangeRef(ref)),
+    );
+    if (refs.size === 1) {
+      return { root: handlers.primaryRoot, shard: [...refs][0] as string };
+    }
+    return { root: handlers.primaryRoot, shard: "group" };
+  };
+
+  /** Refuse a request that does not belong to the target shard (GH-487 AC-23). */
+  const routeGuard = (
+    requestId: number,
+    requests: readonly StateAppendRequest[],
+    target: ShardTarget,
+  ): StateServiceFrame | undefined => {
+    for (const request of requests) {
+      const routed = routeRecord({
+        kind: request.kind,
+        recordKey: request.recordKey,
+        ...(request.workItemRef === undefined && target.shard === "group"
+          ? {}
+          : { workItemRef: request.workItemRef ?? target.shard }),
+      });
+      if (!routed.ok) {
+        return refusalFrame(requestId, refusalReason("service-unavailable", routed.refusal.detail));
+      }
+      if (routed.target.class === "change" && target.shard === "group") {
+        return refusalFrame(
+          requestId,
+          refusalReason(
+            "service-unavailable",
+            `a change-scoped ${request.kind} names no canonical shard`,
+          ),
+        );
+      }
+      if (routed.target.class !== "change" && target.shard !== "group") {
+        return refusalFrame(
+          requestId,
+          refusalReason(
+            "service-unavailable",
+            `a group-scoped ${request.kind} cannot land in shard ${target.shard}`,
+          ),
+        );
+      }
+      if (
+        routed.target.class === "change" &&
+        target.shard !== "group" &&
+        routed.target.key !== target.shard
+      ) {
+        return refusalFrame(
+          requestId,
+          refusalReason(
+            "service-unavailable",
+            `the request names ${routed.target.key}, not shard ${target.shard}`,
+          ),
+        );
+      }
+      if (target.shard !== "group" && handlers.loadShard === undefined) {
+        return refusalFrame(
+          requestId,
+          refusalReason(
+            "service-unavailable",
+            `the shard ${target.shard} is not served by this composition`,
+          ),
+        );
+      }
+    }
+    return undefined;
+  };
 
   const helloReply = (requestId: number): StateServiceHelloReplyFrame => ({
     frame: "hello-reply",
@@ -186,6 +345,69 @@ export const createStateServiceServer = (
   let windowRecords = 0;
   let landedSinceSnapshot = 0;
   let lastSnapshotMs = handlers.now();
+
+  /**
+   * The per-shard outbox lag (GH-490 API-5): one fold over each loaded shard's
+   * own intents; a served but unloaded shard is named `unknown`, never zero.
+   */
+  const outboxFacts = (
+    selector?: string,
+  ): readonly {
+    readonly shard: string;
+    readonly state: "known" | "unknown";
+    readonly pending?: number;
+    readonly inFlight?: number;
+    readonly applied?: number;
+    readonly deadLettered?: number;
+    readonly dropped?: number;
+    readonly oldestAgeMs?: number;
+  }[] => {
+    const wanted = selector ?? "all";
+    const roots = handlers.servedRoots;
+    const facts: {
+      shard: string;
+      state: "known" | "unknown";
+      pending?: number;
+      inFlight?: number;
+      applied?: number;
+      deadLettered?: number;
+      dropped?: number;
+      oldestAgeMs?: number;
+    }[] = [];
+    for (const root of roots) {
+      for (const shard of servedShardKeys(root)) {
+        if (wanted !== "all" && shard !== wanted) continue;
+        const shardEngine = engines.get(keyOf({ root, shard }));
+        if (shardEngine === undefined) {
+          facts.push({ shard, state: "unknown" });
+          continue;
+        }
+        const read = shardEngine.readRecordsAt(
+          shardEngine.currentSeq(),
+          shard === "group" ? "outbox." : `outbox.async:${shard}:`,
+        );
+        if (!read.ok) {
+          facts.push({ shard, state: "unknown" });
+          continue;
+        }
+        const intents = read.value.records
+          .filter((record) => record.kind === "outbox.effect")
+          .map((record) => record.payload as never);
+        const lag = handlers.foldOutboxLag(intents, handlers.now());
+        facts.push({
+          shard,
+          state: "known",
+          pending: lag.pending,
+          inFlight: lag.inFlight,
+          applied: lag.applied,
+          deadLettered: lag.deadLettered,
+          dropped: lag.dropped,
+          ...(lag.oldestAgeMs === undefined ? {} : { oldestAgeMs: lag.oldestAgeMs }),
+        });
+      }
+    }
+    return facts;
+  };
 
   const refreshTelemetry = (): void => {
     const elapsedMs = Math.max(1, handlers.now() - windowStarted);
@@ -228,11 +450,12 @@ export const createStateServiceServer = (
       requestId: number,
       operation: "append" | "appendBatch",
       requests: readonly StateAppendRequest[],
+      target: ShardTarget,
       audit = true,
     ): StateServiceFrame => {
       const guard = requireIdentity(requestId);
       if (guard !== undefined) return guard;
-      const engine = ensureEngine(handlers.primaryRoot);
+      const engine = ensureEngine(target);
       if (engine === undefined) {
         return refusalFrame(
           requestId,
@@ -240,11 +463,15 @@ export const createStateServiceServer = (
         );
       }
       const started = handlers.now();
-      const committed = handlers.commit(handlers.primaryRoot, engine, requests);
+      const committed =
+        target.shard === "group"
+          ? handlers.commit(target.root, engine, requests)
+          : (handlers.commitShard?.(target.root, target.shard, engine, requests) ??
+            handlers.commit(target.root, engine, requests));
       if (!committed.ok) {
         return refusalFrame(requestId, committed.error);
       }
-      if (audit) auditWrite(operation, handlers.primaryRoot, requestId);
+      if (audit) auditWrite(operation, target.root, requestId);
       const waited = Math.max(0, handlers.now() - started);
       windowRecords += committed.value.records;
       telemetry = {
@@ -257,18 +484,22 @@ export const createStateServiceServer = (
       landedSinceSnapshot += committed.value.records;
       const nowMs = handlers.now();
       if (
-        handlers.snapshot !== undefined &&
-        (landedSinceSnapshot >= STATE_SERVICE_SNAPSHOT_CADENCE_FRAMES ||
-          nowMs - lastSnapshotMs >= STATE_SERVICE_SNAPSHOT_CADENCE_MS)
+        landedSinceSnapshot >= STATE_SERVICE_SNAPSHOT_CADENCE_FRAMES ||
+        nowMs - lastSnapshotMs >= STATE_SERVICE_SNAPSHOT_CADENCE_MS
       ) {
-        handlers.snapshot(handlers.primaryRoot, engine);
+        if (target.shard === "group") {
+          handlers.snapshot?.(target.root, engine);
+        } else {
+          handlers.snapshotShard?.(target.root, target.shard, engine);
+        }
         landedSinceSnapshot = 0;
         lastSnapshotMs = nowMs;
       }
-      const body =
-        operation === "append"
-          ? asBody(committed.value.outcomes[0])
-          : asBody({ outcomes: committed.value.outcomes });
+      const outcomes = committed.value.outcomes.map((outcome) => ({
+        ...outcome,
+        shard: target.shard,
+      }));
+      const body = operation === "append" ? asBody(outcomes[0]) : asBody({ outcomes });
       return { frame: "response", requestId, operation, body };
     };
 
@@ -276,7 +507,7 @@ export const createStateServiceServer = (
       const requestId = frame.requestId;
       switch (frame.operation) {
         case "read": {
-          const engine = ensureEngine(handlers.primaryRoot);
+          const engine = ensureEngine(targetOf(frame));
           if (engine === undefined) {
             return refusalFrame(
               requestId,
@@ -292,7 +523,7 @@ export const createStateServiceServer = (
             : refusalFrame(requestId, read.error);
         }
         case "readRecords": {
-          const engine = ensureEngine(handlers.primaryRoot);
+          const engine = ensureEngine(targetOf(frame));
           if (engine === undefined) {
             return refusalFrame(
               requestId,
@@ -305,7 +536,7 @@ export const createStateServiceServer = (
             : refusalFrame(requestId, read.error);
         }
         case "fold": {
-          const engine = ensureEngine(handlers.primaryRoot);
+          const engine = ensureEngine(targetOf(frame));
           if (engine === undefined) {
             return refusalFrame(
               requestId,
@@ -317,23 +548,53 @@ export const createStateServiceServer = (
             ? { frame: "response", requestId, operation: "fold", body: asBody(folded.value) }
             : refusalFrame(requestId, folded.error);
         }
-        case "append":
-          return commitRequests(requestId, "append", [frame.append]);
-        case "appendBatch":
-          return commitRequests(requestId, "appendBatch", frame.appendBatch.requests);
+        case "append": {
+          const target = targetOf(frame);
+          const guarded = routeGuard(requestId, [frame.append], target);
+          return guarded ?? commitRequests(requestId, "append", [frame.append], target);
+        }
+        case "appendBatch": {
+          const target = targetOf(frame);
+          const guarded = routeGuard(requestId, frame.appendBatch.requests, target);
+          return (
+            guarded ?? commitRequests(requestId, "appendBatch", frame.appendBatch.requests, target)
+          );
+        }
         case "status": {
-          const engine = ensureEngine(handlers.primaryRoot);
+          const target = targetOf(frame);
+          const engine = ensureEngine(target);
           if (engine === undefined) {
             return refusalFrame(
               requestId,
               refusalReason("service-unavailable", "the shard is unavailable"),
             );
           }
-          const status = handlers.status(handlers.primaryRoot, engine);
-          return { frame: "response", requestId, operation: "status", body: asBody(status) };
+          const status =
+            target.shard === "group"
+              ? handlers.status(target.root, engine)
+              : (handlers.statusShard?.(target.root, target.shard, engine) ??
+                handlers.status(target.root, engine));
+          return {
+            frame: "response",
+            requestId,
+            operation: "status",
+            body: asBody({ ...status, shard: target.shard }),
+          };
         }
-        case "stats":
-          return { frame: "response", requestId, operation: "stats", body: asBody(telemetry) };
+        case "stats": {
+          // The optional shard member selects one shard's lag; absent is all.
+          const snapshot = {
+            ...telemetry,
+            outbox: outboxFacts(frame.shard?.shard),
+          };
+          handlers.recordTelemetry?.(snapshot);
+          return {
+            frame: "response",
+            requestId,
+            operation: "stats",
+            body: asBody(snapshot),
+          };
+        }
         case "fence":
         case "recoverFence":
         case "readStoreArtifact":
@@ -342,6 +603,7 @@ export const createStateServiceServer = (
         case "checkIntegrity":
         case "repairTornTail":
         case "salvage":
+        case "salvagePreview":
         case "verify": {
           const root =
             frame.operation === "fence" || frame.operation === "recoverFence"
@@ -353,6 +615,27 @@ export const createStateServiceServer = (
                   : frame.shard.root;
           if (auditedAdminOperation(frame.operation)) {
             auditWrite(frame.operation, root, requestId);
+          }
+          const target = targetOf(frame);
+          const shardAdminOperation =
+            frame.operation === "verify" || frame.operation === "checkIntegrity";
+          if (
+            (target.shard !== "group" || shardAdminOperation) &&
+            handlers.adminShard !== undefined
+          ) {
+            const result = handlers.adminShard(root, target.shard, frame);
+            return result.ok
+              ? { frame: "response", requestId, operation: frame.operation, body: result.value }
+              : refusalFrame(requestId, result.error);
+          }
+          if (target.shard !== "group") {
+            return refusalFrame(
+              requestId,
+              refusalReason(
+                "service-unavailable",
+                `the shard ${target.shard} serves no admin operation`,
+              ),
+            );
           }
           const result = handlers.admin(root, frame);
           return result.ok
@@ -449,6 +732,6 @@ export const createStateServiceServer = (
   return {
     openConnection: (_connection) => session(),
     shards,
-    engineFor: (root) => engines.get(root),
+    engineFor: (root, shard = "group") => engines.get(keyOf({ root, shard })),
   };
 };

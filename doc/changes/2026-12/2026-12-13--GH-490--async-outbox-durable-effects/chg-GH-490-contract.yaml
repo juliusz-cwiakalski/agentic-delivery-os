@@ -1,0 +1,448 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-490"
+revision: 78
+generatedBy: "contract revise@0.1.0"
+title: "Async outbox: non-gating effects leave the command's critical path, exactly once"
+kind: "feature"
+changeType: "feat"
+deliveryRequest:
+  title: "feat(GH-490): drain non-gating effects through a durable async outbox"
+  description: "A command's sync state record and the intent for every non-gating effect it produces become durable in one shard batch and one fsync. The resident service drains each intent at least once through idempotent consumers, retries with a declared backoff, dead-letters after a declared bound and reports lag. The command result names committed records and queued effects, and a bounded outbox never blocks the sync path. The #378 join names a pending, dead-lettered or dropped effect instead of a zero."
+squash:
+  commitTitle: "feat(GH-490): drain non-gating effects through a durable async outbox"
+  commitMessage: "A command's sync state record and its non-gating effect intent land in one shard batch and one fsync. The resident service drains intents at least once through idempotent consumers, with bounded concurrency, declared backoff, a dead-letter bound and lag metrics. The ticket's non-gating effects become async while every gating kind stays sync, and spend change names a pending or dead-lettered effect instead of reporting a zero."
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "With a live service, a command's sync state record and the async intents it produces land in one shard batch and one fsync, sync record first, so both or neither; with no live service the intent is the offline outbox TDR-0090 D6 declares, appended before the sync record and replayed when a service drains it, so a returned command never loses an effect silently. The resident service drains each intent at least once through idempotent consumers, retries with a durable attempt count and dead-letters it after a declared bound, the command's result names what is committed and what is queued or dropped, a bounded outbox writes one terminal dropped record per omitted effect at the bound and never blocks the sync path, its lag is visible per shard in state service stats and the telemetry artifact, and the #378 join names a pending, dead-lettered or dropped effect instead of rendering a zero."
+  docs:
+    - "doc/spec/features/feature-state-layer.md"
+    - "doc/spec/features/feature-resident-daemon.md"
+    - "doc/spec/features/feature-cost-join.md"
+    - "doc/spec/features/feature-event-taxonomy.md"
+    - "doc/spec/features/feature-result-contract.md"
+    - "doc/spec/features/feature-measurement-baseline.md"
+    - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+    - "doc/decisions/TDR-0090-resident-state-service-architecture.md"
+    - "doc/decisions/TDR-0092-state-sharding-and-retention.md"
+    - "doc/decisions/00-register.md"
+    - "doc/decisions/00-index.md"
+  scope:
+    in:
+      - "With a live service, one shard batch and one fsync carry the sync state record first and the async intents it produces second, with a deterministic idempotency key per effect class"
+      - "With no live service, the intent is the offline outbox TDR-0090 D6 declares: the intent is appended before the sync record and replayed when a service drains it, so no returned command loses an effect silently"
+      - "A drainer in the resident service, one loop per loaded shard: the group store at service start and a change shard when it first loads, with bounded concurrency, declared retry and backoff, a durable attempt bound, restart re-drive, and apply through idempotent consumer ports"
+      - "The #488 classification applied to the ticket's async list, with every gating record kind left sync"
+      - "A command result that names the committed record ids and the queued or dropped effect ids, and a backpressure policy that never blocks the sync path"
+      - "Per-shard outbox lag (pending, oldest age, applied, dead-lettered and dropped) in state service stats and the service telemetry artifact, an unloaded shard named unknown and never zero, and a state outbox family that inspects and replays a dead-lettered effect"
+      - "The #378 join naming a pending, dead-lettered or dropped effect as a precise gap instead of a zero"
+    interfaces:
+      - {id: "API-1", surface: "delivery.outbox.effect.async.v1 async intent", impact: "added", contract: "one data-only payload under the delivered outbox.effect record kind and the outbox.async:<REF>:<effectId> key: the five async classes (telemetry, spend-row, read-telemetry, doc-evidence, notification), the closed state set queued/in-flight/applied/dead-lettered/dropped, the effect content the drainer applies, the durable attempt count and last failure carried by each in-flight transition, the replay epoch carried by a queued transition, the class-specific idempotency key and target; a dropped record uses the same key at the terminal dropped state, one per omitted effect, carries the reason outbox-full and no content, and is not replayable"}
+      - {id: "API-2", surface: "routeRecord and routeReadPrefix", impact: "modified", contract: "outbox.effect gains a ref-aware row: an async intent follows the canonical change ref it names to that change shard, and every delivered external outbox.effect stays in the group store; the read-prefix router reads outbox.async:<REF>: as that change shard; the routed kind count stays 62"}
+      - {id: "API-3", surface: "the enqueue seam", impact: "added", contract: "one co-built append seam: appendTransitionWithEffects and appendCloseoutWithEffects build the sync record and the async intents before the append and hand them to one appendBatch; with a live service the batch is one positioned write and one fsync with the sync record first, so both or neither; with no live service the intents are appended first and the sync record after, the intent being TDR-0090 D6's offline outbox; at the pending bound one terminal dropped record per omitted effect replaces the intent in the intent's position; the seam returns {committed, queued, dropped} and never refuses, delays or drops the sync record"}
+      - {id: "API-4", surface: "the service outbox drainer", impact: "added", contract: "one drain loop per loaded shard: the group store starts at service start and a change shard starts when that shard first loads; the startup sweep is bounded to loaded shards and never loads the root; at most 4 in-flight effects per shard, 5 durable attempts with 1,000 ms doubling to a 30,000 ms cap, one terminal dead-lettered transition, and a restart resumes each intent's attempt epoch and re-drives every non-terminal intent in every loaded shard"}
+      - {id: "API-5", surface: "state service stats and the telemetry artifact", impact: "modified", contract: "the delivered five facts gain per-shard pending, oldest age, applied, dead-lettered and dropped counts computed by one fold over each served shard's intents, reported by state service stats (with an optional --shard all|group|<ref> selector) and appended to service-telemetry.<workspace>.jsonl; an unloaded or unreadable shard is named unknown and never counted as zero"}
+      - {id: "API-6", surface: "state outbox", impact: "added", contract: "status, list, show and replay: the first three read the fold and take no fence; show and replay address an effect by its effectId, including a dropped record; replay appends one queued transition carrying a new replay epoch under the shard fence, refuses an unknown id state.keys.missing, no-ops an applied id and no-ops a dropped id because a dropped record carries no content"}
+      - {id: "API-7", surface: "delivery.spend.change.v1", impact: "modified", contract: "the delivered delivery.spend.v1 report member stays byte-identical and the projection gains one optional outbox member naming pending, dead-lettered and dropped effect identities; the closeout cost row is PARTIAL with those identities as missingSource"}
+  nonGoals:
+    - {id: "NG-01", statement: "No sharding or retention change: #487 is landed, only the async outbox routing row is amended, and every other kind keeps its home and class"}
+    - {id: "NG-02", statement: "No change to the sync write path: #489 is landed and the delivered ledger, group commit, snapshot and fence are reused unchanged"}
+    - {id: "NG-03", statement: "No new dependency, package, subpath or network listener: the drainer runs inside the delivered service over the delivered local socket"}
+    - {id: "NG-04", statement: "No new authority, permission, merge policy or decision policy, and no ticket #475, #476 or #458 is absorbed"}
+    - {id: "NG-05", statement: "No gating kind becomes async: step and phase transitions, admission-gating queue claims and leases, parks, merge and closeout records stay sync as classified"}
+    - {id: "NG-06", statement: "No private or cloud content and no credential, token or secret in a record, an artifact or a result"}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given the real phase-commit and closeout compositions, when a live service is used, then the sync state record and its async intents land in one appendBatch with the sync record first, one positioned write and one fsync, and a crash on either side of the flush leaves both or neither; with no live service the intent is appended first and the sync record after, a crash before the intent leaves no durable command, and a crash after it leaves the intent to replay."}
+  - {id: "AC-02", type: "example", statement: "Given a durable intent in the group store or in a loaded change shard and a service killed between the flush and the drain, when the service restarts, then the group store's drain starts at start, a change shard's drain starts when that shard first loads, every non-terminal intent in a loaded shard is re-driven exactly once, the attempt epoch survives the restart, a second drain of an applied effect appends no second effect, and no receipt is duplicated."}
+  - {id: "AC-03", type: "property", statement: "Given a live service, a command that emits an async effect and a drainer that is slow or stopped, when the command runs, then its latency is bounded by the sync batch flush plus the enqueue and not by the apply; with no live service the command pays one intent flush plus the sync flush and no apply; at the pending bound one dropped record per omitted effect replaces the intent and the sync record still lands. The dropped count is visible."}
+  - {id: "AC-04", type: "example", statement: "Given a failing apply, when the drainer retries, then attempts are spaced by the declared backoff, at most four effects are in flight per shard, each attempt's count and last failure are durable so a restart resumes the epoch, and the fifth durable attempt appends one terminal dead-lettered transition that no later drain retries."}
+  - {id: "AC-05", type: "example", statement: "Given queued, in-flight, applied, dead-lettered and dropped effects across the group store and a change shard, when state service stats and the service telemetry artifact are read, then each served shard reports pending, oldest age, applied, dead-lettered and dropped counts beside the delivered five facts, an unloaded or unreadable shard is named unknown and never zero, and every count equals the fold."}
+  - {id: "AC-06", type: "example", statement: "Given a dead-lettered effect and a dropped record, when state outbox status, list and show run, then they report the class, target, attempt count and last failure and write nothing, show addresses a dropped record by its effect id, and replay re-queues a dead-lettered effect with a fresh attempt epoch while an applied or dropped id is a no-op; an unknown id refuses state.keys.missing."}
+  - id: "AC-07"
+    type: "table"
+    statement: "Given the ticket's write classification, then each listed producer is async or sync exactly as the #488 table states."
+    vectors:
+      - {input: "commit.telemetry emission after a landed commit", expected: "queued async effect, while the landed phase.transition record is sync"}
+      - {input: "harness.telemetry session, capture, step and baseline records", expected: "queued async effect"}
+      - {input: "phase.transition and every step and phase transition", expected: "sync, never queued"}
+      - {input: "queue.entry, queue.dependency and queue.lease claim", expected: "sync, never queued"}
+      - {input: "queue.park", expected: "sync, never queued"}
+      - {input: "merge.gate-verification, merge.waiver, merge.transaction and closeout.operation", expected: "sync, never queued"}
+      - {input: "read telemetry for a context bundle or fetch", expected: "queued async effect"}
+  - {id: "AC-08", type: "example", statement: "Given an async intent that names GH-490, when it is appended and verified, then it lands in changes/GH-490/ and state verify --shard GH-490 verifies it; a delivered external tracker intent and a ref-less async intent stay in the group store, no cross-shard write is composed, and the routed kind count stays 62."}
+  - {id: "AC-09", type: "example", statement: "Given a change whose telemetry effect is pending, dead-lettered or dropped, when spend change runs, then the delivered report member is byte-identical and an additive outbox member names those effect identities, and the closeout cost row is PARTIAL with those identities as missingSource instead of a zero."}
+  - {id: "AC-10", type: "example", statement: "Given the five async classes, when an intent is enqueued, then its idempotency key is derived exactly from its class and identity, its schema is delivery.outbox.effect.async.v1, an unknown class or schema is refused, and the delivered delivery.outbox.effect.v1 payload still parses."}
+  - {id: "AC-11", type: "example", statement: "Given commit and closeout, when each returns, then the sync record is committed and the result names the committed record ids and the queued effect ids, and a crash before the drain leaves those queued ids true while the restart applies each once."}
+  - {id: "AC-12", type: "example", statement: "Given the reconciled pages, the decision record and the release, when the current-truth checks run, then the state-layer, resident-daemon, cost-join, event-taxonomy and measurement pages and the state command reference state the outbox, the classification, the bounds, the lag and the replay, both pages restate the ref-aware routing rule, doc/decisions/TDR-0093-async-outbox-routing-scope.md is indexed in 00-index.md and the register with TDR-0092 D-1 scoped-superseded for outbox.effect while TDR-0090 D3/D6 stay unamended, and the changeset names a minor release."}
+  - {id: "AC-13", type: "example", statement: "Given a dead-lettered async intent in the GH-490 change shard and a service client with an established identity, when state outbox replay is served, then exactly one identity audit record names the operation, root, request id and the client's pid, process start and build id and carries no effect content, the replay appends one queued transition under the shard fence with a fresh attempt epoch, and a replay on a connection with no established identity is refused frame-malformed with every ledger byte-identical."}
+  - {id: "AC-14", type: "example", statement: "Given the group store and the GH-490 change shard served at once by two concurrent writers, when their batches land, then each ledger carries its own contiguous sequence space starting at 1, one accepted batch is one positioned write and one flush, an acknowledged write on one shard advances no other shard's sequence, bytes or flush count, a lost acknowledgement replays at the same sequence and lands nothing, and no record appears in both ledgers."}
+  - {id: "AC-15", type: "example", statement: "Given one batch that carries the sync record and its async intent to a change shard and a lost acknowledgement, when the client replays the same batch, then both records are durable exactly once, the replay returns the same sequences and appends nothing, and neither the effect nor its receipt is duplicated across the retry."}
+  - id: "AC-16"
+    type: "table"
+    statement: "Given a credential-shaped value in the producer context, a commit message body and a staged file's bytes, when an async intent is produced and observed on the wire frame, the ledger record and the telemetry artifact, then the intent carries only its class's declared bounded content and none of that material appears in the intent, the frame, the artifact or the result."
+    vectors:
+      - {input: "a commit whose model message body carries an assignment-shaped secret", expected: "the body reaches the commit object only; no intent, frame, artifact line or result payload contains it"}
+      - {input: "a staged source file whose bytes carry credential-shaped material", expected: "the intent names effect, class, target and payload digest only; neither the bytes nor the material appear in the record, frame or artifact"}
+      - {input: "a producer context whose environment carries a registered credential value", expected: "no occurrence of that value in the intent, the wire frame, the telemetry artifact or the result"}
+      - {input: "a dropped record written at the pending bound", expected: "reason outbox-full and no effect content, addressed by its effect id"}
+facts:
+  - {id: "VFACT-01", statement: "The delivered outbox is one record kind with one payload schema and three effect kinds.",
+     check: {kind: "read", target: "packages/core/src/contracts/daemon.ts#OUTBOX_EFFECT_RECORD_KIND", observed: "OUTBOX_EFFECT_RECORD_KIND is outbox.effect, OUTBOX_EFFECT_PAYLOAD_SCHEMA is delivery.outbox.effect.v1, OUTBOX_EFFECT_KEY_PREFIX is outbox.effects: and EFFECT_KINDS is exactly tracker-transition, tracker-comment and commit (effects.ts:13)."}}
+  - {id: "VFACT-02", statement: "The delivered reader filters by kind and key prefix and treats any other payload under that prefix as a torn store.",
+     check: {kind: "read", target: "packages/core/src/app/effects.ts#readLedger", observed: "readLedger skips every record whose key does not start with the caller's prefix and returns state.store.torn when a record under the prefix has the wrong kind or fails the payload guard (effects.ts:59-104); appendOutboxEffect dedupes an identical effectId under one fence (effects.ts:128-179)."}}
+  - {id: "VFACT-03", statement: "The delivered commit intent is written before the primitive and carries a deterministic idempotency key.",
+     check: {kind: "read", target: "packages/core/src/domain/effect-protocol.ts#commitIdempotencyKey", observed: "commitIdempotencyKey is changeRef:phase:baselineHead; beginCommitEffect appends the intent in state accepted before the primitive runs (effects.ts:186-232)."}}
+  - {id: "VFACT-04", statement: "One shard group commit is one positioned write and one fsync, acknowledged only after the flush.",
+     check: {kind: "read", target: "packages/core/src/state/service/wal.ts#createStateServiceGroupCommitWriter", observed: "The writer assigns sequence and checksum in memory, serializes the whole batch into one positioned write followed by one flush, and acknowledges only after it (wal.ts:147-205)."}}
+  - {id: "VFACT-05", statement: "The service protocol already carries appendBatch and stats, and the stats snapshot has exactly five facts.",
+     check: {kind: "read", target: "packages/core/src/contracts/state-service.ts#STATE_SERVICE_OPERATIONS", observed: "The operations include appendBatch and stats; StateServiceTelemetrySnapshot carries queueDepth, fsyncLatencyMs, appendRatePerSec, clientWaitMs and snapshotCadenceFrames only, and STATE_SERVICE_TELEMETRY_PREFIX is service-telemetry."}}
+  - {id: "VFACT-06", statement: "No outbox lag, drainer or dead-letter fact exists on the delivered stats surface.",
+     check: {kind: "read", target: "packages/cli/src/commands/state-service.ts#StateServiceStatsData", observed: "StateServiceStatsData carries the five facts plus source; no pending, oldest-age, applied or dead-lettered count exists."}}
+  - {id: "VFACT-07", statement: "Routing is total over 62 kinds, and outbox.effect and command.receipt are group-store kinds.",
+     check: {kind: "read", target: "packages/core/src/contracts/state-shard.ts#STATE_GROUP_SHARD_KINDS", observed: "STATE_GROUP_SHARD_KINDS includes outbox.effect and command.receipt; STATE_CHANGE_SHARD_KINDS holds commit.telemetry and the four harness.telemetry families; STATE_ROUTED_KIND_COUNT is 62."}}
+  - {id: "VFACT-08", statement: "Routing is by kind except the document family, and the read-prefix router treats every outbox prefix as group.",
+     check: {kind: "read", target: "packages/core/src/state/shard/routing.ts#routeRecord", observed: "routeRecord routes by kind, by document family for document, and refuses a change-scoped kind without a canonical ref; routeReadPrefix lists outbox. among GROUP_KEY_PREFIXES (routing.ts:153-170)."}}
+  - {id: "VFACT-09", statement: "The commit primitive appends commit.telemetry inline on the command path and a failed append is evidence, not a retry.",
+     check: {kind: "read", target: "packages/cli/src/edge.ts#commitActPorts", observed: "commitActPorts composes appendTelemetry as appendCommitTelemetry on the invoking store with a fresh fence token and returns a failed append as a detail, so the append is inline and is not retried."}}
+  - {id: "VFACT-10", statement: "Read telemetry is a host-local best-effort record, not a state record.",
+     check: {kind: "read", target: "packages/cli/src/commands/context.ts#ContextCommandRuntime", observed: "ContextCommandRuntime carries appendRead and the handler discloses a refused append as a warning while the read still answers; the schema is delivery.read-telemetry.v1 and the file is read-telemetry.jsonl (read-telemetry.ts:12-22)."}}
+  - {id: "VFACT-11", statement: "The #378 join is a pure exact-runId attribution that reports unattributed, missing and ambiguous and never zero-fills.",
+     check: {kind: "read", target: "packages/core/src/domain/spend-join.ts#joinSpendByRunId", observed: "joinSpendByRunId attributes each record to one candidate, lists none as unattributed and several as ambiguous, lists an event with no record as missing, and keeps an absent class absent."}}
+  - {id: "VFACT-12", statement: "The spend change command embeds the delivered report and hands the join the verified telemetry records.",
+     check: {kind: "read", target: "packages/cli/src/commands/spend.ts#changeHandler", observed: "changeHandler parses --ref, --phase and --by before any read; the production composition maps the verified spend-read records into SpendJoinRecord and the embedded report stays untouched (production.ts:11491-11520)."}}
+  - {id: "VFACT-13", statement: "The spend change payload has no pending or dead-lettered evidence member.",
+     check: {kind: "read", target: "packages/core/src/contracts/spend.ts#SpendChangeReport", observed: "SpendChangeReport carries schemaId, ref, report, phases, gates, figures, join and attributionDivergence only; no outbox, pending or dropped member exists."}}
+  - {id: "VFACT-14", statement: "The state family has no outbox verb on the base.",
+     check: {kind: "read", target: "packages/cli/src/commands/state.ts#StateCommandRuntime", observed: "StateCommandRuntime exposes store, migrate, service, split and restore, and the family answers repair, migrate, apply, verify, fence and service; no outbox verb exists."}}
+  - {id: "VFACT-15", statement: "The delivered scope-boundary suite names this ticket out of scope and pins the 62 routed kinds.",
+     check: {kind: "read", target: "tests/structure/state-shard-scope-boundaries.test.ts#RECONCILED_PAGES", observed: "The suite asserts the 62 routed kinds and names #490's async outbox among the out-of-scope behaviours, so this change rewrites that sentence and keeps the kind count at 62."}}
+  - {id: "VFACT-16", statement: "With no live service, appendBatch flushes each request as its own append, so two requests are never one flush.",
+     check: {kind: "read", target: "packages/core/src/state/index.ts#appendBatch", observed: "appendBatch loops appendRecord over the request list and the runtime edge's appendFile opens, writes and fsyncs per call (state/driver/runtime-edge.ts:230-240), so a two-record batch is two flushes offline."}}
+  - {id: "VFACT-17", statement: "The service loads only the group shard at start and every change shard lazily on first use.",
+     check: {kind: "read", target: "packages/core/src/state/service/server.ts#ensureEngine", observed: "createStateServiceServer loads the group shard for each served root and ensureEngine loads a change shard only when a request first targets it; the stats action loads no shard."}}
+  - {id: "VFACT-18", statement: "A new package file may declare only types unless it is listed in EXECUTABLE_ALLOWANCES.",
+     check: {kind: "read", target: "tests/structure/content-inventory.test.ts#EXECUTABLE_ALLOWANCES", observed: "The suite reads EXECUTABLE_ALLOWANCES per package/relative path and rejects an undeclared executable export or a non-type statement when the file is absent from the table."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "How is an async intent durable in the same WAL commit as the state record it follows, when outbox.effect routes to the group store and telemetry routes to change shards?", choice: "With a live service the sync state record and the async intents land in one shard batch and one positioned write plus one fsync, sync record first, so both or neither. With no live service the intent is written first as TDR-0090 D6's offline outbox and the sync record follows, so a returned command never loses an effect silently. At the pending bound one terminal dropped record per omitted effect is written in the intent's position. The delivered offline per-record append path is not changed.",
+   why: "The service's group commit is the only one-flush writer (VFACT-04); the offline appendBatch flushes per record (VFACT-16), and writing the intent first makes the dangerous half impossible: a crash before the intent leaves no durable command, and after it leaves the intent to replay. D6 already declares the offline outbox, so the offline behaviour follows it and reverses nothing.", consequences: ["Live: a crash before the flush writes neither; after it writes both; the intent is applied once after restart.", "Offline: a crash before the intent leaves no durable effect; after it the intent is replayed and the retried sync record lands, so a returned command has a durable intent for every async effect.", "At the bound the effect is never applied; one dropped record per omitted effect is written in the intent's position, and the result and the join name it.", "The delivered external tracker and commit effects keep the delivered path; TDR-0090 D3 and D6 stand unamended."], status: "accepted"}
+  - {id: "DEC-02", question: "Does delivery.outbox.effect.v1 carry the async intents additively, does a v2 schema replace it, or does a new record kind appear?", choice: "The delivered record kind outbox.effect stands and delivery.outbox.effect.v1 is unchanged; the async intent is delivery.outbox.effect.async.v1 under the same kind and the new key prefix outbox.async:<REF>:<effectId>, dispatched by schema exactly as harness.telemetry carries delivery.harness.telemetry.v1 and delivery.harness.telemetry.capture.v1 under one kind.",
+   why: "The delivered reader accepts exactly its schema and classifies any other payload under outbox.effects: as state.store.torn, so a v2 payload under that prefix would make an older binary report the ledger torn; a distinct prefix is skipped, while a new kind would need a routing row and a durability class.", consequences: ["The delivered reader for the three external kinds is unchanged", "The new reader dispatches by schema and refuses an unknown schema", "No new record kind, schema-version bump or migration exists", "An older binary ignores the async intents rather than tearing the ledger"], status: "accepted"}
+  - {id: "DEC-03", question: "Where does the drainer run, with what bounds, and what does it do on restart?", choice: "The resident service owns one drain loop per loaded shard: the group store's drain starts at service start and a change shard's drain starts when that shard first loads; the startup sweep is bounded to the loaded shards and never loads the root, so the delivered restart bound is not paid for every shard. At most 4 effects are in flight per shard, a failed apply retries after 1,000 ms doubling to a 30,000 ms cap, and the fifth durable attempt appends a terminal dead-lettered transition. Each in-flight transition carries the attempt count and last failure, so a restart resumes the epoch.",
+   why: "Loading every served shard at start would pay O(all bytes) against the delivered restart bound (VFACT-17); a change shard's intent is re-driven at the load that starts its drain, and the group store, which carries command receipts and the delivered effects, is always loaded.", consequences: ["An in-flight effect killed with the service is re-driven after restart and the consumer's idempotency key makes the second apply a no-op.", "A loaded shard re-drives every non-terminal intent after a restart; a change shard's intent is re-driven when that shard first loads, and the sweep reads no unloaded ledger.", "The durable attempt count means a crash loop cannot reset the dead-letter bound.", "No second process, no new listener and no full-root load exists."], status: "accepted"}
+  - {id: "DEC-04", question: "What does a command return after the sync commit plus enqueue?", choice: "The enqueue returns one additive member {committed, queued, dropped} of effect identities; commit and closeout return after the sync batch flush and name the committed record ids and the queued or dropped effect ids, and never wait for an apply. The context command's read-telemetry effect uses the same seam but declares no result member in this change; its delivered refusal warning stays.",
+   why: "The two commands that carry the member are the ones whose sync record and async evidence share one producer path; a decided result member without a producer, a step or a proof would be an unproven claim, so the context member is deferred rather than half-declared.", consequences: ["A result is stable across a drain.", "A crash between the commit and the drain leaves the queued ids true and the restart applies each once.", "A reader that ignores the member reads the delivered result unchanged."], status: "accepted"}
+  - {id: "DEC-05", question: "What is the outbox bound, and what happens when it is full?", choice: "The pending bound is 10,000 intents per shard. At the bound a sync producer still lands its record and does not enqueue the follow-on intent; each omitted effect is written as one terminal dropped record under the same outbox.async:<REF>:<effectId> key with reason outbox-full and no content, in the intent's position, counted by the fold and named in the command result and in spend change. An async-only producer is refused state.outbox.full before any write and retries. The sync path never waits for outbox capacity.",
+   why: "A non-gating effect must never block a gating record, and a counted, named drop is visible rather than a silent loss.", consequences: ["A dropped record is addressed by its effect id like any intent and is not replayable.", "Saturation is visible in state outbox status, state service stats and the join gap.", "An async-only producer fails fast and retries.", "No effect is dropped without a record and an identity."], status: "accepted"}
+  - {id: "DEC-06", question: "Where does a dead-lettered effect live, and how is it inspected and replayed?", choice: "It is the same intent record in its change shard with a terminal dead-lettered transition and the last failure evidence; state outbox status, list and show read the fold and write nothing, and state outbox replay appends one queued transition with a fresh attempt epoch under the shard fence. An unknown id refuses state.keys.missing and an applied id is a no-op.",
+   why: "The intent is already the durable truth, so a second store would be a second truth; one family over the same fold is the least mechanism.", consequences: ["Read verbs take no fence", "Replay is one operator write under the shard fence and the service identity audit applies when it is served", "No ledger record is deleted or rewritten"], status: "accepted"}
+  - {id: "DEC-07", question: "How does spend change report a precise named gap for pending, dead-lettered or dropped effects instead of zeros?", choice: "The delivered delivery.spend.v1 member stays byte-identical; SpendChangeReport gains one optional outbox member naming pending, dead-lettered and dropped effect identities for the ref, and the closeout cost row records PARTIAL with those identities as missingSource. The join itself is unchanged.",
+   why: "The join is a pure attribution fold with no outbox knowledge and the delivered report must not change; the gap is evidence the command already has at read time.", consequences: ["An empty outbox leaves the payload unchanged", "A pending telemetry effect is a named cause, never a zero", "No join schema version changes"], status: "accepted"}
+  - {id: "DEC-08", question: "Which writes become async and which stay sync?", choice: "Async classes are exactly telemetry (commit.telemetry and the four harness.telemetry families), spend-row cost attribution evidence, read-telemetry, doc-evidence and notification. Sync unchanged: phase.transition and every step and phase transition, queue.entry, queue.dependency and queue.lease claims and leases, queue.park, dispatch attempts and lanes, owner-gate.decision, merge.gate-verification, merge.waiver, merge.transaction, closeout.operation, audit.reservation, audit.invocation and state.salvage. No kind moves between classes. The sync side of the seam writes only phase.transition and closeout.operation. Live, the commit primitive appends no delivered commit.telemetry row and the drainer's telemetry consumer writes that row from the applied intent; offline, the delivered commit.telemetry row stands as the delivered fallback and the queued intent is an idempotent no-op on apply because the row already exists.",
+   why: "The ticket fixes both lists and TDR-0090 D3 already classes every kind; a gating record that became async would let a verdict outrun its evidence.", consequences: ["A new producer of any class uses the one enqueue seam", "notification and doc-evidence have no producer in this change and are exercised through the apply port", "An async effect is at-least-once delivered and idempotently applied", "Live, the commit primitive carries the intent and no delivered telemetry row and the drainer writes commit.telemetry from the applied intent; offline, the delivered row stands and the intent is an idempotent no-op; the intent is written before the phase.transition."], status: "accepted"}
+  - {id: "DEC-09", question: "Does the async intent reuse the delivered EffectState set?", choice: "No: delivery.outbox.effect.async.v1 declares its own closed set queued, in-flight, applied, dead-lettered and dropped. dropped is terminal, uses the same intent key at the terminal state, carries the reason outbox-full and no content, is written once per omitted effect, and is not replayable. The delivered unknown state is not reused because it means check-before-reapply for an external effect and the async consumer is idempotent, and failed cannot distinguish a retryable attempt from a terminal dead-letter.",
+   why: "Reusing unknown would demand an external query on every retry, and mapping dead-letter to failed would hide the declared terminal bound.", consequences: ["The delivered v1 state machine is untouched.", "The async transition table is pure and tested.", "The durable attempt bound is the only dead-letter trigger.", "A dropped record is the only state with no effect content and no replay, and it is the declared saturation carrier."], status: "accepted"}
+  - {id: "DEC-10", question: "Does the async routing amend TDR-0092 D-1 and the read-prefix router?", choice: "Yes, but as a scoped-superseding decision record, not an erratum: TDR-0092's own revisit trigger opens the routing table for a changed kind, the erratum precedent covers implementation detail that changes no constraint, and a D-1 routing row is a constraint. PH-06 routes the amendment to @decision-advisor, lands doc/decisions/TDR-0093-async-outbox-routing-scope.md at the next free TDR id, adds its 00-index.md row, marks TDR-0092 D-1 scoped-superseded for outbox.effect and updates the 00-register row. TDR-0090 D3 and D6 stay unamended because the offline intent is their offline outbox.",
+   why: "The delivered routing is by kind for 61 kinds; leaving the amendment implicit would make the TDR and the state-layer page disagree with the code, and an erratum would be the wrong vehicle for a changed constraint.", consequences: ["The routing amendment has a record that states the new constraint.", "The record is indexed in 00-index.md and the register.", "The erratum vehicle is not used for a constraint change.", "STATE_ROUTED_KIND_COUNT stays 62 and no other kind's home or class changes."], status: "accepted"}
+  - {id: "DEC-11", question: "Does the offline intent-first path reverse TDR-0090 D3/D6, which class commit.telemetry async and say the offline write goes to the offline outbox and is replayed?", choice: "No. The offline path writes the intent (the offline outbox) before the sync record and replays it when a service drains it, which is exactly D6's row; D3's async class and D6's offline row stand unamended and no TDR-0090 record is owed. The intent-first order is the implementation that keeps D6's own no-loss promise, and the dropped terminal at the bound is the only case in which an async effect is not written.",
+   why: "D6 already states the fallback this change implements; a scoped-superseding record would be owed only if the offline path wrote nothing, which this revision removes.", consequences: ["D3 and D6 remain current truth.", "The offline path has one durable intent per async effect.", "Only the outbox bound produces a terminal dropped record."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "What pending bound and drain throughput the reference host sustains is unmeasured until implementation.",
+   default: "The declared 10,000-intent bound and 4 in-flight effects per shard stand; PH-03 records the measured p95 lag and the bound is re-decided only if the measurement misses it."}
+  - {id: "OQ-02", question: "Does any producer need effect priority, for example notifications ahead of telemetry?",
+   default: "FIFO by intent sequence with no priority; a producer that needs one raises a new decision."}
+  - {id: "OQ-03", question: "Who may replay a dead-lettered effect?",
+   default: "Any writer with access to the 0700 state root; the replay records its identity and reason and no new role or permission is introduced."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "The sync record and its async intents share one live flush, and the offline outbox precedes the sync record.", observable: "The real phase-commit and closeout compositions on a live service with a crash injected before and after the flush, and the same command with no live service.", predicate: "Live: the sync record and its intents land in one appendBatch, sync record first, one positioned write and one fsync, and a crash leaves both or neither. Offline: the intent is appended first and the sync record after, a crash before the intent leaves no durable command and after it leaves the intent to replay.", method: "test", notProven: "A disk that reorders writes below the fsync contract.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "A restart drains each durable intent exactly once.", observable: "A service restart with a non-terminal intent in the group store and in a change shard that loads on a request, with no unrelated traffic in between.", predicate: "The group store's drain starts at start and the change shard's drain starts when it first loads; every non-terminal intent in a loaded shard is applied once, the epoch survives, a second drain applies nothing and no receipt is duplicated.", method: "test", notProven: "A consumer that is not idempotent on a class not exercised here.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "An async effect does not extend a command's latency and saturation never blocks the sync record.", observable: "The measured command latency with a stopped drainer and with the pending bound reached.", predicate: "Live: latency is bounded by the flush plus the enqueue. Offline: the command pays one intent flush plus the sync flush. At the bound the sync record lands and one dropped record per omitted effect names the omission, and the dropped count is visible.", method: "test", notProven: "Host scheduling variance beyond the recorded distribution.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "The drainer is bounded and dead-letters after the declared bound.", observable: "A failing apply over five attempts and four concurrent in-flight effects.", predicate: "Backoff spacing holds, at most four effects are in flight, a restart resumes the durable attempt count, and the fifth durable attempt yields one terminal dead-lettered transition.", method: "test", notProven: "A clock that stalls beyond the declared cap.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "Lag is visible and equals the fold.", observable: "state service stats and the telemetry artifact over queued, applied, dead-lettered and dropped effects in the group store and a change shard, including a shard that is not loaded.", predicate: "Each served shard reports the five counts beside the five facts, an unloaded or unreadable shard is named unknown and never zero, and every count equals the fold.", method: "test", notProven: "A host with no writable telemetry artifact.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "A dead-lettered effect is inspectable and replayable, and the read verbs write nothing.", observable: "state outbox status, list, show and replay over a dead-lettered effect, a dropped record, an unknown id and an applied id.", predicate: "The read verbs report the class, target, attempts and failure and write nothing; show addresses a dropped record by effect id; replay re-queues with a fresh epoch; an unknown id refuses state.keys.missing and an applied or dropped id no-ops.", method: "test", notProven: "An operator with no write access to the state root.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "The ticket's classification is the delivered one.", observable: "The declared class of every listed producer and every listed gating kind.", predicate: "Each vector is async or sync exactly as the #488 table states, and no gating kind is queued.", method: "test", notProven: "A producer introduced after this change, which takes its own row.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "An async intent follows its ref to one shard and the kind count stands.", observable: "An async intent naming GH-490, a delivered external intent, a ref-less async intent and state verify --shard GH-490.", predicate: "The named intent lands and verifies in changes/GH-490/, the other two stay in the group store, no cross-shard write is composed and the count is 62.", method: "test", notProven: "A hand-written ledger that bypasses the router.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-09", establishes: "A pending effect is a named gap and never a zero.", observable: "spend change and the closeout cost row over a ref with pending, dead-lettered and dropped effects.", predicate: "The delivered report member is byte-identical, the additive outbox member names each identity, and the cost row is PARTIAL with those identities as missingSource.", method: "test", notProven: "Telemetry lost before it was ever captured, which remains the delivered absence.", test: "TC-09", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-10", criterion: "AC-10", establishes: "The vocabulary and the per-class idempotency keys are exact.", observable: "One enqueue per async class, an unknown class and an unknown schema, and a delivered v1 payload.", predicate: "Each key is derived from its class identity, the schema is delivery.outbox.effect.async.v1, an unknown class or schema is refused, and the v1 payload still parses.", method: "test", notProven: "A class whose identity is not stable across two processes.", test: "TC-10", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-11", criterion: "AC-11", establishes: "The command result states what is committed and what is queued.", observable: "The result of commit and of closeout after the sync flush, and the same result across a crash before the drain.", predicate: "Each result names the committed record ids and the queued effect ids, and the queued ids stay true until the restart applies each once.", method: "test", notProven: "A caller that discards the additive member.", test: "TC-11", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-12", criterion: "AC-12", establishes: "The current truth and the release state the outbox.", observable: "The reconciled pages, the state command reference, the TDR-0093 record and its 00-index row, the register row and the changeset.", predicate: "Every page states the outbox, the classification, the bounds, the lag and the replay, both pages restate the ref-aware routing rule, TDR-0093 is indexed and TDR-0092 D-1 scoped-superseded for outbox.effect, TDR-0090 D3/D6 stay unamended, and the changeset names a minor release.", method: "test", notProven: "A future page that contradicts this one without a change record.", test: "TC-12", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-13", criterion: "AC-13", establishes: "A served replay is audited and carries no effect content.", observable: "state outbox replay over a dead-lettered intent with an established client identity, and over a connection with no identity.", predicate: "Exactly one identity audit record names the operation, root, request id, pid, process start and build id with no effect content; replay appends one queued transition with a fresh epoch; an identity-less connection is refused frame-malformed with every ledger byte identical.", method: "test", notProven: "An operator whose client identity cannot be established on a transport outside the delivered socket.", test: "TC-13", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-14", criterion: "AC-14", establishes: "Two served shards never share a write, a sequence or a flush.", observable: "Two concurrent writers over the group store and the GH-490 change shard.", predicate: "Each ledger carries its own contiguous sequence from 1 and one batch is one positioned write and one flush; an acknowledgement on one shard advances no other shard; a lost-acknowledgement replay lands at the same sequence and no record is in both ledgers.", method: "test", notProven: "A host filesystem that reorders two independent positioned writes below the fsync contract.", test: "TC-14", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-15", criterion: "AC-15", establishes: "The sync record and its intent are one batch and replay exactly once.", observable: "One batch carrying a sync record and its async intent to a change shard with a lost acknowledgement.", predicate: "Both records are durable exactly once; the replay returns the same sequences and appends nothing; neither the effect nor its receipt is duplicated.", method: "test", notProven: "A consumer that is not idempotent on a class not exercised here.", test: "TC-15", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-16", criterion: "AC-16", establishes: "An async intent never egresses a secret, a message body or staged bytes.", observable: "A credential-shaped value, a commit message body and a staged file's bytes observed in the intent, the wire frame, the telemetry artifact and the result.", predicate: "The intent carries only its class's bounded content and none of that material appears in the intent, the frame, the artifact or the result; a dropped record carries reason and no content.", method: "test", notProven: "A producer that writes a new secret-bearing field outside the declared payload.", test: "TC-16", expectedOnBase: "red", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/state-service-crash-idempotency.test.ts", case: "the real phase-commit and closeout compositions land the sync record and its intent in one live flush with the sync record first, the offline path writes the intent first and replays it, and a crash leaves both or neither live or the intent offline"}
+    - {id: "TC-02", path: "tests/behaviour/state-service-restart.test.ts", case: "a restart drains every non-terminal intent in the group store and starts a change shard's drain when it first loads, the epoch survives, and a second drain applies nothing"}
+    - {id: "TC-03", path: "tests/behaviour/state-service-write-ack.test.ts", case: "the live enqueue bounds the latency, the offline path pays one intent flush plus the sync flush, and the bound yields one named drop per omitted effect"}
+    - {id: "TC-04", path: "tests/behaviour/state-service-concurrency.test.ts", case: "bounded concurrency, declared backoff, a durable attempt epoch across a restart and one dead-letter after the bound"}
+    - {id: "TC-05", path: "tests/behaviour/state-service-telemetry.test.ts", case: "stats and the artifact report the five counts per served shard and name an unloaded shard unknown"}
+    - {id: "TC-06", path: "tests/behaviour/state-service-process.test.ts", case: "state outbox inspects and replays a dead-lettered effect, shows a dropped record and no-ops its replay"}
+    - {id: "TC-07", path: "tests/structure/state-shard-scope-boundaries.test.ts", case: "the ticket's async and sync classification is the delivered table"}
+    - {id: "TC-08", path: "tests/structure/state-shard-routing.test.ts", case: "an async intent follows its ref to one change shard and the routed kind count stays 62"}
+    - {id: "TC-09", path: "tests/behaviour/spend-change-live.test.ts", case: "spend change names a pending, dead-lettered or dropped effect instead of a zero"}
+    - {id: "TC-10", path: "tests/structure/state-contract.test.ts", case: "the async vocabulary and the per-class idempotency keys are declared and closed"}
+    - {id: "TC-11", path: "tests/behaviour/commit-command.test.ts", case: "the commit result names the committed records and the queued effect ids"}
+    - {id: "TC-12", path: "tests/behaviour/state-service-spec-current-truth.test.ts", case: "the reconciled pages, the TDR-0093 record and its index row, and the release state the async outbox"}
+    - {id: "TC-13", path: "tests/behaviour/state-service-process.test.ts", case: "AC-13 a served replay leaves one identity audit record and no content"}
+    - {id: "TC-14", path: "tests/behaviour/state-service-concurrency.test.ts", case: "AC-14 two served shards keep separate sequences, flushes and ledgers"}
+    - {id: "TC-15", path: "tests/behaviour/state-service-crash-idempotency.test.ts", case: "AC-15 a sync record and its async intent replay exactly once"}
+    - {id: "TC-16", path: "tests/behaviour/commit-command.test.ts", case: "AC-16 a committed async intent carries no body, staged bytes or credential material"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Declare the async outbox vocabulary and its routing"
+      goal: "delivery.outbox.effect.async.v1, the five classes, the closed state set, the deterministic idempotency keys and the lag and backpressure folds exist as data-only contracts and pure functions, the async intent routes to its ref's change shard, and the classification table is pinned without changing the 62-kind count."
+      criteria: ["AC-10", "AC-07", "AC-08", "AC-16"]
+      paths:
+        - {path: "packages/core/src/contracts/outbox.ts", edit: "add"}
+        - "packages/core/src/contracts/effects.ts"
+        - "packages/core/src/contracts/index.ts"
+        - {path: "packages/core/src/domain/outbox-async.ts", edit: "add"}
+        - "packages/core/src/state/shard/routing.ts"
+        - "packages/core/src/index.ts"
+        - "tests/structure/state-contract.test.ts"
+        - "tests/structure/state-shard-routing.test.ts"
+        - "tests/structure/state-shard-scope-boundaries.test.ts"
+        - "tests/fixtures/events/state-additivity-baseline.json"
+        - "tests/structure/inventory.json"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/structure/content-inventory.test.ts"
+      steps:
+        - id: "PH-01-S01"
+          action: "Declare the async intent payload, the five classes, the closed state set, the idempotency-key composition and the pending bound as data-only contracts"
+          verify: [{cite: "cmd-state-contract"}]
+        - id: "PH-01-S02"
+          action: "Add the pure transition table, key derivation, lag fold and backpressure decision"
+          verify: [{cite: "cmd-effects"}]
+        - id: "PH-01-S03"
+          action: "Route the async intent by the canonical ref it names in routeRecord and routeReadPrefix, and keep the delivered external form in the group store"
+          verify: [{cite: "cmd-routing"}]
+        - id: "PH-01-S04"
+          action: "Pin the classification table, rewrite the delivered #490 out-of-scope sentence and add the new contract constants to the additivity baseline"
+          verify: [{cite: "cmd-scope"}, {cite: "cmd-additivity"}]
+        - id: "PH-01-S05"
+          action: "Add the five EXECUTABLE_ALLOWANCES rows (contracts/outbox, domain/outbox-async, app/outbox, app/outbox-drainer, cli/commands/state-outbox) in tests/structure/content-inventory.test.ts and prove the inventory stays green"
+          verify: [{cite: "cmd-01"}]
+      verify: [{cite: "cmd-state-contract"}, {cite: "cmd-routing"}, {cite: "cmd-scope"}, {cite: "cmd-additivity"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Wire the async enqueue into the command's sync commit"
+      goal: "One co-built enqueue seam writes the sync state record and its async intents in one appendBatch, sync record first with a live service and intent first with no live service, the commit and closeout results name committed records and queued or dropped effects, and the commit primitive enqueues its telemetry instead of appending it inline"
+      criteria: ["AC-01", "AC-11", "AC-15"]
+      paths:
+        - {path: "packages/core/src/app/outbox.ts", edit: "add"}
+        - "packages/core/src/domain/outbox-async.ts"
+        - "packages/core/src/contracts/outbox.ts"
+        - "packages/core/src/contracts/error-table.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "doc/spec/features/feature-result-contract.md"
+        - "tests/checks/error-table-sync.test.ts"
+        - "tests/checks/contract-error-table.test.ts"
+        - "tests/structure/error-table.test.ts"
+        - "tests/behaviour/state-service-crash-idempotency.test.ts"
+        - {path: "tests/behaviour/commit-command.test.ts", access: "read"}
+        - "packages/core/src/domain/commit-act.ts"
+        - "packages/cli/src/commands/phase.ts"
+        - "doc/spec/features/feature-ceremony-runner.md"
+        - "doc/spec/features/feature-install-lifecycle.md"
+        - "doc/spec/features/feature-metrics.md"
+        - "tests/behaviour/ceremony-nonregression.test.ts"
+        - "tests/checks/doc-conformance.test.ts"
+        - "tests/checks/supervision-error-socialization.test.ts"
+        - "tests/structure/ceremony-contract.test.ts"
+        - "tests/structure/dispatch-attempts-taxonomy.test.ts"
+        - "tests/structure/verify-gates-suite-map-contract.test.ts"
+        - "tests/checks/seat-binding-vocabulary.test.ts"
+        - "tests/structure/merge-classification-conformance.test.ts"
+        - "tests/structure/cross-repository-contract.test.ts"
+        - "tests/structure/supervision-error-family.test.ts"
+        - "tests/behaviour/error-classification.test.ts"
+        - "tests/behaviour/state-error-classification.test.ts"
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
+        - "tests/fixtures/envelope/golden/commit-phase-atomic.json"
+        - "tests/fixtures/envelope/golden/commit-phase-transition-only.json"
+      steps:
+        - id: "PH-02-S01"
+          action: "Add the co-built append seam appendTransitionWithEffects and appendCloseoutWithEffects that build the sync record and the async intents before one appendBatch, sync record first live and intent first offline, and return {committed, queued, dropped}"
+          verify: [{cite: "cmd-effects"}]
+        - id: "PH-02-S02"
+          action: "Register state.outbox.full in the closed error table, its union and the documented table and update every identity pin"
+          verify: [{cite: "cmd-state-contract"}]
+        - id: "PH-02-S03"
+          action: "Build the phase transition and its telemetry intent before the append in packages/core/src/domain/commit-act.ts and packages/cli/src/commands/phase.ts, hand both to one appendBatch, carry the ids through the command result, and remove the synchronous commit.telemetry append so the drainer's telemetry consumer writes the delivered row from the applied intent"
+          verify: [{cite: "cmd-effects"}]
+        - id: "PH-02-S04"
+          action: "Prove the one-flush atomicity and the crash before and after the flush with an injected crash"
+          verify: [{cite: "cmd-effects"}]
+        - id: "PH-02-S05"
+          action: "Build the closeout spend-row intent with the closeout record in packages/cli/src/commands/closeout.ts and return the committed and queued ids"
+          verify: [{cite: "cmd-effects"}]
+        - id: "PH-02-S06"
+          action: "Prove the real phase-commit and closeout compositions, not a synthetic batch, in the crash and paired-batch cases"
+          verify: [{cite: "cmd-effects"}]
+      verify: [{cite: "cmd-effects"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Run the outbox drainer inside the resident service"
+      goal: "The service drains each served shard through the injected consumer ports with at most four in-flight effects, the declared backoff and one dead-letter after five failed attempts, re-drives every intent without a terminal receipt after a restart, and starts and stops the drain with the service."
+      criteria: ["AC-02", "AC-04", "AC-03", "AC-14"]
+      paths:
+        - {path: "packages/core/src/app/outbox-drainer.ts", edit: "add"}
+        - "packages/core/src/contracts/outbox.ts"
+        - "packages/core/src/contracts/state-service.ts"
+        - "packages/core/src/state/service/server.ts"
+        - "packages/cli/src/service-main.ts"
+        - "packages/cli/src/production.ts"
+        - "tests/fixtures/state/service-harness.ts"
+        - "tests/behaviour/state-service-restart.test.ts"
+        - {path: "tests/behaviour/state-service-concurrency.test.ts", access: "read"}
+        - "tests/behaviour/state-service-write-ack.test.ts"
+      steps:
+        - id: "PH-03-S01"
+          action: "Start the group store's drain at service start and a change shard's drain when that shard first loads, bound the startup sweep to loaded shards, and apply bounded concurrency, the declared backoff and the durable attempt bound"
+          verify: [{cite: "cmd-restart"}]
+        - id: "PH-03-S02"
+          action: "Re-drive every non-terminal intent in every loaded shard after a restart without loading the root, resuming the durable attempt epoch"
+          verify: [{cite: "cmd-restart"}]
+        - id: "PH-03-S03"
+          action: "Prove the command latency is bounded by the enqueue and that a saturated outbox never blocks the sync record"
+          verify: [{cite: "cmd-ack"}]
+        - id: "PH-03-S04"
+          action: "Start and stop the drain with the service composition and extend the service harness with outbox fixtures"
+          verify: [{cite: "cmd-restart"}]
+        - id: "PH-03-S05"
+          action: "Record the measured p95 lag and the observed pending high-water in the change folder's measurements note and re-decide OQ-01 on a miss"
+          verify: [{cite: "cmd-restart"}]
+      verify: [{cite: "cmd-restart"}, {cite: "cmd-ack"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Expose outbox lag and the dead-letter command"
+      goal: "state service stats and the service telemetry artifact report pending, oldest age, applied and dead-lettered counts, and state outbox status, list, show and replay inspect and replay a dead-lettered effect with the declared permissions."
+      criteria: ["AC-05", "AC-06", "AC-13"]
+      paths:
+        - "packages/core/src/contracts/state-service.ts"
+        - "packages/core/src/contracts/outbox.ts"
+        - "packages/core/src/app/outbox-drainer.ts"
+        - "packages/cli/src/commands/state.ts"
+        - "packages/cli/src/help.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/service-main.ts"
+        - "packages/core/src/index.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+        - "tests/behaviour/state-service-telemetry.test.ts"
+        - "tests/behaviour/state-service-process.test.ts"
+        - "packages/core/src/state/service/server.ts"
+        - "tests/behaviour/change-surface-entrypoint.test.ts"
+        - "tests/behaviour/change-surface-t4-entrypoint.test.ts"
+      steps:
+        - id: "PH-04-S01"
+          action: "Add per-shard pending, oldest age, applied, dead-lettered and dropped to the stats snapshot, the state service stats verdict (with the optional shard selector) and the telemetry artifact, naming an unloaded shard unknown"
+          verify: [{cite: "cmd-telemetry"}]
+        - id: "PH-04-S02"
+          action: "Add the state outbox status, list, show and replay verbs with the read-only and operator-write split, the five-state fold and the replay epoch"
+          verify: [{cite: "cmd-telemetry"}]
+        - id: "PH-04-S03"
+          action: "Mount the family, register its help and update the state command reference"
+          verify: [{cite: "cmd-state-contract"}]
+        - id: "PH-04-S04"
+          action: "Prove a replay re-queues a dead-lettered effect, an applied effect is a no-op and an unknown id refuses state.keys.missing"
+          verify: [{cite: "cmd-telemetry"}]
+      verify: [{cite: "cmd-telemetry"}]
+      dependsOn: ["PH-03"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-05"
+      title: "Apply the classification and name the cost gap"
+      goal: "Every listed telemetry and read-telemetry emission moves from an inline append to the enqueue seam while every gating kind stays sync, and spend change and the closeout cost row name a pending, dead-lettered or dropped effect instead of a zero."
+      criteria: ["AC-07", "AC-09", "AC-16"]
+      paths:
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/core/src/app/outbox.ts"
+        - "packages/core/src/contracts/outbox.ts"
+        - "packages/core/src/contracts/spend.ts"
+        - "packages/core/src/domain/spend-change.ts"
+        - "packages/core/src/index.ts"
+        - "tests/behaviour/spend-change-live.test.ts"
+        - "tests/structure/state-shard-scope-boundaries.test.ts"
+        - "packages/cli/src/commands/spend.ts"
+      steps:
+        - id: "PH-05-S01"
+          action: "Move the commit telemetry, harness telemetry, read telemetry and closeout spend-row emissions to the enqueue seam and keep every gating write sync"
+          verify: [{cite: "cmd-scope"}]
+        - id: "PH-05-S02"
+          action: "Add the optional outbox gap member to the spend change projection without touching the delivered report member"
+          verify: [{cite: "cmd-spend-change"}]
+        - id: "PH-05-S03"
+          action: "Mark a closeout cost row PARTIAL with the pending, dead-lettered or dropped identities as missingSource"
+          verify: [{cite: "cmd-spend-change"}]
+      verify: [{cite: "cmd-scope"}, {cite: "cmd-spend-change"}]
+      dependsOn: ["PH-04"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-06"
+      title: "Reconcile the current truth, amend the TDR and publish the release"
+      goal: "The state-layer, resident-daemon, cost-join, event-taxonomy, measurement and result-contract pages and the state command reference state the async outbox without over-claiming, doc/decisions/TDR-0093-async-outbox-routing-scope.md and its 00-index row record the routing amendment while TDR-0090 D3/D6 stay unamended, the current-truth checks pass and the changeset lands"
+      criteria: ["AC-12"]
+      paths:
+        - "doc/spec/features/feature-state-layer.md"
+        - "doc/spec/features/feature-resident-daemon.md"
+        - "doc/spec/features/feature-cost-join.md"
+        - "doc/spec/features/feature-event-taxonomy.md"
+        - "doc/spec/features/feature-measurement-baseline.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
+        - "doc/decisions/00-register.md"
+        - {path: ".changeset/gh-490-async-outbox-minor.md", edit: "add"}
+        - "tests/behaviour/state-service-spec-current-truth.test.ts"
+        - {path: "doc/decisions/TDR-0093-async-outbox-routing-scope.md", edit: "add"}
+        - "doc/decisions/00-index.md"
+        - "tests/structure/state-shard-decision-record.test.ts"
+      steps:
+        - id: "PH-06-S01"
+          action: "State the async outbox, its classification, its bounds, its lag and its replay in the reconciled pages and the state command reference, and restate the ref-aware routing rule in the state-layer page and the resident-daemon page's group-scoped outbox sentence"
+          verify: [{cite: "cmd-spec"}]
+        - id: "PH-06-S02"
+          action: "Route the D-1 routing amendment to @decision-advisor as doc/decisions/TDR-0093-async-outbox-routing-scope.md at the next free TDR id, add its 00-index.md row, mark TDR-0092 D-1 scoped-superseded for outbox.effect, update the 00-register row and leave TDR-0090 D3/D6 unamended"
+          verify: [{cite: "cmd-spec"}]
+        - id: "PH-06-S03"
+          action: "Add the release changeset and run the current-truth and release audits"
+          verify: [{cite: "cmd-spec"}]
+      verify: [{cite: "cmd-spec"}]
+      dependsOn: ["PH-05"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+  commands:
+    - {name: "cmd-effects", spec: {argv: ["bun", "test", "tests/behaviour/daemon-effects.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-restart", spec: {argv: ["bun", "test", "tests/behaviour/state-service-restart.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-ack", spec: {argv: ["bun", "test", "tests/behaviour/state-service-write-ack.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-telemetry", spec: {argv: ["bun", "test", "tests/behaviour/state-service-telemetry.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-routing", spec: {argv: ["bun", "test", "tests/structure/state-shard-routing.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-state-contract", spec: {argv: ["bun", "test", "tests/structure/state-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-scope", spec: {argv: ["bun", "test", "tests/structure/state-shard-scope-boundaries.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-additivity", spec: {argv: ["bun", "test", "tests/structure/event-state-additivity.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-spend-change", spec: {argv: ["bun", "test", "tests/behaviour/spend-change-live.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-spec", spec: {argv: ["bun", "test", "tests/behaviour/state-service-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-01", spec: {argv: ["bun", "test", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: ["contract", "thin-coverage", "first-of-a-kind", "data", "security", "irreversible", "protected-path"]
+  removed: []
+  risks: []
+notes:
+  - {name: "bounds-and-classification", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "The declared constants are the 4 in-flight effects per shard, the 10,000-intent pending bound, the 1,000 ms doubling to a 30,000 ms retry cap and the fifth failed attempt as the dead-letter trigger. The async classes are telemetry, spend-row, read-telemetry, doc-evidence and notification; the sync kinds are the ticket's list. TC-03 and TC-05 measure the latency and the lag the bounds are chosen against."}
+  - {name: "out-of-scope-neighbours", readBy: ["readiness-reviewer", "reviewer"], text: "#487 sharding and retention and #489 sync write path are landed and unchanged beyond the one routing row. #475, #476 and #458 are not absorbed, no new record kind or subpath appears, and notification and doc-evidence have no producer in this change and are exercised through the apply port."}

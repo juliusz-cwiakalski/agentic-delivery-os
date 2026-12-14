@@ -19,7 +19,7 @@ import {
   type StateStoreIdentity,
 } from "../../packages/core/src/contracts/index";
 import type { StateRuntimeEdge } from "../../packages/core/src/state/index";
-import { createNodeStateEdge, createStateStore } from "../../packages/core/src/state/index";
+import { createNodeStateEdge, createSingleStateStore } from "../../packages/core/src/state/index";
 import {
   independentChecksum,
   ledgerPath,
@@ -37,11 +37,11 @@ const stateModulePath = join(process.cwd(), "packages/core/src/state/index.ts");
 /** One child writer: wait for the shared barrier, acquire, append once, release. */
 const workerSource = (): string =>
   [
-    `import { createStateStore, createNodeStateEdge } from ${JSON.stringify(stateModulePath)};`,
+    `import { createSingleStateStore, createNodeStateEdge } from ${JSON.stringify(stateModulePath)};`,
     "const [directory, id, startAt, namespace, workspaceId] = process.argv.slice(2);",
     "const delay = Number(startAt) - Date.now();",
     "if (delay > 0) Bun.sleepSync(delay);",
-    "const store = createStateStore(",
+    "const store = createSingleStateStore(",
     "  {",
     '    level: "local",',
     "    workspaceId: workspaceId,",
@@ -241,7 +241,7 @@ describe("AC-03 a fence held beyond the bound yields exactly one typed refusal",
           sleeps.push(milliseconds);
         },
       }) as StateRuntimeEdge;
-      const store = createStateStore(identity, { driver: "jsonl", edge });
+      const store = createSingleStateStore(identity, { driver: "jsonl", edge });
 
       const refused = store.acquireFence("late-writer");
 

@@ -15,16 +15,19 @@
  * measurement never pays the quadratic cost of seeding through the store.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import {
   STATE_SCHEMA_VERSION,
+  STATE_SHARD_LIVE_BOUND_BYTES,
   type StateFenceHandle,
   type StateStoreIdentity,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import type { StateRuntimeEdge } from "../../packages/core/src/state/index";
-import { createNodeStateEdge, createStateStore } from "../../packages/core/src/state/index";
+import { createNodeStateEdge, createSingleStateStore } from "../../packages/core/src/state/index";
+import { verifyLedger } from "../../packages/core/src/state/ledger";
 import {
   independentChecksum,
   ledgerPath,
@@ -159,7 +162,10 @@ describe("AC-01 one append reads a bounded tail at 10k, 50k and 200k records", (
         const identity = makeIdentity(root);
         const ledgerBytes = seedLedger(identity, records);
         const counter: ByteCounter = { bytes: 0 };
-        const store = createStateStore(identity, { driver: "jsonl", edge: countingEdge(counter) });
+        const store = createSingleStateStore(identity, {
+          driver: "jsonl",
+          edge: countingEdge(counter),
+        });
 
         const acquired = store.acquireFence("append-tail-writer");
         expect(acquired.ok).toBe(true);
@@ -170,20 +176,63 @@ describe("AC-01 one append reads a bounded tail at 10k, 50k and 200k records", (
           recordKey: "tail-probe",
           payload: { probe: records + 1 },
         });
-        const readBytes = counter.bytes;
-        store.releaseFence(acquired.value.handle);
-
+        const firstReadBytes = counter.bytes;
         expect(appended.ok).toBe(true);
         if (appended.ok) expect(appended.value.sequence).toBe(records + 1);
+
+        // GH-487: a ledger already past the 16 MiB live bound seals before the
+        // next append, so that one append reads the whole active segment once.
+        // The bounded-tail property is then measured on the next append, which
+        // reads only the fresh segment's window.
+        const sealsFirst = ledgerBytes > STATE_SHARD_LIVE_BOUND_BYTES;
+        let readBytes = firstReadBytes;
+        if (sealsFirst) {
+          expect(firstReadBytes).toBeGreaterThan(MAX_TAIL_READ_BYTES);
+          const archive = join(root, "archive");
+          expect(existsSync(archive)).toBe(true);
+          expect(readdirSync(archive).filter((name) => name.endsWith(".jsonl"))).toHaveLength(1);
+          counter.bytes = 0;
+          const second = store.append(acquired.value.handle, {
+            kind: "park",
+            recordKey: "tail-probe-2",
+            payload: { probe: records + 2 },
+          });
+          readBytes = counter.bytes;
+          expect(second.ok).toBe(true);
+          if (second.ok) expect(second.value.sequence).toBe(records + 2);
+        }
+        store.releaseFence(acquired.value.handle);
+
         // Non-vacuity: the append really read through the injected edge.
         expect(readBytes).toBeGreaterThan(0);
         expect(readBytes).toBeLessThanOrEqual(MAX_TAIL_READ_BYTES);
-        expect(readBytes).toBeLessThan(ledgerBytes);
+        if (!sealsFirst) expect(readBytes).toBeLessThan(ledgerBytes);
         measurements.push({ records, readBytes });
 
-        const after = loadLedger(identity);
-        expect(after.length).toBeGreaterThan(ledgerBytes);
-        expect(firstLedgerBreak(after)).toBeUndefined();
+        if (!sealsFirst) {
+          const after = loadLedger(identity);
+          expect(after.length).toBeGreaterThan(ledgerBytes);
+          expect(firstLedgerBreak(after)).toBeUndefined();
+        } else {
+          // The sealed segment and the fresh active segment each verify; the
+          // active starts at the derived base.
+          const archive = join(root, "archive");
+          const segment = readdirSync(archive).find((name) => name.endsWith(".jsonl"));
+          expect(segment).toBeDefined();
+          if (segment !== undefined) {
+            expect(verifyLedger(readFileSync(join(archive, segment), "utf8")).status).toBe(
+              "verified",
+            );
+          }
+          const active = verifyLedger(loadLedger(identity), STATE_SCHEMA_VERSION, records + 1);
+          expect(active.status).toBe("verified");
+          if (active.status === "verified") {
+            expect(active.records.map((record) => record.sequence)).toEqual([
+              records + 1,
+              records + 2,
+            ]);
+          }
+        }
       } finally {
         removeRoot(root);
       }

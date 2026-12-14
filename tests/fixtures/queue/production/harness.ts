@@ -31,7 +31,7 @@ import type {
 } from "../../../../packages/core/src/contracts/index";
 import {
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   STATE_SCHEMA_VERSION,
 } from "../../../../packages/core/src/state/index";
 import { streamStarterFromRunner } from "../../harness/stream";
@@ -380,7 +380,7 @@ export const createProductionQueueHarness = (
     },
     gitChildRunner: gitRunner,
   })(brand);
-  const store = createStateStore(
+  const store = createSingleStateStore(
     {
       level: "local",
       workspaceId: "default",

@@ -167,6 +167,7 @@ import {
   aggregateProjectMemberOutcomes,
   appendDispatchLanePush,
   appendDispatchLaneSync,
+  appendEffectsOnly,
   artifactAdvancedSince,
   assembleHarnessLiveness,
   type BundleReadReport,
@@ -194,6 +195,7 @@ import {
   contractConflictFlagsOf,
   corroborateDelivery,
   createDispatchLogSink,
+  createOutboxConsumer,
   createStateServiceClient,
   createStateSupervisionReadPort,
   createStateSupervisionWritePort,
@@ -238,6 +240,7 @@ import {
   type HostIndexRootProbe,
   handoverEntryOf,
   harnessAgentIdentityViolation,
+  isAsyncEffectIntent,
   isLargeChange,
   isLeaseStale,
   isRunInFlight,
@@ -323,6 +326,7 @@ import {
   readDispatchLaneWorktrees,
   readQueueEntries,
   readQueueParks,
+  readTelemetryAsyncIntent,
   recoverQueueParks,
   releaseLandedPeakParks,
   releaseQueueLease,
@@ -365,6 +369,9 @@ import {
   serializeHostIndexDocument,
   serializeIdentityMarker,
   spawnTitleFor,
+  spendChangeOutboxGap,
+  spendChangeOutboxGapIsEmpty,
+  spendChangeOutboxMissingSource,
   stateScopeEnvironmentName,
   stateScopeRoots,
   stateServiceLockLive,
@@ -513,6 +520,7 @@ import {
   type SeatBindingBasis,
   type SeatBindingProjectionRead,
   type SeatBindingSet,
+  type SpendChangeOutboxGap,
   STATE_SERVICE_AUDIT_PREFIX,
   STATE_SERVICE_LOCK_NAME,
   STATE_SERVICE_MIGRATION_PREFIX,
@@ -564,8 +572,11 @@ import {
   readMergeGateVerifications,
   readMergeTransactions,
   readSpendLedger,
+  restoreShard,
+  rollbackSplit,
   STATE_SCHEMA_VERSION,
   type StateTelemetryEntry,
+  splitStateRoot,
   workflowTransitionsFromRegistry,
 } from "@delivery-os/core/state";
 import { buildTokenOf, injectedBuildIdentity } from "./build-identity.js";
@@ -625,6 +636,25 @@ import type { CommandDefinition, CommandProgram } from "./index.js";
 import { createSecretRegistry, type SecretRegistry } from "./index.js";
 import { createBehindClosures } from "./production-behind.js";
 import { createStateServiceRuntime } from "./service-main.js";
+
+/**
+ * The change's named async-outbox gap (GH-490 DEC-07): the effect identities
+ * the delivered spend join cannot see yet. A shard whose intent ledger is
+ * unreadable is a state read failure elsewhere, never a silent zero here.
+ */
+const outboxGapOf = (
+  store: StateStorePort,
+  workItemRef: string,
+): SpendChangeOutboxGap | undefined => {
+  const read = store.readRecords(`outbox.async:${workItemRef}:`);
+  if (!read.ok) return undefined;
+  const intents = read.value.records
+    .filter((record) => record.kind === "outbox.effect")
+    .map((record) => record.payload)
+    .filter(isAsyncEffectIntent);
+  const gap = spendChangeOutboxGap(intents);
+  return spendChangeOutboxGapIsEmpty(gap) ? undefined : gap;
+};
 
 /**
  * The configuration-document codes the merge composition's configuration-read
@@ -1561,59 +1591,67 @@ const withWarning = (result: unknown, warning: string): unknown => {
  * a write prints one line). A read, a fence status, an integrity read, or a
  * command that never touches the store prints nothing.
  */
-const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePort => ({
-  identity: store.identity,
-  read: (request) => store.read(request),
-  readRecords: (prefix) => store.readRecords(prefix),
-  append: (handle, request) => {
-    mark();
-    return store.append(handle, request);
-  },
-  ...(store.appendBatch === undefined
-    ? {}
-    : {
-        appendBatch: (
-          handle: Parameters<NonNullable<StateStorePort["appendBatch"]>>[0],
-          requests: Parameters<NonNullable<StateStorePort["appendBatch"]>>[1],
-        ) => {
-          mark();
-          return store.appendBatch?.(handle, requests) as ReturnType<
-            NonNullable<StateStorePort["appendBatch"]>
-          >;
-        },
-      }),
-  replaceDocument: (handle, request) => {
-    mark();
-    return store.replaceDocument(handle, request);
-  },
-  acquireFence: (token) => {
-    mark();
-    return store.acquireFence(token);
-  },
-  releaseFence: (handle) => {
-    mark();
-    return store.releaseFence(handle);
-  },
-  fenceStatus: () => store.fenceStatus(),
-  recoverFence: (token) => {
-    mark();
-    return store.recoverFence(token);
-  },
-  checkIntegrity: () => store.checkIntegrity(),
-  repairTornTail: () => {
-    mark();
-    return store.repairTornTail();
-  },
-  salvage: (handle) => {
-    mark();
-    return store.salvage(handle);
-  },
-  readStoreArtifact: (request) => store.readStoreArtifact(request),
-  ensureStoreArtifact: (request) => {
-    mark();
-    return store.ensureStoreArtifact(request);
-  },
-});
+const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePort => {
+  const verifyShards = store.verifyShards;
+  const salvagePreview = store.salvagePreview;
+  return {
+    identity: store.identity,
+    read: (request) => store.read(request),
+    readRecords: (prefix) => store.readRecords(prefix),
+    append: (handle, request) => {
+      mark();
+      return store.append(handle, request);
+    },
+    ...(store.appendBatch === undefined
+      ? {}
+      : {
+          appendBatch: (
+            handle: Parameters<NonNullable<StateStorePort["appendBatch"]>>[0],
+            requests: Parameters<NonNullable<StateStorePort["appendBatch"]>>[1],
+          ) => {
+            mark();
+            return store.appendBatch?.(handle, requests) as ReturnType<
+              NonNullable<StateStorePort["appendBatch"]>
+            >;
+          },
+        }),
+    replaceDocument: (handle, request) => {
+      mark();
+      return store.replaceDocument(handle, request);
+    },
+    acquireFence: (token) => {
+      mark();
+      return store.acquireFence(token);
+    },
+    releaseFence: (handle) => {
+      mark();
+      return store.releaseFence(handle);
+    },
+    fenceStatus: () => store.fenceStatus(),
+    recoverFence: (token) => {
+      mark();
+      return store.recoverFence(token);
+    },
+    checkIntegrity: () => store.checkIntegrity(),
+    repairTornTail: () => {
+      mark();
+      return store.repairTornTail();
+    },
+    salvage: (handle) => {
+      mark();
+      return store.salvage(handle);
+    },
+    readStoreArtifact: (request) => store.readStoreArtifact(request),
+    ensureStoreArtifact: (request) => {
+      mark();
+      return store.ensureStoreArtifact(request);
+    },
+    ...(salvagePreview === undefined ? {} : { salvagePreview: () => salvagePreview() }),
+    ...(verifyShards === undefined
+      ? {}
+      : { verifyShards: (selector?: string) => verifyShards(selector) }),
+  };
+};
 
 /** Append one lazy warning to a handler outcome when the predicate became true. */
 const withLazyWarning = (
@@ -5257,6 +5295,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       nowIso,
       nowMs,
       newFenceToken,
+      // GH-490 PH-05: the real closeout producer co-builds its sync record and
+      // the change's spend-row intent in one batch through the seam.
+      spendRowEffect: true,
     });
 
     /**
@@ -10579,7 +10620,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           })),
           largeChange: isLargeChange(document),
         });
-        return answer.allowed ? false : true;
+        return !answer.allowed;
       })();
       const noFurtherRoundReason =
         latestReviewRound === undefined
@@ -10778,6 +10819,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       nowIso,
       appendRead: (record: ReadTelemetryRecord, ref: string) => {
+        // GH-490 PH-05 (AC-07, DEC-04, DEC-08): the read-telemetry effect goes
+        // through the enqueue seam. The delivered host-local row stays the
+        // durable read the brief folds; the seam additionally queues the
+        // `read-telemetry` intent, and a refusal keeps the delivered warning
+        // without ever gating the served read.
+        const seam = appendEffectsOnly({
+          store,
+          fenceToken: newFenceToken(),
+          workItemRef: ref,
+          intents: [readTelemetryAsyncIntent(record, ref)],
+        });
+        if (!seam.ok) return { ok: false, code: seam.code, detail: seam.path };
         const outcome = createNodeReadTelemetryStore(stateDirectory, ref).append(record);
         return outcome.ok
           ? { ok: true, path: outcome.path }
@@ -11064,6 +11117,143 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       obligation: obligationRuntime,
       state: {
         store,
+        // GH-487 API-07: the one-time split, its in-window rollback and the
+        // temporary-shard restore. Each opens its own runtime edge.
+        split: async (flags) => {
+          const edge = createNodeStateEdge();
+          if (flags["--rollback"] === true) {
+            const rolled = rollbackSplit({ edge, root: stateDirectory, workspaceId });
+            if (rolled.status === "rolled-back") {
+              return {
+                data: {
+                  arm: "state",
+                  verb: "split",
+                  status: "rolled-back",
+                  records: rolled.records,
+                },
+              };
+            }
+            if (rolled.status === "no-marker") {
+              return {
+                error: {
+                  kind: "state",
+                  code: "state.store.unknown",
+                  summary: "state split --rollback: no open cutover window",
+                },
+              };
+            }
+            if (rolled.status === "window-closed") {
+              return {
+                error: {
+                  kind: "state",
+                  code: "state.write.failed",
+                  summary: `state split --rollback: the window is closed (${rolled.detail})`,
+                },
+              };
+            }
+            return {
+              error: {
+                kind: "state",
+                code: rolled.code,
+                summary: `state split --rollback: ${rolled.detail}`,
+              },
+            };
+          }
+          const outcome = splitStateRoot({
+            edge,
+            root: stateDirectory,
+            workspaceId,
+            nowIso: nowIso(),
+          });
+          switch (outcome.status) {
+            case "already-split":
+              return {
+                data: {
+                  arm: "state",
+                  verb: "split",
+                  status: "already-split",
+                  marker: outcome.marker,
+                },
+              };
+            case "split":
+              return {
+                data: {
+                  arm: "state",
+                  verb: "split",
+                  status: "split",
+                  archivePath: outcome.archivePath,
+                  shards: outcome.shards,
+                  records: outcome.marker.sourceRecords,
+                  dualRun: outcome.dualRun,
+                },
+              };
+            case "torn":
+              return {
+                error: {
+                  kind: "state",
+                  code: "state.store.torn",
+                  summary: `state split: state.store.torn at record ${outcome.position}`,
+                },
+              };
+            case "schema":
+              return {
+                error: {
+                  kind: "state",
+                  code: "state.schema.mismatch",
+                  summary: `state split: state.schema.mismatch at record ${outcome.position}`,
+                },
+              };
+            default:
+              return {
+                error: {
+                  kind: "state",
+                  code: outcome.code,
+                  summary: `state split: ${outcome.detail}`,
+                },
+              };
+          }
+        },
+        restore: async (flags) => {
+          const edge = createNodeStateEdge();
+          const ref = typeof flags["--shard"] === "string" ? flags["--shard"] : undefined;
+          if (ref === undefined) {
+            return {
+              error: {
+                kind: "fallback",
+                code: "fallback.invocation",
+                summary: "state restore requires --shard <canonicalRef>",
+              },
+            };
+          }
+          const target =
+            typeof flags["--to"] === "string" ? flags["--to"] : `${stateDirectory}/restore-${ref}`;
+          const outcome = restoreShard({
+            edge,
+            sourceDirectory: `${stateDirectory}/changes/${ref}`,
+            targetDirectory: target,
+            workspaceId,
+            digest: (text) => edge.digestSha256?.(text) ?? String(text.length),
+          });
+          if (outcome.status !== "restored") {
+            return {
+              error: {
+                kind: "state",
+                code: outcome.status === "empty" ? "state.store.unknown" : outcome.code,
+                summary: `state restore: ${outcome.status}`,
+              },
+            };
+          }
+          return {
+            data: {
+              arm: "state",
+              verb: "restore",
+              path: outcome.path,
+              records: outcome.records,
+              segments: outcome.segments,
+              digest: outcome.digest,
+            },
+          };
+        },
         // GH-489 PH-02: the resident state-service command family. The lock and
         // socket live in the verified host root; the snapshot, telemetry and
         // audit artifacts and the ledger live in the project state root.
@@ -11086,7 +11276,32 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           }),
           store,
           unit: `${brand.binaryName}-state.service`,
+          binaryName: brand.binaryName,
           newToken: () => globalThis.crypto.randomUUID(),
+          // GH-490 RFIND-20: the production drainer's concrete consumer. The
+          // drain hands it the loaded shard's own append surface, so an applied
+          // effect writes the delivered row into that shard; the host-local
+          // read record is written idempotently by its own delivered store.
+          outboxConsumerFactory: (ports) =>
+            createOutboxConsumer({
+              append: ports.append,
+              records: ports.records,
+              readTelemetry: (record, ref) => {
+                const read = createNodeReadTelemetryStore(stateDirectory, ref).read();
+                if (
+                  read.ok &&
+                  read.records.some(
+                    (existing) =>
+                      existing.kind === record.kind &&
+                      existing.role === record.role &&
+                      existing.occurredAt === record.occurredAt,
+                  )
+                ) {
+                  return false;
+                }
+                return createNodeReadTelemetryStore(stateDirectory, ref).append(record).ok;
+              },
+            }),
         }),
         repairedBy: "pm",
         // GH-472 AC-02: the operator recovery names the invoked fence attempt.
@@ -11429,7 +11644,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               tokens: entry.tokens,
             })),
           });
-          return { ok: true, report: folded.data, join };
+          const outboxGap = outboxGapOf(store, selection.workItemRef);
+          return {
+            ok: true,
+            report: folded.data,
+            join,
+            ...(outboxGap === undefined ? {} : { outbox: outboxGap }),
+          };
         },
       },
       // The metrics read side is composed unconditionally over the same store
@@ -11808,11 +12029,24 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
         const join = joinSpendByRunId({ ref: workItemRef, records, events });
         const figures = joinFigures(join);
-        const status = read.ok ? measurementStatus(join) : ("UNAVAILABLE" as const);
+        // GH-490 PH-05 (AC-09, DEC-07): a pending, dead-lettered or dropped
+        // effect is a named gap. The row is PARTIAL with those identities as
+        // missingSource instead of rendering a zero the join cannot see.
+        const outboxGap = outboxGapOf(store, workItemRef);
+        const outboxMissingSource =
+          outboxGap === undefined ? undefined : spendChangeOutboxMissingSource(outboxGap);
+        const status =
+          outboxMissingSource !== undefined
+            ? ("PARTIAL" as const)
+            : read.ok
+              ? measurementStatus(join)
+              : ("UNAVAILABLE" as const);
         // F-12: a read failure is reported as itself, never as telemetry absence.
-        const missingSource = read.ok
-          ? measurementMissingSource(join, status)
-          : `spend ledger unreadable for ${workItemRef}`;
+        const missingSource =
+          outboxMissingSource ??
+          (read.ok
+            ? measurementMissingSource(join, status)
+            : `spend ledger unreadable for ${workItemRef}`);
         const aggregates = measurementAggregates(join);
         const seats = measurementSeats(
           read.ok

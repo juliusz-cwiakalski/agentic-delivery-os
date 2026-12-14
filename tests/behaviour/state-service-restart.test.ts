@@ -16,15 +16,17 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
-import { verifyLedger } from "../../packages/core/src/state/ledger";
 import {
-  createStateServiceEngine,
-  createStateServiceGroupCommitWriter,
-  decodeStateServiceFrame,
-  encodeStateServiceFrame,
-  encodeStateServiceSnapshot,
-  loadStateServiceShard,
-} from "../../packages/core/src/state/service/index";
+  createStateServiceRuntime,
+  type StateServiceComposition,
+} from "../../packages/cli/src/service-main";
+import {
+  createOutboxConsumer,
+  drainOutboxOnce,
+  intentsOfShard,
+  storeShardPort,
+} from "../../packages/core/src/app/outbox-drainer";
+import type { AsyncEffectIntent } from "../../packages/core/src/contracts/index";
 import {
   STATE_SCHEMA_VERSION,
   type StateJsonValue,
@@ -36,10 +38,15 @@ import {
   type StateStoreIdentity,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
+import { verifyLedger } from "../../packages/core/src/state/ledger";
 import {
-  createStateServiceRuntime,
-  type StateServiceComposition,
-} from "../../packages/cli/src/service-main";
+  createStateServiceEngine,
+  createStateServiceGroupCommitWriter,
+  decodeStateServiceFrame,
+  encodeStateServiceFrame,
+  encodeStateServiceSnapshot,
+  loadStateServiceShard,
+} from "../../packages/core/src/state/service/index";
 
 const SNAPSHOT_AT = 2_000;
 const TAIL_RECORDS = 500;
@@ -127,6 +134,7 @@ const buildComposedHarness = (input: {
   readonly hostRoot: string;
   readonly ledgerPath: string;
   readonly snapshotPath: string;
+  readonly outboxConsumerFactory?: StateServiceComposition["outboxConsumerFactory"];
 }): ComposedHarness => {
   const base = createNodeServiceEdge();
   const counters = { readTexts: 0, bytes: 0, offsets: [] as number[] };
@@ -193,6 +201,9 @@ const buildComposedHarness = (input: {
     store: stubStore(identity),
     unit: "jaiship-state.service",
     newToken: () => "restart-token",
+    ...(input.outboxConsumerFactory === undefined
+      ? {}
+      : { outboxConsumerFactory: input.outboxConsumerFactory }),
   };
 
   return {
@@ -520,21 +531,27 @@ describe("TC-04 composed start keeps pre-snapshot history", () => {
       expect(status?.records).toBe(COMPOSED_SEQ);
       expect(status?.seq).toBe(COMPOSED_SEQ);
 
-      // A replay of a pre-snapshot append lands nothing new.
+      // A replay of a pre-snapshot append lands nothing new. GH-487: the probe
+      // uses the first group-scoped pre-snapshot record; a change-scoped record
+      // now requires its shard selector (AC-28) and is covered by the service
+      // shard proofs.
+      const probe = COMPOSED_PRE_SNAPSHOT[1];
+      expect(probe).toBeDefined();
+      if (probe === undefined) return;
       const before = harness.edge.byteSize(ledgerPath);
       client.request(8, {
         operation: "append",
         append: {
-          kind: PHASE_RECORD.kind,
-          recordKey: PHASE_RECORD.recordKey,
-          payload: PHASE_RECORD.payload,
+          kind: probe.kind,
+          recordKey: probe.recordKey,
+          payload: probe.payload,
         },
       });
       const replay = replyBody(client, 8) as
         | { readonly sequence: number; readonly replayed: boolean }
         | undefined;
       expect(replay?.replayed).toBe(true);
-      expect(replay?.sequence).toBe(1);
+      expect(replay?.sequence).toBe(2);
       expect(harness.edge.byteSize(ledgerPath)).toBe(before);
 
       client.request(9, { operation: "status" });
@@ -628,6 +645,262 @@ describe("TC-04 composed start is snapshot-bounded", () => {
     } finally {
       harness?.release();
       if (startPromise !== undefined) await startPromise.catch(() => undefined);
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+});
+
+/* ---------------- GH-490 AC-02/AC-04: the outbox drains per shard --------- */
+
+describe("AC-02/AC-04 the drain starts with each shard, resumes the epoch, and dead-letters at the bound", () => {
+  const intent = (effectId: string, ref: string): AsyncEffectIntent => ({
+    schema: "delivery.outbox.effect.async.v1",
+    effectId,
+    class: "telemetry",
+    ref,
+    target: `commit.telemetry:${ref}`,
+    state: "queued",
+    attempts: 0,
+    idempotencyKey: `outbox-async:telemetry:commit.telemetry:${ref}:${effectId}`,
+    content: { schemaId: "delivery.commit.telemetry.v1" },
+    recordedAt: "2026-12-13T10:00:00.000Z",
+  });
+
+  test("the group drain applies once, a change shard drains when it loads, and a restart resumes the epoch", async () => {
+    const { makeRoot, removeRoot, identityFor } = await import("../fixtures/state/shard-harness");
+    const { createStateStore, createNodeStateEdge } = await import(
+      "../../packages/core/src/state/index"
+    );
+    const root = makeRoot("gh490-outbox-drain");
+    try {
+      const store = createStateStore(identityFor(root), {
+        driver: "jsonl" as const,
+        edge: createNodeStateEdge(),
+      });
+      const seed = (workItemRef: string, value: AsyncEffectIntent): void => {
+        const acquired = store.acquireFence(
+          `seed-${value.effectId}`,
+          workItemRef === "" ? undefined : workItemRef,
+        );
+        if (!acquired.ok) throw new Error("seed fence refused");
+        const appended = store.append(acquired.value.handle, {
+          kind: "outbox.effect",
+          recordKey: `outbox.async:${workItemRef}:${value.effectId}`,
+          payload: value as never,
+          workItemRef,
+        });
+        store.releaseFence(acquired.value.handle);
+        if (!appended.ok) throw new Error("seed append failed");
+      };
+      seed("", { ...intent("group-effect", ""), ref: "" });
+      seed("GH-491", { ...intent("change-effect", "GH-491"), ref: "GH-491" });
+
+      const applied: string[] = [];
+      const consumer = {
+        apply: async (value: AsyncEffectIntent) => {
+          applied.push(value.effectId);
+          return { status: "applied" as const };
+        },
+      };
+      let clock = 1_000;
+      const nowMs = () => clock;
+
+      // The group store drains at start; the change shard is not loaded yet.
+      const group = await drainOutboxOnce({
+        shard: storeShardPort(store, "group", () => `group-${String(clock)}`),
+        shardKey: "group",
+        consumer,
+        nowMs,
+        newFenceToken: () => `drain-${String(clock)}`,
+      });
+      expect(group.applied).toBe(1);
+      expect(applied).toEqual(["group-effect"]);
+
+      // The change shard's drain starts when that shard first loads.
+      const change = await drainOutboxOnce({
+        shard: storeShardPort(store, "GH-491", () => `change-${String(clock)}`),
+        shardKey: "GH-491",
+        consumer,
+        nowMs,
+        newFenceToken: () => `drain-${String(clock)}`,
+      });
+      expect(change.applied).toBe(1);
+      expect(applied).toEqual(["group-effect", "change-effect"]);
+
+      // A second drain over an applied effect applies nothing.
+      const again = await drainOutboxOnce({
+        shard: storeShardPort(store, "group", () => `group-again-${String(clock)}`),
+        shardKey: "group",
+        consumer,
+        nowMs,
+        newFenceToken: () => `drain-again-${String(clock)}`,
+      });
+      expect(again.applied).toBe(0);
+      expect(applied).toHaveLength(2);
+
+      // A failing apply retries with the declared backoff and the epoch is
+      // durable: a restart resumes the attempt count and reaches the bound.
+      clock = 2_000;
+      seed("", { ...intent("failing", ""), effectId: "failing", ref: "" });
+      const failing = {
+        apply: async () => ({ status: "failed" as const, failure: "boom" }),
+      };
+      const waits: number[] = [];
+      const firstFailure = await drainOutboxOnce({
+        shard: storeShardPort(store, "group", () => `fail-${String(clock)}`),
+        shardKey: "group",
+        consumer: failing,
+        nowMs,
+        newFenceToken: () => `fail-${String(clock)}`,
+        wait: async (milliseconds) => {
+          waits.push(milliseconds);
+        },
+      });
+      expect(firstFailure.failed).toBe(1);
+      expect(waits).toEqual([1_000]);
+      const afterFirst = intentsOfShard(
+        storeShardPort(store, "group", () => `read-${String(clock)}`),
+      ).find((value) => value.effectId === "failing");
+      expect(afterFirst).toMatchObject({ state: "queued", attempts: 1, lastFailure: "boom" });
+
+      // Each later drain resumes the durable count; the fifth attempt
+      // dead-letters and no later drain retries it.
+      for (let attempt = 2; attempt <= 5; attempt += 1) {
+        clock += 2_000;
+        await drainOutboxOnce({
+          shard: storeShardPort(store, "group", () => `fail-${String(clock)}`),
+          shardKey: "group",
+          consumer: failing,
+          nowMs,
+          newFenceToken: () => `fail-${String(clock)}`,
+          wait: async (milliseconds) => {
+            clock += milliseconds;
+          },
+        });
+      }
+      const deadLettered = intentsOfShard(
+        storeShardPort(store, "group", () => `read-${String(clock)}`),
+      ).find((value) => value.effectId === "failing");
+      expect(deadLettered).toMatchObject({
+        state: "dead-lettered",
+        attempts: 5,
+        lastFailure: "boom",
+      });
+      clock += 60_000;
+      const afterDeadLetter = await drainOutboxOnce({
+        shard: storeShardPort(store, "group", () => `final-${String(clock)}`),
+        shardKey: "group",
+        consumer: failing,
+        nowMs,
+        newFenceToken: () => `final-${String(clock)}`,
+      });
+      expect(afterDeadLetter.applied + afterDeadLetter.failed + afterDeadLetter.deadLettered).toBe(
+        0,
+      );
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+/* ------- GH-490 RFIND-20: the production consumer drains for real -------- */
+
+describe("RFIND-20 the composed service drains a durable intent through the concrete consumer", () => {
+  test("a started service applies a seeded change-shard intent with no fake consumer", async () => {
+    const base = mkdtempSync(join(tmpdir(), "gh490-drain-e2e-"));
+    let harness: ComposedHarness | undefined;
+    let startPromise: Promise<unknown> | undefined;
+    try {
+      const ref = "GH-490";
+      const root = join(base, "shard");
+      const hostRoot = join(base, "host");
+      const edge = createNodeServiceEdge();
+      edge.ensurePrivateDirectory(root);
+      edge.ensurePrivateDirectory(hostRoot);
+      const shardDirectory = join(root, "changes", ref);
+      edge.ensurePrivateDirectory(shardDirectory);
+      const shardLedger = join(shardDirectory, "ledger.default.jsonl");
+      const intent = {
+        schema: "delivery.outbox.effect.async.v1",
+        effectId: "seeded-1",
+        class: "telemetry",
+        ref,
+        target: `commit.telemetry:${ref}`,
+        state: "queued",
+        attempts: 0,
+        idempotencyKey: "outbox-async:telemetry:seeded-1",
+        recordedAt: "2026-12-13T10:00:00.000Z",
+        content: {
+          schemaId: "delivery.commit.telemetry.v1",
+          changeRef: ref,
+          phaseId: "delivery",
+          commitSha: "abc123",
+          messageSource: "model",
+          transport: "core-inference",
+          tokenSpend: { inputTokens: 1, outputTokens: 1 },
+          landedAt: "2026-12-13T10:00:00.000Z",
+          transitionId: "t-seed",
+        },
+      };
+      const seedWriter = createStateServiceGroupCommitWriter(edge, createStateServiceEngine());
+      const seeded = seedWriter.appendBatch({ path: shardLedger }, [
+        {
+          kind: "outbox.effect",
+          recordKey: `outbox.async:${ref}:seeded-1`,
+          workItemRef: ref,
+          payload: intent as never,
+        },
+      ]);
+      expect(seeded.ok).toBe(true);
+
+      harness = buildComposedHarness({
+        root,
+        hostRoot,
+        ledgerPath: join(root, "ledger.default.jsonl"),
+        snapshotPath: join(root, "snapshot.default.json"),
+        outboxConsumerFactory: (ports) =>
+          createOutboxConsumer({ append: ports.append, records: ports.records }),
+      });
+      const runtime = createStateServiceRuntime(harness.composition);
+      startPromise = runtime.start({ foreground: true });
+      await withTimeout(harness.listening, "drain start");
+      const handler = harness.connectionHandler();
+      if (handler === undefined) throw new Error("the service registered no connection handler");
+      const client = openComposedClient(handler);
+      // The touch loads the change shard, which starts its drain.
+      client.request(2, {
+        operation: "readRecords",
+        shard: { root, shard: ref },
+        readRecords: { atSeq: 1, keyPrefix: `outbox.async:${ref}:` },
+      } as never);
+
+      const deadline = Date.now() + 8_000;
+      const readShard = (): string => edge.readText(shardLedger) ?? "";
+      const drained = (): boolean => {
+        const text = readShard();
+        return text.includes("commit.telemetry") && text.includes('"state":"applied"');
+      };
+      while (!drained() && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      const text = readShard();
+      expect(text).toContain("commit.telemetry");
+      const records = text
+        .trim()
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+      const telemetry = records.filter((record) => record.kind === "commit.telemetry");
+      expect(telemetry).toHaveLength(1);
+      const telemetryPayload = telemetry[0]?.payload as Record<string, unknown>;
+      expect(telemetryPayload.transitionId).toBe("t-seed");
+      const intents = records
+        .filter((record) => record.kind === "outbox.effect")
+        .map((record) => record.payload as Record<string, unknown>);
+      expect(intents.at(-1)?.state).toBe("applied");
+    } finally {
+      harness?.release();
+      await startPromise;
       rmSync(base, { recursive: true, force: true });
     }
   });

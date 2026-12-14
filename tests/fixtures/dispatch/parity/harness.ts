@@ -47,7 +47,7 @@ import type {
 import {
   appendEconomicsRestartEvent,
   createNodeStateEdge,
-  createStateStore,
+  createSingleStateStore,
   readEconomicsRecords,
   STATE_SCHEMA_VERSION,
 } from "../../../../packages/core/src/state/index";
@@ -225,6 +225,14 @@ export type ParityHarnessOptions = {
    */
   readonly credentialReferences?: readonly CredentialReference[];
   /**
+   * The offline store's fence-wait bound injected as the composition's
+   * invocation fact (GH-518 API-3). A case that holds a fence and relies on the
+   * claim retry budget fast pins a short bound here instead of sleeping the
+   * production default between claim attempts. Absent keeps the delivered
+   * default.
+   */
+  readonly fenceWaitMs?: number;
+  /**
    * An observability seam over the main state store (GH-354 §7.2). The composed
    * program keeps using the returned port, so a case can count reads without
    * changing the state location. Absent leaves the store exactly as opened.
@@ -392,7 +400,7 @@ lane:
   }).scope.stateLocation;
 
   const openStore = (): StateStorePort =>
-    createStateStore(
+    createSingleStateStore(
       {
         level: "local",
         workspaceId: "default",
@@ -559,7 +567,11 @@ lane:
   };
   const composer: EntrypointComposer = (composedBrand, invocation) =>
     createProductionComposer(compositionFacts)(composedBrand, invocation);
-  const program = composer(brand);
+  const program = composer(brand, {
+    command: "dispatch",
+    groupScoped: false,
+    ...(options.fenceWaitMs === undefined ? {} : { fenceWaitMs: options.fenceWaitMs }),
+  });
 
   const run = async (argv?: readonly string[]): Promise<ParityRunResult> => {
     const out: string[] = [];

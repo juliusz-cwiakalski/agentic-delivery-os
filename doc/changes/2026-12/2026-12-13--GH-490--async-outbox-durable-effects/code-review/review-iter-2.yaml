@@ -1,0 +1,81 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-490
+branch: feat/GH-490/async-outbox-durable-effects
+status: PASS
+summary: >-
+  Round 2 targeted the remediation delta, not a full reread. All four round-1
+  findings are addressed: RFIND-20 (the production drainer is real — production.ts
+  wires outboxConsumerFactory -> createOutboxConsumer, service-main builds one consumer
+  per loaded shard, and the restart suite starts the real runtime with a seeded queued
+  intent and observes the applied commit.telemetry row with no fake consumer);
+  RFIND-21 (TC-06 exercises status/list/show/replay over dead/dropped/applied, the
+  unknown id refusal, and read verbs writing nothing); RFIND-22 (TC-01 drives the real
+  appendWithEffects/appendCloseoutWithEffects seams: one batch, sync first, one flush,
+  crash before/after, lost-ack replay lands nothing, offline intent-first then drain
+  once); RFIND-23 (the live seam no longer appends commit.telemetry synchronously; the
+  consumer writes it). Two non-material findings are recorded: RFIND-24 (contract) the
+  revised DEC-08 says commit.telemetry is async offline too, but the delivered offline
+  path keeps the delivered row and the queued intent is a consumer no-op — a wording
+  over-claim, runtime sound; RFIND-25 (process) the coder additively edited two
+  acceptance files still marked access: read to carry TC-06/TC-01. All phase suites,
+  the two unedited acceptance files, the structure checks and both typechecks are green.
+  Verdict pass. Security second seat: the harness exposes no seat primitive, so the
+  required second seat for the active `security` flag could not run; disclosed, not a pass.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+publication:
+  state: draft
+  published_at: null
+  summary_url: null
+  published_count: 0
+  error_count: 0
+  errors: []
+findings:
+  - id: RFIND-24
+    severity: low
+    confidence: high
+    category: contract
+    location: packages/core/src/domain/commit-act.ts:455
+    message: >-
+      DEC-08 (revision 75) states the commit primitive appends no delivered
+      commit.telemetry row synchronously and commit.telemetry is async on the live and
+      offline paths alike, but the delivered offline path still appends the row
+      (telemetryDeferred is true only when liveService) and makes the queued intent a
+      consumer no-op. The decision over-claims the offline path.
+    suggestion: >-
+      Record the offline exception in DEC-08 (live defers the row to the consumer;
+      offline keeps the delivered row and the consumer idempotently no-ops it) or
+      declare and update the read-only suites that force the offline row.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: RFIND-25
+    severity: low
+    confidence: high
+    category: process
+    location: tests/behaviour/state-service-process.test.ts:227
+    message: >-
+      The coder additively edited two acceptance files the plan still marks access:
+      read (state-service-process.test.ts TC-06, state-service-crash-idempotency.test.ts
+      TC-01) to carry the missing proofs. Existing assertions are intact and the new
+      tests exercise the real code, but the plan's access markers are now stale.
+    suggestion: >-
+      Move these cases to coder-owned files, or let the acceptance-author own them and
+      update the plan's access markers so plan and delivery agree.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+reviewed_at: 2026-12-13T08:48:53Z
+next_step: PROCEED

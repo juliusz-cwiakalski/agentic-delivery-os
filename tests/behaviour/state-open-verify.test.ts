@@ -21,7 +21,7 @@ import {
   type StateStoreIdentity,
 } from "../../packages/core/src/contracts/index";
 import type { StateRuntimeEdge } from "../../packages/core/src/state/index";
-import { createNodeStateEdge, createStateStore } from "../../packages/core/src/state/index";
+import { createNodeStateEdge, createSingleStateStore } from "../../packages/core/src/state/index";
 import {
   independentChecksum,
   ledgerPath,
@@ -87,7 +87,7 @@ describe("PROOF-10 the open-time flag verifies at construction", () => {
 
       // Flag absent: construction reads no record; the first explicit read does.
       const eager: ReadCounter = { ledger: 0 };
-      const lazy = createStateStore(identity, {
+      const lazy = createSingleStateStore(identity, {
         driver: "jsonl",
         edge: countingEdge(identity, eager),
       });
@@ -102,7 +102,7 @@ describe("PROOF-10 the open-time flag verifies at construction", () => {
 
       // Flag present: the full verification runs at construction, once.
       const verified: ReadCounter = { ledger: 0 };
-      const eagerStore = createStateStore(identity, {
+      const eagerStore = createSingleStateStore(identity, {
         driver: "jsonl",
         edge: countingEdge(identity, verified),
         verifyOnOpen: true,
@@ -125,7 +125,7 @@ describe("PROOF-10 the open-time flag verifies at construction", () => {
       const before = readFileSync(ledgerPath(identity));
 
       const counter: ReadCounter = { ledger: 0 };
-      const store = createStateStore(identity, {
+      const store = createSingleStateStore(identity, {
         driver: "jsonl",
         edge: countingEdge(identity, counter),
         verifyOnOpen: true,
@@ -163,7 +163,7 @@ describe("PROOF-10 the open-time flag verifies at construction", () => {
       const before = readFileSync(ledgerPath(identity));
 
       const counter: ReadCounter = { ledger: 0 };
-      const store = createStateStore(identity, {
+      const store = createSingleStateStore(identity, {
         driver: "jsonl",
         edge: countingEdge(identity, counter),
         verifyOnOpen: true,
@@ -192,7 +192,7 @@ describe("PROOF-10 the open-time flag verifies at construction", () => {
       tamperChecksumAt(identity, 3);
 
       const counter: ReadCounter = { ledger: 0 };
-      const store = createStateStore(identity, {
+      const store = createSingleStateStore(identity, {
         driver: "jsonl",
         edge: countingEdge(identity, counter),
       });

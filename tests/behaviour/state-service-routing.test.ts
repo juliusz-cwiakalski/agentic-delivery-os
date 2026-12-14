@@ -91,7 +91,9 @@ describe("TC-14 the live-service client routes every port method", () => {
     expect(client.fenceStatus().held).toBe(false);
     expect(client.releaseFence(handle).ok).toBe(true);
     expect(client.recoverFence("fence-token").ok).toBe(false);
-    expect(client.checkIntegrity().ok).toBe(false);
+    // GH-487 RFIND-22: the service now answers integrity/verify through the
+    // shard admin, so the client routes it successfully.
+    expect(client.checkIntegrity().ok).toBe(true);
     expect(client.repairTornTail().ok).toBe(false);
     expect(client.salvage(handle).ok).toBe(false);
     expect(client.readStoreArtifact({ name: "header.json" }).ok).toBe(false);

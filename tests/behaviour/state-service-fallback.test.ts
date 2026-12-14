@@ -14,7 +14,7 @@ import { composeProductionStateStore } from "../../packages/cli/src/production";
 import { createProductionComposer } from "../../packages/cli/src/production";
 import { type CommandProgram, runCli } from "../../packages/cli/src/index";
 import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
-import { createNodeStateEdge, createStateStore } from "../../packages/core/src/state/index";
+import { createNodeStateEdge, createSingleStateStore } from "../../packages/core/src/state/index";
 import type {
   StateServiceClientTransportPort,
   StateStoreIdentity,
@@ -37,7 +37,7 @@ const identityFor = (directory: string): StateStoreIdentity => ({
 });
 
 const offlineStore = (identity: StateStoreIdentity) =>
-  createStateStore(identity, { driver: "jsonl", edge: createNodeStateEdge() });
+  createSingleStateStore(identity, { driver: "jsonl", edge: createNodeStateEdge() });
 
 const liveLock = (hostRoot: string): void => {
   mkdirSync(hostRoot, { recursive: true });

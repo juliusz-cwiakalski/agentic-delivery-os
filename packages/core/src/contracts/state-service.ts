@@ -58,6 +58,7 @@ export const STATE_SERVICE_OPERATIONS = [
   "checkIntegrity",
   "repairTornTail",
   "salvage",
+  "salvagePreview",
   "recoverFence",
   "status",
   "stats",
@@ -116,6 +117,8 @@ export type StateServiceClientIdentity = {
 export type StateServiceShardDescriptor = {
   readonly root: string;
   readonly seq: number;
+  /** The shard key this descriptor names (GH-487); absent on a pre-shard reply. */
+  readonly shard?: string;
 };
 
 /* ------------------------------- handshake ------------------------------- */
@@ -189,6 +192,8 @@ export type StateServiceRecordsOutcome = {
 export type StateServiceAppendOutcome = {
   readonly sequence: number;
   readonly checksum: string;
+  /** The shard key the acknowledgement names (GH-487 AC-12). */
+  readonly shard?: string;
   readonly replayed: boolean;
 };
 
@@ -255,6 +260,8 @@ export type StateServiceFoldOutcome =
 /** One shard target for an admin operation. */
 export type StateServiceShardTarget = {
   readonly root: string;
+  /** The shard key a selector carries (GH-487); absent means the group store. */
+  readonly shard?: string;
 };
 
 /** One fence request or fence recovery request. */
@@ -296,6 +303,7 @@ export type StateServiceOperationRequest =
   | { readonly operation: "checkIntegrity"; readonly shard: StateServiceShardTarget }
   | { readonly operation: "repairTornTail"; readonly shard: StateServiceShardTarget }
   | { readonly operation: "salvage"; readonly shard: StateServiceShardTarget }
+  | { readonly operation: "salvagePreview"; readonly shard: StateServiceShardTarget }
   | { readonly operation: "recoverFence"; readonly fence: StateServiceFenceRequest }
   | { readonly operation: "status" }
   | { readonly operation: "stats" }
@@ -309,6 +317,8 @@ export type StateServiceOperationRequest =
 export type StateServiceRequestFrame = {
   readonly frame: "request";
   readonly requestId: number;
+  /** The shard selector (GH-487); absent means the primary group store. */
+  readonly shard?: StateServiceShardTarget;
 } & StateServiceOperationRequest;
 
 /**
@@ -368,6 +378,25 @@ export type StateServiceTelemetrySnapshot = {
   readonly appendRatePerSec: number;
   readonly clientWaitMs: number;
   readonly snapshotCadenceFrames: number;
+  /**
+   * The per-shard outbox lag (GH-490 API-5): one entry per served shard, the
+   * group store and every change shard, computed by one fold over that shard's
+   * intents. An unloaded or unreadable shard is `unknown` and never counted as
+   * zero.
+   */
+  readonly outbox?: readonly StateServiceShardOutboxLag[];
+};
+
+/** One served shard's outbox lag; `unknown` carries no counts. */
+export type StateServiceShardOutboxLag = {
+  readonly shard: string;
+  readonly state: "known" | "unknown";
+  readonly pending?: number;
+  readonly inFlight?: number;
+  readonly applied?: number;
+  readonly deadLettered?: number;
+  readonly dropped?: number;
+  readonly oldestAgeMs?: number;
 };
 
 /** The `status` reply: the shard identity and its applied position. */

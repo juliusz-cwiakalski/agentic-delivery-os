@@ -6,12 +6,12 @@ ados_distribution: internal
 id: SPEC-MEASUREMENT-BASELINE
 status: Current
 created: 2026-10-31
-last_updated: 2026-12-01
+last_updated: 2026-12-13
 owners: ["engineering"]
 service: delivery-os measurement substrate
-summary: "The committed, schema-versioned measurement log at schema version 3: its path, its one-row-per-change-folder spine, the four bash-era MET- metric definitions, the four additive cost figures (MET-TOKENS-PHASE, MET-TOKENS-GATE, MET-CATCHES-GATE, MET-ROUNDS-GATE) with their INS- instrumentation slices and declared pairings, the per-row cost block with its join-manifest provenance, the value-preserving v2 to v3 migration, the MEASURED/PARTIAL/UNAVAILABLE status semantics, the source-traceability rule, the fixed window, the closeout writer, and the comparison protocol. The log is canonical data; this spec describes the contract and does not restate values."
+summary: "The committed, schema-versioned measurement log at schema version 3: its path, its one-row-per-change-folder spine, the four bash-era MET- metric definitions, the four additive cost figures (MET-TOKENS-PHASE, MET-TOKENS-GATE, MET-CATCHES-GATE, MET-ROUNDS-GATE) with their INS- instrumentation slices and declared pairings, the per-row cost block with its join-manifest provenance, the value-preserving v2 to v3 migration, the MEASURED/PARTIAL/UNAVAILABLE status semantics including the PARTIAL row a pending, dead-lettered or dropped async outbox effect produces, the source-traceability rule, the fixed window, the closeout writer, and the comparison protocol. The log is canonical data; this spec describes the contract and does not restate values."
 links:
-  related_changes: ["GH-186", "GH-296", "GH-299", "GH-434"]
+  related_changes: ["GH-186", "GH-296", "GH-299", "GH-434", "GH-490"]
   decisions: ["ODR-0002"]
   contracts:
     - "doc/planning/oss-tooling/measurement-baseline.yaml"
@@ -52,7 +52,7 @@ The log is a user-facing document registered with the forbidden-literal check. I
 - **Four baseline metric definitions:** `MET-CEREMONY-SHARE`, `MET-CYCLE-TIME`, `MET-CI-FAILURE-RATE`, and `MET-FALSE-SIGNAL-INCIDENTS`. `MET-` is the metric-definition prefix adopted by ODR-0002, with the log as its allocator.
 - **Four additive cost definitions:** `MET-TOKENS-PHASE`, `MET-TOKENS-GATE`, `MET-CATCHES-GATE` and `MET-ROUNDS-GATE`, each `measurement_kind: host-local-captured`, each naming its `INS-` instrumentation slices and its limitation. `INS-` is a registered slug row of the identifier register with the log as its single allocator.
 - **One row per change folder:** The spine is `changes[]`, one row per change folder, keyed by `change_folder`, with `pm_notes` retained where it existed. A row whose folder cannot be derived from its `pm_notes` parent records `change_folder: null` with a limitation; it is never dropped.
-- **A cost block on every row:** Every row carries a `cost` block whose `status` is `MEASURED`, `PARTIAL` or `UNAVAILABLE`, its four figures, its per-phase, per-seat and per-gate aggregates, its join-manifest provenance and, when the status is not `MEASURED`, a `missingSource` reason. A pre-v3 row migrated in place carries an empty block with `status: UNAVAILABLE` and `missingSource: "pre-v3 row: no captured cost record exists for it"`.
+- **A cost block on every row:** Every row carries a `cost` block whose `status` is `MEASURED`, `PARTIAL` or `UNAVAILABLE`, its four figures, its per-phase, per-seat and per-gate aggregates, its join-manifest provenance and, when the status is not `MEASURED`, a `missingSource` reason. A pre-v3 row migrated in place carries an empty block with `status: UNAVAILABLE` and `missingSource: "pre-v3 row: no captured cost record exists for it"`. A change whose async outbox holds a pending, dead-lettered or dropped effect is `PARTIAL` with those effect identities as its `missingSource`, because its cost evidence has not been applied yet ([Cost Join](feature-cost-join.md), [State Layer](feature-state-layer.md#the-async-outbox)).
 - **Value-preserving migration:** The v2→v3 migration adds the folder key, retains `pm_notes`, adds the empty cost block and appends the four metric rows; it changes no value, counter, exclusion reason, window or existing metric row, is idempotent, and refuses to drop content.
 - **Fixed window:** The baseline window is `2026-02-01T00:00:00Z` through `2026-10-31T23:59:59Z` inclusive. The capture change (GH-186) is excluded from all samples with reason `capture_change`.
 - **Corpus ingestion:** Each committed pm-notes file is parsed as one YAML document; YAML-native `date`/`datetime` scalars are normalized to ISO-8601; a `00:00:00` time is a placeholder, not a measurement. Every excluded file keeps its own change row and a reason from the closed set `unparseable_yaml`, `date_only_or_missing_time`, `placeholder_zero_time`, `capture_change`, `outside_window`.
@@ -147,6 +147,8 @@ A **metric row** carries `id`, `name`, `status`, `measurement_kind`, `definition
 | `UNAVAILABLE` | The committed evidence cannot reconstruct the value. | Null `value`; non-empty `missing_source`; limitation |
 
 A time metric whose corpus contains an `unparseable_yaml` or `placeholder_zero_time` change cannot be `MEASURED`; it is `PARTIAL` and reports the excluded count. For the CI metric, unobserved rows make the status `PARTIAL`; a session proxy is never presented as a per-run rate. No estimate, interpolation, or invented denominator is recorded as a measurement.
+
+For a cost row, a pending, dead-lettered or dropped async effect makes the row `PARTIAL`: the four figures still read from the join and are never re-derived from the gap, and the effect identities are the row's `missingSource` rather than a zero. A cost row whose evidence is complete and whose ref carries no outbox gap takes the join's own status.
 
 ## 7. Dependencies & Risks
 

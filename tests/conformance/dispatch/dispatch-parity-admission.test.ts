@@ -99,7 +99,12 @@ describe("TC-ADMIT-002 a live other-ref lease refuses queue.lease-conflict pre-s
 describe("TC-ADMIT-003 fence contention is waited out and re-decided, never surfaced", () => {
   test("the dispatch proceeds after the fence frees, with recorded bounded waits", async () => {
     const latch = createFenceLatch();
-    const h = createParityHarness({ label: "admit-fence-wait", delay: latch.delay });
+    const h = createParityHarness({
+      label: "admit-fence-wait",
+      delay: latch.delay,
+      // GH-518: a short bound parks the latch fast while the fence stays live.
+      fenceWaitMs: 250,
+    });
     try {
       const held = h.holdFence();
       const run = h.run();
@@ -124,8 +129,10 @@ describe("TC-ADMIT-003 fence contention is waited out and re-decided, never surf
 });
 
 describe("TC-ADMIT-004 a persistent state failure keeps its state.* kind at exit 2", () => {
-  // GH-486 bounds the default fence wait (about 1.4 s over 40 attempts); the
-  // held fence is waited out for the whole bound before the refusal lands.
+  // GH-518 resolves the default fence wait to 8,000 ms (clamped to 30,000 ms);
+  // the case injects a short bound per claim attempt so the claim's 90-second
+  // retry budget stays inside the test timeout while the held fence never
+  // frees before the refusal lands.
   //
   // GH-472: a writer's acquire recovers a holderless fence older than
   // `staleFenceMs` (30 s) inside its own bounded wait, and this claim's fence
@@ -137,7 +144,12 @@ describe("TC-ADMIT-004 a persistent state failure keeps its state.* kind at exit
   test("the durable fence holder is never released: state kind, bounded wait, zero records", {
     timeout: 180_000,
   }, async () => {
-    const h = createParityHarness({ label: "admit-persistent-contention" });
+    const h = createParityHarness({
+      label: "admit-persistent-contention",
+      // GH-518: keep each claim attempt short so the durable holder stays live
+      // across the claim's 90-second retry budget inside the test timeout.
+      fenceWaitMs: 250,
+    });
     const held = h.holdFence();
     const fencePath = `${h.stateDirectory}/fence.${encodeURIComponent(held.workspaceId)}.lock`;
     writeFileSync(

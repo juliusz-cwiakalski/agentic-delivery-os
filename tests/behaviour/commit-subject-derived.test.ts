@@ -44,7 +44,7 @@ describe("TC-13 every lifecycle commit subject is derived", () => {
     expect(definition.flags ?? []).not.toContain("--subject");
   });
 
-  test("the phase subject is the stored phase title, never a caller's words", async () => {
+  test("the phase subject is the stored phase title with its first character lowercased, never a caller's words", async () => {
     await withCommitHarness(async (harness) => {
       seedDirtyTree(harness);
       const run = await harness.runDefinition(
@@ -55,7 +55,7 @@ describe("TC-13 every lifecycle commit subject is derived", () => {
       );
       expect(run.exitCode).toBe(0);
       expect(dataOf(run).subject).toBe(
-        `chore(${COMMIT_REF}): Apply an operation list as one transaction`,
+        `chore(${COMMIT_REF}): apply an operation list as one transaction`,
       );
     });
   });
