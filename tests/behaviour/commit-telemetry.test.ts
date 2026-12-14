@@ -27,6 +27,7 @@ const DM1_KEYS = new Set([
   "landedAt",
   "transitionId",
   "failover",
+  "message",
 ]);
 
 describe("TC-TELEM-001 exactly one event per landed commit", () => {
@@ -218,6 +219,48 @@ describe("TC-TELEM-004 telemetry payload is metadata-only and schema-valid", () 
         expect(read.ok).toBe(false);
       },
       { seedFiles: SEED },
+    );
+  });
+});
+
+describe("TC-TELEM-005 the additive message identity is recorded", () => {
+  test("a landed template commit records the template id, version and context hash", async () => {
+    await withCommitHarness(
+      async (harness) => {
+        seedDirtyTree(harness);
+        const run = await harness.runCommit([COMMIT_REF]);
+        expect(run.exitCode).toBe(0);
+        const event = telemetryPayloads(harness)[0];
+        if (event === undefined) throw new Error("expected one event");
+        const message = event.message as Record<string, unknown> | undefined;
+        expect(message).toBeDefined();
+        if (message === undefined) return;
+        expect(typeof message.templateId).toBe("string");
+        expect(String(message.templateId).length).toBeGreaterThan(0);
+        expect(typeof message.templateVersion).toBe("string");
+        expect(String(message.templateVersion).length).toBeGreaterThan(0);
+        expect(message.contextHash).toMatch(/^[0-9a-f]{64}$/);
+        expect(Object.keys(message).sort()).toEqual([
+          "contextHash",
+          "templateId",
+          "templateVersion",
+        ]);
+        const read = readCommitTelemetry(harness.store, COMMIT_REF);
+        expect(read.ok).toBe(true);
+        if (!read.ok) return;
+        expect(read.value.records[0]?.message).toEqual({
+          templateId: message.templateId,
+          templateVersion: message.templateVersion,
+          contextHash: message.contextHash,
+        });
+      },
+      {
+        seedFiles: SEED,
+        availability: {
+          coreInference: { available: false },
+          harnessOneShot: { available: false },
+        },
+      },
     );
   });
 });

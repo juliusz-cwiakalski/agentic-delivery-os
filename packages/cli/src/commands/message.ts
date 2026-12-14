@@ -32,7 +32,9 @@ export type MessageCommandRuntime = {
     readonly trackerPrefixes?: readonly string[];
   };
   readonly readDeliveryFacts?: (ref: string) => MessageDeliveryTextFacts | undefined;
-  readonly readCommitTelemetry?: (sha: string) => MessageExplainData | undefined;
+  readonly readCommitTelemetry?: (
+    sha: string,
+  ) => MessageExplainData | undefined | Promise<MessageExplainData | undefined>;
 };
 
 /** The data `message explain` prints. */
@@ -173,13 +175,13 @@ const lintHandler = (runtime: MessageCommandRuntime): HandlerResult => {
   return { data: { templateCount: resolution.templates.length, failures } };
 };
 
-const explainHandler = (
+const explainHandler = async (
   runtime: MessageCommandRuntime,
   positionals: readonly string[],
-): HandlerResult => {
+): Promise<HandlerResult> => {
   if (positionals.length !== 2) return usage("usage: message explain <sha>");
   const sha = positionals[1] as string;
-  const data = runtime.readCommitTelemetry?.(sha);
+  const data = await runtime.readCommitTelemetry?.(sha);
   if (data === undefined) {
     return messageFailure("message.context.invalid", `no commit telemetry is recorded for ${sha}`);
   }

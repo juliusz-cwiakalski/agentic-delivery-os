@@ -17,13 +17,16 @@ import type {
   MergeLandingMetadataDivergentReason,
   MergeLandingSubjectRefusalReason,
 } from "#contracts";
+import { buildLandingText } from "../messages/index.js";
 import { decideLandingSubject, normalizeLandingWhitespace } from "./merge-landing-subject.js";
 
-/** The three delivery header values the merge reads from the contract. */
+/** The delivery header values the merge reads from the contract. */
 export type MergeContractMetadata = {
   readonly changeType?: ContractChangeType;
   readonly deliveryRequest?: ContractDeliveryRequest;
   readonly squash?: ContractSquash;
+  /** The tool identity the landing `Generated-by` trailer carries (GH-521). */
+  readonly generatedBy?: string;
 };
 
 /**
@@ -109,6 +112,47 @@ const declaredSubject = (
 };
 
 /**
+ * Render the declared landing pair through the one message composer (GH-521):
+ * the subject is the declared squash title else the delivery request title, and
+ * the body is the authored squash text (else the description) followed by the
+ * bounded evidence tail and the trailers. The authored bytes are never
+ * truncated; a value the composer refuses is `residual-non-conforming`.
+ */
+const renderLanding = (
+  input: MergeLandingMetadataInput,
+  contract: MergeContractMetadata,
+  deliveryRequest: ContractDeliveryRequest,
+  squash: ContractSquash | undefined,
+): MergeLandingMetadataDecision => {
+  const authored = squash?.commitMessage ?? deliveryRequest.description;
+  const rendered = buildLandingText({
+    changeRef: input.changeRef,
+    deliveryRequest: {
+      title: deliveryRequest.title,
+      description: deliveryRequest.description,
+      ...(deliveryRequest.closes === true ? { closes: true } : {}),
+    },
+    closes: deliveryRequest.closes === true,
+    generatedBy: contract.generatedBy ?? "",
+    evidence: [],
+    ...(squash === undefined ? {} : { squash }),
+  });
+  if (!rendered.ok) {
+    return {
+      kind: "refused",
+      code: "merge.landing-subject-unusable",
+      reason: "residual-non-conforming",
+    };
+  }
+  return {
+    kind: "derived",
+    subject: rendered.title,
+    message: authored,
+    source: squash === undefined ? "delivery-request" : "squash",
+  };
+};
+
+/**
  * Decide the landing pair for one request.
  *
  * A declared `squash.commitTitle` and a declared `deliveryRequest.title` are
@@ -147,7 +191,7 @@ export const decideLandingMetadata = (
     }
   }
 
-  if (squash !== undefined) {
+  if (squash !== undefined && deliveryRequest !== undefined) {
     const decision = decideLandingSubject({
       changeRef: input.changeRef,
       sourceRef: input.sourceRef,
@@ -161,12 +205,7 @@ export const decideLandingMetadata = (
         reason: declared.reason,
       };
     }
-    return {
-      kind: "derived",
-      subject: declared.subject,
-      message: squash.commitMessage,
-      source: "squash",
-    };
+    return renderLanding(input, contract, deliveryRequest, squash);
   }
 
   if (deliveryRequest !== undefined) {
@@ -183,12 +222,7 @@ export const decideLandingMetadata = (
         reason: declared.reason,
       };
     }
-    return {
-      kind: "derived",
-      subject: declared.subject,
-      message: deliveryRequest.description,
-      source: "delivery-request",
-    };
+    return renderLanding(input, contract, deliveryRequest, undefined);
   }
 
   return providerSubject(input);

@@ -745,6 +745,7 @@ export {
   type CommitlintOutcome,
   type CommitlintPort,
   type CommitMessageDraft,
+  type CommitMessageIdentity,
   type CommitMessageSource,
   type CommitPlanPhaseContext,
   type CommitPlanPhaseKind,

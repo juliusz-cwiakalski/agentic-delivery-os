@@ -391,6 +391,7 @@ import {
   messageLayerSources,
   composeMessage,
   messageMetaOf,
+  MESSAGE_TRAILER_KEYS,
   renderedCommitBody,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
@@ -5058,6 +5059,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ? {}
             : { deliveryRequest: parsed.document.deliveryRequest }),
           ...(parsed.document.squash === undefined ? {} : { squash: parsed.document.squash }),
+          generatedBy: `${brand.binaryName}/0.0.0+templates/1`,
         },
       };
     };
@@ -9462,6 +9464,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           subject: rendered.subject,
           body: renderedCommitBody(rendered),
           breaking: false,
+          message: {
+            templateId: rendered.templateId,
+            templateVersion: rendered.templateVersion,
+            contextHash: rendered.contextHash,
+          },
         },
       });
       if (outcome.kind === "failure") {
@@ -12238,29 +12245,52 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ...(squash === undefined ? {} : { squash }),
         };
       },
-      readCommitTelemetry: (sha) => {
+      readCommitTelemetry: async (sha) => {
         const read = store.readRecords("commit.telemetry:");
         if (!read.ok) return undefined;
+        let payload: Record<string, unknown> | undefined;
         for (const record of read.value.records) {
-          const payload = record.payload;
-          if (typeof payload !== "object" || payload === null || Array.isArray(payload)) continue;
-          const value = payload as Record<string, unknown>;
-          if (value.commitSha !== sha) continue;
-          const message = value.message;
-          const identity =
-            typeof message === "object" && message !== null && !Array.isArray(message)
-              ? (message as Record<string, unknown>)
-              : undefined;
-          if (identity === undefined) return undefined;
-          return {
-            sha,
-            operation: String(value.operationKind ?? "commit.standalone"),
-            templateId: String(identity.templateId ?? ""),
-            templateVersion: String(identity.templateVersion ?? ""),
-            contextHash: String(identity.contextHash ?? ""),
-          };
+          const value = record.payload;
+          if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
+          const candidate = value as Record<string, unknown>;
+          if (candidate.commitSha === sha) {
+            payload = candidate;
+            break;
+          }
         }
-        return undefined;
+        if (payload === undefined) return undefined;
+        const message = payload.message;
+        const identity =
+          typeof message === "object" && message !== null && !Array.isArray(message)
+            ? (message as Record<string, unknown>)
+            : undefined;
+        if (identity === undefined) return undefined;
+        const templateId = String(identity.templateId ?? "");
+        const trailers = await (async (): Promise<readonly string[] | undefined> => {
+          try {
+            const text = await gitBranches.readCommitMessage({ ref: sha, maxBytes: 64 * 1024 });
+            if (text === undefined) return undefined;
+            const keys = new Set<string>(MESSAGE_TRAILER_KEYS);
+            const lines = text
+              .split("\n")
+              .map((line) => line.trim())
+              .filter((line) => {
+                const separator = line.indexOf(":");
+                return separator > 0 && keys.has(line.slice(0, separator));
+              });
+            return lines.length === 0 ? undefined : lines;
+          } catch {
+            return undefined;
+          }
+        })();
+        return {
+          sha,
+          operation: templateId.replace(/\.v\d+$/u, "") || "commit.standalone",
+          templateId,
+          templateVersion: String(identity.templateVersion ?? ""),
+          contextHash: String(identity.contextHash ?? ""),
+          ...(trailers === undefined ? {} : { trailers }),
+        };
       },
     };
     const installProgram = {

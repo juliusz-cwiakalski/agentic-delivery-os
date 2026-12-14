@@ -204,11 +204,24 @@ export type CommitSkeleton = {
   readonly phaseId?: string;
 };
 
+/**
+ * The additive message identity a rendered message carries (GH-521 API-5): the
+ * template that produced it, its version and the SHA-256 hash of the canonical
+ * context JSON. The context itself is never stored.
+ */
+export type CommitMessageIdentity = {
+  readonly templateId: string;
+  readonly templateVersion: string;
+  readonly contextHash: string;
+};
+
 /** The language part produced by exactly one constrained call (DEC-2). */
 export type CommitMessageDraft = {
   readonly subject: string;
   readonly body?: string;
   readonly breaking: boolean;
+  /** Present when the draft was rendered from a message context (GH-521). */
+  readonly message?: CommitMessageIdentity;
 };
 
 /** One working-tree candidate as the git seam reports it. */
@@ -390,6 +403,12 @@ export type CommitTelemetryRecord = {
   readonly landedAt: string;
   readonly transitionId?: string;
   readonly failover?: readonly { readonly transport: CommitTransport; readonly reason: string }[];
+  /**
+   * The additive message identity (GH-521 API-5). Optional: every record
+   * landed before this field reads without it, and a producer that did not
+   * render from a context omits it.
+   */
+  readonly message?: CommitMessageIdentity;
 };
 
 /** The telemetry ledger key prefix (one history per change ref). */
