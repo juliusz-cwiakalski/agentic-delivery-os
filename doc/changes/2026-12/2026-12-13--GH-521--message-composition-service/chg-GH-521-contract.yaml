@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-521"
-revision: 28
+revision: 29
 generatedBy: "contract set@0.1.0"
 title: "Compose commit, pull request and squash messages from one typed change context and declarative templates"
 kind: "feature"
@@ -371,7 +371,7 @@ work:
         nextInputs: []
     - id: "PH-04"
       title: "Replace the sanitizer and fix the phase commit subject"
-      goal: "stripInventedRefs is removed and normalizeMessage preserves newlines and every identifier; the tracker grammar replaces the uppercase-prefix scan; the phase commit renders the lower-cased title truncated at a word boundary at 72 characters with the full title opening the body and lands on the GH-487 and GH-497 title fixtures; lint change accepts the authored title and warns when the transformed subject is under 20 characters."
+      goal: "stripInventedRefs is removed and normalizeMessage preserves newlines and every identifier; the tracker grammar replaces the uppercase-prefix scan; the phase commit renders the lower-cased title truncated at a word boundary at 72 characters with the full title opening the body and lands on the two stored phase-title fixtures, the 87-character and the 59-character one; lint change accepts the authored title and warns when the transformed subject is under 20 characters."
       criteria: ["AC-06", "AC-07"]
       paths:
         - "packages/core/src/domain/commit-message.ts"
@@ -400,7 +400,7 @@ work:
             - "tests/behaviour/commit-message-characterization.test.ts"
           verify: [{cite: "cmd-sanitizer"}]
         - id: "PH-04-S02"
-          action: "Fix the phase subject transform: lower-case the first word, truncate at a word boundary at 72 characters, open the body with the full title followed by the criteria, the landed steps and the handover, and store the GH-487 and GH-497 title fixtures."
+          action: "Fix the phase subject transform: lower-case the first word, truncate at a word boundary at 72 characters, open the body with the full title followed by the criteria, the landed steps and the handover, and store the two phase-title fixtures, the 87-character and the 59-character one."
           paths:
             - "packages/core/src/domain/phase-commit-message.ts"
             - "packages/core/src/contracts/commit.ts"
@@ -533,7 +533,7 @@ work:
             - {path: "tests/behaviour/message-landing.test.ts", edit: "add"}
           verify: [{cite: "cmd-delivery"}]
         - id: "PH-06-S02"
-          action: "Compose pr.create: the title is the delivery request title verbatim, the body is the description plus ## Evidence plus at most three ## Risk and rollback pairs in declaration order, and the pr source becomes message pr; update the definition consumer in PH-07 and the GH-496 body rule in the spec in PH-07."
+          action: "Compose pr.create: the title is the delivery request title verbatim, the body is the description plus ## Evidence plus at most three ## Risk and rollback pairs in declaration order, and the pr source becomes message pr; update the definition consumer in PH-07 and the earlier delivery-metadata body rule in the spec in PH-07."
           paths:
             - {path: "packages/core/src/messages/", edit: "add"}
             - {path: "packages/cli/src/commands/message.ts", edit: "add"}
@@ -604,7 +604,7 @@ work:
         - ".ados-claude/agents/contract-author.md"
       steps:
         - id: "PH-07-S01"
-          action: "Reconcile the seven spec pages, the contract reference page and the m1 man page to the message service: the context, the registry and the layers, the validator, the landing and pull request text with the changed GH-496 body rule, the additive closing field, the configuration message branch and the batch verbs as the default."
+          action: "Reconcile the seven spec pages, the contract reference page and the m1 man page to the message service: the context, the registry and the layers, the validator, the landing and pull request text with the changed delivery-metadata body rule, the additive closing field, the configuration message branch and the batch verbs as the default."
           paths:
             - "doc/spec/features/feature-commit-primitive.md"
             - "doc/spec/features/feature-workflow-family.md"
