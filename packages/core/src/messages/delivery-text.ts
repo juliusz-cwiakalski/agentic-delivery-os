@@ -62,17 +62,19 @@ const closeLine = (facts: MessageDeliveryTextFacts): string => {
   return facts.closes ? `Closes #${number}` : `Refs #${number}`;
 };
 
-const evidenceSection = (facts: MessageDeliveryTextFacts): string => {
-  const lines = facts.evidence.length === 0 ? ["No evidence recorded."] : facts.evidence;
-  return `## Evidence\n\n${lines.map((line) => `- ${line}`).join("\n")}`;
-};
-
 const boundedEvidence = (facts: MessageDeliveryTextFacts): readonly string[] =>
   facts.evidence
     .map(oneLine)
     .filter((line) => line.length > 0)
     .slice(0, EVIDENCE_MAX)
     .map((line) => line.slice(0, EVIDENCE_LINE_MAX));
+
+const evidenceSection = (facts: MessageDeliveryTextFacts): string => {
+  const lines = boundedEvidence(facts);
+  return lines.length === 0
+    ? ""
+    : `## Evidence\n\n${lines.map((line) => `- ${line}`).join("\n")}`;
+};
 
 /**
  * The landing subject is validated through the landing header contract by the
@@ -107,7 +109,8 @@ export const buildPullRequestText = (facts: MessageDeliveryTextFacts): MessagePr
       : `\n\n## Risk and rollback\n\n${risks
           .map((risk) => `- ${risk.statement}: ${risk.mitigation}`)
           .join("\n")}`;
-  const body = `${description}\n\n${evidenceSection(facts)}${riskSection}\n\n${closeLine(facts)}`;
+  const evidence = evidenceSection(facts);
+  const body = `${description}${evidence.length === 0 ? "" : `\n\n${evidence}`}${riskSection}\n\n${closeLine(facts)}`;
   return { ok: true, title: facts.deliveryRequest.title, body };
 };
 

@@ -13,7 +13,12 @@
  * Pure by construction: every read, append and commit is an injected port, so
  * the ordering below is the only thing this module owns.
  */
-import type { CapsuleEvent, ContractDocument, MessageMeta } from "#contracts";
+import {
+  COMMIT_TYPES,
+  type CapsuleEvent,
+  type ContractDocument,
+  type MessageMeta,
+} from "#contracts";
 import {
   buildMessageContext,
   composeMessage,
@@ -130,19 +135,37 @@ export type StateApplyMessageEntry = {
 export const deriveStateApplyMessage = (
   changeRef: string,
   entries: readonly StateApplyMessageEntry[],
+  facts: {
+    readonly title?: string;
+    readonly changeType?: ContractDocument["changeType"];
+    readonly revision?: number;
+    readonly at?: string;
+    readonly meta?: MessageMeta;
+  } = {},
 ): { readonly subject: string; readonly body: string } => {
+  const changeType =
+    facts.changeType !== undefined &&
+    (COMMIT_TYPES as readonly string[]).includes(facts.changeType)
+      ? facts.changeType
+      : "feat";
+  const revision = facts.revision ?? 0;
   const message = buildMessageContext({
-    change: { ref: changeRef, title: changeRef, changeType: "feat" },
-    operation: { kind: "contract.written", actor: "pm", domain: "contract", at: "" },
+    change: {
+      ref: changeRef,
+      title: facts.title ?? changeRef,
+      changeType,
+      ...(facts.revision === undefined ? {} : { revision: facts.revision }),
+    },
+    operation: { kind: "contract.written", actor: "pm", domain: "contract", at: facts.at ?? "" },
     payload: contractWrittenPayload({
       verb: "add",
       sections: [],
       storedIds: entries.map((entry) => entry.id),
       allocations: [],
-      revision: 0,
+      revision,
     }),
     references: { changeRef },
-    meta: messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+    meta: facts.meta ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
   });
   const rendered = composeMessage({ context: message });
   return rendered.ok
@@ -390,6 +413,8 @@ export type StateApplyRuntime = {
   readonly generatedBy: string;
   /** The tool identity the apply message context carries; absent reads the product default. */
   readonly messageMeta?: () => MessageMeta;
+  /** The operation timestamp the apply message context carries; absent leaves it unset. */
+  readonly nowIso?: () => string;
 };
 
 /** The request `state apply` hands the transaction. */
@@ -569,19 +594,25 @@ export const runStateApply = async (
     (parsed.operations.every((operation) => operation.command === "review finding add")
       ? "review.findings.raised"
       : "contract.written");
+  const resultingRevision = contractRevision ?? contract.document.revision;
+  const storedChangeType =
+    contract.document.changeType !== undefined &&
+    (COMMIT_TYPES as readonly string[]).includes(contract.document.changeType)
+      ? contract.document.changeType
+      : "feat";
   const messageContext = buildMessageContext({
     change: {
       ref: request.changeRef,
-      title: request.changeRef,
-      changeType: "feat",
-      ...(contractRevision === undefined ? {} : { revision: contractRevision }),
+      title: contract.document.title,
+      changeType: storedChangeType,
+      ...(resultingRevision === undefined ? {} : { revision: resultingRevision }),
     },
     operation: {
       kind: messageKind,
       actor: parsed.operations[0]?.role ?? "pm",
       domain: messageKind === "review.findings.raised" ? "review" : "contract",
       command: `state apply ${request.changeRef}`,
-      at: "",
+      at: runtime.nowIso?.() ?? "",
     },
     payload:
       messageKind === "review.findings.raised"
@@ -613,7 +644,7 @@ export const runStateApply = async (
             ],
             storedIds: messageEntries.map((entry) => entry.id),
             allocations: allocations.map((allocation) => allocation.id),
-            revision: contractRevision ?? 0,
+            revision: resultingRevision ?? 0,
           }),
     references: {
       changeRef: request.changeRef,

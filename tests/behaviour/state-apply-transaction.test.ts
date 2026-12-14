@@ -139,6 +139,7 @@ const runtimeFor = (target: Harness, commits: Recorded[]): StateApplyRuntime => 
       return { ok: true, sha: `sha-${String(commits.length)}` };
     },
     generatedBy: "state apply@0.1.0",
+    nowIso: () => NOW,
   };
 };
 
@@ -147,7 +148,14 @@ describe("TC-18 state apply lands the whole list or none of it", () => {
     const target = createHarness({ contract: CONTRACT_V1 });
     harness = target;
     const commits: Recorded[] = [];
-    const runtime = runtimeFor(target, commits);
+    let clockCalls = 0;
+    const runtime: StateApplyRuntime = {
+      ...runtimeFor(target, commits),
+      nowIso: () => {
+        clockCalls += 1;
+        return NOW;
+      },
+    };
 
     const outcome = await runStateApply(runtime, {
       changeRef: CHANGE_REF,
@@ -163,7 +171,10 @@ describe("TC-18 state apply lands the whole list or none of it", () => {
     expect(outcome.report.events).toBe(11);
     expect(outcome.report.contractRevision).toBe(2);
     expect(commits.length).toBe(1);
+    expect(clockCalls).toBeGreaterThan(0);
     expect(commits[0]?.subject).toBe("feat(contract): contract add");
+    expect(String(commits[0]?.body)).toContain("Contract-Revision: 2");
+    expect(String(commits[0]?.body)).toContain("Role: reviewer");
     expect(commits[0]?.files).toContain(
       join(target.root, "doc/changes/2026-12/2026-12-04--GH-901--probe/chg-GH-901-contract.yaml"),
     );

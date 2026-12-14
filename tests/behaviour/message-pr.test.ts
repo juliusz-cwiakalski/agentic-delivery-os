@@ -9,10 +9,13 @@
  * dogfood case renders this change's own contract.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseContractYaml } from "@delivery-os/adapters/file";
 import { parseContractDocument } from "@delivery-os/core";
+import { type CommandProgram, runCli } from "../../packages/cli/src/index";
+import { createProductionComposer } from "../../packages/cli/src/production";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 import {
   buildPullRequestText,
   type MessageDeliveryTextFacts,
@@ -72,6 +75,13 @@ describe("TC-PR-001 the title is verbatim and the body gains the generated secti
     const rendered = buildPullRequestText(facts());
     if (!rendered.ok) throw new Error(rendered.code);
     expect(rendered.body).not.toContain("## Risk and rollback");
+  });
+
+  test("no evidence omits the Evidence section instead of asserting absence", () => {
+    const rendered = buildPullRequestText(facts({ evidence: [] }));
+    if (!rendered.ok) throw new Error(rendered.code);
+    expect(rendered.body).not.toContain("## Evidence");
+    expect(rendered.body).not.toContain("No evidence recorded.");
   });
 });
 
@@ -147,5 +157,55 @@ describe("TC-PR-003 dogfood: this change's own pull request text", () => {
     expect(/^\* (?:feat|fix|docs|test|refactor|chore|build|ci|perf|style|revert)\(/mu.test(rendered.body)).toBe(
       false,
     );
+  });
+});
+
+
+describe("TC-PR-004 production delivery facts", () => {
+  test("message pr GH-521 renders recorded evidence and never asserts an absent fact", async () => {
+    const home = mkdtempSync(join(process.cwd(), "tmp/tmpdir", "gh521-prod-pr-"));
+    try {
+      const brand = SYNTHETIC_BRAND;
+      const program = await createProductionComposer({
+        harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+        environment: {
+          HOME: home,
+          PATH: "/usr/bin:/bin",
+          GIT_CONFIG_GLOBAL: "/dev/null",
+          GIT_CONFIG_SYSTEM: "/dev/null",
+        },
+        cwd: process.cwd(),
+        homeDirectory: home,
+        workingName: brand.binaryName,
+        processId: 4242,
+        signalHost: { once: () => undefined, removeListener: () => undefined },
+      })(brand, { command: "message", groupScoped: false });
+      const stdout = bufferSink();
+      const stderr = bufferSink();
+      const exitCode = await runCli(
+        ["--json", "message", "pr", "GH-521"],
+        { stdout, stderr },
+        {
+          brand,
+          clock: { now: () => 1 },
+          newRunId: () => "run-prod-pr",
+          secrets: [],
+          program: program as CommandProgram,
+        },
+      );
+      expect(exitCode).toBe(0);
+      expect(stderr.value).toBe("");
+      const envelope = JSON.parse(stdout.value) as { readonly data?: { readonly title?: string; readonly body?: string } };
+      const body = envelope.data?.body ?? "";
+      expect(envelope.data?.title).toBe("feat(core): compose commit, pr and squash messages from one context");
+      expect(body).toContain("## Evidence");
+      expect(body).toMatch(/review round [0-9]+: (?:pass|fail)/u);
+      expect(body).toMatch(/gate change\.lint\.v1/u);
+      expect(body).toMatch(/gate change\.preflight\.v1/u);
+      expect(body).not.toContain("No evidence recorded.");
+      expect(body.endsWith("Refs: GH-521")).toBe(true);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });

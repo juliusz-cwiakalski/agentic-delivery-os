@@ -18,6 +18,7 @@
 import {
   type CapsuleEventKind,
   CHANGE_WRITER_ROLES,
+  COMMIT_TYPES,
   type ChangeLockPort,
   type ChangeRegisterGrammar,
   type ChangeRepositoryPort,
@@ -546,6 +547,8 @@ export type ContractWriteRuntime = {
   readonly evidence?: ContractClassifyEvidence;
   /** The tool identity the write's message context carries; absent reads the product default. */
   readonly messageMeta?: () => MessageMeta;
+  /** The operation timestamp the write's message context carries; absent leaves the timestamp unset. */
+  readonly nowIso?: () => string;
   /** The delivered secret scan over one persisted string; true means a hit. */
   readonly secretScan?: (value: string) => boolean;
   /**
@@ -1943,7 +1946,29 @@ export const runContractWrite = async (
     changeRefOf: (document) => document.changeRef,
   };
 
-  const messageRevisions = request.expectedRevision ?? 0;
+  const storedTextForMessage = runtime.store.read(located.file);
+  const storedForMessage = (() => {
+    if (storedTextForMessage === undefined) return undefined;
+    const decoded = runtime.yaml.parse(storedTextForMessage);
+    if (!decoded.ok) return undefined;
+    const parsed = parseContractValue(decoded.value);
+    return parsed.ok ? parsed.document : undefined;
+  })();
+  const setSource = request.verb === "set" ? mergeSource(request) : undefined;
+  const sourceForMessage = isRecord(setSource) ? setSource : undefined;
+  const messageRevisions = storedForMessage === undefined ? 1 : storedForMessage.revision + 1;
+  const candidateChangeType =
+    storedForMessage?.changeType ??
+    (sourceForMessage === undefined ? undefined : line(sourceForMessage.changeType));
+  const messageChangeType = (COMMIT_TYPES as readonly string[]).includes(candidateChangeType ?? "")
+    ? (candidateChangeType as (typeof COMMIT_TYPES)[number])
+    : request.verb === "classify"
+      ? "chore"
+      : "docs";
+  const messageTitle =
+    storedForMessage?.title ??
+    (sourceForMessage === undefined ? undefined : line(sourceForMessage.title)) ??
+    request.changeRef;
   const messageSections = [
     ...(request.section === undefined ? [] : [request.section]),
     ...(request.confirm ?? []),
@@ -1953,8 +1978,8 @@ export const runContractWrite = async (
   const messageContext = buildMessageContext({
     change: {
       ref: request.changeRef,
-      title: request.changeRef,
-      changeType: request.verb === "classify" ? "chore" : "docs",
+      title: messageTitle,
+      changeType: messageChangeType,
       revision: messageRevisions,
     },
     operation: {
@@ -1962,7 +1987,7 @@ export const runContractWrite = async (
       actor: request.role,
       domain: "contract",
       command: `contract ${request.verb} ${request.changeRef}`,
-      at: "",
+      at: runtime.nowIso?.() ?? "",
     },
     payload:
       request.verb === "classify"
@@ -1991,7 +2016,7 @@ export const runContractWrite = async (
 
   const outcome = await runTypedChangeWrite(
     {
-      clock: { nowIso: () => "" },
+      clock: { nowIso: runtime.nowIso ?? (() => "") },
       store: runtime.store,
       repository: runtime.repository,
       decode: hooks.decode,

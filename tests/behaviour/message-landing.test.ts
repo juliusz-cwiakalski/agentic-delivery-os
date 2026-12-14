@@ -12,10 +12,13 @@
  * landing is its authored text, not a commit inventory.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseContractYaml } from "@delivery-os/adapters/file";
 import { parseContractDocument } from "@delivery-os/core";
+import { type CommandProgram, runCli } from "../../packages/cli/src/index";
+import { createProductionComposer } from "../../packages/cli/src/production";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 import { decideLandingMetadata } from "../../packages/core/src/domain/merge-contract-metadata";
 import {
   buildLandingText,
@@ -206,5 +209,60 @@ describe("TC-LAND-004 dogfood: this change's own landing is authored, not an inv
     expect(/^\* (?:feat|fix|docs|test|refactor|chore|build|ci|perf|style|revert)\(/mu.test(rendered.body)).toBe(
       false,
     );
+  });
+});
+
+
+describe("TC-LAND-005 production delivery facts", () => {
+  test("message landing GH-521 renders recorded evidence and derived Areas, and omits absent metadata", async () => {
+    const home = mkdtempSync(join(process.cwd(), "tmp/tmpdir", "gh521-prod-landing-"));
+    try {
+      const brand = SYNTHETIC_BRAND;
+      const program = await createProductionComposer({
+        harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+        environment: {
+          HOME: home,
+          PATH: "/usr/bin:/bin",
+          GIT_CONFIG_GLOBAL: "/dev/null",
+          GIT_CONFIG_SYSTEM: "/dev/null",
+        },
+        cwd: process.cwd(),
+        homeDirectory: home,
+        workingName: brand.binaryName,
+        processId: 4242,
+        signalHost: { once: () => undefined, removeListener: () => undefined },
+      })(brand, { command: "message", groupScoped: false });
+      const stdout = bufferSink();
+      const stderr = bufferSink();
+      const exitCode = await runCli(
+        ["--json", "message", "landing", "GH-521"],
+        { stdout, stderr },
+        {
+          brand,
+          clock: { now: () => 1 },
+          newRunId: () => "run-prod-landing",
+          secrets: [],
+          program: program as CommandProgram,
+        },
+      );
+      expect(exitCode).toBe(0);
+      expect(stderr.value).toBe("");
+      const envelope = JSON.parse(stdout.value) as { readonly data?: { readonly title?: string; readonly body?: string } };
+      const body = envelope.data?.body ?? "";
+      expect(envelope.data?.title).toBe(
+        "feat(core): compose commit, pr and squash messages from one context",
+      );
+      expect(body).toContain("Evidence:");
+      expect(body).toMatch(/review round [0-9]+: (?:pass|fail)/u);
+      expect(body).toMatch(/gate change\.lint\.v1/u);
+      expect(body).toMatch(/Areas: .*tests/u);
+      expect(body).toMatch(/Areas: .*core/u);
+      expect(body).toContain("Refs: GH-521");
+      expect(body).toContain("Generated-by:");
+      expect(body).not.toContain("No evidence recorded.");
+      expect(body).not.toContain("Co-authored-by:");
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });

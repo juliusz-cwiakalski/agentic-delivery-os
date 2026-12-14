@@ -217,6 +217,7 @@ import {
   declaredPathsOfScope,
   deriveChangedLiteralsReport,
   deriveLaneWorktreeEnvironment,
+  deriveMessageAreas,
   deriveWorkflowShape,
   detectPriorNamespace,
   dispatchLogsFamilyRoot,
@@ -10023,6 +10024,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             yaml: { parse: contractYamlParse },
             grammar: registerGrammarValue(cwd),
             messageMeta,
+            nowIso,
             ...(milestone === undefined ? {} : { milestone }),
             commandPolicy: {
               allowlist,
@@ -11195,6 +11197,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 },
                 yaml: { parse: contractYamlParse },
                 grammar: registerGrammarValue(cwd),
+                messageMeta,
+                nowIso,
                 ...(milestone === undefined ? {} : { milestone }),
                 commandPolicy: {
                   allowlist,
@@ -11290,6 +11294,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           commit: commitRenderedRequest,
           generatedBy: "state apply@0.1.0",
           messageMeta,
+          nowIso,
     };
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
@@ -12201,6 +12206,101 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         };
       },
     };
+    const stringListValue = (value: unknown): readonly string[] | undefined => {
+      if (!Array.isArray(value)) return undefined;
+      const values = value.filter((entry): entry is string => typeof entry === "string");
+      return values.length === value.length && values.length > 0 ? values : undefined;
+    };
+    const pullRequestUrlPattern = /https?:\/\/[^\s]+\/(?:pull|merge_requests)\/(\d+)/u;
+    const pullRequestFromUrl = (
+      value: string,
+    ): { readonly number: number; readonly url: string } | undefined => {
+      const match = pullRequestUrlPattern.exec(value);
+      if (match === null) return undefined;
+      const number = Number.parseInt(match[1] ?? "", 10);
+      return Number.isInteger(number) && number > 0
+        ? { number, url: match[0] }
+        : undefined;
+    };
+    const pullRequestMetadata = (
+      notes: Readonly<Record<string, unknown>> | undefined,
+    ): { readonly number: number; readonly url: string } | undefined => {
+      if (notes === undefined) return undefined;
+      const declared = notes.pullRequest;
+      if (typeof declared === "string") {
+        const parsed = pullRequestFromUrl(declared);
+        if (parsed !== undefined) return parsed;
+      }
+      if (isRecord(declared)) {
+        const url = typeof declared.url === "string" ? declared.url : undefined;
+        const number =
+          typeof declared.number === "number"
+            ? declared.number
+            : typeof declared.number === "string" && /^[0-9]+$/u.test(declared.number)
+              ? Number.parseInt(declared.number, 10)
+              : undefined;
+        if (url !== undefined && number !== undefined && Number.isInteger(number) && number > 0) {
+          return { number, url };
+        }
+        if (url !== undefined) {
+          const parsed = pullRequestFromUrl(url);
+          if (parsed !== undefined) return parsed;
+        }
+      }
+      const list = notes.notes;
+      if (!Array.isArray(list)) return undefined;
+      for (let index = list.length - 1; index >= 0; index -= 1) {
+        const entry = list[index];
+        if (!isRecord(entry) || typeof entry.text !== "string") continue;
+        const parsed = pullRequestFromUrl(entry.text);
+        if (parsed !== undefined) return parsed;
+      }
+      return undefined;
+    };
+    const deliveryEvidence = (
+      events: readonly import("@delivery-os/core/contracts").CapsuleEvent[],
+    ): readonly string[] => {
+      const lines: string[] = [];
+      const latestGates = new Map<string, Record<string, unknown>>();
+      for (const event of events) {
+        if (!isRecord(event.payload)) continue;
+        if (event.kind === "review.verdict") {
+          const iteration = event.payload.iteration;
+          const verdict = event.payload.verdict;
+          if (
+            (typeof iteration === "number" || typeof iteration === "string") &&
+            typeof verdict === "string"
+          ) {
+            lines.push(`review round ${String(iteration)}: ${verdict}`);
+          }
+        }
+        if (event.kind === "gate.outcome") {
+          const gateSet = event.payload.gateSet;
+          if (typeof gateSet === "string") latestGates.set(gateSet, event.payload);
+        }
+      }
+      for (const gateSet of [...latestGates.keys()].sort()) {
+        const payload = latestGates.get(gateSet);
+        if (payload === undefined) continue;
+        const gates = Array.isArray(payload.gates) ? payload.gates : [];
+        const tally = new Map<string, number>();
+        for (const gate of gates) {
+          if (!isRecord(gate) || typeof gate.verdict !== "string") continue;
+          tally.set(gate.verdict, (tally.get(gate.verdict) ?? 0) + 1);
+        }
+        if (tally.size === 0) continue;
+        const summary = [...tally.entries()]
+          .map(([verdict, count]) => `${String(count)} ${verdict}`)
+          .join(", ");
+        const headSha = typeof payload.headSha === "string" ? payload.headSha.slice(0, 12) : "";
+        lines.push(
+          headSha.length === 0
+            ? `gate ${gateSet}: ${summary}`
+            : `gate ${gateSet} (${headSha}): ${summary}`,
+        );
+      }
+      return lines;
+    };
     const messageRuntime: MessageCommandRuntime = {
       readContextFile: (path) => {
         try {
@@ -12232,12 +12332,34 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const squash = read.document.squash;
         const closes =
           (request as { readonly closes?: boolean }).closes === true;
+        const notesRead = readPmNotesText({ changeRef: ref, changesDirectory, fs: notesFs });
+        const notesRecord =
+          notesRead.ok && isRecord(notesRead.value) ? notesRead.value : undefined;
+        const eventsRead = readChangeEvents(ref);
+        const events = eventsRead.ok ? eventsRead.events : [];
+        const declaredPaths = read.document.work.phases.flatMap((phase) => [
+          ...phase.paths.map((entry) => entry.path),
+          ...phase.steps.flatMap((step) => (step.paths ?? []).map((entry) => entry.path)),
+        ]);
+        const suppliedAreas = stringListValue(notesRecord?.areas);
+        const derivedAreas =
+          declaredPaths.length === 0
+            ? undefined
+            : deriveMessageAreas({ paths: declaredPaths }).all;
+        const areas = suppliedAreas ?? derivedAreas;
+        const coAuthors =
+          stringListValue(notesRecord?.coAuthors) ??
+          stringListValue(notesRecord?.["co-authors"]);
+        const pullRequest = pullRequestMetadata(notesRecord);
         return {
           changeRef: ref,
           deliveryRequest: { title: request.title, description: request.description },
           closes,
+          ...(pullRequest === undefined ? {} : { pullRequest }),
+          ...(areas === undefined || areas.length === 0 ? {} : { areas }),
           generatedBy: `${brand.binaryName}/0.0.0+templates/1`,
-          evidence: [],
+          ...(coAuthors === undefined ? {} : { coAuthors }),
+          evidence: deliveryEvidence(events),
           risks: read.document.flags.risks.map((risk) => ({
             statement: risk.statement,
             mitigation: risk.mitigation,
