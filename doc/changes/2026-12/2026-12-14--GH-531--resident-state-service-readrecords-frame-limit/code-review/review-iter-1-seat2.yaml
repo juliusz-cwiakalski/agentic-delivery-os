@@ -1,0 +1,82 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-531
+branch: fix/GH-531/resident-state-service-readrecords-frame-limit
+seat:
+  index: 2
+  role: reviewer
+  model_class: deepseek/deepseek-flash
+  reason: active security flag requires a second round-1 seat on a distinct model class
+status: FAIL
+summary: >-
+  Second reviewer seat (security+data flags) for GH-531 round 1 on head c71908fb3
+  (later review-finding commit 2884ce317). The paginated readRecords protocol,
+  client reassembly, narrow queue/dispatch/daemon reads, prompt refusal frames,
+  docs, changeset and acceptance cases reproduce locally: 35/35 tests across the
+  four state-service suites, 90/90 across queue-cli/lanes/lease-read-cost/
+  content-inventory/port-contract-inventory/spec-current-truth, pnpm typecheck,
+  permissions boundaries, lint, format:check, exports-parity, prompt-conformance,
+  help-guide-coverage, changeset-precheck and the other script checks pass; the
+  committed AC-08..AC-13 acceptance cases were not modified (diff ac5ae4278..HEAD
+  only adds TC-01..TC-05 cases). The change fails AC-06/PROOF-06 because the
+  aggregate gate's new-code-naming check exits 1 on nine new `projectRoot`
+  identifiers in tests/behaviour/state-service-fallback.test.ts (RFIND-05,
+  material). No security or data defect was found in the pagination bounds,
+  cursor/limit validation, refusal frames or prefix narrowing. Verdict
+  recommendation: fail (material RFIND-05); no further round requested here.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: RFIND-05
+    severity: high
+    confidence: high
+    category: code
+    materiality: material
+    location: tests/behaviour/state-service-fallback.test.ts:437
+    message: >-
+      The aggregate gate fails at new-code-naming. `bun run
+      scripts/checks/new-code-naming.ts` exits 1 with nine failures on the new
+      identifier `projectRoot` in tests/behaviour/state-service-fallback.test.ts
+      (lines 437, 457, 466, 472, 473, 497, 554, 615, 717, 765): the retired-noun
+      segment `project` in a file absent at pinned base 51923fbf without a
+      baseline entry. AC-06/PROOF-06 require pnpm check exit 0, so the criterion
+      is not met.
+    suggestion: >-
+      Rename the new `projectRoot` identifier and the `LiveServiceCli.projectRoot`
+      field to a non-retired name such as `stateRoot`/`storeRoot` in
+      tests/behaviour/state-service-fallback.test.ts (do not add a baseline entry
+      for new code), then re-run `bun run scripts/checks/new-code-naming.ts` and
+      the aggregate gate; the fix returns to delivery through the PM.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+reproduced:
+  - "bun test state-service-protocol/routing/fallback/socket: 35 pass, 0 fail, 1258 expect"
+  - "bun test queue-cli/lanes/queue-lane-lease-read-cost/content-inventory/port-contract-inventory/state-service-spec-current-truth: 90 pass, 0 fail, 552 expect"
+  - "pnpm typecheck: exit 0 (6 workspace packages + tests types)"
+  - "pnpm check:boundaries: exit 0 (651 modules, no violations)"
+  - "pnpm lint: exit 0 (warnings/infos only); pnpm format:check: exit 0 (3910 files)"
+  - "bun run scripts/checks/new-code-naming.ts: exit 1, 9 FAIL lines on projectRoot in tests/behaviour/state-service-fallback.test.ts"
+  - "pnpm test (full battery, completed): exit 1; tests/checks/new-code-naming.test.ts:55 fails on the same 9 projectRoot retired-segment violations (24 pass / 1 fail)"
+  - "bun run scripts/checks/{exports-parity,prompt-conformance,help-guide-coverage,changeset-precheck,v1-frontmatter,allowlist-tripwire,memory-lint,forbidden-literals,vocabulary-prose,namespace-tree,id-prefix-register,harness-seat-binding,contract-schema-examples,surface-map,retired-phase-callers}.ts: exit 0"
+  - "git diff ac5ae4278..HEAD -- tests/behaviour/state-service-*.test.ts: only new TC test cases added; AC-08..AC-13 acceptance cases unchanged"
+  - "bash scripts/lint-commit-range.sh --base b31990a8e: PASS, 64 commits, 0 offending"
+mutation:
+  status: refused
+  command: "jaiship obligation mutate GH-531 --id PROOF-02 --role reviewer"
+  reason: "no fault set default is declared under .jaiship/mutation (yaml, yml, json)"
+limitations:
+  - "No fault set exists under .jaiship/mutation, so obligation mutate refused (change.ref.unresolved: no fault set default declared); mutation was not run and is not counted as a pass."
+  - "Full pnpm test battery completed with exit 1; the captured tail showed the failure summary only as 'Test failed', and re-running the implicated new-code-naming test confirmed tests/checks/new-code-naming.test.ts fails on the same 9 projectRoot violations. Earlier per-file rows before the tail were not captured."
+  - "jaiship verify change GH-531 reports verify.ledger.incomplete (result=partial; missing all 11 phase verifications); not treated as a pass."
+reviewed_at: 2026-12-14T20:35:00Z
+next_step: RETURN_TO_DELIVERY
