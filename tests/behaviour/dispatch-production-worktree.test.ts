@@ -1856,7 +1856,7 @@ const makeStopWorld = (label: string): StopWorld => {
       },
     },
   })(BRAND);
-  const store: StateStorePort = createStateStore(
+  const store: StateStorePort = createSingleStateStore(
     {
       level: "local",
       workspaceId: "default",
