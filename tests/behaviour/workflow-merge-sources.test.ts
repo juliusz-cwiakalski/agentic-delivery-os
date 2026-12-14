@@ -183,6 +183,26 @@ const completed = (ref: string, sequence: number, state: string): string =>
     outcome: "landed",
   });
 
+const additiveCompleted = (ref: string, sequence: number, state: string): string =>
+  seedLine(ref, sequence, "phase.transition", "phase", {
+    phaseId: state,
+    operation: "complete",
+    outcome: "landed",
+    tier: "T2",
+    additiveNote: `${state}-preserved`,
+  });
+
+const additiveGate = (ref: string, sequence: number): string =>
+  seedLine(ref, sequence, "gate.outcome", "verify", {
+    gateSet: "default",
+    headSha: "a".repeat(40),
+    gates: [{ gateId: "unit", verdict: "pass" }],
+    tier: "T2",
+    productTreeHash: "1".repeat(40),
+    baseTreeHash: "2".repeat(40),
+    toolchainHash: "3".repeat(40),
+  });
+
 const SEVEN_STATES = [
   "intake",
   "contract",
@@ -341,7 +361,7 @@ type Environment = Readonly<Record<string, string | undefined>>;
 
 type Run = { readonly exitCode: number; readonly envelope?: Record<string, unknown> };
 
-const run = async (probe: Probe, argv: readonly string[]): Promise<Run> => {
+const run = async (probe: Probe, argv: readonly string[], command = "workflow"): Promise<Run> => {
   const stdout = bufferSink();
   const stderr = bufferSink();
   const exitCode = await runEntrypoint(["--json", ...argv], {
@@ -349,7 +369,7 @@ const run = async (probe: Probe, argv: readonly string[]): Promise<Run> => {
     environment: probe.facts.environment ?? {},
     declaredWorkingName: probe.brand.binaryName,
     composeProgram: (brand) =>
-      createProductionComposer(probe.facts)(brand, { command: "workflow", groupScoped: false }),
+      createProductionComposer(probe.facts)(brand, { command, groupScoped: false }),
     clock: { now: () => 1 },
     newRunId: () => "run-merge-sources",
   });
@@ -451,5 +471,41 @@ describe("TC-44 the state merges the registry and the capsule under capsule prec
     expect(dataOf(registryNext).state).toBe("dod");
     expect(dataOf(registryNext).stateSource).toBe("registry");
     expect(eventsOf(probe.root, registryOnly).length).toBe(registryBefore);
+  }, 120_000);
+
+  test("additive payload keys on gate.outcome and phase.transition drive workflow status and brief change", async () => {
+    const additive = "GH-914";
+    const probe = buildProbe((repo) => {
+      seedChange(
+        repo,
+        additive,
+        [
+          opened(additive),
+          additiveCompleted(additive, 2, "intake"),
+          additiveCompleted(additive, 3, "contract"),
+          additiveCompleted(additive, 4, "preflight"),
+          additiveCompleted(additive, 5, "pre_code_read"),
+          additiveGate(additive, 6),
+          additiveCompleted(additive, 7, "delivery"),
+        ].join(""),
+      );
+    });
+
+    const status = await run(probe, ["workflow", "status", additive]);
+    expect(status.exitCode).toBe(0);
+    expect(status.envelope?.error).toBeUndefined();
+    expect(JSON.stringify(status.envelope)).not.toContain("fallback.internal");
+    const statusData = dataOf(status);
+    expect(statusData.state).toBe("review");
+    expect(statusData.stateSource).toBe("events");
+
+    const brief = await run(probe, ["brief", "change", additive], "brief");
+    expect(brief.exitCode).toBe(0);
+    expect(brief.envelope?.error).toBeUndefined();
+    expect(JSON.stringify(brief.envelope)).not.toContain("fallback.internal");
+    const briefData = dataOf(brief);
+    expect(briefData.schemaVersion).toBe("delivery.change-brief.v1");
+    expect(briefData.state).toBe("review");
+    expect(briefData.state).toBe(statusData.state);
   }, 120_000);
 });

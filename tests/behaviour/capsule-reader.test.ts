@@ -10,11 +10,15 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import {
   CAPSULE_EVENT_KINDS,
+  CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
   type CapsuleEvent,
   type CapsuleEventKind,
+  type CapsulePayload,
+  type CapsuleReadResult,
+  type CapsuleRefusalCode,
   type CapsuleWriter,
 } from "../../packages/core/src/contracts/index";
-import { parseCapsuleEvents } from "../../packages/core/src/domain/capsule";
+import { capsuleDigest, parseCapsuleEvents } from "../../packages/core/src/domain/capsule";
 import {
   CAPSULE_REF,
   eventsText,
@@ -195,6 +199,192 @@ describe("TC-CAP-003 append-only reader guards", () => {
       expect(CAPSULE_EVENT_KINDS.length).toBe(15);
     } finally {
       tree.cleanup();
+    }
+  });
+});
+
+describe("GH-527 additive payload keys on read", () => {
+  const GATE_ADDITIVE: CapsulePayload = {
+    ...payloadFor("gate.outcome"),
+    tier: "T2",
+    productTreeHash: "1".repeat(40),
+    baseTreeHash: "2".repeat(40),
+    toolchainHash: "3".repeat(40),
+  };
+  const PHASE_ADDITIVE: CapsulePayload = {
+    ...payloadFor("phase.transition"),
+    tier: "T2",
+    additiveNote: "preserve-me",
+  };
+
+  const additiveEvents = (): readonly CapsuleEvent[] => [
+    makeEvent(1, "capsule.opened", "contract", payloadFor("capsule.opened"), {
+      eventKey: "opened-additive",
+    }),
+    makeEvent(2, "phase.transition", "phase", PHASE_ADDITIVE, {
+      eventKey: "phase-additive",
+    }),
+    makeEvent(3, "gate.outcome", "verify", GATE_ADDITIVE, {
+      eventKey: "gate-additive",
+    }),
+  ];
+
+  const requireOk = (result: CapsuleReadResult): readonly CapsuleEvent[] => {
+    if (!result.ok) throw new Error(`expected a parsed capsule, received ${result.code}`);
+    return result.events;
+  };
+
+  const canonicalJson = (value: unknown): string => {
+    if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+    if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+    const record = value as Record<string, unknown>;
+    const keys = Object.keys(record).sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(",")}}`;
+  };
+
+  test("additive keys on gate.outcome and phase.transition are accepted and preserved with the digest", () => {
+    const parsed = requireOk(parseCapsuleEvents(eventsText(additiveEvents())));
+    expect(parsed).toHaveLength(3);
+
+    const gate = parsed.find((event) => event.kind === "gate.outcome");
+    if (gate === undefined) throw new Error("gate.outcome missing");
+    expect(gate.payload.gateSet).toBe("default");
+    expect(gate.payload.headSha).toBe("a".repeat(40));
+    expect(gate.payload.tier).toBe("T2");
+    expect(gate.payload.productTreeHash).toBe("1".repeat(40));
+    expect(gate.payload.baseTreeHash).toBe("2".repeat(40));
+    expect(gate.payload.toolchainHash).toBe("3".repeat(40));
+
+    const phase = parsed.find((event) => event.kind === "phase.transition");
+    if (phase === undefined) throw new Error("phase.transition missing");
+    expect(phase.payload.phaseId).toBe("1");
+    expect(phase.payload.operation).toBe("complete");
+    expect(phase.payload.outcome).toBe("completed");
+    expect(phase.payload.tier).toBe("T2");
+    expect(phase.payload.additiveNote).toBe("preserve-me");
+
+    const expectedDigest = createHash("sha256")
+      .update(canonicalJson([payloadFor("capsule.opened"), PHASE_ADDITIVE, GATE_ADDITIVE] as const))
+      .digest("hex");
+    expect(capsuleDigest(parsed)).toBe(expectedDigest);
+  });
+
+  test("v1, v2 and v3 schema ids all accept additive payload keys", () => {
+    for (const schemaId of [
+      "delivery.capsule.event.v1",
+      "delivery.capsule.event.v2",
+      "delivery.capsule.event.v3",
+    ] as const) {
+      const parsed = requireOk(
+        parseCapsuleEvents(
+          eventsText([
+            makeEvent(1, "capsule.opened", "contract", payloadFor("capsule.opened"), {
+              eventKey: `opened-${schemaId}`,
+              schemaId,
+            }),
+            makeEvent(2, "gate.outcome", "verify", GATE_ADDITIVE, {
+              eventKey: `gate-${schemaId}`,
+              schemaId,
+            }),
+          ]),
+        ),
+      );
+      const gate = parsed.find((event) => event.kind === "gate.outcome");
+      if (gate === undefined) throw new Error(`gate.outcome missing for ${schemaId}`);
+      expect(gate.schemaId).toBe(schemaId);
+      expect(gate.payload.tier).toBe("T2");
+    }
+  });
+
+  test("malformed and over-cap additive-key events keep their delivered refusal codes", () => {
+    const opened = makeEvent(1, "capsule.opened", "contract", payloadFor("capsule.opened"));
+    const baseGate = makeEvent(2, "gate.outcome", "verify", GATE_ADDITIVE);
+    const withGate = (overrides: Record<string, unknown>): string =>
+      `${JSON.stringify(opened)}\n${JSON.stringify({ ...baseGate, ...overrides })}\n`;
+
+    const cases: readonly {
+      readonly name: string;
+      readonly text: string;
+      readonly code: CapsuleRefusalCode;
+      readonly detailIncludes?: string;
+    }[] = [
+      {
+        name: "missing required headSha",
+        text: withGate({
+          payload: {
+            gateSet: "default",
+            gates: [{ gateId: "unit", verdict: "pass" }],
+            tier: "T2",
+          },
+        }),
+        code: "capsule.invalid-vocabulary",
+        detailIncludes: "headSha",
+      },
+      {
+        name: "non-object payload",
+        text: withGate({ payload: ["not-an-object"] }),
+        code: "capsule.invalid-vocabulary",
+      },
+      {
+        name: "unknown kind",
+        text: withGate({ kind: "future.event" }),
+        code: "capsule.invalid-vocabulary",
+      },
+      {
+        name: "unknown envelope key",
+        text: withGate({ extraEnvelopeKey: "surprise" }),
+        code: "capsule.malformed-line",
+      },
+      {
+        name: "sequence gap",
+        text: withGate({ sequence: 3 }),
+        code: "capsule.sequence-gap",
+      },
+      {
+        name: "over-cap payload with additive key",
+        text: withGate({
+          payload: {
+            ...GATE_ADDITIVE,
+            padding: "x".repeat(CAPSULE_MAX_EVENT_PAYLOAD_BYTES + 1024),
+          },
+        }),
+        code: "capsule.payload-cap",
+      },
+    ];
+
+    for (const entry of cases) {
+      const report = parseCapsuleEvents(entry.text);
+      expect(report.ok).toBe(false);
+      if (report.ok) continue;
+      expect(`${entry.name}:${report.code}`).toBe(`${entry.name}:${entry.code}`);
+      if (entry.detailIncludes !== undefined) {
+        expect(report.detail).toContain(entry.detailIncludes);
+      }
+    }
+  });
+
+  test("a strict append with an undeclared payload key refuses and leaves the file byte-identical", () => {
+    const fixture = withFixture(eventsText(additiveEvents()));
+    try {
+      const before = stat(fixture.file);
+      const attempt = fixture.runtime.append({
+        changeRef: CAPSULE_REF,
+        workspaceChangesDirectory: fixture.tree.changes,
+        writer: "verify",
+        kind: "gate.outcome",
+        eventKey: "new-additive-append",
+        payload: { ...payloadFor("gate.outcome"), tier: "T2" },
+        runId: "run-0002",
+      });
+      expect(attempt.ok).toBe(false);
+      if (!attempt.ok) {
+        expect(attempt.code).toBe("capsule.invalid-vocabulary");
+        expect(attempt.detail).toContain("undeclared payload key");
+        expect(attempt.detail).toContain("tier");
+      }
+      expect(stat(fixture.file)).toEqual(before);
+    } finally {
+      fixture.tree.cleanup();
     }
   });
 });
