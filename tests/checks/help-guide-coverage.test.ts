@@ -19,6 +19,7 @@ const TARGETS = [
   { family: "lint", phrase: "--open-items", requires: [] },
   { family: "spend", phrase: "spend change", requires: ["--by"] },
   { family: "state", phrase: "state migrate", requires: ["--dry-run", "--from-file"] },
+  { family: "verify", phrase: "verify gate-run", requires: ["--tier", "--head"] },
 ];
 
 const familyEntry = (family: string): HelpEntry => {
@@ -42,7 +43,9 @@ const optionTokens = (entry: HelpEntry): readonly string[] =>
 const familyPage = (family: string): string =>
   family === "step" || family === "state"
     ? `${M6_PAGE_ROOT}/${family}.md`
-    : `${M1_PAGE_ROOT}/${family}.md`;
+    : family === "verify"
+      ? `${M1_PAGE_ROOT}/verify-change.md`
+      : `${M1_PAGE_ROOT}/${family}.md`;
 
 describe("TC-HELP-001 help and guide coverage", () => {
   test("every prompt-required command has --help and a reconciled reference page", () => {
@@ -103,12 +106,12 @@ describe("TC-ACTION-036 the retro family's M2 page row", () => {
 });
 
 describe("GH-478 TC-HELP-003 the declared target inventory", () => {
-  test("the fixture declares exactly the six targets on five families", () => {
+  test("the fixture declares exactly the seven targets on six families", () => {
     const inventory = JSON.parse(
       readFileSync(join(process.cwd(), "tests/fixtures/help-guide/coverage.json"), "utf8"),
     ) as { targets: unknown };
     expect(inventory.targets).toEqual(TARGETS);
-    expect(new Set(TARGETS.map((target) => target.family)).size).toBe(5);
+    expect(new Set(TARGETS.map((target) => target.family)).size).toBe(6);
   });
 
   test("the default run over the delivered tree reports no failures", () => {

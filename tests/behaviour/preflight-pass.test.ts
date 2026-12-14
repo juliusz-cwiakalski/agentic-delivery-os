@@ -56,7 +56,13 @@ describe("TC-PREFLIGHT-007 a pass writes no artifact byte, the gate runtime appe
         "gates",
         "headSha",
       ]);
-      expect(CAPSULE_PAYLOAD_FIELDS["gate.outcome"].optional).toEqual([]);
+      expect(CAPSULE_PAYLOAD_FIELDS["gate.outcome"].optional).toEqual([
+        "tier",
+        "productTreeHash",
+        "baseTreeHash",
+        "toolchainHash",
+        "reusedFromSha",
+      ]);
       const payload = event?.payload ?? {};
       expect(payload.gateSet).toBe(PREFLIGHT_GATE_SET);
       expect(payload.headSha).toBe("sha-preflight-1");

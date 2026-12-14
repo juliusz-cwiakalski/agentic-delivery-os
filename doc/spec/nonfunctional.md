@@ -6,7 +6,7 @@ last_updated: 2026-12-13
 owners: [engineering]
 ados_distribution: internal
 links:
-  related_changes: [GH-200, GH-222, GH-221, GH-227, GH-228, GH-229, GH-224, GH-231, GH-225, GH-251, GH-233, GH-232, GH-243, GH-230, GH-235, GH-238, GH-242, GH-275, GH-291, GH-320, GH-296, GH-287, GH-299, GH-335, GH-339, GH-346, GH-366, GH-375, GH-412, GH-413, GH-416, GH-422, GH-426, GH-464, GH-487, GH-489]
+  related_changes: [GH-200, GH-222, GH-221, GH-227, GH-228, GH-229, GH-224, GH-231, GH-225, GH-251, GH-233, GH-232, GH-243, GH-230, GH-235, GH-238, GH-242, GH-275, GH-291, GH-320, GH-296, GH-287, GH-299, GH-335, GH-339, GH-346, GH-366, GH-375, GH-412, GH-413, GH-416, GH-422, GH-426, GH-464, GH-487, GH-489, GH-520]
 summary: "Cross-cutting index of implemented tooling quality contracts and separately proposed validation targets."
 ---
 
@@ -532,3 +532,16 @@ Telemetry and audit artifacts are non-gating: a failed append changes no record 
 no exit code. A reference-host physical-disk fsync distribution is not measured by
 these suites; a slower disk than the recorded distribution reopens the
 acknowledgement bound with its measurement.
+
+## GH-520 NFR evidence
+
+The fast gate tier's bounds are the change's own reference-host measurement, recorded in
+`doc/changes/2026-12/2026-12-13--GH-520--gate-outcome-reuse-fast-tier-ci-dedupe/measurements.md`
+with the command that produced it (`bun run scripts/gate/tier.ts fast` on a clean worktree,
+wrapped in `/usr/bin/time`). The recorded run completed the whole ten-step tier in 122 461 ms
+(122.63 s wall), below the declared 300 s total, with every step below the 120 s ceiling and
+`test-structure` the slowest at 78.90 s. The full tier is the unchanged twenty-one-step
+`pnpm check` chain. A reuse performs one bounded committed-tree read, one merge-base read and
+one pin read and spawns no step; the digest is sha256 over at most 50,000 tree entries. The
+measurement is a reference-host observation, not a promise for every host: a step over the
+ceiling or a tier over the total re-decides the bound rather than being reported as met.
