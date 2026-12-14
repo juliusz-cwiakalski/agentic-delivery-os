@@ -4008,3 +4008,113 @@ describe("GH-517 TC-08 the current-truth surfaces state finalization durability"
     expect(failures).toEqual([]);
   });
 });
+
+// --- GH-527: seat question deny, additive capsule read keys, weekday peak ---
+//
+// TC-08: the two reconciled current-truth pages state the additive-key read
+// tolerance and the seat question deny, and the peak-pausing page keeps its
+// weekday window-watch statements. Required phrases must be present verbatim;
+// stale phrases name the retired wording and must be absent.
+const GH527_ROWS: readonly {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+}[] = [
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    required: [
+      "tolerates and preserves unknown additive payload keys on a known event kind under the accepted schema ids",
+      "an undeclared payload key is refused with zero bytes written",
+      "a missing required payload key",
+      "a payload over 4 KiB",
+    ],
+    stale: ["Missing required keys and undeclared keys are both invalid"],
+  },
+  {
+    page: "doc/spec/features/feature-agents-and-commands.md",
+    required: [
+      "`pm`, `coder` and `contract-author` seats also deny the `question` tool at the seat",
+      "keeps every delivered ordered rule plus the appended",
+      "`coder` and `contract-author` declare a `permissions` block carrying only that one rule",
+      "Unattended owner questions go through `jaiship blockers publish`",
+      "carries a fixed `allowed-tools` list, never the OpenCode `permissions` block",
+    ],
+    stale: [],
+  },
+  {
+    page: "doc/spec/features/feature-peak-pausing.md",
+    required: [
+      "optional `days` day set over the closed `mon`..`sun` tokens with absence meaning every day",
+      "declared-zone civil weekday",
+      "`window-watch`",
+    ],
+    stale: [],
+  },
+];
+
+export const gh527Violations = (
+  rows: typeof GH527_ROWS,
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`${row.page}: missing required phrase: ${phrase}`);
+    }
+    for (const phrase of row.stale) {
+      if (text.includes(phrase)) failures.push(`${row.page}: stale phrase present: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-527 TC-08 current truth states additive capsule reads and seat question deny", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the reconciled pages carry every required phrase and no stale phrase", () => {
+    expect(gh527Violations(GH527_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the required arms are non-vacuous: removing a phrase fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH527_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const mutated = (page: string): string | undefined =>
+          page === row.page ? original.split(phrase).join("") : pageText(page);
+        const found = gh527Violations(GH527_ROWS, mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the stale arms are non-vacuous: injecting a retired phrase fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH527_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const mutated = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh527Violations(GH527_ROWS, mutated).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});
