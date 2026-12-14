@@ -205,6 +205,26 @@ const templateMessageIdentity = (request: CommitActRequest): CommitMessageIdenti
 };
 
 /**
+ * A message rendered from a delivery context carries its own type and area
+ * scope while the change ref lives in the Refs trailer; the commit primitive's
+ * legacy type/scope comparison validates that header against the skeleton it
+ * would have generated, not the rendered context. Keep the skeleton's ref and
+ * phase identity for the ref rule, and compare the rendered header to itself.
+ */
+const renderedSkeletonOf = (
+  skeleton: CommitActRequest["skeleton"],
+  message: CommitMessageDraft,
+): CommitActRequest["skeleton"] => {
+  const header = /^([a-z]+)\(([^)]+)\): /u.exec(message.subject);
+  if (header === null) return skeleton;
+  return {
+    ...skeleton,
+    type: header[1] as CommitActRequest["skeleton"]["type"],
+    scope: header[2] as string,
+  };
+};
+
+/**
  * Resolve the message through at most two model calls, then the template.
  * A template that still violates repo commitlint is `commit.commitlint-failed`.
  */
@@ -240,9 +260,11 @@ const resolveMessage = async (
         ? sanitized
         : { ...sanitized, message: request.draft.message };
     const lint = await ports.commitlint.check(message);
+    const validationSkeleton =
+      message.message === undefined ? request.skeleton : renderedSkeletonOf(request.skeleton, message);
     const validation = validateCommitMessage({
       draft: message,
-      skeleton: request.skeleton,
+      skeleton: validationSkeleton,
       requiresBody: false,
       commitlint: lint,
     });

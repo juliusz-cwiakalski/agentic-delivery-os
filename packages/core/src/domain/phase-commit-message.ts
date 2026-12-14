@@ -9,7 +9,21 @@
  *
  * The derivation is total and pure: no model call and no transport.
  */
-import type { CommitMessageDraft } from "#contracts";
+import {
+  COMMIT_TYPES,
+  type CommitMessageDraft,
+  type CommitType,
+  type MessageAreas,
+  type MessageMeta,
+  type MessageValidationCode,
+} from "#contracts";
+import {
+  buildMessageContext,
+  commitPhasePayload,
+  composeMessage,
+  messageMetaOf,
+  renderedCommitBody,
+} from "../messages/index.js";
 import { phaseTitleViolation } from "./lint-change.js";
 
 /** The body is a summary, not an essay: fourteen 72-column lines. */
@@ -29,6 +43,14 @@ export type PhaseCommitFacts = {
     readonly done: readonly string[];
     readonly deviations: readonly string[];
   };
+  /** The stored change metadata the rendered context carries when known. */
+  readonly changeTitle?: string;
+  readonly changeType?: CommitType;
+  readonly revision?: number;
+  readonly areas?: MessageAreas;
+  readonly meta?: MessageMeta;
+  readonly operationAt?: string;
+  readonly actor?: string;
 };
 
 /** The derivation outcome. */
@@ -36,15 +58,11 @@ export type PhaseCommitDerivation =
   | { readonly ok: true; readonly message: CommitMessageDraft }
   | {
       readonly ok: false;
-      readonly code: "change.phase.title.invalid";
+      readonly code: "change.phase.title.invalid" | MessageValidationCode;
       readonly detail: string;
     };
 
 const oneLine = (value: string): string => value.replace(/\s+/gu, " ").trim();
-
-/** Lowercase only the first character, so a proper-noun run keeps its shape. */
-const lowerFirst = (value: string): string =>
-  value.length === 0 ? value : `${value.charAt(0).toLowerCase()}${value.slice(1)}`;
 
 /** Cut at a word boundary at `max`, never leaving a dangling separator. */
 export const truncatePhaseText = (value: string, max: number): string => {
@@ -111,16 +129,56 @@ export const derivePhaseCommitMessage = (
   if (violation !== undefined) {
     return { ok: false, code: "change.phase.title.invalid", detail: violation };
   }
-  const prefix = `${type}(${facts.changeRef}): `;
-  const available = Math.max(1, PHASE_COMMIT_SUBJECT_MAX - prefix.length);
-  const subject = `${prefix}${truncatePhaseText(lowerFirst(facts.title.trim()), available)}`;
-  const lines = phaseCommitBodyLines(facts);
+  const fallbackType = (COMMIT_TYPES as readonly string[]).includes(type)
+    ? (type as CommitType)
+    : "feat";
+  const changeType = facts.changeType ?? fallbackType;
+  const criteria = facts.criteria.map((criterion) => criterion.split(":")[0]?.trim() ?? criterion);
+  const handover = facts.handover;
+  const handoverEvidence =
+    handover.done.length === 0 && handover.deviations.length === 0 ? undefined : handover;
+  const context = buildMessageContext({
+    change: {
+      ref: facts.changeRef,
+      title: facts.changeTitle ?? facts.changeRef,
+      changeType,
+      ...(facts.revision === undefined ? {} : { revision: facts.revision }),
+    },
+    operation: {
+      kind: "commit.phase",
+      actor: facts.actor ?? "coder",
+      domain: "commit",
+      command: `commit ${facts.changeRef} --from-phase ${facts.phaseId}`,
+      at: facts.operationAt ?? "",
+    },
+    payload: commitPhasePayload({
+      phase: facts.phaseId,
+      title: facts.title,
+      criteria,
+      steps: facts.steps ?? [],
+      handover,
+    }),
+    references: { changeRef: facts.changeRef },
+    ...(facts.areas === undefined ? {} : { areas: facts.areas }),
+    ...(handoverEvidence === undefined ? {} : { evidence: { handover: handoverEvidence } }),
+    meta: facts.meta ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+  });
+  const rendered = composeMessage({ context });
+  if (!rendered.ok) {
+    return { ok: false, code: rendered.code, detail: rendered.summary };
+  }
+  const body = renderedCommitBody(rendered);
   return {
     ok: true,
     message: {
-      subject,
-      ...(lines.length === 0 ? {} : { body: lines.join("\n") }),
+      subject: rendered.subject,
+      ...(body.length === 0 ? {} : { body }),
       breaking: false,
+      message: {
+        templateId: rendered.templateId,
+        templateVersion: rendered.templateVersion,
+        contextHash: rendered.contextHash,
+      },
     },
   };
 };

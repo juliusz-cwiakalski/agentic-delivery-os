@@ -3848,24 +3848,33 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const normalized = /^[0-9]+$/u.test(phaseId) ? `PH-${phaseId.padStart(2, "0")}` : phaseId;
         const phase = read.document.work.phases.find((entry) => entry.id === normalized);
         if (phase === undefined) return undefined;
-        const criteria = phase.criteria.map((id) => {
-          const criterion = read.document.criteria.find((entry) => entry.id === id);
-          return criterion === undefined ? id : `${criterion.id}: ${criterion.statement}`;
-        });
+        const criteria = [...phase.criteria];
         const handovers = readHandoverDocument(changeRef);
         const entry =
           handovers.ok && handovers.document !== undefined
             ? handovers.document.handovers.find((item) => item.phase === normalized)
             : undefined;
+        const events = readChangeEvents(changeRef);
+        const steps = events.ok
+          ? foldStepState(events.events).done.filter((step) => step.startsWith(`${normalized}-`))
+          : [];
         return {
           changeRef,
           phaseId: normalized,
           title: phase.title,
           criteria,
+          ...(steps.length === 0 ? {} : { steps }),
           handover: {
             done: entry?.done ?? [],
             deviations: entry?.deviations ?? [],
           },
+          changeTitle: read.document.title,
+          ...(read.document.changeType === undefined
+            ? {}
+            : { changeType: read.document.changeType }),
+          revision: read.document.revision,
+          meta: messageMetaOf({ toolName: brand.binaryName, toolVersion: "0.0.0" }),
+          operationAt: nowIso(),
         };
       },
     });
