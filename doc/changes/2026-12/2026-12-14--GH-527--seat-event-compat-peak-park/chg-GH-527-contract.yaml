@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-527"
-revision: 3
-generatedBy: "contract revise@0.1.0"
+revision: 4
+generatedBy: "contract set@0.1.0"
 title: "Deny the question tool on unattended delivery seats, tolerate additive capsule event keys on read, and guard weekday peak-window parking"
 kind: "fix"
 changeType: "fix"
@@ -42,7 +42,7 @@ criteria:
       - {input: "pm declared permissions list compared with its base list", expected: "every delivered ordered rule is preserved, plus one appended question deny, so the pm rule count is 79 and its expectedRules equal the file"}
       - {input: "the declaring golden set and the declaration suite count", expected: "eleven seats declare (the prior nine plus coder and contract-author), the non-declaring sentinel test uses a remaining non-declaring seat, and no other agent's expectedRules change"}
       - {input: "the golden expectedRules against recompute of each V1 tools and permission map", expected: "equal for every agent, with the existing write-to-edit collapse unchanged"}
-  - {id: "AC-02", type: "example", statement: "Given the authored seat definitions, when scripts/build-claude-plugin.sh regenerates .ados-claude and the release boundary is read, then regeneration changes no byte, the generated pm, coder and contract-author files mirror their prompt bodies with a fixed allowed-tools list and no permissions block, the prompt, V1-frontmatter and changeset precheck suites exit 0, and .changeset/gh-527-seat-event-compat-peak-park-minor.md is one minor changeset naming @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode."}
+  - {id: "AC-02", type: "example", statement: "Given the authored seat definitions, when scripts/build-claude-plugin.sh regenerates .ados-claude and the release boundary is read, then regeneration changes no byte, the generated pm, coder and contract-author files mirror their prompt bodies byte for byte with a fixed allowed-tools list and no permissions block, and .changeset/gh-527-seat-event-compat-peak-park-minor.md is one minor changeset naming @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode."}
   - id: "AC-03"
     type: "table"
     statement: "Given capsule events.jsonl text, when it is parsed or appended, then an unknown additive payload key on a known kind is accepted and preserved on read while every other delivered refusal stays."
@@ -56,14 +56,14 @@ criteria:
   - {id: "AC-04", type: "example", statement: "Given a scratch checkout with a change whose events.jsonl carries additive payload keys on gate.outcome and phase.transition, when the production composer runs workflow status and brief change for that ref, then both exit 0 with no error member and no fallback.internal in the output, workflow status reports stateSource events and the folded state derived from the phase transitions, and brief change carries the same state."}
   - id: "AC-05"
     type: "table"
-    statement: "Given a profile declaring a weekday peak window over mon..fri 01:00-04:00Z with bufferBefore 1800s and bufferAfter 300s, when live lanes run into the window and across its effective end, then every nominated live lane parks cleanly at entry and resumes only after exit."
+    statement: "Given weekday peak-window profiles with declared buffers — the daemon profile mon..fri 01:00-04:00Z with bufferBefore 1800s and bufferAfter 300s, the dispatch-watch profile mon..fri 01:00-04:00Z with bufferBefore 300s and bufferAfter 300s, and the production-config profile mon..fri 01:00-01:01Z with bufferBefore 60s and bufferAfter 300s — when live lanes run into a window and across its effective end, then every nominated live lane parks cleanly at its buffer-inclusive entry and resumes only after its effective end."
     vectors:
-      - {input: "Monday 2026-12-14T00:29:59Z with three delivering lanes nominated to the weekday profile and one lane on a no-window profile", expected: "no stop call and no park record"}
-      - {input: "Monday 2026-12-14T00:30:00Z, the buffer-inclusive open", expected: "each of the three nominated lanes receives one bounded stop call and one peak-window park with until 2026-12-14T04:05:00.000Z, grace bounded by the profile default and buffer, and the no-window lane receives none"}
+      - {input: "Monday 2026-12-14T00:29:59Z with three delivering lanes nominated to the daemon weekday profile and one lane on a no-window profile", expected: "no stop call and no park record"}
+      - {input: "Monday 2026-12-14T00:30:00Z, the daemon effective open (01:00-04:00Z with bufferBefore 1800s and bufferAfter 300s)", expected: "each of the three nominated lanes receives one bounded stop call and one peak-window park with until 2026-12-14T04:05:00.000Z, grace bounded by the profile default and buffer, and the no-window lane receives none"}
       - {input: "Monday 2026-12-14T01:01:00Z, 03:59:00Z and 04:04:59Z", expected: "no early resume call, no second stop and no second park; all three lanes remain in their standing park"}
-      - {input: "Monday 2026-12-14T04:05:00Z, the effective end", expected: "each parked lane resumes once from preserved session state and appends one recovered park record, with no new stop"}
+      - {input: "Monday 2026-12-14T04:05:00Z, the daemon effective end", expected: "each parked lane resumes once from preserved session state and appends one recovered park record, with no new stop"}
       - {input: "Saturday 2026-12-19T01:00:00Z with the same weekday rules and lanes", expected: "no stop call and no park record"}
-      - {input: "the dispatch-owned watch on a Monday with a weekday window and the production composition reading a weekday window from config", expected: "one bounded stop at the first observation at or after effective entry, one park whose until is the effective end, a recovered timestamp at or after the effective end, and zero parks on the Saturday control"}
+      - {input: "the dispatch-owned watch starting Monday 2026-12-14T00:54:00Z under mon..fri 01:00-04:00Z bufferBefore 300s bufferAfter 300s (effective open 00:55:00Z, effective end 04:05:00Z), and the production-composition config under mon..fri 01:00-01:01Z bufferBefore 60s bufferAfter 300s (effective open 00:59:00Z, effective end 01:06:00Z)", expected: "the dispatch watch yields one bounded stop at its first observation at or after 00:55:00Z, one park with until 2026-12-14T04:05:00.000Z, one resume and a recovered timestamp at or after 04:05:00Z, with zero stop calls and zero parks on Saturday 2026-12-19; the production config parks once with stoppedAt at or after 00:59:00Z and until 2026-12-14T01:06:00.000Z, with zero peak-window parks on Saturday 2026-12-19"}
   - {id: "AC-06", type: "example", statement: "Given the reconciled current truth, when doc/spec/features/feature-capsule.md and doc/spec/features/feature-agents-and-commands.md are read and doc conformance runs, then the capsule page states the read tolerance and preservation of unknown additive payload keys on known kinds with strict append refusal and the delivered refusals, the agents page states that pm, coder and contract-author deny the question tool at the seat with unattended owner questions through jaiship blockers publish and keeps the body-only plugin limit, the peak-pausing page still states the weekday window watch unchanged, and the doc conformance suite exits 0."}
   - {id: "AC-07", type: "example", statement: "Given the change branch at the quality-gates state, when the CI ts-aggregate job runs, then the aggregate check exits 0 with the changeset precheck satisfied by the one added minor lockstep changeset and the prompt and help-guide conformance scans green."}
 facts:
