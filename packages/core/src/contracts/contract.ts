@@ -159,6 +159,9 @@ export const CONTRACT_OPEN_ITEMS_MAX_BYTES = 128 * 1024;
 /** A contract holds at most three notes (DM-1, AC-F1-4). */
 export const CONTRACT_MAX_NOTES = 3;
 
+/** One path-sync list holds at most 32 entries (GH-526 DEC-03). */
+export const CONTRACT_PATH_SYNC_MAX_ENTRIES = 32;
+
 /** The lint's nine ordered steps (Appendix C, AC-F4-1). */
 export const CONTRACT_LINT_STEP_IDS = [
   "parse-and-schema",

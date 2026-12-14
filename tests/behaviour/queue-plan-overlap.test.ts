@@ -3,8 +3,23 @@
  * composition: the payload, the bounded human render, and the refusals.
  */
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { nodePmNotesFileSystemFacts } from "../../packages/adapters/src/file/index";
+import { readDeclaredScopePaths } from "../../packages/cli/src/edge";
 import type { PlanScope } from "../../packages/core/src/contracts";
-import { computeDeliveryOrder } from "../../packages/core/src/domain/plan-overlap";
+import { deriveContractPlan } from "../../packages/core/src/domain/contract-scope";
+import {
+  computeDeliveryOrder,
+  declaredPathsOfScope,
+} from "../../packages/core/src/domain/plan-overlap";
+import {
+  CHANGE_REF,
+  CONTRACT_V1,
+  createHarness as createWriteHarness,
+  invoke as invokeWrite,
+  storedContract,
+} from "../fixtures/contract/write/harness";
 import { createQueueEdgeHarness } from "../fixtures/queue/cli/harness";
 
 const SCOPES: Readonly<Record<string, PlanScope>> = {
@@ -26,6 +41,167 @@ const overlapRead = (refs: readonly string[]) => ({
 });
 
 const json = (text: string): Record<string, unknown> => JSON.parse(text) as Record<string, unknown>;
+
+describe("TC-07 a path added through path-sync participates in declared-path overlap", () => {
+  test("a path-sync addition participates in declared-path overlap and queue plan --overlap with GH-497 ordering rules", async () => {
+    const SOLO = "packages/core/src/solo.ts";
+    const SHARED = "packages/core/src/contracts/shared.ts";
+    const OTHER_REF = "GH-950";
+    const contractFor = (ref: string, paths: readonly string[]): string =>
+      CONTRACT_V1.replaceAll("GH-901", ref).replace(
+        'paths: ["packages/core/src/index.ts"]',
+        `paths: [${paths.map((path) => JSON.stringify(path)).join(", ")}]`,
+      );
+    const writeFolder = (changesDirectory: string, ref: string, text: string): void => {
+      const folder = join(changesDirectory, "2026-12", `2026-12-04--${ref}--other`);
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, `chg-${ref}-contract.yaml`), text, "utf8");
+    };
+
+    const target = createWriteHarness({ contract: contractFor(CHANGE_REF, [SOLO]) });
+    try {
+      const beforeFlags = storedContract(target).flags;
+      const formPath = join(target.root, "path-sync-overlap.yaml");
+      writeFileSync(
+        formPath,
+        `phase: "PH-01"\nadd:\n  - ${SHARED}\n`,
+        "utf8",
+      );
+      const synced = await invokeWrite(
+        target,
+        ["path-sync", CHANGE_REF, "--from-file", formPath],
+        { "--from-file": formPath, "--role": "coder" },
+      );
+      expect(synced.arm).toBe("contract");
+      expect(storedContract(target).flags).toEqual(beforeFlags);
+
+      // The comparator contract receives the same path through contract revise.
+      writeFolder(target.changesDirectory, "GH-902", contractFor("GH-902", [SOLO]));
+      const reviseForm = join(target.root, "revise-overlap.yaml");
+      writeFileSync(
+        reviseForm,
+        [
+          "section: work",
+          "item:",
+          '  id: "PH-01"',
+          '  title: "Deliver the probe"',
+          '  goal: "the probe lands"',
+          '  criteria: ["AC-01"]',
+          `  paths: [${JSON.stringify(SOLO)}, ${JSON.stringify(SHARED)}]`,
+          "  dependsOn: []",
+          "  verify: []",
+          "  steps: []",
+          "  handover: {required: false, nextInputs: []}",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      const revised = await invokeWrite(
+        target,
+        ["revise", "GH-902", "--reason", "declare the shared path", "--from-file", reviseForm],
+        {
+          "--reason": "declare the shared path",
+          "--from-file": reviseForm,
+          "--role": "contract-author",
+        },
+      );
+      expect(revised.arm).toBe("contract");
+
+      // The other contract-only ref declares the shared path.
+      writeFolder(target.changesDirectory, OTHER_REF, contractFor(OTHER_REF, [SHARED]));
+
+      const fs = nodePmNotesFileSystemFacts();
+      const scopeOf = (ref: string): PlanScope => {
+        const read = readDeclaredScopePaths(
+          { changesDirectory: target.changesDirectory, fs },
+          ref,
+        );
+        if (read.status !== "resolved") throw new Error(`${ref} did not resolve`);
+        return read.scope;
+      };
+      const syncScope = scopeOf(CHANGE_REF);
+      const reviseScope = scopeOf("GH-902");
+      expect(syncScope).toEqual(reviseScope);
+      expect(declaredPathsOfScope(syncScope)).toContain(SHARED);
+
+      const projected = deriveContractPlan({
+        changeRef: CHANGE_REF,
+        work: storedContract(target).work,
+      });
+      expect(projected.phases[0]?.scope.files).toContain(SHARED);
+
+      const patterns = { contract: ["packages/core/src/contracts/**"] };
+      const orderFor = (leftRef: string) =>
+        computeDeliveryOrder({
+          entries: [leftRef, OTHER_REF].map((ref) => ({
+            ref,
+            declaration: "declared" as const,
+            scope: scopeOf(ref),
+          })),
+          laneCap: 2,
+          patterns,
+          surfaceMap: "read",
+        });
+      const syncOrder = orderFor(CHANGE_REF);
+      const reviseOrder = orderFor("GH-902");
+      expect(syncOrder.matrix[0]?.verdict).toBe("run-in-sequence");
+      expect(syncOrder.matrix[0]?.sharedPaths).toEqual([SHARED]);
+      expect(syncOrder.matrix[0]?.reason).toBe(reviseOrder.matrix[0]?.reason);
+      expect(syncOrder.matrix[0]?.ordering?.replace(CHANGE_REF, "GH-902")).toBe(
+        reviseOrder.matrix[0]?.ordering,
+      );
+      expect(syncOrder.sharedFiles).toEqual([{ path: SHARED, refs: [CHANGE_REF, OTHER_REF] }]);
+      expect(
+        syncOrder.conflictFlags.find((row) => row.flag === "shared-contract")?.paths,
+      ).toEqual([SHARED]);
+
+      const queueHarness = createQueueEdgeHarness("path-sync-overlap", {
+        overrides: {
+          readOverlap: (refs) => ({
+            ok: true as const,
+            data: computeDeliveryOrder({
+              entries: refs.map((ref) => ({
+                ref,
+                declaration: "declared" as const,
+                scope: scopeOf(ref),
+              })),
+              laneCap: 2,
+              patterns,
+              surfaceMap: "read",
+            }),
+          }),
+        },
+      });
+      try {
+        const run = await queueHarness.run([
+          "queue",
+          "plan",
+          "--overlap",
+          CHANGE_REF,
+          OTHER_REF,
+          "--json",
+        ]);
+        expect(run.exitCode).toBe(0);
+        const data = json(run.stdout).data as {
+          readonly matrix: readonly { readonly verdict?: string; readonly sharedPaths?: readonly string[] }[];
+          readonly order: readonly { readonly ref: string; readonly reason: string; readonly after: readonly string[] }[];
+        };
+        expect(data.matrix[0]?.verdict).toBe("run-in-sequence");
+        expect(data.matrix[0]?.sharedPaths).toEqual([SHARED]);
+        expect(data.order.map((step) => step.ref)).toEqual([CHANGE_REF, OTHER_REF]);
+        expect(data.order[1]).toMatchObject({
+          ref: OTHER_REF,
+          reason: "serialized-after",
+          after: [CHANGE_REF],
+        });
+      } finally {
+        queueHarness.dispose();
+      }
+    } finally {
+      target.dispose();
+    }
+  });
+});
 
 describe("TC-01 queue plan --overlap reports the matrix and the order", () => {
   test("the machine payload carries the schema, the matrix and the waves", async () => {

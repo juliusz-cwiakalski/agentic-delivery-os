@@ -1540,6 +1540,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> contract set <ref> [--from-file <form>] --role <role>",
       "<binary> contract add <ref> --section <id> --from-file <item> --role <role> [--id <id>]",
       "<binary> contract revise <ref> --reason <text> --from-file <form> --role <role> [--finding RFIND-<nn>]",
+      "<binary> contract path-sync <ref> --from-file <form> --role <role>",
       "<binary> contract classify <ref> [--paths <path,...>] (--confirm <flags> | --remove <flag> --reason <text>) --role <role>",
       "<binary> contract show <ref> [--since-revision <n>]",
       "<binary> contract ids <ref>",
@@ -1563,6 +1564,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ],
     [
       "<binary> contract set GH-435 --from-file ./tmp/tmpdir/form.yaml --role contract-author",
+      "<binary> contract path-sync GH-435 --from-file ./tmp/tmpdir/path-sync.yaml --role coder",
       "<binary> contract classify GH-435 --paths packages/core/src/index.ts",
       "<binary> contract classify GH-435 --confirm contract --role pm",
       "<binary> contract show GH-435 --since-revision 4",

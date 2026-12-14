@@ -1,10 +1,10 @@
 /**
  * The `contract` family (GH-435 F-2; AC-F2-1..AC-F2-7, AC-G1-6).
  *
- * `set`, `add`, `revise` and `classify` are typed writes under the delivered
- * transaction; `show` and `ids` are read-only projections. Every write carries
- * `--role`, prints the state and the next allowed command, and is never
- * interactive: no handler reads stdin, prompts or blocks.
+ * `set`, `add`, `revise`, `classify` and `path-sync` are typed writes under the
+ * delivered transaction; `show` and `ids` are read-only projections. Every
+ * write carries `--role`, prints the state and the next allowed command, and is
+ * never interactive: no handler reads stdin, prompts or blocks.
  */
 import {
   CONTRACT_AUTHOR_SECTIONS,
@@ -189,7 +189,7 @@ const roleFlag = (flags: Readonly<Record<string, string | true>>): ChangeWriterR
  */
 const generatedByFor = (
   runtime: ContractCommandRuntime,
-  verb: "set" | "add" | "revise" | "classify",
+  verb: "set" | "add" | "revise" | "classify" | "path-sync",
 ): string => {
   const at = runtime.generatedBy.lastIndexOf("@");
   return at === -1 ? `contract ${verb}` : `contract ${verb}${runtime.generatedBy.slice(at)}`;
@@ -484,6 +484,46 @@ const reviseHandler = async (
     reason,
     ...(id === undefined ? {} : { itemId: id }),
     ...(finding === undefined ? {} : { finding }),
+    ...expectationFlags(flags),
+    form: form.form,
+  });
+};
+
+const pathSyncHandler = async (
+  runtime: ContractCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Promise<Record<string, unknown>> => {
+  const ref = positionals[1];
+  const role = roleFlag(flags);
+  const fromFile = stringFlag(flags, "--from-file");
+  if (!isChangeRef(ref) || fromFile === undefined) {
+    return invocationFailure(
+      "contract path-sync requires: path-sync <ref> --from-file <form> --role <role>",
+    );
+  }
+  if (role === undefined) {
+    return changeFailure(
+      "change.schema.invalid",
+      `the role field is not declared; next: contract path-sync ${ref} --role contract-author`,
+    );
+  }
+  const parsedForm = parseFormDocument(runtime, fromFile);
+  if (!parsedForm.ok) return changeFailure("change.schema.invalid", parsedForm.detail);
+  const form = parseContractWriteForm(parsedForm.value);
+  if (!form.ok) {
+    return changeFailure(
+      form.failures[0]?.code ?? "change.schema.invalid",
+      form.failures[0]?.detail ?? "the form is invalid",
+    );
+  }
+  return applyAndReport(runtime, {
+    changeRef: ref,
+    role,
+    verb: "path-sync",
+    idempotencyKey: deriveChangeIdempotencyKey(["contract", "path-sync", ref, parsedForm.text]),
+    generatedBy: generatedByFor(runtime, "path-sync"),
+    ...reasonFlag(flags),
     ...expectationFlags(flags),
     form: form.form,
   });
@@ -848,7 +888,7 @@ const idsHandler = (
   };
 };
 
-const VERBS = ["set", "add", "revise", "classify", "show", "ids"] as const;
+const VERBS = ["set", "add", "revise", "path-sync", "classify", "show", "ids"] as const;
 
 /** Build the `contract` command definition over the injected runtime. */
 export const createContractCommandDefinition = (
@@ -904,6 +944,7 @@ export const createContractCommandDefinition = (
     if (verb === "set") return setHandler(runtime, flags, positionals);
     if (verb === "add") return addHandler(runtime, flags, positionals);
     if (verb === "revise") return reviseHandler(runtime, flags, positionals);
+    if (verb === "path-sync") return pathSyncHandler(runtime, flags, positionals);
     if (verb === "classify") return classifyHandler(runtime, flags, positionals);
     if (verb === "show") return showHandler(runtime, flags, positionals);
     if (verb === "ids") return idsHandler(runtime, positionals);

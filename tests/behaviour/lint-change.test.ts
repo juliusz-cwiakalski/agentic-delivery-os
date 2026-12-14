@@ -13,16 +13,27 @@ import {
   type LintChangeOutcome,
   lintChange,
   parseContractValue,
+  proposeFlags,
 } from "@delivery-os/core";
 import { CONTRACT_LINT_STEP_IDS } from "@delivery-os/core/contracts";
+import type { SurfaceMap } from "../../packages/core/src/contracts/surface-map";
 import {
   baseValue,
   CHANGE_REF,
   canonical,
   createHarness,
+  DECLARED_PATH,
   type LintHarness,
   probeSlot,
+  SHIPPED_GENERATED_BY,
 } from "../fixtures/contract/lint/harness";
+import {
+  createHarness as createWriteHarness,
+  invoke as invokeWrite,
+  storedContract,
+  write,
+  writeForm as writeContractForm,
+} from "../fixtures/contract/write/harness";
 
 let harness: LintHarness | undefined;
 afterEach(() => {
@@ -383,6 +394,174 @@ describe("TC-LINT-001 compact rules 2 and 3 and the path step are stored-form ru
     expect(outcome.ok).toBe(true);
     if (outcome.ok) {
       expect(outcome.report.diff.paths).toEqual(["packages/core/src/domain/probe.ts"]);
+    }
+  });
+});
+
+describe("TC-08 a path added through path-sync is classified by surface-map and lint rules", () => {
+  test("a path-sync addition keeps the surface-map classification and the protected owner gate", async () => {
+    const PROTECTED_PATH = ".opencode/agents/probe.md";
+    const FLAGGED_PATH = "packages/core/src/contracts/probe.ts";
+    const map: SurfaceMap = {
+      schemaVersion: "delivery.surface-map.v1",
+      flags: {
+        contract: ["packages/core/src/contracts/**"],
+        "thin-coverage": ["packages/core/src/**"],
+      },
+      protected: [".opencode/agents/**"],
+      thinCoverageBelow: 0.6,
+    };
+    const mapRead = {
+      status: "read" as const,
+      base: { ref: "base-sha", map },
+      head: { ref: "head-sha", map },
+    };
+    const pathExists = (path: string): boolean =>
+      path === PROTECTED_PATH || path === FLAGGED_PATH;
+
+    const writeTarget = createWriteHarness({ contract: canonical(baseValue()) });
+    let syncedLint: LintHarness | undefined;
+    let directLint: LintHarness | undefined;
+    let classifiedLint: LintHarness | undefined;
+    try {
+      const form = writeContractForm(
+        writeTarget,
+        "path-sync-classify.yaml",
+        [
+          'phase: "PH-01"',
+          "add:",
+          `  - ${PROTECTED_PATH}`,
+          `  - ${FLAGGED_PATH}`,
+          "remove:",
+          `  - ${DECLARED_PATH}`,
+          "",
+        ].join("\n"),
+      );
+      const synced = await invokeWrite(
+        writeTarget,
+        ["path-sync", CHANGE_REF, "--from-file", form],
+        { "--from-file": form, "--role": "coder" },
+      );
+      expect(synced.arm).toBe("contract");
+      const stored = storedContract(writeTarget);
+      expect(stored.flags.active).toEqual([]);
+      const declaredPaths = stored.work.phases.flatMap((phase) =>
+        phase.paths.map((entry) => entry.path),
+      );
+      expect(declaredPaths).toEqual([PROTECTED_PATH, FLAGGED_PATH]);
+
+      const proposals = proposeFlags({
+        map,
+        declaredPaths,
+        delivered: [],
+        activeFlags: stored.flags.active,
+      });
+      expect(
+        proposals.proposals.find(
+          (proposal) => proposal.flag === "protected-path" && proposal.path === PROTECTED_PATH,
+        ),
+      ).toBeDefined();
+      expect(
+        proposals.proposals.find(
+          (proposal) => proposal.flag === "contract" && proposal.path === FLAGGED_PATH,
+        ),
+      ).toBeDefined();
+      expect(
+        proposals.proposals.find(
+          (proposal) => proposal.flag === "thin-coverage" && proposal.path === FLAGGED_PATH,
+        ),
+      ).toBeDefined();
+      expect(
+        proposals.escalationInputs.some((proposal) => proposal.flag === "protected-path"),
+      ).toBe(true);
+
+      const diff = [PROTECTED_PATH, FLAGGED_PATH];
+      syncedLint = createHarness({
+        contract: writeTarget.readContractFile() ?? "",
+        diff,
+        pathExists,
+      });
+      const syncedOutcome = lintChange(
+        {
+          ...syncedLint.runtime,
+          shippedGeneratedBy: [...SHIPPED_GENERATED_BY, "contract path-sync"],
+          surfaceMap: mapRead,
+          signedFlags: [],
+        },
+        CHANGE_REF,
+      );
+      expect(syncedOutcome.ok).toBe(false);
+      if (syncedOutcome.ok) return;
+      expect(syncedOutcome.code).toBe("change.map.protected");
+      expect(syncedOutcome.report?.scope[0]?.paths).toEqual([PROTECTED_PATH, FLAGGED_PATH]);
+      expect(syncedOutcome.report?.findings.map((finding) => finding.code)).toEqual([
+        "change.map.protected",
+      ]);
+      const syncedFinding = syncedOutcome.report?.findings[0];
+
+      // A directly declared contract with the same paths is classified identically.
+      const directValue = baseValue();
+      const directPhase = (directValue.work as { phases: Record<string, unknown>[] }).phases[0];
+      if (directPhase === undefined) throw new Error("the fixture declares no phase");
+      directPhase.paths = [PROTECTED_PATH, FLAGGED_PATH];
+      directLint = createHarness({
+        contract: canonical(directValue),
+        diff,
+        pathExists,
+      });
+      const directOutcome = lintChange(
+        {
+          ...directLint.runtime,
+          surfaceMap: mapRead,
+          signedFlags: [],
+        },
+        CHANGE_REF,
+      );
+      expect(directOutcome.ok).toBe(false);
+      if (directOutcome.ok) return;
+      expect(directOutcome.code).toBe(syncedOutcome.code);
+      expect(directOutcome.report?.findings[0]).toEqual(syncedFinding);
+
+      // The normal classify and owner sign-off still gate the protected touch.
+      const classified = await write(writeTarget, {
+        verb: "classify",
+        role: "owner",
+        generatedBy: "contract classify@0.1.0",
+        idempotencyKey: "idem-10101010101010101010101010101010",
+        confirm: ["protected-path"],
+      });
+      expect(classified.ok).toBe(true);
+      classifiedLint = createHarness({
+        contract: writeTarget.readContractFile() ?? "",
+        diff,
+        pathExists,
+      });
+      const stillUnsigned = lintChange(
+        {
+          ...classifiedLint.runtime,
+          shippedGeneratedBy: [...SHIPPED_GENERATED_BY, "contract classify"],
+          surfaceMap: mapRead,
+          signedFlags: [],
+        },
+        CHANGE_REF,
+      );
+      expect(stillUnsigned.ok).toBe(false);
+      if (!stillUnsigned.ok) expect(stillUnsigned.code).toBe("change.map.protected");
+      const signed = lintChange(
+        {
+          ...classifiedLint.runtime,
+          shippedGeneratedBy: [...SHIPPED_GENERATED_BY, "contract classify"],
+          surfaceMap: mapRead,
+          signedFlags: ["protected-path"],
+        },
+        CHANGE_REF,
+      );
+      expect(signed.ok).toBe(true);
+    } finally {
+      syncedLint?.dispose();
+      directLint?.dispose();
+      classifiedLint?.dispose();
+      writeTarget.dispose();
     }
   });
 });
