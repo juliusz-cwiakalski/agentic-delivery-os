@@ -13,6 +13,13 @@ on:
   pull_request:
     branches: [main, main-tools]
 
+# GH-520 DEC-06: one head-keyed group per branch, so a push run and the
+# pull_request run of one branch share a group and a newer head supersedes the
+# older. Integration refs are never cancelled; every other ref is.
+concurrency:
+  group: "${{ github.workflow }}-${{ github.head_ref || github.ref_name }}"
+  cancel-in-progress: "${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/main-tools') }}"
+
 jobs:
   verify-claude-build:
     name: Verify Claude Code plugin is current

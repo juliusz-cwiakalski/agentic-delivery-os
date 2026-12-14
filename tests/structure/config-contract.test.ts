@@ -10,7 +10,20 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { generateConfigSchema, PRODUCTION_CATALOG, resolveConfig } from "@delivery-os/core";
+import {
+  evidencePathViolations,
+  FAST_TIER_STEP_IDS,
+  GATE_CHAIN_STEP_IDS,
+  GATE_SET_FAST,
+  GATE_SET_FULL,
+  GATE_STEP_TABLE,
+  generateConfigSchema,
+  PRODUCTION_CATALOG,
+  gateTierPlan,
+  resolveConfig,
+  resolveVerifyEvidencePaths,
+  resolveVerifyTiers,
+} from "@delivery-os/core";
 
 describe("TC-CONFIG-023 pure root API and unchanged composition declaration", () => {
   test("root exports the one production resolver and canonical schema without a public config subpath", () => {
@@ -148,5 +161,153 @@ describe("TC-BACKLOG-009 no configuration surface is added for the mapping or th
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+const TIERS = {
+  fast: [
+    "lint",
+    "format:check",
+    "typecheck",
+    "test-structure",
+    "check:boundaries",
+    "prompt-conformance",
+    "help-guide-coverage",
+    "contract-schema-examples",
+    "exports-parity",
+    "check:namespace-tree",
+  ],
+  full: [
+    "lint",
+    "format:check",
+    "typecheck",
+    "changeset-precheck",
+    "test",
+    "check:boundaries",
+    "allowlist-tripwire",
+    "check:memory",
+    "check:forbidden-literals",
+    "new-code-naming",
+    "check:vocabulary-prose",
+    "check:namespace-tree",
+    "id-prefix-register",
+    "harness-seat-binding",
+    "prompt-conformance",
+    "v1-frontmatter",
+    "help-guide-coverage",
+    "contract-schema-examples",
+    "surface-map",
+    "retired-phase-callers",
+    "exports-parity",
+  ],
+} as const;
+
+const EVIDENCE_TREE = new Set(["doc/archive/"]);
+
+const evidenceContext = {
+  isCommittedDirectory: (prefix: string): boolean => EVIDENCE_TREE.has(prefix),
+};
+
+describe("TC-02 the typed tiers and evidence-path declarations refuse every illegal value", () => {
+  test("the catalog declares the two keys beside suite-map", () => {
+    const fields = PRODUCTION_CATALOG.verify.fields ?? {};
+    expect(Object.keys(fields)).toContain("tiers");
+    expect(Object.keys(fields)).toContain("evidence-paths");
+    expect(fields.tiers?.type).toBe("object");
+    expect(fields["evidence-paths"]?.type).toBe("array");
+  });
+
+  test("the declared tiers resolve and an absent branch keeps the delivered behaviour", () => {
+    const read = resolveVerifyTiers(TIERS);
+    expect(read.ok).toBe(true);
+    if (read.ok) {
+      expect(read.declared).toBe(true);
+      if (read.declared) expect(read.value).toEqual({ fast: TIERS.fast, full: TIERS.full });
+    }
+    expect(resolveVerifyTiers(undefined)).toEqual({ ok: true, declared: false });
+  });
+
+  test("an unknown step, a duplicate, an incomplete full tier, a membership breach and a fast omission are refused config.value.invalid", () => {
+    const cases: readonly unknown[] = [
+      { fast: [...TIERS.fast], full: [...TIERS.full, "not-a-step"] },
+      { fast: ["lint", "lint"], full: TIERS.full },
+      { fast: TIERS.fast, full: TIERS.full.slice(0, -1) },
+      { fast: [...TIERS.fast, "surface-map"], full: TIERS.full },
+      { fast: TIERS.fast.slice(0, -1), full: TIERS.full },
+      { fast: TIERS.fast, full: [...TIERS.full].reverse() },
+    ];
+    for (const candidate of cases) {
+      const read = resolveVerifyTiers(candidate);
+      expect(read.ok).toBe(false);
+      if (!read.ok) expect(read.code).toBe("config.value.invalid");
+    }
+  });
+
+  test("the full tier is exactly the twenty-one-step chain and the fast tier is its subset or declared refinement", () => {
+    expect(GATE_CHAIN_STEP_IDS.length).toBe(21);
+    expect(FAST_TIER_STEP_IDS.length).toBe(10);
+    const fullPlan = gateTierPlan(TIERS, "full");
+    expect(fullPlan.ok).toBe(true);
+    if (fullPlan.ok) {
+      expect(fullPlan.plan.map((step) => step.identifier)).toEqual([...GATE_CHAIN_STEP_IDS]);
+      for (const step of fullPlan.plan)
+        expect(step.argv).toEqual(GATE_STEP_TABLE[step.identifier].argv);
+    }
+    const fastPlan = gateTierPlan(TIERS, "fast");
+    expect(fastPlan.ok).toBe(true);
+    if (fastPlan.ok) {
+      expect(fastPlan.plan.map((step) => step.identifier)).toEqual([...TIERS.fast]);
+      expect(fastPlan.plan.map((step) => step.identifier)).toContain("test-structure");
+      for (const step of fastPlan.plan) {
+        expect(step.argv).toEqual(GATE_STEP_TABLE[step.identifier].argv);
+        const refines = GATE_STEP_TABLE[step.identifier].refines ?? step.identifier;
+        expect(GATE_CHAIN_STEP_IDS).toContain(refines);
+      }
+    }
+    expect(GATE_STEP_TABLE["test-structure"].refines).toBe("test");
+  });
+
+  test("the two tiers record under their declared gate set identities", () => {
+    expect(GATE_SET_FULL).toBe("delivery.merge.gates.v1");
+    expect(GATE_SET_FAST).toBe("delivery.gate.fast.v1");
+    expect(GATE_SET_FAST).not.toBe(GATE_SET_FULL);
+  });
+
+  test("a legal evidence prefix is accepted and an absent or empty declaration adds nothing", () => {
+    expect(resolveVerifyEvidencePaths(undefined, evidenceContext)).toEqual({
+      ok: true,
+      declared: false,
+    });
+    expect(resolveVerifyEvidencePaths([], evidenceContext)).toEqual({
+      ok: true,
+      declared: true,
+      value: [],
+    });
+    expect(resolveVerifyEvidencePaths(["doc/archive/"], evidenceContext)).toEqual({
+      ok: true,
+      declared: true,
+      value: ["doc/archive/"],
+    });
+  });
+
+  test("an empty, absolute, single-segment, unterminated, whole-tree or non-existent prefix is refused config.value.invalid", () => {
+    const illegal = ["", "/", ".", "./", "doc", "doc/archive", "/doc/archive/", "doc/nowhere/"];
+    for (const entry of illegal) {
+      const read = resolveVerifyEvidencePaths([entry], evidenceContext);
+      expect(read.ok).toBe(false);
+      if (!read.ok) expect(read.code).toBe("config.value.invalid");
+    }
+    expect(evidencePathViolations("doc/archive").length).toBeGreaterThan(0);
+  });
+
+  test("a prefix a declared step reads and a product prefix are refused config.value.invalid", () => {
+    for (const entry of ["packages/core/", ".opencode/", "doc/changes/", "tests/structure/"]) {
+      const read = resolveVerifyEvidencePaths([entry], {
+        isCommittedDirectory: () => true,
+      });
+      expect(read.ok).toBe(false);
+      if (!read.ok) expect(read.code).toBe("config.value.invalid");
+    }
+    expect(evidencePathViolations("doc/changes/").length).toBeGreaterThan(0);
   });
 });

@@ -19,9 +19,11 @@ import {
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
   CAPSULE_MAX_EVENTS,
   CAPSULE_MAX_INDEX_LINES,
+  CAPSULE_PAYLOAD_FIELDS,
   CAPSULE_SCHEMA_ID,
   CAPSULE_WRITERS,
 } from "../../packages/core/src/contracts/index";
+import { parseCapsuleEvents } from "../../packages/core/src/domain/capsule";
 import {
   CAPSULE_FOLDER,
   CAPSULE_NOW,
@@ -241,6 +243,80 @@ describe("TC-CAP-002 capsule contract", () => {
       expect(over.code).toBe("capsule.candidate-cap");
       expect(over.refused).toBe(1);
     }
+  });
+});
+
+describe("TC-01 gate.outcome provenance is declared and the payload stays closed", () => {
+  test("the declared sets are exactly the required three and the optional five", () => {
+    expect([...CAPSULE_PAYLOAD_FIELDS["gate.outcome"].required]).toEqual([
+      "gateSet",
+      "headSha",
+      "gates",
+    ]);
+    expect([...CAPSULE_PAYLOAD_FIELDS["gate.outcome"].optional]).toEqual([
+      "tier",
+      "productTreeHash",
+      "baseTreeHash",
+      "toolchainHash",
+      "reusedFromSha",
+    ]);
+  });
+
+  test("an extended payload validates, an undeclared key is refused, and a delivered three-key payload validates unchanged", () => {
+    const memory = makeMemoryFs({
+      directories: ["/changes", "/changes/2026-11", `/changes/2026-11/${CAPSULE_FOLDER}`],
+    });
+    const runtime = makeMemoryRuntime(memory, "/changes");
+    const extended = runtime.append({
+      changeRef: CAPSULE_REF,
+      workspaceChangesDirectory: "/changes",
+      writer: "verify",
+      kind: "gate.outcome",
+      eventKey: "gate-extended",
+      payload: {
+        gateSet: "delivery.merge.gates.v1",
+        headSha: "a".repeat(40),
+        gates: [{ gate: "ts-aggregate", verdict: "green" }],
+        tier: "full",
+        productTreeHash: "b".repeat(64),
+        baseTreeHash: "c".repeat(64),
+        toolchainHash: "d".repeat(64),
+        reusedFromSha: "e".repeat(40),
+      },
+      runId: "run-0001",
+    });
+    expect(extended.ok).toBe(true);
+    const file = `/changes/2026-11/${CAPSULE_FOLDER}/events.jsonl`;
+    const parsed = parseCapsuleEvents(memory.files.get(file) ?? "");
+    expect(parsed.ok).toBe(true);
+
+    const undeclared = runtime.append({
+      changeRef: CAPSULE_REF,
+      workspaceChangesDirectory: "/changes",
+      writer: "verify",
+      kind: "gate.outcome",
+      eventKey: "gate-undeclared",
+      payload: {
+        gateSet: "delivery.merge.gates.v1",
+        headSha: "a".repeat(40),
+        gates: [],
+        unexpected: "not declared",
+      },
+      runId: "run-0001",
+    });
+    expect(undeclared.ok).toBe(false);
+    if (!undeclared.ok) expect(undeclared.code).toBe("capsule.invalid-vocabulary");
+
+    const delivered = runtime.append({
+      changeRef: CAPSULE_REF,
+      workspaceChangesDirectory: "/changes",
+      writer: "verify",
+      kind: "gate.outcome",
+      eventKey: "gate-delivered",
+      payload: { gateSet: "delivery.merge.gates.v1", headSha: "f".repeat(40), gates: [] },
+      runId: "run-0001",
+    });
+    expect(delivered.ok).toBe(true);
   });
 });
 

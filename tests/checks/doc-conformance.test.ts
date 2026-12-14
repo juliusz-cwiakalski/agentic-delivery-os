@@ -3794,6 +3794,130 @@ describe("GH-435 the three one-contract pages are registered and indexed", () =>
 });
 
 /**
+ * GH-520 TC-11 — the pages PH-05 reconciled state the facts this change
+ * delivered, and TDR-0094 is present with its index and register rows. Each
+ * row pins the page's current wording; every other case in this suite stays
+ * untouched.
+ */
+const CHG520_PAGES = [
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    required: [
+      "| `gate.outcome` | `gateSet`, `headSha`, `gates` | `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash`, `reusedFromSha` |",
+      "The five optional `gate.outcome` keys are the outcome's provenance",
+      "a payload carrying a key outside the required and optional sets is still an undeclared payload key",
+      "from the gate set, the head SHA and the three hashes when they are present",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    required: [
+      "## Gate tiers and outcome reuse",
+      "| `full` | The delivered twenty-one-step `pnpm check` chain, in its declared order | `delivery.merge.gates.v1` |",
+      "`delivery.gate.fast.v1` | Whole tier below 300 s, every step below 120 s on the reference host |",
+      "A recorded outcome is reusable only when all of these hold",
+      "it is a green full-tier outcome",
+      "fast-tier outcome is never accepted for a full-tier question",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "| `verify.tiers` | `{ fast, full }`, each an ordered list of step identifiers | absent |",
+      "| `verify.evidence-paths` | `string[]` | absent |",
+      "are refused `config.value.invalid` before any reuse is computed",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    required: [
+      "The fast tier completes below 300 s in total with a 120 s per-step ceiling on the reference host",
+      "the recorded reference-host run measured 122.46 s",
+      "group is `${{ github.workflow }}-${{ github.head_ref || github.ref_name }}`",
+      "`cancel-in-progress` is `${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/main-tools') }}`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      "A reused outcome satisfies it at the current head",
+      "A fast-tier outcome records under `delivery.gate.fast.v1`",
+    ],
+  },
+] as const;
+
+const TDR0094 = "TDR-0094-gate-outcome-reuse-and-ci-run-dedupe.md";
+
+export const chg520Violations = (
+  rows: readonly { readonly page: string; readonly required: readonly string[] }[],
+  pageText: (page: string) => string | undefined,
+  decisions: {
+    readonly record?: string;
+    readonly index?: string;
+    readonly register?: string;
+  },
+): string[] => {
+  const failures: string[] = [];
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`missing page: ${row.page}`);
+      continue;
+    }
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`missing required phrase: ${phrase} (${row.page})`);
+    }
+  }
+  if (decisions.record === undefined) failures.push("missing decision record: TDR-0094");
+  if (!(decisions.index ?? "").includes(`](${TDR0094})`)) {
+    failures.push("TDR-0094 is missing from doc/decisions/00-index.md");
+  }
+  if (!(decisions.register ?? "").includes(`](${TDR0094})`)) {
+    failures.push("TDR-0094 is missing from doc/decisions/00-register.md");
+  }
+  return failures;
+};
+
+describe("GH-520 TC-11 the reconciled pages and TDR-0094 state this change's facts", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+  const decisions = () => ({
+    record: pageText(`doc/decisions/${TDR0094}`),
+    index: pageText("doc/decisions/00-index.md"),
+    register: pageText("doc/decisions/00-register.md"),
+  });
+
+  test("every declared page states its facts and TDR-0094 is present and indexed", () => {
+    expect(chg520Violations(CHG520_PAGES, pageText, decisions())).toEqual([]);
+  });
+
+  test("a removed page phrase and a removed decision row each fail by name", () => {
+    const capsule = CHG520_PAGES[0];
+    const phrase = capsule.required[0];
+    const withoutPhrase = (page: string): string | undefined => {
+      const text = pageText(page);
+      return page === capsule.page && text !== undefined ? text.split(phrase).join("") : text;
+    };
+    expect(chg520Violations(CHG520_PAGES, withoutPhrase, decisions()).join("\n")).toContain(
+      `missing required phrase: ${phrase}`,
+    );
+    const withoutIndex = { ...decisions(), index: "" };
+    expect(chg520Violations(CHG520_PAGES, pageText, withoutIndex).join("\n")).toContain(
+      "TDR-0094 is missing from doc/decisions/00-index.md",
+    );
+    const withoutRegister = { ...decisions(), register: "" };
+    expect(chg520Violations(CHG520_PAGES, pageText, withoutRegister).join("\n")).toContain(
+      "TDR-0094 is missing from doc/decisions/00-register.md",
+    );
+  });
+});
+
+/**
  * GH-517 TC-08 — the current-truth reconciliation for lifecycle finalization
  * durability: the eight feature pages, the lifecycle guide, the two command
  * references and the registry state the quality-gates recording path, the merge

@@ -121,6 +121,11 @@
       "family": "state",
       "phrase": "state migrate",
       "requires": ["--dry-run", "--from-file"]
+    },
+    {
+      "family": "verify",
+      "phrase": "verify gate-run",
+      "requires": ["--tier", "--head"]
     }
   ]
 }
