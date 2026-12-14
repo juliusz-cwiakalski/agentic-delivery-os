@@ -61,3 +61,9 @@ notes:
   - text: "Review round 2: PASS (verdict commit dcc69af92; record code-review/review-iter-2.yaml). RFIND-12 verified closed: contract rev 12 requires the five-package minor changeset at .changeset/gh-533-state-store-atomic-file-mode-minor.md; file renamed with identical content; TC-SYNC-011 and TC-RELEASE-001 19 tests pass, lint change pass, plan validate valid. RFIND-13 accepted; no new findings; delta since round 1 was changeset rename + contract/notes/events/review artifacts only, no source/test/spec-doc regression. DoD met, zero open findings; advancing to gates."
     type: info
     date: "2026-12-14"
+  - text: "Range lint gate: verdict PASS, 91 commits in range (base b31990a8e, head 54007f27), offending-commit count 0, mode none, commitlint binary node_modules/.bin/commitlint (origin repository-local). Log tmp/tmpdir/opencode/221858-lint-commit-range.log."
+    type: info
+    date: "2026-12-14"
+  - text: "Quality gates: `jaiship verify gates GH-533 --quality-gates` FAILED (verify.gates.failed, aggregate quality command exited 1 after ~2009s; all 8 suite-map gates reported aggregate-check-failed; capsule gate.outcome seq 109 at head 54007f27). The CLI log retained only summary lines, so the specific failing check is not yet visible. Retro: the delivered quality-gates command does not forward the aggregate child output into the outcome/log, costing a full ~33-minute aggregate run to discover the failure detail; delegating reproduction to @fixer with host-contention awareness (prior PH-04 plain pnpm check hit only 5s per-test timeouts under concurrent lanes). Log tmp/tmpdir/opencode/221909-verify-gates.log."
+    type: retro
+    date: "2026-12-14"
