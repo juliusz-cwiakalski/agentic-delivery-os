@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-526"
-revision: 9
+revision: 10
 generatedBy: "contract revise@0.1.0"
 title: "Close contract write-time lint blind spots and add bounded path-sync reconciliation"
 kind: "fix"
@@ -236,7 +236,7 @@ flags:
   active: ["contract", "thin-coverage", "protected-path", "irreversible"]
   removed: []
   risks:
-    - {id: "RSK-01", statement: "A stored historical contract carrying PH-00 could now project an invalid plan where it previously projected a duplicate id.", mitigation: "The write-time refusal stops new PH-00 writes and plan validate reports the precise invalid positive id; no delivered contract on the base declares PH-00."}
+    - {id: "RSK-01", statement: "A stored historical contract carrying PH-00 could now project an invalid plan where it previously projected a duplicate id.", mitigation: "The write-time refusal stops new PH-00 writes; plan validate now reports only the precise invalid positive phase id for a projected PH-00 without a duplicate against PH-01; no delivered contract on the base declares PH-00."}
     - {id: "RSK-02", statement: "Enforcing phase title grammar and length at write time breaks existing test fixtures and any in-flight contract with lowercase or long titles.", mitigation: "The change updates the write fixtures and diagnostics name the exact rule and maximum title length so a contract revise fixes it in one write."}
     - {id: "RSK-03", statement: "The injected pathIsDirectory fact might be omitted by a composition and silently skip the directory check.", mitigation: "The production composition supplies the fact in both contract write runtimes, the fact is optional only for test harnesses, and the documented contract states that absence skips only the directory check."}
     - {id: "RSK-04", statement: "path-sync could be used to widen declared paths around surface-map or overlap rules.", mitigation: "path-sync writes the same work.phases[].paths source consumed by overlap, dispatch admission, lint change and the surface map; it never writes flags, and protected or flagged paths still require the normal classify or owner gate."}
