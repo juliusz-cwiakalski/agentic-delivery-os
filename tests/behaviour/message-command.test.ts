@@ -6,12 +6,13 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { CommandInvocation } from "../../packages/cli/src/index";
+import { type CommandInvocation, runCli } from "../../packages/cli/src/index";
 import {
   createMessageCommandDefinition,
   type MessageCommandRuntime,
 } from "../../packages/cli/src/commands/message";
 import type { MessageDeliveryTextFacts } from "../../packages/core/src/messages/index";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
 const ROOT = process.cwd();
 const contextPath = join(ROOT, "tests/fixtures/message/contexts/step.done.json");
@@ -64,7 +65,49 @@ const run = async (
   return (result["data"] ?? result) as Record<string, unknown>;
 };
 
+const runCliMessage = async (
+  argv: readonly string[],
+  overrides: Partial<MessageCommandRuntime> = {},
+) => {
+  const stdout = bufferSink();
+  const stderr = bufferSink();
+  const exitCode = await runCli(
+    [...argv],
+    { stdout, stderr },
+    {
+      brand: SYNTHETIC_BRAND,
+      clock: { now: () => 1 },
+      newRunId: () => "run-message-cli",
+      secrets: [],
+      program: { commands: { message: createMessageCommandDefinition(runtime(overrides)) } },
+    },
+  );
+  return { exitCode, stdout: stdout.value, stderr: stderr.value };
+};
+
 describe("TC-06 message command family", () => {
+  test("every message verb prints non-empty human stdout", async () => {
+    const cases: readonly { readonly argv: readonly string[]; readonly contains: string }[] = [
+      {
+        argv: ["message", "render", "step.done", "--context", contextPath],
+        contains: "feat(commit): add the trailer vocabulary",
+      },
+      { argv: ["message", "show", "step.done"], contains: "step.done.v1" },
+      { argv: ["message", "lint"], contains: "templates:" },
+      {
+        argv: ["message", "explain", "1".repeat(40)],
+        contains: "context-hash:",
+      },
+      { argv: ["message", "pr", "GH-521"], contains: "Compose messages" },
+      { argv: ["message", "landing", "GH-521"], contains: "Compose messages" },
+    ];
+    for (const entry of cases) {
+      const result = await runCliMessage(entry.argv);
+      expect(result.exitCode, entry.argv.join(" ")).toBe(0);
+      expect(result.stdout, entry.argv.join(" ")).toContain(entry.contains);
+    }
+  });
+
   test("render prints the rendered bytes for the operation", async () => {
     const definition = createMessageCommandDefinition(runtime());
     const data = await run(definition, ["render", "step.done"], { "--context": contextPath });
@@ -84,6 +127,79 @@ describe("TC-06 message command family", () => {
     const templates = data.templates as readonly { layer: string; id: string }[];
     expect(templates[0]?.layer).toBe("shipped");
     expect(templates[0]?.id).toBe("step.done.v1");
+  });
+
+  test("show honours --effective and --layers prints each declaring layer's diff", async () => {
+    const overrides = {
+      readTemplates: () => ({
+        sources: [
+          {
+            layer: "repository-committed" as const,
+            document: {
+              version: 1,
+              templates: {
+                "step.done.v1": { subject: { summary: [{ const: "committed summary" }] } },
+              },
+            },
+          },
+          {
+            layer: "repository-local" as const,
+            document: {
+              version: 1,
+              templates: {
+                "step.done.v1": { limits: { subjectMax: 64 } },
+              },
+            },
+          },
+        ],
+        trackerPrefixes: ["GH"],
+      }),
+    };
+    const definition = createMessageCommandDefinition(runtime(overrides));
+    const effective = await run(definition, ["show", "step.done"], { "--effective": true });
+    expect(effective.effective).toBe(true);
+    const templates = effective.templates as readonly { layer: string }[];
+    expect(templates[0]?.layer).toBe("repository-local");
+
+    const withLayers = await run(definition, ["show", "step.done"], { "--layers": true });
+    const layers = withLayers.layers as readonly {
+      layer: string;
+      templates: readonly string[];
+      diff: Record<string, unknown>;
+    }[];
+    expect(layers.map((entry) => entry.layer)).toEqual([
+      "shipped",
+      "repository-committed",
+      "repository-local",
+    ]);
+    expect(layers[1]?.templates).toEqual(["step.done.v1"]);
+    expect(layers[1]?.diff).toEqual({
+      "step.done.v1": { subject: { summary: [{ const: "committed summary" }] } },
+    });
+    expect(layers[2]?.diff).toEqual({ "step.done.v1": { limits: { subjectMax: 64 } } });
+    expect(Object.keys(layers[0]?.diff ?? {})).toContain("step.done.v1");
+  });
+
+  test("show --layers human output includes the contributed diff", async () => {
+    const result = await runCliMessage(["message", "show", "step.done", "--layers"], {
+      readTemplates: () => ({
+        sources: [
+          {
+            layer: "repository-local",
+            document: {
+              version: 1,
+              templates: {
+                "step.done.v1": { limits: { subjectMax: 64 } },
+              },
+            },
+          },
+        ],
+        trackerPrefixes: ["GH"],
+      }),
+    });
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("repository-local");
+    expect(result.stdout).toContain("subjectMax");
   });
 
   test("lint is green on the shipped registry and refuses a broken override", async () => {

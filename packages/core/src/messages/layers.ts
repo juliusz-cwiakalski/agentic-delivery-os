@@ -104,11 +104,23 @@ export const effectiveTemplate = (
     (entry) => entry.template.operation === operation && entry.template.channel === channel,
   );
 
-/** The layer contribution, for `message show --layers`. */
+/** The layer contribution, for `message show --layers`: the ids and each one's override diff. */
 export const layerContribution = (
   layer: MessageTemplateLayer,
   document: MessageTemplateDocument | undefined,
-): { readonly layer: MessageTemplateLayer; readonly templates: readonly string[] } => ({
-  layer,
-  templates: document === undefined ? [] : Object.keys(document.templates).sort(),
-});
+  templateIds?: readonly string[],
+): {
+  readonly layer: MessageTemplateLayer;
+  readonly templates: readonly string[];
+  readonly diff: Readonly<Record<string, MessageTemplateOverride>>;
+} => {
+  if (document === undefined) return { layer, templates: [], diff: {} };
+  const entries = Object.entries(document.templates)
+    .filter(([id]) => templateIds === undefined || templateIds.includes(id))
+    .sort(([left], [right]) => left.localeCompare(right));
+  return {
+    layer,
+    templates: entries.map(([id]) => id),
+    diff: Object.fromEntries(entries),
+  };
+};

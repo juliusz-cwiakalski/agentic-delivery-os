@@ -17,6 +17,7 @@ import {
   buildLandingText,
   buildPullRequestText,
   composeMessage,
+  layerContribution,
   lintMessageTemplates,
   MESSAGE_TEMPLATES,
   resolveMessageTemplates,
@@ -149,14 +150,39 @@ const showHandler = (
     declaringLayers: entry.declaringLayers,
     template: entry.template,
   }));
+  const effective = flags["--effective"] === true;
+  const ids = [...new Set(found.map((entry) => entry.template.id))].sort();
+  const shippedDiff: Record<string, unknown> = {};
+  const shippedIds: string[] = [];
+  for (const template of MESSAGE_TEMPLATES) {
+    if (!ids.includes(template.id)) continue;
+    shippedIds.push(template.id);
+    shippedDiff[template.id] = {
+      operation: template.operation,
+      channel: template.channel,
+      subject: template.subject,
+      body: template.body,
+      trailers: template.trailers,
+      limits: template.limits,
+    };
+  }
   const layers =
     flags["--layers"] === true
-      ? layersOf(runtime).map((source) => ({
-          layer: source.layer,
-          templates: Object.keys(source.document.templates).sort(),
-        }))
+      ? [
+          { layer: "shipped" as const, templates: shippedIds, diff: shippedDiff },
+          ...layersOf(runtime).map((source) =>
+            layerContribution(source.layer, source.document, ids),
+          ),
+        ].filter((entry) => entry.templates.length > 0)
       : undefined;
-  return { data: { operation, templates, ...(layers === undefined ? {} : { layers }) } };
+  return {
+    data: {
+      operation,
+      ...(effective ? { effective: true } : {}),
+      templates,
+      ...(layers === undefined ? {} : { layers }),
+    },
+  };
 };
 
 const lintHandler = (runtime: MessageCommandRuntime): HandlerResult => {
@@ -205,6 +231,81 @@ const deliveryHandler = (
   return { data: { ref, surface, title: rendered.title, body: rendered.body } };
 };
 
+const humanMessageText = (data: unknown): string | undefined => {
+  if (!isRecord(data)) return undefined;
+  if (
+    typeof data["surface"] === "string" &&
+    typeof data["title"] === "string" &&
+    typeof data["body"] === "string"
+  ) {
+    return `${data["title"]}\n\n${data["body"]}`;
+  }
+  if (typeof data["message"] === "string" && typeof data["subject"] === "string") {
+    return data["message"];
+  }
+  if (typeof data["sha"] === "string" && typeof data["templateId"] === "string") {
+    const lines = [
+      `sha: ${data["sha"]}`,
+      `operation: ${typeof data["operation"] === "string" ? data["operation"] : ""}`,
+      `template: ${data["templateId"]}@${typeof data["templateVersion"] === "string" ? data["templateVersion"] : ""}`,
+      `context-hash: ${typeof data["contextHash"] === "string" ? data["contextHash"] : ""}`,
+    ];
+    const trailers = Array.isArray(data["trailers"]) ? data["trailers"] : [];
+    for (const trailer of trailers) {
+      if (typeof trailer === "string") lines.push(`trailer: ${trailer}`);
+    }
+    return lines.join("\n");
+  }
+  if (typeof data["templateCount"] === "number" && Array.isArray(data["failures"])) {
+    const failures = data["failures"];
+    const lines = [
+      `templates: ${String(data["templateCount"])}`,
+      `failures: ${String(failures.length)}`,
+    ];
+    for (const failure of failures) {
+      if (!isRecord(failure)) continue;
+      const code = typeof failure["code"] === "string" ? failure["code"] : "message.failure";
+      const summary = typeof failure["summary"] === "string" ? failure["summary"] : "";
+      lines.push(`- ${code}: ${summary}`);
+    }
+    return lines.join("\n");
+  }
+  if (typeof data["operation"] === "string" && Array.isArray(data["templates"])) {
+    const lines = [`operation: ${data["operation"]}`];
+    if (data["effective"] === true) lines.push("resolution: effective");
+    for (const template of data["templates"]) {
+      if (!isRecord(template)) continue;
+      const id = typeof template["id"] === "string" ? template["id"] : "unknown";
+      const channel = typeof template["channel"] === "string" ? template["channel"] : "";
+      const layer = typeof template["layer"] === "string" ? template["layer"] : "";
+      const declaring = Array.isArray(template["declaringLayers"])
+        ? template["declaringLayers"].filter((entry): entry is string => typeof entry === "string")
+        : [];
+      lines.push(`template: ${id} [${channel}] winner=${layer} declaring=${declaring.join(", ")}`);
+    }
+    if (Array.isArray(data["layers"])) {
+      lines.push("layers:");
+      for (const entry of data["layers"]) {
+        if (!isRecord(entry)) continue;
+        const layer = typeof entry["layer"] === "string" ? entry["layer"] : "unknown";
+        const names = Array.isArray(entry["templates"])
+          ? entry["templates"].filter((value): value is string => typeof value === "string")
+          : [];
+        lines.push(`- ${layer}: ${names.join(", ")}`);
+        if (entry["diff"] !== undefined) {
+          const diff = JSON.stringify(entry["diff"], null, 2)
+            .split("\n")
+            .map((line) => `  ${line}`)
+            .join("\n");
+          lines.push(diff);
+        }
+      }
+    }
+    return lines.join("\n");
+  }
+  return undefined;
+};
+
 /** Build the read-only message command definition. */
 export const createMessageCommandDefinition = (
   runtime: MessageCommandRuntime,
@@ -212,6 +313,7 @@ export const createMessageCommandDefinition = (
   flags: ["--context", "--channel", "--layers", "--effective"],
   requiresValue: ["--context", "--channel"],
   positionals: { max: 3 },
+  humanText: (data: unknown) => humanMessageText(data),
   exitProjection: (data) => {
     if (isRecord(data) && Array.isArray(data["failures"]) && data["failures"].length > 0) {
       return "user-validation";
