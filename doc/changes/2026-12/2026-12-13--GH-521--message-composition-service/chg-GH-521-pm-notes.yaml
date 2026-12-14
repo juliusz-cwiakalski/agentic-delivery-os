@@ -67,3 +67,12 @@ notes:
   - text: "Review round 3 (reader reviewer, verdict pass; record code-review/review-iter-3.yaml): RFIND-20 and RFIND-22 closed by the verdict; RFIND-12..19 closed earlier; RFIND-10, RFIND-21 accepted; new RFIND-23 useful code (deliveryEvidence renders every review.verdict event so Evidence duplicates rounds and shows the ceiling-raise artifact) accepted by PM with expiry 2027-03-31 as non-blocking. All findings settled; DoD met. Reviewed: renderLanding returns rendered body, transmitted squash byte-equal to message landing (authored text intact, Evidence + Refs/Areas/Generated-by, no Closes, over-bound/inventory refuse); message human output ends with newline; targeted suites 93 pass, message/commit/merge+golden/checks 595 pass, structure/acceptance/help/prompt 2318 pass, typecheck 0, lint change 0, plan valid. Fold at gates."
     type: info
     date: "2026-12-14"
+  - text: "Range lint gate: VERDICT PASS — base main-tools, merge-base 2dbb2cf0d1c0fc415233ce90fc6e3e40c5ae0083, head 91b827617f4e578c366f42750bc2567d9169c3e2; 161 commits in range, 0 offending commits, 0 rules hit; mode none; binary node_modules/.bin/commitlint (origin repository-local, ref refs/remotes/origin/main-tools)."
+    type: info
+    date: "2026-12-14"
+  - text: "Gates battery (@runner): pnpm typecheck exit 0; prompt-conformance exit 0 (18 clean); v1-frontmatter exit 0 (42 files); test-doc-distribution exit 0 (96 docs); remaining pnpm check components all exit 0; pnpm lint exit 0 (188 warnings, 162 infos); pnpm test exit 0 with host overrides (BUN_OPTIONS=--timeout=30000, commit.gpgsign=false): 16066 pass, 4 skip, 0 fail across 1955 files. FAIL: pnpm check short-circuits at format:check — biome format finds 50 errors across 20 files (packages/cli/src/commands/*, packages/core/src/messages/*, contracts, domain). Logs tmp/tmpdir/gh521-gates/."
+    type: info
+    date: "2026-12-14"
+  - text: "Retro (gates failure): biome format:check fails on 50 unformatted lines across 20 changed files; the coder runs typecheck/tests but not the format check, so formatting drift reached the gates state. Prevent recurrence: run `pnpm format:check` (or `pnpm check`) as part of the coder's final phase verify before landing the phase commit."
+    type: retro
+    date: "2026-12-14"
