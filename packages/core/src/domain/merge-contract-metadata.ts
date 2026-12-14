@@ -27,6 +27,14 @@ export type MergeContractMetadata = {
   readonly squash?: ContractSquash;
   /** The tool identity the landing `Generated-by` trailer carries (GH-521). */
   readonly generatedBy?: string;
+  /** The `Areas` trailer values supplied by the landing facts (GH-521). */
+  readonly areas?: readonly string[];
+  /** The `Co-authored-by` trailer values supplied by the landing facts (GH-521). */
+  readonly coAuthors?: readonly string[];
+  /** The bounded evidence entries the landing tail renders (GH-521). */
+  readonly evidence?: readonly string[];
+  /** The resolved pull request, so a declared close renders `Closes: #<n>` (GH-521). */
+  readonly pullRequest?: { readonly number: number; readonly url: string };
 };
 
 /**
@@ -116,7 +124,9 @@ const declaredSubject = (
  * the subject is the declared squash title else the delivery request title, and
  * the body is the authored squash text (else the description) followed by the
  * bounded evidence tail and the trailers. The authored bytes are never
- * truncated; a value the composer refuses is `residual-non-conforming`.
+ * truncated; a value the composer refuses is `residual-non-conforming`. The
+ * merge transaction transmits the rendered body, so the landed squash equals
+ * what `jaiship message landing` prints.
  */
 const renderLanding = (
   input: MergeLandingMetadataInput,
@@ -124,7 +134,6 @@ const renderLanding = (
   deliveryRequest: ContractDeliveryRequest,
   squash: ContractSquash | undefined,
 ): MergeLandingMetadataDecision => {
-  const authored = squash?.commitMessage ?? deliveryRequest.description;
   const rendered = buildLandingText({
     changeRef: input.changeRef,
     deliveryRequest: {
@@ -134,7 +143,10 @@ const renderLanding = (
     },
     closes: deliveryRequest.closes === true,
     generatedBy: contract.generatedBy ?? "",
-    evidence: [],
+    ...(contract.pullRequest === undefined ? {} : { pullRequest: contract.pullRequest }),
+    ...(contract.areas === undefined ? {} : { areas: contract.areas }),
+    ...(contract.coAuthors === undefined ? {} : { coAuthors: contract.coAuthors }),
+    evidence: contract.evidence ?? [],
     ...(squash === undefined ? {} : { squash }),
   });
   if (!rendered.ok) {
@@ -147,7 +159,7 @@ const renderLanding = (
   return {
     kind: "derived",
     subject: rendered.title,
-    message: authored,
+    message: rendered.body,
     source: squash === undefined ? "delivery-request" : "squash",
   };
 };

@@ -5059,6 +5059,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
       const parsed = parseContractDocument(read.text, { parse: contractYamlParse });
       if (!parsed.ok) return { kind: "unreadable", reason: "unparseable" };
+      const landingFacts = messageRuntime.readDeliveryFacts?.(workItemRef);
       return {
         kind: "declared",
         contract: {
@@ -5070,6 +5071,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             : { deliveryRequest: parsed.document.deliveryRequest }),
           ...(parsed.document.squash === undefined ? {} : { squash: parsed.document.squash }),
           generatedBy: `${brand.binaryName}/0.0.0+templates/1`,
+          ...(landingFacts?.areas === undefined ? {} : { areas: landingFacts.areas }),
+          ...(landingFacts?.coAuthors === undefined ? {} : { coAuthors: landingFacts.coAuthors }),
+          ...(landingFacts?.evidence === undefined ? {} : { evidence: landingFacts.evidence }),
+          ...(landingFacts?.pullRequest === undefined
+            ? {}
+            : { pullRequest: landingFacts.pullRequest }),
         },
       };
     };
