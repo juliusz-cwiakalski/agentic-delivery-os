@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-527"
-revision: 6
+revision: 7
 generatedBy: "contract set@0.1.0"
 title: "Deny the question tool on unattended delivery seats, tolerate additive capsule event keys on read, and guard weekday peak-window parking"
 kind: "fix"
@@ -152,9 +152,9 @@ work:
         - ".opencode/agents/pm.md"
         - ".opencode/agents/coder.md"
         - ".opencode/agents/contract-author.md"
-        - ".ados-claude/agents/pm.md"
-        - ".ados-claude/agents/coder.md"
-        - ".ados-claude/agents/contract-author.md"
+        - {path: ".ados-claude/agents/pm.md", access: "read"}
+        - {path: ".ados-claude/agents/coder.md", access: "read"}
+        - {path: ".ados-claude/agents/contract-author.md", access: "read"}
         - "tests/fixtures/agent-permissions/roster.json"
         - "tests/checks/pm-seat-permissions.test.ts"
         - "tests/checks/agent-declaration-surface.test.ts"
@@ -169,18 +169,18 @@ work:
             - ".opencode/agents/contract-author.md"
           verify: [{cite: "cmd-prompt"}, {cite: "cmd-v1"}]
         - id: "PH-01-S02"
-          action: "Update the golden roster pm, coder and contract-author entries (pm V1 permission map gains the question deny in file order; coder and contract-author become declaring entries with tools empty and one question deny permission), update the declaration count and non-declaring sentinel test to a remaining non-declaring seat, and extend the seat permission suite with the question-deny matrix, the preserved pm rules and the eleven-seat declaring set."
+          action: "Update the golden roster pm, coder and contract-author entries (pm V1 permission map gains the question deny in file order; coder and contract-author become declaring entries with tools empty and one question deny permission), update the declaration suite's declaring count to 11 and its per-declaring tools expectation for the two tools-empty seats, move the non-declaring sentinel test to a remaining non-declaring seat, and extend the seat permission suite with the question-deny matrix, the preserved pm rules and the eleven-seat declaring set."
           paths:
             - "tests/fixtures/agent-permissions/roster.json"
             - "tests/checks/pm-seat-permissions.test.ts"
             - "tests/checks/agent-declaration-surface.test.ts"
           verify: [{cite: "cmd-seat"}, {cite: "cmd-declaration"}, {cite: "cmd-harness"}]
         - id: "PH-01-S03"
-          action: "Regenerate .ados-claude from the authored definitions with scripts/build-claude-plugin.sh (never by hand), extend the plugin suite with the GH-527 body mirror, fixed allowed-tools, no permissions and five-package minor changeset assertions, and add the changeset; confirm the plugin, prompt, V1-frontmatter and changeset precheck suites are green."
+          action: "Regenerate .ados-claude from the authored definitions with scripts/build-claude-plugin.sh (never by hand; the frontmatter permissions are not mirrored so the generated files stay byte-identical), extend the plugin suite with the GH-527 body mirror, fixed allowed-tools, no permissions and five-package minor changeset assertions, and add the changeset; confirm the plugin, prompt, V1-frontmatter and changeset precheck suites are green."
           paths:
-            - ".ados-claude/agents/pm.md"
-            - ".ados-claude/agents/coder.md"
-            - ".ados-claude/agents/contract-author.md"
+            - {path: ".ados-claude/agents/pm.md", access: "read"}
+            - {path: ".ados-claude/agents/coder.md", access: "read"}
+            - {path: ".ados-claude/agents/contract-author.md", access: "read"}
             - "tests/checks/contract-plugin-current.test.ts"
             - {path: ".changeset/gh-527-seat-event-compat-peak-park-minor.md", edit: "add"}
           verify: [{cite: "cmd-plugin"}, {cite: "cmd-prompt"}, {cite: "cmd-v1"}, {cite: "cmd-changeset"}]
@@ -233,12 +233,12 @@ work:
             - "tests/behaviour/daemon-peak-window-park.test.ts"
           verify: [{cite: "cmd-daemon-peak"}]
         - id: "PH-03-S02"
-          action: "Extend tests/behaviour/dispatch-peak-watch.test.ts with a weekday dispatch-owned watch guard: a lane running before the effective open stops once at the first observation at or after entry, parks with until at the effective end, and its recovered record timestamp is at or after the effective end with one resume; a Saturday control over the same weekday rules yields no stop, park or resume."
+          action: "Extend tests/behaviour/dispatch-peak-watch.test.ts with the AC-05 dispatch-watch weekday guard: starting Monday 2026-12-14T00:54:00Z under mon..fri 01:00-04:00Z bufferBefore 300s bufferAfter 300s (effective open 00:55:00Z, effective end 04:05:00Z), the lane stops once at its first observation at or after entry, parks with until 2026-12-14T04:05:00.000Z, resumes once and its recovered record timestamp is at or after 04:05:00Z; the Saturday 2026-12-19 control over the same weekday rules yields no stop, park or resume."
           paths:
             - "tests/behaviour/dispatch-peak-watch.test.ts"
           verify: [{cite: "cmd-dispatch-peak"}]
         - id: "PH-03-S03"
-          action: "Extend tests/behaviour/dispatch-peak-production.test.ts with a production-composition weekday guard: a provider profile config declaring a weekday window with buffers, an injected moving Monday clock parks once with stoppedAt at or after effective open and until at the effective end; the same config on Saturday appends no park."
+          action: "Extend tests/behaviour/dispatch-peak-production.test.ts with the AC-05 production-config weekday guard: a provider profile config declaring mon..fri 01:00-01:01Z bufferBefore 60s bufferAfter 300s (effective open 00:59:00Z, effective end 01:06:00Z), an injected moving Monday 2026-12-14 clock parks once with stoppedAt at or after 00:59:00Z and until 2026-12-14T01:06:00.000Z; the same config and lane on Saturday 2026-12-19 appends zero peak-window parks."
           paths:
             - "tests/behaviour/dispatch-peak-production.test.ts"
           verify: [{cite: "cmd-dispatch-peak-prod"}]
@@ -269,7 +269,7 @@ work:
             - {path: "doc/spec/features/feature-peak-pausing.md", access: "read"}
           verify: [{cite: "cmd-docs"}]
         - id: "PH-04-S03"
-          action: "Extend tests/checks/doc-conformance.test.ts with the GH-527 assertion that both pages carry the reconciled statements and the peak page keeps its weekday statements; run the doc conformance, seat permission, declaration, capsule reader and changeset precheck suites, and confirm the one added minor lockstep changeset naming the five fixed packages is the release boundary."
+          action: "Extend tests/checks/doc-conformance.test.ts with the GH-527 assertion that both pages carry the reconciled statements and the peak page keeps its weekday statements; run the doc conformance, seat permission, declaration, capsule reader and changeset precheck suites, and confirm the one added minor lockstep changeset naming the five fixed packages is the release boundary for the aggregate gate ts-aggregate."
           paths:
             - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-docs"}, {cite: "cmd-seat"}, {cite: "cmd-declaration"}, {cite: "cmd-capsule-reader"}, {cite: "cmd-changeset"}, {cite: "cmd-typecheck"}]
