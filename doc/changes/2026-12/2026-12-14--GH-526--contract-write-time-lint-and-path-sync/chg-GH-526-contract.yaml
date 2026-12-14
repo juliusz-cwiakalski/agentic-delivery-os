@@ -233,7 +233,7 @@ work:
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts", "tests/checks/help-guide-coverage.test.ts", "tests/checks/contract-plugin-current.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["contract", "thin-coverage"]
+  active: ["contract", "thin-coverage", "protected-path", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A stored historical contract carrying PH-00 could now project an invalid plan where it previously projected a duplicate id.", mitigation: "The write-time refusal stops new PH-00 writes and plan validate reports the precise invalid positive id; no delivered contract on the base declares PH-00."}
