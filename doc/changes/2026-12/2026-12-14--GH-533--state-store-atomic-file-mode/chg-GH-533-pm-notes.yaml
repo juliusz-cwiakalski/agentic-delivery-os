@@ -37,3 +37,6 @@ notes:
   - text: "Pre-code read round 3 (targeted RFIND-09/10 closure, ceiling raised by PM with reason 'RFIND-09 is a new round-2 defect, not a repeat'): READY (verdict pass recorded; record readiness-review/readiness-iter-3.md). RFIND-09/10 verified closed; RFIND-11 useful stale RSK-03 step reference settled as non-material; RFIND-01..08 remain closed; DoD met, zero open findings. Mandatory pre-code gate cleared; advancing to delivery."
     type: info
     date: "2026-12-14"
+  - text: "PH-01 landed (executor acceptance-author): tests/acceptance/state-store-atomic-file-mode.acceptance.test.ts authored pre-coder; step commit 23734addb, file commit 700a0b9e9 (plain commit primitive because --from-phase PH-01 refused commitlint: 82-char subject > 72 cap; no raw git). Pinned non-port hook createNodeStateEdge({ onFileCreated }) for PH-02. Expected-red pre-coder evidence: bun test exit 1, 6 pass / 2 fail (2 creation-observation cases fail with 0 observations on base); pnpm typecheck exit 0, biome exit 0. Handover not required."
+    type: info
+    date: "2026-12-14"
