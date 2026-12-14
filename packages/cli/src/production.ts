@@ -9357,6 +9357,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       readonly files: readonly string[];
       readonly subject: string;
       readonly body?: string;
+      readonly message?: {
+        readonly templateId: string;
+        readonly templateVersion: string;
+        readonly contextHash: string;
+      };
     }): Promise<
       | { readonly ok: true; readonly sha: string }
       | { readonly ok: false; readonly code: string; readonly detail: string }
@@ -9407,6 +9412,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           subject: request.subject,
           ...(request.body === undefined ? {} : { body: request.body }),
           breaking: false,
+          ...(request.message === undefined ? {} : { message: request.message }),
         },
       });
       if (outcome.kind === "failure") {
@@ -9584,7 +9590,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           {
             clock: { nowIso },
             store: changeStore,
-            repository: { commit: commitRenderedRequest },
+            repository: {
+              commit: (commitRequest) =>
+                commitRenderedRequest({
+                  ...commitRequest,
+                  message: {
+                    templateId: rendered.templateId,
+                    templateVersion: rendered.templateVersion,
+                    contextHash: rendered.contextHash,
+                  },
+                }),
+            },
             decode: decodeChangeDocument,
             lockPath: changeLockFilePath(hostRoot, request.changeRef),
             lock: {
@@ -11559,6 +11575,19 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             }),
         }),
         repairedBy: "pm",
+        messageMeta,
+        nowIso,
+        changeFacts: (ref) => {
+          const read = contractRead(ref);
+          if (!read.ok) return undefined;
+          return {
+            title: read.document.title,
+            ...(read.document.changeType === undefined
+              ? {}
+              : { changeType: read.document.changeType }),
+            revision: read.document.revision,
+          };
+        },
         // GH-472 AC-02: the operator recovery names the invoked fence attempt.
         newFenceToken,
         readFile: (path) => {

@@ -1416,6 +1416,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "renderedCommitBody",
   ],
   "core/src/messages/builders.ts": [
+    "blockersAnsweredPayload",
     "blockersPublishedPayload",
     "buildMessageContext",
     "commitPhasePayload",
@@ -1428,6 +1429,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "reviewFindingsTransitionedPayload",
     "reviewRoundAllowedPayload",
     "reviewVerdictPayload",
+    "stateRepairPayload",
     "stepDonePayload",
     "workflowTransitionPayload",
   ],

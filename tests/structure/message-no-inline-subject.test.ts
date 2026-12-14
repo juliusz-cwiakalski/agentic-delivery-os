@@ -26,17 +26,6 @@ const PRODUCERS = [
   "packages/cli/src/production.ts",
 ] as const;
 
-/**
- * The two delivered message shapes a later phase must take over: the answer
- * commit's body (GH-434) and the open-items repair trailers (GH-434). Both are
- * outside this phase's declared carriers, so the scan names them instead of
- * pretending they are clean.
- */
-const PENDING_MIGRATION: Readonly<Record<string, readonly string[]>> = {
-  "packages/cli/src/commands/blockers.ts": ["feat(${ref}): blockers answer"],
-  "packages/cli/src/commands/state.ts": ["fix(${ref}): repair the open-items file"],
-};
-
 const SUBJECT = /`[^`]*\b(?:feat|fix|docs|test|refactor|chore|build|ci|perf|style|revert)\(\$\{/u;
 
 describe("TC-15 no inline conventional subject in a producer", () => {
@@ -46,9 +35,8 @@ describe("TC-15 no inline conventional subject in a producer", () => {
       const lines = text.split("\n");
       for (const [index, line] of lines.entries()) {
         if (!SUBJECT.test(line)) continue;
-        const allowed = (PENDING_MIGRATION[file] ?? []).some((shape) => line.includes(shape));
         expect(
-          allowed,
+          false,
           `${file}:${String(index + 1)} composes an inline subject: ${line.trim()}`,
         ).toBe(true);
       }

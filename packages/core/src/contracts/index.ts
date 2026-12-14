@@ -788,6 +788,7 @@ export {
   MESSAGE_TRAILER_KEYS,
   MESSAGE_TRANSFORMS,
   MESSAGE_VALIDATION_CODES,
+  type BlockersAnsweredPayload,
   type BlockersPublishedPayload,
   type ChangeIntakePayload,
   type CommitPhasePayload,
@@ -831,6 +832,7 @@ export {
   type ReviewFindingsTransitionedPayload,
   type ReviewRoundAllowedPayload,
   type ReviewVerdictPayload,
+  type StateRepairPayload,
   type StepDoneMessagePayload,
   type WorkflowTransitionPayload,
 } from "./message.js";

@@ -7,6 +7,7 @@
  * the caller, so the same facts always build the same context.
  */
 import {
+  type BlockersAnsweredPayload,
   type BlockersPublishedPayload,
   type CommitPhasePayload,
   type CommitStandalonePayload,
@@ -26,6 +27,7 @@ import {
   type ReviewFindingsTransitionedPayload,
   type ReviewRoundAllowedPayload,
   type ReviewVerdictPayload,
+  type StateRepairPayload,
   type StepDoneMessagePayload,
   type WorkflowTransitionPayload,
 } from "#contracts";
@@ -188,6 +190,73 @@ export const reviewRoundAllowedPayload = (input: {
 export const blockersPublishedPayload = (input: {
   readonly items: BlockersPublishedPayload["items"];
 }): BlockersPublishedPayload => ({ items: input.items });
+
+/** The line width the renderer enforces; the answer's first line is narrower. */
+const ANSWER_LINE_MAX = 72;
+const ANSWER_PREFIX = "Answer: ";
+
+/** Wrap one normalized answer at `width`, hard-splitting a word that overruns it. */
+const wrapAnswer = (answer: string, width: number): readonly string[] => {
+  const lines: string[] = [];
+  let line = "";
+  let capacity = width - ANSWER_PREFIX.length;
+  const flush = (): void => {
+    lines.push(line);
+    line = "";
+    capacity = width;
+  };
+  const place = (word: string): void => {
+    if (line.length > 0) {
+      if (line.length + 1 + word.length <= capacity) {
+        line = `${line} ${word}`;
+        return;
+      }
+      flush();
+    }
+    if (word.length <= capacity) {
+      line = word;
+      return;
+    }
+    line = word.slice(0, capacity);
+    const rest = word.slice(capacity);
+    flush();
+    place(rest);
+  };
+  for (const word of answer.split(" ")) place(word);
+  if (line.length > 0 || lines.length === 0) lines.push(line);
+  return lines;
+};
+
+/** One blockers answer payload: the frame is authored here, inside the message module. */
+export const blockersAnsweredPayload = (input: {
+  readonly itemRef: string | number;
+  readonly answer: string;
+  readonly marker?: string;
+}): BlockersAnsweredPayload => {
+  const itemRef = String(input.itemRef);
+  const answer = input.answer.replace(/\s+/gu, " ").trim();
+  const lines = wrapAnswer(answer, ANSWER_LINE_MAX);
+  const frame = [
+    `Question: ${itemRef}`,
+    `${ANSWER_PREFIX}${lines[0] ?? ""}`,
+    ...lines.slice(1),
+    ...(input.marker === undefined ? [] : [input.marker]),
+  ].join("\n");
+  return { itemRef, answer, frame };
+};
+
+/** One state repair payload. */
+export const stateRepairPayload = (input: {
+  readonly file: string;
+  readonly repairedBy: string;
+  readonly summary?: string;
+}): StateRepairPayload => ({
+  file: input.file,
+  repairedBy: input.repairedBy,
+  summary:
+    input.summary ??
+    "The open-items file re-emitted its canonical bytes; every parsed value is preserved.",
+});
 
 /** One decision payload. */
 export const decisionRecordedPayload = (input: {

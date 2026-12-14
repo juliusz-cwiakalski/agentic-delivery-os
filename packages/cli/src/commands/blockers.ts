@@ -9,11 +9,13 @@
 
 import {
   addOpenItem,
+  blockersAnsweredPayload,
   blockersPublishedPayload,
   buildBlockerAnswerData,
   buildBlockerListData,
   buildBlockerPublishData,
   buildMessageContext,
+  composeMessage,
   type ChangeTransactionOutcome,
   deriveChangeIdempotencyKey,
   evaluateBlockerGuard,
@@ -388,12 +390,6 @@ const changeFailure = (code: string, summary: string): BlockerFailure => ({
   error: { kind: declaredKindOf(code), code, summary },
 });
 
-/** The body width the repository's commitlint configuration enforces (VFACT-05). */
-const ANSWER_LINE_LIMIT = 100;
-
-/** The prefix the body's first answer line carries. */
-const ANSWER_PREFIX = "Answer: ";
-
 /** The declared truncation marker line (API-01). */
 const ANSWER_TRUNCATION_MARKER = "[answer truncated at the 1200-character body cap]";
 
@@ -404,97 +400,31 @@ const OWNER_SIGNATURE = "signed by the owner";
 const normalizeAnswer = (answer: string): string => answer.replace(/\s+/gu, " ").trim();
 
 /**
- * Wrap one normalized answer at the repository's body width.
+ * The longest prefix whose answer frame leaves room for the marker line.
  *
- * The first line starts after `Answer: `, so it has less room; a word longer
- * than the room left on the current line is split at that bound rather than
- * left to overrun it.
+ * The fit is measured on the frame the message builder wraps, so a hard split
+ * and its newlines are accounted for deterministically.
  */
-const wrapAnswer = (answer: string, firstWidth: number, width: number): readonly string[] => {
-  const lines: string[] = [];
-  let line = "";
-  let capacity = firstWidth;
-  const flush = (): void => {
-    lines.push(line);
-    line = "";
-    capacity = width;
-  };
-  const place = (word: string): void => {
-    if (line.length > 0) {
-      if (line.length + 1 + word.length <= capacity) {
-        line = `${line} ${word}`;
-        return;
-      }
-      flush();
-    }
-    // A fresh line: split the word at the room this line has, then continue.
-    if (word.length <= capacity) {
-      line = word;
-      return;
-    }
-    line = word.slice(0, capacity);
-    const rest = word.slice(capacity);
-    flush();
-    place(rest);
-  };
-  for (const word of answer.split(" ")) place(word);
-  if (line.length > 0 || lines.length === 0) lines.push(line);
-  return lines;
-};
-
-/**
- * The longest prefix whose rendered body leaves room for the marker.
- *
- * The cut is measured on the rendered body, never on the source length: a hard
- * split adds a newline the answer's own characters never account for, so only a
- * rendered measurement keeps the bound deterministic for every input.
- */
-const largestFittingPrefix = (
-  render: (text: string) => string,
+const largestFittingAnswerPrefix = (
+  itemRef: number,
   answer: string,
-  budget: number,
+  maxFrameChars: number,
 ): number => {
+  if (answer.length === 0) return 0;
   let low = 0;
   let high = answer.length - 1;
-  // A bounded scan: each pass halves the live range, so `ceil(log2(n + 1))`
-  // passes cover a range of `n` prefixes for any answer length. The bound is
-  // computed once from the input, so the scan is deterministic and cannot
-  // outrun it.
   const passes = Math.ceil(Math.log2(answer.length + 1));
   for (let pass = 0; pass < passes && low < high; pass += 1) {
     const mid = Math.ceil((low + high) / 2);
-    if (render(answer.slice(0, mid)).length <= budget) low = mid;
+    const frame = blockersAnsweredPayload({
+      itemRef,
+      answer: answer.slice(0, mid),
+      marker: ANSWER_TRUNCATION_MARKER,
+    }).frame;
+    if (frame.length <= maxFrameChars) low = mid;
     else high = mid - 1;
   }
   return low;
-};
-
-/**
- * The answer commit body (API-01).
- *
- * `Question: <item-ref>` then `Answer: ` and the answer, wrapped at 100
- * columns, hard-split at that bound for a longer word, and bounded by the
- * commit primitive's body cap with the declared marker line when the cap cuts
- * the answer. The cut is the largest prefix whose rendered body plus the marker
- * line fits the cap, trimmed to a word boundary when it does not consume the
- * whole answer. The rendering is a pure function of the item ref and the
- * answer, so the same input is byte-identical across runs.
- */
-const answerCommitBody = (itemRef: number, answer: string): string => {
-  const frame = `Question: ${String(itemRef)}\nAnswer: `;
-  const firstWidth = ANSWER_LINE_LIMIT - ANSWER_PREFIX.length;
-  const render = (text: string): string =>
-    `${frame}${wrapAnswer(text, firstWidth, ANSWER_LINE_LIMIT).join("\n")}`;
-  const normalized = normalizeAnswer(answer);
-  const body = render(normalized);
-  if (body.length <= COMMIT_MAX_BODY_CHARS) return body;
-  const suffix = `\n${ANSWER_TRUNCATION_MARKER}`;
-  const budget = COMMIT_MAX_BODY_CHARS - suffix.length;
-  const fitted = largestFittingPrefix(render, normalized, budget);
-  const boundary = normalized.lastIndexOf(" ", fitted);
-  const cut = boundary > 0 ? boundary : fitted;
-  const prefix = normalized.slice(0, cut).replace(/\s+$/u, "");
-  return `${render(prefix)}${suffix}`;
 };
 
 const changeRead = (
@@ -530,14 +460,14 @@ const changeMutation = async (
     readonly stateEvent?: ChangeArmWrite["stateEvent"];
     readonly keyParts: readonly (string | number)[];
     readonly item: { readonly ref: string; readonly question: string };
-    /** The delivered answer body, kept verbatim; absent renders the context. */
-    readonly legacy?: { readonly subject: string; readonly body?: string };
+    /** The producer-built context; absent renders the publication context. */
+    readonly message?: MessageContext;
   },
 ): Promise<BlockerSuccess | BlockerFailure> => {
   const arm = runtime.change;
   if (arm === undefined) return invocationFailure("the change arm is not composed");
   const message =
-    extras.legacy ??
+    extras.message ??
     buildMessageContext({
       change: { ref, title: ref, changeType: "feat" },
       operation: {
@@ -726,6 +656,54 @@ const changeAnswerHandler = async (
   if (item === undefined) {
     return changeFailure("blockers.unknown-id", `question ${String(itemRef)} is not open`);
   }
+  const rawAnswer = answer ?? OWNER_SIGNATURE;
+  const normalized = normalizeAnswer(rawAnswer);
+  const meta = arm.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" });
+  const contextOf = (payload: ReturnType<typeof blockersAnsweredPayload>): MessageContext =>
+    buildMessageContext({
+      change: { ref, title: ref, changeType: "feat" },
+      operation: {
+        kind: "blockers.answered",
+        actor: "owner",
+        domain: "change",
+        command: `blockers answer ${ref} ${String(itemRef)}`,
+        at: runtime.clock.nowIso(),
+      },
+      payload,
+      references: { changeRef: ref },
+      meta,
+    });
+  const baseline = composeMessage({
+    context: contextOf(blockersAnsweredPayload({ itemRef, answer: "x" })),
+  });
+  if (!baseline.ok) return changeFailure(baseline.code, baseline.summary);
+  const trailerChars = baseline.trailerLines.join("\n").length;
+  const maxFrameChars = COMMIT_MAX_BODY_CHARS - 2 - trailerChars;
+  const fullFrame = blockersAnsweredPayload({ itemRef, answer: normalized });
+  const context =
+    fullFrame.frame.length <= maxFrameChars
+      ? contextOf(fullFrame)
+      : (() => {
+          const fitted = largestFittingAnswerPrefix(itemRef, normalized, maxFrameChars);
+          const boundary = normalized.lastIndexOf(" ", fitted);
+          const cut = boundary > 0 ? boundary : fitted;
+          const prefix = normalized.slice(0, cut).replace(/\s+$/u, "");
+          return contextOf(
+            blockersAnsweredPayload({
+              itemRef,
+              answer: prefix,
+              marker: ANSWER_TRUNCATION_MARKER,
+            }),
+          );
+        })();
+  const rendered = composeMessage({ context });
+  if (!rendered.ok) return changeFailure(rendered.code, rendered.summary);
+  if (rendered.body.length + 2 + rendered.trailerLines.join("\n").length > COMMIT_MAX_BODY_CHARS) {
+    return changeFailure(
+      "message.body.too-long",
+      `the answer body exceeds the ${String(COMMIT_MAX_BODY_CHARS)}-character cap`,
+    );
+  }
   return changeMutation(
     runtime,
     ref,
@@ -734,11 +712,8 @@ const changeAnswerHandler = async (
     {
       role: "owner",
       keyParts: [itemRef, answer ?? "signature"],
-      item: { ref: String(itemRef), question: answer ?? OWNER_SIGNATURE },
-      legacy: {
-        subject: `feat(${ref}): blockers answer`,
-        body: answerCommitBody(itemRef, answer ?? OWNER_SIGNATURE),
-      },
+      item: { ref: String(itemRef), question: rawAnswer },
+      message: context,
       ...(flag === undefined
         ? {}
         : {
@@ -747,7 +722,7 @@ const changeAnswerHandler = async (
               eventKey: `change.classified:${ref}:${flag}`,
               payload: {
                 flag,
-                reason: answer ?? OWNER_SIGNATURE,
+                reason: rawAnswer,
                 changeRef: ref,
               },
             },

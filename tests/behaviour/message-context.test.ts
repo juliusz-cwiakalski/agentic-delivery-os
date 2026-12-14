@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MessageContext } from "../../packages/core/src/contracts/index";
 import {
+  blockersAnsweredPayload,
   blockersPublishedPayload,
   buildMessageContext,
   commitStandalonePayload,
@@ -21,6 +22,7 @@ import {
   reviewFindingsTransitionedPayload,
   reviewRoundAllowedPayload,
   reviewVerdictPayload,
+  stateRepairPayload,
   stepDonePayload,
   workflowTransitionPayload,
 } from "../../packages/core/src/messages/index";
@@ -61,6 +63,8 @@ describe("TC-01 stored message contexts", () => {
     expect(byKind.get("commit.phase")).toHaveProperty("phase");
     expect(byKind.get("landing.squash")).toHaveProperty("pullRequest");
     expect(byKind.get("pr.create")).toHaveProperty("deliveryRequest");
+    expect(byKind.get("blockers.answered")).toHaveProperty("frame");
+    expect(byKind.get("state.repair")).toHaveProperty("file");
     expect(byKind.get("decision.recorded")).toHaveProperty("id");
   });
 
@@ -158,6 +162,19 @@ describe("TC-01 per-producer contexts (PH-05)", () => {
       }),
       buildMessageContext({
         ...base,
+        operation: { kind: "blockers.answered", actor: "owner", domain: "change", at: "t" },
+        payload: blockersAnsweredPayload({ itemRef: "1", answer: "Yes." }),
+      }),
+      buildMessageContext({
+        ...base,
+        operation: { kind: "state.repair", actor: "pm", domain: "change", at: "t" },
+        payload: stateRepairPayload({
+          file: "chg-GH-521-open-items.yaml",
+          repairedBy: "pm",
+        }),
+      }),
+      buildMessageContext({
+        ...base,
         operation: { kind: "decision.recorded", actor: "pm", domain: "change", at: "t" },
         payload: decisionRecordedPayload({ id: "3", decision: "close it" }),
       }),
@@ -184,6 +201,8 @@ describe("TC-01 per-producer contexts (PH-05)", () => {
       "contract.written",
       "contract.classified",
       "blockers.published",
+      "blockers.answered",
+      "state.repair",
       "decision.recorded",
       "commit.standalone",
     ]);

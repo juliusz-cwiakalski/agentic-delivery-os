@@ -42,6 +42,8 @@ export type MessageOperationKind =
   | "landing.squash"
   | "pr.create"
   | "blockers.published"
+  | "blockers.answered"
+  | "state.repair"
   | "decision.recorded";
 
 /**
@@ -116,6 +118,8 @@ export const MESSAGE_TRAILER_KEYS = [
   "Generated-by",
   "Co-authored-by",
   "Decision-Records",
+  "Repaired-By",
+  "Repaired-File",
 ] as const;
 export type MessageTrailerKey = (typeof MESSAGE_TRAILER_KEYS)[number];
 
@@ -388,6 +392,20 @@ export type BlockersPublishedPayload = {
   readonly items: readonly { readonly ref: string; readonly flag?: string; readonly question: string }[];
 };
 
+/** `blockers.answered` payload. */
+export type BlockersAnsweredPayload = {
+  readonly itemRef: string;
+  readonly answer: string;
+  readonly frame: string;
+};
+
+/** `state.repair` payload. */
+export type StateRepairPayload = {
+  readonly file: string;
+  readonly repairedBy: string;
+  readonly summary: string;
+};
+
 /** `decision.recorded` payload. */
 export type DecisionRecordedPayload = {
   readonly id: string;
@@ -412,6 +430,8 @@ export type MessageOperationPayload =
   | LandingSquashPayload
   | PrCreatePayload
   | BlockersPublishedPayload
+  | BlockersAnsweredPayload
+  | StateRepairPayload
   | DecisionRecordedPayload;
 
 /** The one closed context every producer builds. */

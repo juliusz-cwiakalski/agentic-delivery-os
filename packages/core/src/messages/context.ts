@@ -160,6 +160,8 @@ const PAYLOAD_PATHS: Readonly<Record<MessageOperationKind, readonly string[]>> =
     "payload.closes",
   ],
   "blockers.published": ["payload.items"],
+  "blockers.answered": ["payload.itemRef", "payload.answer", "payload.frame"],
+  "state.repair": ["payload.file", "payload.repairedBy", "payload.summary"],
   "decision.recorded": ["payload.id", "payload.decision", "payload.record"],
 };
 

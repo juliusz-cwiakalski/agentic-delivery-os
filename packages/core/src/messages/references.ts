@@ -44,6 +44,8 @@ export const MESSAGE_TRAILER_SOURCES: Readonly<Record<string, MessageTrailerSour
   "Generated-by": { from: "meta.generatedBy" },
   "Co-authored-by": { from: "meta.coAuthors", join: ", " },
   "Decision-Records": { from: "references.decisionRecords", join: ", " },
+  "Repaired-By": { from: "payload.repairedBy" },
+  "Repaired-File": { from: "payload.file" },
 };
 
 /** Read one dotted path from a context; arrays and numbers are returned as-is. */

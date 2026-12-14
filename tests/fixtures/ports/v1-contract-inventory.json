@@ -1936,6 +1936,7 @@
       "BlockerQuestionView",
       "BlockerResumeMode",
       "BlockersErrorCode",
+      "BlockersAnsweredPayload",
       "BlockersPublishedPayload",
       "BoardActionFact",
       "BoardActionRow",
@@ -5218,6 +5219,7 @@
       "SteerSendData",
       "SteerSendInput",
       "SteerTtlUnit",
+      "StateRepairPayload",
       "StepDoneMessagePayload",
       "StepDonePayload",
       "StepEvidenceKind",
@@ -5792,6 +5794,7 @@
       "mergeLandingStatusClass"
     ],
     "message.ts": [
+      "BlockersAnsweredPayload",
       "BlockersPublishedPayload",
       "ChangeIntakePayload",
       "CommitPhasePayload",
@@ -5845,6 +5848,7 @@
       "ReviewFindingsTransitionedPayload",
       "ReviewRoundAllowedPayload",
       "ReviewVerdictPayload",
+      "StateRepairPayload",
       "StepDoneMessagePayload",
       "WorkflowTransitionPayload"
     ],

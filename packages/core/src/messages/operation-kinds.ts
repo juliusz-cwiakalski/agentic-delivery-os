@@ -18,5 +18,7 @@ export const MESSAGE_OPERATION_KINDS: readonly MessageOperationKind[] = [
   "landing.squash",
   "pr.create",
   "blockers.published",
+  "blockers.answered",
+  "state.repair",
   "decision.recorded",
 ];

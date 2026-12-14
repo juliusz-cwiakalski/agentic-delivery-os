@@ -86,6 +86,8 @@ export const MESSAGE_OPERATION_CHANNELS: Readonly<
   "landing.squash": ["squash"],
   "pr.create": ["pr"],
   "blockers.published": ["commit"],
+  "blockers.answered": ["commit"],
+  "state.repair": ["commit"],
   "decision.recorded": ["commit"],
 };
 
@@ -306,6 +308,36 @@ export const MESSAGE_TEMPLATES: readonly MessageTemplate[] = [
     area: typedArea,
     summary: [{ const: "publish blockers" }],
     trailers: [REFS, AREAS, GENERATED],
+  }),
+  template({
+    id: "blockers.answered.v1",
+    operation: "blockers.answered",
+    channel: "commit",
+    area: typedArea,
+    summary: [{ const: "blockers answer" }],
+    body: [
+      { kind: "authored", from: "payload.frame" },
+      { kind: "evidence", from: "evidence" },
+    ],
+    trailers: [REFS, AREAS, GENERATED],
+  }),
+  template({
+    id: "state.repair.v1",
+    operation: "state.repair",
+    channel: "commit",
+    area: typedArea,
+    summary: [{ const: "repair the open-items file" }],
+    body: [
+      { kind: "paragraph", from: "payload.summary" },
+      { kind: "evidence", from: "evidence" },
+    ],
+    trailers: [
+      REFS,
+      { key: "Repaired-By", from: "payload.repairedBy" },
+      { key: "Repaired-File", from: "payload.file" },
+      AREAS,
+      GENERATED,
+    ],
   }),
   template({
     id: "decision.recorded.v1",

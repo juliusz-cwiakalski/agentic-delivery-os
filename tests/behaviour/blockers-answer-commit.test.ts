@@ -10,7 +10,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 import { parse } from "yaml";
 import {
   createChangeOpenItemsStore,
@@ -33,12 +33,12 @@ import {
 import { runChangeWrite } from "../../packages/core/src/domain/change-write-transaction";
 import { sanitizeCommitMessage } from "../../packages/core/src/domain/commit-message";
 import { sha256Hex } from "../../packages/core/src/domain/sha256";
-import { TXN_GRAMMAR } from "../fixtures/change-txn/harness";
 import {
-  type CommitHarness,
-  commitRepositoryPort,
-  createCommitHarness,
-} from "../fixtures/commit/harness";
+  composeMessage,
+  renderedCommitBody,
+} from "../../packages/core/src/messages/index";
+import { TXN_GRAMMAR } from "../fixtures/change-txn/harness";
+import { type CommitHarness, createCommitHarness } from "../fixtures/commit/harness";
 
 const REF = "GH-474";
 const FOLDER = "doc/changes/2026-12/2026-12-10--GH-474--answer-fixture";
@@ -124,6 +124,73 @@ const readText = (path: string): string | undefined => {
   }
 };
 
+type RenderedMessage = { readonly subject: string; readonly body: string };
+
+/** Render the write's typed context, or read the delivered legacy shape. */
+const renderedOf = (message: ChangeArmWrite["message"]): RenderedMessage => {
+  if (
+    typeof message === "object" &&
+    message !== null &&
+    (message as { readonly schema?: unknown }).schema === "delivery.message.context.v1"
+  ) {
+    const rendered = composeMessage({ context: message as never });
+    if (!rendered.ok) throw new Error(`${rendered.code}: ${rendered.summary}`);
+    return { subject: rendered.subject, body: renderedCommitBody(rendered) };
+  }
+  const legacy = message as { readonly subject: string; readonly body?: string };
+  return { subject: legacy.subject, body: legacy.body ?? "" };
+};
+
+/** The delivered commit primitive port over a rendered message's own header. */
+const renderedCommitPort = (harness: CommitHarness) => ({
+  commit: async (request: {
+    readonly files: readonly string[];
+    readonly subject: string;
+    readonly body?: string;
+  }): Promise<
+    | { readonly ok: true; readonly sha: string }
+    | { readonly ok: false; readonly code: string; readonly detail: string }
+  > => {
+    const header = /^([a-z]+)\(([^)]+)\): (.+)$/u.exec(request.subject);
+    if (header === null) {
+      return { ok: false, code: "commit.commitlint-failed", detail: "the subject is not a header" };
+    }
+    const refs = /^Refs: ([A-Z][A-Z0-9]*-[0-9]+)$/mu.exec(request.body ?? "")?.[1] ?? REF;
+    const baselineHead = (await harness.commitRuntime.currentHead()) ?? "";
+    const outcome = await harness.commitRuntime.runAct({
+      mode: "standalone",
+      skeleton: {
+        ref: refs,
+        refSource: "argument",
+        type: header[1] as "feat",
+        scope: header[2] as string,
+        breaking: false,
+      },
+      scope: {
+        paths: request.files.map((file) =>
+          isAbsolute(file) ? relative(harness.repo.root, file) : file,
+        ),
+        source: "plan-union",
+      },
+      requiresBody: false,
+      dryRun: false,
+      baselineHead,
+      draft: {
+        subject: request.subject,
+        ...(request.body === undefined ? {} : { body: request.body }),
+        breaking: false,
+      },
+    });
+    if (outcome.kind === "failure") {
+      return { ok: false, code: outcome.code, detail: outcome.detail ?? "refused" };
+    }
+    if (outcome.kind === "no-pending-work") {
+      return { ok: false, code: "commit.staging-blocked-untracked", detail: "nothing to commit" };
+    }
+    return { ok: true, sha: outcome.commitSha ?? "" };
+  },
+});
+
 /**
  * The change arm over the delivered transaction, the delivered file store and
  * the harness's real temporary git repository (PROOF-01's observable).
@@ -164,11 +231,12 @@ const committedArm = (harness: CommitHarness, writes: ChangeArmWrite[]): ChangeA
     },
     apply: (request) => {
       writes.push(request);
+      const rendered = renderedOf(request.message);
       return runChangeWrite(
         {
           clock: { nowIso: () => NOW },
           store,
-          repository: commitRepositoryPort(harness, request.changeRef),
+          repository: renderedCommitPort(harness),
           decode: (text) => parse(text),
           lockPath: join(harness.stateRoot, "change-locks", `${request.changeRef}.lock`),
           lock: {
@@ -184,7 +252,7 @@ const committedArm = (harness: CommitHarness, writes: ChangeArmWrite[]): ChangeA
           idempotencyKey: request.idempotencyKey,
           generatedBy: request.generatedBy,
           mutate: request.mutate,
-          message: request.message,
+          message: rendered,
           ...(request.stateEvent === undefined
             ? {}
             : {
@@ -242,7 +310,7 @@ const renderedMessage = async (
   } as never);
   const message = writes[0]?.message;
   if (message === undefined) throw new Error("the answer handler wrote no message");
-  return { subject: message.subject, body: message.body ?? "" };
+  return renderedOf(message);
 };
 
 const lintOf = async (message: {
@@ -308,23 +376,24 @@ describe("TC-01 the long answer lands as a real commit whose message lints", () 
       const message = harness.repo.run(["log", "-1", "--format=%B"]).stdout;
       const [subject = "", , ...bodyLines] = message.split("\n");
       const body = bodyLines.join("\n").trimEnd();
-      expect(subject).toBe(`feat(${REF}): blockers answer`);
+      expect(subject).toBe("feat(change): blockers answer");
       expect(body.startsWith("Question: 1\nAnswer: ")).toBe(true);
       expect(body.replace(/\s+/gu, " ")).toContain(answer);
+      expect(body).toContain(`Refs: ${REF}\nAreas: change\nGenerated-by:`);
       expectLineBounds(body);
 
       // Nothing the write touched is left uncommitted in the temporary repository.
       expect(harness.repo.statusPorcelain().trim()).toBe("");
 
       // The rendered message is what the repository's commitlint accepts.
-      const rendered = writes[0]?.message;
-      expect(rendered?.subject).toBe(`feat(${REF}): blockers answer`);
+      const rendered = renderedOf(writes[0]?.message ?? { subject: "" });
+      expect(rendered.subject).toBe("feat(change): blockers answer");
       expect(await lintOf({ subject: subject, body: body })).toBe("valid");
 
       // The committed body is the sanitized render the handler asked for.
       const sanitized = sanitizeCommitMessage(
-        { subject: rendered?.subject ?? "", body: rendered?.body ?? "", breaking: false },
-        { ref: REF, refSource: "argument", type: "feat", scope: REF, breaking: false },
+        { subject: rendered.subject, body: rendered.body, breaking: false },
+        { ref: REF, refSource: "argument", type: "feat", scope: "change", breaking: false },
       );
       expect(sanitized.body).toBe(body);
     } finally {
@@ -355,13 +424,16 @@ describe("TC-02 a punctuated multi-line answer renders deterministically", () =>
     const first = await renderedMessage(PUNCTUATED);
     const second = await renderedMessage(PUNCTUATED);
     expect(second).toEqual(first);
-    expect(first.subject).toBe(`feat(${REF}): blockers answer`);
+    expect(first.subject).toBe("feat(change): blockers answer");
     expect(first.body.startsWith("Question: 1\nAnswer: ")).toBe(true);
     expect(first.body).toContain("Yes, with care:");
     expect(first.body).toContain("(quoted)");
-    expect(first.body).toContain("Second paragraph, after a blank line?");
-    expect(first.body).not.toMatch(/\s{2,}/u);
-    expect(first.body).not.toContain("\n\n");
+    const firstFlat = first.body.replace(/\s+/gu, " ");
+    expect(firstFlat).toContain("Second paragraph, after a blank line?");
+    const firstFrame = first.body.split("\n\n")[0] ?? "";
+    expect(firstFrame).not.toMatch(/\s{2,}/u);
+    expect(firstFrame).not.toContain("\n\n");
+    expect(first.body).toContain(`Refs: ${REF}\nAreas: change\nGenerated-by:`);
     expectLineBounds(first.body);
     expect(await lintOf(first)).toBe("valid");
     expect(await lintOf(second)).toBe("valid");
@@ -397,15 +469,17 @@ describe("TC-02 a punctuated multi-line answer renders deterministically", () =>
       const message = harness.repo.run(["log", "-1", "--format=%B"]).stdout;
       const [subject = "", , ...bodyLines] = message.split("\n");
       const body = bodyLines.join("\n").trimEnd();
-      expect(subject).toBe(`feat(${REF}): blockers answer`);
+      expect(subject).toBe("feat(change): blockers answer");
       expect(body.startsWith("Question: 1\nAnswer: ")).toBe(true);
       const flat = body.replace(/\s+/gu, " ");
       expect(flat).toContain('Yes, with care: keep the (quoted) "scope" intact!');
       expect(flat).toContain("Second paragraph, after a blank line?");
       expect(flat).toContain("And a third one; no double space either.");
       expect(flat).toContain(PUNCTUATED.replace(/\s+/gu, " ").trim());
-      expect(body).not.toContain("\n\n");
-      expect(body).not.toMatch(/\s{2,}/u);
+      const frame = body.split("\n\n")[0] ?? "";
+      expect(frame).not.toContain("\n\n");
+      expect(frame).not.toMatch(/\s{2,}/u);
+      expect(body).toContain(`Refs: ${REF}\nAreas: change\nGenerated-by:`);
       expectLineBounds(body);
 
       // Nothing the write touched is left uncommitted in the temporary repository.
@@ -422,55 +496,60 @@ describe("TC-02 a punctuated multi-line answer renders deterministically", () =>
 describe("TC-05 the body respects 100 columns, 1200 characters and the marker rule", () => {
   const measure = async (answer: string): Promise<{ body: string; lines: readonly string[] }> => {
     const message = await renderedMessage(answer);
-    expect(message.subject).toBe(`feat(${REF}): blockers answer`);
+    expect(message.subject).toBe("feat(change): blockers answer");
     expect(await lintOf(message)).toBe("valid");
     expectLineBounds(message.body);
     return { body: message.body, lines: linesOf(message.body) };
   };
 
-  test("a 900-character answer renders a 920-character body with no marker", async () => {
+  test("a 900-character answer renders a bounded rendered body with no marker", async () => {
     const { body, lines } = await measure(wordAnswer(900));
-    expect(body.length).toBe(920);
-    expect(lines.at(-1)).not.toBe(TRUNCATION_MARKER);
+    expect(body.length).toBeLessThanOrEqual(1200);
+    expect(lines).not.toContain(TRUNCATION_MARKER);
+    expect(body.replace(/\s+/gu, " ")).toContain(wordAnswer(900));
   });
 
-  test("an 1180-character answer renders exactly 1200 characters with no marker", async () => {
+  test("a 1180-character answer is cut and marked because the trailers share the body cap", async () => {
     const { body, lines } = await measure(wordAnswer(1180));
-    expect(body.length).toBe(1200);
-    expect(lines.at(-1)).not.toBe(TRUNCATION_MARKER);
+    expect(body.length).toBeLessThanOrEqual(1200);
+    expect(lines).toContain(TRUNCATION_MARKER);
+    expect(body).toContain(`Refs: ${REF}`);
   });
 
-  test("1181, 1200 and 5000-character answers are cut at a word boundary and carry the marker last", async () => {
+  test("1181, 1200 and 5000-character answers are cut at a word boundary and carry the marker last in the frame", async () => {
     for (const length of [1181, 1200, 5000]) {
       const { body, lines } = await measure(wordAnswer(length));
       expect(body.length).toBeLessThanOrEqual(1200);
-      expect(lines.at(-1)).toBe(TRUNCATION_MARKER);
+      const frameLines = (body.split("\n\n")[0] ?? "").split("\n");
+      expect(frameLines.at(-1)).toBe(TRUNCATION_MARKER);
+      expect(lines).toContain(TRUNCATION_MARKER);
       expect(body.replace(/\s+/gu, " ")).not.toContain(wordAnswer(length));
     }
   });
 
-  test("a single 250-character token is hard-split at the bound", async () => {
+  test("a single 250-character token is hard-split at the line bound", async () => {
     const { body, lines } = await measure("x".repeat(250));
-    expect(body.length).toBe(272);
-    expect(lines.map((line) => line.length)).toEqual([11, 100, 100, 58]);
-    expect(body.split("\n").at(-1)?.length).toBe(58);
+    expect(body.length).toBeLessThanOrEqual(1200);
+    expect(lines.every((line) => line.length <= 72)).toBe(true);
+    const frameLines = (body.split("\n\n")[0] ?? "").split("\n");
+    expect(frameLines.map((line) => line.length)).toEqual([11, 72, 72, 72, 42]);
     expect(body).not.toContain(TRUNCATION_MARKER);
   });
 
-  test("a single unbroken 2000-character token is cut with the marker last", async () => {
-    // Hard-split newlines are part of the rendered body, so the cut is measured
-    // on the render rather than on the answer's own length (RFIND-11).
+  test("a single unbroken 2000-character token is cut with the marker last in the frame", async () => {
     const { body, lines } = await measure("x".repeat(2000));
     expect(body.length).toBeLessThanOrEqual(1200);
-    expect(lines.at(-1)).toBe(TRUNCATION_MARKER);
-    for (const line of lines) expect(line.length).toBeLessThanOrEqual(100);
-    expect(body).not.toContain("\n\n");
+    const frameLines = (body.split("\n\n")[0] ?? "").split("\n");
+    expect(frameLines.at(-1)).toBe(TRUNCATION_MARKER);
+    expect(lines).toContain(TRUNCATION_MARKER);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(72);
+    expect((body.split("\n\n")[0] ?? "").split("\n")).not.toContain("");
   });
 
-  test("an answer with an embedded blank line keeps no blank line and no double whitespace", async () => {
+  test("an answer with an embedded blank line keeps no blank line and no double whitespace in the frame", async () => {
     const { body } = await measure("first paragraph\n\nsecond   paragraph");
-    expect(body).not.toContain("\n\n");
-    expect(body).not.toMatch(/\s{2,}/u);
-    expect(body).toBe("Question: 1\nAnswer: first paragraph second paragraph");
+    const frame = body.split("\n\n")[0] ?? "";
+    expect(frame).toBe("Question: 1\nAnswer: first paragraph second paragraph");
+    expect(body).toContain(`Refs: ${REF}`);
   });
 });

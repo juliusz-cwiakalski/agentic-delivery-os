@@ -25,16 +25,21 @@ import type {
 } from "@delivery-os/core";
 import {
   acquireChangeLock,
-  appendTrailerLines,
+  buildMessageContext,
+  composeMessage,
   decideChangeRepair,
+  messageMetaOf,
   parseOpenItemsValue,
   releaseChangeLock,
-  repairTrailerLines,
+  renderedCommitBody,
+  stateRepairPayload,
 } from "@delivery-os/core";
 import type {
   AsyncEffectIntent,
   ChangeCommitRequest,
   ChangeLockPort,
+  CommitType,
+  MessageMeta,
   StateStorePort,
 } from "@delivery-os/core/contracts";
 import {
@@ -73,7 +78,13 @@ export type StateCommandRuntime = {
     readonly stalenessMs?: number;
   };
   readonly commit: (
-    request: ChangeCommitRequest,
+    request: ChangeCommitRequest & {
+      readonly message?: {
+        readonly templateId: string;
+        readonly templateVersion: string;
+        readonly contextHash: string;
+      };
+    },
   ) => Promise<
     | { readonly ok: true; readonly sha: string }
     | { readonly ok: false; readonly code: string; readonly detail: string }
@@ -116,6 +127,20 @@ export type StateCommandRuntime = {
   readonly restore?: (
     flags: Readonly<Record<string, string | true>>,
   ) => Promise<Record<string, unknown>>;
+  /** The tool identity the repair message context carries; absent reads the default. */
+  readonly messageMeta?: () => MessageMeta;
+  /** The operation timestamp the repair message context carries; absent leaves it unset. */
+  readonly nowIso?: () => string;
+  /** The stored change facts the repair context carries when known. */
+  readonly changeFacts?: (
+    changeRef: string,
+  ) =>
+    | {
+        readonly title: string;
+        readonly changeType?: CommitType;
+        readonly revision?: number;
+      }
+    | undefined;
 };
 
 /** The async intents the shard holds, one per effect id, latest wins. */
@@ -533,15 +558,46 @@ const repairHandler = async (
     if (decision.outcome !== "formatting-only") {
       return repairFailure(decision.code, decision.detail);
     }
+    const change = runtime.changeFacts?.(ref);
+    const messageContext = buildMessageContext({
+      change: {
+        ref,
+        title: change?.title ?? ref,
+        changeType: change?.changeType ?? "fix",
+        ...(change?.revision === undefined ? {} : { revision: change.revision }),
+      },
+      operation: {
+        kind: "state.repair",
+        actor: runtime.repairedBy,
+        domain: "change",
+        command: `state repair ${ref} --file ${file}`,
+        at: runtime.nowIso?.() ?? "",
+      },
+      payload: stateRepairPayload({ file, repairedBy: runtime.repairedBy }),
+      references: { changeRef: ref },
+      meta: runtime.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+    });
+    const rendered = composeMessage({ context: messageContext });
+    if (!rendered.ok) {
+      return {
+        error: {
+          kind: rendered.code.startsWith("message.") ? "message" : "change",
+          code: rendered.code,
+          summary: rendered.summary,
+        },
+      };
+    }
+    const body = renderedCommitBody(rendered);
     runtime.writeFile(file, decision.bytes);
-    const body = appendTrailerLines(
-      "The open-items file re-emitted its canonical bytes; every parsed value is preserved.",
-      repairTrailerLines({ repairedBy: runtime.repairedBy, repairedFile: file }),
-    );
     const committedResult = await runtime.commit({
       files: [file],
-      subject: `fix(${ref}): repair the open-items file`,
+      subject: rendered.subject,
       body,
+      message: {
+        templateId: rendered.templateId,
+        templateVersion: rendered.templateVersion,
+        contextHash: rendered.contextHash,
+      },
     });
     if (!committedResult.ok) {
       // NFR-1: a refused commit restores the previous bytes, so the tree is

@@ -2348,6 +2348,7 @@ export {
   MESSAGE_TRAILER_KEYS,
   MESSAGE_TRANSFORMS,
   MESSAGE_VALIDATION_CODES,
+  type BlockersAnsweredPayload,
   type BlockersPublishedPayload,
   type ChangeIntakePayload,
   type CommitPhasePayload,
@@ -2391,6 +2392,7 @@ export {
   type ReviewFindingsTransitionedPayload,
   type ReviewRoundAllowedPayload,
   type ReviewVerdictPayload,
+  type StateRepairPayload,
   type StepDoneMessagePayload,
   type WorkflowTransitionPayload,
 } from "./contracts/message.js";
@@ -2425,6 +2427,7 @@ export {
 // text. No clock, filesystem, locale, environment or model read.
 export {
   applyMessageTransforms,
+  blockersAnsweredPayload,
   blockersPublishedPayload,
   buildLandingText,
   buildMessageContext,
@@ -2455,6 +2458,7 @@ export {
   reviewRoundAllowedPayload,
   reviewVerdictPayload,
   shippedTemplate,
+  stateRepairPayload,
   stepDonePayload,
   stripArticles,
   trimColonTail,
