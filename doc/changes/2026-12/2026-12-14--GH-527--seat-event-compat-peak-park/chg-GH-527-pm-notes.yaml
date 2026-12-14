@@ -1,0 +1,42 @@
+change_id: GH-527
+title: "Deny question tool on unattended seats, tolerate additive capsule event keys, and verify weekday peak-park stops"
+branch: feat/GH-527/seat-event-compat-peak-park
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Intake. Ticket GH-527 is OPEN, labels `change`, `priority:high`, `agent-improvement`, milestone `M6: Efficient change delivery` attached. No change folder existed and the checkout was a detached HEAD on main-tools tip b31990a8e (fix(GH-517)); branch `feat/GH-527/seat-event-compat-peak-park` created from main-tools. Three scope items: (1) a seat-level `question` tool deny on the unattended delivery seats `.opencode/agents/{pm,coder,contract-author}.md` plus regenerated `.ados-claude/` and seat-permission tests; (2) forward-compatible capsule `events.jsonl` reads that tolerate unknown additive payload keys on known event kinds while strict writes and known-key validation stay; (3) integration/regression tests that active lanes on a profile with peak windows pause cleanly at peak-window entry and resume only after window exit. Cross-check against `doc/spec/**`: feature-capsule.md states undeclared payload keys are currently invalid (both read and append); feature-agents-and-commands.md F-13 states the pm seat's permission policy and that the generated Claude plugin mirrors only the prompt body with a fixed allowed-tools list; feature-peak-pausing.md already states the dispatch-owned and daemon-owned window watch. No blocking question found; scope is consistent with the existing spec."
+    type: info
+    date: "2026-12-14"
+  - text: "Pre-delegation gate: pm-notes created with the branch declaration before any artifact delegation; `workflow next GH-527` records the intake transition when its guard passes."
+    type: info
+    date: "2026-12-14"
+  - text: "Contract authored by @contract-author through the `contract` family to revision 7 (commits 5a262d9a0, ddd607b20, 4458039c3, 72d6a8a54, de709e369, 72d3378a5, 3c4d975a9): 7 criteria, 13 verified facts, 7 decisions + 4 open questions with defaults, 11 proofs / 10 tests, 4 phases / 12 steps (PH-01 three seat definitions via @toolsmith; PH-02 additive capsule payload keys on read; PH-03 weekday peak-park watch regression guards; PH-04 doc-syncer current-truth reconciliation + changeset). Flags confirmed via `contract classify --confirm contract,thin-coverage,protected-path,irreversible,data --role pm`; `security` and `first-of-a-kind` are not active (no credential or new-pattern surface). `jaiship lint change GH-527` exit 0; `jaiship preflight GH-527` exit 0 (54 commands, 0 misses; proposes docs feature-agents-and-commands.md, feature-capsule.md, feature-peak-pausing.md); `jaiship plan validate GH-527` valid (tier full, readyForDevelopment=true). `workflow next` recorded intake then contract then preflight; state now pre_code_read."
+    type: info
+    date: "2026-12-14"
+  - text: "Pre-code read round 1: NOT_READY (verdict commit 639033423, record readiness-review/readiness-iter-1.md). Two findings grouped by root cause: (a) plan coverage of the active `data` flag — RFIND-01 contract/material: `data` is active and `brief change` reports its add-ons unmet (pre-code reader, concurrency rehearsal, acceptance tests written first), but PH-01..PH-04 schedule no acceptance-author phase/step, no tests/acceptance/ path and no rehearsal proof, nor a decision on discharge; remediation: add a contract decision and an acceptance-author phase preceding the coder phase for PH-02 with the additive-key acceptance test under tests/acceptance/ plus a rehearsal/refusal obligation, proof, test and paths, or record an owner answer removing `data`; (b) false test documentation — RFIND-02 coverage/cosmetic: tests/checks/harness-lane-containment.test.ts:420 still says 'the nine seats' and omits the two newly declaring seats (coder and contract-author); remediation: declare the suite in PH-01 to add both seats to the matrix and correct the comment to eleven seats. Reopened `contract` with `workflow reopen GH-527 contract --reason RFIND-01` (commit e6b01fd28); remediation delegated to @contract-author; round 2 is a targeted re-read of the delta."
+    type: info
+    date: "2026-12-14"
+  - text: "Contract revision 10 by @contract-author closes RFIND-01 and RFIND-02 (commits 2f68ac691 rev 8, 5b1255ac5 rev 9, e564d70a8 rev 10). RFIND-01: DEC-08 discharges the `data` add-ons; new PH-05 (executor acceptance-author, sorted first and depended on by PH-01) authors the additive-key acceptance/refusal cases and a concurrent-append lock rehearsal under tests/acceptance/capsule-additive-keys.acceptance.test.ts before the coder phases, with AC-08/PROOF-12/TC-11; `data` stays active. RFIND-02: PH-01 declares tests/checks/harness-lane-containment.test.ts and updates its SEATS matrix/comment to eleven declaring seats, with AC-01 vector, PROOF-13/TC-12. Verification at rev 10: `jaiship lint change GH-527` exit 0; `jaiship preflight GH-527` exit 0 (checks 7, commands 56, 0 misses); `jaiship plan validate GH-527` valid (tier full). `workflow next` moved contract -> pre_code_read; round 2 re-read is targeted at the delta."
+    type: info
+    date: "2026-12-14"
+  - text: "Pre-code read round 2 (targeted delta): NOT_READY (verdict commit 10dd4ac64, record readiness-review/readiness-iter-2.md). RFIND-01 and RFIND-02 substantively addressed at rev 10; RFIND-01 still needed contract-author resolution and RFIND-02 remains routed to the coder. New material finding RFIND-03 contract: `work.phases` lists PH-05 (acceptance-author) first but the workflow and coder execute phases in id order, so a coder following id order runs PH-01..PH-04 before PH-05 and recreates the data acceptance-first gap; fix: renumber the acceptance-author phase to PH-01 and shift the coder/doc phases to PH-02..PH-05 across steps, dependsOn and references so array, id and dependency order align. Reopened `contract` with `workflow reopen GH-527 contract --reason RFIND-03` (commit 409f19042); remediation delegated to @contract-author. Round 3 needs the third-round condition (goal or a decision changed) — the revision records the ordering decision."
+    type: info
+    date: "2026-12-14"
+  - text: "Contract revision 15 by @contract-author closes RFIND-03 and claims the earlier findings (commits fe78dc9ad rev11, 1d0ebf17f rev12, 5333a1831 rev13, 31f29ba87 rev14, fc6b8efb9 rev15; finding resolves 46cf07042, 84154faec, a2c7c1f9c). Phases renumbered to align array, id and dependency order: acceptance-author PH-05->PH-01 (now first), seats PH-01->PH-02, capsule PH-02->PH-03, peak PH-03->PH-04, docs PH-04->PH-05, with steps, dependsOn and references shifted; DEC-09 records that the acceptance-author phase is PH-01 and runs first (DEC-05/06/08 updated). RFIND-01/02/03 show resolved (awaiting reader close). `lint change` exit 0, `preflight` pass (checks 7, misses 0), `plan validate` valid. `workflow next` moved contract -> pre_code_read; `review rounds allowed --reader pre-code-reader --round 3 --goal-changed` allowed=yes; round 3 targeted re-read delegated."
+    type: info
+    date: "2026-12-14"
+  - text: "Pre-code read round 3 (final, ceiling): READY/PASS (verdict commit 3ea6ba8e5, record readiness-review/readiness-iter-3.md). RFIND-03 verified resolved on the rev 15 renumbering delta; RFIND-01 and RFIND-02 substance intact; no new findings; the verdict closed RFIND-01/02/03 (DoD met). Gates at rev 15: lint change pass, preflight pass (checks 7, misses 0), plan validate valid tier=full. Proceeding to delivery; `data` flag is active, so PH-01 (executor acceptance-author) runs first before the coder phases."
+    type: info
+    date: "2026-12-14"
