@@ -184,3 +184,10 @@ export { createVerifyDeployHandler, isDeployReport } from "./verify-deploy.js";
 export type { VerifyGatesCommandRuntime } from "./verify-gates.js";
 export type { WatchdogCommandRuntime } from "./watchdog.js";
 export { createWatchdogCommandDefinition } from "./watchdog.js";
+export type {
+  MessageCommandRuntime,
+  MessageExplainData,
+  MessageLayerDocument,
+  MessageLayerName,
+} from "./message.js";
+export { createMessageCommandDefinition } from "./message.js";

@@ -681,6 +681,8 @@
       "ConfigSourceFacts",
       "ConfigValue",
       "ConfigWarning",
+      "MESSAGE_TEMPLATES_CONFIG_KEY",
+      "MessageTemplatesConfigValue",
       "PRE_FREEZE_WORKING_NAME_ENVIRONMENT_VARIABLE",
       "PRIOR_IDENTITY_NOTICE_REASONS",
       "PRIOR_WORKING_NAME_ENVIRONMENT_VARIABLE",

@@ -5,28 +5,7 @@
  * runtime context path catalog and the operation-kind data. Everything here is
  * pure: no clock, filesystem, locale, environment or model read.
  */
-import type { MessageOperationKind } from "#contracts";
-
-/** The operation kinds, one per producer boundary (data mirror of the type). */
-export const MESSAGE_OPERATION_KINDS: readonly MessageOperationKind[] = [
-  "change.intake",
-  "contract.written",
-  "contract.classified",
-  "preflight.run",
-  "review.findings.raised",
-  "review.findings.transitioned",
-  "review.verdict",
-  "review.round.allowed",
-  "step.done",
-  "workflow.transition",
-  "commit.standalone",
-  "commit.phase",
-  "landing.squash",
-  "pr.create",
-  "blockers.published",
-  "decision.recorded",
-];
-
+export { MESSAGE_OPERATION_KINDS } from "./operation-kinds.js";
 export {
   DEFAULT_MESSAGE_AREA_MAP,
   deriveMessageAreas,
@@ -51,3 +30,53 @@ export {
   trackerReferencesIn,
   type MessageTrailerSource,
 } from "./references.js";
+export {
+  buildLandingText,
+  buildPullRequestText,
+  type MessageDeliveryTextFacts,
+  type MessageLandingText,
+  type MessagePrText,
+  type MessageRiskPair,
+} from "./delivery-text.js";
+export {
+  declaringLayersOf,
+  effectiveTemplate,
+  layerContribution,
+  resolveMessageTemplates,
+  type MessageResolution,
+  type ResolvedMessageTemplate,
+} from "./layers.js";
+export {
+  COMPOSE_DEFAULT_TRACKER_PREFIXES,
+  composeMessage,
+  messageContextHash,
+  type ComposeMessageFailure,
+  type ComposeMessageInput,
+  type ComposeMessageOutcome,
+  type ComposeMessageSuccess,
+  type ComposeTransform,
+} from "./render.js";
+export {
+  MESSAGE_OPERATION_CHANNELS,
+  MESSAGE_TEMPLATES,
+  shippedTemplate,
+} from "./registry.js";
+export {
+  applyMessageTransforms,
+  lowerFirst,
+  oneLine,
+  stripArticles,
+  trimColonTail,
+  truncateAtWord,
+  wrapMessageText,
+} from "./transforms.js";
+export {
+  lintMessageTemplates,
+  validateRenderedMessage,
+  type MessageValidationFailure,
+  type MessageValidationInput,
+} from "./validate.js";
+export {
+  messageLayerSources,
+  parseMessageTemplateDocument,
+} from "./config.js";

@@ -672,6 +672,107 @@ export const POLL_BRANCH = {
 } as const satisfies CatalogField;
 
 /**
+ * The typed `message.templates` branch (GH-521 PH-03; AC-17).
+ *
+ * One override document per configuration layer: a version and a map keyed by
+ * template id. The catalog declares only the shape; the pure resolver owns the
+ * precedence, the deep merge of `subject` and `limits`, and the full replacement
+ * of `body` and `trailers`.
+ */
+const MESSAGE_PATH_SOURCE_FIELDS = {
+  from: { type: "string" },
+  const: { type: "string" },
+  transforms: { type: "array", items: { type: "string" } },
+} as const;
+
+const MESSAGE_PATH_SOURCE = {
+  type: "object",
+  fields: MESSAGE_PATH_SOURCE_FIELDS,
+} as const satisfies CatalogField;
+
+const MESSAGE_SUMMARY_SOURCE = {
+  type: "object",
+  fields: {
+    ...MESSAGE_PATH_SOURCE_FIELDS,
+    parts: {
+      type: "array",
+      items: { type: "object", fields: MESSAGE_PATH_SOURCE_FIELDS },
+    },
+    separator: { type: "string" },
+  },
+} as const satisfies CatalogField;
+
+const MESSAGE_TEMPLATE_OVERRIDE = {
+  type: "object",
+  fields: {
+    operation: { type: "string" },
+    channel: { type: "string" },
+    subject: {
+      type: "object",
+      fields: {
+        type: MESSAGE_PATH_SOURCE,
+        area: MESSAGE_PATH_SOURCE,
+        summary: { type: "array", items: MESSAGE_SUMMARY_SOURCE },
+      },
+    },
+    body: {
+      type: "array",
+      items: {
+        type: "object",
+        fields: {
+          kind: { type: "string" },
+          from: { type: "string" },
+          when: { type: "string" },
+          item: { type: "string" },
+          max: { type: "number" },
+        },
+      },
+    },
+    trailers: {
+      type: "array",
+      items: {
+        type: "object",
+        fields: {
+          key: { type: "string" },
+          from: { type: "string" },
+          when: { type: "string" },
+          join: { type: "string" },
+        },
+      },
+    },
+    limits: {
+      type: "object",
+      fields: {
+        subjectMax: { type: "number" },
+        lineMax: { type: "number" },
+        bodyMaxLines: { type: "number" },
+        bodyMaxChars: { type: "number" },
+      },
+    },
+  },
+} as const satisfies CatalogField;
+
+export const MESSAGE_TEMPLATES_BRANCH = {
+  type: "object",
+  fields: {
+    version: {
+      type: "number",
+      default: 1,
+      defaultOrigin: { layer: "defaults", file: "core/src/config/catalog.ts", line: 760 },
+    },
+    templates: { type: "record", value: MESSAGE_TEMPLATE_OVERRIDE },
+  },
+} as const satisfies CatalogField;
+
+const MESSAGE_BRANCH = {
+  type: "object",
+  fields: {
+    templates: MESSAGE_TEMPLATES_BRANCH,
+    trackerPrefixes: { type: "array", items: { type: "string" } },
+  },
+} as const satisfies CatalogField;
+
+/**
  * The production catalog. `provider` is a typed branch (GH-182 F-1); its
  * dynamic-name maps use the additive record field kind (PD-F), while every
  * fixed branch keeps exact unknown-key discipline.
@@ -700,6 +801,7 @@ export const PRODUCTION_CATALOG = {
   verify: VERIFY_BRANCH,
   commandPolicy: COMMAND_POLICY_BRANCH,
   metrics: METRICS_BRANCH,
+  message: MESSAGE_BRANCH,
   surfaceMap: SURFACE_MAP_BRANCH,
   lane: LANE_BRANCH,
   queue: QUEUE_BRANCH,

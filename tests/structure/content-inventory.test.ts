@@ -1380,6 +1380,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "matchesMessageAreaPattern",
     "messageAreaForPath",
   ],
+  "core/src/messages/config.ts": ["messageLayerSources", "parseMessageTemplateDocument"],
   "core/src/messages/context.ts": [
     "createMessageContext",
     "messagePathCatalog",
@@ -1394,6 +1395,34 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "trackerReferencePattern",
     "trackerReferencesIn",
   ],
+  "core/src/messages/delivery-text.ts": ["buildLandingText", "buildPullRequestText"],
+  "core/src/messages/layers.ts": [
+    "declaringLayersOf",
+    "effectiveTemplate",
+    "layerContribution",
+    "resolveMessageTemplates",
+  ],
+  "core/src/messages/operation-kinds.ts": ["MESSAGE_OPERATION_KINDS"],
+  "core/src/messages/registry.ts": [
+    "MESSAGE_OPERATION_CHANNELS",
+    "MESSAGE_TEMPLATES",
+    "shippedTemplate",
+  ],
+  "core/src/messages/render.ts": [
+    "COMPOSE_DEFAULT_TRACKER_PREFIXES",
+    "composeMessage",
+    "messageContextHash",
+  ],
+  "core/src/messages/transforms.ts": [
+    "applyMessageTransforms",
+    "lowerFirst",
+    "oneLine",
+    "stripArticles",
+    "trimColonTail",
+    "truncateAtWord",
+    "wrapMessageText",
+  ],
+  "core/src/messages/validate.ts": ["lintMessageTemplates", "validateRenderedMessage"],
   "core/src/contracts/dispatch.ts": [
     "ATTEMPTS_DEFAULT_LIMIT",
     "ATTEMPTS_HUMAN_ROW_BUDGET",
@@ -3280,6 +3309,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/commands/verify-deploy.ts": ["createVerifyDeployHandler", "isDeployReport"],
   "cli/src/output/deploy-text.ts": ["renderDeployHuman"],
   "cli/src/commands/merge.ts": ["createMergeCommandDefinition", "isDryRunReport", "isMergeReport"],
+  "cli/src/commands/message.ts": ["createMessageCommandDefinition"],
   "cli/src/output/merge-text.ts": ["renderDryRunHuman", "renderMergeHuman", "renderMergeRefusal"],
   "core/src/app/queue.ts": [
     "addQueueDependency",
@@ -3893,6 +3923,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/contracts/config.ts": [
     "CONFIG_LAYERS",
+    "MESSAGE_TEMPLATES_CONFIG_KEY",
     "PRE_FREEZE_WORKING_NAME_ENVIRONMENT_VARIABLE",
     "PRIOR_IDENTITY_NOTICE_REASONS",
     "PRIOR_WORKING_NAME_ENVIRONMENT_VARIABLE",
@@ -4198,6 +4229,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/config/catalog.ts": [
     "BOOTSTRAP_DESCRIPTOR",
+    "MESSAGE_TEMPLATES_BRANCH",
     "configEnvironmentNames",
     "COORDINATOR_BRANCH",
     "DAEMON_BRANCH",

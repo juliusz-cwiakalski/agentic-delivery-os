@@ -388,6 +388,7 @@ import {
   workflowFactSourceOf,
   workflowStateOf,
   workflowTransitionsOf,
+  messageLayerSources,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
@@ -584,6 +585,10 @@ import { createCloseoutCommandDefinition } from "./commands/closeout.js";
 import type { CoordinatorSessionFacts } from "./commands/coordinator-loop.js";
 import type { DaemonCommandRuntime } from "./commands/daemon.js";
 import { createInstallCommandDefinition } from "./commands/install.js";
+import {
+  createMessageCommandDefinition,
+  type MessageCommandRuntime,
+} from "./commands/message.js";
 import type { ProductsRuntimeRead } from "./commands/products.js";
 import type {
   ProjectGroupRuntimeRead,
@@ -12018,11 +12023,81 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         };
       },
     };
+    const messageRuntime: MessageCommandRuntime = {
+      readContextFile: (path) => {
+        try {
+          return path === "-" ? readFileSync(0, "utf8") : readFileSync(path, "utf8");
+        } catch {
+          return undefined;
+        }
+      },
+      readTemplates: () => {
+        const acquired = acquireProjectConfiguration(gitRootForConfig());
+        if (!acquired.ok) return { sources: [], trackerPrefixes: ["GH"] };
+        const resolved = resolveConfig({ sources: acquired.sources });
+        let trackerPrefixes: readonly string[] = ["GH"];
+        if (resolved.ok) {
+          const message = resolved.value.values.message;
+          if (typeof message === "object" && message !== null && !Array.isArray(message)) {
+            const declared = (message as Record<string, unknown>).trackerPrefixes;
+            if (Array.isArray(declared)) {
+              trackerPrefixes = declared.filter((entry): entry is string => typeof entry === "string");
+            }
+          }
+        }
+        return { sources: messageLayerSources(acquired.sources), trackerPrefixes };
+      },
+      readDeliveryFacts: (ref) => {
+        const read = contractRead(ref);
+        if (!read.ok || read.document.deliveryRequest === undefined) return undefined;
+        const request = read.document.deliveryRequest;
+        const squash = read.document.squash;
+        const closes =
+          (request as { readonly closes?: boolean }).closes === true;
+        return {
+          changeRef: ref,
+          deliveryRequest: { title: request.title, description: request.description },
+          closes,
+          generatedBy: `${brand.binaryName}/0.0.0+templates/1`,
+          evidence: [],
+          risks: read.document.flags.risks.map((risk) => ({
+            statement: risk.statement,
+            mitigation: risk.mitigation,
+          })),
+          ...(squash === undefined ? {} : { squash }),
+        };
+      },
+      readCommitTelemetry: (sha) => {
+        const read = store.readRecords("commit.telemetry:");
+        if (!read.ok) return undefined;
+        for (const record of read.value.records) {
+          const payload = record.payload;
+          if (typeof payload !== "object" || payload === null || Array.isArray(payload)) continue;
+          const value = payload as Record<string, unknown>;
+          if (value.commitSha !== sha) continue;
+          const message = value.message;
+          const identity =
+            typeof message === "object" && message !== null && !Array.isArray(message)
+              ? (message as Record<string, unknown>)
+              : undefined;
+          if (identity === undefined) return undefined;
+          return {
+            sha,
+            operation: String(value.operationKind ?? "commit.standalone"),
+            templateId: String(identity.templateId ?? ""),
+            templateVersion: String(identity.templateVersion ?? ""),
+            contextHash: String(identity.contextHash ?? ""),
+          };
+        }
+        return undefined;
+      },
+    };
     const installProgram = {
       commands: {
         ...program.program.commands,
         install: createInstallCommandDefinition(installRuntime),
         closeout: createCloseoutCommandDefinition(closeoutWithMeasurement),
+        message: createMessageCommandDefinition(messageRuntime),
       },
     };
     // An invocation outside every checkout keeps the declared `unbound` scope,
