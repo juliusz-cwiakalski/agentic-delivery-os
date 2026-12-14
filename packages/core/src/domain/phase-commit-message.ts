@@ -76,7 +76,11 @@ export const phaseCommitBodyLines = (facts: PhaseCommitFacts): readonly string[]
   const lines: string[] = [];
   lines.push(...wrapLine(facts.title, PHASE_COMMIT_BODY_MAX_COLUMNS));
   if (facts.criteria.length > 0) {
-    lines.push(...wrapLine(`Criteria: ${facts.criteria.join(", ")}`, PHASE_COMMIT_BODY_MAX_COLUMNS));
+    // The body carries the criterion identifiers, not their prose statements:
+    // a statement may name another change's ref, which the single-change-ref
+    // rule refuses.
+    const ids = facts.criteria.map((criterion) => criterion.split(":")[0]?.trim() ?? criterion);
+    lines.push(...wrapLine(`Criteria: ${ids.join(", ")}`, PHASE_COMMIT_BODY_MAX_COLUMNS));
   }
   const steps = facts.steps ?? [];
   if (steps.length > 0) {
