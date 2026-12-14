@@ -26,21 +26,27 @@ jaiship --version
 ```text
 jaiship contract set <ref> [--from-file <form>] --role <role>
 jaiship contract add <ref> --section <id> --from-file <item> --role <role> [--id <id>]
+jaiship contract add-batch <ref> --role <role> --from-file <writes.yaml>
 jaiship contract revise <ref> --reason <text> --from-file <form> --role <role> [--finding RFIND-<nn>]
 jaiship contract classify <ref> [--paths <path,...>] [--confirm <flags> | --remove <flag> --reason <text>] --role <role>
 jaiship contract show <ref> [--since-revision <n>]
 jaiship contract ids <ref>
 ```
 
-Six verbs, one work-item reference and one declared `--role` on every write. No
+Seven verbs, one work-item reference and one declared `--role` on every write. No
 verb reads stdin and none prompts. The global `--json`, `--verbose` and
-`--pretty` flags are accepted.
+`--pretty` flags are accepted. Every write lands one commit whose message is
+rendered from a `delivery.message.context.v1` object by the one message service:
+`<changeType>(contract): <the verb>` — `docs(contract): contract set`,
+`chore(contract): classify the change flags` — with the reason and one line per
+stored identifier in the body, and `Refs`, `Contract-Revision`, `Role`, `Areas`
+and `Generated-by` as the trailers.
 
 ## Inputs
 
 - `<ref>` — the tracker work-item reference whose change folder holds the contract.
-- `--from-file <path>` — the form, item or list a write reads. It is a file
-  path, never stdin.
+- `--from-file <path>` — the form, item, list or write pass a write reads. It is
+  a file path, never stdin.
 - `--role <role>` — `contract-author`, `acceptance-author`, `pm`, `owner` or
   `coder`. An undeclared value is `change.schema.invalid` naming the field.
 - `--expect-revision <n>`, `--expect-generation <g>` — the value the writer read.
@@ -55,6 +61,13 @@ verb reads stdin and none prompts. The global `--json`, `--verbose` and
   author-owned sections in one pass.
 - `contract add` appends one item or a list and returns the allocated
   identifiers. `--id` names an existing item and updates it without renumbering.
+- `contract add-batch <ref> --role <role> --from-file <writes.yaml>` appends a
+  whole authoring pass in one call: the file holds a non-empty `writes` list,
+  each entry becomes one `contract add` operation, the batch runs the same
+  `state apply` transaction and lands exactly one commit. It is the default
+  authoring path; `add` stays for one-off use. A failing operation lands none of
+  the writes and restores the contract and the event log, and the commit body
+  lists every stored identifier.
 - `contract revise` writes a new revision, keeps every identifier, records the
   reason and cites `--finding` when given. A revise without `--reason` is
   refused before any write.
@@ -88,9 +101,11 @@ The optional delivery-facing header keys are emitted after `kind`:
 - `changeType` is one of the eleven conventional commit types (`feat`, `fix`,
   `docs`, `chore`, `test`, `refactor`, `perf`, `build`, `ci`, `style`,
   `revert`).
-- `deliveryRequest { title, description }` is the pull-request title and body.
+- `deliveryRequest { title, description, closes? }` is the pull-request text.
   `title` is one line of at most 100 UTF-16 code units; `description` is
-  non-empty and at most 16 384.
+  non-empty and at most 16 384; `closes` is an optional boolean, default
+  `false`, and asks the composed text to emit `Closes #<n>` instead of
+  `Refs #<n>`.
 - `squash { commitTitle, commitMessage }` is the landing title and message.
   `commitTitle` is one line of at most 100 UTF-16 code units; `commitMessage` is
   non-empty and at most 16 384.
@@ -100,8 +115,14 @@ both dependencies bind in the schema and in the parser. When `changeType` and
 `deliveryRequest` are both stored, `deliveryRequest.title` must parse as a
 conventional header whose type equals `changeType`. A creation `contract set`
 declares `changeType` and `deliveryRequest` and records
-`deliveryMetadata: declared`; `add`, `revise` and `classify` never force
-adoption, and a contract created before this change takes the derived defaults.
+`deliveryMetadata: declared`; `add`, `add-batch`, `revise` and `classify` never
+force adoption, and a contract created before this change takes the derived
+defaults.
+
+The stored values are the authored delivery text and are never regenerated:
+`jaiship message pr <ref>` composes the pull request title and body from
+`deliveryRequest`, and `jaiship message landing <ref>` composes the landing pair
+from `squash`. Neither command rewrites the authored bytes.
 
 Only the contract author writes `proofs`. Any other role is refused
 `change.role.forbidden` with a deterministic mechanical `RFIND-` in the command
@@ -118,4 +139,6 @@ the next allowed command.
 
 - [Change lifecycle](../../../../../guides/change-lifecycle.md)
 - [Surface map](../../../../../spec/features/feature-config-layer.md) — the patterns a proposal reads, at the merge base
+- [Message service](../../../../../spec/features/feature-commit-primitive.md) — the context, renderer and validator behind every write message
+- [Pull request and landing text](../../../../../spec/features/feature-quality-gates-and-pr.md) — what `message pr` and `message landing` compose from the stored delivery metadata
 - [`state`](state.md), [`decisions`](decisions.md)
