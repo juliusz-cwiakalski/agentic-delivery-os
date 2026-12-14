@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-526"
-revision: 13
+revision: 14
 generatedBy: "contract revise@0.1.0"
 title: "Close contract write-time lint blind spots and add bounded path-sync reconciliation"
 kind: "fix"
@@ -52,6 +52,7 @@ criteria:
   - {id: "AC-07", type: "example", statement: "Given a path-sync update adding a newly touched file to a phase, when deriveContractPlan, plan overlap, queue plan --overlap, dispatch lane admission, lint change and surface-map classification read the updated contract, then the added path participates in declared-path overlap and dispatch admission with the same classification rules as contract revise, flags are unchanged by path-sync, and a newly touched surface-map-protected or flagged path still requires its normal contract classify or owner gate rather than being silently admitted."}
   - {id: "AC-08", type: "example", statement: "Given the implemented change, when the repository doc conformance, help-guide coverage, contract reference page, command registry, change-lifecycle guide, contract-author and coder prompts and generated Claude plugin are checked, then each states the write-time invariant gate for PH-00, bare directory trailing slash and phase title grammar plus the derived phase commit-subject length bound, the bounded path-sync verb with its roles and bounds, and the owner-gate treatment for protected-path and irreversible paths, with no contradicting sentence, and the plugin equals a fresh build-claude-plugin output."}
   - {id: "AC-09", type: "example", statement: "Given the completed change, when the repository aggregate gate pnpm check runs as the ts-aggregate gate, then every step exits 0 including lint, format:check, typecheck, changeset-precheck, test, boundaries, checks and exports-parity."}
+  - {id: "AC-10", type: "example", statement: "Given a path-sync write producing generatedBy contract path-sync@0.1.0, when production lint change runs over the stored contract without a runtime override, then provenance passes with no change.provenance.missing because production shippedGeneratedBy includes contract path-sync, and the lint harness SHIPPED_GENERATED_BY also includes contract path-sync so its path-sync lint case needs no shippedGeneratedBy override."}
 facts:
   - {id: "VFACT-01", statement: "contract-scope maps PH-00 to ordinal 1 because its positive-only fallback returns the 1-based index when the parsed number is not greater than zero, colliding with PH-01.",
      check: {kind: "read", target: "packages/core/src/domain/contract-scope.ts#phaseOrdinalOf", observed: "phaseOrdinalOf parses PH-<nn> and returns parsed only when Number.isInteger(parsed) && parsed > 0, else index + 1 (contract-scope.ts:152-157), and planPhaseOfContract uses it as the projected id at line 164."}}
