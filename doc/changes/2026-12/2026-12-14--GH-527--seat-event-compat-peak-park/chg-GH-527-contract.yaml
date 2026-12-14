@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-527"
-revision: 4
+revision: 5
 generatedBy: "contract set@0.1.0"
 title: "Deny the question tool on unattended delivery seats, tolerate additive capsule event keys on read, and guard weekday peak-window parking"
 kind: "fix"
@@ -111,7 +111,7 @@ decisions:
    why: "The contract write, lint and preflight refuse cited vectors outside the allowlist, and a multi-filter bun test command can pass without executing a missing path.", consequences: ["Every proof test path is named by its own verify command", "The plugin currency proof relies on contract-plugin-current running scripts/build-claude-plugin.sh itself"], status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "Should the coder and contract-author prompts also carry prose naming jaiship blockers publish for unattended owner questions beyond the seat-level question deny?",
-   default: "No new prompt prose: the pm prompt already states Questions are typed blockers. Never use the question tool in a dispatched lane, and the coder and contract-author bodies already name jaiship blockers publish; this change adds only the permissions deny and keeps the generated plugin bodies unchanged."}
+   default: "No new prompt prose: the pm prompt already states Questions are typed blockers. Never use the question tool in a dispatched lane, and the coder prompt already names jaiship blockers publish; this change adds only the permissions deny and keeps the generated plugin bodies unchanged; the contract-author prompt's blockers family prefix remains its blocker path."}
   - {id: "OQ-02", question: "Should unknown additive payload keys also be tolerated on an unknown event kind for forward compatibility?",
    default: "No; the event kind and writer vocabularies stay closed and an unknown kind remains capsule.invalid-vocabulary; tolerance applies only to unknown payload keys on a known kind under accepted schema ids."}
   - {id: "OQ-03", question: "Should the reader also add type validation for declared payload field values while tolerating additive keys?",
