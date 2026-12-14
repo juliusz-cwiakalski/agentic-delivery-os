@@ -34,3 +34,6 @@ notes:
   - text: "Contract revision 10 by @contract-author (commits f67dd371c, 0e33f24c3) closes RFIND-09/10: phases array order equals id order with PH-01 acceptance-author, PH-02 coder, PH-03 doc-syncer, PH-04 coder release; dependsOn, step ids and references updated; shape note now phased. Gates after revision: `lint change` exit 0, `preflight` pass 7/7 checks 0 misses, `plan validate` valid/full/readyForDevelopment true."
     type: info
     date: "2026-12-14"
+  - text: "Pre-code read round 3 (targeted RFIND-09/10 closure, ceiling raised by PM with reason 'RFIND-09 is a new round-2 defect, not a repeat'): READY (verdict pass recorded; record readiness-review/readiness-iter-3.md). RFIND-09/10 verified closed; RFIND-11 useful stale RSK-03 step reference settled as non-material; RFIND-01..08 remain closed; DoD met, zero open findings. Mandatory pre-code gate cleared; advancing to delivery."
+    type: info
+    date: "2026-12-14"
