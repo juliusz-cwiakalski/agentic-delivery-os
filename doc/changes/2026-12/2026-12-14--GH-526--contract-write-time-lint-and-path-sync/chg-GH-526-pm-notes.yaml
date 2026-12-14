@@ -43,3 +43,6 @@ notes:
   - text: "Retro — pre-code read round 2 caught a second missing-path gap (domain/index.ts barrel re-export broken by the moved helper; acceptance test fixture with lowercase phase title). Why missed: first-round-ready path check did not trace re-exports and acceptance fixtures against the new write-time title rule. Prevent recurrence: the contract author should include barrel re-exporting modules and acceptance fixtures whose inputs the new invariant refuses in the owning phase's paths before declaring first-round-ready."
     type: retro
     date: "2026-12-14"
+  - text: "Contract revision 13 (commit c89f72122) absorbed RFIND-07; lint change pass, preflight pass 7/7. Pre-code read round 3 (ceiling, targeted delta): READY -> pass (verdict a9dbadcf; record readiness-review/readiness-iter-3.md). RFIND-07 verified addressed and resolved (c787992c); all findings RFIND-01..07 closed; DoD met, no remaining findings. Contract revision history 3→12→13; 3 phases / 11 steps, active flags contract, thin-coverage, protected-path, irreversible. Next: delivery state."
+    type: info
+    date: "2026-12-14"
