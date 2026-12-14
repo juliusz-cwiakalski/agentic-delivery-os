@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-531"
-revision: 2
+revision: 3
 generatedBy: "contract revise@0.1.0"
 title: "Paginate resident state service readRecords and refuse oversize frames promptly"
 kind: "fix"
@@ -152,7 +152,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-02"
-      title: "Narrow queue and lanes live-service reads and refuse oversize server frames promptly"
+      title: "Restrict queue and lanes reads and emit prompt oversize refusals"
       goal: "Queue and lanes reads over the live service request only queue., dispatch.* and daemon.* family records without unrelated bulk transfer, and a server response-encode failure or oversize declared frame returns an encoded deterministic refusal frame immediately while preserving queue and lanes outputs."
       criteria: ["AC-04", "AC-05"]
       paths:
