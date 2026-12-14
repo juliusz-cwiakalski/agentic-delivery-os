@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-521"
-revision: 14
-generatedBy: "contract revise@0.1.0"
+revision: 15
+generatedBy: "contract set@0.1.0"
 title: "Compose commit, pull request and squash messages from one typed change context and declarative templates"
 kind: "feature"
 changeType: "feat"
@@ -98,7 +98,7 @@ criteria:
       - {input: "an absent `Refs`, an empty trailer value, or a subject that is a path", expected: "refused by the required-`Refs`, empty-value or path-subject rule"}
       - {input: "a squash body carrying a line in the commit-inventory shape", expected: "refused by the inventory guard"}
       - {input: "a message naming the tracker ref `GH-999` inside the GH-521 change", expected: "refused by the single-change-ref rule"}
-  - {id: "AC-14", type: "example", statement: "Given this change after PH-04, when its own later step, review, workflow, landing and pull request messages are read, then each was produced by the service, its squash is not a commit inventory, and its `commit.telemetry` records carry the template id and version."}
+  - {id: "AC-14", type: "example", statement: "Given this change after PH-05, when its own later step, review, workflow, landing and pull request messages are read, then each was produced by the service, its squash is not a commit inventory, and its `commit.telemetry` records carry the template id and version."}
   - {id: "AC-15", type: "example", statement: "Given the finished change, when the docs are read, then a spec page states the message service, the `message` family has a command reference page and a man-page entry, the six agent definitions state their declared rule (the batch verbs named by reviewer, readiness-reviewer, contract-author and pm, and `message pr` by coder and pr-manager), and the worked examples are stored as golden fixtures under `tests/fixtures/message/`."}
   - {id: "AC-16", type: "example", statement: "Given N findings in one round and M contract writes in one authoring pass, when `review finding add-batch` and `contract add-batch` run with exactly the declared flags, then each lands exactly one commit and one `review.findings.raised` or `contract.written` message carrying every identifier in its body, a failing operation applies none, and the reviewer, readiness-reviewer, contract-author and pm definitions name the batch verbs as the default in both the `.opencode` source and the generated `.ados-claude` copy, while the coder definition keeps only the `message pr` consumer rule."}
   - id: "AC-17"
@@ -169,14 +169,14 @@ decisions:
    why: "The owner declared the five-layer precedence and the silent skip; the configuration contract carries no product layer, so the layer is an optional port rather than a new configuration file layer.", consequences: ["The product layer is proven with an injected port", "No repository without a product gains a warning or a new file"], status: "accepted"}
   - {id: "DEC-06", question: "Are the batch verbs in scope, and what do they sit on?", choice: "review finding add-batch and contract add-batch are thin verbs over the delivered state apply transaction, one call and one commit each, and the reviewer, readiness-reviewer, contract-author and pm definitions name them as the default.",
    why: "The owner decided on 2026-12-13 that a round of findings and an authoring pass are one commit each, and state apply already owns the one-file, one-validation, one-commit transaction.", consequences: ["The single-item verbs remain for one-off use", "The batch body carries every finding id and every stored identifier"], status: "accepted"}
-  - {id: "DEC-07", question: "Which commands may this contract cite, and what executes the suites the change adds?", choice: "Only vectors the merge-base command policy admits (bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries, git diff), plus the repository gate ts-test, which runs pnpm test in CI. No verify slot names a file the change creates, because preflight runs every cited vector once on the authoring tree. PH-02 cites the structure directory and the ts-test gate, PH-05 cites the acceptance directory, and PH-06 cites the golden directory, the delivered check suites and the same gate.",
-   why: "Preflight executes every declared command once per definition and once per citation field on the authoring tree. A cited new file exits 1 there, because bun test reports no match; a behaviour-directory run is not repeatable on a shared host, because two process-heavy cases exceed the 5-second default under load and its corpus case lints this change folder's pm-notes, which is the PM's artifact and carries no phases block. The ts-test gate runs the whole battery in CI after the suites exist, so it is the honest vector for the behaviour suites a phase authors.", consequences: ["Every preflight vector passes on the authoring tree", "The structure, acceptance and golden directories execute the suites the change adds under those surfaces", "The behaviour suites the change authors are executed by the ts-test gate in CI, and the missing pm-notes phases block is reported to the PM", "pnpm check, pnpm lint and jaiship message lint run as coder and gate evidence, never as a verify slot"], status: "accepted"}
+  - {id: "DEC-07", question: "Which commands may this contract cite, and what executes the suites the change adds?", choice: "Only vectors the merge-base command policy admits (bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries, git diff), plus the repository gate ts-test, which runs pnpm test in CI. No verify slot names a file the change creates, because preflight runs every cited vector once on the authoring tree. PH-03 cites the structure directory and the ts-test gate, PH-06 cites the acceptance directory, and PH-07 cites the golden directory, the delivered check suites and the same gate.",
+   why: "Preflight executes every declared command once per definition and once per citation field on the authoring tree. A cited new file exits 1 there, because bun test reports no match; a behaviour-directory run is not repeatable on a shared host, because two process-heavy cases exceed the 5-second default under load. The ts-test gate runs the whole battery in CI after the suites exist, so it is the honest vector for the behaviour suites a phase authors.", consequences: ["Every preflight vector passes on the authoring tree", "The structure, acceptance and golden directories execute the suites the change adds under those surfaces", "The behaviour suites the change authors are executed by the ts-test gate in CI", "pnpm check, pnpm lint and jaiship message lint run as coder and gate evidence, never as a verify slot"], status: "accepted"}
   - {id: "DEC-08", question: "Where is the context assembled and where is the timestamp read?", choice: "Each producer assembles the context at the command boundary with the timestamp, the actor and the tool identity it already knows; the renderer is pure and reads no clock, filesystem, locale or model.",
    why: "The render pipeline must be deterministic byte for byte, and the facts a message may refer to are known where the operation happens.", consequences: ["The same context and template always produce the same bytes", "A golden string is a stable proof"], status: "accepted"}
   - {id: "DEC-09", question: "Who authors the agent definitions, and how is the generated plugin produced?", choice: "@toolsmith authors the coder, reviewer, readiness-reviewer, pm and pr-manager definitions from this phase dispatch steps, and the .ados-claude tree is regenerated by its build script, never hand-edited.",
    why: "AGENTS.md routes every definition change through @toolsmith and treats the generated Claude plugin as a mechanical result of the authored source.", consequences: ["No coder step authors a definition", "The generated tree is proven current, not hand-maintained"], status: "accepted"}
-  - {id: "DEC-10", question: "How do the active data and thin-coverage flags land before the coder starts?", choice: "PH-00 runs before PH-01 with executor acceptance-author: it writes the acceptance criteria and the acceptance test for the additive `commit.telemetry.message` record through `contract add --role acceptance-author`, and records a characterization suite of the delivered sanitizer's present output for the evidence strings. PH-01 dependsOn PH-00.",
-   why: "The data and thin-coverage flags are active, and the repository's pm instructions require acceptance tests before the coder and characterization tests before a behaviour change; PH-03-S01 removes the sanitizer, so its before-state must be recorded first.", consequences: ["The acceptance test is expected red at PH-00 and green by PH-05, where the acceptance vector executes it", "The coder may not edit the acceptance test; a disagreement is a published question", "PH-03 updates the characterization baseline's expectations and no other caller regresses"], status: "accepted"}
+  - {id: "DEC-10", question: "How do the active data and thin-coverage flags land before the coder starts?", choice: "PH-01 runs before PH-02 with executor acceptance-author: it writes the acceptance criteria and the acceptance test for the additive `commit.telemetry.message` record through `contract add --role acceptance-author`, and records a characterization suite of the delivered sanitizer's present output for the evidence strings. PH-02 dependsOn PH-01.",
+   why: "The data and thin-coverage flags are active, and the repository's pm instructions require acceptance tests before the coder and characterization tests before a behaviour change; PH-04-S01 removes the sanitizer, so its before-state must be recorded first.", consequences: ["The acceptance test is expected red at PH-01 and green by PH-06, where the acceptance vector executes it", "The coder may not edit the acceptance test; a disagreement is a published question", "PH-04 updates the characterization baseline's expectations and no other caller regresses"], status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "Will a product registry ever ship that declares template overrides?",
    default: "No product registry ships in this change: the product layer is declared and skipped silently when no registry is composed, and it is proven with an injected port. A later change that composes a registry widens the layer without a renderer change."}
@@ -197,7 +197,7 @@ proofs:
     - {id: "PROOF-11", criterion: "AC-11", establishes: "The pull request title is the authored title verbatim and the body is the description plus Evidence and at most three Risk and rollback pairs, and the pr-manager definition reads the command.", observable: "The message pr output for a contract with declared proof risks, and the pr-manager definition text.", predicate: "The title equals deliveryRequest.title exactly, the body carries the description, one Evidence section and at most three risk pairs in declaration order, and the definition states that it reads jaiship message pr.", method: "test", notProven: "It proves the rendered text and the definition; it does not prove how an external reviewer reads the body.", test: "TC-09", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-12", criterion: "AC-12", establishes: "The telemetry record carries the additive message members with a SHA-256 context hash, explain prints them, and a record without the field still reads (TC-06 runs beside it; TC-25 is the acceptance test written before the coder starts).", observable: "The stored telemetry payload, the explain output and the read result of a record written before the field existed.", predicate: "The payload carries templateId, templateVersion and a 64-hex contextHash; the hash equals SHA-256 over the canonical context JSON; explain prints the three; the older record reads without a refusal; TC-25 asserts the same boundary record and the tolerant read.", method: "test", notProven: "It proves the write and read on this checkout; it does not prove the context carries no secret in a future producer, which the existing secret scan covers before the hash is recorded.", test: "TC-17", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-13", criterion: "AC-13", establishes: "Each validator rule refuses its vector before any commit object is created and the commitlint probe stays last (TC-16 runs beside it).", observable: "The classified refusal code for each vector and the absence of a landed commit, plus the probe order.", predicate: "Each vector yields its declared refusal code, no commit object is written for any refusal, and the probe runs after every internal rule with its errors unchanged.", method: "test", notProven: "It proves the validator and the composition order; it does not prove a rule the commitlint probe adds later.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
-    - {id: "PROOF-14", criterion: "AC-14", establishes: "This change's own later step, review, workflow, landing and pull request messages are produced by the service, its squash is not an inventory, and its telemetry carries the template id.", observable: "The change branch's own commits after PH-04, its message landing output, and its commit.telemetry records.", predicate: "Each later commit carries Refs and the template Generated-by trailer, the landing output carries no line in the commit-inventory shape, and each telemetry record carries a templateId and version.", method: "manual", notProven: "It is read at the definition-of-done gate from the change's own history; the contract cannot prove commits that do not exist at authoring time.", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-14", criterion: "AC-14", establishes: "This change's own later step, review, workflow, landing and pull request messages are produced by the service, its squash is not an inventory, and its telemetry carries the template id.", observable: "The change branch's own commits after PH-05, its message landing output, and its commit.telemetry records.", predicate: "Each later commit carries Refs and the template Generated-by trailer, the landing output carries no line in the commit-inventory shape, and each telemetry record carries a templateId and version.", method: "manual", notProven: "It is read at the definition-of-done gate from the change's own history; the contract cannot prove commits that do not exist at authoring time.", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-15", criterion: "AC-15", establishes: "The spec pages, the command reference pages, the six definitions and the golden fixtures state and store the service (TC-19 and TC-23 run beside it).", observable: "The reconciled spec pages, the message reference page, the man-page entry, the six definition bodies and the fixture directory.", predicate: "Each named page states its surface, the message page documents render, show, lint, explain, pr and landing, the man page lists the family, the six definitions state their declared rule, and the worked examples exist as fixtures the golden suite reads.", method: "test", notProven: "It proves the named pages and definitions; it does not prove a page outside this change's declared docs.", test: "TC-22", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-16", criterion: "AC-16", establishes: "One finding round and one contract authoring pass land one commit each with every identifier in the body, a failing operation applies none, and the reviewer, readiness-reviewer, contract-author and pm definitions name the batch verbs in source and generated copy (TC-23 runs beside it).", observable: "The commit count, the commit body text and the applied operation count for a passing and a failing batch.", predicate: "A passing batch lands exactly one commit whose body carries every finding id or stored identifier; a failing batch applies no operation and writes no commit; the reviewer, readiness-reviewer, contract-author and pm definitions name the batch verbs as the default in both trees.", method: "test", notProven: "It proves the batch composition over the state apply transaction; it does not prove a producer outside this repository.", test: "TC-10", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-17", criterion: "AC-17", establishes: "The five layers resolve by the declared precedence, the layer print names each declaring layer and its diff, and a repository without a product skips the product layer silently.", observable: "The effective template per layer vector, the layers print, and the resolution of a repository composed without a product registry.", predicate: "Each vector resolves the expected effective template; the layers print lists every declaring layer with its contribution; the no-product resolution completes with no warning and no product entry.", method: "test", notProven: "It proves the resolver with the shipped and injected layers; it does not prove a product registry composed by another repository.", test: "TC-24", expectedOnBase: "red", requiredForMerge: true}
@@ -230,25 +230,25 @@ proofs:
     - {id: "TC-23", path: "tests/checks/prompt-conformance.test.ts", case: "the reviewer, readiness-reviewer, contract-author and pm definitions name the batch verbs and the coder and pr-manager definitions name message pr as their source"}
     - {id: "TC-24", path: "tests/behaviour/message-registry.test.ts", case: "the layered override resolves by precedence, the layers print names each declaring layer, and a repository with no product skips the product layer silently"}
     - {id: "TC-25", path: "tests/acceptance/message-telemetry.acceptance.test.ts", case: "the command boundary writes the additive message {templateId, templateVersion, contextHash} record and a record without the field still reads"}
-    - {id: "TC-26", path: "tests/behaviour/commit-message-characterization.test.ts", case: "the pre-change output of the delivered sanitizer for the evidence strings is recorded so PH-03 shows exactly which bytes its change moves"}
+    - {id: "TC-26", path: "tests/behaviour/commit-message-characterization.test.ts", case: "the pre-change output of the delivered sanitizer for the evidence strings is recorded so PH-04 shows exactly which bytes its change moves"}
     - {id: "TC-27", path: "tests/checks/contract-bounds.test.ts", case: "the delivery request description and the squash message are bounded at 16,384 characters and an over-bound description is refused at contract write"}
 work:
   phases:
-    - id: "PH-00"
+    - id: "PH-01"
       title: "Write the acceptance and characterization tests before delivery"
-      goal: "The acceptance author writes the acceptance criteria and the acceptance test for the additive `commit.telemetry.message` record before the coder starts, and records a characterization suite of the delivered sanitizer's present output for the evidence strings, so the data and thin-coverage obligations are discharged ahead of PH-03's sanitizer change."
+      goal: "The acceptance author writes the acceptance criteria and the acceptance test for the additive `commit.telemetry.message` record before the coder starts, and records a characterization suite of the delivered sanitizer's present output for the evidence strings, so the data and thin-coverage obligations are discharged ahead of PH-04's sanitizer change."
       criteria: ["AC-06", "AC-12"]
       paths:
         - {path: "tests/acceptance/message-telemetry.acceptance.test.ts", edit: "add"}
         - {path: "tests/behaviour/commit-message-characterization.test.ts", edit: "add"}
       steps:
-        - id: "PH-00-S01"
+        - id: "PH-01-S01"
           action: "Write the acceptance criteria at the data boundary through `jaiship contract add GH-521 --section criteria --role acceptance-author`, and the acceptance test that pins the additive `commit.telemetry.message` record and its tolerant read, expected red on the base tree."
           paths:
             - {path: "tests/acceptance/message-telemetry.acceptance.test.ts", edit: "add"}
           verify: [{cite: "cmd-typecheck"}]
-        - id: "PH-00-S02"
-          action: "Record the characterization suite: the present output of the delivered sanitizer and its callers for the evidence strings, the phase and step identifiers and the newline handling, so PH-03 shows exactly which bytes its change moves and no other caller regresses."
+        - id: "PH-01-S02"
+          action: "Record the characterization suite: the present output of the delivered sanitizer and its callers for the evidence strings, the phase and step identifiers and the newline handling, so PH-04 shows exactly which bytes its change moves and no other caller regresses."
           paths:
             - {path: "tests/behaviour/commit-message-characterization.test.ts", edit: "add"}
           verify: [{cite: "cmd-typecheck"}]
@@ -258,7 +258,7 @@ work:
         required: true
         nextInputs: ["tests/acceptance/message-telemetry.acceptance.test.ts", "the expected-red acceptance result recorded in the phase note", "tests/behaviour/commit-message-characterization.test.ts"]
       executor: "acceptance-author"
-    - id: "PH-01"
+    - id: "PH-02"
       title: "Define the message context, the area map and the reference trailers"
       goal: "delivery.message.context.v1 exists as a closed type with the change, operation, discriminated payload, areas, references, evidence and meta members; the declared area map resolves a staged path set deterministically, the tracker grammar is configuration, and the reference trailer vocabulary renders Refs, Step, Phase, Role, Finding and the remaining trailers from context fields."
       criteria: ["AC-01", "AC-04", "AC-05", "AC-13"]
@@ -274,27 +274,27 @@ work:
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
       steps:
-        - id: "PH-01-S01"
+        - id: "PH-02-S01"
           action: "Declare `delivery.message.context.v1` as a closed contract type with the change, operation, payload discriminated by the declared operation kinds, optional areas, references, optional evidence and meta members, and export it from the contracts and core entrypoints."
           paths:
             - {path: "packages/core/src/contracts/message.ts", edit: "add"}
             - "packages/core/src/contracts/index.ts"
             - "packages/core/src/index.ts"
           verify: [{cite: "cmd-typecheck"}]
-        - id: "PH-01-S02"
+        - id: "PH-02-S02"
           action: "Implement the declared area map and the selection rule (most changed files, then most changed lines, then lexicographic order), the operation domains as valid scopes, the change-only and outside-prefix fallbacks, and pin the row inventory."
           paths:
             - {path: "packages/core/src/messages/", edit: "add"}
             - {path: "tests/behaviour/message-areas.test.ts", edit: "add"}
             - "tests/structure/inventory.json"
           verify: [{cite: "cmd-structure"}]
-        - id: "PH-01-S03"
+        - id: "PH-02-S03"
           action: "Implement the reference trailer vocabulary and the configurable tracker grammar (a declared project prefix and a number, never any uppercase-dash-number), with Refs always present and every other trailer driven by its context field."
           paths:
             - {path: "packages/core/src/messages/", edit: "add"}
             - {path: "tests/behaviour/message-references.test.ts", edit: "add"}
           verify: [{cite: "cmd-structure"}]
-        - id: "PH-01-S04"
+        - id: "PH-02-S04"
           action: "Add the stored context and rendered-example fixtures for one context per operation kind, add the per-producer context case and the inventory pin for the new kinds, and keep every fixture free of host paths and secrets."
           paths:
             - {path: "tests/fixtures/message/", edit: "add"}
@@ -302,11 +302,11 @@ work:
             - "tests/structure/content-inventory.test.ts"
           verify: [{cite: "cmd-structure"}]
       verify: [{cite: "cmd-typecheck"}, {cite: "cmd-structure"}]
-      dependsOn: ["PH-00"]
+      dependsOn: ["PH-01"]
       handover:
         required: false
         nextInputs: []
-    - id: "PH-02"
+    - id: "PH-03"
       title: "Implement the template registry, the renderer, the validator and the message family"
       goal: "The registry holds one template per operation kind and channel as data, the configuration carries the message.templates branch with the five-layer precedence, the renderer is pure and deterministic, the validator enforces the header grammar, the area enum, the subject and body limits, the trailer vocabulary, the required Refs, the empty-value rule, the no-path-subject rule and the inventory guard before commitlint runs last, and the message family renders, shows, lints, explains and prints pr and landing text."
       criteria: ["AC-02", "AC-03", "AC-13", "AC-17", "AC-20"]
@@ -326,7 +326,7 @@ work:
         - {path: "tests/structure/message-registry-schema.test.ts", edit: "add"}
         - {path: "tests/fixtures/message/", edit: "add"}
       steps:
-        - id: "PH-02-S01"
+        - id: "PH-03-S01"
           action: "Add the typed message.templates configuration branch and the layered override resolver: shipped defaults, user-global, product (skipped silently when no product registry is composed), repository-committed and repository-local, with subject and limits deep-merged and body and trailers replaced."
           paths:
             - {path: "packages/core/src/messages/", edit: "add"}
@@ -334,22 +334,22 @@ work:
             - "packages/core/src/contracts/config.ts"
             - {path: "tests/behaviour/message-registry.test.ts", edit: "add"}
           verify: [{cite: "cmd-structure"}]
-        - id: "PH-02-S02"
+        - id: "PH-03-S02"
           action: "Implement the pure renderer: resolve the template, derive the areas when the producer supplied none, resolve the subject by the first non-empty summary after the closed transform vocabulary, resolve the body sections and wrap prose, resolve the trailers and join multi-values, and emit the subject, body and trailer block with no clock, filesystem, locale or model read."
           paths:
             - {path: "packages/core/src/messages/", edit: "add"}
             - {path: "tests/behaviour/message-render.test.ts", edit: "add"}
             - {path: "tests/fixtures/message/", edit: "add"}
           verify: [{cite: "cmd-structure"}]
-        - id: "PH-02-S03"
+        - id: "PH-03-S03"
           action: "Implement the validator and the runtime path catalog generated from the context type, so every from path is checked against its operation and a message that breaks a rule returns its classified refusal before any commit object exists."
           paths:
             - {path: "packages/core/src/messages/", edit: "add"}
             - {path: "tests/behaviour/message-validation.test.ts", edit: "add"}
             - {path: "tests/structure/message-registry-schema.test.ts", edit: "add"}
           verify: [{cite: "cmd-structure"}]
-        - id: "PH-02-S04"
-          action: "Add the read-only message family (render, show, lint, explain, pr, landing) with exactly the flags API-3 declares and the machine envelope, and register it in root help; the prompt-required registration, the coverage row and the reference page land with PH-06 so the help coverage check stays green at each phase."
+        - id: "PH-03-S04"
+          action: "Add the read-only message family (render, show, lint, explain, pr, landing) with exactly the flags API-3 declares and the machine envelope, and register it in root help; the prompt-required registration, the coverage row and the reference page land with PH-07 so the help coverage check stays green at each phase."
           paths:
             - {path: "packages/cli/src/commands/message.ts", edit: "add"}
             - "packages/cli/src/help.ts"
@@ -357,11 +357,11 @@ work:
             - {path: "tests/behaviour/message-command.test.ts", edit: "add"}
           verify: [{cite: "cmd-structure"}]
       verify: [{cite: "cmd-typecheck"}, {cite: "cmd-structure"}, {cite: "cmd-structure-suite"}, {gate: "ts-test"}]
-      dependsOn: ["PH-01"]
+      dependsOn: ["PH-02"]
       handover:
         required: false
         nextInputs: []
-    - id: "PH-03"
+    - id: "PH-04"
       title: "Replace the sanitizer and fix the phase commit subject"
       goal: "stripInventedRefs is removed and normalizeMessage preserves newlines and every identifier; the tracker grammar replaces the uppercase-prefix scan; the phase commit renders the lower-cased title truncated at a word boundary at 72 characters with the full title opening the body and lands on the GH-487 and GH-497 title fixtures; lint change accepts the authored title and warns when the transformed subject is under 20 characters."
       criteria: ["AC-06", "AC-07"]
@@ -380,7 +380,7 @@ work:
         - {path: "tests/fixtures/message/phase-titles.json", edit: "add"}
         - "tests/behaviour/commit-message-characterization.test.ts"
       steps:
-        - id: "PH-03-S01"
+        - id: "PH-04-S01"
           action: "Remove stripInventedRefs, add normalizeMessage that trims while preserving newlines and identifiers, move reference validation to the declared tracker grammar with the change ref as the only admitted tracker ref, replace every caller in the commit act and its entrypoint exports, and update the characterization baseline to the preserved identifiers."
           paths:
             - "packages/core/src/domain/commit-message.ts"
@@ -391,7 +391,7 @@ work:
             - "tests/behaviour/commit-subject-derived.test.ts"
             - "tests/behaviour/commit-message-characterization.test.ts"
           verify: [{cite: "cmd-sanitizer"}]
-        - id: "PH-03-S02"
+        - id: "PH-04-S02"
           action: "Fix the phase subject transform: lower-case the first word, truncate at a word boundary at 72 characters, open the body with the full title followed by the criteria, the landed steps and the handover, and store the GH-487 and GH-497 title fixtures."
           paths:
             - "packages/core/src/domain/phase-commit-message.ts"
@@ -400,18 +400,18 @@ work:
             - "tests/behaviour/phase-commit-message.test.ts"
             - {path: "tests/fixtures/message/phase-titles.json", edit: "add"}
           verify: [{cite: "cmd-phase"}]
-        - id: "PH-03-S03"
+        - id: "PH-04-S03"
           action: "Align lint change: keep accepting the capitalised authored title, warn when the transformed subject would be shorter than 20 characters or carry no verb, and keep the phase-title refusal unchanged."
           paths:
             - "packages/core/src/domain/lint-change.ts"
             - "tests/behaviour/phase-commit-message.test.ts"
           verify: [{cite: "cmd-sanitizer"}]
       verify: [{cite: "cmd-sanitizer"}, {cite: "cmd-phase"}]
-      dependsOn: ["PH-01"]
+      dependsOn: ["PH-02"]
       handover:
         required: false
         nextInputs: []
-    - id: "PH-04"
+    - id: "PH-05"
       title: "Migrate every producer to the context and add the batch verbs"
       goal: "Step, review, workflow, contract, state apply, blockers, decisions and the standalone commit build a context and render through the service, the typed-write seam accepts a context and refuses a string subject, review finding add-batch and contract add-batch land one commit each over the state apply transaction, and a structure test keeps a new inline subject out."
       criteria: ["AC-01", "AC-08", "AC-09", "AC-16"]
@@ -440,7 +440,7 @@ work:
         - "tests/behaviour/state-apply-transaction.test.ts"
         - "tests/structure/commit-contract.test.ts"
       steps:
-        - id: "PH-04-S01"
+        - id: "PH-05-S01"
           action: "Migrate step, review, workflow, contract, state apply, blockers and decisions: each command builds its operation context at the boundary and hands it to the renderer, and each existing assertion that pinned the inline subject moves to the rendered form."
           paths:
             - "packages/cli/src/commands/step.ts"
@@ -456,7 +456,7 @@ work:
             - "tests/behaviour/contract-cli-add.test.ts"
             - "tests/behaviour/state-apply-transaction.test.ts"
           verify: [{cite: "cmd-commit"}]
-        - id: "PH-04-S02"
+        - id: "PH-05-S02"
           action: "Change the typed-write and commit-command seam to accept the rendered message and refuse a bare subject string, and move the core boundary declarations so the messages module stays pure and runtime-neutral."
           paths:
             - "packages/cli/src/production.ts"
@@ -466,7 +466,7 @@ work:
             - "tests/structure/commit-contract.test.ts"
             - "tests/behaviour/commit-command.test.ts"
           verify: [{cite: "cmd-boundaries"}]
-        - id: "PH-04-S03"
+        - id: "PH-05-S03"
           action: "Add review finding add-batch (ref, --round, --reader and --from-file required) and contract add-batch (ref, --role and --from-file required) exactly as API-8 declares, over the state apply transaction: one call, one review.findings.raised or contract.written context carrying every identifier, one commit, and a failing operation applying none."
           paths:
             - "packages/cli/src/commands/review.ts"
@@ -474,7 +474,7 @@ work:
             - "packages/core/src/domain/state-apply.ts"
             - {path: "tests/behaviour/message-batch.test.ts", edit: "add"}
           verify: [{cite: "cmd-commit"}]
-        - id: "PH-04-S04"
+        - id: "PH-05-S04"
           action: "Add the no-inline-subject structure test, the per-producer context cases and the golden suite over the stored step, finding-round, verdict, reopen and contract-revision examples."
           paths:
             - {path: "tests/structure/message-no-inline-subject.test.ts", edit: "add"}
@@ -484,11 +484,11 @@ work:
             - "tests/behaviour/commit-command.test.ts"
           verify: [{cite: "cmd-structure"}]
       verify: [{cite: "cmd-commit"}, {cite: "cmd-structure"}]
-      dependsOn: ["PH-02", "PH-03"]
+      dependsOn: ["PH-03", "PH-04"]
       handover:
         required: false
         nextInputs: []
-    - id: "PH-05"
+    - id: "PH-06"
       title: "Compose the landing and pull request text and carry the message telemetry"
       goal: "message landing and message pr print the rendered squash and pull request text, the merge transaction transmits the rendered title and message, squash-preflight refuses an over-bound and an inventory body, the provider fallback passes the same text, the additive deliveryRequest.closes field drives Closes, and commit.telemetry carries the template id, version and context hash that message explain prints."
       criteria: ["AC-09", "AC-10", "AC-11", "AC-12", "AC-18", "AC-20"]
@@ -514,7 +514,7 @@ work:
         - "tests/behaviour/merge-landing-metadata.test.ts"
         - "tests/behaviour/merge-landing.test.ts"
       steps:
-        - id: "PH-05-S01"
+        - id: "PH-06-S01"
           action: "Compose landing.squash: the subject is the declared squash title else the delivery request title, the body is the authored squash text (else the description) inside the 60-line and 6,000-character bound followed by a bounded evidence tail and the trailers, and the merge transaction transmits the rendered title and message; squash-preflight refuses an over-bound and an inventory body."
           paths:
             - {path: "packages/core/src/messages/", edit: "add"}
@@ -524,15 +524,15 @@ work:
             - {path: "packages/cli/src/commands/message.ts", edit: "add"}
             - {path: "tests/behaviour/message-landing.test.ts", edit: "add"}
           verify: [{cite: "cmd-delivery"}]
-        - id: "PH-05-S02"
-          action: "Compose pr.create: the title is the delivery request title verbatim, the body is the description plus ## Evidence plus at most three ## Risk and rollback pairs in declaration order, and the pr source becomes message pr; update the definition consumer in PH-06 and the GH-496 body rule in the spec in PH-06."
+        - id: "PH-06-S02"
+          action: "Compose pr.create: the title is the delivery request title verbatim, the body is the description plus ## Evidence plus at most three ## Risk and rollback pairs in declaration order, and the pr source becomes message pr; update the definition consumer in PH-07 and the GH-496 body rule in the spec in PH-07."
           paths:
             - {path: "packages/core/src/messages/", edit: "add"}
             - {path: "packages/cli/src/commands/message.ts", edit: "add"}
             - "packages/cli/src/production.ts"
             - {path: "tests/behaviour/message-pr.test.ts", edit: "add"}
           verify: [{cite: "cmd-delivery"}]
-        - id: "PH-05-S03"
+        - id: "PH-06-S03"
           action: "Add the additive commit.telemetry.message members with the SHA-256 context hash and a tolerant read, wire message explain to the stored record, and prove a record written without the field still reads."
           paths:
             - "packages/core/src/contracts/commit.ts"
@@ -541,7 +541,7 @@ work:
             - {path: "tests/structure/message-telemetry-additive.test.ts", edit: "add"}
             - "tests/behaviour/commit-telemetry.test.ts"
           verify: [{cite: "cmd-commit"}]
-        - id: "PH-05-S04"
+        - id: "PH-06-S04"
           action: "Add deliveryRequest.closes to the contract type, the schema and the lint as an additive boolean with default false, thread the declaration into the pull request body and the squash so Closes appears only when it is true, and extend the delivered metadata, bounds and landing suites."
           paths:
             - "packages/core/src/contracts/contract.ts"
@@ -554,11 +554,11 @@ work:
             - "tests/behaviour/merge-landing.test.ts"
           verify: [{cite: "cmd-delivery"}]
       verify: [{cite: "cmd-delivery"}, {cite: "cmd-commit"}, {cite: "cmd-acceptance"}]
-      dependsOn: ["PH-04"]
+      dependsOn: ["PH-05"]
       handover:
         required: false
         nextInputs: []
-    - id: "PH-06"
+    - id: "PH-07"
       title: "Reconcile the docs and the definitions, pin the golden examples and dogfood the service"
       goal: "Seven current-truth spec pages, the m6 command reference and the m1 man page state the message service, the additive closing field, the configuration message branch and the new definition behaviour; @toolsmith authors the batch-verb and message pr rule in the six definitions and the generated plugin is regenerated; the worked examples are stored as golden fixtures; one minor changeset ships; and this change's own later messages, landing text and telemetry record the dogfood."
       criteria: ["AC-14", "AC-15", "AC-19"]
@@ -595,7 +595,7 @@ work:
         - ".opencode/agents/contract-author.md"
         - ".ados-claude/agents/contract-author.md"
       steps:
-        - id: "PH-06-S01"
+        - id: "PH-07-S01"
           action: "Reconcile the seven spec pages, the contract reference page and the m1 man page to the message service: the context, the registry and the layers, the validator, the landing and pull request text with the changed GH-496 body rule, the additive closing field, the configuration message branch and the batch verbs as the default."
           paths:
             - "doc/spec/features/feature-commit-primitive.md"
@@ -608,7 +608,7 @@ work:
             - "doc/planning/oss-tooling/milestones/m6/commands/contract.md"
             - "doc/planning/oss-tooling/milestones/m1/man-page.md"
           verify: [{cite: "cmd-help"}]
-        - id: "PH-06-S02"
+        - id: "PH-07-S02"
           action: "Dispatch @toolsmith to author the reviewer, readiness-reviewer, contract-author and pm definitions so the batch verbs are the default, and the coder and pr-manager definitions so the pull request text comes from jaiship message pr instead of copying the contract description, then regenerate .ados-claude from the authored source and add the reference page, the prompt-required entry and the coverage row."
           paths:
             - ".opencode/agents/coder.md"
@@ -629,7 +629,7 @@ work:
             - ".opencode/agents/contract-author.md"
             - ".ados-claude/agents/contract-author.md"
           verify: [{cite: "cmd-prompt"}]
-        - id: "PH-06-S03"
+        - id: "PH-07-S03"
           action: "Store the accepted worked examples as golden fixtures under tests/fixtures/message/, pin the inventory rows for the new family and kinds, add the one minor changeset naming the changed packages, and add the dogfood case that this change's own squash is not an inventory."
           paths:
             - {path: "tests/golden/message-examples.test.ts", edit: "add"}
@@ -638,14 +638,14 @@ work:
             - "tests/structure/inventory.json"
             - {path: ".changeset/gh-521-message-composition-minor.md", edit: "add"}
           verify: [{cite: "cmd-structure"}]
-        - id: "PH-06-S04"
+        - id: "PH-07-S04"
           action: "Record the dogfood evidence: this change's later step, review, workflow, landing and pull request messages come from the service, its squash is not a commit inventory, and its commit.telemetry records carry the template id and version; record the evidence on the change, not in the contract."
           paths:
             - "doc/spec/features/feature-quality-gates-and-pr.md"
             - "tests/golden/message-examples.test.ts"
           verify: [{cite: "cmd-golden"}]
       verify: [{cite: "cmd-help"}, {cite: "cmd-prompt"}, {gate: "ts-test"}]
-      dependsOn: ["PH-05"]
+      dependsOn: ["PH-06"]
       handover:
         required: false
         nextInputs: []
@@ -674,6 +674,6 @@ flags:
     - {id: "RSK-06", statement: "The context hash or the telemetry grows large.", mitigation: "The hash is fixed size and the context itself is never stored in telemetry; the record payload stays a declared member list."}
     - {id: "RSK-07", statement: "The pull request body breaks a consumer that expects the contract description verbatim.", mitigation: "The title stays verbatim, the body change is called out in the GH-496 spec and tests, and a repository override can restore a description-only body."}
 notes:
-  - {name: "command-policy-bound", readBy: ["pm", "coder", "reviewer"], text: "The contract cites only vectors the merge-base command policy admits (bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries, git diff) plus the repository gate ts-test, which runs pnpm test in CI, and no verify slot names a file the change creates, because preflight runs every cited vector once on the authoring tree, where a new suite matches nothing and bun test exits 1. The structure, acceptance and golden directories execute the suites the change adds under those surfaces. The behaviour suites are executed by the ts-test gate: a behaviour-directory run is not repeatable on a shared host (two process-heavy cases exceed the 5-second default under load) and its corpus case lints this change's pm-notes, which carries no phases block and belongs to the PM. pnpm check, pnpm lint and jaiship message lint run as coder and gate evidence outside the contract (DEC-07)."}
-  - {name: "dogfood-sequencing", readBy: ["pm", "coder", "reviewer"], text: "This change's own commits before PH-04 use the delivered inline path; from PH-04 its step, review, workflow and contract commits render through the service, and its landing and pull request text from PH-05. PH-00 authors the acceptance and characterization suites before the coder starts: the acceptance test is expected red there and green from PH-05. PH-06 records the dogfood evidence in the change artifacts and in the phase note, never as contract progress. The repository squash setting PR_BODY is an owner action and an operational prerequisite, never a code change; message landing is the backstop that keeps a fallback out of the inventory shape."}
-  - {name: "definitions-and-flags", readBy: ["pm", "toolsmith", "readiness-reviewer"], text: "The six definitions land through @toolsmith and the .ados-claude tree is regenerated, never hand-edited: the reviewer, readiness-reviewer, contract-author and pm definitions name the batch verbs, and the coder and pr-manager definitions name message pr as the pull request source. Classification is the PM's and the owner gate's, never this author's choice: contract, thin-coverage and first-of-a-kind are the merge-base surface-map proposals, and data, security, irreversible and protected-path are the owner's gate. The change touches .opencode/agents/**, which the merge-base map protects, so the owner gate is what admits PH-06's definitions."}
+  - {name: "command-policy-bound", readBy: ["pm", "coder", "reviewer"], text: "The contract cites only vectors the merge-base command policy admits (bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries, git diff) plus the repository gate ts-test, which runs pnpm test in CI, and no verify slot names a file the change creates, because preflight runs every cited vector once on the authoring tree, where a new suite matches nothing and bun test exits 1. The structure, acceptance and golden directories execute the suites the change adds under those surfaces. The behaviour suites are executed by the ts-test gate: a behaviour-directory run is not repeatable on a shared host (two process-heavy cases exceed the 5-second default under load). pnpm check, pnpm lint and jaiship message lint run as coder and gate evidence outside the contract (DEC-07)."}
+  - {name: "dogfood-sequencing", readBy: ["pm", "coder", "reviewer"], text: "This change's own commits before PH-05 use the delivered inline path; from PH-05 its step, review, workflow and contract commits render through the service, and its landing and pull request text from PH-06. PH-01 authors the acceptance and characterization suites before the coder starts: the acceptance test is expected red there and green from PH-06. PH-07 records the dogfood evidence in the change artifacts and in the phase note, never as contract progress. The repository squash setting PR_BODY is an owner action and an operational prerequisite, never a code change; message landing is the backstop that keeps a fallback out of the inventory shape. The work phase ids run PH-01..PH-07 because the plan projection reads a phase id's numeric part as its ordinal and refuses a duplicate: a PH-00 phase projects ordinal 1 and collides with PH-01, so this contract maps the ticket's phase numbering PH-nn to PH-(nn+1), and PH-01 is the prerequisite acceptance phase while the ticket's six phases are PH-02..PH-07."}
+  - {name: "definitions-and-flags", readBy: ["pm", "toolsmith", "readiness-reviewer"], text: "The six definitions land through @toolsmith and the .ados-claude tree is regenerated, never hand-edited: the reviewer, readiness-reviewer, contract-author and pm definitions name the batch verbs, and the coder and pr-manager definitions name message pr as the pull request source. Classification is the PM's and the owner gate's, never this author's choice: contract, thin-coverage and first-of-a-kind are the merge-base surface-map proposals, and data, security, irreversible and protected-path are the owner's gate. The change touches .opencode/agents/**, which the merge-base map protects, so the owner gate is what admits PH-07's definitions."}
