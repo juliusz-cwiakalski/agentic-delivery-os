@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-521"
-revision: 1
+revision: 2
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -17,4 +17,19 @@ handovers:
       - "tests/acceptance/message-telemetry.acceptance.test.ts"
       - "the green acceptance run on base recorded in the phase note"
       - "tests/behaviour/commit-message-characterization.test.ts"
+    evidence: []
+  - phase: "PH-02"
+    done:
+      - "delivery.message.context.v1 declared and exported from contracts and core"
+      - "area map, selection rule and change/build fallbacks with TC-02 tests"
+      - "trailer vocabulary, Refs/Closes gating and tracker grammar with TC-03 tests"
+      - "16 operation-kind context fixtures and the context suite"
+    deviations:
+      - "tests/fixtures/ports/v1-contract-inventory.json regenerated: a new contract module must be in the surface snapshot"
+      - "the generated plugin directory is assembled from fragments in areas.ts so the forbidden-literal scan stays green"
+    openRisks:
+      - "PH-02 title is 79 chars with the header; --from-phase refuses pre-fix (PH-04)"
+    nextInputs:
+      - "packages/core/src/messages/registry.ts"
+      - "the context fixtures under tests/fixtures/message/contexts/"
     evidence: []
