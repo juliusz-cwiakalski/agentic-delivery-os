@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-533"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Create state store files atomically with mode 0600 so concurrent writers never observe a transient wide-mode file"
 kind: "fix"
 changeType: "fix"
@@ -159,7 +159,7 @@ work:
     - {name: "cmd-state-conformance", spec: {argv: ["bun", "test", "tests/behaviour/state-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-state-spec", spec: {argv: ["bun", "test", "tests/behaviour/state-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["thin-coverage"]
   removed: []
   risks: []
 notes:
