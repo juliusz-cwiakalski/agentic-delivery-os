@@ -1,0 +1,30 @@
+change_id: GH-526
+title: "Close contract write-time lint blind spots (PH-00 ordinal bug, bare dirs, phase titles) and reduce mid-delivery path churn"
+branch: fix/GH-526/contract-write-time-lint-and-path-sync
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Intake. Ticket GH-526 is OPEN, labels bug/change/priority:high, milestone `M6: Efficient change delivery` attached; body carries three scope items (PH-00 ordinal collision in contract-scope; write-time enforcement of mechanical contract invariants; low-ceremony path reconciliation during delivery) plus four acceptance criteria. No change folder existed. Branch `fix/GH-526/contract-write-time-lint-and-path-sync` created from the main-tools tip b31990a8e (GH-517 finalization fix landed); worktree was clean and detached at that tip and was synced against origin/main-tools before creating the branch."
+    type: info
+    date: "2026-12-14"
+  - text: "Intake reading. `doc/spec/features/feature-contract.md` states the contract family (`set`, `add`, `revise`, `classify`, `show`, `ids`), tool identifier allocation (`PH-<nn>` two-digit widths), the stored compact form, canonical emission and the contract cap; `doc/spec/features/feature-plan-schema.md` states `plan validate` is the plan verdict and `lint plan` is the write-time target; `doc/spec/features/feature-workflow-family.md` states a phase title that is not a verb phrase with an object is refused `change.phase.title.invalid` at commit time, and the derived subject is `<type>(<ref>): <phase title first char lowercased>`; `feature-contract.md` states `change.paths.unmodified` applies once delivery has started and `change.paths.undeclared` covers an exact-scope diff path. Ticket scope item 3 asks for a bounded typed path-reconciliation command or explicit declaration policy for deterministic generated/inventory side-effects preserving the GH-497 overlap/surface-map rules. No contradiction with the spec found; no blocking question for the human."
+    type: info
+    date: "2026-12-14"
+  - text: "Contract authored by @contract-author through the contract family (revision 3; commits 6e26660c9/1269e5f3b/ee1c68d75): 9 criteria, 15 facts, 6 decisions, 2 open questions with defaults, 10 proofs + 9 tests, 3 phases / 10 steps (PH-01 PH-00 ordinal and write-time invariant gate; PH-02 bounded path-sync verb; PH-03 docs, prompts, plugin, changeset and help coverage). `lint change` pass (reached measures); `preflight` pass 7/7, 9 obligations, 27 commands; `plan validate` valid, readyForDevelopment=true. PM confirmed flags contract and thin-coverage through `contract classify --role pm` (commit 4b0456606); owner-proposed data/irreversible/protected-path were not confirmed by PM. OQ-01 and OQ-02 carry defaults (explicit path-sync only; no step-level or PM role). Intake, contract and preflight states completed; fold is now at pre_code_read (shape phased)."
+    type: info
+    date: "2026-12-14"
+  - text: "Retro — tracker reads need the exported GITHUB_TOKEN bridge in this lane. `workflow status GH-526` reported the intake guard fact ticketBound unknown (\"the tracker observation of GH-526 was unreadable\") because GITHUB_TOKEN is absent from the lane environment, although `gh auth status` and `gh issue view` work through the keyring. Setting `GITHUB_TOKEN=\"$(gh auth token)\"` on the command (the documented gh bridge in doc/guides/tracker-credential-provisioning.md) made the tracker observation readable and intake completed. Subsequent jaiship commands that read the tracker must carry the same bridge; no token was written to disk."
+    type: retro
+    date: "2026-12-14"
