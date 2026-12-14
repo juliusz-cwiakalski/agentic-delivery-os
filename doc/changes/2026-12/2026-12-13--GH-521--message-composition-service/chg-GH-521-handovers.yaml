@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-521"
-revision: 7
+revision: 8
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -96,4 +96,20 @@ handovers:
       - "the close trailer needs the pull request number"
     nextInputs:
       - "packages/core/src/messages/delivery-text.ts"
+    evidence: []
+  - phase: "PH-07"
+    done:
+      - "S01: spec pages, contract page and man page state the service"
+      - "S02: batch verbs named; message pr read; help row mounted"
+      - "S03: golden fixtures, inventory rows, changeset, dogfood"
+      - "S04: later messages render from service; squash not inventory"
+      - "AC-10 met; AC-11 prints title, Evidence and Risk sections"
+    deviations:
+      - "help.ts and pins move 40->41; outside PH-07 paths, drift"
+      - "AC-11 gap: readDeliveryFacts evidence:[]; placeholder body"
+    openRisks:
+      - "closing AC-11 needs an evidence source in readDeliveryFacts"
+      - "spec/glossary/index family-count prose still says forty"
+    nextInputs:
+      - "tests/fixtures/message/rendered/landing.squash.md"
     evidence: []
