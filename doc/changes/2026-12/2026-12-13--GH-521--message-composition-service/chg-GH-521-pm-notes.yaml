@@ -76,3 +76,6 @@ notes:
   - text: "Retro (gates failure): biome format:check fails on 50 unformatted lines across 20 changed files; the coder runs typecheck/tests but not the format check, so formatting drift reached the gates state. Prevent recurrence: run `pnpm format:check` (or `pnpm check`) as part of the coder's final phase verify before landing the phase commit."
     type: retro
     date: "2026-12-14"
+  - text: "Gates remediation: @fixer applied biome formatting (whitespace/layout only, no logic edits) to the 50 flagged files, commit 9c3cf29fd. Re-verified: format:check exit 0, pnpm typecheck exit 0, `jaiship lint change GH-521` exit 0; earlier runner battery had all other pnpm check components exit 0, pnpm test 16066 pass/4 skip/0 fail with host overrides, range lint PASS (161 commits, 0 offending). Gate verdict: green."
+    type: info
+    date: "2026-12-14"
