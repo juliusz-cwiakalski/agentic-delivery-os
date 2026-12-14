@@ -1,0 +1,138 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-521
+branch: feat/GH-521/message-composition-service
+status: FAIL
+summary: >-
+  The message service core (context, registry, renderer, validator, golden fixtures) is
+  substantial and its focused suites pass (86/86), but the delivered CLI surface and several
+  production producers do not satisfy the contract: every human `message` command exits 0
+  with empty stdout, message failures classify as fallback.internal/platform, production
+  delivery facts hardcode empty evidence, typed-write contexts hardcode placeholder change
+  metadata, phase commits and two inline producers remain unmigrated with a test whitelist,
+  and `jaiship lint change GH-521` is red on scope drift. Round 1 fails with 8 material
+  findings (7 code, 1 contract); the contract finding escalates the contract flag.
+  Mutation was requested for PROOF-01 but refused because no default fault set is declared
+  under `.jaiship/mutation`.
+severity_breakdown:
+  critical: 0
+  high: 8
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/commands/message.ts:209
+    message: >-
+      The message command definition has no humanText, so `message show`, `pr`, `landing`,
+      `explain` and `render` exit 0 with zero stdout bytes; only `--json` returns data
+      (AC-02, AC-10, AC-11, AC-12, AC-15).
+    suggestion: >-
+      Add humanText formatting for every message verb and cover CLI stdout in the
+      message command tests.
+    suppressed: false
+  - id: F-2
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/commands/message.ts:152
+    message: >-
+      `message show --layers` emits only layer and template ids, with no layer diff, and
+      `--effective` is accepted but ignored (AC-17, AC-02).
+    suggestion: >-
+      Include each declaring layer's contributed diff in the layers output and honour
+      `--effective` or refuse the flag.
+    suppressed: false
+  - id: F-3
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/commands/message.ts:56
+    message: >-
+      messageFailure returns the undeclared kind "message" and message.* codes lack error
+      table rows, so failures become fallback.internal/platform/exit 2 instead of the
+      declared message code (AC-02, AC-10, AC-11, AC-12, AC-13).
+    suggestion: >-
+      Register the message error codes and domain kind in the error table and return a
+      classifiable failure kind from messageFailure.
+    suppressed: false
+  - id: F-4
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/production.ts:12228
+    message: >-
+      readDeliveryFacts hardcodes evidence: [] and omits areas, pullRequest and coAuthors;
+      `message pr GH-521` prints "- No evidence recorded." despite recorded events and
+      `message landing GH-521` omits Evidence/Areas/Co-authored-by (AC-11, AC-10, AC-14,
+      RSK-04).
+    suggestion: >-
+      Populate delivery facts from recorded capsule events, paths and metadata, omit the
+      evidence placeholder instead of asserting absence, and test production output.
+    suppressed: false
+  - id: F-5
+    severity: high
+    confidence: high
+    category: code
+    location: packages/core/src/domain/contract-write.ts:1946
+    message: >-
+      Contract and state-apply message contexts hardcode change title to the ref, operation
+      time to empty, and contract revision to expectedRevision ?? 0 / contractRevision ?? 0;
+      live commit b49f5542a records Contract-Revision: 0 at contract revision 29 (AC-08,
+      AC-01, AC-14).
+    suggestion: >-
+      Render typed-write messages from the stored contract metadata and resulting revision,
+      with a real operation timestamp, and pin production context fields in tests.
+    suppressed: false
+  - id: F-6
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/commands/commit.ts:257
+    message: >-
+      `commit --from-phase` still uses derivePhaseCommitMessage with a type(changeRef)
+      prefix and no Refs/Generated-by trailers instead of commit.phase.v1; live phase
+      commits df040ca52, 0b31a7cb8 and e96a6e707 are chore(GH-521) without trailers (AC-01,
+      AC-05, AC-14, PROOF-14).
+    suggestion: >-
+      Route --from-phase through the message context/composition path using the phase
+      template and assert the rendered subject, body and trailers on the GH-487/GH-497
+      fixtures.
+    suppressed: false
+  - id: F-7
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/commands/blockers.ts:739
+    message: >-
+      blockers answer and open-items repair still compose inline subjects, and
+      tests/structure/message-no-inline-subject.test.ts whitelists both under
+      PENDING_MIGRATION; live commit 8c04d71c4 lacks Refs/Generated-by and telemetry (AC-01,
+      AC-05, AC-14).
+    suggestion: >-
+      Migrate both producers to message contexts, remove the whitelist, and update the
+      GH-434 byte expectations to the rendered form.
+    suppressed: false
+  - id: F-8
+    severity: high
+    confidence: high
+    category: contract
+    location: doc/changes/2026-12/2026-12-13--GH-521--message-composition-service/chg-GH-521-contract.yaml
+    message: >-
+      `jaiship lint change GH-521` exits 1 with 10 unmodified declared write paths and 10
+      out-of-scope changed paths plus undeclared warnings; PROOF-19's predicate that the
+      diff names only declared surfaces is false (AC-19, PROOF-19).
+    suggestion: >-
+      Revise the declared phase paths and scope to the delivered diff, then re-run lint
+      change until it passes.
+    suppressed: false
+reviewed_at: 2026-12-14T09:50:00Z
+next_step: >-
+  RETURN_TO_DELIVERY — remediate F-1..F-7 in code/tests; route F-8 to the PM for the
+  contract revision and contract classify escalation.
