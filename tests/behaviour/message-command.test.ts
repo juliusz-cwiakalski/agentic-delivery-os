@@ -105,6 +105,8 @@ describe("TC-06 message command family", () => {
       const result = await runCliMessage(entry.argv);
       expect(result.exitCode, entry.argv.join(" ")).toBe(0);
       expect(result.stdout, entry.argv.join(" ")).toContain(entry.contains);
+      expect(result.stdout.endsWith("\n"), entry.argv.join(" ")).toBe(true);
+      expect(result.stdout.endsWith("\n\n"), entry.argv.join(" ")).toBe(false);
     }
   });
 
@@ -200,6 +202,7 @@ describe("TC-06 message command family", () => {
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("repository-local");
     expect(result.stdout).toContain("subjectMax");
+    expect(result.stdout.endsWith("\n")).toBe(true);
   });
 
   test("lint is green on the shipped registry and refuses a broken override", async () => {

@@ -231,7 +231,7 @@ const deliveryHandler = (
   return { data: { ref, surface, title: rendered.title, body: rendered.body } };
 };
 
-const humanMessageText = (data: unknown): string | undefined => {
+const humanMessageBody = (data: unknown): string | undefined => {
   if (!isRecord(data)) return undefined;
   if (
     typeof data["surface"] === "string" &&
@@ -304,6 +304,11 @@ const humanMessageText = (data: unknown): string | undefined => {
     return lines.join("\n");
   }
   return undefined;
+};
+
+const humanMessageText = (data: unknown): string | undefined => {
+  const text = humanMessageBody(data);
+  return text === undefined ? undefined : `${text}\n`;
 };
 
 /** Build the read-only message command definition. */
