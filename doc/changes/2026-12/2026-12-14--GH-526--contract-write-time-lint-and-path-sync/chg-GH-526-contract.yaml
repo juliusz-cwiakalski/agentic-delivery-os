@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-526"
-revision: 8
+revision: 9
 generatedBy: "contract revise@0.1.0"
 title: "Close contract write-time lint blind spots and add bounded path-sync reconciliation"
 kind: "fix"
@@ -116,11 +116,11 @@ proofs:
     - {id: "PROOF-10", criterion: "AC-09", establishes: "The repository aggregate quality gate stays green.", observable: "The ts-aggregate aggregate gate over the completed change.", predicate: "The aggregate gate exits 0 with every declared step green.", method: "command", notProven: "A flaky step that fails once and is not re-run.", command: {gate: "ts-aggregate"}, expectedOnBase: "green", requiredForMerge: true}
   tests:
     - {id: "TC-01", path: "tests/behaviour/contract-write-refusals.test.ts", case: "PH-00 is refused change.schema.invalid naming work.phases[0].id and the PH-01 convention at set, add and revise with zero bytes and no event"}
-    - {id: "TC-02", path: "tests/behaviour/contract-scope-bridge.test.ts", case: "a PH-00 contract projects ordinal 0 and plan validate reports an invalid positive id, never a duplicate against PH-01; PH-01 and PH-02 project 1 and 2"}
+    - {id: "TC-02", path: "tests/behaviour/contract-scope-bridge.test.ts", case: "a PH-00 contract projects ordinal 0 and plan validate reports only an invalid positive id (never a duplicate against PH-01) while valid duplicate positive ids still report duplicate; PH-01 and PH-02 project 1 and 2"}
     - {id: "TC-03", path: "tests/behaviour/contract-cli-set.test.ts", case: "a bare directory path without a trailing slash is refused with a trailing-slash diagnostic while trailing-slash, glob and file paths are accepted"}
-    - {id: "TC-04", path: "tests/behaviour/contract-cli-revise.test.ts", case: "a noun-phrase phase title and a title whose derived subject exceeds 72 code units are refused change.phase.title.invalid while a valid title lands"}
+    - {id: "TC-04", path: "tests/behaviour/contract-cli-revise.test.ts", case: "a noun-phrase phase title and a valid verb-phrase title whose derived chore(GH-526) phase commit subject exceeds 72 code units are refused change.phase.title.invalid while a valid title within the 57-code-unit chore bound lands"}
     - {id: "TC-05", path: "tests/behaviour/contract-cli-refusals.test.ts", case: "the projected plan validate error is refused change.schema.invalid naming the plan field with zero bytes and no commit, and a valid set lands revision 1"}
-    - {id: "TC-06", path: "tests/behaviour/contract-write-transaction.test.ts", case: "contract path-sync lands one revision keeping identifiers, one contract.written with throughCommand path-sync and one commit; invalid forms refuse whole"}
+    - {id: "TC-06", path: "tests/behaviour/contract-write-transaction.test.ts", case: "contract path-sync lands one revision keeping identifiers, one contract.written with throughCommand path-sync and one commit; unknown phase, empty, over-bound, bare-directory and stored-invalid-title forms refuse whole"}
     - {id: "TC-07", path: "tests/behaviour/queue-plan-overlap.test.ts", case: "a path added through path-sync participates in declared-path overlap and dispatch lane admission with the GH-497 ordering rules"}
     - {id: "TC-08", path: "tests/behaviour/lint-change.test.ts", case: "a path added through path-sync is classified by the same surface-map and lint rules and a protected touch without sign-off still refuses"}
     - {id: "TC-09", path: "tests/checks/doc-conformance.test.ts", case: "the reconciled spec pages, reference page, registry, guide and prompts state the write-time invariant gate and bounded path-sync verb"}
