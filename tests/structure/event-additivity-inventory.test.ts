@@ -103,8 +103,9 @@ describe("TC-EVT-074 additivity inventory", () => {
     // GH-309 adds the `repos` kind, GH-297 the `board` kind, GH-296 the
     // `ceremony` kind, GH-298 the `steer` kind, GH-299 the `metrics` kind,
     // GH-295 the `supervise` kind, GH-346 the `install` kind, and GH-434 the
-    // `change` kind (its eight rows introduce one new domain kind).
-    expect(kinds).toHaveLength(33);
+    // `change` kind (its eight rows introduce one new domain kind), and GH-521
+    // the `message` kind (its twenty rows introduce one new domain kind).
+    expect(kinds).toHaveLength(34);
     expect(kinds.filter((kind) => kind === "install")).toHaveLength(1);
   });
 

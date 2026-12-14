@@ -604,6 +604,27 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
       // GH-490 appends the async-outbox bound refusal row; the pre-change
       // snapshot is never edited for an additive row.
       "state.outbox.full",
+      // GH-521 appends the twenty message-composition rows under one new kind.
+      "message.context.invalid",
+      "message.registry.missing",
+      "message.registry.duplicate",
+      "message.registry.invalid",
+      "message.template.from.missing",
+      "message.template.trailer.unknown",
+      "message.template.limit.exceeded",
+      "message.template.channel.missing",
+      "message.header.invalid",
+      "message.scope.unknown",
+      "message.subject.too-long",
+      "message.line.too-long",
+      "message.body.too-long",
+      "message.refs.missing",
+      "message.refs.foreign",
+      "message.trailer.empty",
+      "message.subject.path",
+      "message.squash.inventory",
+      "message.authored.over-bound",
+      "message.layer.invalid",
     ]);
     const delivered = entries.filter((entry) => !additive.has(entry.code));
     expect(delivered).toHaveLength(preChange.length);
@@ -625,9 +646,9 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
         .filter((kind) => kind !== "fallback"),
     );
     expect([...DOMAIN_KINDS].sort()).toEqual(
-      [...preChangeKinds, "events", "install", "change"].sort(),
+      [...preChangeKinds, "events", "install", "change", "message"].sort(),
     );
-    expect(DOMAIN_KINDS).toHaveLength(preChangeKinds.size + 3);
+    expect(DOMAIN_KINDS).toHaveLength(preChangeKinds.size + 4);
   });
 
   test("no member-specific identity string is invented in the contracts", async () => {
