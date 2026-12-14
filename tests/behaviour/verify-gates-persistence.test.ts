@@ -17,6 +17,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createVerifyCommandDefinition } from "../../packages/cli/src/commands/verify";
+import type { CommandProgram } from "../../packages/cli/src/index";
+import { runCli } from "../../packages/cli/src/index";
 import { projectExitCode } from "../../packages/cli/src/projection";
 import {
   type CapsuleProducerPort,
@@ -54,6 +57,7 @@ import {
   invalidRead,
   narrowedJob01Map,
 } from "../fixtures/verify-gates/suite-map/cases";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 import { guardStore, type VerifyCallRecorder } from "./verify-support";
 
 const ROOT = process.cwd();
@@ -437,5 +441,268 @@ describe("TC-08 the shipped composition persists the request asserted source hea
       harness.dispose();
       guard.restore();
     }
+  });
+});
+
+describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
+  const run = async (
+    argv: readonly string[],
+    runtime: Parameters<typeof createVerifyCommandDefinition>[0],
+  ): Promise<{
+    readonly exitCode: number;
+    readonly envelope?: Record<string, unknown>;
+  }> => {
+    const stdout = bufferSink();
+    const stderr = bufferSink();
+    const definition = createVerifyCommandDefinition(runtime);
+    const program: CommandProgram = { commands: { verify: definition } };
+    const exitCode = await runCli(
+      ["--json", ...argv],
+      { stdout, stderr },
+      {
+        brand: SYNTHETIC_BRAND,
+        clock: { now: () => 1 },
+        newRunId: () => "run-quality-gates",
+        secrets: [],
+        program,
+      },
+    );
+    const text = stdout.value.trim();
+    return {
+      exitCode,
+      ...(text.length === 0 ? {} : { envelope: JSON.parse(text) as Record<string, unknown> }),
+    };
+  };
+
+  const recorder = () => {
+    const requests: CapsuleProducerRequest[] = [];
+    const capsule: CapsuleProducerPort = {
+      append: (request) => {
+        requests.push(request);
+        return { ok: true, appended: true, sequence: requests.length, eventKey: request.eventKey };
+      },
+    };
+    return { capsule, requests };
+  };
+
+  const qualityRuntime = (
+    capsule: CapsuleProducerPort,
+    reads: { lifecycle: number; provider: number; verification: number },
+    overrides: {
+      readonly runAggregate?: () => Promise<{
+        readonly stdout: string;
+        readonly stderr: string;
+        readonly status: number;
+        readonly timedOut: boolean;
+      }>;
+      readonly readLocalSuites?: () => readonly string[];
+      readonly readHeadSha?: () => Promise<string | undefined>;
+    } = {},
+  ) =>
+    ({
+      gates: {
+        readLifecycle: () => {
+          reads.lifecycle += 1;
+          throw new Error("the lifecycle ledger must not be read");
+        },
+        readRepository: () => {
+          throw new Error("no repository read is needed");
+        },
+        readWorkflow: () => {
+          throw new Error("no workflow read is needed");
+        },
+        readOpenPullRequests: async () => {
+          reads.provider += 1;
+          throw new Error("no pull request may be read");
+        },
+        readDeliveryRequestDetail: async () => {
+          reads.provider += 1;
+          throw new Error("no pull request may be read");
+        },
+        readCheckRuns: async () => {
+          reads.provider += 1;
+          throw new Error("no CI may be read");
+        },
+        readWorkItem: async () => {
+          reads.provider += 1;
+          throw new Error("no tracker may be read");
+        },
+        readGateSet: () => {
+          throw new Error("no merge gate set is read");
+        },
+        appendVerification: () => {
+          reads.verification += 1;
+          throw new Error("no merge record may be written");
+        },
+        nowMs: () => 1,
+        qualityGates: {
+          readAggregateCommand: () => ({
+            ok: true as const,
+            file: "bun",
+            args: ["run", "check"],
+            cwd: ".",
+          }),
+          runAggregate:
+            overrides.runAggregate ??
+            (async () => ({ stdout: "", stderr: "", status: 0, timedOut: false })),
+          readLocalSuites: overrides.readLocalSuites ?? (() => ["tests", "lint"]),
+          readHeadSha: overrides.readHeadSha ?? (async () => "0".repeat(40)),
+          capsule,
+        },
+      },
+    }) satisfies Parameters<typeof createVerifyCommandDefinition>[0];
+
+  test("the declared boolean flag records one lifecycle outcome and no merge record", async () => {
+    const { capsule, requests } = recorder();
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    const outcome = await run(
+      ["verify", "gates", "GH-517", "--quality-gates"],
+      qualityRuntime(capsule, reads),
+    );
+    expect(outcome.exitCode).toBe(0);
+    expect(outcome.envelope?.data).toMatchObject({
+      target: "gates",
+      mode: "quality-gates",
+      gateSet: "delivery.quality-gates.v1:tests,lint",
+      gates: [
+        { id: "tests", verdict: "pass", reason: "aggregate-check-passed" },
+        { id: "lint", verdict: "pass", reason: "aggregate-check-passed" },
+      ],
+    });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.kind).toBe("gate.outcome");
+    expect(requests[0]?.payload).toMatchObject({
+      gateSet: "delivery.quality-gates.v1:tests,lint",
+      gates: [
+        { gateId: "tests", verdict: "pass" },
+        { gateId: "lint", verdict: "pass" },
+      ],
+    });
+    expect(reads).toEqual({ lifecycle: 0, provider: 0, verification: 0 });
+  });
+
+  test("an undeclared flag is refused before the handler and the flag is scoped to gates", async () => {
+    const { capsule } = recorder();
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    const unknown = await run(
+      ["verify", "gates", "GH-517", "--quality-gates", "--not-a-flag"],
+      qualityRuntime(capsule, reads),
+    );
+    expect(unknown.exitCode).toBe(1);
+    expect((unknown.envelope?.error as { readonly code?: string } | undefined)?.code).toBe(
+      "fallback.invocation",
+    );
+    const wrongTarget = await run(
+      ["verify", "change", "GH-517", "--quality-gates"],
+      qualityRuntime(capsule, reads),
+    );
+    expect(wrongTarget.exitCode).toBe(1);
+    expect((wrongTarget.envelope?.error as { readonly code?: string } | undefined)?.code).toBe(
+      "input.value.rejected",
+    );
+    expect(reads).toEqual({ lifecycle: 0, provider: 0, verification: 0 });
+  });
+
+  test("a timed-out aggregate yields verify.gates.failed with the timed-out reason", async () => {
+    const { capsule, requests } = recorder();
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    const outcome = await run(
+      ["verify", "gates", "GH-517", "--quality-gates"],
+      qualityRuntime(capsule, reads, {
+        runAggregate: async () => ({ stdout: "", stderr: "", status: 1, timedOut: true }),
+      }),
+    );
+    expect(outcome.exitCode).toBe(1);
+    const error = outcome.envelope?.error as { readonly code?: string; readonly summary?: string };
+    expect(error.code).toBe("verify.gates.failed");
+    expect(String(error.summary)).toContain("timed out");
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.payload).toMatchObject({
+      gates: [
+        { gateId: "tests", verdict: "fail", reason: "aggregate-check-timed-out" },
+        { gateId: "lint", verdict: "fail", reason: "aggregate-check-timed-out" },
+      ],
+    });
+  });
+
+  test("a throwing head read yields verify.gates.unavailable, never fallback.internal", async () => {
+    const { capsule, requests } = recorder();
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    const outcome = await run(
+      ["verify", "gates", "GH-517", "--quality-gates"],
+      qualityRuntime(capsule, reads, {
+        readHeadSha: async () => {
+          throw new Error("the head is unreadable");
+        },
+      }),
+    );
+    expect(outcome.exitCode).toBe(2);
+    const error = outcome.envelope?.error as { readonly code?: string; readonly summary?: string };
+    expect(error.code).toBe("verify.gates.unavailable");
+    expect(error.code).not.toBe("fallback.internal");
+    expect(String(error.summary)).toContain("head read failed");
+    expect(requests).toHaveLength(0);
+  });
+
+  test("a fail then a pass at the same head supersedes, and a repeated pass is idempotent", async () => {
+    const seen = new Set<string>();
+    const requests: CapsuleProducerRequest[] = [];
+    const capsule: CapsuleProducerPort = {
+      append: (request) => {
+        if (seen.has(request.eventKey)) {
+          return { ok: true, appended: false, eventKey: request.eventKey };
+        }
+        seen.add(request.eventKey);
+        requests.push(request);
+        return {
+          ok: true,
+          appended: true,
+          sequence: requests.length,
+          eventKey: request.eventKey,
+        };
+      },
+    };
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    let next = { stdout: "", stderr: "", status: 1, timedOut: false };
+    const runtime = qualityRuntime(capsule, reads, { runAggregate: async () => next });
+
+    const failed = await run(["verify", "gates", "GH-517", "--quality-gates"], runtime);
+    expect(failed.exitCode).toBe(1);
+    next = { stdout: "", stderr: "", status: 0, timedOut: false };
+    const passed = await run(["verify", "gates", "GH-517", "--quality-gates"], runtime);
+    expect(passed.exitCode).toBe(0);
+    expect(requests).toHaveLength(2);
+    expect(requests[0]?.eventKey).not.toBe(requests[1]?.eventKey);
+    expect(requests[1]?.payload).toMatchObject({
+      gates: [
+        { gateId: "tests", verdict: "pass", reason: "aggregate-check-passed" },
+        { gateId: "lint", verdict: "pass", reason: "aggregate-check-passed" },
+      ],
+    });
+
+    const replay = await run(["verify", "gates", "GH-517", "--quality-gates"], runtime);
+    expect(replay.exitCode).toBe(0);
+    expect(requests).toHaveLength(2);
+  });
+
+  test("a throwing capsule is a disclosure and the gate verdict is unchanged", async () => {
+    const throwingCapsule: CapsuleProducerPort = {
+      append: () => {
+        throw new Error("the capsule is offline");
+      },
+    };
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    const outcome = await run(
+      ["verify", "gates", "GH-517", "--quality-gates"],
+      qualityRuntime(throwingCapsule, reads),
+    );
+    expect(outcome.exitCode).toBe(0);
+    const data = outcome.envelope?.data as {
+      readonly gates?: readonly { readonly verdict?: string }[];
+      readonly capsule?: { readonly appended?: boolean; readonly code?: string };
+    };
+    expect(data.gates?.every((gate) => gate.verdict === "pass")).toBe(true);
+    expect(data.capsule?.appended).toBe(false);
+    expect(data.capsule?.code).toBe("capsule.append-failed");
   });
 });

@@ -19,7 +19,7 @@ import {
   type ContractYamlPort,
   type WorkflowState,
 } from "../../packages/core/src/contracts/index";
-import { changeBriefProjection } from "../../packages/core/src/domain/change-brief";
+import { changeBriefProjection, ownerAddOnsOf } from "../../packages/core/src/domain/change-brief";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 
 const port: ContractYamlPort = {
@@ -190,6 +190,38 @@ describe("TC-07 the brief carries state and open items and no timing", () => {
     expect(text.toLowerCase()).not.toContain("duration");
     expect(text.toLowerCase()).not.toContain("tokens");
     expect(text.toLowerCase()).not.toContain("retrospective");
+  });
+
+  test("GH-517 the owner add-on rule drives the flag line", () => {
+    const base = documentOf();
+    const document: ContractDocument = {
+      ...base,
+      flags: { ...base.flags, active: ["irreversible"] },
+    };
+    const unmet = changeBriefProjection({
+      document,
+      state: "review",
+      ownerAddOns: ownerAddOnsOf({
+        activeFlags: document.flags.active,
+        state: "review",
+        signedFlags: [],
+        touchesMap: false,
+      }),
+    });
+    const irreversible = unmet.flags.find((flag) => flag.flag === "irreversible");
+    expect(irreversible?.addOns.find((addOn) => addOn.name === "sign-off")?.met).toBe(false);
+    const met = changeBriefProjection({
+      document,
+      state: "review",
+      ownerAddOns: ownerAddOnsOf({
+        activeFlags: document.flags.active,
+        state: "review",
+        signedFlags: ["irreversible"],
+        touchesMap: false,
+      }),
+    });
+    const signed = met.flags.find((flag) => flag.flag === "irreversible");
+    expect(signed?.addOns.find((addOn) => addOn.name === "sign-off")?.met).toBe(true);
   });
 
   test("the human screen names the state and the next command, and no time", async () => {

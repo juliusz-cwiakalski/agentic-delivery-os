@@ -72,13 +72,31 @@ same nine states until the capsule events are the only source.
 The state the command prints follows the command that ran; a write never leaves
 the caller without the next step.
 
-## Admission
+## Guards and durable completions
 
-When the folded state is `preflight`, `workflow next` re-runs `preflight <ref>`
-on the current base. A green preflight writes no artifact byte and admits; a miss
-returns its classified refusal with its mechanical `RFIND-` and records no
-completion. The first `step done` of a phase refuses while the admission
-preflight is red.
+Each state's exit guard is a set of named facts, including `flagsConfirmed` and
+`ownerGatesCleared` beside the delivered facts. `preflight` requires
+`preflightPassed` and `flagsConfirmed`; `dod` requires `gatesGreen`,
+`criteriaProved`, `docsReconciled`, `findingsClosed` and `ownerGatesCleared`;
+`pr` requires `definitionOfDoneMet`, `requestOpen` and `ownerGatesCleared`. A
+red or unknown guard records nothing.
+
+A recorded completion is durable and is cleared by `workflow reopen` or the one late flag-confirmation reopen below.
+`workflow next` never re-runs `preflight <ref>`: at `preflight` it completes over
+the recorded `change.preflight.v1` outcome, so a passing preflight recorded
+before a base move still completes; at `gates` it completes over the recorded
+`delivery.quality-gates.v1` outcome and names
+`verify gates <ref> --quality-gates` while none is recorded; at `preflight` with
+an unconfirmed active flag it names `contract classify <ref> --confirm`. Only
+the `step done` write keeps its admission guard. Re-verification on a moved base
+belongs to `verify gates` and the merge transaction.
+
+A flag confirmation that lands after a recorded `preflight` completion reopens
+`preflight` exactly once: the command appends one `phase.transition` with
+operation `reopen` and the delivered payload only, with an event key derived from
+the confirmation's own event key, so a replay appends nothing. The reason
+`flag-confirmed:<confirmation eventKey>` rides the landing commit body, never the
+capsule payload.
 
 ## Time
 

@@ -22,7 +22,11 @@ import type {
   ExternalSystemInstance,
   StateStorePort,
 } from "../../packages/core/src/contracts/index";
-import { VERIFY_GATES_CI_RUN_LIMIT } from "../../packages/core/src/contracts/index";
+import {
+  MERGE_GATE_SET_SCHEMA_VERSION,
+  QUALITY_GATES_GATE_SET,
+  VERIFY_GATES_CI_RUN_LIMIT,
+} from "../../packages/core/src/contracts/index";
 import { APPROVED_BASE } from "../fixtures/projects/state-scope";
 import { createRepository, git, removeDirectory } from "../fixtures/projects/temp-repos";
 import { makeAuditStore, removeRoot } from "../fixtures/state/harness";
@@ -97,6 +101,15 @@ const evaluate = async (jobs: readonly string[]) => {
   };
   return { calls, result };
 };
+
+describe("GH-517 TC-07 the lifecycle and merge identities are distinct", () => {
+  test("the quality-gates identity is not the merge battery", () => {
+    expect(QUALITY_GATES_GATE_SET).toBe("delivery.quality-gates.v1");
+    expect(MERGE_GATE_SET_SCHEMA_VERSION).toBe("delivery.merge.gates.v1");
+    expect(QUALITY_GATES_GATE_SET).not.toBe(MERGE_GATE_SET_SCHEMA_VERSION);
+    expect(QUALITY_GATES_GATE_SET.startsWith("delivery.merge.")).toBe(false);
+  });
+});
 
 describe("TC-SYNCTAIL-013 the CI-only head mode", () => {
   test("all-succeeded answers pass with ci-green and reads no pull request", async () => {

@@ -48,6 +48,8 @@ import {
   type PhaseTransitionRecord,
   type PlanMemberDeclaration,
   type PmNotesParseFailure,
+  QUALITY_GATES_GATE_SET,
+  QUALITY_GATES_PAYLOAD_CAP_BYTES,
   type ReviewObservation,
   type StateFailure,
   VERIFY_GATES_CI_RUN_LIMIT,
@@ -106,6 +108,45 @@ export type VerifyGatesMemberRuntime = {
   readonly readReviewObservations?: (changeRef: string) => readonly ReviewObservation[];
 };
 
+/** The resolved aggregate quality command the lifecycle recorder runs once. */
+export type VerifyGatesAggregateCommand =
+  | {
+      readonly ok: true;
+      readonly file: string;
+      readonly args: readonly string[];
+      readonly cwd: string;
+    }
+  | { readonly ok: false; readonly code: string; readonly detail?: string };
+
+/** One bounded aggregate quality run, as the recorder consumes it. */
+export type VerifyGatesAggregateRun = {
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly status: number;
+  readonly timedOut: boolean;
+};
+
+/**
+ * The lifecycle quality-gates recorder's injected seam (GH-517 API-2, DEC-09).
+ *
+ * It resolves the repository's declared aggregate command, runs it once through
+ * the delivered bounded spawn, and supplies the declared local suite set and the
+ * recorded head. It reads no contract command-policy allowlist, no pm-notes
+ * ledger and no CI.
+ */
+export type VerifyGatesQualityRuntime = {
+  readonly readAggregateCommand: () => VerifyGatesAggregateCommand;
+  readonly runAggregate: (command: {
+    readonly file: string;
+    readonly args: readonly string[];
+    readonly cwd: string;
+  }) => Promise<VerifyGatesAggregateRun>;
+  readonly readLocalSuites: () => readonly string[];
+  readonly readHeadSha: () => Promise<string | undefined>;
+  /** The non-gating `gate.outcome` append point; absent appends no event. */
+  readonly capsule?: CapsuleProducerPort;
+};
+
 /** Every gates read, injected; all I/O and provider access stays at the edge. */
 export type VerifyGatesCommandRuntime = {
   readonly readLifecycle: (changeRef: string) => {
@@ -154,11 +195,13 @@ export type VerifyGatesCommandRuntime = {
   readonly nowMs: () => number;
   /** The non-gating capsule append point (GH-240 F-2, DEC-2). */
   readonly capsule?: CapsuleProducerPort;
+  /** The lifecycle quality-gates recorder seam; absent means not composed. */
+  readonly qualityGates?: VerifyGatesQualityRuntime;
 };
 
 /** Append one `gate.outcome` event; never changes the primary outcome (F-2). */
 const appendGateCapsule = (
-  runtime: VerifyGatesCommandRuntime,
+  capsule: CapsuleProducerPort | undefined,
   input: {
     readonly changeRef: string;
     readonly gateSet: string;
@@ -168,14 +211,16 @@ const appendGateCapsule = (
       readonly verdict: string;
       readonly reason: string;
     }[];
+    /** The recorder's per-verdict key; absent keeps the shared merge-path key. */
+    readonly eventKey?: string;
   },
 ): CapsuleDisclosure | undefined => {
-  if (runtime.capsule === undefined) return undefined;
-  const eventKey = capsuleGateEventKey(input.gateSet, input.headSha);
+  if (capsule === undefined) return undefined;
+  const eventKey = input.eventKey ?? capsuleGateEventKey(input.gateSet, input.headSha);
   const gates = input.gates;
   try {
     return capsuleDisclosureOf(
-      runtime.capsule.append({
+      capsule.append({
         changeRef: input.changeRef,
         writer: "verify",
         kind: "gate.outcome",
@@ -466,7 +511,7 @@ const crossRepositoryEvaluation = async (
   if (!appended.ok) {
     return failure("state", appended.code, `result=error; condition=${appended.code}`);
   }
-  const capsule = appendGateCapsule(runtime, {
+  const capsule = appendGateCapsule(runtime.capsule, {
     changeRef,
     gateSet: `${gateSet.schemaVersion}:${gateSet.ids.join(",")}`,
     headSha: record.headSha,
@@ -573,7 +618,7 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
       return failure("state", appended.code, `result=error; condition=${appended.code}`);
     }
     const gateSetIdentity = `${gateSet.value.schemaVersion}:${gateSet.value.ids.join(",")}`;
-    const capsule = appendGateCapsule(runtime, {
+    const capsule = appendGateCapsule(runtime.capsule, {
       changeRef: ref,
       gateSet: gateSetIdentity,
       headSha: record.headSha,
@@ -609,6 +654,154 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
     return identity === undefined
       ? failed("verify", "verify.gates.unavailable")
       : failed(identity.domainKind, identity.code);
+  };
+};
+
+/** Cap one captured aggregate stream at the delivered payload bound. */
+const capped = (text: string): string =>
+  text.length <= QUALITY_GATES_PAYLOAD_CAP_BYTES
+    ? text
+    : text.slice(0, QUALITY_GATES_PAYLOAD_CAP_BYTES);
+
+/**
+ * The lifecycle quality-gates recorder (`verify gates <ref> --quality-gates`,
+ * GH-517 API-2, DEC-09).
+ *
+ * It resolves the repository's declared aggregate quality command, runs it once,
+ * and appends exactly one `gate.outcome` under
+ * `delivery.quality-gates.v1:<local suite ids>` with one gate entry per declared
+ * local suite carrying the aggregate exit verdict. It writes no
+ * `merge.gate-verification` record and reads no pm-notes ledger and no CI.
+ */
+export const createVerifyGatesQualityHandler = (
+  runtime: VerifyGatesCommandRuntime,
+): CommandHandler => {
+  return async (invocation) => {
+    const ref = invocation.positionals[1];
+    if (
+      invocation.positionals.length !== 2 ||
+      invocation.positionals[0] !== "gates" ||
+      ref === undefined ||
+      ref.length === 0
+    ) {
+      return failure("input", "input.value.rejected", GRAMMAR_SUMMARY);
+    }
+    const quality = runtime.qualityGates;
+    if (quality === undefined) {
+      return failure("input", "input.value.rejected", GRAMMAR_SUMMARY);
+    }
+    const boundedError = (error: unknown): string => {
+      const text = error instanceof Error ? error.message : "a non-error value was thrown";
+      return text.length > 200 ? `${text.slice(0, 197)}...` : text;
+    };
+    const unavailable = (stage: string, error: unknown): VerifyGatesFailure =>
+      failure(
+        "verify",
+        "verify.gates.unavailable",
+        `the aggregate quality-gates ${stage} failed: ${boundedError(error)}`,
+      );
+    let command: VerifyGatesAggregateCommand;
+    try {
+      command = quality.readAggregateCommand();
+    } catch (error) {
+      return failure("config", "config.value.invalid", undefined, {
+        detail: { cause: boundedError(error) },
+      });
+    }
+    if (!command.ok) {
+      return failure("config", command.code, undefined, {
+        ...(command.detail === undefined ? {} : { detail: { cause: command.detail } }),
+      });
+    }
+    let suites: readonly string[];
+    try {
+      suites = [...quality.readLocalSuites()];
+    } catch (error) {
+      return unavailable("local suite read", error);
+    }
+    if (suites.length === 0) {
+      return failure("config", "config.value.invalid", undefined, {
+        detail: { cause: "the declared local suite set is empty, so no gate can be recorded" },
+      });
+    }
+    let run: VerifyGatesAggregateRun;
+    try {
+      run = await quality.runAggregate({
+        file: command.file,
+        args: command.args,
+        cwd: command.cwd,
+      });
+    } catch (error) {
+      return unavailable("run", error);
+    }
+    const verdict = run.status === 0 && !run.timedOut ? "pass" : "fail";
+    const reason =
+      verdict === "pass"
+        ? "aggregate-check-passed"
+        : run.timedOut
+          ? "aggregate-check-timed-out"
+          : "aggregate-check-failed";
+    const gates = suites.map((suite) => ({ id: suite, verdict, reason }));
+    const gateSet = `${QUALITY_GATES_GATE_SET}:${suites.join(",")}`;
+    let headSha: string;
+    try {
+      headSha = (await quality.readHeadSha()) ?? "";
+    } catch (error) {
+      return unavailable("head read", error);
+    }
+    let capsule: CapsuleDisclosure | undefined;
+    try {
+      capsule =
+        quality.capsule === undefined
+          ? undefined
+          : appendGateCapsule(quality.capsule, {
+              changeRef: ref,
+              gateSet,
+              headSha,
+              gates,
+              // A later verdict at the same head supersedes the earlier one;
+              // the same verdict at the same head keeps one idempotent key.
+              eventKey: capsuleGateEventKey(`${gateSet}:${verdict}`, headSha),
+            });
+    } catch (error) {
+      // The capsule is non-gating: a throwing append is one bounded disclosure.
+      capsule = {
+        appended: false,
+        eventKey: "",
+        code: "capsule.append-failed",
+        detail: boundedError(error),
+      };
+    }
+    const data: Record<string, unknown> = {
+      schemaVersion: VERIFY_GATES_SCHEMA_VERSION,
+      changeRef: ref,
+      target: "gates",
+      mode: "quality-gates",
+      gateSet,
+      headSha,
+      command: [command.file, ...command.args].join(" "),
+      status: run.status,
+      timedOut: run.timedOut,
+      summary: {
+        gates: gates.length,
+        passed: verdict === "pass" ? gates.length : 0,
+        failed: verdict === "pass" ? 0 : gates.length,
+        unknown: 0,
+      },
+      gates,
+      ...(capsule === undefined ? {} : { capsule }),
+      ...(run.stderr.length === 0 ? {} : { stderrTail: capped(run.stderr).slice(-2048) }),
+    };
+    if (verdict === "pass") return { ok: true, data };
+    return {
+      ok: false,
+      error: {
+        kind: "verify",
+        code: "verify.gates.failed",
+        summary: `the aggregate quality command exited ${String(run.status)}${run.timedOut ? " (timed out)" : ""}`,
+        ...(capsule === undefined ? {} : { capsule }),
+      },
+    };
   };
 };
 

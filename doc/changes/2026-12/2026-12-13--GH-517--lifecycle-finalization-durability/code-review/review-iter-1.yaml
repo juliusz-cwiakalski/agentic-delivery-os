@@ -1,0 +1,72 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-517
+branch: fix/GH-517/lifecycle-finalization-durability
+status: FAIL
+summary: >-
+  The change delivers the quality-gates recorder, durable completions, the
+  removed admission re-run, the owner-gate pure rule and the late-confirmation
+  reopen as the contract declares, and every declared verify command plus
+  typecheck is green. One material correctness defect remains: the
+  late-confirmation reopen predicate treats a revision-less `blockers answer
+  --flag` owner signature as a flag confirmation, so answering an owner gate at
+  dod/pr regresses the fold to preflight. Reproduced in this change's own events
+  (seq 114-118; commit f4933ee61). Two useful, non-material cleanups are noted.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 2
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: code
+    location: packages/core/src/domain/workflow-state.ts:319
+    message: >-
+      planLateFlagConfirmationReopen / classifiedFlagsOf returns [flag] for a
+      change.classified carrying only `flag`, so a revision-less `blockers
+      answer --flag` owner signature is treated as a late flag confirmation.
+      Answering an irreversible/protected-path owner gate at dod/pr appends a
+      preflight reopen and regresses the fold to preflight, contradicting the
+      ticket goal and AC-03. Reproduced in this change's own events: owner
+      signatures seq 114/115 produced the preflight reopen at seq 118, whose
+      landing commit f4933ee61 body reads
+      `reason flag-confirmed:change.classified:GH-517:irreversible`.
+    suggestion: >-
+      Restrict the predicate to the flags[] shape (the same shape production.ts
+      classifiedFlags and the flagsConfirmed fact read), ignoring the flag-only
+      owner-signature shape, and add a test asserting an owner answer does not
+      reopen preflight. Maps to RFIND-12.
+    suppressed: false
+  - id: F-2
+    severity: low
+    confidence: high
+    category: code
+    location: packages/cli/src/commands/workflow.ts:105
+    message: >-
+      WorkflowCommandRuntime.admission is now dead: the only consumer (the
+      duplicate admission re-run) was removed and no command reads it, yet
+      production.ts still wires it into workflowRuntime, misleading a reader into
+      expecting a re-run.
+    suggestion: Remove the optional admission port and its production wiring.
+    suppressed: false
+  - id: F-3
+    severity: low
+    confidence: high
+    category: code
+    location: packages/cli/src/production.ts:10774
+    message: >-
+      ownerGatesCleared is computed unconditionally in workflowGuardFacts, so
+      workflow status (whose handler also reads guardFacts) now runs a merge-base,
+      a changed-paths diff and a surface-map blob read on every invocation.
+    suggestion: >-
+      Compute it only when the folded state is dod or pr, or short-circuit when
+      no irreversible/protected-path flag is active.
+    suppressed: false
+reviewed_at: 2026-12-13T21:20:00Z
+next_step: RETURN_TO_DELIVERY

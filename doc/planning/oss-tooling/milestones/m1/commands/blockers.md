@@ -13,7 +13,21 @@ SC-M1-13.
 <binary> blockers list [--open]
 <binary> blockers answer <id> [--choice <n>] [--text <text>]
 <binary> blockers publish <type> --lane <id> "<question>" [--options a,b]
+<binary> blockers add <ref> "<text>" --owner <owner> --due <PH-id>
+<binary> blockers publish <question|owner-gate> <ref> "<text>" --owner <owner>
+<binary> blockers answer <ref> <item-ref> [--text <answer>] [--flag <flag>]
+<binary> blockers sync <ref>
 ```
+
+The change arm materializes each applicable unmet owner-signable add-on as one
+typed owner gate: `blockers sync <ref>` writes one gate per missing add-on with
+deterministic text (`owner gate: <flag> requires <name>`) and key and writes no
+duplicate on a re-run, and `blockers answer <ref> <item-ref> --flag <flag>`
+records the owner signature that makes the add-on met. Exactly two add-ons are
+owner-signable: `irreversible` sign-off, met only by an `irreversible` signature,
+and the `protected-path` owner gate, applicable only when the change touches the
+surface map and met only by a `protected-path` signature. Every other add-on
+stays position-met by the fold.
 
 ## DESCRIPTION
 
