@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-531"
-revision: 11
+revision: 12
 generatedBy: "contract revise@0.1.0"
 title: "Paginate resident state service readRecords and refuse oversize frames promptly"
 kind: "fix"
@@ -109,10 +109,10 @@ proofs:
     - {id: "PROOF-07", criterion: "AC-07", establishes: "The state-layer and scheduling-engine pages and the release changeset state the new pagination, prompt refusal and narrow read behavior without contradiction.", observable: "The two current-truth feature pages, the five-package minor changeset and the current-truth suite assertions.", predicate: "feature-state-layer.md contains the paginated readRecords, cursor/limit/nextCursor, 8,388,608-byte/1,000-record bounds, client reassembly and prompt frame-oversize refusal statements; feature-scheduling-engine.md contains the narrow queue/dispatch/daemon-lane service read scope statement; no page over-claims single-frame whole-store reads; the changeset names @delivery-os/core, adapters, cli, mcp and opencode at minor; and the current-truth suite passes.", method: "test", notProven: "A page updated after this change without a new change record.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
   tests:
     - {id: "TC-01", path: "tests/behaviour/state-service-fallback.test.ts", case: "AC-01 a store over 16,777,216 bytes serves queue list, queue add and client.readRecords over a live resident service without state.service.unavailable or timeout"}
-    - {id: "TC-02", path: "tests/behaviour/state-service-protocol.test.ts", case: "AC-02 readRecords cursor/limit pages stay within the 8,388,608-byte and 1,000-record bounds, carry nextCursor until the end, preserve atSeq and order, and refuse a single oversized record frame-oversize"}
-    - {id: "TC-03", path: "tests/behaviour/state-service-routing.test.ts", case: "AC-03 client.readRecords transparently reassembles pages across fresh exchanges with no loss or duplicate and preserves keyPrefix and pinned atSeq"}
+    - {id: "TC-02", path: "tests/behaviour/state-service-protocol.test.ts", case: "AC-02 readRecords cursor/limit pages stay within the 8,388,608-byte and 1,000-record bounds, honor cursor-only defaults and cursor-above-atSeq empties, carry nextCursor until the end, preserve atSeq and order, refuse malformed cursor/limit input frame-malformed, and refuse a single oversized record frame-oversize"}
+    - {id: "TC-03", path: "tests/behaviour/state-service-routing.test.ts", case: "AC-03 client.readRecords transparently reassembles pages across fresh exchanges with no loss or duplicate, preserves keyPrefix and pinned atSeq, sets records.length to the assembled matching count, and preserves delivered evidence.recordCount semantics"}
     - {id: "TC-04", path: "tests/behaviour/state-service-fallback.test.ts", case: "AC-04 queue list, queue add and lanes list over the live service issue only queue., dispatch.* and daemon.* prefix reads and transmit no unrelated bulk records"}
-    - {id: "TC-05", path: "tests/behaviour/state-service-socket.test.ts", case: "AC-05 a server frame encode failure returns a prompt deterministic refusal frame with the echoed requestId and frame-oversize, without an empty frame or real socket timeout"}
+    - {id: "TC-05", path: "tests/behaviour/state-service-socket.test.ts", case: "AC-05 a server frame encode failure or oversize-declared frame returns a prompt deterministic refusal frame echoing the decoded request's requestId or lastRequestId+1 when undecodable, with frame-oversize, without an empty frame or real socket timeout"}
     - {id: "TC-06", path: "tests/behaviour/state-service-spec-current-truth.test.ts", case: "AC-07 the state-layer and scheduling-engine pages state paged readRecords, prompt refusal and narrow queue/lanes service reads, and the five-package minor changeset exists"}
 work:
   phases:
