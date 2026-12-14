@@ -1,0 +1,69 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-521
+branch: feat/GH-521/message-composition-service
+status: FAIL
+summary: >-
+  Round 2 re-verified all eight round-1 material findings (RFIND-12..19) against the code,
+  the suites and the live CLI: message human output, show --layers/--effective, message
+  error kind/codes, production delivery facts, typed-write contexts, commit --from-phase,
+  blockers/open-items message contexts and `lint change` exit 0 are all fixed. One new
+  material defect remains: the merge landing decision renders the landing text but
+  transmits the raw authored bytes, so the landed squash omits the Evidence section and
+  Refs/Areas/Generated-by trailers that `message landing` prints (AC-10, PROOF-10). One
+  useful process finding records pre-existing inline subjects outside the declared
+  producer set, and one cosmetic finding records the missing trailing newline on message
+  human output.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: code
+    location: packages/core/src/domain/merge-contract-metadata.ts:129
+    message: >-
+      renderLanding calls buildLandingText but returns `message: authored` instead of
+      `rendered.body`, so decideLandingMetadata hands the merge transaction the raw authored
+      squash/description with no Evidence section and no Refs/Areas/Generated-by/Closes
+      trailers, while `jaiship message landing GH-521` prints them.
+    suggestion: >-
+      Return rendered.body as the decision message (supplying generatedBy/areas/coAuthors/closes
+      as the landing facts do), keep the authored bytes inside the bounded tail, and update the
+      merge landing-metadata tests to assert the transmitted message equals the rendered body.
+    suppressed: false
+  - id: F-2
+    severity: low
+    confidence: high
+    category: process
+    location: packages/core/src/domain/change-migrate.ts:1129
+    message: >-
+      Pre-existing inline conventional subjects remain outside packages/core/src/messages/:
+      change-migrate.ts composes `docs(<ref>): migrate the earlier shape` and
+      merge-landing-subject.ts composes `merge(<ref>): squash <src>`; the TC-15 scan covers
+      only the declared producer files. Neither file was changed by this change and both are
+      outside its declared scope; no ticket tracks them.
+    suggestion: >-
+      File a follow-up ticket to migrate the remaining inline subjects (or widen the TC-15 scan
+      to the whole packages tree); not a round-2 blocker.
+    suppressed: false
+  - id: F-3
+    severity: info
+    confidence: high
+    category: code
+    location: packages/cli/src/commands/message.ts:307
+    message: >-
+      humanMessageText returns no trailing newline, so every non-JSON message verb glues its
+      last line to the shell prompt.
+    suggestion: >-
+      Append a trailing newline to the human output.
+    suppressed: false
+reviewed_at: 2026-12-14T16:00:00Z
+next_step: CALL_CODER
