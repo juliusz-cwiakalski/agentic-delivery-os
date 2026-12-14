@@ -23,7 +23,12 @@ const handEdited = readFileSync(join(ROOT, "tests/fixtures/open-items/hand-edite
 
 type Recorded = {
   readonly writes: { file: string; bytes: string }[];
-  readonly commits: { files: readonly string[]; subject: string; body?: string }[];
+  readonly commits: {
+    files: readonly string[];
+    subject: string;
+    body?: string;
+    message?: { templateId: string; templateVersion: string; contextHash: string };
+  }[];
 };
 
 const runtime = (
@@ -83,8 +88,15 @@ describe("TC-STATE-020 the repair path", () => {
     expect(recorded.writes[0]?.bytes).toBe(healthy);
     expect(recorded.commits).toHaveLength(1);
     expect(recorded.commits[0]?.files).toEqual([FILE]);
+    expect(recorded.commits[0]?.subject).toBe("fix(change): repair the open-items file");
+    expect(recorded.commits[0]?.body).toContain("The open-items file re-emitted its canonical bytes");
+    expect(recorded.commits[0]?.body).toContain("Refs: GH-434");
     expect(recorded.commits[0]?.body).toContain("Repaired-By: pm");
     expect(recorded.commits[0]?.body).toContain(`Repaired-File: ${FILE}`);
+    expect(recorded.commits[0]?.body).toContain("Areas: change");
+    expect(recorded.commits[0]?.body).toContain("Generated-by:");
+    expect(recorded.commits[0]?.message?.templateId).toBe("state.repair.v1");
+    expect(recorded.commits[0]?.message?.contextHash.length).toBeGreaterThan(0);
   });
 
   test("a canonical file refuses change.repair.not-needed and writes nothing", async () => {
