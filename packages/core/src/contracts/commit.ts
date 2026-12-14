@@ -87,6 +87,15 @@ export const COMMIT_PHASE_TYPES: Readonly<Record<string, CommitType>> = {
 /** The documented default for a phase absent from the table (never invented). */
 export const COMMIT_DEFAULT_TYPE = "chore" as const;
 
+/**
+ * The tracker grammar's declared project prefixes (GH-521 PH-04, AC-06).
+ *
+ * A tracker reference is a declared project prefix and a number; it is never
+ * any uppercase-dash-number token, so `PH-05`, `RFIND-01`, `AC-01` and
+ * `TDR-0091` are identifiers, not tracker references.
+ */
+export const COMMIT_TRACKER_PREFIXES = ["GH"] as const;
+
 /** Constrained-output defaults (DEC-2, NFR-2). */
 export const COMMIT_MAX_SUBJECT_CHARS = 72;
 export const COMMIT_MAX_BODY_CHARS = 1200;
@@ -181,6 +190,8 @@ export type CommitPlanPhaseContext = {
   readonly declaredScopePaths: readonly string[];
   /** The declared plan kind, when the plan artifact declares it. */
   readonly kind?: CommitPlanPhaseKind;
+  /** The steps the stored plan declares, when the reader supplies them. */
+  readonly steps?: readonly string[];
 };
 
 /** The deterministic message skeleton: every verifiable part (F-2). */

@@ -65,3 +65,65 @@ describe("TC-COM-458 the derived phase subject starts lowercase", () => {
     expect(derived.message.subject.length).toBeLessThanOrEqual(COMMIT_MAX_SUBJECT_CHARS);
   });
 });
+
+/* GH-521 PH-04 / AC-07 — the two measured title fixtures. */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+type PhaseTitleFixture = {
+  readonly title: string;
+  readonly type: "chore";
+  readonly titleLength: number;
+  readonly preFixSubjectLength: number;
+};
+
+const titleFixtures = JSON.parse(
+  readFileSync(join(process.cwd(), "tests/fixtures/message/phase-titles.json"), "utf8"),
+) as Record<string, PhaseTitleFixture>;
+
+describe("TC-12 the GH-487 and GH-497 title fixtures land inside the subject cap", () => {
+  for (const [ref, fixture] of Object.entries(titleFixtures)) {
+    test(`${ref}: the ${String(fixture.titleLength)}-character title yields a lower-case subject at most 72`, () => {
+      expect(fixture.title).toHaveLength(fixture.titleLength);
+      expect(`${fixture.type}(${ref}): ${fixture.title}`).toHaveLength(fixture.preFixSubjectLength);
+      const derived = derivePhaseCommitMessage(
+        {
+          changeRef: ref,
+          phaseId: "PH-01",
+          title: fixture.title,
+          criteria: ["AC-07"],
+          handover: { done: ["the subject lands"], deviations: [] },
+        },
+        fixture.type,
+      );
+      expect(derived.ok).toBe(true);
+      if (!derived.ok) return;
+      expect(derived.message.subject.length).toBeLessThanOrEqual(COMMIT_MAX_SUBJECT_CHARS);
+      expect(derived.message.subject.slice(`${fixture.type}(${ref}): `.length).charAt(0)).toMatch(
+        /^[a-z]$/u,
+      );
+      const body = derived.message.body ?? "";
+      expect(body.replace(/\n/gu, " ")).toContain(fixture.title);
+    });
+  }
+});
+
+/* GH-521 PH-04 / AC-07 — lint change warns on an untransformable title. */
+import type { ContractDocument } from "../../packages/core/src/contracts/index";
+import { phaseSubjectWarnings } from "../../packages/core/src/domain/index";
+
+describe("TC-12 lint change accepts the authored title and warns when the subject is weak", () => {
+  const documentOf = (title: string): ContractDocument =>
+    ({ work: { phases: [{ id: "PH-01", title }] } }) as unknown as ContractDocument;
+
+  test("an authored title whose transformed subject is 18 characters warns without failing", () => {
+    const warnings = phaseSubjectWarnings(documentOf("Pin the schema now"));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]?.kind).toBe("change.phase.subject.weak");
+    expect(warnings[0]?.detail).toContain("18");
+  });
+
+  test("a long authored title raises no warning", () => {
+    expect(phaseSubjectWarnings(documentOf(TITLE))).toEqual([]);
+  });
+});

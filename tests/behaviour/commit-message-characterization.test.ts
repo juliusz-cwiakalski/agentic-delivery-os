@@ -1,25 +1,17 @@
 /**
- * GH-521 characterization — the PRESENT output of the delivered sanitizer
- * (`stripInventedRefs`) and its two callers (`sanitizeCommitMessage`,
- * `validateCommitMessage`) in `packages/core/src/domain/commit-message.ts`.
+ * GH-521 characterization — the PRESENT output of the delivered normalizer and
+ * its two callers in `packages/core/src/domain/commit-message.ts`.
  *
- * This suite records what the base tree does today, byte for byte. It PASSES on
- * the base tree by construction: every expected string below is the observed
- * output of the shipped function, captured before PH-04 changes it. PH-04
- * replaces `stripInventedRefs` with the newline-preserving normalizer and owns
- * this file; its diff must show exactly the assertions that move and no others.
- *
- * The cases are the evidence strings from the ticket (design section 1) —
- * `Step: PH-05-S04`, `Finding: RFIND-01`, `Refs: AC-01, TC-02`, `TDR-0091` —
- * plus the phase and step identifiers they corrupt and the whitespace rule that
- * does the corrupting, so the change is measured against the reported damage and
- * not against an assumption about it.
+ * The base tree stripped every tracker-shaped token and collapsed newlines; the
+ * PH-04 fix preserves every identifier and every internal newline and moves the
+ * reference check to the declared tracker grammar. This suite pins the fixed
+ * behaviour over the evidence strings from the ticket.
  */
 import { describe, expect, test } from "bun:test";
 import type { CommitSkeleton } from "../../packages/core/src/contracts/index";
 import {
+  normalizeMessage,
   sanitizeCommitMessage,
-  stripInventedRefs,
   validateCommitMessage,
 } from "../../packages/core/src/domain/commit-message";
 
@@ -33,85 +25,44 @@ const SKELETON: CommitSkeleton = {
   breaking: false,
 };
 
-describe("characterization: stripInventedRefs on the evidence strings", () => {
-  test("`Step: PH-05-S04` loses the ref and keeps the orphaned step fragment", () => {
-    expect(stripInventedRefs("Step: PH-05-S04\nPhase: PH-05\nRole: doc-syncer", REF)).toBe(
-      "Step: -S04\nPhase: Role: doc-syncer",
+describe("the normalizer preserves identifiers and newlines", () => {
+  test("`Step: PH-05-S04` and its phase and role lines survive unchanged", () => {
+    expect(normalizeMessage("Step: PH-05-S04\nPhase: PH-05\nRole: doc-syncer")).toBe(
+      "Step: PH-05-S04\nPhase: PH-05\nRole: doc-syncer",
     );
   });
 
-  test("`Finding: RFIND-01` loses the id and keeps the newline", () => {
-    expect(stripInventedRefs("Finding: RFIND-01\nCategory: code\nRaised by: reviewer", REF)).toBe(
-      "Finding: Category: code\nRaised by: reviewer",
+  test("`Finding: RFIND-01` and the following lines survive unchanged", () => {
+    expect(normalizeMessage("Finding: RFIND-01\nCategory: code\nRaised by: reviewer")).toBe(
+      "Finding: RFIND-01\nCategory: code\nRaised by: reviewer",
     );
   });
 
-  test("`Refs: AC-01, TC-02` leaves an empty comma list", () => {
-    expect(stripInventedRefs("Refs: AC-01, TC-02", REF)).toBe("Refs: ,");
+  test("`Refs: AC-01, TC-02` keeps both identifiers", () => {
+    expect(normalizeMessage("Refs: AC-01, TC-02")).toBe("Refs: AC-01, TC-02");
   });
 
-  test("`TDR-0091` is stripped from an admitted message body", () => {
-    expect(stripInventedRefs("Decision: TDR-0091", REF)).toBe("Decision:");
+  test("`Decision: TDR-0091` is admitted and unchanged", () => {
+    expect(normalizeMessage("Decision: TDR-0091")).toBe("Decision: TDR-0091");
   });
 
-  test("proofs, facts, risks and open questions are stripped by the same rule", () => {
-    expect(stripInventedRefs("Proof: PROOF-01 verified by VFACT-01", REF)).toBe(
-      "Proof: verified by",
-    );
-    expect(stripInventedRefs("Risk RSK-01 and open question OQ-01", REF)).toBe(
-      "Risk and open question",
-    );
+  test("leading and trailing whitespace is trimmed while internal line breaks stay", () => {
+    expect(normalizeMessage("   leading and trailing   ")).toBe("leading and trailing");
+    expect(normalizeMessage("\n\nStep: done\n    Role: coder\n\n")).toBe("Step: done\n    Role: coder");
   });
 });
 
-describe("characterization: phase and step identifiers", () => {
-  test("the change ref survives and every other tracker-shaped token does not", () => {
-    expect(stripInventedRefs("Refs: GH-487", REF)).toBe("Refs: GH-487");
-    expect(stripInventedRefs("Refs: GH-487, AC-01", REF)).toBe("Refs: GH-487,");
-  });
-
-  test("a step identifier in a subject becomes a bare `-S01` fragment", () => {
-    expect(stripInventedRefs("feat(GH-487): step done PH-01-S01", REF)).toBe(
-      "feat(GH-487): step done -S01",
-    );
-  });
-
-  test("a bare phase identifier is the whole match and leaves nothing behind", () => {
-    expect(stripInventedRefs("Phase: PH-05", REF)).toBe("Phase:");
-  });
-});
-
-describe("characterization: whitespace and newline handling", () => {
-  test("a single newline between two non-space characters survives", () => {
-    expect(stripInventedRefs("Step: PH-05-S04\nPhase: PH-05", REF)).toBe("Step: -S04\nPhase:");
-  });
-
-  test("two or more whitespace characters, including blank lines, collapse to one space", () => {
-    expect(stripInventedRefs("Step: PH-05-S04\n\n\nRole: coder", REF)).toBe(
-      "Step: -S04 Role: coder",
-    );
-  });
-
-  test("leading and trailing whitespace is trimmed", () => {
-    expect(stripInventedRefs("   leading and trailing   ", REF)).toBe("leading and trailing");
-  });
-
-  test("a newline followed by indentation collapses, which is the GH-487 damage", () => {
-    expect(stripInventedRefs("Step: done\n    Role: coder", REF)).toBe("Step: done Role: coder");
-  });
-});
-
-describe("characterization: sanitizeCommitMessage on the same strings", () => {
-  test("the subject's newlines become spaces before the refs are stripped", () => {
+describe("sanitizeCommitMessage keeps typed identifiers", () => {
+  test("the subject's newlines become spaces and the step id survives", () => {
     expect(
       sanitizeCommitMessage(
         { subject: "chore(GH-487): step done\nPH-01-S01", breaking: false },
         SKELETON,
       ),
-    ).toEqual({ subject: "chore(GH-487): step done -S01", breaking: false });
+    ).toEqual({ subject: "chore(GH-487): step done PH-01-S01", breaking: false });
   });
 
-  test("the body's blank lines collapse to one line because the ref strip runs first", () => {
+  test("the body keeps its blank lines and its finding id", () => {
     expect(
       sanitizeCommitMessage(
         {
@@ -121,10 +72,14 @@ describe("characterization: sanitizeCommitMessage on the same strings", () => {
         },
         SKELETON,
       ),
-    ).toEqual({ subject: `chore(${REF}): step done`, body: "Step: -S04 Phase:", breaking: false });
+    ).toEqual({
+      subject: `chore(${REF}): step done`,
+      body: "Step: PH-05-S04\n\n\nPhase: PH-05",
+      breaking: false,
+    });
   });
 
-  test("a body whose lines are single-spaced keeps its newlines and loses its finding id", () => {
+  test("a body whose lines are single-spaced keeps its newlines and its finding id", () => {
     expect(
       sanitizeCommitMessage(
         {
@@ -136,7 +91,7 @@ describe("characterization: sanitizeCommitMessage on the same strings", () => {
       ),
     ).toEqual({
       subject: `chore(${REF}): review finding add`,
-      body: "Finding: Category: code\nRaised by: reviewer",
+      body: "Finding: RFIND-01\nCategory: code\nRaised by: reviewer",
       breaking: false,
     });
   });
@@ -151,28 +106,52 @@ describe("characterization: sanitizeCommitMessage on the same strings", () => {
   });
 });
 
-describe("characterization: validateCommitMessage refuses the identifiers", () => {
-  test("a decision id in the subject is an invented tracker reference", () => {
+describe("validateCommitMessage admits identifiers and refuses a foreign tracker ref", () => {
+  test("a decision id in the subject is not a tracker reference", () => {
     expect(
       validateCommitMessage({
         draft: { subject: `chore(${REF}): note TDR-0091`, breaking: false },
         skeleton: SKELETON,
         requiresBody: false,
       }),
-    ).toEqual({
-      valid: false,
-      errors: ["invented tracker references are not allowed: TDR-0091"],
-    });
+    ).toEqual({ valid: true, errors: [] });
   });
 
-  test("a phase id in the subject is refused too, named as the bare phase", () => {
+  test("a phase and step id in the subject are not tracker references", () => {
     expect(
       validateCommitMessage({
         draft: { subject: `chore(${REF}): step done PH-01-S01`, breaking: false },
         skeleton: SKELETON,
         requiresBody: false,
       }),
-    ).toEqual({ valid: false, errors: ["invented tracker references are not allowed: PH-01"] });
+    ).toEqual({ valid: true, errors: [] });
+  });
+
+  test("criteria references in the body are admitted", () => {
+    expect(
+      validateCommitMessage({
+        draft: {
+          subject: `chore(${REF}): step done`,
+          body: "Refs: AC-01, TC-02",
+          breaking: false,
+        },
+        skeleton: SKELETON,
+        requiresBody: false,
+      }),
+    ).toEqual({ valid: true, errors: [] });
+  });
+
+  test("a same-project foreign tracker reference is refused", () => {
+    expect(
+      validateCommitMessage({
+        draft: { subject: `chore(${REF}): follow GH-999`, breaking: false },
+        skeleton: SKELETON,
+        requiresBody: false,
+      }),
+    ).toEqual({
+      valid: false,
+      errors: ["invented tracker references are not allowed: GH-999"],
+    });
   });
 
   test("the change ref itself is admitted", () => {

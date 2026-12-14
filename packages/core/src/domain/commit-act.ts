@@ -178,10 +178,6 @@ const addSpend = (left: CommitTokenSpend, right: CommitTokenSpend): CommitTokenS
 const distinctAreas = (staging: CommitStagingPlan): number =>
   new Set(staging.include.map((entry) => entry.path.split("/")[0] ?? entry.path)).size;
 
-/** Replace every foreign tracker-shaped reference with the resolved ref. */
-const neutralized = (text: string, ref: string): string =>
-  text.replace(/\b[A-Z][A-Z0-9]*-\d+\b/gu, (candidate) => (candidate === ref ? candidate : ref));
-
 /**
  * Resolve the message through at most two model calls, then the template.
  * A template that still violates repo commitlint is `commit.commitlint-failed`.
@@ -212,30 +208,10 @@ const resolveMessage = async (
 > => {
   const requiresBody = request.requiresBody || distinctAreas(staging) > 1;
   if (request.draft !== undefined) {
-    const sanitized =
-      request.draftPreservesRefs === true
-        ? {
-            ...request.draft,
-            subject: request.draft.subject.replace(/[\r\n]+/gu, " ").trim(),
-            ...(request.draft.body === undefined ? {} : { body: request.draft.body.trim() }),
-          }
-        : sanitizeCommitMessage(request.draft, request.skeleton);
-    // A derived draft's criteria are the phase's own identifiers, not invented
-    // tracker references: validate a copy whose foreign references read the
-    // resolved ref, then land the real message.
-    const validationDraft =
-      request.draftPreservesRefs === true
-        ? {
-            ...sanitized,
-            subject: neutralized(sanitized.subject, request.skeleton.ref),
-            ...(sanitized.body === undefined
-              ? {}
-              : { body: neutralized(sanitized.body, request.skeleton.ref) }),
-          }
-        : sanitized;
+    const sanitized = sanitizeCommitMessage(request.draft, request.skeleton);
     const lint = await ports.commitlint.check(sanitized);
     const validation = validateCommitMessage({
-      draft: validationDraft,
+      draft: sanitized,
       skeleton: request.skeleton,
       requiresBody: false,
       commitlint: lint,

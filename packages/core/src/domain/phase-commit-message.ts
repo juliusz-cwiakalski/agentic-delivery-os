@@ -1,21 +1,21 @@
 /**
- * The derived phase commit message (GH-436 F-8; DEC-05; AC-12, AC-13).
+ * The derived phase commit message (GH-436 F-8; DEC-05; GH-521 PH-04).
  *
- * The subject is `feat(<ref>): <phase title with its first character
- * lowercased>` and the body carries the phase's acceptance criteria, then the
- * handover's `done` and `deviations` lines. The stored title stays capitalized:
- * only the subject's post-colon text starts lowercase, which is what satisfies
- * the repository's conventional-commit `subject-case` rule. The derivation is
- * total and pure: no model call and no transport, so the message cannot drift
- * from the phase it names. A title that is not a verb phrase with an object is
- * refused `change.phase.title.invalid` before anything is staged.
+ * The subject is the phase title with its first word lower-cased and truncated
+ * at a word boundary at the subject cap. The full authored title opens the
+ * body, followed by the criteria, the landed steps and the handover. A title
+ * that is not a verb phrase with an object is refused
+ * `change.phase.title.invalid` before anything is staged.
+ *
+ * The derivation is total and pure: no model call and no transport.
  */
 import type { CommitMessageDraft } from "#contracts";
 import { phaseTitleViolation } from "./lint-change.js";
 
-/** The body is a summary, not an essay: ten lines at 72 columns. */
-export const PHASE_COMMIT_BODY_MAX_LINES = 10;
+/** The body is a summary, not an essay: fourteen 72-column lines. */
+export const PHASE_COMMIT_BODY_MAX_LINES = 14;
 export const PHASE_COMMIT_BODY_MAX_COLUMNS = 72;
+export const PHASE_COMMIT_SUBJECT_MAX = 72;
 
 /** The structured facts a phase commit is derived from (read in one call). */
 export type PhaseCommitFacts = {
@@ -23,6 +23,8 @@ export type PhaseCommitFacts = {
   readonly phaseId: string;
   readonly title: string;
   readonly criteria: readonly string[];
+  /** The landed steps, when the reader supplies them. */
+  readonly steps?: readonly string[];
   readonly handover: {
     readonly done: readonly string[];
     readonly deviations: readonly string[];
@@ -44,32 +46,58 @@ const oneLine = (value: string): string => value.replace(/\s+/gu, " ").trim();
 const lowerFirst = (value: string): string =>
   value.length === 0 ? value : `${value.charAt(0).toLowerCase()}${value.slice(1)}`;
 
-const boundedLine = (value: string): string => {
-  const line = oneLine(value);
-  return line.length <= PHASE_COMMIT_BODY_MAX_COLUMNS
-    ? line
-    : `${line.slice(0, PHASE_COMMIT_BODY_MAX_COLUMNS - 3)}...`;
+/** Cut at a word boundary at `max`, never leaving a dangling separator. */
+export const truncatePhaseText = (value: string, max: number): string => {
+  if (value.length <= max) return value;
+  const candidate = value.slice(0, Math.max(0, max));
+  const boundary = candidate.lastIndexOf(" ");
+  return (boundary > 0 ? candidate.slice(0, boundary) : candidate).replace(/[\s:;,.-]+$/u, "");
 };
 
-/** The body lines: criteria, then `Done:` and `Deviations:`, bounded. */
+/** Wrap one authored line at the declared column width. */
+const wrapLine = (value: string, width: number): readonly string[] => {
+  const words = oneLine(value).split(" ").filter((word) => word.length > 0);
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    if (current.length === 0) current = word;
+    else if (`${current} ${word}`.length <= width) current = `${current} ${word}`;
+    else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current.length > 0) lines.push(current);
+  return lines;
+};
+
+/** The body lines: the full title, criteria, steps and the handover, bounded. */
 export const phaseCommitBodyLines = (facts: PhaseCommitFacts): readonly string[] => {
   const lines: string[] = [];
-  for (const criterion of facts.criteria) lines.push(boundedLine(criterion));
-  for (const done of facts.handover.done) lines.push(boundedLine(`Done: ${done}`));
+  lines.push(...wrapLine(facts.title, PHASE_COMMIT_BODY_MAX_COLUMNS));
+  if (facts.criteria.length > 0) {
+    lines.push(...wrapLine(`Criteria: ${facts.criteria.join(", ")}`, PHASE_COMMIT_BODY_MAX_COLUMNS));
+  }
+  const steps = facts.steps ?? [];
+  if (steps.length > 0) {
+    const first = steps[0] as string;
+    const last = steps[steps.length - 1] as string;
+    lines.push(
+      ...wrapLine(`Steps: ${first}..${last} (${steps.length} landed).`, PHASE_COMMIT_BODY_MAX_COLUMNS),
+    );
+  }
+  for (const done of facts.handover.done) {
+    lines.push(...wrapLine(`Done: ${done}`, PHASE_COMMIT_BODY_MAX_COLUMNS));
+  }
   for (const deviation of facts.handover.deviations) {
-    lines.push(boundedLine(`Deviations: ${deviation}`));
+    lines.push(...wrapLine(`Deviations: ${deviation}`, PHASE_COMMIT_BODY_MAX_COLUMNS));
   }
   return lines.filter((line) => line.length > 0).slice(0, PHASE_COMMIT_BODY_MAX_LINES);
 };
 
 /**
- * Derive the phase commit. A title that is not a verb phrase is refused with
- * the delivered lint code; a valid title is never truncated. The subject starts
- * lowercase (the stored title's first character is lowercased in the subject
- * only) so it satisfies the repository's conventional-commit `subject-case`
- * rule while the artifact keeps its capitalized title. The type is the
- * skeleton's declared type (a lifecycle delivery phase is `feat`, a plan phase
- * with no mapping is the documented default), never a free choice.
+ * Derive the phase commit. The full title opens the body; the subject is the
+ * title's lower-cased first word truncated at a word boundary at 72 characters.
  */
 export const derivePhaseCommitMessage = (
   facts: PhaseCommitFacts,
@@ -79,11 +107,14 @@ export const derivePhaseCommitMessage = (
   if (violation !== undefined) {
     return { ok: false, code: "change.phase.title.invalid", detail: violation };
   }
+  const prefix = `${type}(${facts.changeRef}): `;
+  const available = Math.max(1, PHASE_COMMIT_SUBJECT_MAX - prefix.length);
+  const subject = `${prefix}${truncatePhaseText(lowerFirst(facts.title.trim()), available)}`;
   const lines = phaseCommitBodyLines(facts);
   return {
     ok: true,
     message: {
-      subject: `${type}(${facts.changeRef}): ${lowerFirst(facts.title.trim())}`,
+      subject,
       ...(lines.length === 0 ? {} : { body: lines.join("\n") }),
       breaking: false,
     },

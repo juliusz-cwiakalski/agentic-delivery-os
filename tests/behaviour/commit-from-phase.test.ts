@@ -299,3 +299,44 @@ describe("TC-12 the shipped composition supplies the phase facts", () => {
     expect(git(probe.root, ["show", "--name-only", "--format="])).toContain("src/probe.ts");
   });
 });
+
+/* GH-521 PH-04 / AC-07 — the GH-487 and GH-497 title fixtures. */
+
+type PhaseTitleFixture = {
+  readonly title: string;
+  readonly titleLength: number;
+  readonly preFixSubjectLength: number;
+};
+
+const phaseTitleFixtures = JSON.parse(
+  readFileSync(join(process.cwd(), "tests/fixtures/message/phase-titles.json"), "utf8"),
+) as Record<string, PhaseTitleFixture>;
+
+describe("TC-12 the measured phase titles land through --from-phase", () => {
+  for (const [ref, fixture] of Object.entries(phaseTitleFixtures)) {
+    test(`${ref}: the subject fits the cap and the full title opens the body`, async () => {
+      await withCommitHarness(async (harness) => {
+        seedDirtyTree(harness);
+        const run = await harness.runDefinition(
+          definitionWithFacts(harness, {
+            changeRef: COMMIT_REF,
+            phaseId: "6",
+            title: fixture.title,
+            criteria: ["AC-07"],
+            handover: { done: ["the subject lands"], deviations: [] },
+          }),
+          "commit",
+          [COMMIT_REF, "--from-phase", "6"],
+          { json: true },
+        );
+        expect(run.exitCode).toBe(0);
+        const data = dataOf(run);
+        expect((data.subject as string).length).toBeLessThanOrEqual(72);
+        expect((data.subject as string).charAt((data.subject as string).indexOf(": ") + 2)).toMatch(
+          /^[a-z]$/u,
+        );
+        expect((data.body as string).replace(/\n/gu, " ")).toContain(fixture.title);
+      });
+    });
+  }
+});
