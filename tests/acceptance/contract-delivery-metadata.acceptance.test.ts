@@ -99,7 +99,7 @@ const creationForm = (header: readonly string[]): string =>
     "proofs: {obligations: [], tests: []}",
     "work:",
     "  phases:",
-    '    - {title: "deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
+    '    - {title: "Deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
     '       paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [], steps: [],',
     "       handover: {required: false, nextInputs: []}}",
     "",

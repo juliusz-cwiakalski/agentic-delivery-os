@@ -65,6 +65,64 @@ import {
   type ContractWorkStep,
 } from "#contracts";
 
+/** Determinatives a phase title never starts with; a title starts with its verb. */
+const TITLE_DETERMINERS = new Set([
+  "the",
+  "a",
+  "an",
+  "this",
+  "that",
+  "these",
+  "those",
+  "all",
+  "some",
+  "every",
+  "each",
+  "any",
+  "no",
+]);
+
+/**
+ * The imperative verbs a phase title's first word must be one of.
+ *
+ * The grammar cannot parse English, so AC-F4-2's "a verb phrase with an object" is
+ * checked as a declared verb list (F-21): a capitalised noun phrase such as
+ * "Database migration and index cleanup" is refused, and a legitimately
+ * capitalised verb is accepted.
+ */
+const PHASE_TITLE_VERB_WORDS =
+  "add adopt align allow apply assert bind bound bridge build capture check classify close compose connect consolidate contract convert correct create declare define delete deliver derive detect dispatch document enforce ensure establish expose extend extract finalize fix gate guard handle harden implement improve install instruct introduce keep land limit make map merge migrate mount move note open pin prove publish read record reconcile refactor release remove rename replace restrict resume retire review run scan set ship simplify split stage subscribe support swap synchronise synchronize test tighten trim uninstall update use validate verify watch wire write remediate";
+
+export const PHASE_TITLE_VERBS: ReadonlySet<string> = new Set(PHASE_TITLE_VERB_WORDS.split(" "));
+
+/**
+ * The verb-phrase-with-an-object rule (Appendix C step 3, AC-F4-2, F-21).
+ *
+ * A title starts with a capitalised verb of the declared list and names its
+ * object, so it carries at least two words and never starts with a determiner,
+ * a lower-case word, a digit or a capitalised noun phrase. Shared by the
+ * write-time invariant gate, `lint change` and the derived phase commit message.
+ */
+export const phaseTitleViolation = (title: string): string | undefined => {
+  const words = title
+    .trim()
+    .split(/\s+/u)
+    .filter((word) => word.length > 0);
+  if (words.length < 2) return "a phase title is a verb phrase with an object";
+  const first = words[0] ?? "";
+  if (TITLE_DETERMINERS.has(first.toLowerCase())) {
+    return "a phase title starts with its verb, not a determiner";
+  }
+  if (/^[a-z]/u.test(first)) return "a phase title starts with a capitalised verb";
+  if (/^[0-9]/u.test(first)) return "a phase title starts with a verb";
+  if (!PHASE_TITLE_VERBS.has(first.toLowerCase())) {
+    // N-11: the list is declared where the refusal points, and the rule is
+    // stated as the first-word filter it is.
+    return `a phase title's first word must be a declared verb (a first-word filter): ${[...PHASE_TITLE_VERBS].sort().join(", ")}`;
+  }
+  return undefined;
+};
+
 /** The injected YAML result: the parsed value, or a typed refusal. */
 export type ContractYamlParse =
   | { readonly ok: true; readonly value: unknown }

@@ -96,7 +96,7 @@ describe("TC-WRITE-001 the contract write runs the delivered transaction order w
     writeFileSync(
       itemPath,
       [
-        '{section: "work", item: {title: "deliver the second probe", goal: "the second probe lands",',
+        '{section: "work", item: {title: "Deliver the second probe", goal: "the second probe lands",',
         '  criteria: ["AC-01"], paths: ["packages/core/src/index.ts"], dependsOn: [],',
         '  verify: [], steps: [{action: "write the second probe", verify: []}],',
         "  handover: {required: false, nextInputs: []}}}",

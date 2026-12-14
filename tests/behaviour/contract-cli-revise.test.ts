@@ -3,6 +3,8 @@
  * renumbering (AC-F2-3, AC-G1-6, DM-1, DM-3).
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { commitTypeForPhase, derivePhaseCommitMessage } from "@delivery-os/core";
+import { COMMIT_MAX_SUBJECT_CHARS } from "@delivery-os/core/contracts";
 import {
   CHANGE_REF,
   createHarness,
@@ -36,7 +38,7 @@ const WITH_DECISION = [
   "proofs: {obligations: [], tests: []}",
   "work:",
   "  phases:",
-  '    - {id: "PH-01", title: "deliver the probe", goal: "it lands", criteria: ["AC-01"],',
+  '    - {id: "PH-01", title: "Deliver the probe", goal: "it lands", criteria: ["AC-01"],',
   '       paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [], steps: [],',
   "       handover: {required: false, nextInputs: []}}",
   "flags: {active: [], removed: [], risks: []}",
@@ -146,6 +148,105 @@ describe("TC-CLI-003 contract revise records a reason and supersedes without ren
   });
 });
 
+describe("TC-CLI-003 write-time phase title grammar and subject bound (TC-04)", () => {
+  const titlePatch = (title: string): string =>
+    [
+      "section: work",
+      "item:",
+      '  id: "PH-01"',
+      `  title: ${JSON.stringify(title)}`,
+      '  goal: "the probe lands"',
+      '  criteria: ["AC-01"]',
+      '  paths: ["packages/core/src/index.ts"]',
+      "  dependsOn: []",
+      "  verify: []",
+      "  steps: []",
+      "  handover: {required: false, nextInputs: []}",
+      "",
+    ].join("\n");
+
+  test("a noun-phrase title and an over-bound verb title are refused while a valid 57-code-unit title lands", async () => {
+    const target = createHarness({ contract: WITH_DECISION });
+    harness = target;
+    const fileHash = target.hash(`${target.folder}/chg-GH-901-contract.yaml`);
+    const treeHash = target.treeHash();
+    const eventCount = target.events().length;
+    const commits = target.commits.length;
+
+    const nounTitle = "Database migration and index cleanup";
+    const nounForm = writeForm(target, "noun-title.yaml", titlePatch(nounTitle));
+    const noun = await invoke(
+      target,
+      ["revise", CHANGE_REF, "--reason", "rename the phase", "--from-file", nounForm],
+      {
+        "--reason": "rename the phase",
+        "--from-file": nounForm,
+        "--role": "contract-author",
+        "--id": "PH-01",
+      },
+    );
+    const nounError = noun.error as { code?: string; summary?: string } | undefined;
+    expect(nounError?.code).toBe("change.phase.title.invalid");
+    expect(String(nounError?.summary)).toMatch(/verb|first word/u);
+
+    const overlongTitle = `Deliver ${"x".repeat(50)}`;
+    expect(overlongTitle.length).toBe(58);
+    const overlongForm = writeForm(target, "overlong-title.yaml", titlePatch(overlongTitle));
+    const overlong = await invoke(
+      target,
+      ["revise", CHANGE_REF, "--reason", "rename the phase", "--from-file", overlongForm],
+      {
+        "--reason": "rename the phase",
+        "--from-file": overlongForm,
+        "--role": "contract-author",
+        "--id": "PH-01",
+      },
+    );
+    const overlongError = overlong.error as { code?: string; summary?: string } | undefined;
+    expect(overlongError?.code).toBe("change.phase.title.invalid");
+    expect(String(overlongError?.summary)).toContain("58");
+    expect(String(overlongError?.summary)).toContain("57");
+    expect(String(overlongError?.summary)).toContain("68 - type.length");
+
+    expect(target.hash(`${target.folder}/chg-GH-901-contract.yaml`)).toBe(fileHash);
+    expect(target.treeHash()).toBe(treeHash);
+    expect(target.events()).toHaveLength(eventCount);
+    expect(target.commits).toHaveLength(commits);
+
+    const validTitle = `Deliver ${"x".repeat(49)}`;
+    expect(validTitle.length).toBe(57);
+    const validForm = writeForm(target, "valid-title.yaml", titlePatch(validTitle));
+    const valid = await invoke(
+      target,
+      ["revise", CHANGE_REF, "--reason", "rename the phase", "--from-file", validForm],
+      {
+        "--reason": "rename the phase",
+        "--from-file": validForm,
+        "--role": "contract-author",
+        "--id": "PH-01",
+      },
+    );
+    expect(valid.arm).toBe("contract");
+    expect(storedContract(target).work.phases[0]?.title).toBe(validTitle);
+    const type = commitTypeForPhase("PH-01");
+    expect(type).toBe("chore");
+    const derived = derivePhaseCommitMessage(
+      {
+        changeRef: CHANGE_REF,
+        phaseId: "PH-01",
+        title: validTitle,
+        criteria: ["AC-01"],
+        handover: { done: [], deviations: [] },
+      },
+      type,
+    );
+    expect(derived.ok).toBe(true);
+    if (derived.ok) {
+      expect(derived.message.subject.length).toBeLessThanOrEqual(COMMIT_MAX_SUBJECT_CHARS);
+    }
+  });
+});
+
 describe("TC-CLI-003 a revise that appends a step after a dropped one allocates above history (Q-1)", () => {
   test("a revise of a phase allocates the next step group over the whole history", async () => {
     const target = createHarness();
@@ -170,7 +271,7 @@ describe("TC-CLI-003 a revise that appends a step after a dropped one allocates 
         "proofs: {obligations: [], tests: []}",
         "work:",
         "  phases:",
-        '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands",',
+        '    - {id: "PH-01", title: "Deliver the probe", goal: "the probe lands",',
         '       criteria: ["AC-01"], paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [],',
         '       steps: [{action: "the first action", verify: []}, {action: "the SECOND action, first content", verify: []}],',
         "       handover: {required: false, nextInputs: []}}",
@@ -194,7 +295,7 @@ describe("TC-CLI-003 a revise that appends a step after a dropped one allocates 
       [
         "work:",
         "  phases:",
-        '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands",',
+        '    - {id: "PH-01", title: "Deliver the probe", goal: "the probe lands",',
         '       criteria: ["AC-01"], paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [],',
         '       steps: [{id: "PH-01-S01", action: "the first action", verify: []}],',
         "       handover: {required: false, nextInputs: []}}",
@@ -218,7 +319,7 @@ describe("TC-CLI-003 a revise that appends a step after a dropped one allocates 
         "section: work",
         "item:",
         "  id: PH-01",
-        "  title: deliver the probe",
+        "  title: Deliver the probe",
         "  goal: the probe lands",
         "  criteria: [AC-01]",
         "  paths: [packages/core/src/index.ts]",
@@ -266,7 +367,7 @@ const documentWithSteps = (steps: readonly string[]): string =>
     "decisions: {taken: [], openQuestions: []}",
     "proofs: {obligations: [], tests: []}",
     "work:",
-    '  phases: [{title: "deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
+    '  phases: [{title: "Deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
     '    paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [],',
     `    steps: [${steps.join(", ")}], handover: {required: false, nextInputs: []}}]`,
     "",
@@ -278,7 +379,7 @@ const phasePatch = (steps: readonly string[]): string =>
     "section: work",
     "item:",
     '  id: "PH-01"',
-    '  title: "deliver the probe"',
+    '  title: "Deliver the probe"',
     '  goal: "the probe lands"',
     '  criteria: ["AC-01"]',
     '  paths: ["packages/core/src/index.ts"]',

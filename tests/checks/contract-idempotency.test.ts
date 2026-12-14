@@ -152,7 +152,7 @@ const contractWithTests = (count: number): string =>
     ),
     "work:",
     "  phases:",
-    '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands",',
+    '    - {id: "PH-01", title: "Deliver the probe", goal: "the probe lands",',
     '       criteria: ["AC-01"], paths: ["packages/core/src/index.ts"],',
     "       dependsOn: [], verify: [], steps: [],",
     "       handover: {required: false, nextInputs: []}}",

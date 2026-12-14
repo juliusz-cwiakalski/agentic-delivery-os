@@ -508,12 +508,21 @@ export const validatePlanValue = (value: unknown, changeRef = ""): ValidatedDocu
         errors,
       );
       if (parsed === undefined) return;
-      if (seen.has(parsed.id)) {
-        errors.push(
-          schemaError("id", "invalid", { phase: parsed.id, detail: "duplicate phase id" }),
-        );
+      // GH-526 DEC-01: an invalid non-positive or non-integer raw id is
+      // reported by parsePhase (expected a positive integer) and excluded from
+      // duplicate detection, so a projected PH-00 (id 0) never collides with
+      // PH-01 (id 1). Valid duplicate positive ids still report duplicate.
+      const rawId = isRecord(raw) ? raw.id : undefined;
+      const validPositiveId =
+        typeof rawId === "number" && Number.isInteger(rawId) && rawId > 0;
+      if (validPositiveId) {
+        if (seen.has(parsed.id)) {
+          errors.push(
+            schemaError("id", "invalid", { phase: parsed.id, detail: "duplicate phase id" }),
+          );
+        }
+        seen.add(parsed.id);
       }
-      seen.add(parsed.id);
       perPhase.push(parsed);
     });
   }

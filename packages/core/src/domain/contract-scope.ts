@@ -149,11 +149,16 @@ const scopeOfContractPhase = (phase: ContractScopePhase): PlanScope => {
   };
 };
 
-/** The `PH-<nn>` numeric part, or the phase's 1-based position when it has none. */
+/**
+ * The `PH-<nn>` numeric part, or the phase's 1-based position when it is not
+ * numeric (GH-526 DEC-01). A numeric `PH-00` projects as ordinal 0 instead of
+ * falling back to the position, so it never silently collides with `PH-01`.
+ */
 const phaseOrdinalOf = (id: string, index: number): number => {
   const digits = /^PH-(\d+)$/.exec(id.trim());
-  const parsed = digits === null ? Number.NaN : Number.parseInt(digits[1] as string, 10);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : index + 1;
+  if (digits === null) return index + 1;
+  const parsed = Number.parseInt(digits[1] as string, 10);
+  return Number.isInteger(parsed) ? parsed : index + 1;
 };
 
 const PROJECTED_KIND: PlanPhaseKind = "delivery";

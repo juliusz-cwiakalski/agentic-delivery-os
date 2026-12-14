@@ -11,7 +11,7 @@
  * refused `change.phase.title.invalid` before anything is staged.
  */
 import type { CommitMessageDraft } from "#contracts";
-import { phaseTitleViolation } from "./lint-change.js";
+import { phaseTitleViolation } from "./contract-document.js";
 
 /** The body is a summary, not an essay: ten lines at 72 columns. */
 export const PHASE_COMMIT_BODY_MAX_LINES = 10;

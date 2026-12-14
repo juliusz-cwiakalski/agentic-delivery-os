@@ -138,7 +138,7 @@ export const CONTRACT_V1 = [
   "proofs: {obligations: [], tests: []}",
   "work:",
   "  phases:",
-  '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands",',
+  '    - {id: "PH-01", title: "Deliver the probe", goal: "the probe lands",',
   '       criteria: ["AC-01"], paths: ["packages/core/src/index.ts"],',
   "       dependsOn: [], verify: [], steps: [],",
   "       handover: {required: false, nextInputs: []}}",
@@ -153,6 +153,8 @@ export const createHarness = (
     readonly hasOwnerAnswer?: (ref: string, flag: string) => boolean;
     /** The milestone expectation the parser enforces (S-2): absent is unread. */
     readonly milestone?: ContractMilestoneExpectation;
+    /** The injected directory fact (GH-526 API-4); absent skips only that check. */
+    readonly pathIsDirectory?: (path: string) => boolean;
   } = {},
 ): Harness => {
   const root = mkdtempSync(join(tmpdir(), "gh435-contract-"));
@@ -271,6 +273,9 @@ export const createHarness = (
     },
     secretScan: (value) => /-----BEGIN [A-Z ]*PRIVATE KEY-----/u.test(value),
     ...(options.milestone === undefined ? {} : { milestone: options.milestone }),
+    ...(options.pathIsDirectory === undefined
+      ? {}
+      : { pathIsDirectory: options.pathIsDirectory }),
   };
 
   const locate = (): { readonly folder: string; readonly file: string } => ({

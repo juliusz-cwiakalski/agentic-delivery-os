@@ -23,6 +23,7 @@ import {
   type ChangeRepositoryPort,
   type ChangeStoreLocation,
   type ChangeWriterRole,
+  COMMIT_MAX_SUBJECT_CHARS,
   CONTRACT_FLAGS,
   CONTRACT_MAX_BYTES,
   CONTRACT_OWNER_FLAGS,
@@ -55,17 +56,22 @@ import {
 } from "./command-policy.js";
 import { compactContract } from "./contract-compact-form.js";
 import { LEGACY_ARTIFACT_SUFFIXES } from "./contract-compatibility.js";
+import { commitTypeForPhase } from "./commit-skeleton.js";
 import type { ContractYamlPort } from "./contract-document.js";
 import {
   checkContractBytes,
   emitContractDocument,
   parseContractValue,
+  phaseTitleViolation,
 } from "./contract-document.js";
 import {
   allocateIdentifiers,
   type ContractIdentifierMapping,
   parseStepIdentifier,
+  phaseIdentifierViolation,
 } from "./contract-identifiers.js";
+import { deriveContractPlan } from "./contract-scope.js";
+import { validatePlanValue } from "./plan-validate.js";
 
 /** The four writing verbs (F-2). */
 export const CONTRACT_WRITE_VERBS = ["set", "add", "revise", "classify"] as const;
@@ -550,6 +556,12 @@ export type ContractWriteRuntime = {
    * Absent compacts every inline command to a definition.
    */
   readonly gateNames?: readonly string[];
+  /**
+   * Whether one declared path is an existing directory in the worktree (GH-526
+   * API-4). Absent skips only the bare-directory trailing-slash check; the PH-00,
+   * phase-title and projected-plan invariants still run.
+   */
+  readonly pathIsDirectory?: (path: string) => boolean;
 };
 
 /** The successful write's report: the transaction's facts plus the write's own. */
@@ -1000,6 +1012,151 @@ const mergeSource = (request: ContractWriteRequest): unknown => {
 };
 
 /**
+ * Refuse a form-carried PH-00 before add/revise unknown-identifier handling can
+ * mask it (GH-526 AC-01). The field is the form item's `work.phases[i].id`.
+ */
+const formPhaseIdentifierFailure = (
+  request: ContractWriteRequest,
+): ContractFailure | undefined => {
+  if (request.verb === "set") {
+    if (request.section !== undefined && request.section !== "work") return undefined;
+    const source = mergeSource(request);
+    if (!isRecord(source)) return undefined;
+    const work = source.work;
+    if (!isRecord(work) || !Array.isArray(work.phases)) return undefined;
+    for (const [index, item] of work.phases.entries()) {
+      if (!isRecord(item)) continue;
+      const id = line(item.id);
+      if (id === undefined) continue;
+      const violation = phaseIdentifierViolation(id);
+      if (violation !== undefined) {
+        return failure("change.schema.invalid", `work.phases[${String(index)}].id`, violation);
+      }
+    }
+    return undefined;
+  }
+  if (request.verb !== "add" && request.verb !== "revise") return undefined;
+  if (request.section !== "work") return undefined;
+  const form = request.form ?? {};
+  const incoming = itemsOf(form);
+  for (const [index, item] of incoming.entries()) {
+    if (!isRecord(item)) continue;
+    const id = line(item.id);
+    if (id === undefined) continue;
+    const violation = phaseIdentifierViolation(id);
+    if (violation !== undefined) {
+      return failure("change.schema.invalid", `work.phases[${String(index)}].id`, violation);
+    }
+  }
+  const updateId = request.itemId ?? form.supersedes;
+  if (updateId !== undefined) {
+    const violation = phaseIdentifierViolation(updateId);
+    if (violation !== undefined) {
+      return failure("change.schema.invalid", "work.phases[0].id", violation);
+    }
+  }
+  return undefined;
+};
+
+const lowerFirst = (value: string): string =>
+  value.length === 0 ? value : `${value.charAt(0).toLowerCase()}${value.slice(1)}`;
+
+/** The derived phase commit-subject rule and its UTF-16 title bound (GH-526 AC-04). */
+const phaseTitleBoundViolation = (
+  phaseId: string,
+  title: string,
+  changeRef: string,
+): string | undefined => {
+  const type = commitTypeForPhase(phaseId);
+  const trimmed = title.trim();
+  const maxTitle = COMMIT_MAX_SUBJECT_CHARS - 4 - type.length - changeRef.length;
+  const bound =
+    `${String(maxTitle)} UTF-16 code units (68 - type.length(${String(type.length)}) - changeRef.length(${String(changeRef.length)})) ` +
+    `for ${type} (${String(COMMIT_MAX_SUBJECT_CHARS)}-code-unit subject cap)`;
+  const grammar = phaseTitleViolation(title);
+  if (grammar !== undefined) {
+    return `${grammar}; the maximum phase title length is ${bound}`;
+  }
+  const subject = `${type}(${changeRef}): ${lowerFirst(trimmed)}`;
+  if (trimmed.length <= maxTitle && subject.length <= COMMIT_MAX_SUBJECT_CHARS) {
+    return undefined;
+  }
+  return (
+    `the phase title is ${String(trimmed.length)} UTF-16 code units and the derived phase commit subject ` +
+    `'${subject}' is ${String(subject.length)} UTF-16 code units, exceeding the ${String(COMMIT_MAX_SUBJECT_CHARS)}-code-unit cap; ` +
+    `the maximum phase title length is ${bound}`
+  );
+};
+
+/** A bare directory path without a trailing slash is refused (GH-526 AC-03). */
+const pathDirectoryFailure = (
+  path: string,
+  field: string,
+  pathIsDirectory: ((path: string) => boolean) | undefined,
+): ContractFailure | undefined => {
+  if (pathIsDirectory === undefined) return undefined;
+  const trimmed = path.trim();
+  if (
+    trimmed.length === 0 ||
+    trimmed.endsWith("/") ||
+    trimmed.includes("*") ||
+    trimmed.includes("?")
+  ) {
+    return undefined;
+  }
+  if (!pathIsDirectory(trimmed)) return undefined;
+  return failure(
+    "change.schema.invalid",
+    field,
+    `the declared path ${trimmed} is a directory; a directory path must end with a trailing slash (${trimmed}/)`,
+  );
+};
+
+/** One pure write-time invariant validator for set, add, revise and path-sync (DEC-02). */
+const writeInvariantViolation = (
+  document: ContractDocument,
+  request: ContractWriteRequest,
+  pathIsDirectory: ((path: string) => boolean) | undefined,
+): ContractFailure | undefined => {
+  for (const [phaseIndex, phase] of document.work.phases.entries()) {
+    const phaseField = `work.phases[${String(phaseIndex)}]`;
+    const idViolation = phaseIdentifierViolation(phase.id);
+    if (idViolation !== undefined) {
+      return failure("change.schema.invalid", `${phaseField}.id`, idViolation);
+    }
+    const titleViolation = phaseTitleBoundViolation(phase.id, phase.title, request.changeRef);
+    if (titleViolation !== undefined) {
+      return failure("change.phase.title.invalid", `${phaseField}.title`, titleViolation);
+    }
+    for (const [pathIndex, entry] of phase.paths.entries()) {
+      const directory = pathDirectoryFailure(
+        entry.path,
+        `${phaseField}.paths[${String(pathIndex)}].path`,
+        pathIsDirectory,
+      );
+      if (directory !== undefined) return directory;
+    }
+    for (const [stepIndex, step] of phase.steps.entries()) {
+      for (const [pathIndex, entry] of (step.paths ?? []).entries()) {
+        const directory = pathDirectoryFailure(
+          entry.path,
+          `${phaseField}.steps[${String(stepIndex)}].paths[${String(pathIndex)}].path`,
+          pathIsDirectory,
+        );
+        if (directory !== undefined) return directory;
+      }
+    }
+  }
+  const plan = deriveContractPlan({ changeRef: request.changeRef, work: document.work });
+  const validated = validatePlanValue(plan, request.changeRef);
+  const first = validated.errors[0];
+  if (first === undefined) return undefined;
+  const phase = first.phase === undefined ? "" : ` at phase ${String(first.phase)}`;
+  const detail = `${first.code}: ${first.field} ${first.problem}${first.detail === undefined ? "" : ` (${first.detail})`}${phase}`;
+  return failure("change.schema.invalid", `plan.${first.field}`, detail);
+};
+
+/**
  * Compose the next contract value from the stored document and the request.
  *
  * Plain data in, plain data out; the delivered parser is the only validator, so
@@ -1017,6 +1174,8 @@ const mergeContractValue = (
   const failures: ContractFailure[] = [];
   let value: Record<string, unknown>;
   const reason = request.reason ?? `${request.verb} write`;
+  const formPhaseFailure = formPhaseIdentifierFailure(request);
+  if (formPhaseFailure !== undefined) return { ok: false, failures: [formPhaseFailure] };
 
   if (request.verb === "set") {
     const source = mergeSource(request);
@@ -1900,6 +2059,17 @@ export const runContractWrite = async (
           detail: dangling.detail,
           field: dangling.field,
         } satisfies ChangeTransactionRefusal;
+      }
+      if (request.verb !== "classify") {
+        const invariant = writeInvariantViolation(document, request, runtime.pathIsDirectory);
+        if (invariant !== undefined) {
+          return {
+            ok: false,
+            code: invariant.code,
+            detail: invariant.detail,
+            field: invariant.field,
+          } satisfies ChangeTransactionRefusal;
+        }
       }
       computedVerdict = "clean";
       return undefined;

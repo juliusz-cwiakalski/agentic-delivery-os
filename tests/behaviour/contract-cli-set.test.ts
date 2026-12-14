@@ -13,7 +13,9 @@ import {
   type Harness,
   invoke,
   storedContract,
+  write,
   writeForm,
+  yaml,
 } from "../fixtures/contract/write/harness";
 
 /** One full-document set form carrying the given criteria and step rows. */
@@ -33,7 +35,7 @@ const documentForm = (criteriaRows: readonly string[], stepRows: readonly string
     "proofs: {obligations: [], tests: []}",
     "work:",
     "  phases:",
-    '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands",',
+    '    - {id: "PH-01", title: "Deliver the probe", goal: "the probe lands",',
     '       criteria: ["AC-01"], paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [],',
     `       steps: [${stepRows.join(", ")}],`,
     "       handover: {required: false, nextInputs: []}}",
@@ -129,7 +131,7 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
         "proofs: {obligations: [], tests: []}",
         "work:",
         "  phases:",
-        '    - {title: "deliver the probe", goal: "the probe lands",',
+        '    - {title: "Deliver the probe", goal: "the probe lands",',
         '       criteria: ["c1"], paths: ["packages/core/src/index.ts"], dependsOn: [],',
         '       verify: [], steps: [{action: "write the probe", verify: []}],',
         "       handover: {required: false, nextInputs: []}}",
@@ -187,7 +189,7 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
         "proofs: {obligations: [], tests: []}",
         "work:",
         "  phases:",
-        '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
+        '    - {id: "PH-01", title: "Deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
         '       paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [], steps: [],',
         "       handover: {required: false, nextInputs: []}}",
         "",
@@ -300,7 +302,7 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
         "decisions: {taken: [], openQuestions: []}",
         "proofs: {obligations: [], tests: []}",
         "work:",
-        '  phases: [{id: "PH-01", title: "deliver the probe", goal: "g", criteria: ["AC-01"],',
+        '  phases: [{id: "PH-01", title: "Deliver the probe", goal: "g", criteria: ["AC-01"],',
         '    paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [], steps: [],',
         "    handover: {required: false, nextInputs: []}}]",
         "",
@@ -362,7 +364,7 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
         "proofs: {obligations: [], tests: []}",
         "work:",
         "  phases:",
-        '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
+        '    - {id: "PH-01", title: "Deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
         '       paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [], steps: [],',
         "       handover: {required: false, nextInputs: []}}",
         "",
@@ -433,7 +435,7 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
       [
         "work:",
         "  phases:",
-        '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands",',
+        '    - {id: "PH-01", title: "Deliver the probe", goal: "the probe lands",',
         '       criteria: ["AC-01"], paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [],',
         '       steps: [{id: "PH-01-S01", action: "the first action", verify: []}],',
         "       handover: {required: false, nextInputs: []}}",
@@ -458,7 +460,7 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
       [
         "work:",
         "  phases:",
-        '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands",',
+        '    - {id: "PH-01", title: "Deliver the probe", goal: "the probe lands",',
         '       criteria: ["AC-01"], paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [],',
         '       steps: [{id: "PH-01-S01", action: "the first action", verify: []},',
         '               {action: "a NEW action, never stored before", verify: []}],',
@@ -575,7 +577,7 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
         "decisions: {taken: [], openQuestions: []}",
         "proofs: {obligations: [], tests: []}",
         "work:",
-        '  phases: [{title: "deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
+        '  phases: [{title: "Deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
         '    paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [], steps: [],',
         "    handover: {required: false, nextInputs: []}}]",
         "",
@@ -611,7 +613,7 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
           "decisions: {taken: [], openQuestions: []}",
           "proofs: {obligations: [], tests: []}",
           "work:",
-          '  phases: [{title: "deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
+          '  phases: [{title: "Deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
           '    paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [], steps: [],',
           "    handover: {required: false, nextInputs: []}}]",
           "",
@@ -652,6 +654,68 @@ describe("TC-CLI-001 contract set with a file writes the author sections and wit
       expect(readMilestone.readContractFile()).toBeUndefined();
     } finally {
       readMilestone.dispose();
+    }
+  });
+});
+
+describe("TC-CLI-001c write-time bare-directory path invariant (TC-03)", () => {
+  test("a bare directory path is refused while trailing-slash, glob and file paths are accepted", async () => {
+    const directory = "packages/core/src";
+    const pathIsDirectory = (path: string): boolean => path === directory;
+    const contractForPath = (path: string): unknown => {
+      const parsed = yaml.parse(
+        CONTRACT_V1.replace(
+          'paths: ["packages/core/src/index.ts"]',
+          `paths: ["${path}"]`,
+        ),
+      );
+      if (!parsed.ok) throw new Error("the path fixture did not parse");
+      return parsed.value;
+    };
+
+    const target = createHarness({ pathIsDirectory });
+    harness = target;
+    const treeHash = target.treeHash();
+    const refused = await write(target, {
+      verb: "set",
+      idempotencyKey: "idem-03030303030303030303030303030303",
+      form: { document: contractForPath(directory) },
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(refused.code).toBe("change.schema.invalid");
+      expect(refused.field).toBe("work.phases[0].paths[0].path");
+      expect(refused.detail).toContain("trailing slash");
+      expect(refused.writtenBytes).toBe(0);
+    }
+    expect(target.readContractFile()).toBeUndefined();
+    expect(target.events()).toHaveLength(0);
+    expect(target.commits).toHaveLength(0);
+    expect(target.treeHash()).toBe(treeHash);
+    target.dispose();
+    harness = undefined;
+
+    const acceptedPaths = ["packages/core/src/", "packages/core/src/**", "packages/core/src/index.ts"];
+    for (const [index, path] of acceptedPaths.entries()) {
+      const accepted = createHarness({ pathIsDirectory });
+      try {
+        const form = writeForm(
+          accepted,
+          `accepted-path-${String(index)}.yaml`,
+          CONTRACT_V1.replace(
+            'paths: ["packages/core/src/index.ts"]',
+            `paths: ["${path}"]`,
+          ),
+        );
+        const written = await invoke(accepted, ["set", CHANGE_REF, "--from-file", form], {
+          "--from-file": form,
+          "--role": "contract-author",
+        });
+        expect(written.arm).toBe("contract");
+        expect(written.revision).toBe(1);
+      } finally {
+        accepted.dispose();
+      }
     }
   });
 });
@@ -712,7 +776,7 @@ const workForm = (steps: readonly string[]): string =>
   [
     "work:",
     "  phases:",
-    '    - {id: "PH-01", title: "deliver the probe", goal: "the probe lands",',
+    '    - {id: "PH-01", title: "Deliver the probe", goal: "the probe lands",',
     '       criteria: ["AC-01"], paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [],',
     `       steps: [${steps.join(", ")}],`,
     "       handover: {required: false, nextInputs: []}}",
@@ -989,7 +1053,7 @@ describe("TC-CLI-001d a creation set declares the delivery metadata and records 
       "proofs: {obligations: [], tests: []}",
       "work:",
       "  phases:",
-      '    - {title: "deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
+      '    - {title: "Deliver the probe", goal: "the probe lands", criteria: ["AC-01"],',
       '       paths: ["packages/core/src/index.ts"], dependsOn: [], verify: [], steps: [],',
       "       handover: {required: false, nextInputs: []}}",
       "",
