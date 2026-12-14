@@ -1,0 +1,20 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-521"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-01"
+    done:
+      - "tests/acceptance/message-telemetry.acceptance.test.ts: 2 pass on base (tolerant read + type contract); production arm activates at PH-06"
+      - "tests/behaviour/commit-message-characterization.test.ts: 19 pass on base"
+      - "AC-21 and PROOF-21 wired (contract rev 28)"
+    deviations:
+      - "acceptance suite green on base, not red: preflight runs every cited command and step done needs a green preflight; production arm activates at PH-06 (DEC-10)"
+      - "PH-01 uses the --phase delivery fallback; --from-phase PH-01 is refused pre-fix (78-char subject, cap 72); PH-04 fixes it"
+    openRisks:
+      - "contract add --section proofs no-ops (rev 17-26 contentless); author used contract set. Proposed follow-up"
+    nextInputs:
+      - "tests/acceptance/message-telemetry.acceptance.test.ts"
+      - "the green acceptance run on base recorded in the phase note"
+      - "tests/behaviour/commit-message-characterization.test.ts"
+    evidence: []
