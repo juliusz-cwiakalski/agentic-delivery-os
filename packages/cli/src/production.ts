@@ -1589,59 +1589,67 @@ const withWarning = (result: unknown, warning: string): unknown => {
  * a write prints one line). A read, a fence status, an integrity read, or a
  * command that never touches the store prints nothing.
  */
-const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePort => ({
-  identity: store.identity,
-  read: (request) => store.read(request),
-  readRecords: (prefix) => store.readRecords(prefix),
-  append: (handle, request) => {
-    mark();
-    return store.append(handle, request);
-  },
-  ...(store.appendBatch === undefined
-    ? {}
-    : {
-        appendBatch: (
-          handle: Parameters<NonNullable<StateStorePort["appendBatch"]>>[0],
-          requests: Parameters<NonNullable<StateStorePort["appendBatch"]>>[1],
-        ) => {
-          mark();
-          return store.appendBatch?.(handle, requests) as ReturnType<
-            NonNullable<StateStorePort["appendBatch"]>
-          >;
-        },
-      }),
-  replaceDocument: (handle, request) => {
-    mark();
-    return store.replaceDocument(handle, request);
-  },
-  acquireFence: (token) => {
-    mark();
-    return store.acquireFence(token);
-  },
-  releaseFence: (handle) => {
-    mark();
-    return store.releaseFence(handle);
-  },
-  fenceStatus: () => store.fenceStatus(),
-  recoverFence: (token) => {
-    mark();
-    return store.recoverFence(token);
-  },
-  checkIntegrity: () => store.checkIntegrity(),
-  repairTornTail: () => {
-    mark();
-    return store.repairTornTail();
-  },
-  salvage: (handle) => {
-    mark();
-    return store.salvage(handle);
-  },
-  readStoreArtifact: (request) => store.readStoreArtifact(request),
-  ensureStoreArtifact: (request) => {
-    mark();
-    return store.ensureStoreArtifact(request);
-  },
-});
+const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePort => {
+  const verifyShards = store.verifyShards;
+  const salvagePreview = store.salvagePreview;
+  return {
+    identity: store.identity,
+    read: (request) => store.read(request),
+    readRecords: (prefix) => store.readRecords(prefix),
+    append: (handle, request) => {
+      mark();
+      return store.append(handle, request);
+    },
+    ...(store.appendBatch === undefined
+      ? {}
+      : {
+          appendBatch: (
+            handle: Parameters<NonNullable<StateStorePort["appendBatch"]>>[0],
+            requests: Parameters<NonNullable<StateStorePort["appendBatch"]>>[1],
+          ) => {
+            mark();
+            return store.appendBatch?.(handle, requests) as ReturnType<
+              NonNullable<StateStorePort["appendBatch"]>
+            >;
+          },
+        }),
+    replaceDocument: (handle, request) => {
+      mark();
+      return store.replaceDocument(handle, request);
+    },
+    acquireFence: (token) => {
+      mark();
+      return store.acquireFence(token);
+    },
+    releaseFence: (handle) => {
+      mark();
+      return store.releaseFence(handle);
+    },
+    fenceStatus: () => store.fenceStatus(),
+    recoverFence: (token) => {
+      mark();
+      return store.recoverFence(token);
+    },
+    checkIntegrity: () => store.checkIntegrity(),
+    repairTornTail: () => {
+      mark();
+      return store.repairTornTail();
+    },
+    salvage: (handle) => {
+      mark();
+      return store.salvage(handle);
+    },
+    readStoreArtifact: (request) => store.readStoreArtifact(request),
+    ensureStoreArtifact: (request) => {
+      mark();
+      return store.ensureStoreArtifact(request);
+    },
+    ...(salvagePreview === undefined ? {} : { salvagePreview: () => salvagePreview() }),
+    ...(verifyShards === undefined
+      ? {}
+      : { verifyShards: (selector?: string) => verifyShards(selector) }),
+  };
+};
 
 /** Append one lazy warning to a handler outcome when the predicate became true. */
 const withLazyWarning = (
@@ -11320,6 +11328,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           }),
           store,
           unit: `${brand.binaryName}-state.service`,
+          binaryName: brand.binaryName,
           newToken: () => globalThis.crypto.randomUUID(),
           // GH-490 RFIND-20: the production drainer's concrete consumer. The
           // drain hands it the loaded shard's own append surface, so an applied

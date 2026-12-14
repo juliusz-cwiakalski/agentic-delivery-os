@@ -6,6 +6,7 @@
  */
 export {
   createStateServiceEngine,
+  loadComposedStateServiceEngine,
   loadVerifiedStateServiceEngine,
   type StateServiceEngine,
   type StateServiceEngineOptions,

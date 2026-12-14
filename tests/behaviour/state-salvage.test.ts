@@ -6,13 +6,24 @@
  */
 import { describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { stateServiceAdminOperation } from "../../packages/cli/src/service-main";
 import {
   STATE_SALVAGE_PAYLOAD_SCHEMA,
   STATE_SALVAGE_RECORD_KEY,
   STATE_SALVAGE_RECORD_KIND,
   STATE_SCHEMA_VERSION,
+  type StateJsonValue,
+  type StateServiceOperationRequest,
+  type StateServiceResult,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
+import { buildRecord } from "../../packages/core/src/state/ledger";
+import {
+  createStateServiceClient,
+  createStateServiceEngine,
+  createStateServiceServer,
+} from "../../packages/core/src/state/service/index";
 import {
   ledgerBytes,
   ledgerPath,
@@ -27,6 +38,19 @@ import {
   salvageTail,
   withinFence,
 } from "../fixtures/state/harness";
+import { createSyncClientTransport } from "../fixtures/state/service-harness";
+import {
+  archiveDirectory,
+  type CliRun,
+  ensureHeader,
+  groupLedgerPath,
+  identityFor,
+  openStore as openComposedStore,
+  runComposed,
+  runState,
+  stateRootOf,
+  writeLedger,
+} from "../fixtures/state/shard-harness";
 
 const PAYLOAD_CANARY = "planted-payload-salvage-77b1";
 const TAIL_CANARY = "tail-bytes-canary-4f2a";
@@ -304,6 +328,326 @@ describe("TC-GH222-009 post-tear bytes are quarantined and never served as conte
       }
     } finally {
       removeRoot(root);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GH-518 AC-02 (security/data) — the composed salvage verb over the invoking
+// store. One base-aware classification serves the dry run and the apply, so a
+// compacted (archived) root is a reported no-op in both modes; a terminal tail
+// is truncated with quarantine and exactly one state.salvage record; and a
+// mid-record corruption refuses with every ledger byte identical. The envelope,
+// the evidence and the record carry offsets, counts and position only.
+// ---------------------------------------------------------------------------
+
+const ENVELOPE_FIELDS = [
+  "arm",
+  "verb",
+  "dryRun",
+  "salvaged",
+  "records",
+  "removedBytes",
+  "removedRecords",
+  "quarantine",
+  "position",
+] as const;
+
+const envelopeDataOf = (run: CliRun): Record<string, unknown> | undefined => {
+  const data = run.envelope?.["data"];
+  return typeof data === "object" && data !== null ? (data as Record<string, unknown>) : undefined;
+};
+
+const envelopeErrorOf = (run: CliRun): Record<string, unknown> | undefined => {
+  const error = run.envelope?.["error"];
+  return typeof error === "object" && error !== null
+    ? (error as Record<string, unknown>)
+    : undefined;
+};
+
+const pickEnvelope = (data: Record<string, unknown> | undefined): Record<string, unknown> =>
+  Object.fromEntries(ENVELOPE_FIELDS.map((field) => [field, data?.[field]]));
+
+/** One ledger line's record when it is the salvage record. */
+const salvageLinesOf = (text: string): readonly Record<string, unknown>[] =>
+  text
+    .split("\n")
+    .filter((line) => line !== "")
+    .flatMap((line) => {
+      try {
+        const record = JSON.parse(line) as Record<string, unknown>;
+        return record.kind === STATE_SALVAGE_RECORD_KIND ? [record] : [];
+      } catch {
+        return [];
+      }
+    });
+
+const parkRecord = (sequence: number): ReturnType<typeof buildRecord> =>
+  buildRecord("park", `key-${sequence}`, sequence, { sequence });
+
+/**
+ * A compacted invoking (group) store: records 1-3 sealed under `archive/` and
+ * an active ledger that starts at the derived base 4. `state verify` already
+ * composes this shape; salvage must classify it the same way.
+ */
+const plantCompactedGroupStore = (root: string): { archive: string; active: string } => {
+  // ensureHeader opens the store first, so the directory it creates carries the
+  // store's own permission policy (a pre-created 0755 dir would refuse the fence).
+  ensureHeader(root);
+  mkdirSync(archiveDirectory(root), { recursive: true });
+  const archive = join(archiveDirectory(root), "1-3.jsonl");
+  writeLedger(archive, [parkRecord(1), parkRecord(2), parkRecord(3)]);
+  const active = groupLedgerPath(root);
+  writeLedger(active, [parkRecord(4), parkRecord(5)]);
+  return { archive, active };
+};
+
+describe("GH-518 AC-02 the composed salvage verb classifies at the derived base", () => {
+  test("a compacted verified ledger is a reported no-op in dry-run and apply", async () => {
+    const base = makeTempRoot("gh518-salvage-compacted-noop");
+    try {
+      const root = await stateRootOf(base);
+      const { archive, active } = plantCompactedGroupStore(root);
+      const ledgerBefore = readFileSync(active);
+      const archiveBefore = readFileSync(archive);
+
+      // Non-vacuity: the composed read already verifies the compacted store.
+      const verified = await runComposed(base, ["state", "verify", "--json"]);
+      expect(verified.exitCode).toBe(0);
+      expect(envelopeDataOf(verified)?.["records"]).toBe(5);
+
+      const dry = await runComposed(base, ["state", "salvage", "--dry-run", "--json"]);
+      expect(dry.exitCode).toBe(0);
+      const dryData = envelopeDataOf(dry);
+      expect(dryData?.["arm"]).toBe("state");
+      expect(dryData?.["verb"]).toBe("salvage");
+      expect(dryData?.["dryRun"]).toBe(true);
+      expect(dryData?.["salvaged"]).toBe(false);
+      expect(dryData?.["position"]).toBeNull();
+      expect(readFileSync(active).equals(ledgerBefore)).toBe(true);
+      expect(readFileSync(archive).equals(archiveBefore)).toBe(true);
+
+      // The human no-op is truthful in both modes (GH-518 RFIND-12): no
+      // invented position, no "record null".
+      const dryHuman = await runComposed(base, ["state", "salvage", "--dry-run"]);
+      expect(dryHuman.exitCode).toBe(0);
+      expect(dryHuman.stdout).toContain("no terminal tail, nothing removed");
+      expect(dryHuman.stdout).not.toContain("record null");
+      expect(dryHuman.stdout).not.toContain("would be removed");
+
+      const applied = await runComposed(base, ["state", "salvage", "--json"]);
+      expect(applied.exitCode).toBe(0);
+      const appliedData = envelopeDataOf(applied);
+      expect(appliedData?.["dryRun"]).toBe(false);
+      expect(appliedData?.["salvaged"]).toBe(false);
+      expect(appliedData?.["position"]).toBeNull();
+      expect(readFileSync(active).equals(ledgerBefore)).toBe(true);
+      expect(readFileSync(archive).equals(archiveBefore)).toBe(true);
+      expect(salvageLinesOf(readFileSync(active, "utf8"))).toHaveLength(0);
+
+      const applyHuman = await runComposed(base, ["state", "salvage"]);
+      expect(applyHuman.exitCode).toBe(0);
+      expect(applyHuman.stdout).toContain("no terminal tail, nothing removed");
+      expect(applyHuman.stdout).not.toContain("record null");
+    } finally {
+      removeRoot(base);
+    }
+  });
+
+  test("a terminal tail at the compacted active end truncates with quarantine and one salvage record", async () => {
+    const base = makeTempRoot("gh518-salvage-compacted-tail");
+    try {
+      const root = await stateRootOf(base);
+      const { active } = plantCompactedGroupStore(root);
+      const complete = readFileSync(active);
+      const fragment = `{"schemaVersion":"${STATE_SCHEMA_VERSION}","kind":"park","key":"key-6","payload":"${TAIL_CANARY}"`;
+      writeFileSync(active, `${complete.toString("utf8")}${fragment}`);
+      const tornBytes = readFileSync(active);
+
+      const tornRead = await runComposed(base, ["state", "verify", "--json"]);
+      expect(tornRead.exitCode).toBe(2);
+      expect(envelopeErrorOf(tornRead)?.["code"]).toBe("state.store.torn");
+
+      const dry = await runComposed(base, ["state", "salvage", "--dry-run", "--json"]);
+      expect(dry.exitCode).toBe(0);
+      const dryData = envelopeDataOf(dry);
+      expect(dryData?.["dryRun"]).toBe(true);
+      expect(typeof dryData?.["position"]).toBe("number");
+      expect(dryData?.["removedBytes"]).toBe(Buffer.byteLength(fragment));
+      expect(JSON.stringify(dryData)).not.toContain(TAIL_CANARY);
+      // The dry run writes zero bytes, so the ledger stays torn and byte-identical.
+      expect(readFileSync(active).equals(tornBytes)).toBe(true);
+      const dryAgain = await runComposed(base, ["state", "salvage", "--dry-run", "--json"]);
+      expect(pickEnvelope(envelopeDataOf(dryAgain))).toEqual(pickEnvelope(dryData));
+      expect(readFileSync(active).equals(tornBytes)).toBe(true);
+
+      const applied = await runComposed(base, ["state", "salvage", "--json"]);
+      expect(applied.exitCode).toBe(0);
+      const appliedData = envelopeDataOf(applied);
+      expect(appliedData?.["salvaged"]).toBe(true);
+      expect(appliedData?.["removedBytes"]).toBe(Buffer.byteLength(fragment));
+      expect(appliedData?.["records"]).toBe(6);
+
+      // Only the terminal tail was removed: every earlier byte is identical.
+      const after = readFileSync(active);
+      expect(after.subarray(0, complete.length).equals(complete)).toBe(true);
+      const afterText = after.toString("utf8");
+      expect(afterText).not.toContain(TAIL_CANARY);
+
+      // Exactly one classified salvage record, carrying position/extent only.
+      const salvageRecords = salvageLinesOf(afterText);
+      expect(salvageRecords).toHaveLength(1);
+      const salvagePayload = salvageRecords[0]?.["payload"];
+      expect(JSON.stringify(salvagePayload)).not.toContain(TAIL_CANARY);
+      expect(JSON.stringify(salvagePayload)).not.toContain("checksum");
+      expect(JSON.stringify(appliedData)).not.toContain(TAIL_CANARY);
+      expect(JSON.stringify(appliedData)).not.toContain("checksum");
+
+      // The removed bytes are preserved in a private artifact outside the
+      // served namespaces, and the evidence names that artifact.
+      const quarantine = appliedData?.["quarantine"];
+      expect(typeof quarantine).toBe("string");
+      if (typeof quarantine !== "string") return;
+      expect(existsSync(quarantine)).toBe(true);
+      expect(readFileSync(quarantine).equals(Buffer.from(fragment, "utf8"))).toBe(true);
+      expect(quarantine).not.toContain("documents.");
+      expect(quarantine).not.toContain("/index.");
+      expect(quarantine).toContain("quarantine.");
+      if (POSIX) {
+        expect(statSync(quarantine).mode & 0o777).toBe(0o600);
+      }
+
+      // A repeat apply is a reported no-op and appends nothing further.
+      const repeat = await runComposed(base, ["state", "salvage", "--json"]);
+      expect(repeat.exitCode).toBe(0);
+      expect(envelopeDataOf(repeat)?.["salvaged"]).toBe(false);
+      expect(salvageLinesOf(readFileSync(active, "utf8"))).toHaveLength(1);
+    } finally {
+      removeRoot(base);
+    }
+  });
+
+  test("a planted mid-record corruption is classified distinctly and mutates no byte", async () => {
+    const base = makeTempRoot("gh518-salvage-mid-record");
+    try {
+      const root = await stateRootOf(base);
+      ensureHeader(root);
+      const ledger = groupLedgerPath(root);
+      writeLedger(ledger, [parkRecord(1), parkRecord(2), parkRecord(3)]);
+      // Record 2's payload disagrees with its checksum; records 1 and 3 stay valid.
+      const lines = readFileSync(ledger, "utf8").split("\n");
+      const record = JSON.parse(lines[1] as string) as Record<string, unknown>;
+      lines[1] = JSON.stringify({ ...record, payload: TAIL_CANARY });
+      writeFileSync(ledger, lines.join("\n"));
+      const before = readFileSync(ledger);
+      const beforeDigest = Buffer.from(before).toString("base64");
+
+      const dry = await runComposed(base, ["state", "salvage", "--dry-run", "--json"]);
+      const applied = await runComposed(base, ["state", "salvage", "--json"]);
+      for (const run of [dry, applied]) {
+        expect(run.exitCode).toBe(2);
+        const error = envelopeErrorOf(run);
+        expect(error?.["code"]).toBe("state.store.torn");
+        // The position reaches the operator and the failure carries no payload.
+        expect(run.stdout + run.stderr).toMatch(/record\D{0,16}2\b/iu);
+        expect(JSON.stringify(error)).not.toContain(TAIL_CANARY);
+        expect(JSON.stringify(error)).not.toContain("checksum");
+      }
+
+      // Every ledger byte is identical: no truncation, no quarantine, no record.
+      expect(readFileSync(ledger).equals(before)).toBe(true);
+      expect(readFileSync(ledger).toString("base64")).toBe(beforeDigest);
+      expect(existsSync(quarantineDirectory(makeIdentity(root, { workspaceId: "default" })))).toBe(
+        false,
+      );
+      expect(readFileSync(ledger, "utf8")).not.toContain(STATE_SALVAGE_RECORD_KIND);
+    } finally {
+      removeRoot(base);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GH-518 AC-02 (service-backed) — the composed salvage dry run answers while a
+// resident service owns the bytes: the service serves the same base-aware
+// classification its apply reads, so a live service never refuses the read-only
+// dry run and no byte changes.
+// ---------------------------------------------------------------------------
+
+/** Serve the production admin composition's own salvagePreview branch. */
+const salvagePreviewAdmin =
+  (store: StateStorePort) =>
+  (_root: string, request: StateServiceOperationRequest): StateServiceResult<StateJsonValue> =>
+    stateServiceAdminOperation({ store, newToken: () => "salvage-preview" }, request);
+
+describe("GH-518 AC-02 a live service answers the salvage dry run and writes nothing", () => {
+  test("the service-backed dry run returns the tear classification with no byte changed", async () => {
+    const base = makeTempRoot("gh518-salvage-service-live");
+    try {
+      const root = join(base, "store");
+      const { active } = plantCompactedGroupStore(root);
+      const complete = readFileSync(active);
+      const fragment = `{"schemaVersion":"${STATE_SCHEMA_VERSION}","kind":"park","key":"key-6","payload":"${TAIL_CANARY}"`;
+      writeFileSync(active, `${complete.toString("utf8")}${fragment}`);
+      const tornBytes = readFileSync(active);
+
+      // The service's store is the same composed store the apply classifies
+      // through; the admin serves its read-only preview body.
+      const store = openComposedStore(root);
+      const server = createStateServiceServer({
+        buildId: "salvage-preview",
+        primaryRoot: root,
+        servedRoots: [root],
+        now: () => 1,
+        load: () => ({ ok: true, value: createStateServiceEngine() }),
+        foldOutboxLag: () => ({
+          pending: 0,
+          inFlight: 0,
+          applied: 0,
+          deadLettered: 0,
+          dropped: 0,
+        }),
+        commit: () => ({ ok: true, value: { outcomes: [], records: 0, fsyncLatencyMs: 0 } }),
+        admin: salvagePreviewAdmin(store),
+        status: (servedRoot) => ({
+          root: servedRoot,
+          seq: 0,
+          byteOffset: 0,
+          lastChecksum: "",
+          records: 0,
+        }),
+      });
+      const client = createStateServiceClient({
+        identity: identityFor(root),
+        transport: createSyncClientTransport(server),
+        client: { pid: 4000, processStartMs: 1, buildId: "salvage-preview" },
+      });
+
+      // The composed store behind the service carries the classification.
+      expect(client.salvagePreview).toBeDefined();
+
+      const dry = await runState(["salvage", "--dry-run", "--json"], client);
+      expect(dry.exitCode).toBe(0);
+      const dryData = envelopeDataOf(dry);
+      expect(dryData?.["dryRun"]).toBe(true);
+      expect(dryData?.["salvaged"]).toBe(false);
+      expect(typeof dryData?.["position"]).toBe("number");
+      expect(dryData?.["removedBytes"]).toBe(Buffer.byteLength(fragment));
+      expect(JSON.stringify(dryData)).not.toContain(TAIL_CANARY);
+
+      // The dry run writes zero bytes: the ledger stays byte-identical and torn,
+      // and no quarantine artifact appears.
+      expect(readFileSync(active).equals(tornBytes)).toBe(true);
+      expect(existsSync(quarantineDirectory(makeIdentity(root, { workspaceId: "default" })))).toBe(
+        false,
+      );
+
+      // A repeat dry run answers with the same deterministic envelope.
+      const again = await runState(["salvage", "--dry-run", "--json"], client);
+      expect(pickEnvelope(envelopeDataOf(again))).toEqual(pickEnvelope(dryData));
+      expect(readFileSync(active).equals(tornBytes)).toBe(true);
+    } finally {
+      removeRoot(base);
     }
   });
 });

@@ -147,9 +147,9 @@ describe("AC-01 acquire-time recovery lands a writer behind a holderless stale f
       if (refused.ok) return;
       expect(refused.error.code).toBe(LOCK_BUSY);
       expect(counts.removals).toBe(0);
-      // The bound is unchanged: attempts and bound ride the refusal envelope.
+      // The declared default bound (GH-518 DEC-03) rides the refusal envelope.
       expect(typeof numericField(refused.error, /attempt/i)).toBe("number");
-      expect(numericField(refused.error, /bound|wait|deadline/i)).toBe(1_400);
+      expect(numericField(refused.error, /bound|wait|deadline/i)).toBe(8_000);
       expect(numericField(refused.error, /attempt/i) as number).toBeGreaterThan(1);
       expect(sleeps.length).toBeGreaterThan(0);
       expect(readFileSync(fencePathOf(identity)).equals(before)).toBe(true);

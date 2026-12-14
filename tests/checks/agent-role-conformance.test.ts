@@ -138,3 +138,67 @@ describe("coordination role conformance", () => {
     expect(pm).toContain("naming the seat rows");
   });
 });
+
+/** GH-519: the runner, the committer and the PM carry the hardened seat rules. */
+const runner = read(".opencode/agents/runner.md");
+
+/** The repository's negated-sentence exemption (prompt-inventory lifetimes). */
+const NEGATION = /\b(?:never|not|do not|don't|must not|no)\b/iu;
+
+/**
+ * Split a definition into sentences: a line break ends one, as do `!`, `?` and
+ * `.` when whitespace follows. A token such as `.pid` keeps its dot because no
+ * whitespace follows it, so the split never hides an unnegated hit.
+ */
+const sentences = (text: string): readonly string[] =>
+  text
+    .split(/\n+|(?<=[.!?])\s+/u)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length > 0);
+
+/** The sentences that carry a token without the negation the exemption requires. */
+const unexemptedHits = (text: string, pattern: RegExp): readonly string[] =>
+  sentences(text).filter((sentence) => pattern.test(sentence) && !NEGATION.test(sentence));
+
+describe("GH-519 AC-03 the runner runs one foreground blocking call", () => {
+  test("every removed-mode token sits in a sentence that negates it", () => {
+    for (const [name, pattern] of [
+      ["run_mode", /\brun_mode\b/u],
+      ["background mode", /\bbackground\b/iu],
+      [".pid artifact", /\.pid\b/u],
+      ["log tail", /\btail\b/iu],
+      ["kill follow-up", /\bkill\b/iu],
+    ] as const) {
+      expect(unexemptedHits(runner, pattern), name).toEqual([]);
+    }
+  });
+
+  test("it mandates one foreground blocking call with a bounded report and the log path", () => {
+    expect(runner).toContain("One command, one foreground blocking call.");
+    expect(runner).toContain("at most **1,500 characters**");
+    expect(runner).toContain("The log file is the evidence; the report points to it.");
+  });
+
+  test("the output contract's status is SUCCESS or FAILED only", () => {
+    expect(runner).toContain("- **Status**: `SUCCESS` | `FAILED`");
+    expect(runner).not.toContain("RUNNING");
+  });
+});
+
+describe("GH-519 AC-04/AC-06 the committer stays thin and the PM never implements directly", () => {
+  test("the committer states the no-preflight rule and the direct-invocation permission", () => {
+    expect(committer).toContain(
+      "No staging, branch-state, identity or commitlint preflight runs before `jaiship commit`",
+    );
+    expect(committer).toContain(
+      "A calling agent may invoke `jaiship commit <workItemRef>` directly",
+    );
+    expect(committer).toContain("owns the staging set and the message");
+  });
+
+  test("the PM never implements source directly and names the delegation", () => {
+    expect(pm).toContain("never a reason to implement source code directly");
+    expect(pm).toContain("`@coder`");
+    expect(pm).toContain("`@fixer`");
+  });
+});

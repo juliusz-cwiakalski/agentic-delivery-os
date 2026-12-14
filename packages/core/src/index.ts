@@ -2305,6 +2305,7 @@ export {
   encodeStateServiceSnapshot,
   isMonotoneStateServiceRequestId,
   loadStateServiceShard,
+  loadComposedStateServiceEngine,
   loadVerifiedStateServiceEngine,
   negotiateStateServiceVersion,
   nextStateServiceRequestId,

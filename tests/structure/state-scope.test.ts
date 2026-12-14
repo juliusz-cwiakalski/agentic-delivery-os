@@ -111,6 +111,7 @@ export const STATE_CONSUMERS = [
   "packages/cli/src/commands/workflow.ts",
   "packages/cli/src/daemon-compose.ts",
   "packages/cli/src/edge.ts",
+  "packages/cli/src/entrypoint.ts",
   "packages/cli/src/production.ts",
   "packages/cli/src/service-main.ts",
   "packages/mcp/src/serve.ts",

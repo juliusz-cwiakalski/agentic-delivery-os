@@ -1,0 +1,214 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-518
+branch: fix/GH-518/offline-state-concurrency-salvage
+status: FAIL
+summary: >-
+  Round 1 local review of GH-518 at HEAD 676a337c (contract revision 27,
+  base main-tools 5814453). The delivered shape is credible: the salvage
+  composition (base-aware, quarantine-before-report, terminal-tail only,
+  mid-record refusal with byte-identical ledger), the configurable 8,000 ms
+  bound with 500 ms pacing and clipping, the composed migrate on a compacted
+  root, the idempotent ensure, the status guidance and the documentation are
+  reproduced green, and all 27 plan steps are done. Four material defects
+  remain: (1) the bounded stable observation is wired only into
+  verifiedAllState, while the production `state verify` path resolves through
+  sharded `verifyShards` (and `migrateShard`) which call verifyStoreDirectory
+  once with no re-observation, so an in-flight partial frame is still reported
+  `state.store.torn` - the ticket's root cause 1 is not fixed for the named
+  command, reproduced with an injected edge; (2) the human (non-JSON) salvage
+  no-op prints `a terminal tail at record null` on a verified ledger, so AC-02's
+  reported no-op exists only in JSON, reproduced on the live host and a scratch
+  root; (3) `state service status` reports `shards=migrated` after any
+  post-migration append because marker freshness is compared with the snapshot,
+  never with the ledger, while `ensure` re-migrates, reproduced on a scratch
+  root; (4) the plan's declared paths omit eight changed files, so
+  `jaiship lint change GH-518` exits 1 with change.paths.out-of-scope. Five
+  useful findings cover the stress suite's command fidelity, the service-backed
+  salvage test stubbing the production admin, a stale fenceWaitMs doc comment,
+  the untested unreadable-ledger-to-torn catch, and a host-contention flake in
+  an unchanged daemon latency test that was the only failure of a clean
+  TMPDIR=$PWD/tmp/tmpdir pnpm check on this host (the isolated re-run passes;
+  AC-06's ts-aggregate CI run remains the authority).
+severity_breakdown:
+  critical: 0
+  high: 4
+  medium: 5
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/core/src/state/shard/composition.ts:280
+    message: >-
+      RFIND-11 (material, code). The bounded stable observation exists only in
+      verifiedAllState. The production `state verify` path resolves through the
+      sharded `verifyShards`, and `migrateShard` calls `verifyStoreDirectory`
+      directly; both take one instantaneous read with no re-observation, so an
+      in-flight partial frame is still reported `state.store.torn`. Reproduced
+      with an injected edge: `verifyShards('group')` returned state.store.torn
+      while `checkIntegrity` (verifiedAllState) retried to a verified read on the
+      same bytes; the live `jaiship state verify --json` returns
+      selector/entries, proving the verifyShards path. This is ticket root cause
+      1 unresolved for the named command, and the AC-01 fifth process runs that
+      exact path.
+    suggestion: >-
+      Route `verifyShards` and `migrateShard` through the one bounded stable
+      observation (or through verifiedAllState), and add a deterministic
+      in-flight-frame case for `state verify` like the verifiedAllState one.
+    suppressed: false
+  - id: F-2
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/cli/src/commands/state.ts:734
+    message: >-
+      RFIND-12 (material, code). On a verified ledger, human (`--json` absent)
+      `state salvage --dry-run` and `state salvage` print `a terminal tail at
+      record null, 0 byte(s) would be removed`, because salvageEnvelope emits
+      `position: null` and the renderer branches on `position === undefined`.
+      Reproduced on the live compacted host (state verify: 69160 records) and on
+      a scratch compacted root; only the JSON envelope reports the no-op.
+      AC-02 requires a reported no-op in both modes, and the apply is a
+      destructive verb whose classification is misreported.
+    suggestion: >-
+      Treat a missing or null position as the no-op branch, and assert the human
+      line for the verified and repeat-apply cases in the salvage suite.
+    suppressed: false
+  - id: F-3
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/cli/src/service-main.ts:475
+    message: >-
+      RFIND-13 (material, code). `state service status` decides
+      `shards=migrated` from `marker.recordCount === snapshot.seq`, never
+      comparing the marker or snapshot with the current ledger. After any
+      post-migration append the snapshot is stale yet status still prints
+      migrated, while `state service ensure` reports result=migrated and writes a
+      new snapshot. Reproduced on a scratch root: ensure migrated -> append ->
+      status migrated -> ensure migrated again (snapshotsWritten=1). AC-04/API-4
+      require not-migrated when the marker is stale, and the guidance exists to
+      tell the operator when to run migrate.
+    suggestion: >-
+      Decide freshness against the current composed verification (sequence,
+      active byte offset, last checksum), and add the stale-after-append case to
+      the status suite.
+    suppressed: false
+  - id: F-4
+    severity: high
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-13--GH-518--offline-state-concurrency-salvage-service-activation/chg-GH-518-contract.yaml
+    message: >-
+      RFIND-14 (material, contract; escalates flag `contract`, PM role,
+      add-ons: the pre-code reader (delivery) and a consumer check (gates);
+      `contract classify GH-518 --confirm contract --role pm`). The plan's
+      declared paths omit eight files the diff touches, so
+      `jaiship lint change GH-518` exits 1 with change.paths.out-of-scope:
+      tests/behaviour/state-ledger.test.ts,
+      tests/behaviour/state-spec-current-truth.test.ts,
+      tests/conformance/dispatch/dispatch-parity-admission.test.ts,
+      tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts,
+      tests/fixtures/dispatch/parity/harness.ts,
+      tests/fixtures/dispatch/parity/interleave.ts,
+      tests/fixtures/ports/v1-contract-inventory.json,
+      tests/structure/state-scope.test.ts. The last green lint (revision 25)
+      predates docs commit 876744f9e, which landed them.
+    suggestion: >-
+      Declare the eight paths in the owning phases (or revert an undeclared
+      edit) at the next contract revision, then re-run `lint change`.
+    suppressed: false
+  - id: F-5
+    severity: medium
+    confidence: high
+    category: coverage
+    location: tests/behaviour/state-torn.test.ts
+    message: >-
+      RFIND-15 (useful, coverage). AC-01's four concurrent OS processes run
+      direct store appends with the names commit/review.finding/step.done/
+      state.outbox, not the commit, review finding add and step done commands,
+      and all target one change shard; the group-store read race the ticket
+      reports is never concurrently written. The suite proves the single-store
+      append path, not the command composition or shard routing the proof names.
+    suggestion: >-
+      Drive at least the reported group-store commit/verify pair, or state the
+      fidelity limit as a not-proven clause.
+    suppressed: false
+  - id: F-6
+    severity: medium
+    confidence: high
+    category: coverage
+    location: tests/behaviour/state-salvage.test.ts:562
+    message: >-
+      RFIND-16 (useful, coverage). The service-backed salvage dry-run test
+      supplies a hand-written admin handler that duplicates the production
+      salvagePreview body instead of driving createStateServiceRuntime's
+      adminOperation; a defect in the production service-main.ts salvagePreview
+      branch would not fail TC-02.
+    suggestion: >-
+      Drive the production admin composition (or share one admin constructor)
+      so the service-main branch is exercised.
+    suppressed: false
+  - id: F-7
+    severity: medium
+    confidence: high
+    category: clarity
+    location: packages/core/src/state/index.ts:358
+    message: >-
+      RFIND-17 (useful, code). The StateStoreOptions.fenceWaitMs doc comment
+      still states the delivered 40-attempt, 25 ms, about 1.0-1.4 s default
+      while the declared default is now 8,000 ms and the CLI always passes a
+      resolved bound; the constant's own comment was updated, the option comment
+      was not.
+    suggestion: >-
+      Restate the option comment to the declared 8,000 ms default, the cap and
+      the injected-bound rule.
+    suppressed: false
+  - id: F-8
+    severity: low
+    confidence: high
+    category: coverage
+    location: packages/core/src/state/index.ts:973
+    message: >-
+      RFIND-18 (useful, coverage). The unreadable-ledger -> state.store.torn
+      restoration has no test and catches every exception from
+      verifyStoreDirectory (including a sealed-segment read failure) as torn at
+      the active ledger path, record 1. The merge/dispatch state.* identity
+      outcome is defensible, but it landed inside docs commit 876744f9e with no
+      proof, and the broad catch can mask a real defect.
+    suggestion: >-
+      Narrow the catch to the readable failure and add a test that an unreadable
+      ledger yields state.store.torn with the state kind at exit 2.
+    suppressed: false
+  - id: F-9
+    severity: medium
+    confidence: high
+    category: process
+    location: tests/behaviour/daemon-foreground-stop-latency.test.ts:131
+    message: >-
+      RFIND-19 (useful, process). A clean TMPDIR=$PWD/tmp/tmpdir pnpm check run on
+      this host exited 1 only on TC-DAEMON-121: one cancellation sample was
+      252.24 ms against the declared <=250 ms, while stop stayed at 252 ms (far
+      under 1000 ms), under four concurrent delivery lanes. The file is unchanged
+      by GH-518 and the isolated re-run passes (max 237 ms), so the aggregate
+      failure is host-contention flake outside this change's scope.
+    suggestion: >-
+      Track the latency assertion's tolerance in its own ticket (relax the
+      sample budget or measure on a quiescent host); AC-06's ts-aggregate CI run
+      remains the merge authority.
+    suppressed: false
+publication:
+  state: draft
+  published_at: null
+  summary_url: null
+  published_count: 0
+  error_count: 0
+  errors: []
+reviewed_at: 2026-12-13T20:40:00Z
+next_step: RETURN_TO_DELIVERY

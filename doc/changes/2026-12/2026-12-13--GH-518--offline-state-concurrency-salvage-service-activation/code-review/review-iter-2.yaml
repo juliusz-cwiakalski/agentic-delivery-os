@@ -1,0 +1,63 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-518
+branch: fix/GH-518/offline-state-concurrency-salvage
+status: PASS
+summary: >-
+  Round 2 local review of GH-518 at HEAD 27f644d1 (contract revision 28,
+  remediation commit 629756216 on 43ad05086). All four round-1 material
+  findings are reproduced as fixed. RFIND-11: the one bounded stable
+  observation now lives in packages/core/src/state/shard/verify.ts
+  (verifyStoreDirectoryStable) and every production verify path routes through
+  it (verifiedAllState, the single store's verifyShards, the sharded
+  composition's verifyShards with each shard's own fence probe, and
+  inspectComposedShard for migrate/ensure/status). An independent injected-edge
+  reproduction against the production `state verify` path
+  (createStateStore -> verifyShards, packages/cli/src/commands/state.ts:486)
+  retried a partial in-flight frame to a verified 3-record read after one 20 ms
+  paced retry, refused a never-settling frame only at the 5-attempt bound with
+  four clipped delays (20/19/18/17 ms), refused a stable tear immediately with
+  no pacing and no fence, and paced four retries then refused under a live
+  non-stale fence: bounded, no read fence. RFIND-12: the human salvage renderer
+  treats a null position as the no-op branch; on the live compacted host (69,699
+  records) `state salvage --dry-run` and `state salvage` both print "no terminal
+  tail, nothing removed" with no "record null", while `--json` keeps
+  position=null and salvaged=false. RFIND-13: freshness is the current composed
+  head; on a scratch root ensure reported migrated, one append made status report
+  not-migrated with next=migrate (writing no snapshot or marker), ensure
+  re-migrated with snapshotsWritten=1 and status returned migrated. RFIND-14:
+  revision 28 declares the eight paths and `jaiship lint change GH-518` exits 0
+  with the paths step pass. RFIND-15/16/17/18 are closed as verified (fidelity
+  clause in the stress file, the exported production stateServiceAdminOperation
+  driven by the service-backed salvage test, the corrected fenceWaitMs comment,
+  the narrowed unreadable-ledger-to-torn conversion with its exit-2 test).
+  RFIND-19 remains open as an out-of-scope host-contention flake: the file is
+  untouched by the change and its isolated re-run today passed (samples
+  234.76/234.76/233.6/232.75/233.78 ms). Round-1 reproduced behaviours stay green
+  (compacted migrate exit 0 and idempotent, scratch terminal-tail truncation with
+  quarantine and one state.salvage record, mid-record refusal with every byte
+  identical), 104 tests across 9 state suites pass 0 fail, and pnpm typecheck
+  exits 0. Noted, not raised: `classifySalvage` (the unfenced preview) still
+  takes one instantaneous verify, so a dry run during a concurrent append could
+  report the in-flight tail as salvageable; the apply holds the fence, no AC
+  requires preview stability under concurrency, and it is not a defect of
+  delivered behaviour.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+publication:
+  state: draft
+  published_at: null
+  summary_url: null
+  published_count: 0
+  error_count: 0
+  errors: []
+reviewed_at: 2026-12-13T20:52:00Z
+next_step: PROCEED

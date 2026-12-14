@@ -137,7 +137,9 @@ describe("TC-LANE-002 every pre-session refusal appends no lane and no attempt",
     },
     {
       label: "persistent state failure on the claim",
-      // GH-486 bounds the default fence wait (about 1.4 s over 40 attempts).
+      // GH-518 resolves the default fence wait to 8,000 ms (clamped to
+      // 30,000 ms); this case injects a short bound per claim attempt so the
+      // claim's 90-second retry budget stays inside the timeout.
       // GH-472's acquire-time recovery frees a holderless fence older than
       // `staleFenceMs` (30 s) inside the claim's own bounded wait, so a merely
       // held fence stops being a persistent failure after 30 s. The holder is
@@ -146,7 +148,12 @@ describe("TC-LANE-002 every pre-session refusal appends no lane and no attempt",
       // than one recovery frees — the same reconciliation TC-ADMIT-004 applies.
       timeout: 180_000,
       make: () => {
-        const h = createParityHarness({ label: "lane-002-state" });
+        const h = createParityHarness({
+          label: "lane-002-state",
+          // GH-518: keep each claim attempt short so the durable holder stays
+          // live across the claim's 90-second retry budget inside the timeout.
+          fenceWaitMs: 250,
+        });
         const held = h.holdFence();
         const fencePath = `${h.stateDirectory}/fence.${encodeURIComponent(held.workspaceId)}.lock`;
         writeFileSync(

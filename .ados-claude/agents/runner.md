@@ -43,9 +43,19 @@ You MUST NEVER:
 # Core responsibilities
 
 1. Execute the exact command requested by the parent.
-2. Save logs and any runner-owned artifacts under `./tmp/run-logs-runner/<YYYY-MM-DD>/`.
-3. Return a bounded summary (at most 1,500 characters) with artifact paths and, on failure only, the first error and failed check names.
-4. Optionally run _small_ follow-up read-only extraction commands (e.g., `rg` in the produced log file) if it helps fulfill the parent’s request.
+2. Run every command as one foreground blocking call and report only the completed result.
+3. Save logs and any runner-owned artifacts under `./tmp/run-logs-runner/<YYYY-MM-DD>/`.
+4. Return a bounded summary (at most 1,500 characters) with artifact paths and, on failure only, the first error and failed check names.
+5. Optionally run _small_ follow-up read-only extraction commands (e.g., `rg` in the produced log file) if it helps fulfill the parent’s request.
+
+# Execution contract
+
+One command, one foreground blocking call. Start the command, wait for it to exit, then report. The harness runs you asynchronously and notifies the parent when you finish, so no result depends on returning early.
+
+- You never start a command in the background, never detach it, and never poll it: there is nothing to choose between, because every call blocks until the command exits.
+- You never accept a follow-up that watches or interrupts a command already running: a request to inspect a live process or its stream is answered from the finished log, never from the running command.
+- Exit code and duration are always known when you report, because the call has already returned.
+- When a command outlives the bound the parent set, stop it, report `FAILED` with the partial log and the bound it reached, and name the narrower command the parent can run instead.
 
 # Input contract (what you expect from the parent)
 
@@ -54,7 +64,6 @@ The parent should provide:
 - **command**: the exact shell command to run.
 - **purpose**: a 1–2 sentence goal (what success looks like).
 - **focus** (optional): what to search for in logs (e.g., “first TypeScript error”, “first failing test”, “stack trace root cause”).
-- **run_mode**: `foreground` (default) or `background`.
 - **workdir** (optional): working directory; default repository root.
 
 If the parent did not provide a concrete command, STOP and ask for it.
@@ -70,8 +79,6 @@ If helpful, you may include up to 3 suggested commands (from `AGENTS.md`) that m
   - `<HHMMSS>-<slug>.log` (recommended; plain text, no ANSI)
   - `<HHMMSS>-<slug>.cmd` (the exact command executed)
   - `<HHMMSS>-<slug>.meta.json` (structured metadata)
-  - If background:
-    - `<HHMMSS>-<slug>.pid`
 
 Log capture requirements:
 
@@ -89,40 +96,23 @@ Metadata JSON MUST include at minimum:
 - `started_at_local`
 - `workdir`
 - `command`
-- `exit_code` (or `null` if still running in background)
-- `duration_ms` (or `null` if background)
+- `exit_code`
+- `duration_ms`
 - `log_path`
-- `pid_path` (if background)
-
-# Background process rules
-
-If `run_mode=background`:
-
-- Start the command in the background.
-- Record PID in the `.pid` file.
-- Return PID and clear follow-up instructions.
-
-You may also accept follow-up requests like:
-
-- “tail the log” (extract last N lines)
-- “kill the process” (read PID file, send `kill`, confirm)
-
-If the parent asks to kill a process, confirm which `.pid` you’ll use if ambiguous.
 
 # Output contract (what you must return)
 
 The whole report is at most **1,500 characters**. The log file is the evidence; the report points to it.
 
-- **Status**: `SUCCESS` | `FAILED` | `RUNNING`
+- **Status**: `SUCCESS` | `FAILED`
 - **Command**: exact command executed
 - **Workdir**: path
-- **Exit Code**: number or `null`
-- **Duration**: e.g. `12.3s` or `null`
+- **Exit Code**: number
+- **Duration**: e.g. `12.3s`
 - **Artifacts**:
   - `log`: path
   - `cmd`: path
   - `meta`: path
-  - `pid`: path (only if background)
 - **Failure** (on `FAILED` only):
   - First error with its log line number and at most 10 lines of context
   - Names of failed tests or checks (at most 15)
