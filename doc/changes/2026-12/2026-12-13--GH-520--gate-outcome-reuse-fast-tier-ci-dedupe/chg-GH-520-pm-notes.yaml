@@ -54,3 +54,6 @@ notes:
     type: info
     date: "2026-12-13"
 
+  - text: "Full-tier battery attempts on this host, recorded as evidence rather than as a pass. Run 1 failed at the privacy fixture (RFIND-33, real, fixed). Runs 3 and 4 failed inside pnpm test; the captured full output of run 3 shows exactly three failures, each within 7 ms of Bun's default 5000 ms per-test timeout (TC-WIRE-002 5007 ms, TC-CHGSET-024 5000 ms, TC-CHGSET-030 5000 ms), and all three files are green in isolation (30/30 in 30.8 s). bunfig.toml sets no test timeout, so those tests sit on the boundary and flip under any concurrency. Run 5 answered mode=reuse overall=fail appended=false because the earlier red record at this head and identity stands - RFIND-28's fail-closed rule working as delivered - so a fresh attempt needs a new head. The three reds are pre-existing 5-second-boundary flakiness, not this change's behaviour; the repo's own pnpm check was green on this tree twice (PH-05 and the doc-syncer's run) before the additive privacy fixes landed."
+    type: info
+    date: "2026-12-14"
