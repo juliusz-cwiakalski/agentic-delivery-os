@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-526"
-revision: 24
+revision: 25
 generatedBy: "contract revise@0.1.0"
 title: "Close contract write-time lint blind spots and add bounded path-sync reconciliation"
 kind: "fix"
@@ -129,7 +129,7 @@ proofs:
     - {id: "TC-06", path: "tests/behaviour/contract-write-transaction.test.ts", case: "contract path-sync lands one revision keeping identifiers, one contract.written with throughCommand path-sync and one commit; unknown phase, empty, over-bound, bare-directory and stored-invalid-title forms refuse whole"}
     - {id: "TC-07", path: "tests/behaviour/queue-plan-overlap.test.ts", case: "a path added through path-sync participates in declared-path overlap and dispatch lane admission with the GH-497 ordering rules"}
     - {id: "TC-08", path: "tests/behaviour/lint-change.test.ts", case: "a path added through path-sync is classified by the same surface-map and lint rules and a protected touch without sign-off still refuses"}
-    - {id: "TC-09", path: "tests/checks/doc-conformance.test.ts", case: "the reconciled spec pages, reference page, registry, guide and prompts state the write-time invariant gate and bounded path-sync verb"}
+    - {id: "TC-09", path: "tests/checks/doc-conformance.test.ts", case: "the reconciled spec pages including feature-capsule, feature-cli-entrypoint and feature-change-write-transaction, reference page, registry, guide and prompts state the write-time invariant gate, bounded path-sync verb, path-sync capsule producer, CLI verb/handler and contract write-verb list"}
     - {id: "TC-10", path: "tests/structure/contract-production-composition.test.ts", case: "production contract path-sync write emits generatedBy contract path-sync@0.1.0 and the following production lint change passes provenance with no runtime override"}
     - {id: "TC-11", path: "tests/behaviour/lint-change.test.ts", case: "SHIPPED_GENERATED_BY includes contract path-sync and lintChange over a path-synced contract uses the fixture list without a shippedGeneratedBy override and reports no change.provenance.missing"}
 work:
