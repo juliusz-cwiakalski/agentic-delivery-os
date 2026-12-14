@@ -27,10 +27,11 @@ const installRows = (ERROR_TABLE as readonly { domainKind: string; code: string 
 }[];
 
 describe("TC-INST-105 the source table declares the install kind and ten rows", () => {
-  test("install is a declared kind with an exact code, second-to-last after GH-434", () => {
-    // GH-434 appends the `change` kind, so `install` is second-to-last.
-    expect(DOMAIN_KINDS.at(-2)).toBe("install");
-    expect(DOMAIN_KINDS.at(-1)).toBe("change");
+  test("install is a declared kind with an exact code, before change and message", () => {
+    // GH-434 appends the `change` kind and GH-521 appends `message` after it.
+    expect(DOMAIN_KINDS.at(-3)).toBe("install");
+    expect(DOMAIN_KINDS.at(-2)).toBe("change");
+    expect(DOMAIN_KINDS.at(-1)).toBe("message");
     expect((EXACT_CODE_DOMAIN_KINDS as readonly string[]).includes("install")).toBe(true);
   });
 

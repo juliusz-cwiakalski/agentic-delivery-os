@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-521"
-revision: 33
-generatedBy: "contract set@0.1.0"
+revision: 34
+generatedBy: "contract revise@0.1.0"
 title: "Compose commit, pull request and squash messages from one typed change context and declarative templates"
 kind: "feature"
 changeType: "feat"
@@ -792,6 +792,10 @@ work:
         - "tests/behaviour/commit-subject-derived.test.ts"
         - "tests/behaviour/message-context.test.ts"
         - {path: "tests/fixtures/message/", edit: "add"}
+        - "tests/structure/event-additivity-inventory.test.ts"
+        - "tests/structure/cross-repository-contract.test.ts"
+        - "tests/structure/supervision-error-family.test.ts"
+        - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-08-S01"
           action: "Add human output to the message command definition for every verb (show, pr, landing, explain and render) so a non-JSON invocation prints its required stdout, make `show --layers` emit each declaring layer's contributed diff and honour `--effective` or refuse it as the declared flag contract requires, and cover the CLI stdout and layer diff in the message command and delivery-text suites."
@@ -824,6 +828,9 @@ work:
             - "doc/spec/features/feature-install-lifecycle.md"
             - "tests/fixtures/dispatch/operator/contract-baseline.ts"
             - "tests/checks/install-error-domain.test.ts"
+            - "tests/structure/event-additivity-inventory.test.ts"
+            - "tests/structure/cross-repository-contract.test.ts"
+            - "tests/structure/supervision-error-family.test.ts"
           verify: [{cite: "cmd-typecheck"}, {cite: "cmd-structure-suite"}]
         - id: "PH-08-S03"
           action: "Populate the production delivery facts from recorded capsule events and supplied metadata (evidence, areas, pull request and co-authors), omit an absent evidence line instead of printing a placeholder, and build the contract and state-apply message contexts from stored contract metadata, the resulting revision and the real operation timestamp; pin the production output and context fields in the behaviour suites."
@@ -865,6 +872,7 @@ work:
             - "tests/behaviour/state-repair.test.ts"
             - "tests/behaviour/message-context.test.ts"
             - {path: "tests/fixtures/message/", edit: "add"}
+            - "tests/structure/content-inventory.test.ts"
           verify: [{cite: "cmd-typecheck"}, {cite: "cmd-structure-suite"}]
         - id: "PH-08-S06"
           action: "Reconcile the current-truth spec pages with the remediated behaviour — the result contract's message rows, the open-items store's rendered answer and repair messages, the commit primitive's rendered phase commit and evidence wording, and the configuration layer's layer diff output — and confirm the release changeset covers every remediated package."
