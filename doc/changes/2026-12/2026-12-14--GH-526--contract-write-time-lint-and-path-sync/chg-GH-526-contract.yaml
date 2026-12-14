@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-526"
-revision: 18
+revision: 19
 generatedBy: "contract revise@0.1.0"
 title: "Close contract write-time lint blind spots and add bounded path-sync reconciliation"
 kind: "fix"
@@ -178,8 +178,8 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Add bounded path-sync to reconcile declared paths"
-      goal: "The contract family exposes the bounded typed path-sync verb for one existing phase, refuses invalid forms including a stored contract whose pre-existing phase title is invalid, writes through the delivered transaction and commit primitive with one contract.written event, and preserves declared-path overlap, dispatch admission and surface-map classification rules."
-      criteria: ["AC-06", "AC-07"]
+      goal: "The contract family exposes the bounded typed path-sync verb for one existing phase, refuses invalid forms including a stored contract whose pre-existing phase title is invalid, writes through the delivered transaction and commit primitive with one contract.written event and generatedBy contract path-sync@0.1.0 recognized by production and harness lint, and preserves declared-path overlap, dispatch admission and surface-map classification rules."
+      criteria: ["AC-06", "AC-07", "AC-10"]
       paths:
         - "packages/core/src/domain/contract-write.ts"
         - "packages/core/src/contracts/contract.ts"
@@ -192,15 +192,21 @@ work:
         - "tests/structure/content-inventory.test.ts"
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - "packages/core/src/contracts/index.ts"
+        - "packages/cli/src/production.ts"
+        - "tests/fixtures/contract/lint/harness.ts"
+        - "tests/structure/contract-production-composition.test.ts"
       steps:
         - id: "PH-02-S01"
-          action: "Add CONTRACT_PATH_SYNC_MAX_ENTRIES 32 to contracts/contract.ts, extend CONTRACT_WRITE_VERBS with path-sync, and implement the single-phase add/remove form, role contract-author and coder rights, 32-entry bounds, identifier preservation, revision bump and contract.written throughCommand path-sync in contract-write"
+          action: "Add CONTRACT_PATH_SYNC_MAX_ENTRIES 32 to contracts/contract.ts, extend CONTRACT_WRITE_VERBS with path-sync, and implement the single-phase add/remove form, role contract-author and coder rights, 32-entry bounds, identifier preservation, revision bump, generatedBy contract path-sync@0.1.0 and contract.written throughCommand path-sync in contract-write"
           verify: [{cite: "cmd-path-sync"}]
         - id: "PH-02-S02"
           action: "Re-export CONTRACT_PATH_SYNC_MAX_ENTRIES from packages/core/src/contracts/index.ts, mount the path-sync verb in the contract command definition with --from-file, --role and expectation flags, help entry update, diagnostics and next-command output, and update the content and port export inventories for any new exports"
           verify: [{cite: "cmd-path-sync"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S03"
           action: "Add proof cases that path-sync lands one transaction and event, refuses invalid forms whole including a stored contract with an invalid pre-existing phase title, and feeds declared-path overlap, dispatch admission and surface-map/lint classification unchanged"
+          verify: [{cite: "cmd-path-sync"}, {cite: "cmd-typecheck"}]
+        - id: "PH-02-S04"
+          action: "Update packages/cli/src/production.ts shippedGeneratedBy and tests/fixtures/contract/lint/harness.ts SHIPPED_GENERATED_BY to include contract path-sync, remove the shippedGeneratedBy override from the path-sync lint case in tests/behaviour/lint-change.test.ts, and extend tests/structure/contract-production-composition.test.ts to prove a path-synced contract with generatedBy contract path-sync@0.1.0 passes production lint provenance without an override"
           verify: [{cite: "cmd-path-sync"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-path-sync"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-01"]
