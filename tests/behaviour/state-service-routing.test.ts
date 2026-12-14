@@ -218,6 +218,62 @@ describe("TC-14 the live-service client routes every port method", () => {
   });
 });
 
+describe("TC-03 client reassembles readRecords pages", () => {
+  test("TC-03 client follows nextCursor across fresh exchanges, preserves prefix, depth order and single-shard evidence", () => {
+    const records = Array.from({ length: 1005 }, (_, index) =>
+      buildRecord("queue.entry", `queue.entries:${index + 1}`, index + 1, { ordinal: index + 1 }),
+    );
+    records.push(buildRecord("audit.invocation", "audit.bulk:1", 1006, { sentinel: true }));
+    const backend = buildServiceBackend({ edge: createMemoryEdge(), root: ROOT, records });
+    const transport = createSyncClientTransport(backend.server);
+    const client = createStateServiceClient({
+      identity: IDENTITY,
+      transport,
+      client: TEST_CLIENT_IDENTITY,
+    });
+    const result = client.readRecords("queue.");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.records).toHaveLength(1005);
+    expect(result.value.records.every((record) => record.key.startsWith("queue."))).toBe(true);
+    const sequences = result.value.records.map((record) => record.sequence);
+    expect(sequences).toEqual([...sequences].sort((left, right) => left - right));
+    expect(new Set(sequences).size).toBe(1005);
+    expect(transport.exchanges).toBeGreaterThanOrEqual(3);
+    expect(result.value.evidence.recordCount).toBe(1006);
+  });
+
+  test("TC-03 a composed multi-shard read assembles every page and reports the returned count", () => {
+    const groupRecords = Array.from({ length: 1002 }, (_, index) =>
+      buildRecord("dispatch.lane", `dispatch.lanes:${index + 1}`, index + 1, {
+        ordinal: index + 1,
+      }),
+    );
+    const shardRecords = [
+      buildRecord("phase.transition", "phase.transitions:GH-1", 1, { changeRef: "GH-1" }),
+      buildRecord("phase.transition", "phase.transitions:GH-2", 2, { changeRef: "GH-2" }),
+    ];
+    const backend = buildServiceBackend({
+      edge: createMemoryEdge(),
+      root: ROOT,
+      records: groupRecords,
+      shardRecords: { "GH-1": shardRecords },
+    });
+    const transport = createSyncClientTransport(backend.server);
+    const client = createStateServiceClient({
+      identity: IDENTITY,
+      transport,
+      client: TEST_CLIENT_IDENTITY,
+    });
+    const result = client.readRecords();
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.records).toHaveLength(1004);
+    expect(new Set(result.value.records.map((record) => record.key)).size).toBe(1004);
+    expect(result.value.evidence.recordCount).toBe(1004);
+  });
+});
+
 describe("AC-12 a refused later page fails the whole read with no partial result", () => {
   const wire = (frame: StateServiceFrame): Uint8Array => {
     const encoded = encodeStateServiceFrame(frame);

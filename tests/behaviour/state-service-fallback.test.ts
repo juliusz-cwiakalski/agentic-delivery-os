@@ -573,6 +573,63 @@ const identityForLiveRoot = (stateDirectory: string): StateStoreIdentity => ({
   stateDirectory,
 });
 
+describe("TC-01 a store over the frame bound serves live reads and writes", () => {
+  test("TC-01 queue list, queue add and client.readRecords succeed over a live service larger than 16,777,216 bytes", async () => {
+    const records: StateRecord[] = [
+      buildRecord("queue.entry", "queue.entries:GH-320", 1, {
+        schema: "delivery.queue.entry.v1",
+        ref: "GH-320",
+        priority: 5,
+        recordedAt: "2026-11-07T10:00:00Z",
+      }),
+    ];
+    for (let index = 0; index < 17; index += 1) {
+      records.push(
+        buildRecord("audit.invocation", `audit.bulk:${index + 1}`, index + 2, {
+          sentinel: SENTINEL,
+          blob: "x".repeat(1_000_000),
+        }),
+      );
+    }
+    const live = await createLiveServiceCli("tc01", records);
+    try {
+      const listed = await live.run(["queue", "list", "--json"]);
+      expect(listed.exitCode, `${listed.stdout}\n${listed.stderr}`).toBe(0);
+      expect(`${listed.stdout}${listed.stderr}`).not.toContain("state.service.unavailable");
+
+      const added = await live.run(["queue", "add", "GH-901", "--json"]);
+      expect(added.exitCode, `${added.stdout}\n${added.stderr}`).toBe(0);
+      expect(`${added.stdout}${added.stderr}`).not.toContain("state.service.unavailable");
+
+      const relisted = await live.run(["queue", "list", "--json"]);
+      expect(relisted.exitCode, `${relisted.stdout}\n${relisted.stderr}`).toBe(0);
+      const listData = JSON.parse(relisted.stdout) as {
+        readonly data?: { readonly entries?: readonly { readonly ref?: string }[] };
+      };
+      const refs = (listData.data?.entries ?? []).map((entry) => entry.ref);
+      expect(refs).toContain("GH-320");
+      expect(refs).toContain("GH-901");
+
+      const transport = createSyncClientTransport(live.backend.server);
+      const client = createStateServiceClient({
+        identity: identityForLiveRoot(live.projectRoot),
+        transport,
+        client: TEST_CLIENT_IDENTITY,
+      });
+      const read = client.readRecords();
+      expect(read.ok).toBe(true);
+      if (read.ok) {
+        expect(read.value.records.length).toBe(records.length + 1);
+        const sequences = read.value.records.map((record) => record.sequence);
+        expect(sequences).toEqual([...sequences].sort((left, right) => left - right));
+        expect(new Set(sequences).size).toBe(sequences.length);
+      }
+    } finally {
+      live.dispose();
+    }
+  });
+});
+
 describe("AC-10 narrow family reads transmit no unrelated records", () => {
   test("AC-10 queue list, queue add and lanes list transmit only allowed family records", async () => {
     const live = await createLiveServiceCli("ac10", liveGroupRecords());

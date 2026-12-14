@@ -530,7 +530,12 @@ export const createStateServiceServer = (
               refusalReason("service-unavailable", "the shard is unavailable"),
             );
           }
-          const read = engine.readRecordsAt(frame.readRecords.atSeq, frame.readRecords.keyPrefix);
+          const read = engine.readRecordsAt(frame.readRecords.atSeq, frame.readRecords.keyPrefix, {
+            ...(frame.readRecords.cursor === undefined
+              ? {}
+              : { cursor: frame.readRecords.cursor }),
+            ...(frame.readRecords.limit === undefined ? {} : { limit: frame.readRecords.limit }),
+          });
           return read.ok
             ? { frame: "response", requestId, operation: "readRecords", body: asBody(read.value) }
             : refusalFrame(requestId, read.error);

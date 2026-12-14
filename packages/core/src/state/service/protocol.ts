@@ -212,6 +212,10 @@ export const decodeStateServiceFrame = (
   } catch {
     return malformed("the frame payload is not JSON");
   }
+  const paginationDetail = malformedReadRecordsPaginationDetail(parsed);
+  if (paginationDetail !== undefined) {
+    return malformed(paginationDetail);
+  }
   const frame = parseStateServiceFrame(parsed);
   if (frame === undefined) {
     return malformed("the frame does not match a declared state.protocol.v1 shape");
@@ -319,12 +323,47 @@ const parsePinnedRead = (value: unknown): StateServicePinnedRead | undefined => 
   };
 };
 
+const CANONICAL_CURSOR_PATTERN = /^[1-9][0-9]*$/u;
+
+const isCanonicalReadCursor = (value: unknown): value is string =>
+  isString(value) &&
+  CANONICAL_CURSOR_PATTERN.test(value) &&
+  Number.isSafeInteger(Number(value));
+
+const isPositiveReadLimit = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+
+const readRecordsPaginationDetail = (value: unknown): string | undefined => {
+  if (!isRecord(value)) return undefined;
+  const { cursor, limit } = value;
+  if (cursor !== undefined && !isCanonicalReadCursor(cursor)) {
+    return "the readRecords cursor is not a canonical positive decimal integer string";
+  }
+  if (limit !== undefined && !isPositiveReadLimit(limit)) {
+    return "the readRecords limit is not a positive integer";
+  }
+  return undefined;
+};
+
+const malformedReadRecordsPaginationDetail = (parsed: unknown): string | undefined => {
+  if (!isRecord(parsed)) return undefined;
+  if (parsed.frame !== "request" || parsed.operation !== "readRecords") return undefined;
+  return readRecordsPaginationDetail(parsed.readRecords);
+};
+
 const parsePinnedRecordsRead = (value: unknown): StateServicePinnedRecordsRead | undefined => {
   if (!isRecord(value)) return undefined;
-  const { atSeq, keyPrefix } = value;
+  const { atSeq, keyPrefix, cursor, limit } = value;
   if (!isNonNegativeInteger(atSeq)) return undefined;
   if (keyPrefix !== undefined && !isString(keyPrefix)) return undefined;
-  return { atSeq, ...(keyPrefix !== undefined ? { keyPrefix } : {}) };
+  if (cursor !== undefined && !isCanonicalReadCursor(cursor)) return undefined;
+  if (limit !== undefined && !isPositiveReadLimit(limit)) return undefined;
+  return {
+    atSeq,
+    ...(keyPrefix !== undefined ? { keyPrefix } : {}),
+    ...(cursor !== undefined ? { cursor } : {}),
+    ...(limit !== undefined ? { limit } : {}),
+  };
 };
 
 const parseAppendRequest = (value: unknown): StateAppendRequest | undefined => {
