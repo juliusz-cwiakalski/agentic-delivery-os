@@ -8,7 +8,6 @@
  * command is claimed that is not composed.
  */
 
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
@@ -69,6 +68,7 @@ import {
   readDispatchAuthorityFact,
   readDispatchIdentityMarkerText,
   readHostIndexFile,
+  commitlintExecFileRunner,
   readLocalPmContext,
   readOwnerHoldMarker,
   readPmNotesText,
@@ -3877,10 +3877,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return [];
       }
     };
-    // GH-520 DEC-04: the orchestration passes the tier-aware bound — the
-    // 120 s per-step ceiling for the fast tier and no per-step kill for the
-    // full tier, whose steps may legitimately run the whole battery.
-    const GATE_RUN_STEP_OUTPUT_MAX_BYTES = 32 * 1024 * 1024;
+    // GH-520 DEC-04: the orchestration passes the tier-aware bound through
+    // the injected spawn port — the fast tier carries 120_000 ms from
+    // context.timeoutMs, while the full tier passes undefined and this port
+    // forwards 0 (execFile timeout 0 means no per-step kill), so a full-tier
+    // step may legitimately run the whole battery.
     const GATE_RUN_SPAWN_REFUSED_EXIT_CODE = 1;
     const gateRunPorts: GateRunPorts = {
       readHead: () => {
@@ -3920,33 +3921,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       spawnStep: async (argv, context) => {
         const [file, ...args] = argv;
         if (file === undefined) return { exitCode: GATE_RUN_SPAWN_REFUSED_EXIT_CODE };
-        const result = await new Promise<{
-          readonly stdout: string;
-          readonly stderr: string;
-          readonly status: number;
-        }>((resolve) => {
-          execFile(
-            file,
-            args,
-            {
-              cwd,
-              encoding: "utf8",
-              maxBuffer: GATE_RUN_STEP_OUTPUT_MAX_BYTES,
-              ...(context.timeoutMs === undefined ? {} : { timeout: context.timeoutMs }),
-            },
-            (error, stdout, stderr) => {
-              if (error === null) {
-                resolve({ stdout, stderr, status: 0 });
-                return;
-              }
-              const code = (error as { readonly code?: unknown }).code;
-              resolve({
-                stdout,
-                stderr,
-                status: typeof code === "number" ? code : 1,
-              });
-            },
-          );
+        const result = await commitlintExecFileRunner(file, args, {
+          cwd,
+          timeout: context.timeoutMs ?? 0,
         });
         return {
           exitCode: result.status,
