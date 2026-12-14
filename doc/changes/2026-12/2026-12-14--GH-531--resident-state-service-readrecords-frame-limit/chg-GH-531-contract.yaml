@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-531"
-revision: 5
+revision: 6
 generatedBy: "contract revise@0.1.0"
 title: "Paginate resident state service readRecords and refuse oversize frames promptly"
 kind: "fix"
@@ -55,8 +55,8 @@ facts:
      check: {kind: "read", target: "packages/core/src/state/service/server.ts#createStateServiceServer", observed: "readRecords calls engine.readRecordsAt(atSeq, keyPrefix) once and returns one response frame (server.ts:525-537), while encodeOrEmpty returns new Uint8Array(0) when encodeStateServiceFrame refuses (server.ts:171-174) and processOne/receive use it (server.ts:684-718)."}}
   - {id: "VFACT-04", statement: "The engine readRecordsAt scans all retained records in sequence order and filters only by atSeq and optional keyPrefix with no pagination.",
      check: {kind: "read", target: "packages/core/src/state/service/engine.ts#createStateServiceEngine", observed: "readRecordsAt checks the pinned sequence then iterates records in order, breaking after record.sequence > atSeq and filtering by record.key.startsWith(keyPrefix), returning every match at once (engine.ts:462-478)."}}
-  - {id: "VFACT-05", statement: "The client issues one readRecords request per pinned shard, expects exactly two reply frames per exchange, and maps frame-oversize to a classified existing state failure.",
-     check: {kind: "read", target: "packages/core/src/state/service/client.ts#createStateServiceClient", observed: "readRecords and composeReadRecords send operation readRecords with atSeq and optional keyPrefix and copy body.records once (client.ts:340-380, 456-482); exchangeOnce expects two frames from one transport exchange (client.ts:196-238) and codeOfRefusal maps frame-oversize to state.store.unknown by default (client.ts:105-116)."}}
+  - {id: "VFACT-05", statement: "The client issues one readRecords request per pinned shard, expects exactly two reply frames per exchange, returns status-snapshot recordCount evidence on a single shard, and maps frame-oversize to a classified existing state failure.",
+     check: {kind: "read", target: "packages/core/src/state/service/client.ts#createStateServiceClient", observed: "readRecords sends operation readRecords with atSeq and optional keyPrefix and copies body.records once, then returns evidenceFor(identity, snapshot?.records ?? 0) using the status snapshot's shard total (client.ts:456-489) while composeReadRecords returns composedEvidence(records.length, atSeq, unreadable) (client.ts:336-374); exchangeOnce expects two frames from one transport exchange (client.ts:196-238) and codeOfRefusal maps frame-oversize to state.store.unknown by default (client.ts:105-116)."}}
   - {id: "VFACT-06", statement: "The synchronous socket client transport reads exactly two reply frames per exchange with a 10,000 ms timeout and 32 MiB maxBuffer, so page-per-exchange pagination needs no transport change.",
      check: {kind: "read", target: "packages/adapters/src/service/transport.ts#createNodeServiceClientTransport", observed: "the child script writes two request frames, collects replies until output.length === 2, and exits at a 10,000 ms timeout (transport.ts:110-151); spawnSync uses timeoutMs ?? 10_000 and maxBuffer 32 * 1024 * 1024, and splitFrames returns the first two frames (transport.ts:202-235)."}}
   - {id: "VFACT-07", statement: "Queue app reads use one unfiltered store.readRecords() snapshot shared by queue entries, removals, dependencies, leases, parks, incidents and admission checks.",
