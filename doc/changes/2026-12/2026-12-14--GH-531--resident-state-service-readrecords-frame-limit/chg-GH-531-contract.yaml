@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-531"
-revision: 19
+revision: 20
 generatedBy: "contract set@0.1.0"
 title: "Paginate resident state service readRecords and refuse oversize frames promptly"
 kind: "fix"
@@ -145,9 +145,9 @@ work:
         - "packages/core/src/state/service/engine.ts"
         - "packages/core/src/state/service/client.ts"
         - "packages/core/src/state/service/server.ts"
-        - {path: "tests/behaviour/state-service-protocol.test.ts", access: "read"}
-        - {path: "tests/behaviour/state-service-routing.test.ts", access: "read"}
-        - {path: "tests/behaviour/state-service-fallback.test.ts", access: "read"}
+        - "tests/behaviour/state-service-protocol.test.ts"
+        - "tests/behaviour/state-service-routing.test.ts"
+        - "tests/behaviour/state-service-fallback.test.ts"
         - "tests/structure/content-inventory.test.ts"
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - {path: "packages/adapters/src/service/transport.ts", access: "read"}
@@ -178,8 +178,8 @@ work:
         - "packages/core/src/app/dispatch-ledger.ts"
         - "packages/core/src/app/daemon.ts"
         - "packages/core/src/state/service/server.ts"
-        - {path: "tests/behaviour/state-service-fallback.test.ts", access: "read"}
-        - {path: "tests/behaviour/state-service-socket.test.ts", access: "read"}
+        - "tests/behaviour/state-service-fallback.test.ts"
+        - "tests/behaviour/state-service-socket.test.ts"
       steps:
         - id: "PH-02-S01"
           action: "Narrow queue app reads: route every unfiltered store.readRecords() in packages/core/src/app/queue.ts through store.readRecords(\"queue.\") while keeping caller-supplied views, so queue entries, removals, dependencies, leases, parks, incidents, admission checks and mutation before/after verification transmit only queue records"
@@ -238,5 +238,5 @@ flags:
   risks: []
 notes:
   - {name: "declared-constants", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "Declared constants: STATE_SERVICE_READ_RECORDS_PAGE_MAX_BYTES = 8_388_608 bytes of encoded records payload per page (half of STATE_SERVICE_MAX_FRAME_BYTES = 16,777,216); STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS = 1_000 records per page; limit is a positive integer clamped to 1,000; pagination is active whenever cursor or limit is present, with omitted cursor starting at the first match and omitted limit defaulting to 1,000; cursor is a service-issued canonical positive decimal integer token equal to the last returned record's sequence; a non-canonical or non-numeric cursor and a non-positive or non-integer limit are refused frame-malformed; a cursor above atSeq returns an empty page with no nextCursor; nextCursor is present exactly while more matching records remain at atSeq; a request omitting both cursor and limit keeps the unpaginated full-list shape; the client sends limit = 1,000 and follows nextCursor; the transport keeps its delivered 10,000 ms timeout, two-frame exchange and 32 MiB maxBuffer."}
-  - {name: "preflight-and-suite-choice", readBy: ["coder", "readiness-reviewer"], text: "Preflight executes every declared command, so every cmd-* definition runs files that exist on base and no new test file path is declared; the four existing state-service suites carry the committed acceptance cases AC-08..AC-13 declared access: read and authored by @acceptance-author, so the pre-delivery lint sees no declared write path in the diff; each cmd-* passes a negative test-name pattern that skips the expected-red AC-08..AC-13 cases on base while executing the same files, and the full suite runs under the ts-aggregate CI gate in PH-03 after implementation. pnpm check is cited as the ts-aggregate CI gate because commandPolicy.allow excludes it as an inline command. The new contract exports require updating tests/structure/content-inventory.test.ts and tests/fixtures/ports/v1-contract-inventory.json in PH-01; the five-package minor changeset is added in PH-03."}
+  - {name: "preflight-and-suite-choice", readBy: ["coder", "readiness-reviewer"], text: "Preflight executes every declared command, so every cmd-* definition runs files that exist on base and no new test file path is declared; the four existing state-service suites are declared write paths in PH-01/PH-02 because the coder adds the non-acceptance proof cases TC-01..TC-05 there, while the committed acceptance cases AC-08..AC-13 are authored by @acceptance-author and must not be edited; each cmd-* passes a negative test-name pattern that skips the expected-red AC-08..AC-13 cases on base while executing the same files, and the full suite runs under the ts-aggregate CI gate in PH-03 after implementation. pnpm check is cited as the ts-aggregate CI gate because commandPolicy.allow excludes it as an inline command. The new contract exports require updating tests/structure/content-inventory.test.ts and tests/fixtures/ports/v1-contract-inventory.json in PH-01; the five-package minor changeset is added in PH-03."}
   - {name: "scope-and-compatibility", readBy: ["reviewer", "readiness-reviewer"], text: "state.protocol.v1 stays the protocol version and the pagination fields are additive optional fields; no frame type, error-table row or refusal reason is added. Queue narrowing applies the queue. prefix to packages/core/src/app/queue.ts and family key prefixes to dispatch-ledger.ts (with appendLedger extended to take the family key prefix) and daemon.ts; queue/lanes envelopes, scheduling semantics and offline file path are unchanged. TDR-0090 and TDR-0092 are not edited; no sibling ticket is absorbed; docs changed are feature-state-layer.md and feature-scheduling-engine.md."}
