@@ -1,0 +1,351 @@
+change_id: GH-476
+title: "Peak buffer parks lanes at 04:00Z and consumes the owner's 04:00-06:00Z gap"
+branch: fix/GH-476/late-peak-buffer-gap
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: >-
+      Intake 2026-12-13. Ticket GH-476 read from GitHub; milestone "M6: Efficient
+      change delivery" is attached; branch fix/GH-476/late-peak-buffer-gap created
+      from the main-tools tip 658e7b400 (equal to origin/main-tools). Scope is the
+      ticket's exact acceptance: the committed policy's late peak window
+      (06:00-10:00Z, delivery and paid profiles) carries bufferBeforeSeconds 7200,
+      so the in-lane lane watch opens the late window at 04:00Z and parks a lane
+      from 04:00Z, consuming the owner's 04:00-06:00Z weekday gap. The fix is the
+      intended 300-second stop margin (bufferBefore 300), with the early window's
+      declared buffers unchanged, a regression test on both committed profiles,
+      and current-truth docs reconciled. No authority, permission, merge-policy or
+      decision-policy change; #475, #487, #458 and #490 are not absorbed.
+      `.jaiship/config.yaml` is in the surface map's `protected` list, so this
+      change takes protected-path and the owner gate.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Contract written by @contract-author at revision 5 and validated: six criteria
+      AC-01..AC-06, 12 verified facts, five decisions plus two open questions with
+      defaults, six proof obligations and four test cases (TC-01..TC-04 in one new
+      suite tests/behaviour/peak-window-gap-policy.test.ts), two phases (PH-01 coder:
+      config + regression test + changeset; PH-02 doc-syncer: adopted-policy guide,
+      four spec pages read-only), five risks. Flags confirmed by the PM seat
+      (`contract classify --confirm first-of-a-kind,irreversible,protected-path
+      --role pm`): protected-path from .jaiship/config.yaml, irreversible from
+      .changeset/**, first-of-a-kind history-derived. `lint change` pass (reached
+      measures), `preflight` pass 7/7 checks 0 misses, `plan validate` valid tier
+      full. The protected-path owner gate is open as questions ref 1 (`--no-default`),
+      so the merge is gated until the owner signs; a live lane held the state lock
+      twice and the bounded `--wait-ms 120000` fence cleared it.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Pre-code read round 1: NOT_READY (readiness-review/readiness-iter-1.md).
+      Findings grouped by root cause. (a) Step-path declarations disagree with their
+      phase entries (RFIND-01 material, contract): PH-02-S02 lists the four spec
+      pages as bare step paths, which the projection reads as write/modify, while the
+      phase declares access read and the action says no spec page is edited, and the
+      promised no-edit record has no declared home; PH-01-S02/S03 step paths default
+      to modify while the phase declares add. Lint does not catch it because
+      `declaredPathsOf` dedupes by path and the phase read entry wins, so a step
+      executor still reads write. (b) The ticket's second acceptance bullet (the
+      overlay comment and the effective config agree) was not traced to a criterion
+      or proof, and DEC-02 omits the ticket's overlay evidence (RFIND-02 useful).
+      (c) The property criterion AC-04 quantifies every instant while PROOF-04 scans
+      minutes and states no constancy lemma (RFIND-03 useful). (d) GH-437's lane
+      death (04:15Z, no park, no commit) is outside this fix and unnamed
+      (RFIND-04 useful, route pm). (e) The flags note says contract and thin-coverage
+      were "recorded as removed" while flags.removed is empty (RFIND-05 useful).
+      Reopened contract with RFIND-01; RFIND-02, RFIND-03 and RFIND-05 go to
+      @contract-author in the same revision; RFIND-04 is settled by a PM record.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Retro (rework at pre-code read). The contract author wrote step paths as bare
+      strings where the phase declared read or add, and the lint's dedupe hid the
+      mismatch, so the first reader found a material inconsistency that a one-line
+      self-check would have caught. Prevention for the next contract: when a step's
+      path set repeats a phase entry, repeat the phase's access/edit on the step
+      entry, and when the ticket carries an acceptance bullet about an operator
+      overlay or a comment, trace it to a criterion and its proof in the first pass.
+      Also: a process finding routed to the PM must be recorded, not silently
+      absorbed.
+    type: retro
+    date: "2026-12-13"
+  - text: >-
+      Pre-code read round 2: READY (readiness-review/readiness-iter-2.md,
+      contract revision 8). The delta was reviewed only over the changed sections
+      plus a regression check: PH-02-S02 spec pages now read `access: read`,
+      PH-02 handover `required: true` and PH-02-S02 names the four-page no-edit
+      handover as the record, PH-01-S02/S03 `edit: add` (RFIND-01); AC-07, PROOF-07
+      and TC-05 trace the committed 300s margin to the overlay comment, VFACT-05
+      cites the 2026-12-09 ticket evidence and DEC-02 explains committed-vs-resolved
+      (RFIND-02); AC-04/PROOF-04/TC-04 agree exactly on every whole second
+      04:05:00Z-05:54:59Z for both profiles with the 04:04:59Z and 05:55:00Z
+      boundaries and the constancy statement (RFIND-03); the flags note matches
+      flags.removed empty (RFIND-05). No new findings; every facet PASS. All five
+      findings settled, DoD met. The protected-path owner gate (questions ref 1)
+      remains the separate merge gate. `workflow next` recorded pre_code_read
+      complete and the fold moved to delivery.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Delivery BLOCKED at PH-01's phase commit, then remediated through the contract.
+      The coder landed PH-01-S01 68b202a2c (the committed-config edit) and the S02/S03
+      step events, but `jaiship commit GH-476 --from-phase PH-01` refused
+      `commit.commitlint-failed` (subject 88 > 72, sentence-case) because the derived
+      subject is `chore(GH-476): <stored phase title>` with a long capitalised title;
+      the two new files stayed untracked and ride the phase commit. Independently, the
+      phase's declared `ts-test` gate is red because
+      tests/structure/provider-policy-adoption-reference.test.ts hard-pins both
+      profiles' late window at bufferBeforeSeconds 7200 (DELIVERY_WINDOWS/PAID_WINDOWS)
+      and that path is not in PH-01's declared paths. Raised RFIND-06 (material,
+      contract, route contract-author) and reopened contract. Remediation: shorten
+      both phase titles to lowercase verb phrases whose derived subject is at most 72
+      characters, declare the pin suite in PH-01 and add a step to move its two
+      committed-window pins from 7200 to 300 (the entry-level 7200 pin at line 1912
+      stays), then resolve RFIND-06.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Retro (second rework, at the PH-01 phase commit). Two contract defects reached
+      delivery: the phase titles were never checked against the commit primitive's
+      72-character subject cap, and no one searched the suites that pin the committed
+      policy values, so a 7200 pin outside the declared paths failed the phase's own
+      test gate. Prevention: run `jaiship commit GH-476 --dry-run --from-phase PH-nn`
+      for every phase while authoring the contract, and grep the values being changed
+      across tests/ (here `bufferBeforeSeconds: 7200`) so every pinning suite is a
+      declared path before delivery starts.
+    type: retro
+    date: "2026-12-13"
+  - text: >-
+      Delivery evidence. PH-01: PH-01-S01 68b202a2c (the two-line committed-config
+      edit), S02/S03 step events, PH-01-S04 3624ce852 (pin suite
+      DELIVERY_WINDOWS/PAID_WINDOWS late bufferBeforeSeconds 7200->300, entry-level
+      7200 pin untouched), phase commit 2aeef0815. Verify: peak-window-gap-policy
+      11/11, pin suite 52/52, pnpm typecheck exit 0, and the suite is red on the base
+      config (6 fail/5 pass). PH-02 (doc-syncer): PH-02-S01 78e7536, PH-02-S02
+      aabb4fe with the handover recording the four spec pages read and unchanged;
+      the guide's adopted-policy section now states the lane-watch 300s margin, the
+      usable 04:05-05:55Z gap and that no overlay is required, while the entry-level
+      admission pause (subscription 7200s at 04:00Z, paid 0s at 06:00Z) is unchanged.
+      Verify: doc-conformance 76/76, doc-distribution guard OK (96 docs). The PH-02
+      phase commit found nothing stageable because the step commits had already
+      staged the guide, events and handover; no hand-commit was made.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Owner gate blocks the fold; lane stops. All declared write paths are written,
+      so `lint change` now fails only on `change.map.protected`: the diff touches
+      `.jaiship/config.yaml`, the contract carries protected-path, but the owner's
+      signature (questions ref 1, `blockers answer GH-476 1 --flag protected-path`)
+      is unsigned. The `contract` guard reads the latest lint outcome, so the fold
+      cannot leave contract until the owner signs; the PM cannot forge the
+      signature. The delivery work is complete and committed ahead of the fold
+      because reopening contract mid-delivery makes the lint's path rule run over
+      the already-started diff, so the phase edit that satisfies it (PH-01-S04 and
+      the PH-02 guide) had to land first. The pre-code round 3 ceiling was raised
+      with a recorded reason to settle RFIND-06, the coder-raised material contract
+      defect. Also recorded: `commit --from-phase` cannot compose a subject from any
+      lint-valid phase title (a capitalised verb is sentence-case to commitlint);
+      `commit --phase delivery` is the delivered fallback (GH-482/GH-493).
+    type: blocker
+    date: "2026-12-13"
+  - text: >-
+      Pre-code read round 3: READY (readiness-review/readiness-iter-3.md,
+      contract revision 11). RFIND-06 established: the pin suite is a declared PH-01
+      write path with PH-01-S04, its two late-window constants read 300 and the
+      entry-level admission pin still reads 7200; both suites pass 63 tests / 815
+      expects. PH-01's config lines 119/152 read 300 on both profiles and the suite
+      asserts TC-01..TC-05 as claimed; PH-02's guide keeps the lane-watch layer
+      distinct from the entry-level admission pause, states no overlay is required,
+      and the four spec pages are confirmed unchanged. No new finding; all six
+      findings closed, DoD met. The only remaining fold block is the designed
+      protected-path owner gate; the PM cannot sign it.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Review round 3 (reader reviewer, verdict pass) at head 6fc2c7f09; the round
+      ceiling read allowed=no (large change, ceiling 3) before the verdict, and this
+      is the closing round. Findings grouped by root cause: the contract root
+      (RFIND-01 step-path access, RFIND-06 pinning suite undeclared) is closed, the
+      contract useful set (RFIND-02 untraced overlay acceptance) is closed, and the
+      coverage (RFIND-03), process (RFIND-04) and fact (RFIND-05) findings are
+      closed; no finding stands open. No state was reopened by the round. DoD met:
+      six criteria with recorded obligations, no open finding, both suites green and
+      the committed policy reading 300 on delivery and paid. The fold still reads
+      contract because the latest `lint change` fails on `change.map.protected`, the
+      designed protected-path owner gate (questions ref 1); the PM does not sign it
+      and the merge stays gated for the owner.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Commit-range gate over the change's own range: VERDICT PASS, base main-tools
+      merge-base 658e7b400e1330b5f36b9a5e159832f6e35499fc, head
+      6fc2c7f0940cc27a97992a2fed2831bf7d66e4a7, 42 commits in range, 0 offending
+      commits, mode none, commitlint resolved to node_modules/.bin/commitlint
+      (repository-local origin).
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Quality gates: `pnpm check` PASS, exit 0, run at head 1c3815a4c with
+      TMPDIR=$PWD/tmp/tmpdir, log tmp/tmpdir/GH-476-pnpm-check.log (2773 lines, ~31
+      minutes). 21 checks green in order: lint (4015 files, 0 errors; 187 warnings
+      and 105 infos are non-fatal advisories), format:check (3867 files), typecheck
+      (build + six packages + tests/types), changeset-precheck (1 changeset against
+      origin/main-tools, 13 changed paths), test (15820 pass, 4 skip, 0 fail, 194175
+      expects, 15824 tests across 1913 files), check:boundaries (depcruise 636
+      modules/2111 deps, ambient-globals, workspace-entrypoints,
+      secret-read-boundary), allowlist-tripwire (122 surfaces, 0), check:memory
+      (0 errors, 0 advisories), check:forbidden-literals (7/7, 0), new-code-naming
+      (3069 files, 0), check:vocabulary-prose (79, 0), check:namespace-tree,
+      id-prefix-register (0), harness-seat-binding (24 agents, 0),
+      prompt-conformance (18 clean), v1-frontmatter (42, 0), help-guide-coverage,
+      contract-schema-examples (2 valid, 4 negatives refused), surface-map,
+      retired-phase-callers, exports-parity (5 publishables). No failing check and no
+      timeout. AC-06 is satisfied by this run.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      DoD check: `brief change` reports missing none; the six criteria carry their
+      recorded obligations and both declared suites are green; handover PH-02 is done
+      with no deviation and PH-01/PH-02 carry their per-phase evidence commits
+      (2aeef0815, aabb4fecd); all six findings are settled (RFIND-01..06 closed). The
+      only unmet items the brief reports are the protected-path owner gate
+      (open-items questions ref 1, `--no-default`) and its `irreversible` rollback
+      and sign-off add-on, both owner acts; the PM does not sign them, so the fold
+      stays at contract and the merge stays gated.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Platform block at the closing evidence commit. `jaiship commit GH-476` refuses
+      `commit.atomic-abort` with `state.store.torn` and lands nothing; `state verify`
+      reports `state.store.torn at record 1`, `state service migrate --dry-run`
+      reports `the ledger is torn (sequence-gap) at record 1`, and `state service
+      start --foreground` exits 2 with the same identity. The invoking store is the
+      shared clone root ~/.jaiship-state/projects/agentic-delivery-os-gh-288-2c548742
+      (ledger.default.jsonl 201340 bytes, index.default.sqlite 67686400 bytes, both
+      written 07:07 local; an `archive/` sibling appears at 06:42, consistent with a
+      closeout rotation leaving the surviving ledger's first frame at a sequence
+      above 1). This revision composes no salvage or store-repair verb (`state`
+      offers service, repair-of-open-items, migrate, apply, verify, fence; `db` and
+      `doctor` refuse as not in the composed set), so the PM cannot truncate or
+      salvage the tail, and none may hand-edit the store. The pm-notes entries
+      recorded this session after head 1c3815a4c remain uncommitted for that reason.
+      Owner/operator act required: salvage or restore the clone store, then rerun the
+      closing commit, push and CI read.
+    type: blocker
+    date: "2026-12-13"
+  - text: >-
+      Push and CI read on the torn store. `jaiship push GH-476` returned
+      lanePush=pushed head=1c3815a4c9ce13f9c7eed39696d08277c573a2cf with
+      recorded=false: the branch is on origin and its durable record did not land,
+      the designed partial outcome when the store is unavailable. The first push of
+      this branch is what makes any CI and any pull request possible. One CI read at
+      that head: `jaiship verify gates GH-476 --head 1c3815a4c...` refused
+      `verify.gates.unavailable`, and `gh run list` shows one queued `CI` run
+      (databaseId 49075075608, created 2026-12-13T06:07:51Z, status queued,
+      conclusion empty). CI decision label: pending. No mergeability is claimed: the
+      CEO verifies and merges. The branch head carries the delivery and the review
+      verdict 3 record (6fc2c7f09, 980eeb84e, 1c3815a4c); the pm-notes evidence
+      entries written after 1c3815a4c are uncommitted pending the store repair.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Pull request opened: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/514
+      (PR #514), head fix/GH-476/late-peak-buffer-gap 1c3815a4c, base main-tools, not
+      a draft, no labels. Title stored by GitHub is byte-identical to
+      deliveryRequest.title ("fix(GH-476): leave only the 300-second stop margin on
+      the late peak window") and the body is byte-identical to
+      deliveryRequest.description (2228 bytes, cmp clean); no section was added,
+      removed or regenerated. Lane stops at PR-open for CEO verification and merge.
+      Merge remains gated on two things: the protected-path owner signature
+      (open-items questions ref 1) and green CI on the head.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Store skew resolved and the lane closed its tail. The tear was binary skew, not
+      damage: this worktree's PATH resolved the dev build
+      node_modules/.bin/jaiship (built 06:40 from base 658e7b400), which predates
+      #512 "shard state per change with a bounded archive" (merged 06:41:52 local;
+      the archive/ sibling appears at 06:42), so it read the sharded shared clone
+      ledger as a sequence gap at record 1. The reconciled product binary
+      ~/.local/bin/jaiship (build 0010bdc) verifies 63419 records and
+      lands every typed write. With it: evidence commit f18c7861f; `sync`
+      outcome=synced consumed=true iteration=1 baseHead=0010bdc, head
+      f18c7861f -> bc8b49cde, recorded=true, behind=false; range gate PASS over 46
+      commits with 0 offending (merge-base 0010bdc, commitlint
+      node_modules/.bin/commitlint); `push` lanePush=pushed head=bc8b49cde
+      recorded=true; one CI read at bc8b49cde refused verify.gates.unavailable
+      (checks not yet registered), so the decision label is pending and no
+      mergeability is claimed.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      Retro (platform, cost about 20 minutes and two refusals). The lane ran the
+      worktree's dev CLI while another lane migrated the shared clone store with the
+      tip product, so every typed write refused `state.store.torn` after #512
+      merged; the refusal named a store defect that was really binary skew, and
+      `state verify`, `state service migrate --dry-run` and `state service start`
+      all reproduced it consistently. Prevention for the next lane: when `state
+      verify` reports torn at record 1, compare `jaiship --version`'s build id with
+      the installed product's (`~/.local/bin/jaiship --version`) before
+      treating the store as damaged; a build older than the newest state-layer merge
+      means the binary must be reconciled, not the store salvaged. The push seam was
+      unaffected and landed the branch before its record, which is why the PR could
+      open at all.
+    type: retro
+    date: "2026-12-13"
+  - text: >-
+      Aggregate quality gate at head 1c3815a4c: `TMPDIR=$PWD/tmp/tmpdir pnpm check`
+      exit 0, all 21 checks pass, no failing check and no timeout. Evidence in the
+      run: lint 4015 files 0 errors (187 warnings, 105 infos), format:check 3867
+      files, typecheck build + 6 packages + tests/types, changeset-precheck
+      satisfied (1 changeset, 13 changed paths), test 15820 pass / 4 skip / 0 fail
+      over 15824 tests in 1913 files (194175 expect calls), boundaries depcruise 636
+      modules / 2111 deps plus the three sibling checks, allowlist-tripwire 122
+      surfaces 0 matches, memory 3 records 0 errors, forbidden-literals 7/7 scopes,
+      new-code-naming 3069 files, vocabulary-prose 79 files, namespace-tree,
+      id-prefix-register, harness-seat-binding 24 agents, prompt-conformance 18
+      prompts, v1-frontmatter 42 files, help-guide-coverage,
+      contract-schema-examples (2 valid / 4 negatives refused), surface-map,
+      retired-phase-callers, exports-parity (5 publishables, attw pass). AC-06 is
+      met by this run.
+    type: info
+    date: "2026-12-13"
+  - text: >-
+      CI privacy-literal remediation at merged head 12420c518 (origin/main-tools
+      merged into fix/GH-476/late-peak-buffer-gap): the scan flagged
+      private.absolute-user-path in this file's store-skew and retro notes, which
+      quoted an owner home path for the installed binary. Reworded both to the
+      `~/.local/bin/jaiship` form; the scan now reports 0 violations over 6648
+      files, privacy suites plus envelope policy pass 134 tests, typecheck and
+      changeset-precheck pass, and commit-range lint reports 48 commits / 0
+      offending.
+    type: retro
+    date: "2026-12-14"
+  - text: >-
+      Merge-forward and aggregate quality gates at head 15b51d112
+      (origin/main-tools e342b94 merged; merge commit 15b51d112). Recorded with
+      the installed CLI `jaiship verify gates GH-476 --quality-gates --no-service
+      --json`: exit 0, gateSet delivery.quality-gates.v1 (8 gates), 8 passed,
+      0 failed, 0 unknown, command `bun run check`, status 0, totalMs 1036305,
+      test tail 16056 pass / 4 skip / 0 fail, 198296 expects across 1940 files.
+      Host CPU accommodation per CEO-D-232: the recorder ran with
+      GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=commit.gpgsign
+      GIT_CONFIG_VALUE_0=false and BUN_OPTIONS="--timeout=15000" so temp-repo
+      commits in tests do not invoke host GPG under load; no product code,
+      test, or configuration was weakened for the accommodation. Commit-range
+      gate over base e342b9408: VERDICT PASS, 54 commits in range, 0 offending
+      commits, commitlint node_modules/.bin/commitlint (repository-local).
+    type: info
+    date: "2026-12-14"
