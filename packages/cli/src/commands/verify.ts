@@ -249,10 +249,7 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
       ) {
         return { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error };
       }
-      if (
-        invocation.flags["--quality-gates"] !== undefined &&
-        grammar.subcommand !== "gates"
-      ) {
+      if (invocation.flags["--quality-gates"] !== undefined && grammar.subcommand !== "gates") {
         return { error: failure("input", "input.value.rejected", GRAMMAR_SUMMARY).error };
       }
       if (tierFlag !== undefined && grammar.subcommand !== "gate-run") {
