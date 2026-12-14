@@ -243,6 +243,12 @@ export const MESSAGE_TEMPLATES: readonly MessageTemplate[] = [
     ],
     body: [
       { kind: "list", from: "payload.guards", item: "fact" },
+      {
+        kind: "paragraph",
+        from: "payload.reason",
+        when: "payload.reason",
+        prefix: "reason ",
+      },
       { kind: "evidence", from: "evidence" },
     ],
     trailers: [REFS, { key: "Workflow-State", from: "payload.state" }, AREAS, GENERATED],

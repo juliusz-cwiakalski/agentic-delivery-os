@@ -170,8 +170,10 @@ const bodyOf = (
     }
     if (section.kind === "paragraph") {
       const text = textOf(resolveMessagePath(context, section.from));
-      if (text.trim().length > 0)
-        blocks.push(wrapMessageText(text, template.limits.lineMax).join("\n"));
+      if (text.trim().length > 0) {
+        const prose = `${section.prefix ?? ""}${text}`;
+        blocks.push(wrapMessageText(prose, template.limits.lineMax).join("\n"));
+      }
       continue;
     }
     if (section.kind === "list") {

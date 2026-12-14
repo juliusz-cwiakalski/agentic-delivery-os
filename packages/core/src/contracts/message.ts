@@ -480,7 +480,12 @@ export type MessageSubjectSpec = {
 
 /** One body section; authored text is never truncated. */
 export type MessageBodySection =
-  | { readonly kind: "paragraph"; readonly from: string; readonly when?: string }
+  | {
+      readonly kind: "paragraph";
+      readonly from: string;
+      readonly when?: string;
+      readonly prefix?: string;
+    }
   | {
       readonly kind: "list";
       readonly from: string;

@@ -31,9 +31,10 @@ import {
   type WorkflowGuardFacts,
   type WorkflowTransitionMerge,
   workflowStateOf,
-  workflowTransitionsOf,
   workflowTransitionPayload,
+  workflowTransitionsOf,
 } from "@delivery-os/core";
+import type { MessageChange, MessageContext, MessageMeta } from "@delivery-os/core/contracts";
 import {
   type BrandIdentity,
   type CapsuleAppendResult,
@@ -47,7 +48,6 @@ import {
   type WorkflowGuardFactObservation,
 } from "@delivery-os/core/contracts";
 import { workflowTransitionsFromRegistry } from "@delivery-os/core/state";
-import type { MessageChange, MessageContext, MessageMeta } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 import {
   renderWorkflowNextText,
@@ -325,11 +325,30 @@ const nextHandler = async (
       if (snapshot !== undefined) runtime.restore?.(snapshot);
       return refusalOf(after.code, after.detail);
     }
-    const committed = await runtime.commit(
-      [after.file],
-      `chore(${changeRef}): reopen preflight`,
-      `reason flag-confirmed:${reopen.confirmationEventKey}`,
-    );
+    const message = buildMessageContext({
+      change: {
+        ref: changeRef,
+        title: document.title,
+        changeType: document.changeType ?? "feat",
+        revision: document.revision,
+      },
+      operation: {
+        kind: "workflow.transition",
+        actor: "workflow",
+        domain: "workflow",
+        command: `workflow reopen ${changeRef} preflight`,
+        at: runtime.nowIso(),
+      },
+      payload: workflowTransitionPayload({
+        state: "preflight",
+        operation: "reopen",
+        reason: `flag-confirmed:${reopen.confirmationEventKey}`,
+        finding: `flag-confirmed:${reopen.confirmationEventKey}`,
+      }),
+      references: { changeRef },
+      meta: runtime.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+    });
+    const committed = await runtime.commit([after.file], message);
     if (!committed.ok) {
       if (snapshot !== undefined) runtime.restore?.(snapshot);
       return refusalOf(committed.code, committed.detail);
