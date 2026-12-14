@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-531"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Paginate resident state service readRecords and refuse oversize frames promptly"
 kind: "fix"
 changeType: "fix"
@@ -117,7 +117,7 @@ proofs:
 work:
   phases:
     - id: "PH-01"
-      title: "Paginate state-service readRecords replies and reassemble pages in the client"
+      title: "Implement paginated readRecords replies and client reassembly"
       goal: "Pinned readRecords accepts optional cursor and limit and returns bounded pages with nextCursor under the declared 8,388,608-byte and 1,000-record bounds, and client.readRecords transparently reassembles all pages across fresh exchanges so stores larger than 16,777,216 bytes answer queue commands and direct reads without state.service.unavailable."
       criteria: ["AC-01", "AC-02", "AC-03"]
       paths:
