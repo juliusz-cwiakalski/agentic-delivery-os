@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-531"
-revision: 8
+revision: 9
 generatedBy: "contract revise@0.1.0"
 title: "Paginate resident state service readRecords and refuse oversize frames promptly"
 kind: "fix"
@@ -135,16 +135,16 @@ work:
         - {path: "packages/adapters/src/service/transport.ts", access: "read"}
       steps:
         - id: "PH-01-S01"
-          action: "Declare the paged read protocol vocabulary: add optional cursor and limit to StateServicePinnedRecordsRead and optional nextCursor to StateServiceRecordsOutcome, export STATE_SERVICE_READ_RECORDS_PAGE_MAX_BYTES = 8_388_608 and STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS = 1_000, validate cursor as non-empty string and limit as positive integer in parsePinnedRecordsRead, re-export the constants from contracts/index.ts, and update tests/structure/content-inventory.test.ts and tests/fixtures/ports/v1-contract-inventory.json for the new exports"
+          action: "Declare the paged read protocol vocabulary: add optional cursor and limit to StateServicePinnedRecordsRead and optional nextCursor to StateServiceRecordsOutcome, export STATE_SERVICE_READ_RECORDS_PAGE_MAX_BYTES = 8_388_608 and STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS = 1_000, validate cursor as a canonical positive decimal integer string and limit as a positive integer in parsePinnedRecordsRead with malformed input refused frame-malformed, re-export the constants from contracts/index.ts, and update tests/structure/content-inventory.test.ts and tests/fixtures/ports/v1-contract-inventory.json for the new exports"
           verify: [{cite: "cmd-protocol"}, {cite: "cmd-inventory"}]
         - id: "PH-01-S02"
-          action: "Implement paginated engine and server readRecords: accept optional cursor and limit, return ascending matching records at or below atSeq after the cursor bounded by min(limit, 1,000) records and 8,388,608 bytes of encoded records payload with nextCursor while more matches remain, refuse frame-oversize when the first match alone exceeds the page bound, keep unpaginated full-list behavior, and forward the fields in the server readRecords route"
+          action: "Implement paginated engine and server readRecords: accept optional cursor and limit, activate pagination when either is present with omitted cursor starting at the first match and omitted limit defaulting to 1,000 capped at 1,000, return ascending matching records at or below atSeq after the cursor bounded by 1,000 records and 8,388,608 bytes of encoded records payload with nextCursor while more matches remain, refuse frame-malformed for a non-canonical/non-numeric cursor or non-positive/non-integer limit, return an empty page with no nextCursor for a cursor above atSeq, refuse frame-oversize when the first match alone exceeds the page bound, keep unpaginated full-list behavior when neither field is present, and forward the fields in the server readRecords route"
           verify: [{cite: "cmd-protocol"}]
         - id: "PH-01-S03"
-          action: "Implement transparent client reassembly: send limit STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS, pin each routed shard's atSeq once, loop on nextCursor across fresh hello+request exchanges, concatenate records in order with no loss or duplicate, keep keyPrefix and evidence recordCount, and fail the whole read classified on any page refusal"
+          action: "Implement transparent client reassembly: send limit STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS, pin each routed shard's atSeq once, loop on nextCursor across fresh hello+request exchanges, concatenate records in order with no loss or duplicate, keep keyPrefix and delivered evidence semantics (single pinned shard evidence.recordCount stays the shard total from its status snapshot, not the filtered or assembled page count; composed multi-shard evidence.recordCount stays the assembled returned count), and fail the whole read classified on any page refusal"
           verify: [{cite: "cmd-routing"}, {cite: "cmd-fallback"}]
         - id: "PH-01-S04"
-          action: "Extend the protocol, routing and fallback suites with a store larger than 16,777,216 bytes, multi-page cursor/limit assertions, client reassembly assertions and a single-record frame-oversize refusal, and run typecheck"
+          action: "Extend the protocol, routing and fallback suites with a store larger than 16,777,216 bytes, multi-page cursor/limit assertions, cursor-only default and cursor-above-atSeq cases, malformed cursor/limit frame-malformed refusals, client reassembly assertions and a single-record frame-oversize refusal, and run typecheck"
           verify: [{cite: "cmd-protocol"}, {cite: "cmd-routing"}, {cite: "cmd-fallback"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-protocol"}, {cite: "cmd-routing"}, {cite: "cmd-fallback"}, {cite: "cmd-inventory"}, {cite: "cmd-typecheck"}]
       dependsOn: []
@@ -167,13 +167,13 @@ work:
           action: "Narrow queue app reads: route every unfiltered store.readRecords() in packages/core/src/app/queue.ts through store.readRecords(\"queue.\") while keeping caller-supplied views, so queue entries, removals, dependencies, leases, parks, incidents, admission checks and mutation before/after verification transmit only queue records"
           verify: [{cite: "cmd-fallback"}, {cite: "cmd-queue-lanes"}]
         - id: "PH-02-S02"
-          action: "Narrow dispatch and daemon ledger reads and appends: make readLedger and appendLedger in dispatch-ledger.ts and daemon.ts pass store.readRecords(spec.keyPrefix) using each family's declared key prefix, preserving record validation, bounds and tie-break behavior"
+          action: "Narrow dispatch and daemon ledger reads and appends: in packages/core/src/app/dispatch-ledger.ts make readLedger call store.readRecords(spec.keyPrefix), extend appendLedger to accept the family keyPrefix alongside its existing kind, recordKey, payload and immutable parameters (or an equivalent spec carrying kind and keyPrefix), use store.readRecords(keyPrefix) for its before and after reads, and update every appendDispatch* call to pass its delivered key prefix constant; in packages/core/src/app/daemon.ts make readLedger and appendLedger call store.readRecords(spec.keyPrefix) using each spec's already-present keyPrefix, preserving record validation, bounds and tie-break behavior"
           verify: [{cite: "cmd-fallback"}, {cite: "cmd-queue-lanes"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S03"
-          action: "Replace encodeOrEmpty with a safe frame encoder in server.ts that on encode failure returns an immediately encoded deterministic refusal frame with the same requestId and declared reason frame-oversize or frame-malformed and a safe detail naming the bound, use it in processOne and the oversize-declared-length receive path, and never emit a zero-length frame"
+          action: "Replace encodeOrEmpty with a safe frame encoder in server.ts that on encode failure returns an immediately encoded deterministic refusal frame with the decoded request's echoed requestId (or lastRequestId + 1 when the request frame cannot be decoded or declares an oversize length), declared reason frame-oversize or frame-malformed, and a safe detail naming the bound, use it in processOne and the oversize-declared-length receive path, and never emit a zero-length frame"
           verify: [{cite: "cmd-socket"}, {cite: "cmd-fallback"}]
         - id: "PH-02-S04"
-          action: "Extend the fallback suite with live-service queue list, queue add and lanes list wire assertions proving only allowed prefixes and no unrelated bulk records cross the service, and extend the socket suite with an oversized response and oversize declared length proving a prompt deterministic refusal frame rather than timeout or state.service.unavailable"
+          action: "Extend the fallback suite with live-service queue list, queue add and lanes list wire assertions proving only allowed prefixes and no unrelated bulk records cross the service, and extend the socket suite with an oversized response and oversize declared length proving a prompt deterministic refusal frame with the decoded requestId or lastRequestId+1 naming frame-oversize rather than an empty frame, timeout or state.service.unavailable"
           verify: [{cite: "cmd-fallback"}, {cite: "cmd-socket"}, {cite: "cmd-queue-lanes"}]
       verify: [{cite: "cmd-fallback"}, {cite: "cmd-socket"}, {cite: "cmd-queue-lanes"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-01"]
