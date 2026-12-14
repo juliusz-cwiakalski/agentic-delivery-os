@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-531"
-revision: 17
-generatedBy: "contract add@0.1.0"
+revision: 18
+generatedBy: "contract revise@0.1.0"
 title: "Paginate resident state service readRecords and refuse oversize frames promptly"
 kind: "fix"
 changeType: "fix"
@@ -137,7 +137,7 @@ work:
     - id: "PH-01"
       title: "Implement paginated readRecords replies and client reassembly"
       goal: "Pinned readRecords accepts optional cursor and limit and returns bounded pages with nextCursor under the declared 8,388,608-byte and 1,000-record bounds, and client.readRecords transparently reassembles all pages across fresh exchanges so stores larger than 16,777,216 bytes answer queue commands and direct reads without state.service.unavailable."
-      criteria: ["AC-01", "AC-02", "AC-03"]
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-09", "AC-11", "AC-12"]
       paths:
         - "packages/core/src/contracts/state-service.ts"
         - "packages/core/src/contracts/index.ts"
@@ -162,7 +162,7 @@ work:
           action: "Implement transparent client reassembly: send limit STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS, pin each routed shard's atSeq once, loop on nextCursor across fresh hello+request exchanges, concatenate records in order with no loss or duplicate, keep keyPrefix and delivered evidence semantics (single pinned shard evidence.recordCount stays the shard total from its status snapshot, not the filtered or assembled page count; composed multi-shard evidence.recordCount stays the assembled returned count), and fail the whole read classified on any page refusal"
           verify: [{cite: "cmd-routing"}, {cite: "cmd-fallback"}]
         - id: "PH-01-S04"
-          action: "Extend the protocol, routing and fallback suites with a store larger than 16,777,216 bytes, multi-page cursor/limit assertions, cursor-only default and cursor-above-atSeq cases, malformed cursor/limit frame-malformed refusals, client reassembly assertions and a single-record frame-oversize refusal, and run typecheck"
+          action: "Extend the protocol, routing and fallback suites with a store larger than 16,777,216 bytes, multi-page cursor/limit assertions, cursor-only default and cursor-above-atSeq cases, malformed cursor/limit frame-malformed refusals, client reassembly assertions and a single-record frame-oversize refusal, satisfy the committed AC-09, AC-11 and AC-12 acceptance cases, and run typecheck"
           verify: [{cite: "cmd-protocol"}, {cite: "cmd-routing"}, {cite: "cmd-fallback"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-protocol"}, {cite: "cmd-routing"}, {cite: "cmd-fallback"}, {cite: "cmd-inventory"}, {cite: "cmd-typecheck"}]
       dependsOn: []
@@ -172,7 +172,7 @@ work:
     - id: "PH-02"
       title: "Restrict queue and lanes reads and emit prompt oversize refusals"
       goal: "Queue and lanes reads over the live service request only queue., dispatch.* and daemon.* family records without unrelated bulk transfer, and a server response-encode failure or oversize declared frame returns an encoded deterministic refusal frame immediately while preserving queue and lanes outputs."
-      criteria: ["AC-04", "AC-05"]
+      criteria: ["AC-04", "AC-05", "AC-08", "AC-10", "AC-13"]
       paths:
         - "packages/core/src/app/queue.ts"
         - "packages/core/src/app/dispatch-ledger.ts"
@@ -191,7 +191,7 @@ work:
           action: "Replace encodeOrEmpty with a safe frame encoder in server.ts that on encode failure returns an immediately encoded deterministic refusal frame with the decoded request's echoed requestId (or lastRequestId + 1 when the request frame cannot be decoded or declares an oversize length), declared reason frame-oversize or frame-malformed, and a safe detail naming the bound, use it in processOne and the oversize-declared-length receive path, and never emit a zero-length frame"
           verify: [{cite: "cmd-socket"}, {cite: "cmd-fallback"}]
         - id: "PH-02-S04"
-          action: "Extend the fallback suite with live-service queue list, queue add and lanes list wire assertions proving only allowed prefixes and no unrelated bulk records cross the service, and extend the socket suite with an oversized response and oversize declared length proving a prompt deterministic refusal frame with the decoded requestId or lastRequestId+1 naming frame-oversize rather than an empty frame, timeout or state.service.unavailable"
+          action: "Extend the fallback suite with live-service queue list, queue add and lanes list wire assertions proving only allowed prefixes and no unrelated bulk records cross the service, and extend the socket suite with an oversized response and oversize declared length proving a prompt deterministic refusal frame with the decoded requestId or lastRequestId+1 naming frame-oversize rather than an empty frame, timeout or state.service.unavailable; satisfy the committed AC-08, AC-10 and AC-13 acceptance cases"
           verify: [{cite: "cmd-fallback"}, {cite: "cmd-socket"}, {cite: "cmd-queue-lanes"}]
       verify: [{cite: "cmd-fallback"}, {cite: "cmd-socket"}, {cite: "cmd-queue-lanes"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-01"]
