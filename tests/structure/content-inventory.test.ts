@@ -1361,6 +1361,39 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "COMMIT_TYPES",
     "isCommitRefusalCode",
   ],
+  "core/src/contracts/message.ts": [
+    "MESSAGE_AREA_NAMES",
+    "MESSAGE_CHANNELS",
+    "MESSAGE_CONTEXT_SCHEMA_NAME",
+    "MESSAGE_DEFAULT_TRACKER_PREFIXES",
+    "MESSAGE_GLOBAL_LIMITS",
+    "MESSAGE_OPERATION_DOMAINS",
+    "MESSAGE_TEMPLATE_LAYERS",
+    "MESSAGE_TRAILER_KEYS",
+    "MESSAGE_TRANSFORMS",
+    "MESSAGE_VALIDATION_CODES",
+  ],
+  "core/src/messages/areas.ts": [
+    "DEFAULT_MESSAGE_AREA_MAP",
+    "deriveMessageAreas",
+    "isMessageScope",
+    "matchesMessageAreaPattern",
+    "messageAreaForPath",
+  ],
+  "core/src/messages/context.ts": [
+    "createMessageContext",
+    "messagePathCatalog",
+    "messagePathExists",
+  ],
+  "core/src/messages/index.ts": ["MESSAGE_OPERATION_KINDS"],
+  "core/src/messages/references.ts": [
+    "MESSAGE_TRAILER_SOURCES",
+    "foreignTrackerReferences",
+    "renderMessageTrailerLines",
+    "resolveMessagePath",
+    "trackerReferencePattern",
+    "trackerReferencesIn",
+  ],
   "core/src/contracts/dispatch.ts": [
     "ATTEMPTS_DEFAULT_LIMIT",
     "ATTEMPTS_HUMAN_ROW_BUDGET",
@@ -5083,6 +5116,27 @@ test("actual source file set equals the committed inventory", () => {
     }
   }
   expect(failures).toEqual([]);
+});
+
+test("TC-MESSAGE-001 the message module is inventoried with its executable allowances", () => {
+  const files = [
+    "core/src/contracts/message.ts",
+    "core/src/messages/areas.ts",
+    "core/src/messages/context.ts",
+    "core/src/messages/index.ts",
+    "core/src/messages/references.ts",
+  ];
+  for (const file of files) {
+    expect(inventory.core, file).toContain(file.replace(/^core\//u, ""));
+    expect(EXECUTABLE_ALLOWANCES[file], file).toBeDefined();
+  }
+  expect(EXECUTABLE_ALLOWANCES["core/src/messages/areas.ts"]).toContain("deriveMessageAreas");
+  expect(EXECUTABLE_ALLOWANCES["core/src/messages/references.ts"]).toContain(
+    "renderMessageTrailerLines",
+  );
+  expect(EXECUTABLE_ALLOWANCES["core/src/contracts/message.ts"]).toContain(
+    "MESSAGE_CONTEXT_SCHEMA_NAME",
+  );
 });
 
 test("executable content is limited to the per-file allowlist", () => {
