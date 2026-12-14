@@ -8,6 +8,14 @@
  */
 import { describe, expect, test } from "bun:test";
 import { parseDocument } from "yaml";
+import { composeMessage, renderedCommitBody } from "../../packages/core/src/messages/index";
+import type { MessageContext } from "../../packages/core/src/contracts/index";
+
+/** Render a captured commit message: a context renders, a string passes through. */
+const messageTextOf = (message: string | MessageContext): string =>
+  typeof message === "string" ? message : (composeMessage({ context: message }).ok
+    ? (composeMessage({ context: message }) as { message: string }).message
+    : "<refused>");
 import { createCommitlintProbe } from "../../packages/adapters/src/file";
 import type { WorkflowCommandRuntime } from "../../packages/cli/src/commands/workflow";
 import { createWorkflowCommandDefinition } from "../../packages/cli/src/commands/workflow";
@@ -156,8 +164,14 @@ const writingRuntimeOf = (
     },
     commit: async (files, subject, body) => {
       captured.files = files;
-      captured.subject = subject;
-      captured.body = body;
+      if (typeof subject === "string") {
+        captured.subject = subject;
+        captured.body = body;
+      } else {
+        const rendered = composeMessage({ context: subject });
+        captured.subject = rendered.ok ? rendered.subject : "<refused>";
+        captured.body = rendered.ok ? renderedCommitBody(rendered) : "";
+      }
       return { ok: true, sha: "commit-1" };
     },
     nowIso: () => "2026-12-07T10:00:00.000Z",
@@ -259,7 +273,7 @@ describe("TC-20 the next line names the bundle and the judgment question", () =>
       brand: { binaryName: "jaiship" } as never,
     })) as Record<string, unknown>;
     expect(result.error).toBeUndefined();
-    expect(captured.subject).toBe("chore(GH-999): delivery complete");
+    expect(captured.subject).toBe("feat(workflow): record delivery complete");
     expect(captured.subject?.length ?? 0).toBeLessThan(72);
     const body = captured.body ?? "";
     // Wrapping keeps every guard fact intact, only the line breaks differ.
@@ -273,7 +287,7 @@ describe("TC-20 the next line names the bundle and the judgment question", () =>
       { subject: captured.subject ?? "", body, breaking: false },
       { ref: "GH-999", refSource: "argument", type: "chore", scope: "GH-999", breaking: false },
     );
-    expect(sanitized.subject).toBe("chore(GH-999): delivery complete");
+    expect(sanitized.subject).toBe("feat(workflow): record delivery complete");
     expect(sanitized.body).toBe(body);
     const rendered = `${sanitized.subject}\n\n${sanitized.body ?? ""}`;
     for (const line of rendered.split("\n")) {

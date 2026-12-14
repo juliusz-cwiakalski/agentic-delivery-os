@@ -22,6 +22,7 @@ import {
   type StepRole,
 } from "@delivery-os/core/contracts";
 import {
+  buildMessageContext,
   buildStepDoneEvent,
   buildStepReopenEvent,
   draftHandover,
@@ -35,11 +36,15 @@ import {
   handoverEntryOverBound,
   isHandoverPhase,
   isStepId,
+  messageMetaOf,
   nextWorkflowStep,
   parseHandoverEntryValue,
+  stepDonePayload,
   unrecordedEvidenceRuns,
   withHandoverEntry,
+  workflowTransitionPayload,
 } from "@delivery-os/core";
+import type { MessageContext, MessageMeta } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 import { renderStepDoneText, renderStepReopenText } from "../output/step-text.js";
 
@@ -138,7 +143,7 @@ export type StepCommandRuntime = {
       };
   readonly commit: (
     files: readonly string[],
-    subject: string,
+    message: string | MessageContext,
     body?: string,
   ) => Promise<
     | { readonly ok: true; readonly sha: string }
@@ -146,6 +151,8 @@ export type StepCommandRuntime = {
   >;
   readonly nowIso: () => string;
   readonly runId: string;
+  /** The tool identity the context carries; absent reads the product default. */
+  readonly messageMeta?: () => MessageMeta;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -171,6 +178,19 @@ const kindOf = (code: string): "change" | "state" | "commit" =>
 
 const refusalOf = (code: string, summary: string) => ({
   error: { kind: kindOf(code), code, summary },
+});
+
+/** The tool identity: the composition's brand, else the product default. */
+const metaOf = (runtime: StepCommandRuntime): MessageMeta =>
+  runtime.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" });
+
+/** The change facts every step context carries. */
+const changeOf = (document: ContractDocument) => ({
+  ref: document.changeRef,
+  title: document.title,
+  changeType: document.changeType ?? "feat",
+  revision: document.revision,
+  ...(document.milestone === undefined ? {} : { milestone: document.milestone }),
 });
 
 /** The next allowed command after a landing. */
@@ -394,11 +414,43 @@ const doneHandler = async (
     rollback();
     return refusalOf(after.code, after.detail);
   }
-  const handoverSuffix = handoverStore === undefined ? "" : "\nHandover: " + phaseId;
+  const declaredStep = phase?.steps.find((entry) => entry.id === step);
+  const verify = (declaredStep?.verify ?? []).map((slot) => ({
+    gate: slot.kind === "spec" ? slot.spec.argv.join(" ") : slot.name,
+    verdict: "pass" as const,
+  }));
+  const handoverFacts =
+    handoverEntry === undefined
+      ? undefined
+      : { done: handoverEntry.done, deviations: handoverEntry.deviations };
+  const message = buildMessageContext({
+    change: changeOf(read.document),
+    operation: {
+      kind: "step.done",
+      actor: role,
+      domain: "commit",
+      command: `step done ${changeRef} ${step}`,
+      at: runtime.nowIso(),
+    },
+    payload: stepDonePayload({
+      step,
+      phase: phaseId,
+      role,
+      action: declaredStep?.action ?? phaseId,
+      ...(phase?.title === undefined ? {} : { phaseTitle: phase.title }),
+      verify,
+      ...(handoverFacts === undefined ? {} : { handover: handoverFacts }),
+    }),
+    references: { changeRef },
+    evidence: {
+      verify,
+      ...(handoverFacts === undefined ? {} : { handover: handoverFacts }),
+    },
+    meta: metaOf(runtime),
+  });
   const committed = await runtime.commit(
     handoverStore === undefined ? [after.file] : [handoverStore.file, after.file],
-    `chore(${changeRef}): step done ${step}${handoverStore === undefined ? "" : " with handover"}`,
-    `Step: ${step}\nPhase: ${phaseId}\nRole: ${role}${handoverSuffix}`,
+    message,
   );
   if (!committed.ok) {
     rollback();
@@ -464,11 +516,24 @@ const reopenHandler = async (
   }
   const after = runtime.events(changeRef);
   if (!after.ok) return refusalOf(after.code, after.detail);
-  const committed = await runtime.commit(
-    [after.file],
-    `chore(${changeRef}): step reopen ${step}`,
-    `Step: ${step}\nReason: ${reason}`,
-  );
+  const message = buildMessageContext({
+    change: changeOf(read.document),
+    operation: {
+      kind: "workflow.transition",
+      actor: "coder",
+      domain: "workflow",
+      command: `step reopen ${changeRef} ${step}`,
+      at: runtime.nowIso(),
+    },
+    payload: workflowTransitionPayload({
+      state: phaseId,
+      operation: "reopen",
+      reason: `step ${step}: ${reason}`,
+    }),
+    references: { changeRef },
+    meta: metaOf(runtime),
+  });
+  const committed = await runtime.commit([after.file], message);
   if (!committed.ok) {
     if (snapshot !== undefined) runtime.restore?.(snapshot);
     return refusalOf(committed.code, committed.detail);

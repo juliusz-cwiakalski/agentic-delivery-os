@@ -10,6 +10,14 @@
  */
 import { describe, expect, test } from "bun:test";
 import { parseDocument } from "yaml";
+import { composeMessage } from "../../packages/core/src/messages/index";
+import type { MessageContext } from "../../packages/core/src/contracts/index";
+
+/** Render a captured commit message: a context renders, a string passes through. */
+const messageTextOf = (message: string | MessageContext): string =>
+  typeof message === "string" ? message : (composeMessage({ context: message }).ok
+    ? (composeMessage({ context: message }) as { message: string }).message
+    : `<refused:${(composeMessage({ context: message }) as { summary: string }).summary}>`);
 import {
   createStepCommandDefinition,
   type StepCommandRuntime,
@@ -168,7 +176,7 @@ const harness = (options?: {
       restore: () => undefined,
     },
     commit: async (files, subject) => {
-      commits.push([subject, ...files]);
+      commits.push([messageTextOf(subject), ...files]);
       return { ok: true, sha: "abc123" };
     },
     nowIso: () => "2026-12-07T10:00:00.000Z",
@@ -235,7 +243,7 @@ describe("TC-10 the last step of a phase refuses without its handover", () => {
       handover: "chg-GH-999-handovers.yaml",
     });
     expect(h.writes).toEqual(["/changes/2026-12/fixture/chg-GH-999-handovers.yaml"]);
-    expect(h.commits.at(-1)?.[0]).toBe("chore(GH-999): step done PH-01-S02 with handover");
+    expect(h.commits.at(-1)?.[0]).toContain("feat(commit): second step");
     expect(h.commits.at(-1)).toContain("/changes/2026-12/fixture/chg-GH-999-handovers.yaml");
     expect(h.store.bytes).toContain('schemaVersion: "change.handover.v1"');
     expect(h.store.bytes).toContain('phase: "PH-01"');

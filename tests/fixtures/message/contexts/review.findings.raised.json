@@ -16,7 +16,17 @@
     "generatedBy": "jaiship/0.0.0+templates/1"
   },
   "references": {
-    "changeRef": "GH-521"
+    "changeRef": "GH-521",
+    "findings": [
+      "RFIND-01",
+      "RFIND-02",
+      "RFIND-03",
+      "RFIND-04",
+      "RFIND-05",
+      "RFIND-06",
+      "RFIND-07",
+      "RFIND-08"
+    ]
   },
   "operation": {
     "kind": "review.findings.raised",
@@ -32,7 +42,49 @@
         "id": "RFIND-01",
         "category": "code",
         "materiality": "material",
-        "summary": "A finding"
+        "summary": "Finding 1"
+      },
+      {
+        "id": "RFIND-02",
+        "category": "code",
+        "materiality": "material",
+        "summary": "Finding 2"
+      },
+      {
+        "id": "RFIND-03",
+        "category": "code",
+        "materiality": "material",
+        "summary": "Finding 3"
+      },
+      {
+        "id": "RFIND-04",
+        "category": "code",
+        "materiality": "material",
+        "summary": "Finding 4"
+      },
+      {
+        "id": "RFIND-05",
+        "category": "code",
+        "materiality": "material",
+        "summary": "Finding 5"
+      },
+      {
+        "id": "RFIND-06",
+        "category": "code",
+        "materiality": "material",
+        "summary": "Finding 6"
+      },
+      {
+        "id": "RFIND-07",
+        "category": "code",
+        "materiality": "material",
+        "summary": "Finding 7"
+      },
+      {
+        "id": "RFIND-08",
+        "category": "code",
+        "materiality": "material",
+        "summary": "Finding 8"
       }
     ]
   }

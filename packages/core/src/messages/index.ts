@@ -22,6 +22,23 @@ export {
   messagePathExists,
 } from "./context.js";
 export {
+  blockersPublishedPayload,
+  buildMessageContext,
+  commitPhasePayload,
+  commitStandalonePayload,
+  contractClassifiedPayload,
+  contractWrittenPayload,
+  decisionRecordedPayload,
+  messageMetaOf,
+  reviewFindingsRaisedPayload,
+  reviewFindingsTransitionedPayload,
+  reviewRoundAllowedPayload,
+  reviewVerdictPayload,
+  stepDonePayload,
+  type MessageContextInput,
+  workflowTransitionPayload,
+} from "./builders.js";
+export {
   foreignTrackerReferences,
   MESSAGE_TRAILER_SOURCES,
   renderMessageTrailerLines,
@@ -50,6 +67,7 @@ export {
   COMPOSE_DEFAULT_TRACKER_PREFIXES,
   composeMessage,
   messageContextHash,
+  renderedCommitBody,
   type ComposeMessageFailure,
   type ComposeMessageInput,
   type ComposeMessageOutcome,

@@ -7,7 +7,23 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MessageContext } from "../../packages/core/src/contracts/index";
-import { MESSAGE_OPERATION_KINDS } from "../../packages/core/src/messages/index";
+import {
+  blockersPublishedPayload,
+  buildMessageContext,
+  commitStandalonePayload,
+  composeMessage,
+  contractClassifiedPayload,
+  contractWrittenPayload,
+  decisionRecordedPayload,
+  MESSAGE_OPERATION_KINDS,
+  messageMetaOf,
+  reviewFindingsRaisedPayload,
+  reviewFindingsTransitionedPayload,
+  reviewRoundAllowedPayload,
+  reviewVerdictPayload,
+  stepDonePayload,
+  workflowTransitionPayload,
+} from "../../packages/core/src/messages/index";
 
 const ROOT = process.cwd();
 const CONTEXTS = "tests/fixtures/message/contexts";
@@ -55,5 +71,121 @@ describe("TC-01 stored message contexts", () => {
       expect(text).not.toMatch(/ghp_[A-Za-z0-9]+/u);
       expect(text).not.toMatch(/-----BEGIN [A-Z ]+-----/u);
     }
+  });
+});
+
+describe("TC-01 per-producer contexts (PH-05)", () => {
+  test("each migrated producer builds a delivery.message.context.v1 with its own kind", () => {
+    const base = {
+      change: { ref: "GH-521", title: "Compose messages", changeType: "feat" as const },
+      meta: messageMetaOf({ toolName: "jaiship", toolVersion: "0.0.0" }),
+      references: { changeRef: "GH-521" },
+    };
+    const contexts = [
+      buildMessageContext({
+        ...base,
+        operation: { kind: "step.done", actor: "coder", domain: "commit", at: "t" },
+        payload: stepDonePayload({
+          step: "PH-01-S01",
+          phase: "PH-01",
+          role: "coder",
+          action: "do the step",
+          verify: [],
+        }),
+      }),
+      buildMessageContext({
+        ...base,
+        operation: { kind: "review.findings.raised", actor: "reviewer", domain: "review", at: "t" },
+        payload: reviewFindingsRaisedPayload({
+          reader: "reviewer",
+          round: 1,
+          findings: [{ id: "RFIND-01", category: "code", materiality: "useful", summary: "one" }],
+        }),
+      }),
+      buildMessageContext({
+        ...base,
+        operation: {
+          kind: "review.findings.transitioned",
+          actor: "coder",
+          domain: "review",
+          at: "t",
+        },
+        payload: reviewFindingsTransitionedPayload({
+          verb: "resolve",
+          by: "coder",
+          findings: [{ id: "RFIND-01" }],
+        }),
+      }),
+      buildMessageContext({
+        ...base,
+        operation: { kind: "review.round.allowed", actor: "reviewer", domain: "review", at: "t" },
+        payload: reviewRoundAllowedPayload({ reader: "reviewer", round: 2, reason: "earned" }),
+      }),
+      buildMessageContext({
+        ...base,
+        operation: { kind: "review.verdict", actor: "reviewer", domain: "review", at: "t" },
+        payload: reviewVerdictPayload({
+          reader: "reviewer",
+          round: 1,
+          verdict: "pass",
+          counts: { total: 1, material: 0, useful: 1, cosmetic: 0 },
+        }),
+      }),
+      buildMessageContext({
+        ...base,
+        operation: { kind: "workflow.transition", actor: "workflow", domain: "workflow", at: "t" },
+        payload: workflowTransitionPayload({ state: "delivery", operation: "complete" }),
+      }),
+      buildMessageContext({
+        ...base,
+        operation: { kind: "contract.written", actor: "contract-author", domain: "contract", at: "t" },
+        payload: contractWrittenPayload({ verb: "add", storedIds: ["AC-02"], revision: 3 }),
+      }),
+      buildMessageContext({
+        ...base,
+        operation: {
+          kind: "contract.classified",
+          actor: "pm",
+          domain: "contract",
+          at: "t",
+        },
+        payload: contractClassifiedPayload({ flagsActive: ["contract"] }),
+      }),
+      buildMessageContext({
+        ...base,
+        operation: { kind: "blockers.published", actor: "pm", domain: "change", at: "t" },
+        payload: blockersPublishedPayload({ items: [{ ref: "1", question: "a question" }] }),
+      }),
+      buildMessageContext({
+        ...base,
+        operation: { kind: "decision.recorded", actor: "pm", domain: "change", at: "t" },
+        payload: decisionRecordedPayload({ id: "3", decision: "close it" }),
+      }),
+      buildMessageContext({
+        ...base,
+        operation: { kind: "commit.standalone", actor: "coder", domain: "commit", at: "t" },
+        payload: commitStandalonePayload({ stagedPaths: ["src/a.ts"], stepAction: "do it" }),
+      }),
+    ];
+    for (const context of contexts) {
+      expect(context.schema).toBe("delivery.message.context.v1");
+      expect(context.references.changeRef).toBe("GH-521");
+      const output = composeMessage({ context });
+      expect(output.ok, `${context.operation.kind}: ${output.ok ? "" : output.summary}`).toBe(true);
+      if (output.ok) expect(output.trailerLines).toContain("Refs: GH-521");
+    }
+    expect(contexts.map((context) => context.operation.kind)).toEqual([
+      "step.done",
+      "review.findings.raised",
+      "review.findings.transitioned",
+      "review.round.allowed",
+      "review.verdict",
+      "workflow.transition",
+      "contract.written",
+      "contract.classified",
+      "blockers.published",
+      "decision.recorded",
+      "commit.standalone",
+    ]);
   });
 });

@@ -34,7 +34,16 @@ import {
   type ContractFileStore,
   type ContractMilestoneExpectation,
   type ContractSection,
+  type MessageMeta,
 } from "#contracts";
+import {
+  buildMessageContext,
+  composeMessage,
+  contractClassifiedPayload,
+  contractWrittenPayload,
+  messageMetaOf,
+  renderedCommitBody,
+} from "../messages/index.js";
 import { canonicalCapsuleJson, deriveCapsuleEventKey } from "./capsule.js";
 import {
   type ChangeIssue,
@@ -535,6 +544,8 @@ export type ContractWriteRuntime = {
   };
   readonly milestone?: ContractMilestoneExpectation;
   readonly evidence?: ContractClassifyEvidence;
+  /** The tool identity the write's message context carries; absent reads the product default. */
+  readonly messageMeta?: () => MessageMeta;
   /** The delivered secret scan over one persisted string; true means a hit. */
   readonly secretScan?: (value: string) => boolean;
   /**
@@ -1932,6 +1943,52 @@ export const runContractWrite = async (
     changeRefOf: (document) => document.changeRef,
   };
 
+  const messageRevisions = request.expectedRevision ?? 0;
+  const messageSections = [
+    ...(request.section === undefined ? [] : [request.section]),
+    ...(request.confirm ?? []),
+    ...(request.remove ?? []),
+  ];
+  const storedIds = request.itemId === undefined ? [] : [request.itemId];
+  const messageContext = buildMessageContext({
+    change: {
+      ref: request.changeRef,
+      title: request.changeRef,
+      changeType: request.verb === "classify" ? "chore" : "docs",
+      revision: messageRevisions,
+    },
+    operation: {
+      kind: request.verb === "classify" ? "contract.classified" : "contract.written",
+      actor: request.role,
+      domain: "contract",
+      command: `contract ${request.verb} ${request.changeRef}`,
+      at: "",
+    },
+    payload:
+      request.verb === "classify"
+        ? contractClassifiedPayload({
+            flagsActive: request.confirm ?? [],
+            flagsProposed: [],
+            roles: [request.role],
+          })
+        : contractWrittenPayload({
+            verb: request.verb,
+            sections: messageSections,
+            storedIds,
+            allocations: [],
+            ...(request.reason === undefined ? {} : { reason: request.reason }),
+            revision: messageRevisions,
+          }),
+    references: { changeRef: request.changeRef },
+    meta:
+      runtime.messageMeta?.() ??
+      messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+  });
+  const rendered = composeMessage({ context: messageContext });
+  if (!rendered.ok) {
+    return refusal(rendered.code, rendered.summary, nextCommand);
+  }
+
   const outcome = await runTypedChangeWrite(
     {
       clock: { nowIso: () => "" },
@@ -1990,11 +2047,7 @@ export const runContractWrite = async (
         }
         return compacted.document;
       },
-      message: {
-        subject: `${request.verb === "classify" ? "chore" : "docs"}(${request.changeRef}): contract ${request.verb}`,
-        // The recorded role is the commit primitive's `Role:` trailer (AC-F11-1).
-        body: `Role: ${request.role}`,
-      },
+      message: { subject: rendered.subject, body: renderedCommitBody(rendered) },
       stateEvent,
       ...(request.expectedRevision === undefined
         ? {}

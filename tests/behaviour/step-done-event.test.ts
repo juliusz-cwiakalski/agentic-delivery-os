@@ -20,6 +20,14 @@ import type {
   ContractYamlPort,
 } from "../../packages/core/src/contracts/index";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
+import { composeMessage } from "../../packages/core/src/messages/index";
+import type { MessageContext } from "../../packages/core/src/contracts/index";
+
+/** Render a captured commit message: a context renders, a string passes through. */
+const messageTextOf = (message: string | MessageContext): string =>
+  typeof message === "string" ? message : (composeMessage({ context: message }).ok
+    ? (composeMessage({ context: message }) as { message: string }).message
+    : `<refused:${(composeMessage({ context: message }) as { summary: string }).summary}>`);
 
 const port: ContractYamlPort = {
   parse: (text) => {
@@ -115,7 +123,7 @@ const harness = (options?: {
     },
     restore: () => undefined,
     commit: async (files, subject) => {
-      commits.push(`${subject} [${files.join(",")}]`);
+      commits.push(`${messageTextOf(subject)} [${files.join(",")}]`);
       return { ok: true, sha: "abc123" };
     },
     nowIso: () => "2026-12-07T10:00:00.000Z",
@@ -155,7 +163,7 @@ describe("TC-08 a step done appends one event and leaves the contract byte-ident
     expect(data.status).toBe("done");
     expect(data.commitSha).toBe("abc123");
     expect(data.nextCommand).toBe("step done GH-999 PH-01-S02");
-    expect(h.commits[0]).toContain("chore(GH-999): step done PH-01-S01");
+    expect(h.commits[0]).toContain("feat(commit): first step");
   });
 
   test("a second done is already done and appends nothing", async () => {

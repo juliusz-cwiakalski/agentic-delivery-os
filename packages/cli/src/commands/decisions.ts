@@ -7,8 +7,11 @@
  */
 import {
   addOpenItem,
+  buildMessageContext,
+  decisionRecordedPayload,
   deriveChangeIdempotencyKey,
   highestRef,
+  messageMetaOf,
   removeOpenItem,
 } from "@delivery-os/core";
 import {
@@ -90,7 +93,21 @@ const addHandler = async (
       }),
       receipt: { key, outcome: "applied" },
     }),
-    message: { subject: `feat(${ref}): decisions add` },
+    message: buildMessageContext({
+      change: { ref, title: ref, changeType: "feat" },
+      operation: {
+        kind: "decision.recorded",
+        actor: "pm",
+        domain: "change",
+        command: `decisions add ${ref}`,
+        at: runtime.change.clockIso(),
+      },
+      payload: decisionRecordedPayload({ id: String(itemRef), decision: text }),
+      references: { changeRef: ref },
+      meta:
+        runtime.change.messageMeta?.() ??
+        messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+    }),
   });
   if (!outcome.ok) return changeFailure(outcome.code, outcome.detail);
   return {
@@ -127,7 +144,21 @@ const closeHandler = async (
       ...removeOpenItem(current, "decisions", itemRef),
       receipt: { key, outcome: "applied" },
     }),
-    message: { subject: `feat(${ref}): decisions close` },
+    message: buildMessageContext({
+      change: { ref, title: ref, changeType: "feat" },
+      operation: {
+        kind: "decision.recorded",
+        actor: "pm",
+        domain: "change",
+        command: `decisions close ${ref}`,
+        at: runtime.change.clockIso(),
+      },
+      payload: decisionRecordedPayload({ id: String(itemRef), decision: `close decision ${String(itemRef)}` }),
+      references: { changeRef: ref },
+      meta:
+        runtime.change.messageMeta?.() ??
+        messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+    }),
   });
   if (!outcome.ok) return changeFailure(outcome.code, outcome.detail);
   return {

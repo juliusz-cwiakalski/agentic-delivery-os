@@ -105,12 +105,13 @@ export const MESSAGE_TEMPLATES: readonly MessageTemplate[] = [
     summary: [{ parts: [{ const: "contract" }, { from: "payload.verb" }], separator: " " }],
     body: [
       { kind: "paragraph", from: "payload.reason", when: "payload.reason" },
-      { kind: "list", from: "payload.storedIds", max: 10 },
+      { kind: "list", from: "payload.storedIds" },
       { kind: "evidence", from: "evidence" },
     ],
     trailers: [
       REFS,
       { key: "Contract-Revision", from: "change.revision" },
+      { key: "Role", from: "operation.actor" },
       AREAS,
       GENERATED,
     ],
@@ -121,7 +122,13 @@ export const MESSAGE_TEMPLATES: readonly MessageTemplate[] = [
     channel: "commit",
     area: typedArea,
     summary: [{ const: "classify the change flags" }],
-    trailers: [REFS, { key: "Contract-Revision", from: "change.revision" }, AREAS, GENERATED],
+    trailers: [
+      REFS,
+      { key: "Contract-Revision", from: "change.revision" },
+      { key: "Role", from: "operation.actor" },
+      AREAS,
+      GENERATED,
+    ],
   }),
   template({
     id: "preflight.run.v1",
@@ -137,6 +144,10 @@ export const MESSAGE_TEMPLATES: readonly MessageTemplate[] = [
     channel: "commit",
     area: typedArea,
     summary: [{ const: "raise review findings" }],
+    body: [
+      { kind: "list", from: "payload.findings", item: "id" },
+      { kind: "evidence", from: "evidence" },
+    ],
     trailers: [
       REFS,
       { key: "Findings", from: "references.findings", join: ", " },
@@ -225,6 +236,7 @@ export const MESSAGE_TEMPLATES: readonly MessageTemplate[] = [
         separator: " ",
       },
     ],
+    body: [{ kind: "list", from: "payload.guards", item: "fact" }, { kind: "evidence", from: "evidence" }],
     trailers: [REFS, { key: "Workflow-State", from: "payload.state" }, AREAS, GENERATED],
   }),
   template({

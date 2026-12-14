@@ -86,7 +86,12 @@ const PAYLOAD_PATHS: Readonly<Record<MessageOperationKind, readonly string[]>> =
     "payload.commands",
     "payload.lint",
   ],
-  "review.findings.raised": ["payload.reader", "payload.round", "payload.findings"],
+  "review.findings.raised": [
+    "payload.reader",
+    "payload.round",
+    "payload.findings",
+    "payload.findings.id",
+  ],
   "review.findings.transitioned": [
     "payload.verb",
     "payload.by",
@@ -120,6 +125,7 @@ const PAYLOAD_PATHS: Readonly<Record<MessageOperationKind, readonly string[]>> =
     "payload.state",
     "payload.operation",
     "payload.guards",
+    "payload.guards.fact",
     "payload.reason",
     "payload.finding",
   ],

@@ -72,7 +72,8 @@ describe("TC-WRITE-001 the contract write runs the delivered transaction order w
       join(target.root, target.folder, "chg-GH-901-contract.yaml"),
       join(target.root, target.folder, "events.jsonl"),
     ]);
-    expect(commit?.subject).toContain(CHANGE_REF);
+    expect(commit?.subject).toBe("docs(contract): contract add");
+    expect(String(commit?.body)).toContain(`Refs: ${CHANGE_REF}`);
 
     // The report names the revision, the generation, the commit and the verdict.
     expect(outcome.revision).toBe(2);

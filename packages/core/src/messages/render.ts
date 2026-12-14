@@ -173,7 +173,16 @@ const bodyOf = (
     }
     if (section.kind === "list") {
       const items = listItems(context, section);
-      if (items.length > 0) blocks.push(items.map((item) => `- ${oneLine(item)}`).join("\n"));
+      if (items.length > 0) {
+        const lines: string[] = [];
+        for (const item of items) {
+          const wrapped = wrapMessageText(oneLine(item), template.limits.lineMax);
+          const first = wrapped[0] ?? "";
+          lines.push(`- ${first}`);
+          for (const continuation of wrapped.slice(1)) lines.push(continuation);
+        }
+        blocks.push(lines.join("\n"));
+      }
       continue;
     }
     const authored = textOf(resolveMessagePath(context, section.from));
@@ -319,6 +328,12 @@ export const composeMessage = (input: ComposeMessageInput): ComposeMessageOutcom
 
 /** The renderer's default tracker prefix set, re-exported for callers. */
 export const COMPOSE_DEFAULT_TRACKER_PREFIXES = MESSAGE_DEFAULT_TRACKER_PREFIXES;
+
+/** The body a commit lands: the sections plus the trailer block, never the subject. */
+export const renderedCommitBody = (rendered: ComposeMessageSuccess): string =>
+  [rendered.body, rendered.trailerLines.join("\n")]
+    .filter((part) => part.length > 0)
+    .join("\n\n");
 
 /** The transform vocabulary type is part of the renderer's documented surface. */
 export type ComposeTransform = MessageTransform;

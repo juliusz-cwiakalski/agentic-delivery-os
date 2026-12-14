@@ -26,6 +26,7 @@ import {
   WORKFLOW_STATES,
 } from "@delivery-os/core/contracts";
 import {
+  buildMessageContext,
   buildWorkflowCompletionEvent,
   buildWorkflowNext,
   buildWorkflowStatus,
@@ -33,6 +34,7 @@ import {
   foldWorkflowState,
   isWorkflowReopenReason,
   mergeWorkflowTransitions,
+  messageMetaOf,
   planWorkflowCompletion,
   WORKFLOW_STATE_GUARDS,
   type WorkflowCompletionPlan,
@@ -40,8 +42,10 @@ import {
   type WorkflowTransitionMerge,
   workflowStateOf,
   workflowTransitionsOf,
+  workflowTransitionPayload,
 } from "@delivery-os/core";
 import { workflowTransitionsFromRegistry } from "@delivery-os/core/state";
+import type { MessageChange, MessageContext, MessageMeta } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 import {
   renderWorkflowNextText,
@@ -113,7 +117,7 @@ export type WorkflowCommandRuntime = {
   readonly restore?: (snapshot: WorkflowCapsuleSnapshot) => void;
   readonly commit: (
     files: readonly string[],
-    subject: string,
+    message: string | MessageContext,
     body?: string,
   ) => Promise<
     | { readonly ok: true; readonly sha: string }
@@ -121,6 +125,8 @@ export type WorkflowCommandRuntime = {
   >;
   readonly nowIso: () => string;
   readonly runId: string;
+  /** The tool identity the context carries; absent reads the product default. */
+  readonly messageMeta?: () => MessageMeta;
   /**
    * The guard facts the one completion producer evaluates (GH-436 AC-44,
    * DEC-11): a read surface supplies what it observed of each state's exit
@@ -151,58 +157,43 @@ const refusalOf = (code: string, summary: string) => ({
   error: { kind: kindOf(code), code, summary },
 });
 
-/** The line cap the repository's commitlint configuration enforces on body and footer lines. */
-const COMMIT_LINE_LIMIT = 100;
-
-/**
- * Wrap one commit body or footer line at the repository commitlint's width.
- *
- * The `key: value` shape stays on the first line. A continuation line carries
- * no leading space: the commit primitive's sanitizer collapses a run of two or
- * more whitespace characters to one space, which would undo an indented wrap and
- * rejoin the line. A word longer than the cap is kept whole rather than split.
- */
-const wrapCommitLine = (line: string, limit: number = COMMIT_LINE_LIMIT): readonly string[] => {
-  if (line.length <= limit) return [line];
-  const wrapped: string[] = [];
-  let current = "";
-  for (const word of line.split(" ")) {
-    if (current.length === 0) {
-      current = word;
-      continue;
-    }
-    if (current.length + 1 + word.length <= limit) {
-      current = `${current} ${word}`;
-    } else {
-      wrapped.push(current);
-      current = word;
-    }
-  }
-  wrapped.push(current);
-  return wrapped;
-};
-
 /**
  * The commit message one `workflow next` completion lands (GH-436 AC-44).
  *
- * The guard text is free prose, so the footer is wrapped before the commit
- * primitive hands it to the repository's commitlint; the subject stays the
- * conventional `chore(<ref>): <state> complete` header.
+ * The context carries the state, the operation and the state's guards; the
+ * renderer supplies the subject, the body and the trailers.
  */
-const workflowCompletionMessage = (input: {
+const workflowCompletionMessage = (facts: {
+  readonly runtime: WorkflowCommandRuntime;
   readonly changeRef: string;
+  readonly title: string;
+  readonly changeType: MessageChange["changeType"];
+  readonly revision?: number;
   readonly state: string;
   readonly guards: readonly string[];
-}): { readonly subject: string; readonly body: string } => {
-  const guards = input.guards;
-  return {
-    subject: `chore(${input.changeRef}): ${input.state} complete`,
-    body: [
-      ...wrapCommitLine(`State: ${input.state}`),
-      ...wrapCommitLine(`Guards: ${guards.join("; ")}`),
-    ].join("\n"),
-  };
-};
+}): MessageContext =>
+  buildMessageContext({
+    change: {
+      ref: facts.changeRef,
+      title: facts.title,
+      changeType: facts.changeType,
+      ...(facts.revision === undefined ? {} : { revision: facts.revision }),
+    },
+    operation: {
+      kind: "workflow.transition",
+      actor: "workflow",
+      domain: "workflow",
+      command: `workflow next ${facts.changeRef}`,
+      at: facts.runtime.nowIso(),
+    },
+    payload: workflowTransitionPayload({
+      state: facts.state,
+      operation: "complete",
+      guards: facts.guards.map((fact) => ({ fact, met: true })),
+    }),
+    references: { changeRef: facts.changeRef },
+    meta: facts.runtime.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+  });
 
 /**
  * The transitions the fold reads: the capsule's own merged with the delivered
@@ -363,11 +354,15 @@ const nextHandler = async (
         return refusalOf(after.code, after.detail);
       }
       const message = workflowCompletionMessage({
+        runtime,
         changeRef,
+        title: document.title,
+        changeType: document.changeType ?? "feat",
+        revision: document.revision,
         state: fold.state,
         guards: WORKFLOW_STATE_GUARDS[fold.state],
       });
-      const committed = await runtime.commit([after.file], message.subject, message.body);
+      const committed = await runtime.commit([after.file], message);
       if (!committed.ok) {
         if (snapshot !== undefined) runtime.restore?.(snapshot);
         return refusalOf(committed.code, committed.detail);
@@ -454,11 +449,30 @@ const reopenHandler = async (
   }
   const after = runtime.events(changeRef);
   if (!after.ok) return refusalOf(after.code, after.detail);
-  const committed = await runtime.commit(
-    [after.file],
-    `chore(${changeRef}): reopen ${folded}`,
-    `State: ${folded}\nReason: ${reason}`,
-  );
+  const message = buildMessageContext({
+      change: {
+        ref: changeRef,
+        title: inputs.value.read.document.title,
+        changeType: inputs.value.read.document.changeType ?? "feat",
+        revision: inputs.value.read.document.revision,
+      },
+      operation: {
+        kind: "workflow.transition",
+        actor: "workflow",
+        domain: "workflow",
+        command: `workflow reopen ${changeRef} ${state}`,
+        at: runtime.nowIso(),
+      },
+      payload: workflowTransitionPayload({
+        state: folded,
+        operation: "reopen",
+        reason,
+        finding: reason,
+      }),
+      references: { changeRef },
+      meta: runtime.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+    });
+  const committed = await runtime.commit([after.file], message);
   if (!committed.ok) {
     if (snapshot !== undefined) runtime.restore?.(snapshot);
     return refusalOf(committed.code, committed.detail);

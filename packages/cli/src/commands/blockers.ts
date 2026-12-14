@@ -9,18 +9,21 @@
 
 import {
   addOpenItem,
-  type ChangeTransactionOutcome,
-  deriveChangeIdempotencyKey,
-  highestRef,
-  type RankedOpenItem,
-  rankedOpenItems,
-  removeOpenItem,
+  blockersPublishedPayload,
   buildBlockerAnswerData,
   buildBlockerListData,
   buildBlockerPublishData,
+  buildMessageContext,
+  type ChangeTransactionOutcome,
+  deriveChangeIdempotencyKey,
   evaluateBlockerGuard,
   formatBlockerQuestionId,
+  highestRef,
+  messageMetaOf,
   projectBlockerLaneResume,
+  type RankedOpenItem,
+  rankedOpenItems,
+  removeOpenItem,
   renderBlockerAnswerHuman,
   renderBlockerPublishHuman,
   renderBlockersHuman,
@@ -43,6 +46,8 @@ import {
   COMMIT_MAX_BODY_CHARS,
   DOMAIN_KINDS,
   FALLBACK_INVOCATION_CODE,
+  type MessageContext,
+  type MessageMeta,
   type StateResult,
 } from "@delivery-os/core/contracts";
 import type { BlockerLedgerRead, BlockerRecordAppendOutcome } from "@delivery-os/core/state";
@@ -61,7 +66,11 @@ export type ChangeArmWrite = {
   readonly generatedBy: string;
   readonly expectedRevision?: number;
   readonly mutate: (current: ChangeOpenItemsDocument) => ChangeOpenItemsDocument;
-  readonly message: { readonly subject: string; readonly body?: string };
+  /**
+   * The message the write lands: a typed context (rendered by the composition)
+   * or the delivered answer body, whose shape the GH-434 suites pin.
+   */
+  readonly message: MessageContext | { readonly subject: string; readonly body?: string };
   readonly stateEvent?: {
     readonly kind: "change.classified";
     readonly eventKey: string;
@@ -74,6 +83,8 @@ export type ChangeArmRuntime = {
   readonly clockIso: () => string;
   readonly read: (changeRef: string) => ChangeArmRead;
   readonly apply: (request: ChangeArmWrite) => Promise<ChangeTransactionOutcome>;
+  /** The tool identity a context carries; absent reads the product default. */
+  readonly messageMeta?: () => MessageMeta;
 };
 
 /** The optional session port: recorded only, never called by this change (v0). */
@@ -518,11 +529,28 @@ const changeMutation = async (
     readonly expectedRevision?: number;
     readonly stateEvent?: ChangeArmWrite["stateEvent"];
     readonly keyParts: readonly (string | number)[];
-    readonly body?: string;
+    readonly item: { readonly ref: string; readonly question: string };
+    /** The delivered answer body, kept verbatim; absent renders the context. */
+    readonly legacy?: { readonly subject: string; readonly body?: string };
   },
 ): Promise<BlockerSuccess | BlockerFailure> => {
   const arm = runtime.change;
   if (arm === undefined) return invocationFailure("the change arm is not composed");
+  const message =
+    extras.legacy ??
+    buildMessageContext({
+      change: { ref, title: ref, changeType: "feat" },
+      operation: {
+        kind: "blockers.published",
+        actor: extras.role,
+        domain: "change",
+        command: `blockers ${verb} ${ref}`,
+        at: runtime.clock.nowIso(),
+      },
+      payload: blockersPublishedPayload({ items: [extras.item] }),
+      references: { changeRef: ref },
+      meta: arm.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+    });
   const outcome = await arm.apply({
     changeRef: ref,
     role: extras.role,
@@ -539,10 +567,7 @@ const changeMutation = async (
         },
       };
     },
-    message: {
-      subject: `feat(${ref}): blockers ${verb}`,
-      ...(extras.body === undefined ? {} : { body: extras.body }),
-    },
+    message,
     ...(extras.stateEvent === undefined ? {} : { stateEvent: extras.stateEvent }),
   });
   if (!outcome.ok) return changeFailure(outcome.code, outcome.detail);
@@ -591,7 +616,7 @@ const changeAddHandler = async (
         due,
         raisedAt: arm.clockIso(),
       }),
-    { role: "pm", keyParts: [text, owner, due] },
+    { role: "pm", keyParts: [text, owner, due], item: { ref: String(itemRef), question: text } },
   );
 };
 
@@ -632,7 +657,7 @@ const changeClearHandler = async (
     ref,
     "clear",
     (current) => removeOpenItem(current, "blockers", itemRef),
-    { role: "pm", keyParts: [itemRef] },
+    { role: "pm", keyParts: [itemRef], item: { ref: String(itemRef), question: `clear ${String(itemRef)}` } },
   );
 };
 
@@ -677,7 +702,7 @@ const changePublishHandler = async (
         ...(fallback === undefined ? {} : { default: fallback }),
         ...(expiry === undefined ? {} : { expires: expiry }),
       }),
-    { role: "pm", keyParts: [type, text, owner, fallback ?? "", expiry ?? ""] },
+    { role: "pm", keyParts: [type, text, owner, fallback ?? "", expiry ?? ""], item: { ref: String(itemRef), question: text } },
   );
 };
 
@@ -709,7 +734,11 @@ const changeAnswerHandler = async (
     {
       role: "owner",
       keyParts: [itemRef, answer ?? "signature"],
-      body: answerCommitBody(itemRef, answer ?? OWNER_SIGNATURE),
+      item: { ref: String(itemRef), question: answer ?? OWNER_SIGNATURE },
+      legacy: {
+        subject: `feat(${ref}): blockers answer`,
+        body: answerCommitBody(itemRef, answer ?? OWNER_SIGNATURE),
+      },
       ...(flag === undefined
         ? {}
         : {

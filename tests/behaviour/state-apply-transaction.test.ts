@@ -163,7 +163,7 @@ describe("TC-18 state apply lands the whole list or none of it", () => {
     expect(outcome.report.events).toBe(11);
     expect(outcome.report.contractRevision).toBe(2);
     expect(commits.length).toBe(1);
-    expect(commits[0]?.subject).toBe(`docs(${CHANGE_REF}): apply 11 operations`);
+    expect(commits[0]?.subject).toBe("feat(contract): contract add");
     expect(commits[0]?.files).toContain(
       join(target.root, "doc/changes/2026-12/2026-12-04--GH-901--probe/chg-GH-901-contract.yaml"),
     );
@@ -176,8 +176,8 @@ describe("TC-18 state apply lands the whole list or none of it", () => {
     ).toEqual(
       Array.from({ length: 10 }, (_, index) => `RFIND-${String(index + 1).padStart(2, "0")}`),
     );
-    expect(String(commits[0]?.body)).toContain("RFIND-01: review finding add by reviewer");
-    expect(String(commits[0]?.body)).toContain("PH-01-S01: contract add by contract-author");
+    expect(String(commits[0]?.body)).toContain("- RFIND-01");
+    expect(String(commits[0]?.body)).toContain("- PH-01-S01");
   });
 
   test("a failing operation applies none of them", async () => {
