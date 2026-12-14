@@ -196,6 +196,13 @@
       "path": "doc/changes/2026-12/2026-12-13--GH-520--gate-outcome-reuse-fast-tier-ci-dedupe/events.jsonl",
       "rules": ["private.absolute-user-path"],
       "reason": "The capsule event log is append-only capability-written evidence whose recorded review-finding summary quotes a test fixture path that the fix has since removed, so the record cannot be rewritten and the finding is not a real host path."
+    },
+    {
+      "id": "gh-518-capsule-review-finding",
+      "kind": "file",
+      "path": "doc/changes/2026-12/2026-12-13--GH-518--offline-state-concurrency-salvage-service-activation/events.jsonl",
+      "rules": ["private.absolute-user-path"],
+      "reason": "The GH-518 capsule records an append-only review finding (RFIND-19) whose summary quotes the invoking TMPDIR on the developer host; the review identity writes the capsule, so it cannot be redacted without rewriting tool-written state. Scoped to this one rule and this one file."
     }
   ],
   "exclusions": [

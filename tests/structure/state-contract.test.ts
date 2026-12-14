@@ -8,6 +8,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  type AsyncEffectIntent,
+  asyncOutboxRefOfKey,
+  CEREMONY_RECORD_BOUNDARY_DECLARATION,
+  CEREMONY_RUN_RECORD_KEY_PREFIX,
+  CEREMONY_RUN_RECORD_KIND,
+  CEREMONY_STEP_RECORD_KEY_PREFIX,
+  CEREMONY_STEP_RECORD_KIND,
   ERROR_TABLE,
   type ErrorTableEntry,
   OUTBOX_ASYNC_CLASSES,
@@ -18,15 +25,8 @@ import {
   OUTBOX_ASYNC_STATES,
   OUTBOX_ASYNC_TERMINAL_STATES,
   OUTBOX_EFFECT_SCHEMA,
-  type AsyncEffectIntent,
-  asyncOutboxRefOfKey,
   outboxAsyncIdempotencyKey,
   outboxAsyncRecordKey,
-  CEREMONY_RECORD_BOUNDARY_DECLARATION,
-  CEREMONY_RUN_RECORD_KEY_PREFIX,
-  CEREMONY_RUN_RECORD_KIND,
-  CEREMONY_STEP_RECORD_KEY_PREFIX,
-  CEREMONY_STEP_RECORD_KIND,
   STATE_ARTIFACT_FIELD_TYPES,
   STATE_BOUNDARY_VERDICTS,
   STATE_LEVELS,
@@ -570,5 +570,66 @@ describe("AC-10 the async intent payload is declared once and refused when unkno
     expect(room.dropped.map((intent) => intent.effectId)).toEqual(["y"]);
     const replayed = replayAsyncEffect(asyncIntent({ state: "dead-lettered", attempts: 5 }));
     expect(replayed).toMatchObject({ state: "queued", attempts: 0, replayEpoch: 1 });
+  });
+});
+
+/**
+ * GH-518 (AC-02/AC-04/AC-05): one composition owner and one registered surface.
+ * The salvage verb and the ensure verb are named where an operator reads them,
+ * the family's refusal line names the composed verb set, and migrate composes
+ * the sealed archive through `verifyStoreDirectory` instead of a second loop.
+ */
+describe("GH-518 the salvage and ensure surface and the one composition owner", () => {
+  const sourceOf = (path: string): string => readFileSync(join(process.cwd(), path), "utf8");
+
+  test("help and the state reference name the salvage and ensure verbs", () => {
+    const help = sourceOf("packages/cli/src/help.ts");
+    expect(help).toContain("<binary> state salvage [--dry-run]");
+    expect(help).toContain("<binary> state service ensure [--dry-run]");
+
+    const reference = sourceOf("doc/planning/oss-tooling/milestones/m6/commands/state.md");
+    expect(reference).toContain("jaiship state salvage [--dry-run]");
+    expect(reference).toContain("jaiship state service ensure [--dry-run]");
+    // The declared envelope field set is stated where an operator reads it.
+    for (const field of [
+      "arm",
+      "verb",
+      "dryRun",
+      "salvaged",
+      "records",
+      "removedBytes",
+      "removedRecords",
+      "quarantine",
+      "position",
+    ]) {
+      expect(reference).toContain(`\`${field}\``);
+    }
+  });
+
+  test("the state family refusal line names the composed verb set", () => {
+    const command = sourceOf("packages/cli/src/commands/state.ts");
+    expect(command).toContain("state requires: service, repair, migrate, apply, verify, salvage");
+    expect(command).toContain('if (positionals[0] === "salvage") return salvageHandler');
+  });
+
+  test("migrate composes the sealed archive through the one stable verify, not a second loop", () => {
+    const serviceMain = sourceOf("packages/cli/src/service-main.ts");
+    const inspectShard = serviceMain.slice(
+      serviceMain.indexOf("const inspectComposedShard"),
+      serviceMain.indexOf("const shardActivation = ("),
+    );
+    expect(inspectShard).toContain("verifyStoreDirectoryStable(");
+    expect(inspectShard).toContain("loadComposedStateServiceEngine({");
+    expect(inspectShard).not.toContain("loadVerifiedStateServiceEngine({");
+    const migrateShard = serviceMain.slice(
+      serviceMain.indexOf("const migrateShard"),
+      serviceMain.indexOf("const shardActivation = ("),
+    );
+    expect(migrateShard).toContain("inspectComposedShard(composition)");
+    // ensure composes the migration and never starts the resident service.
+    const ensure = serviceMain.slice(serviceMain.indexOf("ensure: async"));
+    expect(ensure).toContain("migrateShard(composition, dryRun)");
+    expect(ensure).toContain("started: false");
+    expect(ensure).not.toContain("runForeground(");
   });
 });

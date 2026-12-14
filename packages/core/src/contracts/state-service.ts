@@ -58,6 +58,7 @@ export const STATE_SERVICE_OPERATIONS = [
   "checkIntegrity",
   "repairTornTail",
   "salvage",
+  "salvagePreview",
   "recoverFence",
   "status",
   "stats",
@@ -302,6 +303,7 @@ export type StateServiceOperationRequest =
   | { readonly operation: "checkIntegrity"; readonly shard: StateServiceShardTarget }
   | { readonly operation: "repairTornTail"; readonly shard: StateServiceShardTarget }
   | { readonly operation: "salvage"; readonly shard: StateServiceShardTarget }
+  | { readonly operation: "salvagePreview"; readonly shard: StateServiceShardTarget }
   | { readonly operation: "recoverFence"; readonly fence: StateServiceFenceRequest }
   | { readonly operation: "status" }
   | { readonly operation: "stats" }

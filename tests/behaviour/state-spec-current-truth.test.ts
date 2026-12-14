@@ -98,8 +98,11 @@ describe("TC-08 the current truth states the new trust boundary", () => {
     ]) {
       expect(text, token).toContain(token);
     }
-    // The delivered default bound is named, not just the overrides.
-    expect(text).toMatch(/40 attempts/);
-    expect(text).toContain("1.0-1.4 s");
+    // The delivered default bound, its cap, the environment override and the
+    // pacing are named, not just the flag overrides (GH-518 DEC-03).
+    expect(text).toContain("8,000 ms");
+    expect(text).toContain("30,000 ms");
+    expect(text).toContain("JAISHIP_STATE_FENCE_WAIT_MS");
+    expect(text).toContain("500 ms");
   });
 });

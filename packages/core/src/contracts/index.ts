@@ -3470,6 +3470,7 @@ export {
   type StateResult,
   type StateSafeLocation,
   type StateSalvageOutcome,
+  type StateSalvagePlan,
   type StateSalvageRecord,
   type StateSalvageReport,
   type StateSchemaVersion,
