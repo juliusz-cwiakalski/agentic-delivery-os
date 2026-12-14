@@ -13,9 +13,11 @@ import type { MessageContext } from "../../packages/core/src/contracts/index";
 
 /** Render a captured commit message: a context renders, a string passes through. */
 const messageTextOf = (message: string | MessageContext): string =>
-  typeof message === "string" ? message : (composeMessage({ context: message }).ok
-    ? (composeMessage({ context: message }) as { message: string }).message
-    : "<refused>");
+  typeof message === "string"
+    ? message
+    : composeMessage({ context: message }).ok
+      ? (composeMessage({ context: message }) as { message: string }).message
+      : "<refused>";
 import { createCommitlintProbe } from "../../packages/adapters/src/file";
 import type { WorkflowCommandRuntime } from "../../packages/cli/src/commands/workflow";
 import { createWorkflowCommandDefinition } from "../../packages/cli/src/commands/workflow";

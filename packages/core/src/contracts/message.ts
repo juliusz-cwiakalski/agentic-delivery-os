@@ -235,7 +235,11 @@ export type MessageEvidence = {
     readonly skip?: number;
     readonly note?: string;
   };
-  readonly gates?: readonly { readonly id: string; readonly verdict: string; readonly reason?: string }[];
+  readonly gates?: readonly {
+    readonly id: string;
+    readonly verdict: string;
+    readonly reason?: string;
+  }[];
   readonly reviewRounds?: readonly {
     readonly reader: string;
     readonly round: number;
@@ -350,7 +354,11 @@ export type StepDoneMessagePayload = {
 export type WorkflowTransitionPayload = {
   readonly state: string;
   readonly operation: "complete" | "reopen";
-  readonly guards?: readonly { readonly fact: string; readonly met: boolean; readonly reason?: string }[];
+  readonly guards?: readonly {
+    readonly fact: string;
+    readonly met: boolean;
+    readonly reason?: string;
+  }[];
   readonly reason?: string;
   readonly finding?: string;
 };
@@ -389,7 +397,11 @@ export type PrCreatePayload = {
 
 /** `blockers.published` payload. */
 export type BlockersPublishedPayload = {
-  readonly items: readonly { readonly ref: string; readonly flag?: string; readonly question: string }[];
+  readonly items: readonly {
+    readonly ref: string;
+    readonly flag?: string;
+    readonly question: string;
+  }[];
 };
 
 /** `blockers.answered` payload. */

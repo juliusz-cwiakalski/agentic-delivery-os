@@ -33,10 +33,7 @@ import {
 import { runChangeWrite } from "../../packages/core/src/domain/change-write-transaction";
 import { sanitizeCommitMessage } from "../../packages/core/src/domain/commit-message";
 import { sha256Hex } from "../../packages/core/src/domain/sha256";
-import {
-  composeMessage,
-  renderedCommitBody,
-} from "../../packages/core/src/messages/index";
+import { composeMessage, renderedCommitBody } from "../../packages/core/src/messages/index";
 import { TXN_GRAMMAR } from "../fixtures/change-txn/harness";
 import { type CommitHarness, createCommitHarness } from "../fixtures/commit/harness";
 

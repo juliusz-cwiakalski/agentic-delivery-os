@@ -112,7 +112,9 @@ describe("GH-521 TC-23 the definitions name the batch verbs and the rendered pul
     for (const path of MESSAGE_PR_DEFINITIONS) {
       const text = read(path);
       expect(text, path).toContain("jaiship message pr");
-      expect(text, path).not.toContain("copy `deliveryRequest.title` and `deliveryRequest.description`");
+      expect(text, path).not.toContain(
+        "copy `deliveryRequest.title` and `deliveryRequest.description`",
+      );
     }
   });
 
@@ -136,7 +138,8 @@ describe("GH-521 TC-23 the definitions name the batch verbs and the rendered pul
     );
     const missing = BATCH_DEFINITIONS.filter(
       ({ path, phrase }) =>
-        (path === ".opencode/agents/reviewer.md" ? stripped : read(path)).includes(phrase) === false,
+        (path === ".opencode/agents/reviewer.md" ? stripped : read(path)).includes(phrase) ===
+        false,
     ).map(({ path, phrase }) => `${path}: ${phrase}`);
     expect(missing).toEqual([".opencode/agents/reviewer.md: jaiship review finding add-batch"]);
   });

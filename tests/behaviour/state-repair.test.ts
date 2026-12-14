@@ -89,7 +89,9 @@ describe("TC-STATE-020 the repair path", () => {
     expect(recorded.commits).toHaveLength(1);
     expect(recorded.commits[0]?.files).toEqual([FILE]);
     expect(recorded.commits[0]?.subject).toBe("fix(change): repair the open-items file");
-    expect(recorded.commits[0]?.body).toContain("The open-items file re-emitted its canonical bytes");
+    expect(recorded.commits[0]?.body).toContain(
+      "The open-items file re-emitted its canonical bytes",
+    );
     expect(recorded.commits[0]?.body).toContain("Refs: GH-434");
     expect(recorded.commits[0]?.body).toContain("Repaired-By: pm");
     expect(recorded.commits[0]?.body).toContain(`Repaired-File: ${FILE}`);

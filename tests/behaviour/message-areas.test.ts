@@ -13,7 +13,11 @@ import {
 describe("TC-02 area derivation", () => {
   test("two state files and one cli file resolve state and list both", () => {
     const areas = deriveMessageAreas({
-      paths: ["packages/core/src/state/a.ts", "packages/core/src/state/b.ts", "packages/cli/src/x.ts"],
+      paths: [
+        "packages/core/src/state/a.ts",
+        "packages/core/src/state/b.ts",
+        "packages/cli/src/x.ts",
+      ],
     });
     expect(areas.primary).toBe("state");
     expect(areas.all).toEqual(["state", "cli"]);
@@ -50,7 +54,11 @@ describe("TC-02 area derivation", () => {
   test("a repository override changes the primary area with no code change", () => {
     const map = [{ area: "product", patterns: ["packages/core/**"] }, ...DEFAULT_MESSAGE_AREA_MAP];
     const areas = deriveMessageAreas({
-      paths: ["packages/core/src/state/a.ts", "packages/core/src/state/b.ts", "packages/cli/src/x.ts"],
+      paths: [
+        "packages/core/src/state/a.ts",
+        "packages/core/src/state/b.ts",
+        "packages/cli/src/x.ts",
+      ],
       map,
     });
     expect(areas.primary).toBe("product");
@@ -58,17 +66,20 @@ describe("TC-02 area derivation", () => {
   });
 
   test("the first matching pattern wins and `**` crosses segments", () => {
-    expect(matchesMessageAreaPattern("packages/core/src/state/a.ts", "packages/core/src/state/**")).toBe(
-      true,
-    );
+    expect(
+      matchesMessageAreaPattern("packages/core/src/state/a.ts", "packages/core/src/state/**"),
+    ).toBe(true);
     expect(matchesMessageAreaPattern("packages/core/src/state", "packages/core/src/state/**")).toBe(
       true,
     );
-    expect(matchesMessageAreaPattern("packages/core/src/contracts/state.ts", "packages/core/src/contracts/state*.ts")).toBe(
-      true,
-    );
-    expect(matchesMessageAreaPattern("packages/core/src/other/a.ts", "packages/core/src/state/**")).toBe(
-      false,
-    );
+    expect(
+      matchesMessageAreaPattern(
+        "packages/core/src/contracts/state.ts",
+        "packages/core/src/contracts/state*.ts",
+      ),
+    ).toBe(true);
+    expect(
+      matchesMessageAreaPattern("packages/core/src/other/a.ts", "packages/core/src/state/**"),
+    ).toBe(false);
   });
 });

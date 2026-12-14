@@ -36,7 +36,9 @@ describe("TC-04 renderer determinism", () => {
   });
 
   test("the stored worked examples match byte for byte", () => {
-    for (const file of readdirSync(join(ROOT, CONTEXTS)).filter((entry) => entry.endsWith(".json"))) {
+    for (const file of readdirSync(join(ROOT, CONTEXTS)).filter((entry) =>
+      entry.endsWith(".json"),
+    )) {
       const kind = file.slice(0, -5);
       const rendered = composeMessage({ context: context(kind) });
       expect(rendered.ok, kind).toBe(true);

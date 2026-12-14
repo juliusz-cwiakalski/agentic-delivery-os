@@ -75,7 +75,9 @@ const textOf = (value: unknown): string => {
 };
 
 const sourceText = (context: MessageContext, source: { from?: string; const?: string }): string =>
-  source.const !== undefined ? source.const : textOf(resolveMessagePath(context, source.from ?? ""));
+  source.const !== undefined
+    ? source.const
+    : textOf(resolveMessagePath(context, source.from ?? ""));
 
 const summaryText = (
   context: MessageContext,
@@ -168,7 +170,8 @@ const bodyOf = (
     }
     if (section.kind === "paragraph") {
       const text = textOf(resolveMessagePath(context, section.from));
-      if (text.trim().length > 0) blocks.push(wrapMessageText(text, template.limits.lineMax).join("\n"));
+      if (text.trim().length > 0)
+        blocks.push(wrapMessageText(text, template.limits.lineMax).join("\n"));
       continue;
     }
     if (section.kind === "list") {
@@ -220,8 +223,7 @@ const templateFor = (input: ComposeMessageInput): MessageTemplate | undefined =>
         : "commit");
   return (
     input.templates?.find(
-      (entry) =>
-        entry.operation === input.context.operation.kind && entry.channel === channel,
+      (entry) => entry.operation === input.context.operation.kind && entry.channel === channel,
     ) ?? shippedTemplate(input.context.operation.kind, channel)
   );
 };
@@ -283,7 +285,10 @@ export const composeMessage = (input: ComposeMessageInput): ComposeMessageOutcom
   const bodyResult = bodyOf(context, template);
   if (!bodyResult.ok) return bodyResult;
   const body = bodyResult.body;
-  const trailers = renderMessageTrailerLines(context, template.trailers as readonly MessageTrailerMapping[]);
+  const trailers = renderMessageTrailerLines(
+    context,
+    template.trailers as readonly MessageTrailerMapping[],
+  );
   const trailerLines = trailers.some((line) => line.startsWith("Refs: "))
     ? trailers
     : [`Refs: ${context.references.changeRef}`, ...trailers];
@@ -331,9 +336,7 @@ export const COMPOSE_DEFAULT_TRACKER_PREFIXES = MESSAGE_DEFAULT_TRACKER_PREFIXES
 
 /** The body a commit lands: the sections plus the trailer block, never the subject. */
 export const renderedCommitBody = (rendered: ComposeMessageSuccess): string =>
-  [rendered.body, rendered.trailerLines.join("\n")]
-    .filter((part) => part.length > 0)
-    .join("\n\n");
+  [rendered.body, rendered.trailerLines.join("\n")].filter((part) => part.length > 0).join("\n\n");
 
 /** The transform vocabulary type is part of the renderer's documented surface. */
 export type ComposeTransform = MessageTransform;

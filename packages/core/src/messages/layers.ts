@@ -53,7 +53,10 @@ const mergeTemplate = (
 /** Resolve the effective templates from shipped defaults plus layer sources. */
 export const resolveMessageTemplates = (
   defaults: readonly MessageTemplate[],
-  layers: readonly { readonly layer: MessageTemplateLayer; readonly document: MessageTemplateDocument }[],
+  layers: readonly {
+    readonly layer: MessageTemplateLayer;
+    readonly document: MessageTemplateDocument;
+  }[],
 ): MessageResolution => {
   const byId = new Map<string, MessageTemplate>();
   const declaring = new Map<string, MessageTemplateLayer[]>();
@@ -69,7 +72,10 @@ export const resolveMessageTemplates = (
     for (const [id, override] of Object.entries(source.document.templates)) {
       const base = byId.get(id);
       if (base === undefined) {
-        failures.push({ layer: source.layer, detail: `the override ${id} names no shipped template` });
+        failures.push({
+          layer: source.layer,
+          detail: `the override ${id} names no shipped template`,
+        });
         continue;
       }
       byId.set(id, mergeTemplate(base, override, id));

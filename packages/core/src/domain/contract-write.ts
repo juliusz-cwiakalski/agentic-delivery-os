@@ -2005,9 +2005,7 @@ export const runContractWrite = async (
             revision: messageRevisions,
           }),
     references: { changeRef: request.changeRef },
-    meta:
-      runtime.messageMeta?.() ??
-      messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+    meta: runtime.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
   });
   const rendered = composeMessage({ context: messageContext });
   if (!rendered.ok) {

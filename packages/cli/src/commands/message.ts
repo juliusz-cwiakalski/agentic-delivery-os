@@ -84,7 +84,10 @@ const renderHandler = (
   }
   const text = runtime.readContextFile?.(contextPath);
   if (text === undefined) {
-    return messageFailure("message.context.invalid", `the context file ${contextPath} is unreadable`);
+    return messageFailure(
+      "message.context.invalid",
+      `the context file ${contextPath} is unreadable`,
+    );
   }
   let parsed: unknown;
   try {
@@ -93,7 +96,10 @@ const renderHandler = (
     return messageFailure("message.context.invalid", `the context file ${contextPath} is not JSON`);
   }
   if (!isContext(parsed)) {
-    return messageFailure("message.context.invalid", "the value is not a delivery.message.context.v1");
+    return messageFailure(
+      "message.context.invalid",
+      "the value is not a delivery.message.context.v1",
+    );
   }
   const requested = positionals[1] as string;
   if (parsed.operation.kind !== requested) {
@@ -136,7 +142,8 @@ const showHandler = (
   invocation: CommandInvocation,
 ): HandlerResult => {
   const { positionals, flags } = invocation;
-  if (positionals.length !== 2) return usage("usage: message show <operation> [--effective] [--layers]");
+  if (positionals.length !== 2)
+    return usage("usage: message show <operation> [--effective] [--layers]");
   const operation = positionals[1] as string;
   const resolution = resolveMessageTemplates(MESSAGE_TEMPLATES, layersOf(runtime));
   const found = resolution.templates.filter((entry) => entry.template.operation === operation);
@@ -224,7 +231,10 @@ const deliveryHandler = (
   const ref = positionals[1] as string;
   const facts = runtime.readDeliveryFacts?.(ref);
   if (facts === undefined) {
-    return messageFailure("message.context.invalid", `the delivery request for ${ref} is unreadable`);
+    return messageFailure(
+      "message.context.invalid",
+      `the delivery request for ${ref} is unreadable`,
+    );
   }
   const rendered = surface === "pr" ? buildPullRequestText(facts) : buildLandingText(facts);
   if (!rendered.ok) return messageFailure(rendered.code, rendered.summary);

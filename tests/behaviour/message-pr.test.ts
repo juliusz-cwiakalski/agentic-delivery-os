@@ -154,12 +154,13 @@ describe("TC-PR-003 dogfood: this change's own pull request text", () => {
     expect(rendered.body).toContain("## Evidence");
     expect(rendered.body).toContain("## Risk and rollback");
     expect(rendered.body).toContain("Refs: GH-521");
-    expect(/^\* (?:feat|fix|docs|test|refactor|chore|build|ci|perf|style|revert)\(/mu.test(rendered.body)).toBe(
-      false,
-    );
+    expect(
+      /^\* (?:feat|fix|docs|test|refactor|chore|build|ci|perf|style|revert)\(/mu.test(
+        rendered.body,
+      ),
+    ).toBe(false);
   });
 });
-
 
 describe("TC-PR-004 production delivery facts", () => {
   test("message pr GH-521 renders recorded evidence and never asserts an absent fact", async () => {
@@ -167,7 +168,10 @@ describe("TC-PR-004 production delivery facts", () => {
     try {
       const brand = SYNTHETIC_BRAND;
       const program = await createProductionComposer({
-        harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+        harnessVersionProbe: async () => ({
+          status: "answered" as const,
+          stdout: "opencode v2.3.2",
+        }),
         environment: {
           HOME: home,
           PATH: "/usr/bin:/bin",
@@ -195,9 +199,13 @@ describe("TC-PR-004 production delivery facts", () => {
       );
       expect(exitCode).toBe(0);
       expect(stderr.value).toBe("");
-      const envelope = JSON.parse(stdout.value) as { readonly data?: { readonly title?: string; readonly body?: string } };
+      const envelope = JSON.parse(stdout.value) as {
+        readonly data?: { readonly title?: string; readonly body?: string };
+      };
       const body = envelope.data?.body ?? "";
-      expect(envelope.data?.title).toBe("feat(core): compose commit, pr and squash messages from one context");
+      expect(envelope.data?.title).toBe(
+        "feat(core): compose commit, pr and squash messages from one context",
+      );
       expect(body).toContain("## Evidence");
       expect(body).toMatch(/review round [0-9]+: (?:pass|fail)/u);
       expect(body).toMatch(/gate change\.lint\.v1/u);

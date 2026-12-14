@@ -74,7 +74,9 @@ export const truncatePhaseText = (value: string, max: number): string => {
 
 /** Wrap one authored line at the declared column width. */
 const wrapLine = (value: string, width: number): readonly string[] => {
-  const words = oneLine(value).split(" ").filter((word) => word.length > 0);
+  const words = oneLine(value)
+    .split(" ")
+    .filter((word) => word.length > 0);
   const lines: string[] = [];
   let current = "";
   for (const word of words) {
@@ -105,7 +107,10 @@ export const phaseCommitBodyLines = (facts: PhaseCommitFacts): readonly string[]
     const first = steps[0] as string;
     const last = steps[steps.length - 1] as string;
     lines.push(
-      ...wrapLine(`Steps: ${first}..${last} (${steps.length} landed).`, PHASE_COMMIT_BODY_MAX_COLUMNS),
+      ...wrapLine(
+        `Steps: ${first}..${last} (${steps.length} landed).`,
+        PHASE_COMMIT_BODY_MAX_COLUMNS,
+      ),
     );
   }
   for (const done of facts.handover.done) {

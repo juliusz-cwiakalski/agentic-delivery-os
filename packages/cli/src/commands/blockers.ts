@@ -587,7 +587,11 @@ const changeClearHandler = async (
     ref,
     "clear",
     (current) => removeOpenItem(current, "blockers", itemRef),
-    { role: "pm", keyParts: [itemRef], item: { ref: String(itemRef), question: `clear ${String(itemRef)}` } },
+    {
+      role: "pm",
+      keyParts: [itemRef],
+      item: { ref: String(itemRef), question: `clear ${String(itemRef)}` },
+    },
   );
 };
 
@@ -632,7 +636,11 @@ const changePublishHandler = async (
         ...(fallback === undefined ? {} : { default: fallback }),
         ...(expiry === undefined ? {} : { expires: expiry }),
       }),
-    { role: "pm", keyParts: [type, text, owner, fallback ?? "", expiry ?? ""], item: { ref: String(itemRef), question: text } },
+    {
+      role: "pm",
+      keyParts: [type, text, owner, fallback ?? "", expiry ?? ""],
+      item: { ref: String(itemRef), question: text },
+    },
   );
 };
 

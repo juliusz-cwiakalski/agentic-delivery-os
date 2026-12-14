@@ -66,9 +66,7 @@ describe("TC-LAND-001 the landing pair is the declared squash text else the deli
   });
 
   test("the trailers carry Refs, Areas, Generated-by and Co-authored-by", () => {
-    const body = bodyOf(
-      facts({ areas: ["core", "tests"], coAuthors: ["agent <a@example.com>"] }),
-    );
+    const body = bodyOf(facts({ areas: ["core", "tests"], coAuthors: ["agent <a@example.com>"] }));
     expect(body).toContain("Refs: GH-521");
     expect(body).toContain("Areas: core, tests");
     expect(body).toContain("Generated-by: jaiship/0.0.0+templates/1");
@@ -137,7 +135,8 @@ describe("TC-LAND-003 an over-bound or inventory body is refused, never truncate
       facts({
         squash: {
           commitTitle: "feat(core): the squash title",
-          commitMessage: "The authored text.\n\n* feat(core): an inventory line\n* fix(cli): another",
+          commitMessage:
+            "The authored text.\n\n* feat(core): an inventory line\n* fix(cli): another",
         },
       }),
     );
@@ -206,12 +205,13 @@ describe("TC-LAND-004 dogfood: this change's own landing is authored, not an inv
     expect(rendered.body.startsWith(document.squash.commitMessage)).toBe(true);
     expect(rendered.body).toContain("Refs: GH-521");
     // The inventory shape the old provider fallback produced is absent.
-    expect(/^\* (?:feat|fix|docs|test|refactor|chore|build|ci|perf|style|revert)\(/mu.test(rendered.body)).toBe(
-      false,
-    );
+    expect(
+      /^\* (?:feat|fix|docs|test|refactor|chore|build|ci|perf|style|revert)\(/mu.test(
+        rendered.body,
+      ),
+    ).toBe(false);
   });
 });
-
 
 describe("TC-LAND-005 production delivery facts", () => {
   test("message landing GH-521 renders recorded evidence and derived Areas, and omits absent metadata", async () => {
@@ -219,7 +219,10 @@ describe("TC-LAND-005 production delivery facts", () => {
     try {
       const brand = SYNTHETIC_BRAND;
       const program = await createProductionComposer({
-        harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+        harnessVersionProbe: async () => ({
+          status: "answered" as const,
+          stdout: "opencode v2.3.2",
+        }),
         environment: {
           HOME: home,
           PATH: "/usr/bin:/bin",
@@ -247,7 +250,9 @@ describe("TC-LAND-005 production delivery facts", () => {
       );
       expect(exitCode).toBe(0);
       expect(stderr.value).toBe("");
-      const envelope = JSON.parse(stdout.value) as { readonly data?: { readonly title?: string; readonly body?: string } };
+      const envelope = JSON.parse(stdout.value) as {
+        readonly data?: { readonly title?: string; readonly body?: string };
+      };
       const body = envelope.data?.body ?? "";
       expect(envelope.data?.title).toBe(
         "feat(core): compose commit, pr and squash messages from one context",

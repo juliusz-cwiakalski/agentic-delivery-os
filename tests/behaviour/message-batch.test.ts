@@ -163,7 +163,13 @@ describe("AC-16 the declared flags reach one transaction", () => {
           requested = request;
           return {
             ok: true,
-            report: { changeRef: REF, operations: 2, events: 2, commitSha: "sha-1", allocations: [] },
+            report: {
+              changeRef: REF,
+              operations: 2,
+              events: 2,
+              commitSha: "sha-1",
+              allocations: [],
+            },
           } satisfies StateApplyOutcome;
         },
       });
@@ -177,7 +183,9 @@ describe("AC-16 the declared flags reach one transaction", () => {
       expect(result.error).toBeUndefined();
       expect(requested?.operations).toHaveLength(2);
       expect(requested?.messageKind).toBe("review.findings.raised");
-      expect(requested?.operations?.every((operation) => operation.command === "review finding add")).toBe(true);
+      expect(
+        requested?.operations?.every((operation) => operation.command === "review finding add"),
+      ).toBe(true);
       expect(result.data?.commitSha).toBe("sha-1");
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -188,7 +196,7 @@ describe("AC-16 the declared flags reach one transaction", () => {
     const root = mkdtempSync(join(process.cwd(), "tmp/tmpdir", "batch-contract-"));
     try {
       const file = join(root, "writes.yaml");
-      writeFileSync(file, 'writes: [{section: criteria, item: {statement: one}}]\n', "utf8");
+      writeFileSync(file, "writes: [{section: criteria, item: {statement: one}}]\n", "utf8");
       let requested: StateApplyRequest | undefined;
       const definition = createContractCommandDefinition({
         readFile: () => undefined,
@@ -205,7 +213,13 @@ describe("AC-16 the declared flags reach one transaction", () => {
           requested = request;
           return {
             ok: true,
-            report: { changeRef: REF, operations: 1, events: 1, commitSha: "sha-2", allocations: [] },
+            report: {
+              changeRef: REF,
+              operations: 1,
+              events: 1,
+              commitSha: "sha-2",
+              allocations: [],
+            },
           } satisfies StateApplyOutcome;
         },
       });
@@ -220,7 +234,10 @@ describe("AC-16 the declared flags reach one transaction", () => {
       expect(requested?.operations).toHaveLength(1);
       expect(requested?.messageKind).toBe("contract.written");
       expect(requested?.operations?.[0]?.command).toBe("contract add");
-      const data = "data" in result ? (result.data as Record<string, unknown>) : (result as Record<string, unknown>);
+      const data =
+        "data" in result
+          ? (result.data as Record<string, unknown>)
+          : (result as Record<string, unknown>);
       expect(data.commitSha).toBe("sha-2");
     } finally {
       rmSync(root, { recursive: true, force: true });

@@ -15,9 +15,10 @@ import {
   resolveMessageTemplates,
 } from "../../packages/core/src/messages/index";
 
-const document = (
-  templates: MessageTemplateDocument["templates"],
-): MessageTemplateDocument => ({ version: 1, templates });
+const document = (templates: MessageTemplateDocument["templates"]): MessageTemplateDocument => ({
+  version: 1,
+  templates,
+});
 
 const resolve = (layers: Parameters<typeof resolveMessageTemplates>[1]) =>
   resolveMessageTemplates(MESSAGE_TEMPLATES, layers);
@@ -27,9 +28,7 @@ describe("TC-05 registry and layer resolution", () => {
     for (const [kind, channels] of Object.entries(MESSAGE_OPERATION_CHANNELS)) {
       for (const channel of channels) {
         expect(
-          MESSAGE_TEMPLATES.some(
-            (entry) => entry.operation === kind && entry.channel === channel,
-          ),
+          MESSAGE_TEMPLATES.some((entry) => entry.operation === kind && entry.channel === channel),
           `${kind} on ${channel}`,
         ).toBe(true);
       }
@@ -38,7 +37,9 @@ describe("TC-05 registry and layer resolution", () => {
   });
 
   test("the lint refuses a removed template and an over-cap limit", () => {
-    const missing = lintMessageTemplates(MESSAGE_TEMPLATES.filter((entry) => entry.id !== "step.done.v1"));
+    const missing = lintMessageTemplates(
+      MESSAGE_TEMPLATES.filter((entry) => entry.id !== "step.done.v1"),
+    );
     expect(missing.map((failure) => failure.code)).toContain("message.registry.missing");
     const overCap = MESSAGE_TEMPLATES.map((entry) =>
       entry.id === "step.done.v1"
@@ -54,11 +55,15 @@ describe("TC-05 registry and layer resolution", () => {
     const resolution = resolve([
       {
         layer: "repository-committed",
-        document: document({ "step.done.v1": { subject: { summary: [{ const: "committed summary" }] } } }),
+        document: document({
+          "step.done.v1": { subject: { summary: [{ const: "committed summary" }] } },
+        }),
       },
       {
         layer: "repository-local",
-        document: document({ "step.done.v1": { subject: { summary: [{ const: "local summary" }] } } }),
+        document: document({
+          "step.done.v1": { subject: { summary: [{ const: "local summary" }] } },
+        }),
       },
     ]);
     const effective = effectiveTemplate(resolution, "step.done", "commit");
@@ -72,7 +77,10 @@ describe("TC-05 registry and layer resolution", () => {
 
   test("a user-global limit merges while the shipped subject survives", () => {
     const resolution = resolve([
-      { layer: "user-global", document: document({ "step.done.v1": { limits: { bodyMaxChars: 2000 } } }) },
+      {
+        layer: "user-global",
+        document: document({ "step.done.v1": { limits: { bodyMaxChars: 2000 } } }),
+      },
     ]);
     const effective = effectiveTemplate(resolution, "step.done", "commit");
     expect(effective?.template.limits.bodyMaxChars).toBe(2000);

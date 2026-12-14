@@ -71,9 +71,7 @@ const boundedEvidence = (facts: MessageDeliveryTextFacts): readonly string[] =>
 
 const evidenceSection = (facts: MessageDeliveryTextFacts): string => {
   const lines = boundedEvidence(facts);
-  return lines.length === 0
-    ? ""
-    : `## Evidence\n\n${lines.map((line) => `- ${line}`).join("\n")}`;
+  return lines.length === 0 ? "" : `## Evidence\n\n${lines.map((line) => `- ${line}`).join("\n")}`;
 };
 
 /**
@@ -147,6 +145,10 @@ export const buildLandingText = (facts: MessageDeliveryTextFacts): MessageLandin
   const sections =
     evidence.length === 0
       ? [authored, trailers.join("\n")]
-      : [authored, `Evidence:\n\n${evidence.map((line) => `- ${line}`).join("\n")}`, trailers.join("\n")];
+      : [
+          authored,
+          `Evidence:\n\n${evidence.map((line) => `- ${line}`).join("\n")}`,
+          trailers.join("\n"),
+        ];
   return { ok: true, title, body: sections.join("\n\n") };
 };

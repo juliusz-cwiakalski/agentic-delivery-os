@@ -32,80 +32,101 @@ const legacyRecord = (sha: string) => ({
 
 describe("TC-TELEM-ADD-001 the message identity is additive", () => {
   test("the writer persists exactly the three members and the read exposes them", async () => {
-    await withCommitHarness(async (harness) => {
-      const appended = appendCommitTelemetry(harness.store, "structure-writer", {
-        ...legacyRecord(IDENTITY_SHA),
-        message: {
+    await withCommitHarness(
+      async (harness) => {
+        const appended = appendCommitTelemetry(harness.store, "structure-writer", {
+          ...legacyRecord(IDENTITY_SHA),
+          message: {
+            templateId: "step.done.v1",
+            templateVersion: "1",
+            contextHash: HASH,
+          },
+        });
+        expect(appended.ok).toBe(true);
+        const payload = telemetryPayloads(harness).find(
+          (entry) => entry.commitSha === IDENTITY_SHA,
+        );
+        expect(payload).toBeDefined();
+        if (payload === undefined) return;
+        expect(Object.keys(payload.message as object).sort()).toEqual([
+          "contextHash",
+          "templateId",
+          "templateVersion",
+        ]);
+        expect(payload.message).toEqual({
           templateId: "step.done.v1",
           templateVersion: "1",
           contextHash: HASH,
-        },
-      });
-      expect(appended.ok).toBe(true);
-      const payload = telemetryPayloads(harness).find(
-        (entry) => entry.commitSha === IDENTITY_SHA,
-      );
-      expect(payload).toBeDefined();
-      if (payload === undefined) return;
-      expect(Object.keys(payload.message as object).sort()).toEqual([
-        "contextHash",
-        "templateId",
-        "templateVersion",
-      ]);
-      expect(payload.message).toEqual({
-        templateId: "step.done.v1",
-        templateVersion: "1",
-        contextHash: HASH,
-      });
-      for (const key of ["schemaId", "changeRef", "commitSha", "messageSource", "transport", "tokenSpend", "landedAt"]) {
-        expect(Object.hasOwn(payload, key), key).toBe(true);
-      }
+        });
+        for (const key of [
+          "schemaId",
+          "changeRef",
+          "commitSha",
+          "messageSource",
+          "transport",
+          "tokenSpend",
+          "landedAt",
+        ]) {
+          expect(Object.hasOwn(payload, key), key).toBe(true);
+        }
 
-      const read = readCommitTelemetry(harness.store, COMMIT_REF);
-      expect(read.ok).toBe(true);
-      if (!read.ok) return;
-      const record = read.value.records.find((entry) => entry.commitSha === IDENTITY_SHA);
-      expect(record?.message).toEqual({
-        templateId: "step.done.v1",
-        templateVersion: "1",
-        contextHash: HASH,
-      });
-    }, { seedFiles: SEED });
+        const read = readCommitTelemetry(harness.store, COMMIT_REF);
+        expect(read.ok).toBe(true);
+        if (!read.ok) return;
+        const record = read.value.records.find((entry) => entry.commitSha === IDENTITY_SHA);
+        expect(record?.message).toEqual({
+          templateId: "step.done.v1",
+          templateVersion: "1",
+          contextHash: HASH,
+        });
+      },
+      { seedFiles: SEED },
+    );
   });
 
   test("a stored record without the member still reads and invents no member", async () => {
-    await withCommitHarness(async (harness) => {
-      const stored = appendCommitTelemetry(harness.store, "structure-legacy", legacyRecord(LEGACY_SHA));
-      expect(stored.ok).toBe(true);
-      const read = readCommitTelemetry(harness.store, COMMIT_REF);
-      expect(read.ok).toBe(true);
-      if (!read.ok) return;
-      const record = read.value.records.find((entry) => entry.commitSha === LEGACY_SHA);
-      expect(record).toBeDefined();
-      expect(Object.hasOwn(record ?? {}, "message")).toBe(false);
-    }, { seedFiles: SEED });
+    await withCommitHarness(
+      async (harness) => {
+        const stored = appendCommitTelemetry(
+          harness.store,
+          "structure-legacy",
+          legacyRecord(LEGACY_SHA),
+        );
+        expect(stored.ok).toBe(true);
+        const read = readCommitTelemetry(harness.store, COMMIT_REF);
+        expect(read.ok).toBe(true);
+        if (!read.ok) return;
+        const record = read.value.records.find((entry) => entry.commitSha === LEGACY_SHA);
+        expect(record).toBeDefined();
+        expect(Object.hasOwn(record ?? {}, "message")).toBe(false);
+      },
+      { seedFiles: SEED },
+    );
   });
 
   test("a malformed member is torn, never silently repaired", async () => {
-    await withCommitHarness(async (harness) => {
-      const acquired = harness.store.acquireFence("structure-raw", COMMIT_REF);
-      if (!acquired.ok) throw new Error("fence unavailable");
-      const payload = {
-        ...legacyRecord(LEGACY_SHA),
-        message: { templateId: "step.done.v1", templateVersion: "1", contextHash: "short" },
-      } as unknown as StateJsonValue;
-      const appended = harness.store.append(acquired.value.handle, {
-        kind: "commit.telemetry",
-        recordKey: commitTelemetryRecordKey(COMMIT_REF),
-        payload,
-        workItemRef: COMMIT_REF,
-      });
-      harness.store.releaseFence(acquired.value.handle);
-      expect(appended.ok).toBe(true);
-      const read = readCommitTelemetry(harness.store, COMMIT_REF);
-      expect(read.ok).toBe(false);
-      if (read.ok) return;
-      expect(read.error.code).toBe("state.store.torn");
-    }, { seedFiles: SEED });
+    await withCommitHarness(
+      async (harness) => {
+        const acquired = harness.store.acquireFence("structure-raw", COMMIT_REF);
+        if (!acquired.ok) throw new Error("fence unavailable");
+        const payload = {
+          ...legacyRecord(LEGACY_SHA),
+          message: { templateId: "step.done.v1", templateVersion: "1", contextHash: "short" },
+        } as unknown as StateJsonValue;
+        const appended = harness.store.append(acquired.value.handle, {
+          kind: "commit.telemetry",
+          recordKey: commitTelemetryRecordKey(COMMIT_REF),
+          payload,
+          workItemRef: COMMIT_REF,
+        });
+        harness.store.releaseFence(acquired.value.handle);
+        expect(appended.ok).toBe(true);
+        const read = readCommitTelemetry(harness.store, COMMIT_REF);
+        expect(read.ok).toBe(false);
+        if (read.ok) return;
+        expect(read.error.code).toBe("state.store.torn");
+      },
+      { seedFiles: SEED },
+    );
   });
 });

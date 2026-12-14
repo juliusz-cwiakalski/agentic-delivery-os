@@ -48,7 +48,9 @@ describe("the normalizer preserves identifiers and newlines", () => {
 
   test("leading and trailing whitespace is trimmed while internal line breaks stay", () => {
     expect(normalizeMessage("   leading and trailing   ")).toBe("leading and trailing");
-    expect(normalizeMessage("\n\nStep: done\n    Role: coder\n\n")).toBe("Step: done\n    Role: coder");
+    expect(normalizeMessage("\n\nStep: done\n    Role: coder\n\n")).toBe(
+      "Step: done\n    Role: coder",
+    );
   });
 });
 

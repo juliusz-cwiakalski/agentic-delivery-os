@@ -67,9 +67,7 @@ const empty = (value: unknown): boolean =>
 
 const asText = (value: unknown, join = ", "): string | undefined => {
   if (Array.isArray(value)) {
-    const parts = value
-      .map((entry) => String(entry).trim())
-      .filter((entry) => entry.length > 0);
+    const parts = value.map((entry) => String(entry).trim()).filter((entry) => entry.length > 0);
     return parts.length === 0 ? undefined : parts.join(join);
   }
   if (typeof value === "string") {

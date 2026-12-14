@@ -33,8 +33,10 @@ export type MessageValidationFailure = {
   readonly field?: string;
 };
 
-const HEADER = /^(feat|fix|docs|test|refactor|chore|build|ci|perf|style|revert)(\([a-z0-9-]+\))?!?: [a-z].*$/u;
-const INVENTORY = /^\* (?:feat|fix|docs|test|refactor|chore|build|ci|perf|style|revert)(?:\([^)]*\))?!?: /mu;
+const HEADER =
+  /^(feat|fix|docs|test|refactor|chore|build|ci|perf|style|revert)(\([a-z0-9-]+\))?!?: [a-z].*$/u;
+const INVENTORY =
+  /^\* (?:feat|fix|docs|test|refactor|chore|build|ci|perf|style|revert)(?:\([^)]*\))?!?: /mu;
 
 const isPathLike = (value: string): boolean => {
   const description = value.includes(": ") ? value.slice(value.indexOf(": ") + 2) : value;
@@ -65,11 +67,7 @@ export const validateRenderedMessage = (
 ): readonly MessageValidationFailure[] => {
   const failures: MessageValidationFailure[] = [];
   const { context, template, subject, body, trailerLines } = input;
-  const fail = (
-    code: MessageValidationCode,
-    summary: string,
-    field?: string,
-  ): void => {
+  const fail = (code: MessageValidationCode, summary: string, field?: string): void => {
     failures.push({ code, summary, templateId: template.id, ...(field ? { field } : {}) });
   };
   const subjectMax = Math.min(template.limits.subjectMax, MESSAGE_GLOBAL_LIMITS.subjectMax);
@@ -78,7 +76,10 @@ export const validateRenderedMessage = (
   }
   if (/\.$/u.test(subject)) fail("message.header.invalid", "the subject ends with a period");
   if (subject.length > subjectMax) {
-    fail("message.subject.too-long", `the subject is ${subject.length} characters; the cap is ${subjectMax}`);
+    fail(
+      "message.subject.too-long",
+      `the subject is ${subject.length} characters; the cap is ${subjectMax}`,
+    );
   }
   const scope = subject.slice(subject.indexOf("(") + 1, subject.indexOf(")"));
   if (!(MESSAGE_AREA_NAMES as readonly string[]).includes(scope)) {
@@ -106,15 +107,24 @@ export const validateRenderedMessage = (
   const bodyLines = body.length === 0 ? [] : body.split("\n");
   for (const line of bodyLines) {
     if (line.length > template.limits.lineMax) {
-      fail("message.line.too-long", `a body line is ${line.length} characters; the cap is ${template.limits.lineMax}`);
+      fail(
+        "message.line.too-long",
+        `a body line is ${line.length} characters; the cap is ${template.limits.lineMax}`,
+      );
       break;
     }
   }
   if (bodyLines.length > template.limits.bodyMaxLines) {
-    fail("message.body.too-long", `the body is ${bodyLines.length} lines; the cap is ${template.limits.bodyMaxLines}`);
+    fail(
+      "message.body.too-long",
+      `the body is ${bodyLines.length} lines; the cap is ${template.limits.bodyMaxLines}`,
+    );
   }
   if (body.length > template.limits.bodyMaxChars) {
-    fail("message.body.too-long", `the body is ${body.length} characters; the cap is ${template.limits.bodyMaxChars}`);
+    fail(
+      "message.body.too-long",
+      `the body is ${body.length} characters; the cap is ${template.limits.bodyMaxChars}`,
+    );
   }
   if (template.channel === "squash" && INVENTORY.test(body)) {
     fail("message.squash.inventory", "the squash body contains a commit-inventory line");
@@ -125,7 +135,10 @@ export const validateRenderedMessage = (
     input.trackerPrefixes ?? MESSAGE_DEFAULT_TRACKER_PREFIXES,
   );
   if (foreign.length > 0) {
-    fail("message.refs.foreign", `the message names foreign tracker references: ${foreign.join(", ")}`);
+    fail(
+      "message.refs.foreign",
+      `the message names foreign tracker references: ${foreign.join(", ")}`,
+    );
   }
   if (input.commitlint?.status === "invalid") {
     for (const error of input.commitlint.errors) {
@@ -147,19 +160,31 @@ export const lintMessageTemplates = (
   };
   const checkPath = (templateId: string, operation: MessageOperationKind, path: string): void => {
     if (!messagePathExists(operation, path)) {
-      fail("message.template.from.missing", `the path ${path} does not exist for ${operation}`, templateId);
+      fail(
+        "message.template.from.missing",
+        `the path ${path} does not exist for ${operation}`,
+        templateId,
+      );
     }
   };
   for (const template of templates) {
     if (seen.has(template.id)) {
-      fail("message.registry.duplicate", `the template id ${template.id} is declared twice`, template.id);
+      fail(
+        "message.registry.duplicate",
+        `the template id ${template.id} is declared twice`,
+        template.id,
+      );
     }
     seen.add(template.id);
     if (!MESSAGE_CHANNELS.includes(template.channel)) {
       fail("message.registry.invalid", `the channel ${template.channel} is unknown`, template.id);
     }
     if (!MESSAGE_OPERATION_KINDS.includes(template.operation)) {
-      fail("message.registry.invalid", `the operation ${template.operation} is unknown`, template.id);
+      fail(
+        "message.registry.invalid",
+        `the operation ${template.operation} is unknown`,
+        template.id,
+      );
       continue;
     }
     const paths: string[] = [];
@@ -182,7 +207,11 @@ export const lintMessageTemplates = (
     for (const trailer of template.trailers) {
       paths.push(trailer.from);
       if (!(MESSAGE_TRAILER_KEYS as readonly string[]).includes(trailer.key)) {
-        fail("message.template.trailer.unknown", `the trailer key ${trailer.key} is outside the vocabulary`, template.id);
+        fail(
+          "message.template.trailer.unknown",
+          `the trailer key ${trailer.key} is outside the vocabulary`,
+          template.id,
+        );
       }
       if (trailer.when !== undefined) paths.push(trailer.when);
     }

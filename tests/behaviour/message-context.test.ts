@@ -142,7 +142,12 @@ describe("TC-01 per-producer contexts (PH-05)", () => {
       }),
       buildMessageContext({
         ...base,
-        operation: { kind: "contract.written", actor: "contract-author", domain: "contract", at: "t" },
+        operation: {
+          kind: "contract.written",
+          actor: "contract-author",
+          domain: "contract",
+          at: "t",
+        },
         payload: contractWrittenPayload({ verb: "add", storedIds: ["AC-02"], revision: 3 }),
       }),
       buildMessageContext({

@@ -40,7 +40,10 @@ const validate = (overrides: {
   readonly body?: string;
   readonly trailerLines?: readonly string[];
   readonly message?: string;
-  readonly commitlint?: { readonly status: "valid" | "invalid" | "absent"; readonly errors: readonly string[] };
+  readonly commitlint?: {
+    readonly status: "valid" | "invalid" | "absent";
+    readonly errors: readonly string[];
+  };
 }) => {
   const subject = overrides.subject ?? "feat(cli): add the trailer vocabulary";
   const body = overrides.body ?? "Add the trailer vocabulary";
@@ -88,19 +91,24 @@ describe("TC-07 validator rules", () => {
   });
 
   test("an absent Refs, an empty trailer value and a path subject are refused", () => {
-    expect(codes(validate({ trailerLines: ["Step: PH-02-S03"] }))).toContain("message.refs.missing");
+    expect(codes(validate({ trailerLines: ["Step: PH-02-S03"] }))).toContain(
+      "message.refs.missing",
+    );
     expect(codes(validate({ trailerLines: ["Refs: GH-521", "Reason:"] }))).toContain(
       "message.trailer.empty",
     );
-    expect(codes(validate({ subject: "feat(cli): update packages/core/src/messages/render.ts" }))).toContain(
-      "message.subject.path",
-    );
+    expect(
+      codes(validate({ subject: "feat(cli): update packages/core/src/messages/render.ts" })),
+    ).toContain("message.subject.path");
   });
 
   test("a squash body with an inventory line is refused", () => {
     const squash = shippedTemplate("landing.squash", "squash") as MessageTemplate;
     const failures = validateRenderedMessage({
-      context: { ...context, areas: { primary: "landing", all: ["landing"], rule: "operation-domain" } },
+      context: {
+        ...context,
+        areas: { primary: "landing", all: ["landing"], rule: "operation-domain" },
+      },
       template: squash,
       subject: "feat(landing): compose messages",
       body: "* feat(GH-521): update packages/core/src/messages/render.ts",

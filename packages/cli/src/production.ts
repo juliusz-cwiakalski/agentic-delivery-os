@@ -591,10 +591,7 @@ import { createCloseoutCommandDefinition } from "./commands/closeout.js";
 import type { CoordinatorSessionFacts } from "./commands/coordinator-loop.js";
 import type { DaemonCommandRuntime } from "./commands/daemon.js";
 import { createInstallCommandDefinition } from "./commands/install.js";
-import {
-  createMessageCommandDefinition,
-  type MessageCommandRuntime,
-} from "./commands/message.js";
+import { createMessageCommandDefinition, type MessageCommandRuntime } from "./commands/message.js";
 import type { ProductsRuntimeRead } from "./commands/products.js";
 import type {
   ProjectGroupRuntimeRead,
@@ -9503,8 +9500,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return { ok: true, sha: outcome.commitSha ?? "" };
     };
     /** The tool identity every producer context carries. */
-    const messageMeta = () =>
-      messageMetaOf({ toolName: brand.binaryName, toolVersion: "0.0.0" });
+    const messageMeta = () => messageMetaOf({ toolName: brand.binaryName, toolVersion: "0.0.0" });
     /** The CLI command runtimes' commit port: a context renders, a string is a rendered message. */
     const commitWritePort = (
       files: readonly string[],
@@ -9512,7 +9508,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       body?: string,
     ) =>
       typeof message === "string"
-        ? commitRenderedRequest({ files, subject: message, ...(body === undefined ? {} : { body }) })
+        ? commitRenderedRequest({
+            files,
+            subject: message,
+            ...(body === undefined ? {} : { body }),
+          })
         : commitTypedWrite({ files, message });
     const commitRuntime = createCommitCommandRuntime(commitOptions);
     const changeArm: import("./commands/blockers.js").ChangeArmRuntime = {
@@ -11192,141 +11192,136 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
     /** The `state apply` transaction runtime, shared by the batch verbs (GH-521 API-8). */
     const stateApplyRuntime: import("@delivery-os/core").StateApplyRuntime = {
-          parseYaml: (text) => {
-            const parsed = contractYamlParse(text);
-            return parsed.ok ? { ok: true, value: parsed.value } : { ok: false };
-          },
-          readEvents: readChangeEvents,
-          readContract: (ref) => {
-            const read = contractRead(ref);
-            return read.ok
-              ? { ok: true, document: read.document }
-              : { ok: false, code: read.code, detail: read.detail };
-          },
-          contractBytes: (ref) => {
-            const located = contractStore.resolve(ref);
-            return located.ok ? contractStore.read(located.file) : undefined;
-          },
-          restoreContract: (ref, bytes) => {
-            const located = contractStore.resolve(ref);
-            if (located.ok) contractStore.restore(located.file, bytes);
-          },
-          applyContract: async (writeRequest) => {
-            const milestone = await resolveMilestoneExpectation(writeRequest.changeRef);
-            const allowlist = await readCommandAllowlist();
-            const recorded: {
-              kind: CapsuleEventKind;
-              eventKey: string;
-              payload: Readonly<Record<string, unknown>>;
-            }[] = [];
-            const outcome = await runContractWrite(
-              {
-                store: contractStore,
-                // The recording repository never lands a commit: the apply
-                // transaction owns the one commit that follows the events.
-                repository: {
-                  commit: async () => ({ ok: true, sha: "state-apply-recording" }),
-                },
-                yaml: { parse: contractYamlParse },
-                grammar: registerGrammarValue(cwd),
-                messageMeta,
-                nowIso,
-                ...(milestone === undefined ? {} : { milestone }),
-                commandPolicy: {
-                  allowlist,
-                  worktreeRoot: cwd,
-                  gateNames: ciGateNames(),
-                  existingPath: (path) => existsSync(join(cwd, path)),
-                },
-                lockPath: (ref) => changeLockFilePath(hostRoot, ref),
-                lock: {
-                  port: changeLockPort,
-                  sleep: (milliseconds) => {
-                    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
-                  },
-                  maxAttempts: CHANGE_LOCK_MAX_ATTEMPTS,
-                  retryMs: CHANGE_LOCK_RETRY_MS,
-                  stalenessMs: CHANGE_LOCK_STALENESS_MS,
-                },
-                generationFacts: changeGenerationFacts,
-                capsule: {
-                  append: (event) => {
-                    recorded.push({
-                      kind: event.kind,
-                      eventKey: event.eventKey,
-                      payload: event.payload,
-                    });
-                    return { ok: true, appended: true };
-                  },
-                  eventKeys: (folder) =>
-                    readContractEvents(folder).map((event) => event.eventKey),
-                  lastAppliedEventKey: (folder, kind) => {
-                    const matching = readContractEvents(folder).filter(
-                      (event) => event.kind === kind,
-                    );
-                    return matching[matching.length - 1]?.eventKey;
-                  },
-                  eventPayload: (folder, eventKey) =>
-                    readContractEvents(folder).find((event) => event.eventKey === eventKey)
-                      ?.payload,
-                },
-                evidence: {
-                  hasVfact: (ref, id) => {
-                    const read = contractRead(ref);
-                    return read.ok && read.document.facts.some((fact) => fact.id === id);
-                  },
-                  hasOwnerAnswer: (ref, flag) => {
-                    const located = contractStore.resolve(ref);
-                    if (!located.ok) return false;
-                    return readContractEvents(located.folder).some(
-                      (event) =>
-                        event.kind === "change.classified" &&
-                        event.eventKey === `change.classified:${ref}:${flag}`,
-                    );
-                  },
-                },
-                secretScan: (value) =>
-                  CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
-                gateNames: ciGateNames(),
+      parseYaml: (text) => {
+        const parsed = contractYamlParse(text);
+        return parsed.ok ? { ok: true, value: parsed.value } : { ok: false };
+      },
+      readEvents: readChangeEvents,
+      readContract: (ref) => {
+        const read = contractRead(ref);
+        return read.ok
+          ? { ok: true, document: read.document }
+          : { ok: false, code: read.code, detail: read.detail };
+      },
+      contractBytes: (ref) => {
+        const located = contractStore.resolve(ref);
+        return located.ok ? contractStore.read(located.file) : undefined;
+      },
+      restoreContract: (ref, bytes) => {
+        const located = contractStore.resolve(ref);
+        if (located.ok) contractStore.restore(located.file, bytes);
+      },
+      applyContract: async (writeRequest) => {
+        const milestone = await resolveMilestoneExpectation(writeRequest.changeRef);
+        const allowlist = await readCommandAllowlist();
+        const recorded: {
+          kind: CapsuleEventKind;
+          eventKey: string;
+          payload: Readonly<Record<string, unknown>>;
+        }[] = [];
+        const outcome = await runContractWrite(
+          {
+            store: contractStore,
+            // The recording repository never lands a commit: the apply
+            // transaction owns the one commit that follows the events.
+            repository: {
+              commit: async () => ({ ok: true, sha: "state-apply-recording" }),
+            },
+            yaml: { parse: contractYamlParse },
+            grammar: registerGrammarValue(cwd),
+            messageMeta,
+            nowIso,
+            ...(milestone === undefined ? {} : { milestone }),
+            commandPolicy: {
+              allowlist,
+              worktreeRoot: cwd,
+              gateNames: ciGateNames(),
+              existingPath: (path) => existsSync(join(cwd, path)),
+            },
+            lockPath: (ref) => changeLockFilePath(hostRoot, ref),
+            lock: {
+              port: changeLockPort,
+              sleep: (milliseconds) => {
+                Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
               },
-              writeRequest,
-            );
-            if (!outcome.ok) {
-              return {
-                ok: false,
-                code: outcome.code,
-                detail: outcome.detail,
-                ...(outcome.field === undefined ? {} : { field: outcome.field }),
-              };
-            }
-            const first = recorded[0];
-            return {
-              ok: true,
-              file: outcome.report.file,
-              document: outcome.document,
-              allocations: outcome.report.allocations,
-              ...(first === undefined ? {} : { event: first }),
-            };
+              maxAttempts: CHANGE_LOCK_MAX_ATTEMPTS,
+              retryMs: CHANGE_LOCK_RETRY_MS,
+              stalenessMs: CHANGE_LOCK_STALENESS_MS,
+            },
+            generationFacts: changeGenerationFacts,
+            capsule: {
+              append: (event) => {
+                recorded.push({
+                  kind: event.kind,
+                  eventKey: event.eventKey,
+                  payload: event.payload,
+                });
+                return { ok: true, appended: true };
+              },
+              eventKeys: (folder) => readContractEvents(folder).map((event) => event.eventKey),
+              lastAppliedEventKey: (folder, kind) => {
+                const matching = readContractEvents(folder).filter((event) => event.kind === kind);
+                return matching[matching.length - 1]?.eventKey;
+              },
+              eventPayload: (folder, eventKey) =>
+                readContractEvents(folder).find((event) => event.eventKey === eventKey)?.payload,
+            },
+            evidence: {
+              hasVfact: (ref, id) => {
+                const read = contractRead(ref);
+                return read.ok && read.document.facts.some((fact) => fact.id === id);
+              },
+              hasOwnerAnswer: (ref, flag) => {
+                const located = contractStore.resolve(ref);
+                if (!located.ok) return false;
+                return readContractEvents(located.folder).some(
+                  (event) =>
+                    event.kind === "change.classified" &&
+                    event.eventKey === `change.classified:${ref}:${flag}`,
+                );
+              },
+            },
+            secretScan: (value) => CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
+            gateNames: ciGateNames(),
           },
-          append: (event) => {
-            const appended = changeCapsule.append({
-              changeRef: event.changeRef,
-              writer: event.writer,
-              kind: event.kind as CapsuleEventKind,
-              eventKey: event.eventKey,
-              payload: event.payload,
-              runId: "state-apply",
-            });
-            return appended.ok
-              ? { ok: true, appended: appended.appended }
-              : { ok: false, code: appended.code, detail: appended.detail };
-          },
-          snapshot: snapshotCapsule,
-          restore: restoreCapsule,
-          commit: commitRenderedRequest,
-          generatedBy: "state apply@0.1.0",
-          messageMeta,
-          nowIso,
+          writeRequest,
+        );
+        if (!outcome.ok) {
+          return {
+            ok: false,
+            code: outcome.code,
+            detail: outcome.detail,
+            ...(outcome.field === undefined ? {} : { field: outcome.field }),
+          };
+        }
+        const first = recorded[0];
+        return {
+          ok: true,
+          file: outcome.report.file,
+          document: outcome.document,
+          allocations: outcome.report.allocations,
+          ...(first === undefined ? {} : { event: first }),
+        };
+      },
+      append: (event) => {
+        const appended = changeCapsule.append({
+          changeRef: event.changeRef,
+          writer: event.writer,
+          kind: event.kind as CapsuleEventKind,
+          eventKey: event.eventKey,
+          payload: event.payload,
+          runId: "state-apply",
+        });
+        return appended.ok
+          ? { ok: true, appended: appended.appended }
+          : { ok: false, code: appended.code, detail: appended.detail };
+      },
+      snapshot: snapshotCapsule,
+      restore: restoreCapsule,
+      commit: commitRenderedRequest,
+      generatedBy: "state apply@0.1.0",
+      messageMeta,
+      nowIso,
     };
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
@@ -12263,9 +12258,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const match = pullRequestUrlPattern.exec(value);
       if (match === null) return undefined;
       const number = Number.parseInt(match[1] ?? "", 10);
-      return Number.isInteger(number) && number > 0
-        ? { number, url: match[0] }
-        : undefined;
+      return Number.isInteger(number) && number > 0 ? { number, url: match[0] } : undefined;
     };
     const pullRequestMetadata = (
       notes: Readonly<Record<string, unknown>> | undefined,
@@ -12364,7 +12357,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           if (typeof message === "object" && message !== null && !Array.isArray(message)) {
             const declared = (message as Record<string, unknown>).trackerPrefixes;
             if (Array.isArray(declared)) {
-              trackerPrefixes = declared.filter((entry): entry is string => typeof entry === "string");
+              trackerPrefixes = declared.filter(
+                (entry): entry is string => typeof entry === "string",
+              );
             }
           }
         }
@@ -12375,11 +12370,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         if (!read.ok || read.document.deliveryRequest === undefined) return undefined;
         const request = read.document.deliveryRequest;
         const squash = read.document.squash;
-        const closes =
-          (request as { readonly closes?: boolean }).closes === true;
+        const closes = (request as { readonly closes?: boolean }).closes === true;
         const notesRead = readPmNotesText({ changeRef: ref, changesDirectory, fs: notesFs });
-        const notesRecord =
-          notesRead.ok && isRecord(notesRead.value) ? notesRead.value : undefined;
+        const notesRecord = notesRead.ok && isRecord(notesRead.value) ? notesRead.value : undefined;
         const eventsRead = readChangeEvents(ref);
         const events = eventsRead.ok ? eventsRead.events : [];
         const declaredPaths = read.document.work.phases.flatMap((phase) => [
@@ -12388,13 +12381,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ]);
         const suppliedAreas = stringListValue(notesRecord?.areas);
         const derivedAreas =
-          declaredPaths.length === 0
-            ? undefined
-            : deriveMessageAreas({ paths: declaredPaths }).all;
+          declaredPaths.length === 0 ? undefined : deriveMessageAreas({ paths: declaredPaths }).all;
         const areas = suppliedAreas ?? derivedAreas;
         const coAuthors =
-          stringListValue(notesRecord?.coAuthors) ??
-          stringListValue(notesRecord?.["co-authors"]);
+          stringListValue(notesRecord?.coAuthors) ?? stringListValue(notesRecord?.["co-authors"]);
         const pullRequest = pullRequestMetadata(notesRecord);
         return {
           changeRef: ref,

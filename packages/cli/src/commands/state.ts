@@ -132,9 +132,7 @@ export type StateCommandRuntime = {
   /** The operation timestamp the repair message context carries; absent leaves it unset. */
   readonly nowIso?: () => string;
   /** The stored change facts the repair context carries when known. */
-  readonly changeFacts?: (
-    changeRef: string,
-  ) =>
+  readonly changeFacts?: (changeRef: string) =>
     | {
         readonly title: string;
         readonly changeType?: CommitType;

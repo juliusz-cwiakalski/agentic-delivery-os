@@ -309,9 +309,7 @@ export const phaseTitleViolation = (title: string): string | undefined => {
  * transformed subject would be shorter than 20 characters it cannot carry a
  * readable summary, so the lint warns without changing the verdict.
  */
-export const phaseSubjectWarnings = (
-  document: ContractDocument,
-): readonly LintChangeWarning[] =>
+export const phaseSubjectWarnings = (document: ContractDocument): readonly LintChangeWarning[] =>
   document.work.phases
     .filter((phase) => phase.title.trim().length < 20)
     .map((phase) => ({

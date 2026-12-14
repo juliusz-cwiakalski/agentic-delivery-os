@@ -26,12 +26,8 @@
   },
   "payload": {
     "verb": "set",
-    "sections": [
-      "goal"
-    ],
-    "storedIds": [
-      "AC-01"
-    ],
+    "sections": ["goal"],
+    "storedIds": ["AC-01"],
     "allocations": [],
     "reason": "author the contract",
     "revision": 28

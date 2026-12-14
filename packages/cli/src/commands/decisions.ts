@@ -104,9 +104,7 @@ const addHandler = async (
       },
       payload: decisionRecordedPayload({ id: String(itemRef), decision: text }),
       references: { changeRef: ref },
-      meta:
-        runtime.change.messageMeta?.() ??
-        messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+      meta: runtime.change.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
     }),
   });
   if (!outcome.ok) return changeFailure(outcome.code, outcome.detail);
@@ -153,11 +151,12 @@ const closeHandler = async (
         command: `decisions close ${ref}`,
         at: runtime.change.clockIso(),
       },
-      payload: decisionRecordedPayload({ id: String(itemRef), decision: `close decision ${String(itemRef)}` }),
+      payload: decisionRecordedPayload({
+        id: String(itemRef),
+        decision: `close decision ${String(itemRef)}`,
+      }),
       references: { changeRef: ref },
-      meta:
-        runtime.change.messageMeta?.() ??
-        messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+      meta: runtime.change.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
     }),
   });
   if (!outcome.ok) return changeFailure(outcome.code, outcome.detail);

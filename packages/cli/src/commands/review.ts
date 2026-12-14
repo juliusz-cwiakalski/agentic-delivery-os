@@ -128,7 +128,9 @@ export type ReviewCommandRuntime = {
   readonly applyBatch?: (request: StateApplyRequest) => Promise<StateApplyOutcome>;
   /** The findings file read the batch verb consumes. */
   readonly readTextFile?: (path: string) => string | undefined;
-  readonly parseYaml?: (text: string) => { readonly ok: true; readonly value: unknown } | { readonly ok: false };
+  readonly parseYaml?: (
+    text: string,
+  ) => { readonly ok: true; readonly value: unknown } | { readonly ok: false };
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -442,9 +444,7 @@ const addBatchHandler = async (
     );
   }
   if (!isReviewReader(reader)) {
-    return invocationFailure(
-      `the reader is not one of ${REVIEW_READERS.join("|")}`,
-    );
+    return invocationFailure(`the reader is not one of ${REVIEW_READERS.join("|")}`);
   }
   const text = runtime.readTextFile?.(file);
   if (text === undefined) {

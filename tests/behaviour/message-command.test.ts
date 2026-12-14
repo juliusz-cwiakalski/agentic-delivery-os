@@ -33,8 +33,7 @@ const facts: MessageDeliveryTextFacts = {
 };
 
 const runtime = (overrides: Partial<MessageCommandRuntime> = {}): MessageCommandRuntime => ({
-  readContextFile: (path) =>
-    path === contextPath ? readFileSync(contextPath, "utf8") : undefined,
+  readContextFile: (path) => (path === contextPath ? readFileSync(contextPath, "utf8") : undefined),
   readTemplates: () => ({ sources: [], trackerPrefixes: ["GH"] }),
   readDeliveryFacts: () => facts,
   readCommitTelemetry: (sha) => ({
@@ -48,7 +47,10 @@ const runtime = (overrides: Partial<MessageCommandRuntime> = {}): MessageCommand
   ...overrides,
 });
 
-const invocation = (positionals: readonly string[], flags: Record<string, unknown> = {}): CommandInvocation => ({
+const invocation = (
+  positionals: readonly string[],
+  flags: Record<string, unknown> = {},
+): CommandInvocation => ({
   command: "message",
   flags: flags as never,
   argv: ["message", ...positionals],
@@ -215,7 +217,10 @@ describe("TC-06 message command family", () => {
             sources: [
               {
                 layer: "repository-local",
-                document: { version: 1, templates: { "step.done.v1": { limits: { subjectMax: 999 } } } },
+                document: {
+                  version: 1,
+                  templates: { "step.done.v1": { limits: { subjectMax: 999 } } },
+                },
               },
             ],
           }),
@@ -248,7 +253,9 @@ describe("TC-06 message command family", () => {
 
   test("landing emits Closes only when the contract declares closes true", async () => {
     const closed = await run(
-      createMessageCommandDefinition(runtime({ readDeliveryFacts: () => ({ ...facts, closes: true }) })),
+      createMessageCommandDefinition(
+        runtime({ readDeliveryFacts: () => ({ ...facts, closes: true }) }),
+      ),
       ["landing", "GH-521"],
     );
     expect(closed.body as string).toContain("Closes: #77");

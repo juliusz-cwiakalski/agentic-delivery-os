@@ -2464,8 +2464,7 @@ export const ERROR_TABLE = [
     remediationHint:
       "Supply a delivery.message.context.v1 object whose operation and payload match the renderer's declared kind, then retry.",
     projectionClass: "user-validation",
-    summary:
-      "A message context is not a valid delivery.message.context.v1.",
+    summary: "A message context is not a valid delivery.message.context.v1.",
   },
   {
     code: "message.registry.missing",
@@ -2476,8 +2475,7 @@ export const ERROR_TABLE = [
     remediationHint:
       "Declare a template for the operation kind and channel in the message registry, then retry.",
     projectionClass: "user-validation",
-    summary:
-      "The message registry has no template for the operation kind and channel.",
+    summary: "The message registry has no template for the operation kind and channel.",
   },
   {
     code: "message.registry.duplicate",
@@ -2488,8 +2486,7 @@ export const ERROR_TABLE = [
     remediationHint:
       "Keep one template per operation kind and channel in the message registry, then retry.",
     projectionClass: "user-validation",
-    summary:
-      "The message registry declares one template more than once.",
+    summary: "The message registry declares one template more than once.",
   },
   {
     code: "message.registry.invalid",
@@ -2500,8 +2497,7 @@ export const ERROR_TABLE = [
     remediationHint:
       "Correct the template's summary, body, trailer vocabulary, or declared limits and retry.",
     projectionClass: "user-validation",
-    summary:
-      "A message registry template fails the declared template schema.",
+    summary: "A message registry template fails the declared template schema.",
   },
   {
     code: "message.template.from.missing",
@@ -2512,8 +2508,7 @@ export const ERROR_TABLE = [
     remediationHint:
       "Point the template's from path at a field the operation context declares, then retry.",
     projectionClass: "user-validation",
-    summary:
-      "A template source names a context path the operation does not declare.",
+    summary: "A template source names a context path the operation does not declare.",
   },
   {
     code: "message.template.trailer.unknown",
@@ -2524,8 +2519,7 @@ export const ERROR_TABLE = [
     remediationHint:
       "Use a key from the declared message trailer vocabulary in the template, then retry.",
     projectionClass: "user-validation",
-    summary:
-      "A template maps a trailer key outside the trailer vocabulary.",
+    summary: "A template maps a trailer key outside the trailer vocabulary.",
   },
   {
     code: "message.template.limit.exceeded",
@@ -2533,11 +2527,9 @@ export const ERROR_TABLE = [
     category: "user",
     retryable: false,
     consequence: "not_landed",
-    remediationHint:
-      "Narrow the template limit to the declared global cap or below and retry.",
+    remediationHint: "Narrow the template limit to the declared global cap or below and retry.",
     projectionClass: "user-validation",
-    summary:
-      "A template limit exceeds the declared global cap.",
+    summary: "A template limit exceeds the declared global cap.",
   },
   {
     code: "message.template.channel.missing",
@@ -2548,8 +2540,7 @@ export const ERROR_TABLE = [
     remediationHint:
       "Declare the operation's template on every channel the operation kind uses, then retry.",
     projectionClass: "user-validation",
-    summary:
-      "A message operation kind has no template on a declared channel.",
+    summary: "A message operation kind has no template on a declared channel.",
   },
   {
     code: "message.header.invalid",
@@ -2560,8 +2551,7 @@ export const ERROR_TABLE = [
     remediationHint:
       "Make the rendered subject a conventional header with a non-empty summary, then retry.",
     projectionClass: "user-validation",
-    summary:
-      "The rendered message header is not a conventional header.",
+    summary: "The rendered message header is not a conventional header.",
   },
   {
     code: "message.scope.unknown",
@@ -2569,11 +2559,9 @@ export const ERROR_TABLE = [
     category: "user",
     retryable: false,
     consequence: "not_landed",
-    remediationHint:
-      "Use a declared area or operation domain as the message scope, then retry.",
+    remediationHint: "Use a declared area or operation domain as the message scope, then retry.",
     projectionClass: "user-validation",
-    summary:
-      "The rendered message scope is outside the declared area enum.",
+    summary: "The rendered message scope is outside the declared area enum.",
   },
   {
     code: "message.subject.too-long",
@@ -2584,8 +2572,7 @@ export const ERROR_TABLE = [
     remediationHint:
       "Shorten the message summary or title so the rendered subject fits the declared subject cap.",
     projectionClass: "user-validation",
-    summary:
-      "The rendered message subject exceeds the subject cap.",
+    summary: "The rendered message subject exceeds the subject cap.",
   },
   {
     code: "message.line.too-long",
@@ -2596,8 +2583,7 @@ export const ERROR_TABLE = [
     remediationHint:
       "Wrap or shorten the message text so every rendered line fits the declared line cap.",
     projectionClass: "user-validation",
-    summary:
-      "A rendered message line exceeds the line cap.",
+    summary: "A rendered message line exceeds the line cap.",
   },
   {
     code: "message.body.too-long",
@@ -2605,11 +2591,9 @@ export const ERROR_TABLE = [
     category: "user",
     retryable: false,
     consequence: "not_landed",
-    remediationHint:
-      "Shorten the rendered message body below the declared body cap.",
+    remediationHint: "Shorten the rendered message body below the declared body cap.",
     projectionClass: "user-validation",
-    summary:
-      "The rendered message body exceeds the line cap.",
+    summary: "The rendered message body exceeds the line cap.",
   },
   {
     code: "message.refs.missing",
@@ -2617,11 +2601,9 @@ export const ERROR_TABLE = [
     category: "user",
     retryable: false,
     consequence: "not_landed",
-    remediationHint:
-      "Include the change ref so the rendered message carries its Refs trailer.",
+    remediationHint: "Include the change ref so the rendered message carries its Refs trailer.",
     projectionClass: "user-validation",
-    summary:
-      "The rendered message omits the required Refs trailer.",
+    summary: "The rendered message omits the required Refs trailer.",
   },
   {
     code: "message.refs.foreign",
@@ -2632,8 +2614,7 @@ export const ERROR_TABLE = [
     remediationHint:
       "Remove tracker references other than the change ref from the message, then retry.",
     projectionClass: "user-validation",
-    summary:
-      "The rendered message names a foreign tracker reference.",
+    summary: "The rendered message names a foreign tracker reference.",
   },
   {
     code: "message.trailer.empty",
@@ -2641,11 +2622,9 @@ export const ERROR_TABLE = [
     category: "user",
     retryable: false,
     consequence: "not_landed",
-    remediationHint:
-      "Give every rendered trailer a non-empty value or omit the optional trailer.",
+    remediationHint: "Give every rendered trailer a non-empty value or omit the optional trailer.",
     projectionClass: "user-validation",
-    summary:
-      "A rendered message trailer carries an empty value.",
+    summary: "A rendered message trailer carries an empty value.",
   },
   {
     code: "message.subject.path",
@@ -2653,11 +2632,9 @@ export const ERROR_TABLE = [
     category: "user",
     retryable: false,
     consequence: "not_landed",
-    remediationHint:
-      "Write a concise summary rather than a path as the subject, then retry.",
+    remediationHint: "Write a concise summary rather than a path as the subject, then retry.",
     projectionClass: "user-validation",
-    summary:
-      "The rendered message subject is a path.",
+    summary: "The rendered message subject is a path.",
   },
   {
     code: "message.squash.inventory",
@@ -2665,11 +2642,9 @@ export const ERROR_TABLE = [
     category: "user",
     retryable: false,
     consequence: "not_landed",
-    remediationHint:
-      "Author the squash message as prose rather than a bulleted commit inventory.",
+    remediationHint: "Author the squash message as prose rather than a bulleted commit inventory.",
     projectionClass: "user-validation",
-    summary:
-      "The authored squash message is shaped as a commit inventory.",
+    summary: "The authored squash message is shaped as a commit inventory.",
   },
   {
     code: "message.authored.over-bound",
@@ -2680,8 +2655,7 @@ export const ERROR_TABLE = [
     remediationHint:
       "Shorten the authored message text below the declared lines and character bounds.",
     projectionClass: "user-validation",
-    summary:
-      "An authored message text exceeds the declared bound.",
+    summary: "An authored message text exceeds the declared bound.",
   },
   {
     code: "message.layer.invalid",
@@ -2692,7 +2666,6 @@ export const ERROR_TABLE = [
     remediationHint:
       "Correct the message template override layer or its document so it parses under the declared schema.",
     projectionClass: "user-validation",
-    summary:
-      "A message template override layer is invalid.",
+    summary: "A message template override layer is invalid.",
   },
 ] as const satisfies readonly ErrorTableEntry[];

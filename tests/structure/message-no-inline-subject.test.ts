@@ -44,7 +44,7 @@ describe("TC-15 no inline conventional subject in a producer", () => {
   });
 
   test("the migration is not vacuous: a planted inline subject is found", () => {
-    const planted = 'const subject = `chore(${changeRef}): step done ${step}`;';
+    const planted = "const subject = `chore(${changeRef}): step done ${step}`;";
     expect(SUBJECT.test(planted)).toBe(true);
   });
 });

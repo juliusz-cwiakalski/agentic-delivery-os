@@ -17,8 +17,7 @@ export const lowerFirst = (value: string): string =>
 export const trimColonTail = (value: string): string => value.replace(/[\s:]+$/u, "");
 
 /** Remove one leading English article. */
-export const stripArticles = (value: string): string =>
-  value.replace(/^(?:a|an|the)\s+/iu, "");
+export const stripArticles = (value: string): string => value.replace(/^(?:a|an|the)\s+/iu, "");
 
 /** Cut at a word boundary at `max`, never returning a dangling separator. */
 export const truncateAtWord = (value: string, max: number): string => {
@@ -50,7 +49,10 @@ export const applyMessageTransforms = (
 export const wrapMessageText = (value: string, width: number): readonly string[] => {
   const lines: string[] = [];
   for (const paragraph of value.replace(/\r\n/gu, "\n").split("\n")) {
-    const words = paragraph.trim().split(/\s+/u).filter((word) => word.length > 0);
+    const words = paragraph
+      .trim()
+      .split(/\s+/u)
+      .filter((word) => word.length > 0);
     if (words.length === 0) {
       lines.push("");
       continue;

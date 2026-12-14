@@ -27,16 +27,10 @@
   "payload": {
     "phase": "PH-02",
     "title": "Define the message context",
-    "criteria": [
-      "AC-01"
-    ],
-    "steps": [
-      "PH-02-S01"
-    ],
+    "criteria": ["AC-01"],
+    "steps": ["PH-02-S01"],
     "handover": {
-      "done": [
-        "context type"
-      ],
+      "done": ["context type"],
       "deviations": []
     }
   }

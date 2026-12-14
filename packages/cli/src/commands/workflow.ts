@@ -450,28 +450,28 @@ const reopenHandler = async (
   const after = runtime.events(changeRef);
   if (!after.ok) return refusalOf(after.code, after.detail);
   const message = buildMessageContext({
-      change: {
-        ref: changeRef,
-        title: inputs.value.read.document.title,
-        changeType: inputs.value.read.document.changeType ?? "feat",
-        revision: inputs.value.read.document.revision,
-      },
-      operation: {
-        kind: "workflow.transition",
-        actor: "workflow",
-        domain: "workflow",
-        command: `workflow reopen ${changeRef} ${state}`,
-        at: runtime.nowIso(),
-      },
-      payload: workflowTransitionPayload({
-        state: folded,
-        operation: "reopen",
-        reason,
-        finding: reason,
-      }),
-      references: { changeRef },
-      meta: runtime.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
-    });
+    change: {
+      ref: changeRef,
+      title: inputs.value.read.document.title,
+      changeType: inputs.value.read.document.changeType ?? "feat",
+      revision: inputs.value.read.document.revision,
+    },
+    operation: {
+      kind: "workflow.transition",
+      actor: "workflow",
+      domain: "workflow",
+      command: `workflow reopen ${changeRef} ${state}`,
+      at: runtime.nowIso(),
+    },
+    payload: workflowTransitionPayload({
+      state: folded,
+      operation: "reopen",
+      reason,
+      finding: reason,
+    }),
+    references: { changeRef },
+    meta: runtime.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+  });
   const committed = await runtime.commit([after.file], message);
   if (!committed.ok) {
     if (snapshot !== undefined) runtime.restore?.(snapshot);

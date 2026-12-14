@@ -25,12 +25,8 @@
     "at": "2026-12-14T00:00:00Z"
   },
   "payload": {
-    "flagsActive": [
-      "contract"
-    ],
+    "flagsActive": ["contract"],
     "flagsProposed": [],
-    "roles": [
-      "coder"
-    ]
+    "roles": ["coder"]
   }
 }

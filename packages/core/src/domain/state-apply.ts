@@ -144,8 +144,7 @@ export const deriveStateApplyMessage = (
   } = {},
 ): { readonly subject: string; readonly body: string } => {
   const changeType =
-    facts.changeType !== undefined &&
-    (COMMIT_TYPES as readonly string[]).includes(facts.changeType)
+    facts.changeType !== undefined && (COMMIT_TYPES as readonly string[]).includes(facts.changeType)
       ? facts.changeType
       : "feat";
   const revision = facts.revision ?? 0;
@@ -652,8 +651,7 @@ export const runStateApply = async (
         ? { findings: messageEntries.map((entry) => entry.id) }
         : {}),
     },
-    meta:
-      runtime.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+    meta: runtime.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
   });
   const rendered = composeMessage({ context: messageContext });
   if (!rendered.ok) {

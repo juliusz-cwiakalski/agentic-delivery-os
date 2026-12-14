@@ -30,8 +30,9 @@ const META = messageMetaOf({ toolName: "jaiship", toolVersion: "0.0.0" });
 const VERIFY: readonly MessageEvidenceGate[] = [{ gate: "cmd-structure", verdict: "pass" }];
 
 const example = (kind: string): MessageContext =>
-  JSON.parse(readFileSync(join(ROOT, "tests/fixtures/message/contexts", `${kind}.json`), "utf8")) as
-    MessageContext;
+  JSON.parse(
+    readFileSync(join(ROOT, "tests/fixtures/message/contexts", `${kind}.json`), "utf8"),
+  ) as MessageContext;
 
 const rendered = (kind: string): string =>
   readFileSync(join(ROOT, "tests/fixtures/message/rendered", `${kind}.md`), "utf8").trimEnd();

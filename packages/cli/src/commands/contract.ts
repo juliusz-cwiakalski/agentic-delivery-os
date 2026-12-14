@@ -109,7 +109,9 @@ export type ContractCommandRuntime = {
   /** `contract add-batch`: the delivered `state apply` transaction over one authoring pass. */
   readonly applyBatch?: (request: StateApplyRequest) => Promise<StateApplyOutcome>;
   readonly readTextFile?: (path: string) => string | undefined;
-  readonly parseYaml?: (text: string) => { readonly ok: true; readonly value: unknown } | { readonly ok: false };
+  readonly parseYaml?: (
+    text: string,
+  ) => { readonly ok: true; readonly value: unknown } | { readonly ok: false };
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -888,7 +890,10 @@ const addBatchHandler = async (
       ? parsedYaml.value.writes
       : undefined;
   if (list === undefined || list.length === 0) {
-    return changeFailure("change.schema.invalid", "the writes file carries a non-empty `writes` list");
+    return changeFailure(
+      "change.schema.invalid",
+      "the writes file carries a non-empty `writes` list",
+    );
   }
   const operations: StateApplyOperation[] = [];
   for (const [index, entry] of list.entries()) {

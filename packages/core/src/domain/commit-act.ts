@@ -261,7 +261,9 @@ const resolveMessage = async (
         : { ...sanitized, message: request.draft.message };
     const lint = await ports.commitlint.check(message);
     const validationSkeleton =
-      message.message === undefined ? request.skeleton : renderedSkeletonOf(request.skeleton, message);
+      message.message === undefined
+        ? request.skeleton
+        : renderedSkeletonOf(request.skeleton, message);
     const validation = validateCommitMessage({
       draft: message,
       skeleton: validationSkeleton,

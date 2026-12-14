@@ -65,7 +65,13 @@ const META_PATHS = [
   "meta.coAuthors",
 ] as const;
 
-const AREA_PATHS = ["areas", "areas.primary", "areas.all", "areas.rule", "areas.commitType"] as const;
+const AREA_PATHS = [
+  "areas",
+  "areas.primary",
+  "areas.all",
+  "areas.rule",
+  "areas.commitType",
+] as const;
 
 /** The payload members each operation carries, as context paths. */
 const PAYLOAD_PATHS: Readonly<Record<MessageOperationKind, readonly string[]>> = {
@@ -181,6 +187,7 @@ export const messagePathExists = (operation: MessageOperationKind, path: string)
   path === "payload" || messagePathCatalog(operation).includes(path);
 
 /** Build one context with the declared schema; the input supplies every other member. */
-export const createMessageContext = (
-  input: Omit<MessageContext, "schema">,
-): MessageContext => ({ schema: MESSAGE_CONTEXT_SCHEMA_NAME, ...input });
+export const createMessageContext = (input: Omit<MessageContext, "schema">): MessageContext => ({
+  schema: MESSAGE_CONTEXT_SCHEMA_NAME,
+  ...input,
+});

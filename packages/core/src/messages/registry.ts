@@ -30,7 +30,12 @@ const SQUASH_LIMITS = {
 } as const;
 
 const REFS: MessageTrailerMapping = { key: "Refs", from: "references.changeRef" };
-const AREAS: MessageTrailerMapping = { key: "Areas", from: "areas.all", join: ", ", when: "areas.all" };
+const AREAS: MessageTrailerMapping = {
+  key: "Areas",
+  from: "areas.all",
+  join: ", ",
+  when: "areas.all",
+};
 const GENERATED: MessageTrailerMapping = { key: "Generated-by", from: "meta.generatedBy" };
 const COMMON = [REFS, AREAS, GENERATED] as const;
 
@@ -164,9 +169,7 @@ export const MESSAGE_TEMPLATES: readonly MessageTemplate[] = [
     operation: "review.findings.transitioned",
     channel: "commit",
     area: typedArea,
-    summary: [
-      { parts: [{ from: "payload.verb" }, { const: "review findings" }], separator: " " },
-    ],
+    summary: [{ parts: [{ from: "payload.verb" }, { const: "review findings" }], separator: " " }],
     trailers: [
       REFS,
       { key: "Findings", from: "references.findings", join: ", " },
@@ -238,7 +241,10 @@ export const MESSAGE_TEMPLATES: readonly MessageTemplate[] = [
         separator: " ",
       },
     ],
-    body: [{ kind: "list", from: "payload.guards", item: "fact" }, { kind: "evidence", from: "evidence" }],
+    body: [
+      { kind: "list", from: "payload.guards", item: "fact" },
+      { kind: "evidence", from: "evidence" },
+    ],
     trailers: [REFS, { key: "Workflow-State", from: "payload.state" }, AREAS, GENERATED],
   }),
   template({
@@ -275,7 +281,11 @@ export const MESSAGE_TEMPLATES: readonly MessageTemplate[] = [
       summary("payload.deliveryRequest.title", ["one-line", "lower-first", "truncate"]),
     ],
     body: [
-      { kind: "authored", from: "payload.squash.commitMessage", when: "payload.squash.commitMessage" },
+      {
+        kind: "authored",
+        from: "payload.squash.commitMessage",
+        when: "payload.squash.commitMessage",
+      },
       { kind: "authored", from: "payload.deliveryRequest.description" },
       { kind: "evidence", from: "evidence" },
     ],
@@ -344,9 +354,7 @@ export const MESSAGE_TEMPLATES: readonly MessageTemplate[] = [
     operation: "decision.recorded",
     channel: "commit",
     area: typedArea,
-    summary: [
-      { parts: [{ const: "record decision" }, { from: "payload.id" }], separator: " " },
-    ],
+    summary: [{ parts: [{ const: "record decision" }, { from: "payload.id" }], separator: " " }],
     body: [{ kind: "paragraph", from: "payload.decision" }],
     trailers: [REFS, AREAS, GENERATED],
   }),
@@ -357,6 +365,4 @@ export const shippedTemplate = (
   operation: MessageOperationKind,
   channel: MessageChannel,
 ): MessageTemplate | undefined =>
-  MESSAGE_TEMPLATES.find(
-    (entry) => entry.operation === operation && entry.channel === channel,
-  );
+  MESSAGE_TEMPLATES.find((entry) => entry.operation === operation && entry.channel === channel);

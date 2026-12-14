@@ -15,9 +15,11 @@ import type { MessageContext } from "../../packages/core/src/contracts/index";
 
 /** Render a captured commit message: a context renders, a string passes through. */
 const messageTextOf = (message: string | MessageContext): string =>
-  typeof message === "string" ? message : (composeMessage({ context: message }).ok
-    ? (composeMessage({ context: message }) as { message: string }).message
-    : `<refused:${(composeMessage({ context: message }) as { summary: string }).summary}>`);
+  typeof message === "string"
+    ? message
+    : composeMessage({ context: message }).ok
+      ? (composeMessage({ context: message }) as { message: string }).message
+      : `<refused:${(composeMessage({ context: message }) as { summary: string }).summary}>`;
 import {
   createStepCommandDefinition,
   type StepCommandRuntime,

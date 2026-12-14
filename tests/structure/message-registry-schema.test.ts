@@ -44,9 +44,10 @@ describe("TC-05 registry schema", () => {
     for (const template of MESSAGE_TEMPLATES) {
       for (const trailer of template.trailers) {
         expect(MESSAGE_TRAILER_KEYS).toContain(trailer.key as never);
-        expect(messagePathExists(template.operation, trailer.from), `${template.id}: ${trailer.from}`).toBe(
-          true,
-        );
+        expect(
+          messagePathExists(template.operation, trailer.from),
+          `${template.id}: ${trailer.from}`,
+        ).toBe(true);
       }
     }
     expect(lintMessageTemplates(MESSAGE_TEMPLATES)).toEqual([]);
