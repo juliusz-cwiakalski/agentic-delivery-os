@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-526"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "Close contract write-time lint blind spots and add bounded path-sync reconciliation"
 kind: "fix"
 changeType: "fix"
@@ -235,7 +235,12 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "A stored historical contract carrying PH-00 could now project an invalid plan where it previously projected a duplicate id.", mitigation: "The write-time refusal stops new PH-00 writes and plan validate reports the precise invalid positive id; no delivered contract on the base declares PH-00."}
+    - {id: "RSK-02", statement: "Enforcing phase title grammar and length at write time breaks existing test fixtures and any in-flight contract with lowercase or long titles.", mitigation: "The change updates the write fixtures and diagnostics name the exact rule and maximum title length so a contract revise fixes it in one write."}
+    - {id: "RSK-03", statement: "The injected pathIsDirectory fact might be omitted by a composition and silently skip the directory check.", mitigation: "The production composition supplies the fact in both contract write runtimes, the fact is optional only for test harnesses, and the documented contract states that absence skips only the directory check."}
+    - {id: "RSK-04", statement: "path-sync could be used to widen declared paths around surface-map or overlap rules.", mitigation: "path-sync writes the same work.phases[].paths source consumed by overlap, dispatch admission, lint change and the surface map; it never writes flags, and protected or flagged paths still require the normal classify or owner gate."}
+    - {id: "RSK-05", statement: "New exports from domain and contract modules could drift from the pinned content and port inventories.", mitigation: "The change declares and updates tests/structure/content-inventory.test.ts and tests/fixtures/ports/v1-contract-inventory.json, and the aggregate gate runs both inventory checks."}
 notes:
   - {name: "recommended-flags", readBy: ["pm", "readiness-reviewer", "reviewer"], text: "Recommended active flags for the PM to confirm or remove through contract classify, never set by the contract author: contract (packages/core/src/contracts/contract.ts is touched), thin-coverage (packages/**/src/** is touched), irreversible (.changeset/** is added and requires the owner gate), and protected-path (.opencode/agents/** is touched and opens the owner gate). The PM intake also proposed first-of-a-kind and recorded owner-only data, irreversible and protected-path; the author sees no data or security surface in this change's paths."}
   - {name: "path-sync-and-constant-bounds", readBy: ["coder", "readiness-reviewer"], text: "The path-sync form names one existing phase id with add and remove lists of compact path entries, each bounded to 32 entries per invocation, and edits only that phase's declared paths plus exact-path removal from its steps. The derived phase commit subject is bounded to COMMIT_MAX_SUBJECT_CHARS 72 UTF-16 code units using the contract's changeType or feat. The boundary constants are declared in the criteria and decisions; no new error code, event kind or stored schema field is added."}
