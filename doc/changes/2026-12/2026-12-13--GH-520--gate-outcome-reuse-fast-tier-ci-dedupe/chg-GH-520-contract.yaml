@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-520"
-revision: 48
+revision: 49
 generatedBy: "contract revise@0.1.0"
 title: "Reuse a green gate outcome for an unchanged product tree, tier fast and full gates, and deduplicate CI runs"
 kind: "feature"
@@ -264,6 +264,7 @@ work:
         - {path: "scripts/gate/tier.ts", edit: "add"}
         - "package.json"
         - "scripts/checks/privacy-literals.registry.json"
+        - "tests/fixtures/privacy-literals/registry.ts"
         - "doc/planning/oss-tooling/milestones/m1/commands/verify-change.md"
         - {path: "doc/changes/2026-12/2026-12-13--GH-520--gate-outcome-reuse-fast-tier-ci-dedupe/measurements.md", edit: "add"}
         - "tests/fixtures/help-guide/coverage.json"
@@ -303,6 +304,7 @@ work:
           action: "Add one per-file allowlist entry to scripts/checks/privacy-literals.registry.json for the change's events.jsonl, keyed to private.absolute-user-path only and carrying a reason that names why the append-only capability-written record cannot be rewritten; add no exclusion, disable no rule and allow no directory"
           paths:
             - "scripts/checks/privacy-literals.registry.json"
+            - "tests/fixtures/privacy-literals/registry.ts"
           verify: [{gate: "ts-test"}]
       verify: [{cite: "cmd-surface"}, {cite: "cmd-gate-wiring"}, {gate: "ts-test"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-02"]
