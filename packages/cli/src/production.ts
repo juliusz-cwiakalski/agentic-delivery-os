@@ -3952,6 +3952,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             "contract set",
             "contract add",
             "contract revise",
+            "contract path-sync",
             "contract classify",
             "state migrate",
           ],

@@ -475,16 +475,38 @@ describe("TC-08 a path added through path-sync is classified by surface-map and 
         proposals.escalationInputs.some((proposal) => proposal.flag === "protected-path"),
       ).toBe(true);
 
+      expect(SHIPPED_GENERATED_BY).toContain("contract path-sync");
       const diff = [PROTECTED_PATH, FLAGGED_PATH];
       syncedLint = createHarness({
         contract: writeTarget.readContractFile() ?? "",
         diff,
         pathExists,
       });
+
+      // TC-11: the fixture list itself recognizes the path-sync provenance with
+      // no call-time shippedGeneratedBy override.
+      const provenanceOutcome = lintChange(
+        {
+          ...syncedLint.runtime,
+          surfaceMap: { status: "unreadable", detail: "the map read is unavailable here" },
+        },
+        CHANGE_REF,
+      );
+      expect(provenanceOutcome.ok).toBe(true);
+      if (provenanceOutcome.ok) {
+        expect(
+          provenanceOutcome.report.findings.some(
+            (finding) => finding.code === "change.provenance.missing",
+          ),
+        ).toBe(false);
+        expect(
+          provenanceOutcome.report.steps.find((step) => step.id === "provenance")?.status,
+        ).toBe("pass");
+      }
+
       const syncedOutcome = lintChange(
         {
           ...syncedLint.runtime,
-          shippedGeneratedBy: [...SHIPPED_GENERATED_BY, "contract path-sync"],
           surfaceMap: mapRead,
           signedFlags: [],
         },
@@ -497,6 +519,11 @@ describe("TC-08 a path added through path-sync is classified by surface-map and 
       expect(syncedOutcome.report?.findings.map((finding) => finding.code)).toEqual([
         "change.map.protected",
       ]);
+      expect(
+        syncedOutcome.report?.findings.some(
+          (finding) => finding.code === "change.provenance.missing",
+        ),
+      ).toBe(false);
       const syncedFinding = syncedOutcome.report?.findings[0];
 
       // A directly declared contract with the same paths is classified identically.
@@ -539,7 +566,6 @@ describe("TC-08 a path added through path-sync is classified by surface-map and 
       const stillUnsigned = lintChange(
         {
           ...classifiedLint.runtime,
-          shippedGeneratedBy: [...SHIPPED_GENERATED_BY, "contract classify"],
           surfaceMap: mapRead,
           signedFlags: [],
         },
@@ -550,7 +576,6 @@ describe("TC-08 a path added through path-sync is classified by surface-map and 
       const signed = lintChange(
         {
           ...classifiedLint.runtime,
-          shippedGeneratedBy: [...SHIPPED_GENERATED_BY, "contract classify"],
           surfaceMap: mapRead,
           signedFlags: ["protected-path"],
         },
@@ -561,6 +586,55 @@ describe("TC-08 a path added through path-sync is classified by surface-map and 
       syncedLint?.dispose();
       directLint?.dispose();
       classifiedLint?.dispose();
+      writeTarget.dispose();
+    }
+  });
+
+  test("TC-11 SHIPPED_GENERATED_BY includes contract path-sync and lintChange over a path-synced contract uses the fixture list without a shippedGeneratedBy override and reports no change.provenance.missing", async () => {
+    const SYNCED_PATH = "packages/core/src/synced-probe.ts";
+    expect(SHIPPED_GENERATED_BY).toContain("contract path-sync");
+    const writeTarget = createWriteHarness({ contract: canonical(baseValue()) });
+    let lintHarness: LintHarness | undefined;
+    try {
+      const form = writeContractForm(
+        writeTarget,
+        "path-sync-tc11.yaml",
+        [
+          'phase: "PH-01"',
+          "add:",
+          `  - ${SYNCED_PATH}`,
+          "remove:",
+          `  - ${DECLARED_PATH}`,
+          "",
+        ].join("\n"),
+      );
+      const synced = await invokeWrite(
+        writeTarget,
+        ["path-sync", CHANGE_REF, "--from-file", form],
+        { "--from-file": form, "--role": "coder" },
+      );
+      expect(synced.arm).toBe("contract");
+      lintHarness = createHarness({
+        contract: writeTarget.readContractFile() ?? "",
+        diff: [SYNCED_PATH],
+        pathExists: (path) => path === SYNCED_PATH,
+      });
+      const outcome = lintChange(
+        {
+          ...lintHarness.runtime,
+          surfaceMap: { status: "unreadable", detail: "the map read is unavailable here" },
+        },
+        CHANGE_REF,
+      );
+      expect(outcome.ok).toBe(true);
+      if (outcome.ok) {
+        expect(
+          outcome.report.findings.some((finding) => finding.code === "change.provenance.missing"),
+        ).toBe(false);
+        expect(outcome.report.steps.find((step) => step.id === "provenance")?.status).toBe("pass");
+      }
+    } finally {
+      lintHarness?.dispose();
       writeTarget.dispose();
     }
   });

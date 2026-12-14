@@ -78,6 +78,7 @@ export const SHIPPED_GENERATED_BY = [
   "contract set",
   "contract add",
   "contract revise",
+  "contract path-sync",
   "contract classify",
   "state migrate",
 ];
