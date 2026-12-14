@@ -124,6 +124,7 @@ import {
   createOpencodeTranscriptReader,
   mapCoordinatorNewTurn,
   OPENCODE_CAPABILITIES,
+  type OpencodeHarnessOptions,
 } from "@delivery-os/adapters/harness";
 import {
   COMMAND_POLICY_DECLARATION_PATH,
@@ -1288,6 +1289,15 @@ export type ProductionCompositionFacts = {
    * inject a recording starter so composition is proven without a harness process.
    */
   readonly harnessSpawnStarter?: HarnessSpawnStarter;
+  /**
+   * The injected process-tree seam for the terminate contract (GH-475 API-04).
+   * It has the shape the opencode adapter declares for `terminateTree`; the
+   * composition binds it where the adapter is built, so production keeps the
+   * host seam when it is absent and a composition test can inject a tree that
+   * reports the lane's session pid and records its signal calls. No
+   * configuration key is added.
+   */
+  readonly harnessTerminateTree?: NonNullable<OpencodeHarnessOptions["terminateTree"]>;
   /**
    * The injected GitHub transport. Production uses native `fetch`; tests inject
    * a recording transport so the truth read is proven without network access.
@@ -5505,7 +5515,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               // bound HERE, at the composition edge, so the adapter carries no
               // ambient process access. GH-495 DEC-04: the seam reports each
               // row's group and exposes the exact-pid and group primitives.
-              terminateTree: productionTerminateTree,
+              terminateTree: facts.harnessTerminateTree ?? productionTerminateTree,
               telemetrySinkFor: ({ workItemRef }) => {
                 const resolution = resolveProductionHarnessSettings();
                 if (!resolution.ok) return undefined;
@@ -6916,6 +6926,86 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       };
     };
 
+    /**
+     * GH-475 DEC-01: the checkout identity answers a stop request only for a ref
+     * that carries a durable fact in this checkout — a lane record under that
+     * identity or a queued entry — so a bogus ref keeps the delivered named
+     * identity refusal instead of turning into an absent-lane answer. No
+     * scheduler key is consulted here: the answer is the identity `dispatch
+     * status` reports.
+     */
+    const stopRepositoryFor = (ref: string): string | undefined => {
+      const identity = resolveProductionRepository(undefined, { persist: false });
+      if (identity === undefined) return undefined;
+      const lanes = readDispatchLanes(store);
+      if (
+        lanes.ok &&
+        lanes.records.some((record) => record.ref === ref && record.repository === identity)
+      ) {
+        return identity;
+      }
+      const entries = readQueueEntries(store);
+      return entries.ok && entries.latest.some((entry) => entry.ref === ref) ? identity : undefined;
+    };
+
+    /**
+     * GH-475 DEC-02: the one stop composition. The inner run composition's
+     * `stop` member and the operator surface spread this same factory, so the
+     * single terminate call, the one park append and the delivered refusals are
+     * shared. The automatic in-lane peak watch's own stop closure is a different
+     * member and stays unchanged.
+     */
+    const composeStopRuntime = (input: {
+      readonly killGraceMs: number;
+      readonly terminate: HarnessSessionPort["terminate"];
+    }): NonNullable<DispatchCommandRuntime["stop"]> => ({
+      stop: async ({ ref, cause, until }) => {
+        const outcome = await executeDispatchStop(
+          {
+            resolveRepository: stopRepositoryFor,
+            lanes: () => {
+              const read = readDispatchLanes(store);
+              return read.ok ? read.records : [];
+            },
+            parks: () => {
+              const read = readQueueParks(store);
+              return read.ok ? read.records : [];
+            },
+            terminate: async ({ handle, graceMs }) => {
+              if (input.terminate === undefined) {
+                return { ok: false, terminated: false };
+              }
+              const result = await input.terminate({ handle, graceMs });
+              return result.ok
+                ? {
+                    ok: true,
+                    terminated: result.value.terminated,
+                    escalated: result.value.escalated,
+                    reaped: result.value.reaped,
+                  }
+                : { ok: false, terminated: false };
+            },
+            appendPark: appendQueueParkRecord,
+            newEpisodeId: (target) => `peak-${target}-${newFenceToken()}`,
+            profileGraceMsFor: peakProfileGraceMsFor,
+            killGraceMs: input.killGraceMs,
+            mainCheckout: cwd,
+          },
+          { ref, cause, until, nowIso: nowIso(), nowMs: nowMs() },
+        );
+        return outcome.ok
+          ? { ok: true, data: outcome.data }
+          : {
+              ok: false,
+              error: {
+                kind: outcome.kind,
+                code: outcome.code,
+                ...(outcome.summary === undefined ? {} : { summary: outcome.summary }),
+              },
+            };
+      },
+    });
+
     const dispatchComposition = (
       settings: HarnessSettings,
       lane: LaneSettings,
@@ -7199,56 +7289,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           },
         };
       })(),
-      stop: {
-        stop: async ({ ref, cause, until }) => {
-          const sessionPort = harnessFor(settings.kind);
-          const termination = sessionPort.terminate;
-          const outcome = await executeDispatchStop(
-            {
-              resolveRepository: (target) =>
-                resolveProductionRepository(schedulerKeyForRef(target), { persist: false }),
-              lanes: () => {
-                const read = readDispatchLanes(store);
-                return read.ok ? read.records : [];
-              },
-              parks: () => {
-                const read = readQueueParks(store);
-                return read.ok ? read.records : [];
-              },
-              terminate: async ({ handle, graceMs }) => {
-                if (termination === undefined) {
-                  return { ok: false, terminated: false };
-                }
-                const result = await termination({ handle, graceMs });
-                return result.ok
-                  ? {
-                      ok: true,
-                      terminated: result.value.terminated,
-                      escalated: result.value.escalated,
-                      reaped: result.value.reaped,
-                    }
-                  : { ok: false, terminated: false };
-              },
-              appendPark: appendQueueParkRecord,
-              newEpisodeId: (target) => `peak-${target}-${newFenceToken()}`,
-              profileGraceMsFor: peakProfileGraceMsFor,
-              killGraceMs,
-              mainCheckout: cwd,
-            },
-            { ref, cause, until, nowIso: nowIso(), nowMs: nowMs() },
-          );
-          return outcome.ok
-            ? { ok: true, data: outcome.data }
-            : {
-                ok: false,
-                error: {
-                  kind: outcome.kind,
-                  code: outcome.code,
-                  ...(outcome.summary === undefined ? {} : { summary: outcome.summary }),
-                },
-              };
-        },
-      },
+      // GH-475 DEC-02: the run composition's stop member is the one shared stop
+      // composition; the operator surface spreads the same factory.
+      stop: composeStopRuntime({
+        killGraceMs,
+        terminate: harnessFor(settings.kind).terminate,
+      }),
       releaseLease: (ref, _cause, expectedHeartbeatAt) => {
         const released = releaseQueueLease(store, {
           ref,
@@ -7503,6 +7549,29 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           return resolution.ok ? resolution.lane.maxConcurrentLanes : 1;
         },
         runPrep: (ref) => runLane({ ref, mode: "prep" }),
+      },
+      // GH-475 AC-07: the operator stop resolves the harness settings per
+      // invocation and answers the stop's own explicitly declared refusal,
+      // writing nothing. That answer is deliberately not the run arm's
+      // `resolution.code`.
+      stop: {
+        stop: async (input) => {
+          const resolution = resolveProductionHarnessSettings();
+          if (!resolution.ok) {
+            return {
+              ok: false,
+              error: {
+                kind: "input",
+                code: "input.value.rejected",
+                summary: `harness configuration rejected (${resolution.code})`,
+              },
+            };
+          }
+          return composeStopRuntime({
+            killGraceMs: resolution.killGraceMs,
+            terminate: harnessFor(resolution.settings.kind).terminate,
+          }).stop(input);
+        },
       },
       // The operator read surfaces (GH-354 DEC-7): the same single store, a
       // persistence-disabled repository resolution, and the advisory probe.

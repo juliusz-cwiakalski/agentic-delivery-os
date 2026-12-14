@@ -6,7 +6,8 @@
  * and its declared limitation, the two absences (no window read, no
  * `QueueLane.providerProfile`), the operator guide and its four topics, the six
  * reconciled feature pages, the planning corpus and its restatements, the landed
- * decision record, and the bounded lifecycle prose.
+ * decision record, the bounded lifecycle prose, and the operator stop's mounted
+ * surface, repository resolution, and production-composition coverage.
  */
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
@@ -250,6 +251,32 @@ describe("TC-ENGINE-061 the six feature pages state the declared contracts", () 
     expect(entries).toContain("test-spec-merge-verify-deploy.md");
     // No new test-spec entry was created by this change (DEC-11).
     expect(entries.filter((name) => name.includes("engine-first"))).toEqual([]);
+  });
+});
+
+describe("TC-ENGINE-066 the operator stop mount, its repository resolution, and its coverage", () => {
+  test("the dispatch page states the mounted surface and the ref-derived resolution rule", () => {
+    const text = normalized(page("feature-dispatch-engine.md"));
+    for (const token of [
+      "mounts `dispatch stop` on the same `dispatch` runtime",
+      "One stop-composition factory composes that runtime's `stop` member and the inner run composition's `stop` member",
+      "The automatic in-lane peak watch composes its own stop closure inside the run path, separate from that factory and unchanged",
+      "the operator stop is a second caller of the same engine, not a re-plumbing of the watch",
+      "resolves the repository from the ref's own durable fact, through the identity `dispatch status` reports",
+      "a lane record for the ref under the resolved identity, or a queued entry for the ref",
+      "the repository identity is unresolvable",
+      "harness configuration rejected (",
+    ]) {
+      expect(text, token).toContain(token);
+    }
+  });
+
+  test("the test spec names the production-composition stop coverage", () => {
+    const text = normalized(read("doc/quality/test-specs/test-spec-dispatch-engine.md"));
+    expect(text).toContain("production-composition stop coverage");
+    expect(text).toContain("dispatch-production-worktree.test.ts");
+    expect(text).toContain("the repository identity is unresolvable");
+    expect(text).toContain("harness configuration rejected (");
   });
 });
 
