@@ -482,6 +482,17 @@ export const ERROR_TABLE = [
     summary: "The state store is locked by another writer.",
   },
   {
+    code: "state.outbox.full",
+    domainKind: "state",
+    category: "transient",
+    retryable: true,
+    consequence: "not_landed",
+    remediationHint:
+      "Retry when the shard's outbox has drained; an async-only producer is refused before any write, and a sync producer still lands its record with a dropped record per omitted effect.",
+    projectionClass: "platform-provider",
+    summary: "The shard's async outbox is at its pending bound.",
+  },
+  {
     code: "state.permission.denied",
     domainKind: "state",
     category: "user",

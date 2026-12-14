@@ -13,6 +13,8 @@
  * and codec stay in the PH-01 protocol module.
  */
 import {
+  type AsyncEffectIntent,
+  isCanonicalChangeRef,
   STATE_PROTOCOL_VERSION,
   STATE_SERVICE_MAX_FRAME_BYTES,
   STATE_SERVICE_SNAPSHOT_CADENCE_FRAMES,
@@ -31,7 +33,6 @@ import {
   type StateServiceResult,
   type StateServiceStatusSnapshot,
   type StateServiceTelemetrySnapshot,
-  isCanonicalChangeRef,
 } from "#contracts";
 import { routeRecord } from "../shard/routing.js";
 import type { StateServiceEngine } from "./engine.js";
@@ -60,8 +61,29 @@ export type StateServiceServerHandlers = {
   readonly load: (root: string) => StateServiceResult<StateServiceEngine>;
   /** Load (once) one change shard's engine, lazily on first touch (GH-487). */
   readonly loadShard?: (root: string, shard: string) => StateServiceResult<StateServiceEngine>;
+  /**
+   * Called once after a shard's engine loads (GH-490 AC-02): the drainer starts
+   * when the shard the drain serves first loads. Never called for an unloaded
+   * shard, so a startup sweep stays bounded to the loaded set.
+   */
+  readonly onShardLoaded?: (root: string, shard: string) => void;
   /** Every served shard key of one root; the group store is always `group`. */
   readonly servedShards?: (root: string) => readonly string[];
+  /**
+   * The pure lag fold the stats snapshot uses (GH-490 API-5): the state tier
+   * imports contracts only, so the composition supplies the domain fold.
+   */
+  readonly foldOutboxLag: (
+    intents: readonly AsyncEffectIntent[],
+    nowMs?: number,
+  ) => {
+    readonly pending: number;
+    readonly inFlight: number;
+    readonly applied: number;
+    readonly deadLettered: number;
+    readonly dropped: number;
+    readonly oldestAgeMs?: number;
+  };
   /** Group-commit one batch against an engine and the durable ledger. */
   readonly commit: (
     root: string,
@@ -188,6 +210,7 @@ export const createStateServiceServer = (
         : handlers.loadShard?.(target.root, target.shard);
     if (loadedEngine === undefined || !loadedEngine.ok) return undefined;
     engines.set(key, loadedEngine.value);
+    handlers.onShardLoaded?.(target.root, target.shard);
     return loadedEngine.value;
   };
 
@@ -322,6 +345,69 @@ export const createStateServiceServer = (
   let windowRecords = 0;
   let landedSinceSnapshot = 0;
   let lastSnapshotMs = handlers.now();
+
+  /**
+   * The per-shard outbox lag (GH-490 API-5): one fold over each loaded shard's
+   * own intents; a served but unloaded shard is named `unknown`, never zero.
+   */
+  const outboxFacts = (
+    selector?: string,
+  ): readonly {
+    readonly shard: string;
+    readonly state: "known" | "unknown";
+    readonly pending?: number;
+    readonly inFlight?: number;
+    readonly applied?: number;
+    readonly deadLettered?: number;
+    readonly dropped?: number;
+    readonly oldestAgeMs?: number;
+  }[] => {
+    const wanted = selector ?? "all";
+    const roots = handlers.servedRoots;
+    const facts: {
+      shard: string;
+      state: "known" | "unknown";
+      pending?: number;
+      inFlight?: number;
+      applied?: number;
+      deadLettered?: number;
+      dropped?: number;
+      oldestAgeMs?: number;
+    }[] = [];
+    for (const root of roots) {
+      for (const shard of servedShardKeys(root)) {
+        if (wanted !== "all" && shard !== wanted) continue;
+        const shardEngine = engines.get(keyOf({ root, shard }));
+        if (shardEngine === undefined) {
+          facts.push({ shard, state: "unknown" });
+          continue;
+        }
+        const read = shardEngine.readRecordsAt(
+          shardEngine.currentSeq(),
+          shard === "group" ? "outbox." : `outbox.async:${shard}:`,
+        );
+        if (!read.ok) {
+          facts.push({ shard, state: "unknown" });
+          continue;
+        }
+        const intents = read.value.records
+          .filter((record) => record.kind === "outbox.effect")
+          .map((record) => record.payload as never);
+        const lag = handlers.foldOutboxLag(intents, handlers.now());
+        facts.push({
+          shard,
+          state: "known",
+          pending: lag.pending,
+          inFlight: lag.inFlight,
+          applied: lag.applied,
+          deadLettered: lag.deadLettered,
+          dropped: lag.dropped,
+          ...(lag.oldestAgeMs === undefined ? {} : { oldestAgeMs: lag.oldestAgeMs }),
+        });
+      }
+    }
+    return facts;
+  };
 
   const refreshTelemetry = (): void => {
     const elapsedMs = Math.max(1, handlers.now() - windowStarted);
@@ -495,8 +581,20 @@ export const createStateServiceServer = (
             body: asBody({ ...status, shard: target.shard }),
           };
         }
-        case "stats":
-          return { frame: "response", requestId, operation: "stats", body: asBody(telemetry) };
+        case "stats": {
+          // The optional shard member selects one shard's lag; absent is all.
+          const snapshot = {
+            ...telemetry,
+            outbox: outboxFacts(frame.shard?.shard),
+          };
+          handlers.recordTelemetry?.(snapshot);
+          return {
+            frame: "response",
+            requestId,
+            operation: "stats",
+            body: asBody(snapshot),
+          };
+        }
         case "fence":
         case "recoverFence":
         case "readStoreArtifact":
@@ -505,6 +603,7 @@ export const createStateServiceServer = (
         case "checkIntegrity":
         case "repairTornTail":
         case "salvage":
+        case "salvagePreview":
         case "verify": {
           const root =
             frame.operation === "fence" || frame.operation === "recoverFence"

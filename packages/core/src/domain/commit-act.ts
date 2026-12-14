@@ -75,8 +75,28 @@ export type CommitActRequest = {
    */
   readonly appendTransition?: (details: {
     readonly commitSha: string;
+    /**
+     * The committed telemetry row of this completion, with the transition
+     * identity applied when the co-built append hands it back. The callback
+     * that answers `effectsHandled` lands the row as the async intent of the
+     * same batch and the act appends no telemetry of its own (GH-490 API-3).
+     */
+    readonly telemetry: (transitionId?: string) => CommitTelemetryRecord;
   }) => Promise<
-    | { readonly ok: true; readonly transitionId: string }
+    | {
+        readonly ok: true;
+        readonly transitionId: string;
+        readonly effectsHandled?: boolean;
+        /**
+         * GH-490 RFIND-23: true when the drainer's telemetry consumer owns the
+         * delivered `commit.telemetry` row (the live path). The act then appends
+         * no row synchronously. Absent on the offline path, where the delivered
+         * row stays the durable read and the consumer skips the duplicate.
+         */
+        readonly telemetryDeferred?: boolean;
+        readonly queued?: readonly string[];
+        readonly dropped?: readonly string[];
+      }
     | { readonly ok: false; readonly detail: string }
   >;
 };
@@ -112,6 +132,11 @@ const excludedOf = (staging: CommitStagingPlan, noise: readonly string[]): Commi
 /** The landed/dry-run success shape the command surfaces consume. */
 export type CommitActSuccess = {
   readonly kind: "landed" | "dry-run";
+  /** The async effect identities the co-built seam queued or dropped. */
+  readonly effects?: {
+    readonly queued: readonly string[];
+    readonly dropped: readonly string[];
+  };
   readonly staging: CommitStagingPlan;
   readonly excluded: CommitExcluded;
   readonly message: CommitMessageDraft;
@@ -383,17 +408,7 @@ export const runCommitAct = async (
     return { kind: "failure", code: "commit.atomic-abort", detail: committed.detail, excluded };
   }
 
-  let transitionId = request.existingTransitionId;
-  if (request.appendTransition !== undefined) {
-    const appended = await request.appendTransition({ commitSha: committed.sha });
-    if (!appended.ok) {
-      await ports.git.resetTo(request.baselineHead);
-      return { kind: "failure", code: "commit.atomic-abort", detail: appended.detail, excluded };
-    }
-    transitionId = appended.transitionId;
-  }
-
-  const telemetryRecord: CommitTelemetryRecord = {
+  const telemetryOf = (transitionId?: string): CommitTelemetryRecord => ({
     schemaId: "delivery.commit.telemetry.v1",
     changeRef: request.skeleton.ref,
     ...(request.mode === "phase" && request.skeleton.phaseId !== undefined
@@ -406,13 +421,48 @@ export const runCommitAct = async (
     landedAt: ports.nowIso(),
     ...(transitionId === undefined ? {} : { transitionId }),
     ...(resolved.failover.length === 0 ? {} : { failover: resolved.failover }),
-  };
-  const emitted = await ports.appendTelemetry(telemetryRecord);
+  });
+
+  let transitionId = request.existingTransitionId;
+  let effects: CommitActSuccess["effects"];
+  let effectsHandled = false;
+  let telemetryDeferred = false;
+  if (request.appendTransition !== undefined) {
+    const appended = await request.appendTransition({
+      commitSha: committed.sha,
+      telemetry: telemetryOf,
+    });
+    if (!appended.ok) {
+      await ports.git.resetTo(request.baselineHead);
+      return { kind: "failure", code: "commit.atomic-abort", detail: appended.detail, excluded };
+    }
+    transitionId = appended.transitionId;
+    effectsHandled = appended.effectsHandled === true;
+    telemetryDeferred = appended.telemetryDeferred === true;
+    if (effectsHandled) {
+      effects = {
+        queued: [...(appended.queued ?? [])],
+        dropped: [...(appended.dropped ?? [])],
+      };
+    }
+  }
+
+  // GH-490 DEC-08 (revision 75, RFIND-23): on the live path the co-built seam
+  // already queued the intent, and the drainer's telemetry consumer writes the
+  // delivered commit.telemetry row on apply, so the primitive appends no row
+  // synchronously and pays no second flush. With no live service the delivered
+  // row stays the durable read the delivered suites fold; the queued intent is
+  // then a no-op for the idempotent consumer (same transition identity), so no
+  // duplicate appears when a service later drains it.
+  const emitted = telemetryDeferred
+    ? ({ ok: true } as const)
+    : await ports.appendTelemetry(telemetryOf(transitionId));
   return {
     kind: "landed",
     ...successBase,
     commitSha: committed.sha,
     ...(transitionId === undefined ? {} : { transitionId }),
+    ...(effectsHandled && effects !== undefined ? { effects } : {}),
     telemetry: emitted.ok ? { emitted: true } : { emitted: false, detail: emitted.detail },
   };
 };

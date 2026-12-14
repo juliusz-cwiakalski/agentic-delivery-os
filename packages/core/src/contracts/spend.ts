@@ -328,6 +328,17 @@ export type SpendChangeGateCost = {
 /** The four figures, each read from the join and never zero-filled (DM-7). */
 export type SpendChangeFigures = Readonly<Record<SpendChangeFigureId, number>>;
 
+/**
+ * The additive async-outbox gap of one change (GH-490 DEC-07): the effect
+ * identities whose spend evidence is queued, dead-lettered or dropped, so the
+ * projection names what the join cannot see yet instead of rendering a zero.
+ */
+export type SpendChangeOutboxGap = {
+  readonly pending: readonly string[];
+  readonly deadLettered: readonly string[];
+  readonly dropped: readonly string[];
+};
+
 /** The `delivery.spend.change.v1` projection (DM-7). */
 export type SpendChangeReport = {
   readonly schemaId: typeof SPEND_CHANGE_SCHEMA_ID;
@@ -338,6 +349,8 @@ export type SpendChangeReport = {
   readonly figures: SpendChangeFigures;
   readonly join: SpendJoinResult;
   readonly attributionDivergence: readonly SpendAttributionDivergence[];
+  /** Additive: present only when the change carries a named outbox gap. */
+  readonly outbox?: SpendChangeOutboxGap;
 };
 
 /** The counts dropped from each truncation tail (PIN-3, DM-6). */
@@ -586,5 +599,7 @@ export type SpendChangeRead =
       readonly ok: true;
       readonly report: SpendReport;
       readonly join: SpendJoinResult;
+      /** The additive async-outbox gap, when the change carries one (GH-490). */
+      readonly outbox?: SpendChangeOutboxGap;
     }
   | { readonly ok: false; readonly error: SpendCommandFailure };

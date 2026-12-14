@@ -4,16 +4,19 @@
  * repair is terminal-only. Fixtures are generated per run, and each mutation
  * asserts its own precondition before the read.
  */
-import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   ERROR_TABLE,
   type ErrorTableEntry,
   STATE_SCHEMA_VERSION,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
+import { createStateStore } from "../../packages/core/src/state/index";
 import { analyzeTear, buildRecord, verifyLedger } from "../../packages/core/src/state/ledger";
 import {
+  createTestEdge,
   ledgerPath,
   ledgerText,
   makeIdentity,
@@ -23,6 +26,14 @@ import {
   type TestEdge,
   withinFence,
 } from "../fixtures/state/harness";
+import {
+  ensureHeader,
+  groupLedgerPath,
+  renumber,
+  runComposed,
+  stateRootOf,
+  writeLedger,
+} from "../fixtures/state/shard-harness";
 
 type Fixture = {
   readonly before: string;
@@ -497,6 +508,398 @@ describe("TC-GH222-001/002/003 classification at every read boundary", () => {
       expect(read.ok).toBe(false);
     } finally {
       removeRoot(root);
+    }
+  });
+});
+
+/**
+ * GH-518 AC-01 (security/data) — the offline composed read is stable under a
+ * concurrent writer: a partial in-flight frame observed at one instant is
+ * re-observed inside the declared bound and never served as verified truth; a
+ * genuine unchanging tear is still refused; and a read takes no fence, so it
+ * creates no fence file and cannot deadlock a same-process append.
+ */
+describe("GH-518 AC-01 the composed read tolerates an in-flight frame and takes no fence", () => {
+  const FENCE_FILE = /^fence\./u;
+
+  /** An edge whose first ledger observation is a mid-append frame, then the stable ledger. */
+  const inFlightEdge = (
+    identity: ReturnType<typeof makeIdentity>,
+    inFlight: string,
+    stable: string,
+  ): TestEdge => {
+    const base = createTestEdge();
+    const path = ledgerPath(identity);
+    const inFlightBytes = Buffer.byteLength(inFlight);
+    const stableBytes = Buffer.byteLength(stable);
+    let ledgerReads = 0;
+    return {
+      ...base,
+      readText: (candidate: string) => {
+        if (candidate !== path) return base.readText(candidate);
+        ledgerReads += 1;
+        return ledgerReads === 1 ? inFlight : stable;
+      },
+      byteSize: (candidate: string) => {
+        if (candidate !== path) return base.byteSize(candidate);
+        return ledgerReads === 0 ? inFlightBytes : stableBytes;
+      },
+    };
+  };
+
+  test("a partial in-flight frame is re-observed into a tear-free contiguous prefix", () => {
+    const root = makeTempRoot("gh518-inflight-frame");
+    try {
+      const identity = makeIdentity(root);
+      const { store } = openStore(identity);
+      seed(store, 3);
+      const stable = ledgerText(identity);
+      const inFlight = `${stable}{"schemaVersion":"delivery.state.v1","kind":"park"`;
+      expect(inFlight).not.toBe(stable);
+      // The partial frame is never written: it exists only in the first observation.
+      const { store: observing } = openStore(identity, {
+        edge: inFlightEdge(identity, inFlight, stable),
+      });
+
+      const read = observing.readRecords();
+
+      expect(read.ok).toBe(true);
+      if (!read.ok) return;
+      // The tear-free contiguous prefix: three complete records, no partial.
+      expect(read.value.records.map((record) => record.sequence)).toEqual([1, 2, 3]);
+      expect(read.value.records.every((record) => typeof record.checksum === "string")).toBe(true);
+      expect(JSON.stringify(read.value)).not.toContain("in-flight");
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("the production sharded verifyShards re-observes an in-flight frame", () => {
+    const root = makeTempRoot("gh518-inflight-verifyshards");
+    try {
+      const identity = makeIdentity(root);
+      const { store } = openStore(identity);
+      seed(store, 3);
+      const stable = ledgerText(identity);
+      const inFlight = `${stable}{"schemaVersion":"delivery.state.v1","kind":"park"`;
+      expect(inFlight).not.toBe(stable);
+      // The production composition (`createStateStore` -> createShardedStateStore)
+      // resolves `state verify` through verifyShards; the first ledger read sees
+      // the partial frame and the next observation is the settled bytes.
+      const observing = createStateStore(identity, {
+        driver: "jsonl",
+        edge: inFlightEdge(identity, inFlight, stable),
+      });
+
+      const verified = observing.verifyShards?.("group");
+      expect(verified).toBeDefined();
+      if (verified === undefined) return;
+      expect(verified.ok).toBe(true);
+      if (!verified.ok) return;
+      expect(verified.value.selector).toBe("group");
+      expect(verified.value.entries.map((entry) => entry.records)).toEqual([3]);
+      expect(verified.value.records).toBe(3);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("an unchanging tear with no live fence is still refused at its position", () => {
+    const root = makeTempRoot("gh518-genuine-tear");
+    try {
+      const identity = makeIdentity(root);
+      const { store } = openStore(identity);
+      seed(store, 3);
+      writeFileSync(
+        ledgerPath(identity),
+        `${ledgerText(identity)}{"schemaVersion":"delivery.state.v1","kind":"park"`,
+      );
+
+      const read = store.readRecords();
+
+      expect(read.ok).toBe(false);
+      if (!read.ok) {
+        expect(read.error.code).toBe("state.store.torn");
+        expect(read.error.consequence).toBe("not_landed");
+        expect(typeof read.error.location.record).toBe("number");
+      }
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("a read creates no fence file and cannot deadlock a same-process append", () => {
+    const root = makeTempRoot("gh518-read-no-fence");
+    try {
+      const identity = makeIdentity(root);
+      const { store } = openStore(identity);
+      seed(store, 2);
+      const fenceFiles = (): string[] =>
+        readdirSync(root)
+          .filter((name) => FENCE_FILE.test(name))
+          .sort();
+
+      const before = fenceFiles();
+      expect(store.readRecords().ok).toBe(true);
+      // No read lock: the read acquired nothing a writer would have to wait on.
+      expect(fenceFiles()).toEqual(before);
+
+      const acquired = store.acquireFence("reader-append");
+      expect(acquired.ok).toBe(true);
+      if (!acquired.ok) return;
+      try {
+        // The same process holds the fence and still reads, then appends.
+        const whileHeld = store.readRecords();
+        expect(whileHeld.ok).toBe(true);
+        const appended = store.append(acquired.value.handle, {
+          kind: "park",
+          recordKey: "key-3",
+          payload: { index: 3 },
+        });
+        expect(appended.ok).toBe(true);
+        if (appended.ok) expect(appended.value.sequence).toBe(3);
+      } finally {
+        store.releaseFence(acquired.value.handle);
+      }
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GH-518 AC-01 (security/data) — four concurrent OS processes on one offline
+// store root, all targeting the same change shard, plus a fifth process running
+// `state verify --shard` through the production composition across the round.
+// No run reports state.store.torn, every interim verify answer is a tear-free
+// contiguous prefix of that shard, every record is unique with a contiguous
+// sequence and a valid chain, and the post-exit verify equals the final
+// composed verify of the shard.
+// ---------------------------------------------------------------------------
+
+setDefaultTimeout(180_000);
+
+// Fidelity limit (GH-518 RFIND-15): the four writers simulate the command seam
+// at the append/fence path every named command shares. `commit`,
+// `review finding add` and `step done` each resolve to one fenced store append
+// after their own argument validation, so the race this test exercises is the
+// append a partial frame exposes to `state verify`. The commands themselves are
+// not spawned: each needs a tracked change fixture (contract and plan) and its
+// process startup would close the contention window the ticket reports. The
+// fifth process does drive the real production `state verify --shard` command,
+// so the read composition under the race is the production one.
+const STRESS_SHARD = "GH-518";
+const STRESS_WORKSPACE = "default";
+const STRESS_WRITERS = 4;
+const STRESS_APPENDS = 8;
+/** The workers' resolved fence bound: the same injected option the CLI passes. */
+const STRESS_FENCE_WAIT_MS = 30_000;
+
+const stateModulePath = join(process.cwd(), "packages/core/src/state/index.ts");
+
+/**
+ * One child writer: wait for the barrier, then append its own record family to
+ * the shard under the delivered fence, one bounded acquire per append.
+ */
+const shardWriterSource = (): string =>
+  [
+    `import { createNodeStateEdge, createStateStore } from ${JSON.stringify(stateModulePath)};`,
+    "const [directory, kind, startAt, appends, waitMs] = process.argv.slice(2);",
+    "const delay = Number(startAt) - Date.now();",
+    "if (delay > 0) Bun.sleepSync(delay);",
+    "const store = createStateStore(",
+    "  {",
+    '    level: "local",',
+    `    workspaceId: ${JSON.stringify(STRESS_WORKSPACE)},`,
+    '    fenceNamespace: "cli",',
+    '    schemaVersion: "delivery.state.v1",',
+    "    stateDirectory: directory,",
+    "  },",
+    '  { driver: "jsonl", edge: createNodeStateEdge(), fenceWaitMs: Number(waitMs) },',
+    ");",
+    "const sequences = [];",
+    "let torn;",
+    "for (let index = 0; index < Number(appends); index += 1) {",
+    '  const acquired = store.acquireFence(kind + "-" + index);',
+    "  if (!acquired.ok) {",
+    "    console.log(JSON.stringify({ ok: false, code: acquired.error.code, sequences }));",
+    "    process.exit(0);",
+    "  }",
+    "  const appended = store.append(acquired.value.handle, {",
+    "    kind,",
+    '    recordKey: kind + ":" + index,',
+    "    payload: { writer: kind, index },",
+    "  });",
+    "  store.releaseFence(acquired.value.handle);",
+    "  if (!appended.ok) torn = appended.error.code;",
+    "  else sequences.push(appended.value.sequence);",
+    "}",
+    "console.log(JSON.stringify({ ok: torn === undefined, code: torn ?? null, sequences }));",
+  ].join("\n");
+
+type StressOutcome = {
+  readonly ok?: boolean;
+  readonly code?: string | null;
+  readonly sequences?: readonly number[];
+};
+
+const lastJsonLine = (text: string): StressOutcome => {
+  const lastLine = text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .at(-1);
+  if (lastLine === undefined) throw new Error("the child printed no outcome");
+  try {
+    return JSON.parse(lastLine) as StressOutcome;
+  } catch {
+    throw new Error(`the child printed no JSON outcome: ${lastLine}`);
+  }
+};
+
+/** The production composition's resolved project state root for one temp base. */
+const composedStateRoot = async (base: string): Promise<string> => {
+  const { runComposed } = await import("./../fixtures/state/shard-harness");
+  const run = await runComposed(base, ["state", "verify", "--json"]);
+  const data = run.envelope?.["data"] as { readonly store?: unknown } | undefined;
+  if (typeof data?.store !== "string") {
+    throw new Error(`fixture: no state root was reported (exit ${String(run.exitCode)})`);
+  }
+  return data.store.slice(0, data.store.lastIndexOf("/"));
+};
+
+describe("GH-518 AC-01 four concurrent writers and a verifying reader on one shard", () => {
+  test("no false tear, one contiguous chain, and interim verifies are tear-free prefixes", async () => {
+    const base = makeTempRoot("gh518-stress");
+    try {
+      const stateRoot = await composedStateRoot(base);
+      const shardDirectory = join(stateRoot, "changes", STRESS_SHARD);
+      mkdirSync(shardDirectory, { recursive: true, mode: 0o700 });
+      const shardLedger = join(shardDirectory, `ledger.${STRESS_WORKSPACE}.jsonl`);
+      const scriptPath = join(base, "shard-writer.ts");
+      writeFileSync(scriptPath, shardWriterSource());
+      const { runComposed } = await import("./../fixtures/state/shard-harness");
+      const kinds = ["commit", "review.finding", "step.done", "state.outbox"];
+
+      const startAt = Date.now() + 1_500;
+      const children = kinds.map((kind) =>
+        Bun.spawn(
+          [
+            process.execPath,
+            scriptPath,
+            shardDirectory,
+            kind,
+            String(startAt),
+            String(STRESS_APPENDS),
+            String(STRESS_FENCE_WAIT_MS),
+          ],
+          { cwd: base, stdout: "pipe", stderr: "pipe" },
+        ),
+      );
+
+      // The fifth process: the production composition's shard verify, across the
+      // round, until every writer has exited.
+      const interim: { readonly exitCode: number; readonly records: number }[] = [];
+      const verifyShard = async (): Promise<void> => {
+        const run = await runComposed(base, ["state", "verify", "--shard", STRESS_SHARD, "--json"]);
+        const data = run.envelope?.["data"] as { readonly records?: unknown } | undefined;
+        interim.push({
+          exitCode: run.exitCode,
+          records: typeof data?.records === "number" ? data.records : -1,
+        });
+      };
+      await verifyShard();
+      while (children.some((child) => child.exitCode === null)) {
+        await verifyShard();
+        await Bun.sleep(20);
+      }
+
+      const outcomes = await Promise.all(
+        children.map(async (child) => ({
+          exitCode: await child.exited,
+          stdout: await new Response(child.stdout).text(),
+        })),
+      );
+      for (const outcome of outcomes) expect(outcome.exitCode).toBe(0);
+      const reports = outcomes.map((outcome) => lastJsonLine(outcome.stdout));
+      // No run reports a false tear: every writer landed every append.
+      for (const report of reports) {
+        expect({ ok: report.ok, code: report.code }).toEqual({ ok: true, code: null });
+        expect(report.sequences).toHaveLength(STRESS_APPENDS);
+      }
+
+      // The shard holds one unique, contiguous chain from the derived base, and
+      // every frame verifies.
+      const text = readFileSync(shardLedger, "utf8");
+      const verification = verifyLedger(text);
+      expect(verification.status).toBe("verified");
+      if (verification.status !== "verified") return;
+      const sequences = verification.records.map((record) => record.sequence);
+      const total = STRESS_WRITERS * STRESS_APPENDS;
+      expect(sequences).toEqual(Array.from({ length: total }, (_, index) => index + 1));
+      const recorded = reports.flatMap((report) => report.sequences ?? []);
+      expect(new Set(recorded).size).toBe(total);
+      expect([...recorded].sort((left, right) => left - right)).toEqual(sequences);
+
+      // Every interim verify is a tear-free contiguous prefix of that shard.
+      expect(interim.length).toBeGreaterThan(1);
+      for (const run of interim) {
+        expect({ exitCode: run.exitCode, records: run.records >= 0 }).toEqual({
+          exitCode: 0,
+          records: true,
+        });
+        expect(run.records).toBeLessThanOrEqual(total);
+      }
+      expect(interim.map((run) => run.records)).toEqual(
+        [...interim.map((run) => run.records)].sort((left, right) => left - right),
+      );
+
+      // The post-exit verify equals the final composed verify of that shard.
+      const settled = await runComposed(base, [
+        "state",
+        "verify",
+        "--shard",
+        STRESS_SHARD,
+        "--json",
+      ]);
+      expect(settled.exitCode).toBe(0);
+      const settledData = settled.envelope?.["data"] as { readonly records?: unknown } | undefined;
+      expect(settledData?.records).toBe(total);
+      expect(settled.envelope?.["error"]).toBeUndefined();
+      expect(JSON.stringify(settled.envelope)).not.toContain("state.store.torn");
+    } finally {
+      removeRoot(base);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GH-518 RFIND-18 — an unreadable active ledger is the delivered torn verdict
+// (state kind, exit 2), not an internal fault, and only that read failure is
+// converted: every other verification failure is left to surface.
+// ---------------------------------------------------------------------------
+
+describe("GH-518 an unreadable ledger is classified torn at the command boundary", () => {
+  test("state verify reports state.store.torn with the state kind at exit 2", async () => {
+    const base = makeTempRoot("gh518-unreadable-ledger");
+    const stateRoot = await stateRootOf(base);
+    const ledger = groupLedgerPath(stateRoot);
+    try {
+      ensureHeader(stateRoot);
+      writeLedger(ledger, renumber([{ kind: "park", key: "key-1", payload: { index: 1 } }]));
+      chmodSync(ledger, 0o000);
+
+      const run = await runComposed(base, ["state", "verify", "--json"]);
+      expect(run.exitCode).toBe(2);
+      const error = run.envelope?.["error"] as Record<string, unknown> | undefined;
+      // The state domain's torn verdict reaches the command boundary; it is
+      // not an internal fault and never an empty store.
+      expect(error?.["code"]).toBe("state.store.torn");
+      expect(String(error?.["summary"])).toContain("state verify: state.store.torn");
+      expect(JSON.stringify(run.envelope)).not.toContain("checksum");
+    } finally {
+      chmodSync(ledger, 0o600);
+      removeRoot(base);
     }
   });
 });

@@ -601,6 +601,9 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
       // snapshot is never edited for an additive row.
       "state.service.unavailable",
       "state.service.at-seq",
+      // GH-490 appends the async-outbox bound refusal row; the pre-change
+      // snapshot is never edited for an additive row.
+      "state.outbox.full",
     ]);
     const delivered = entries.filter((entry) => !additive.has(entry.code));
     expect(delivered).toHaveLength(preChange.length);

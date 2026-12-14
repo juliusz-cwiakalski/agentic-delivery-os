@@ -4,7 +4,9 @@
  * state ledger, not only the envelope.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { withCommitHarness } from "../fixtures/commit/harness";
+import { ledgerLines, ledgerPath } from "../fixtures/state/harness";
 import {
   COMMIT_REF,
   commitCount,
@@ -230,6 +232,68 @@ describe("TC-COMMIT-006 ref resolution order and plan-absent degradation", () =>
         expect(excludedOf(run).untrackedNotStaged).toEqual(["stray.txt"]);
       },
       { seedFiles: SEED, omitPlan: true },
+    );
+  });
+});
+
+describe("AC-16 a committed async intent carries no body, staged bytes or credential material", () => {
+  test("the phase completion's intent names the effect and holds only its declared content", async () => {
+    await withCommitHarness(
+      async (harness) => {
+        const stagedCanary = "CANARY-AC16-STAGED-9f2";
+        const bodyCanary = "CANARY-AC16-BODY-7c1";
+        seedDirtyTree(harness, {
+          tracked: { "src/existing.ts": `export const apiToken = "${stagedCanary}";\n` },
+          untracked: { "src/new-file.ts": "export const n = 1;\n" },
+        });
+        harness.coreTransport.push({
+          kind: "success",
+          message: validMessage(undefined, `Notes: password ${bodyCanary}`),
+        });
+        const landed = await harness.runCommit([COMMIT_REF]);
+        expect(landed.exitCode).toBe(0);
+
+        const completed = await harness.runPhase(["complete", COMMIT_REF, "delivery"]);
+        expect(completed.exitCode).toBe(0);
+
+        const text = readFileSync(ledgerPath(harness.identity), "utf8");
+        const lines = ledgerLines(text);
+        const records = lines.map((line) => JSON.parse(line) as Record<string, unknown>);
+        const intents = records.filter(
+          (record) =>
+            typeof record.key === "string" && (record.key as string).startsWith("outbox.async:"),
+        );
+
+        // RED on the base tree: the delivered commit appends its telemetry
+        // inline, so no async intent record exists at all (NG-01..NG-06, AC-16).
+        expect(intents).toHaveLength(1);
+        const intent = intents[0] as Record<string, unknown>;
+        const key = intent.key as string;
+        expect(intent.kind).toBe("outbox.effect");
+        expect(key).toContain(COMMIT_REF);
+        expect(JSON.stringify(intent)).toContain("delivery.outbox.effect.async.v1");
+
+        // No credential-shaped staged byte and no message body crosses the record.
+        const serialized = JSON.stringify(intent);
+        expect(serialized).not.toContain(stagedCanary);
+        expect(serialized).not.toContain(bodyCanary);
+        expect(text).not.toContain(stagedCanary);
+
+        // Offline (no live service) the intent precedes its sync record (TDR-0090 D6).
+        const intentLine = lines.findIndex((line) => line.includes("outbox.async:"));
+        const transitionLine = lines.findIndex((line) =>
+          line.includes('"kind":"phase.transition"'),
+        );
+        expect(intentLine).toBeGreaterThanOrEqual(0);
+        expect(transitionLine).toBeGreaterThan(intentLine);
+
+        // The result names the committed record and the queued effect identity.
+        const data = dataOf(completed);
+        expect(Array.isArray(data.queued)).toBe(true);
+        const effectId = key.slice(key.lastIndexOf(":") + 1);
+        expect(JSON.stringify(data.queued)).toContain(effectId);
+      },
+      { seedFiles: SEED },
     );
   });
 });

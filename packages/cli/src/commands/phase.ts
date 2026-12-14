@@ -27,6 +27,7 @@ import {
   type CapsuleProducerPort,
   type CommitIntentBasis,
   type CommitPlanPhaseContext,
+  type CommitTelemetryRecord,
   FALLBACK_INTERNAL_CODE,
   type PhaseStateProjection,
   type PhaseTransitionOperation,
@@ -143,6 +144,28 @@ export type PhasePlanRead = {
  */
 export type PhaseCommitExtension = {
   readonly phaseCommit: boolean;
+  /** True when the store is a live resident service (one batch, sync first). */
+  readonly liveService?: boolean;
+  /**
+   * The co-built atomic completion (GH-490 API-3): the transition and its
+   * telemetry intent are built before the append and handed to one batch. The
+   * callback owns the fence; the act appends no telemetry of its own. Absent
+   * keeps the delivered transition-then-telemetry path.
+   */
+  readonly appendTransitionWithEffects?: (input: {
+    readonly request: PhaseTransitionWrite;
+    readonly telemetry: (transitionId?: string) => CommitTelemetryRecord;
+    readonly liveService: boolean;
+    /** The offline path's sync append, so its fault injection still applies. */
+    readonly appendSync: (
+      request: PhaseTransitionWrite,
+    ) => StateResult<PhaseTransitionWriteOutcome>;
+  }) => StateResult<{
+    readonly transitionId: string;
+    readonly transitions: readonly PhaseTransitionRecord[];
+    readonly queued: readonly string[];
+    readonly dropped: readonly string[];
+  }>;
   readonly readPlanPhase: (changeRef: string, phaseId: string) => PhasePlanRead;
   readonly readEvidence: (
     changeRef: string,
@@ -702,16 +725,39 @@ const completeWithCommit = async (
     requiresBody: false,
     dryRun: false,
     baselineHead,
-    appendTransition: async ({ commitSha }) => {
-      const appended = runtime.appendTransition({
+    appendTransition: async ({ commitSha, telemetry }) => {
+      const write = {
         changeRef,
         phaseId,
-        operation: "complete",
+        operation: "complete" as const,
         timestamp,
         fenceToken: runtime.newFenceToken(),
-        commitIntent: "atomic",
+        commitIntent: "atomic" as const,
         commitSha,
-      });
+      };
+      const seam = extension.appendTransitionWithEffects;
+      if (seam !== undefined) {
+        const appended = seam({
+          request: write,
+          telemetry,
+          liveService: extension.liveService === true,
+          appendSync: (syncRequest) => runtime.appendTransition(syncRequest),
+        });
+        if (!appended.ok) return { ok: false, detail: appended.error.code };
+        appendedTransitions = appended.value.transitions;
+        return {
+          ok: true,
+          transitionId: appended.value.transitionId,
+          effectsHandled: true,
+          // GH-490 RFIND-23: the live drain owns the delivered commit.telemetry
+          // row; offline keeps it (the delivered suites read it) and the
+          // idempotent consumer skips the duplicate when a service drains.
+          telemetryDeferred: extension.liveService === true,
+          queued: appended.value.queued,
+          dropped: appended.value.dropped,
+        };
+      }
+      const appended = runtime.appendTransition(write);
       if (!appended.ok) {
         return { ok: false, detail: appended.error.code };
       }
@@ -745,6 +791,13 @@ const completeWithCommit = async (
       transport: act.transport,
       safety: act.safety,
       telemetry: act.telemetry,
+      ...(act.effects === undefined
+        ? {}
+        : {
+            committed: act.transitionId === undefined ? [] : [act.transitionId],
+            queued: act.effects.queued,
+            dropped: act.effects.dropped,
+          }),
       // The disclosure the completion owns (DM-10): its own field names the
       // source it passed to the act, beside the flattened commit evidence.
       scopeSource: actScope.source,

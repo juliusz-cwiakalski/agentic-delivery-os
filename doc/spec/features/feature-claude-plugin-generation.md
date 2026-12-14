@@ -6,12 +6,12 @@ ados_distribution: internal
 id: SPEC-CLAUDE-PLUGIN-GENERATION
 status: Current
 created: 2026-06-28
-last_updated: 2026-12-04
+last_updated: 2026-12-13
 owners: ["engineering"]
 service: delivery-os
 summary: "Idempotent generation of the Claude Code plugin (.ados-claude/) from the .opencode/ single source of truth under .opencode/agents/ and .opencode/commands/, 24 generated agents, 18 generated skills and the static manifest, with regenerated source headers, model-assignment plumbing, a multi-tool extensibility pattern, and a CI freshness gate."
 links:
-  related_changes: ["GH-435", "GH-79", "GH-418"]
+  related_changes: ["GH-435", "GH-79", "GH-418", "GH-519"]
 ---
 
 # Feature: Claude Code Plugin Generation
@@ -44,7 +44,7 @@ ADOS keeps a **single source of truth** for all agent/command definitions in `.o
   - `.opencode/commands/<name>.md` → `.ados-claude/skills/<name>/SKILL.md` (18 skills)
   - a static plugin manifest `.ados-claude/.claude-plugin/plugin.json` (name `ados`, version `1.0.0`).
 - **Idempotent rebuild (F-2):** The build **removes the existing output directory then regenerates it** (`rm -rf` then `mkdir` + transform) — there is no incremental/patch generation. Re-running with unchanged source produces byte-identical output. This makes the freshness gate a deterministic oracle.
-- **Model-assignment plumbing (F-3):** The build reads each source file's `claude.model` frontmatter hint (`opus` | `sonnet` | `haiku`), defaults to `sonnet` when absent, and writes a `model:` line into the generated file. (OpenCode ignores the `claude:` key entirely; see the sibling spec for the two-layer model mechanism.) The generated frontmatter also carries a fixed `allowed-tools` list and a "GENERATED FILE — DO NOT EDIT" header that names the source path (`.opencode/agents/<name>.md` or `.opencode/commands/<name>.md`) and the regeneration command. The headers are regenerated from the current source paths.
+- **Model-assignment plumbing (F-3):** The build reads each source file's `claude.model` frontmatter hint (`opus` | `sonnet` | `haiku`), defaults to `sonnet` when absent, and writes a `model:` line into the generated file. (OpenCode ignores the `claude:` key entirely; see the sibling spec for the two-layer model mechanism.) The generated frontmatter also carries a fixed `allowed-tools` list and a "GENERATED FILE — DO NOT EDIT" header that names the source path (`.opencode/agents/<name>.md` or `.opencode/commands/<name>.md`) and the regeneration command. The headers are regenerated from the current source paths. Each generated file mirrors the source body unchanged and carries only that fixed `allowed-tools` list: an OpenCode agent's `permissions` rule list is an OpenCode-harness carrier that never reaches the plugin.
 - **Multi-tool extensibility (F-4):** The script is structured around a `TOOL` environment variable and a `build_plugin` dispatch with per-tool transform functions (`transform_<tool>_agent_frontmatter`, `transform_<tool>_command_to_skill`, `generate_<tool>_manifest`). Adding a new tool (e.g., copilot, codex, cursor) means adding a tool case and tool-specific transforms; the current tool is `claude`.
 - **CI freshness gate (F-5):** `scripts/.tests/test-build-claude-plugin.sh` rebuilds and asserts the generated tree matches a fresh build — it fails on stale output, blocking merge. This enforces the 1:1 invariant (regenerate iff `.opencode/` edited).
 

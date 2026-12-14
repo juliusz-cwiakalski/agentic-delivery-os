@@ -113,8 +113,11 @@ import {
   actionWindowEntries,
   addQueueDependency,
   admitDispatchRestart,
+  appendCloseoutWithEffects,
   appendCommandReceipt,
+  appendEffectsOnly,
   appendOutboxEffect,
+  appendWithEffects,
   beginCommitEffect,
   boardNeedsDecisionHistory,
   buildCeremonyRegistry,
@@ -142,6 +145,7 @@ import {
   claimQueueLease,
   claimSingleFlightRefusal,
   classifyPruneCandidate,
+  closeoutSpendRowAsyncIntent,
   closeRetroAction,
   collectRetro,
   compileTrustedSchema,
@@ -181,6 +185,8 @@ import {
   foldLanes,
   type HarnessSettings,
   handoverDispatchEvidence,
+  harnessCaptureOutcomeAsyncIntent,
+  harnessTelemetryAsyncIntent,
   isHeldByWeight,
   isLiveDbSession,
   isMemberRef,
@@ -238,6 +244,7 @@ import {
   readQueueFold,
   readQueueParkPass,
   readQueueParks,
+  readShardIntents,
   reconcileQueueEntries,
   reconcileQueueLeases,
   recoverQueueParks,
@@ -274,6 +281,7 @@ import {
   type TelemetrySessionTotalsReader,
   tallyFrame,
   tallyIngestDegradation,
+  telemetryAsyncIntent,
   type VerifyGatesCheckRunPage,
   type VerifyGatesDetail,
   type VerifyGatesOpenPrPage,
@@ -296,6 +304,8 @@ import type {
   CredentialFailureReason,
   PlanScope,
   ProviderZoneFacts,
+  StateFailure,
+  StateJsonValue,
 } from "@delivery-os/core/contracts";
 import {
   ACTION_WIP_LIMIT,
@@ -330,6 +340,7 @@ import {
   type CeremonyStepRecord,
   type CeremonyTierVerdict,
   CLOSEOUT_MAX_DEPENDENTS,
+  CLOSEOUT_OPERATION_RECORD_KIND,
   type CloseoutDiffRead,
   type CloseoutExpectedCapsuleEvent,
   type CloseoutGitRuntime,
@@ -393,6 +404,7 @@ import {
   type OwnerHoldFact,
   PHASE_STATE_DOCUMENT_PREFIX,
   PHASE_STATE_DOCUMENT_SUFFIX,
+  PHASE_TRANSITION_KIND,
   type PhaseTransitionRecord,
   type PlanArtifactOrigin,
   type PlanArtifactRead,
@@ -506,6 +518,7 @@ import {
   type CeremonyLifecycleTransition,
   type CeremonyStatePartition,
   captureTelemetryBaseline,
+  closeoutOperationRecordKey,
   createCeremonyRecordPort,
   createNodeRetroSidecarIo,
   createNodeStateEdge,
@@ -516,6 +529,7 @@ import {
   foldCloseoutHistory,
   foldPhaseState,
   type MetricsLedgerComposition,
+  phaseTransitionRecordKey,
   readActionRegistry,
   readAllMergeWaivers,
   readAuditLedger,
@@ -1414,6 +1428,147 @@ export const createPhaseCommitExtension = (
     changeRef: request.skeleton.ref,
     phase: request.skeleton.phaseId ?? "delivery",
   })),
+  /**
+   * GH-490 API-3: the transition and its telemetry intent are built before the
+   * append and handed to one batch. Live, the transition is first and both land
+   * in one write and one flush; offline, the intent is first (TDR-0090 D6's
+   * offline outbox) and the transition follows.
+   */
+  appendTransitionWithEffects: ({ request, telemetry, liveService, appendSync }) => {
+    if (request.commitSha !== undefined && request.commitIntent !== "atomic") {
+      return {
+        ok: false,
+        error: {
+          kind: "state",
+          code: "state.store.unknown",
+          consequence: "not_landed",
+          location: { path: phaseTransitionRecordKey(request.changeRef) },
+        },
+      };
+    }
+    const current = readChangeTransitionsTolerant(options.store, request.changeRef);
+    if (!current.ok) return current;
+    const record: PhaseTransitionRecord = {
+      changeRef: request.changeRef,
+      phaseId: request.phaseId,
+      operation: request.operation,
+      timestamp: request.timestamp,
+      outcome: "landed",
+      ...(request.reason === undefined ? {} : { reason: request.reason }),
+      ...(request.commitIntent === undefined ? {} : { commitIntent: request.commitIntent }),
+      ...(request.commitIntentBasis === undefined
+        ? {}
+        : { commitIntentBasis: request.commitIntentBasis }),
+      ...(request.commitSha === undefined ? {} : { commitSha: request.commitSha }),
+    };
+    const transitions = [...current.value.transitions, record];
+    const telemetryRecord = telemetry(record.timestamp);
+    const intent = telemetryAsyncIntent({
+      ref: request.changeRef,
+      phaseId: request.phaseId,
+      commitSha: telemetryRecord.commitSha,
+      transitionId: record.timestamp,
+      recordedAt: record.timestamp,
+      content: {
+        schemaId: telemetryRecord.schemaId,
+        changeRef: telemetryRecord.changeRef,
+        ...(telemetryRecord.phaseId === undefined ? {} : { phaseId: telemetryRecord.phaseId }),
+        commitSha: telemetryRecord.commitSha,
+        messageSource: telemetryRecord.messageSource,
+        transport: telemetryRecord.transport,
+        tokenSpend: telemetryRecord.tokenSpend as unknown as StateJsonValue,
+        landedAt: telemetryRecord.landedAt,
+        transitionId: record.timestamp,
+      },
+    });
+    const seam = liveService
+      ? appendWithEffects({
+          store: options.store,
+          fenceToken: request.fenceToken,
+          workItemRef: request.changeRef,
+          sync: {
+            kind: PHASE_TRANSITION_KIND,
+            recordKey: phaseTransitionRecordKey(request.changeRef),
+            payload: transitionPayloadOf(record, transitions) as unknown as StateJsonValue,
+            workItemRef: request.changeRef,
+          },
+          intents: [intent],
+          liveService: true,
+        })
+      : appendEffectsOnly({
+          store: options.store,
+          fenceToken: request.fenceToken,
+          workItemRef: request.changeRef,
+          intents: [intent],
+        });
+    if (!seam.ok) {
+      return {
+        ok: false,
+        error: {
+          kind: "state",
+          code: seam.code as StateFailure["code"],
+          consequence: "not_landed",
+          location: { path: seam.path },
+        },
+      };
+    }
+    if (!liveService) {
+      // The offline outbox landed first; the sync record follows and its own
+      // fault injection stays authoritative. A failed sync leaves the intent
+      // durable for the next service to drain (TDR-0090 D6).
+      const appended = appendSync(request);
+      if (!appended.ok) return appended;
+      return {
+        ok: true,
+        value: {
+          transitionId: appended.value.record.timestamp,
+          transitions: appended.value.transitions,
+          queued: seam.queued,
+          dropped: seam.dropped,
+        },
+      };
+    }
+    return {
+      ok: true,
+      value: {
+        transitionId: record.timestamp,
+        transitions,
+        queued: seam.queued,
+        dropped: seam.dropped,
+      },
+    };
+  },
+});
+
+/** The transition payload shape the registry boundary declares (GH-222 DM-4). */
+const transitionPayloadOf = (
+  record: PhaseTransitionRecord,
+  transitions: readonly PhaseTransitionRecord[],
+): Record<string, unknown> => ({
+  changeRef: record.changeRef,
+  phaseId: record.phaseId,
+  operation: record.operation,
+  timestamp: record.timestamp,
+  outcome: record.outcome,
+  ...(record.reason === undefined ? {} : { reason: record.reason }),
+  ...(record.commitIntent === undefined ? {} : { commitIntent: record.commitIntent }),
+  ...(record.commitIntentBasis === undefined
+    ? {}
+    : { commitIntentBasis: record.commitIntentBasis }),
+  ...(record.commitSha === undefined ? {} : { commitSha: record.commitSha }),
+  transitions: transitions.map((entry) => ({
+    changeRef: entry.changeRef,
+    phaseId: entry.phaseId,
+    operation: entry.operation,
+    timestamp: entry.timestamp,
+    outcome: entry.outcome,
+    ...(entry.reason === undefined ? {} : { reason: entry.reason }),
+    ...(entry.commitIntent === undefined ? {} : { commitIntent: entry.commitIntent }),
+    ...(entry.commitIntentBasis === undefined
+      ? {}
+      : { commitIntentBasis: entry.commitIntentBasis }),
+    ...(entry.commitSha === undefined ? {} : { commitSha: entry.commitSha }),
+  })),
 });
 
 /**
@@ -2282,6 +2437,12 @@ export type CloseoutCompositionOptions = {
   readonly telemetry?: CloseoutTelemetryRuntime;
   /** The resolved harness configuration used to construct the capture capability. */
   readonly harness?: HarnessSettings;
+  /**
+   * GH-490 PH-05: co-build the first closeout.operation record with the
+   * change's `spend-row` async intent through the seam. The production
+   * composition opts in; a test or embedder keeps the delivered ledger shape.
+   */
+  readonly spendRowEffect?: boolean;
 };
 
 type ReadResult<T> =
@@ -2512,12 +2673,64 @@ const gitSeamFor = (value: GitBranchSeam | GitBranchSeamOptions): GitBranchSeam 
   isGitBranchSeam(value) ? value : createGitBranchSeam(value);
 
 /** Bridge the fenced state port to the closeout state runtime (NFR-8). */
-export const createCloseoutStateRuntime = (store: StateStorePort): CloseoutStateRuntime => ({
-  acquireFence: (token) => store.acquireFence(token),
-  append: (handle, record) => appendCloseoutOutcome(store, handle, record),
-  releaseFence: (handle) => store.releaseFence(handle),
-  readHistory: (workItemRef) => readCloseoutHistory(store, workItemRef),
-});
+export const createCloseoutStateRuntime = (
+  store: StateStorePort,
+  options: {
+    /**
+     * GH-490 PH-05: the real closeout producer co-builds its first
+     * closeout.operation record with the change's `spend-row` async intent
+     * through the seam (API-3). Off by default so the delivered closeout
+     * ledger shape is unchanged for every other composition.
+     */
+    readonly spendRowEffect?: boolean;
+  } = {},
+): CloseoutStateRuntime => {
+  let spendRowEnqueued = false;
+  return {
+    acquireFence: (token) => store.acquireFence(token),
+    append: (handle, record) => {
+      if (options.spendRowEffect === true && !spendRowEnqueued) {
+        spendRowEnqueued = true;
+        const seam = appendCloseoutWithEffects({
+          store,
+          fenceToken: handle.token,
+          workItemRef: record.workItemRef,
+          sync: {
+            kind: CLOSEOUT_OPERATION_RECORD_KIND,
+            recordKey: closeoutOperationRecordKey(record.workItemRef),
+            payload: record as unknown as StateJsonValue,
+            workItemRef: record.workItemRef,
+          },
+          intents: [
+            closeoutSpendRowAsyncIntent({
+              ref: record.workItemRef,
+              recordedAt: record.timestamp,
+            }),
+          ],
+          liveService: store.appendBatch !== undefined,
+          handle,
+        });
+        if (!seam.ok) {
+          return {
+            ok: false,
+            error: {
+              kind: "state",
+              code: seam.code as StateFailure["code"],
+              consequence: "not_landed",
+              location: { path: seam.path },
+            },
+          };
+        }
+        // The seam's batch is the verified positioned write; its coverage is
+        // the append's own outcome, so no second read-back is taken here.
+        return { ok: true, value: { sequence: 0, checksum: "", path: "closeout.seam" } };
+      }
+      return appendCloseoutOutcome(store, handle, record);
+    },
+    releaseFence: (handle) => store.releaseFence(handle),
+    readHistory: (workItemRef) => readCloseoutHistory(store, workItemRef),
+  };
+};
 
 /**
  * Compose the production closeout reads and runtimes from raw ports.
@@ -3134,6 +3347,24 @@ export const createCloseoutComposition = (
           outcome,
         );
         if (!appendedOutcome.ok) return appendedOutcome;
+        // GH-490 PH-05 (AC-07, DEC-08): the four harness families additionally
+        // enqueue their `telemetry` intent through the enqueue seam. The
+        // delivered rows stay the durable read the spend join folds and the
+        // drainer applies the intent idempotently against them; a refused
+        // enqueue never fails the non-gating harness capture — see DEC-04.
+        const seen = new Set(readShardIntents(options.store).map((intent) => intent.effectId));
+        const intents = [
+          ...capture.records.map(harnessTelemetryAsyncIntent),
+          harnessCaptureOutcomeAsyncIntent(outcome),
+        ].filter((intent) => !seen.has(intent.effectId));
+        if (intents.length > 0) {
+          appendEffectsOnly({
+            store: options.store,
+            fenceToken: options.newFenceToken(),
+            workItemRef: capture.workItemRef,
+            intents,
+          });
+        }
         return { ok: true, value: { appended, skipped } };
       },
     };
@@ -3160,7 +3391,9 @@ export const createCloseoutComposition = (
     planFacts,
     provider,
     git,
-    state: createCloseoutStateRuntime(options.store),
+    state: createCloseoutStateRuntime(options.store, {
+      ...(options.spendRowEffect === undefined ? {} : { spendRowEffect: options.spendRowEffect }),
+    }),
     queueRemoval,
     nowIso: options.nowIso,
     newFenceToken: options.newFenceToken,
