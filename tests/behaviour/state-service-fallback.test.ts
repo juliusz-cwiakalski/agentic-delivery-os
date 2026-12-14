@@ -434,7 +434,7 @@ const createLiveServiceCli = async (
   readonly brand: typeof SYNTHETIC_BRAND;
   readonly backend: ReturnType<typeof buildServiceBackend>;
   readonly observed: ReturnType<typeof createObservedTransport>;
-  readonly projectRoot: string;
+  readonly stateRoot: string;
   readonly run: (
     argv: readonly string[],
   ) => Promise<{ readonly exitCode: number; readonly stdout: string; readonly stderr: string }>;
@@ -454,7 +454,7 @@ const createLiveServiceCli = async (
     PATH: "/usr/bin:/bin",
     [stateRootEnv]: hostRoot,
   };
-  const projectRoot = productionStateRoot({
+  const stateRoot = productionStateRoot({
     environment,
     cwd,
     homeDirectory: home,
@@ -463,14 +463,14 @@ const createLiveServiceCli = async (
   liveLock(hostRoot);
   const baseBackend = buildServiceBackend({
     edge: createMemoryEdge(),
-    root: projectRoot,
+    root: stateRoot,
     records,
   });
   const writer = createStateServiceGroupCommitWriter(baseBackend.edge, baseBackend.engine);
   const server = createStateServiceServer({
     buildId: "test-build",
-    primaryRoot: projectRoot,
-    servedRoots: [projectRoot],
+    primaryRoot: stateRoot,
+    servedRoots: [stateRoot],
     now: baseBackend.edge.now,
     foldOutboxLag,
     load: () => ({ ok: true, value: baseBackend.engine }),
@@ -494,7 +494,7 @@ const createLiveServiceCli = async (
           ok: true,
           value: {
             name: request.document.name,
-            path: `${projectRoot}/documents.default/${request.document.name}`,
+            path: `${stateRoot}/documents.default/${request.document.name}`,
             sequence: baseBackend.engine.currentSeq(),
           },
         };
@@ -551,7 +551,7 @@ const createLiveServiceCli = async (
     brand,
     backend,
     observed,
-    projectRoot,
+    stateRoot,
     run,
     dispose: () => rmSync(base, { recursive: true, force: true }),
   };
@@ -612,7 +612,7 @@ describe("TC-01 a store over the frame bound serves live reads and writes", () =
 
       const transport = createSyncClientTransport(live.backend.server);
       const client = createStateServiceClient({
-        identity: identityForLiveRoot(live.projectRoot),
+        identity: identityForLiveRoot(live.stateRoot),
         transport,
         client: TEST_CLIENT_IDENTITY,
       });
@@ -714,7 +714,7 @@ describe("AC-11 a store over the 16 MB frame bound serves live reads and writes"
 
       const directObserved = createObservedTransport(live.backend.server);
       const client = createStateServiceClient({
-        identity: identityForLiveRoot(live.projectRoot),
+        identity: identityForLiveRoot(live.stateRoot),
         transport: directObserved.transport,
         client: TEST_CLIENT_IDENTITY,
       });
@@ -762,7 +762,7 @@ describe("AC-13 no unrelated record payload leaks over the service", () => {
 
       const directObserved = createObservedTransport(live.backend.server);
       const client = createStateServiceClient({
-        identity: identityForLiveRoot(live.projectRoot),
+        identity: identityForLiveRoot(live.stateRoot),
         transport: directObserved.transport,
         client: TEST_CLIENT_IDENTITY,
       });
