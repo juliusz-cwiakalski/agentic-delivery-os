@@ -458,9 +458,7 @@
       "mode": "all",
       "declares": true,
       "tools": [],
-      "permission": [
-        ["question", "*", "deny"]
-      ],
+      "permission": [["question", "*", "deny"]],
       "expectedRules": [
         {
           "action": "question",
@@ -482,9 +480,7 @@
       "mode": "all",
       "declares": true,
       "tools": [],
-      "permission": [
-        ["question", "*", "deny"]
-      ],
+      "permission": [["question", "*", "deny"]],
       "expectedRules": [
         {
           "action": "question",
