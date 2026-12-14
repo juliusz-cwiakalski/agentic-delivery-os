@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-533"
-revision: 2
+revision: 3
 generatedBy: "contract revise@0.1.0"
 title: "Create state store files atomically with mode 0600 so concurrent writers never observe a transient wide-mode file"
 kind: "fix"
