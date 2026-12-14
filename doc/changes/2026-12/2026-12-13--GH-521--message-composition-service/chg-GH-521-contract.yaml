@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-521"
-revision: 15
-generatedBy: "contract set@0.1.0"
+revision: 16
+generatedBy: "contract add@0.1.0"
 title: "Compose commit, pull request and squash messages from one typed change context and declarative templates"
 kind: "feature"
 changeType: "feat"
@@ -126,6 +126,13 @@ criteria:
       - {input: "an authored squash message of 6,001 characters", expected: "refused naming the character bound, no message created"}
       - {input: "an authored `deliveryRequest.description` of 16,000 characters", expected: "the pull request body carries the description byte-identical, then the Evidence and Risk sections"}
       - {input: "an authored `deliveryRequest.description` of 16,385 characters", expected: "refused at contract write by change.schema.invalid, because 16,384 is the only pull request bound"}
+  - id: "AC-21"
+    type: "example"
+    statement: "Given the additive `commit.telemetry.message` record, when a commit lands and its record is read, then the record carries `message { templateId, templateVersion, contextHash }` beside, never instead of, every delivered `delivery.commit.telemetry.v1` key, a record landed without the field still reads `ok` with its own fields intact, and `tests/acceptance/message-telemetry.acceptance.test.ts` pins both arms (expected red on the base tree)."
+    vectors:
+      - {input: "a commit rendered from the deterministic template lands with `messageSource: template` and `transport: none`", expected: "its one `commit.telemetry` record carries `message` with a non-empty `templateId`, a non-empty `templateVersion` and a 64-character lower-case SHA-256 `contextHash`, and the verified read exposes the same three values"}
+      - {input: "a record landed before the field existed, carrying no `message` key", expected: "the verified read answers `ok` with the record's `schemaId` and `commitSha` intact and neither invents nor rejects the `message` field"}
+      - {input: "the key set of a record landed after the change", expected: "`schemaId`, `changeRef`, `commitSha`, `messageSource`, `transport`, `tokenSpend` and `landedAt` are all still present; `message` is added, never substituted"}
 facts:
   - {id: "VFACT-01", statement: "The sanitizer matches any uppercase prefix, a hyphen and digits, removes every match that is not the change ref, and then collapses every run of two or more whitespace characters, so a phase-step identifier loses its prefix and a newline with indentation becomes one space.",
      check: {kind: "read", target: "packages/core/src/domain/commit-message.ts", observed: "The module compiles an uppercase-prefix tracker-ref global regex, replaces a non-matching candidate with an empty string and collapses whitespace runs; sanitizeCommitMessage calls it on the subject and the body."}}
