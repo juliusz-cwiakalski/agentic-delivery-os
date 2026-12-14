@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-521"
-revision: 35
-generatedBy: "contract revise@0.1.0"
+revision: 36
+generatedBy: "contract set@0.1.0"
 title: "Compose commit, pull request and squash messages from one typed change context and declarative templates"
 kind: "feature"
 changeType: "feat"
@@ -894,6 +894,39 @@ work:
       handover:
         required: false
         nextInputs: []
+    - id: "PH-09"
+      title: "Land the composed landing message and terminate message human output with a newline"
+      goal: "The merge landing decision transmits the composed landing body — the authored squash message or delivery-request description kept intact inside its bound, then the Evidence section when evidence is supplied, and the Refs, Areas, Generated-by, Co-authored-by and conditional Closes trailers — instead of the raw authored bytes, so the landed squash equals what `jaiship message landing` prints, and every non-JSON message verb ends its human output with a trailing newline; the landing-metadata, divergent, acceptance and message command suites and the pull request and landing specification paragraph state and assert that transmitted composed body and the terminated human output."
+      criteria: ["AC-02", "AC-10", "AC-15"]
+      paths:
+        - "packages/core/src/domain/merge-contract-metadata.ts"
+        - "tests/behaviour/merge-landing-metadata.test.ts"
+        - "tests/behaviour/merge-delivery-metadata-divergent.test.ts"
+        - "tests/acceptance/contract-delivery-metadata.acceptance.test.ts"
+        - "doc/spec/features/feature-quality-gates-and-pr.md"
+        - "packages/cli/src/commands/message.ts"
+        - "tests/behaviour/message-command.test.ts"
+      steps:
+        - id: "PH-09-S01"
+          action: "Return the composed landing body from the merge landing-metadata decision instead of the raw authored bytes, supplying the tool identity, the closing flag and the landing facts so the transmitted squash carries the authored text intact inside its bound followed by the Evidence section when evidence is supplied and the Refs, Areas, Generated-by, Co-authored-by and conditional Closes trailers; update the merge landing-metadata, divergent and acceptance suites to assert the transmitted message equals the rendered body, and state the transmission rule in the pull request and landing specification paragraph."
+          paths:
+            - "packages/core/src/domain/merge-contract-metadata.ts"
+            - "tests/behaviour/merge-landing-metadata.test.ts"
+            - "tests/behaviour/merge-delivery-metadata-divergent.test.ts"
+            - "tests/acceptance/contract-delivery-metadata.acceptance.test.ts"
+            - "doc/spec/features/feature-quality-gates-and-pr.md"
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-acceptance"}]
+        - id: "PH-09-S02"
+          action: "End every non-JSON message verb human output with a trailing newline and assert the terminated stdout in the message command suite."
+          paths:
+            - "packages/cli/src/commands/message.ts"
+            - "tests/behaviour/message-command.test.ts"
+          verify: [{cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-typecheck"}, {cite: "cmd-acceptance"}, {gate: "ts-test"}]
+      dependsOn: ["PH-08"]
+      handover:
+        required: false
+        nextInputs: []
   commands:
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-structure", spec: {argv: ["bun", "test", "tests/structure/commit-contract.test.ts", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
@@ -920,5 +953,5 @@ flags:
     - {id: "RSK-07", statement: "The pull request body breaks a consumer that expects the contract description verbatim.", mitigation: "The title stays verbatim, the body change is called out in the GH-496 spec and tests, and a repository override can restore a description-only body."}
 notes:
   - {name: "command-policy-bound", readBy: ["pm", "coder", "reviewer"], text: "The contract cites only vectors the merge-base command policy admits (bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries, git diff) plus the repository gate ts-test, which runs pnpm test in CI, and no verify slot names a file the change creates, because preflight runs every cited vector once on the authoring tree, where a new suite matches nothing and bun test exits 1. The structure, acceptance and golden directories execute the suites the change adds under those surfaces. The behaviour suites are executed by the ts-test gate: a behaviour-directory run is not repeatable on a shared host (two process-heavy cases exceed the 5-second default under load). pnpm check, pnpm lint and jaiship message lint run as coder and gate evidence outside the contract (DEC-07)."}
-  - {name: "dogfood-sequencing", readBy: ["pm", "coder", "reviewer"], text: "This change's own commits before PH-05 use the delivered inline path; from PH-05 its step, review, workflow and contract commits render through the service, and its landing and pull request text from PH-06. PH-01 authors the acceptance and characterization suites before the coder starts: the acceptance suite is green on the base tree for the tolerant read and the additive type contract, and its positive production arm activates at PH-06, because preflight executes every cited command on the current tree. PH-07 records the dogfood evidence in the change artifacts and in the phase note, never as contract progress. The repository squash setting PR_BODY is an owner action and an operational prerequisite, never a code change; message landing is the backstop that keeps a fallback out of the inventory shape. The work phase ids run PH-01..PH-08 because the plan projection reads a phase id's numeric part as its ordinal and refuses a duplicate: a PH-00 phase projects ordinal 1 and collides with PH-01, so this contract maps the ticket's phase numbering PH-nn to PH-(nn+1), PH-01 is the prerequisite acceptance phase, the ticket's six phases are PH-02..PH-07, and PH-08 is the remediation phase added after review. Review round 1 raised eight findings: PH-08 absorbs the seven code findings (RFIND-12 and RFIND-13 in PH-08-S01, RFIND-14 in PH-08-S02, RFIND-15 and RFIND-16 in PH-08-S03, RFIND-17 in PH-08-S04, RFIND-18 in PH-08-S05, with PH-08-S06 reconciling the current-truth pages and the release changeset), and this revision absorbs RFIND-19 by declaring every diff path outside this change folder on the phase that owns it and by narrowing the phases to the paths they write; `lint change` reports only the PH-08 remediation and pin targets as unmodified until PH-08 lands."}
+  - {name: "dogfood-sequencing", readBy: ["pm", "coder", "reviewer"], text: "This change's own commits before PH-05 use the delivered inline path; from PH-05 its step, review, workflow and contract commits render through the service, and its landing and pull request text from PH-06. PH-01 authors the acceptance and characterization suites before the coder starts: the acceptance suite is green on the base tree for the tolerant read and the additive type contract, and its positive production arm activates at PH-06, because preflight executes every cited command on the current tree. PH-07 records the dogfood evidence in the change artifacts and in the phase note, never as contract progress. The repository squash setting PR_BODY is an owner action and an operational prerequisite, never a code change; message landing is the backstop that keeps a fallback out of the inventory shape. The work phase ids run PH-01..PH-09 because the plan projection reads a phase id's numeric part as its ordinal and refuses a duplicate: a PH-00 phase projects ordinal 1 and collides with PH-01, so this contract maps the ticket's phase numbering PH-nn to PH-(nn+1), PH-01 is the prerequisite acceptance phase, the ticket's six phases are PH-02..PH-07, PH-08 is the remediation phase added after review round 1, and PH-09 is the remediation phase added after review round 2: PH-09-S01 absorbs RFIND-20 by transmitting the composed landing body and PH-09-S02 absorbs RFIND-22 by terminating message human output with a newline. Review round 1 raised eight findings: PH-08 absorbs the seven code findings (RFIND-12 and RFIND-13 in PH-08-S01, RFIND-14 in PH-08-S02, RFIND-15 and RFIND-16 in PH-08-S03, RFIND-17 in PH-08-S04, RFIND-18 in PH-08-S05, with PH-08-S06 reconciling the current-truth pages and the release changeset), and this revision absorbs RFIND-19 by declaring every diff path outside this change folder on the phase that owns it and by narrowing the phases to the paths they write; `lint change` reports only the PH-08 remediation and pin targets as unmodified until PH-08 lands."}
   - {name: "definitions-and-flags", readBy: ["pm", "toolsmith", "readiness-reviewer"], text: "The six definitions land through @toolsmith and the .ados-claude tree is regenerated, never hand-edited: the reviewer, readiness-reviewer, contract-author and pm definitions name the batch verbs, and the coder and pr-manager definitions name message pr as the pull request source. Classification is the PM's and the owner gate's, never this author's choice: contract, thin-coverage and first-of-a-kind are the merge-base surface-map proposals, and data, security, irreversible and protected-path are the owner's gate. The change touches .opencode/agents/**, which the merge-base map protects, so the owner gate is what admits PH-07's definitions."}
