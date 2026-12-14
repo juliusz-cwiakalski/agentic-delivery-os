@@ -23,6 +23,12 @@ import {
   negotiateStateServiceVersion,
   nextStateServiceRequestId,
 } from "../../packages/core/src/state/service/index";
+import {
+  buildServiceBackend,
+  createMemoryEdge,
+  openServiceClient,
+  SHARD_KEY_PREFIX,
+} from "../fixtures/state/service-harness";
 
 const wire = (frame: StateServiceFrame): Uint8Array => {
   const encoded = encodeStateServiceFrame(frame);
@@ -40,6 +46,29 @@ const read = (bytes: Uint8Array): StateServiceFrame => {
 
 const payloadOf = (bytes: Uint8Array): unknown =>
   JSON.parse(new TextDecoder().decode(bytes.subarray(STATE_SERVICE_LENGTH_PREFIX_BYTES)));
+
+const rawFrame = (value: unknown): Uint8Array => {
+  const payload = new TextEncoder().encode(JSON.stringify(value));
+  const bytes = new Uint8Array(STATE_SERVICE_LENGTH_PREFIX_BYTES + payload.length);
+  new DataView(bytes.buffer, bytes.byteOffset, STATE_SERVICE_LENGTH_PREFIX_BYTES).setUint32(
+    0,
+    payload.length,
+    false,
+  );
+  bytes.set(payload, STATE_SERVICE_LENGTH_PREFIX_BYTES);
+  return bytes;
+};
+
+const pinnedRecordsRequest = (field: "cursor" | "limit", value: unknown): unknown => ({
+  frame: "request",
+  requestId: 2,
+  operation: "readRecords",
+  readRecords: {
+    atSeq: 2,
+    keyPrefix: SHARD_KEY_PREFIX,
+    [field]: value,
+  },
+});
 
 const helloFrame = (): StateServiceHelloFrame => ({
   frame: "hello",
@@ -233,6 +262,70 @@ describe("TC-08 hello negotiation", () => {
     // No credential, token, key or path field can ride the handshake.
     for (const forbidden of ["token", "secret", "credential", "apiKey", "password"]) {
       expect(Object.hasOwn(client, forbidden)).toBe(false);
+    }
+  });
+});
+
+describe("AC-09 malformed pagination input is refused frame-malformed without records", () => {
+  const MALFORMED_CURSORS: readonly unknown[] = [
+    "",
+    "0",
+    "01",
+    "-1",
+    "1.5",
+    "1e3",
+    " 1",
+    "abc",
+    1,
+    null,
+  ];
+  const MALFORMED_LIMITS: readonly unknown[] = [0, -1, 1.5, "10", null];
+
+  const expectRefused = (field: "cursor" | "limit", value: unknown): void => {
+    const frame = rawFrame(pinnedRecordsRequest(field, value));
+    const decoded = decodeStateServiceFrame(frame);
+    expect(decoded.ok, `${field}=${JSON.stringify(value)} decoded`).toBe(false);
+    if (!decoded.ok) {
+      expect(decoded.error.reason).toBe("frame-malformed");
+      expect(decoded.error.detail.toLowerCase()).toContain(field);
+    }
+
+    const backend = buildServiceBackend({
+      edge: createMemoryEdge(),
+      root: "/virtual/state/ac09",
+    });
+    const client = openServiceClient(backend.server);
+    client.hello(1);
+    client.raw(frame);
+    const reply = client.reply(2);
+    expect(reply?.frame, `${field}=${JSON.stringify(value)} reply`).toBe("refusal");
+    if (reply?.frame === "refusal") {
+      expect(reply.refusal.reason).toBe("frame-malformed");
+      expect(reply.refusal.detail.toLowerCase()).toContain(field);
+    }
+    // The malformed request never yields a response frame with records.
+    expect(client.frames().some((candidate) => candidate.frame === "response")).toBe(false);
+  };
+
+  test("non-canonical or non-numeric cursors are refused frame-malformed", () => {
+    for (const cursor of MALFORMED_CURSORS) expectRefused("cursor", cursor);
+  });
+
+  test("non-positive or non-integer limits are refused frame-malformed", () => {
+    for (const limit of MALFORMED_LIMITS) expectRefused("limit", limit);
+  });
+
+  test("valid canonical cursor and positive integer limit still decode", () => {
+    for (const valid of [{ cursor: "1" }, { limit: 1 }, { cursor: "10", limit: 1000 }]) {
+      const decoded = decodeStateServiceFrame(
+        rawFrame({
+          frame: "request",
+          requestId: 2,
+          operation: "readRecords",
+          readRecords: { atSeq: 2, keyPrefix: SHARD_KEY_PREFIX, ...valid },
+        }),
+      );
+      expect(decoded.ok).toBe(true);
     }
   });
 });

@@ -10,21 +10,37 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { composeProductionStateStore } from "../../packages/cli/src/production";
-import { createProductionComposer } from "../../packages/cli/src/production";
 import { type CommandProgram, runCli } from "../../packages/cli/src/index";
-import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
-import { createNodeStateEdge, createSingleStateStore } from "../../packages/core/src/state/index";
+import {
+  composeProductionStateStore,
+  createProductionComposer,
+} from "../../packages/cli/src/production";
 import type {
+  StateRecord,
   StateServiceClientTransportPort,
   StateStoreIdentity,
 } from "../../packages/core/src/contracts/index";
-import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
+import {
+  STATE_SCHEMA_VERSION,
+  STATE_SERVICE_MAX_FRAME_BYTES,
+} from "../../packages/core/src/contracts/index";
+import { foldOutboxLag } from "../../packages/core/src/domain/outbox-async";
+import { createNodeStateEdge, createSingleStateStore } from "../../packages/core/src/state/index";
+import { buildRecord } from "../../packages/core/src/state/ledger";
+import {
+  createStateServiceClient,
+  createStateServiceGroupCommitWriter,
+  createStateServiceServer,
+} from "../../packages/core/src/state/service/index";
+import { productionStateRoot } from "../fixtures/daemon/mount-harness";
+import { createRepository } from "../fixtures/projects/temp-repos";
 import {
   buildServiceBackend,
   createMemoryEdge,
   createSyncClientTransport,
+  TEST_CLIENT_IDENTITY,
 } from "../fixtures/state/service-harness";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
 const TMP = join(process.cwd(), "tmp", "tmpdir");
 
@@ -276,6 +292,454 @@ describe("TC-06 the composition picks the file path, the service, or a refusal",
       );
     } finally {
       rmSync(base, { recursive: true, force: true });
+    }
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* GH-531 acceptance criteria AC-10, AC-11 and AC-13.                         */
+/* -------------------------------------------------------------------------- */
+
+const SENTINEL = "UNRELATED-BULK-SENTINEL-7f3a9c";
+const ALLOWED_READ_PREFIX = /^(queue\.|dispatch\.|daemon\.)/u;
+
+const isRecordValue = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const decodeJsonFrame = (bytes: Uint8Array): unknown => {
+  if (bytes.length < 4) return undefined;
+  const declared = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, false);
+  if (bytes.length < 4 + declared) return undefined;
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + declared))) as unknown;
+  } catch {
+    return undefined;
+  }
+};
+
+type WireObservation = {
+  readonly requestFrames: unknown[];
+  readonly replyFrames: Uint8Array[];
+  readonly readRecordsRequests: Record<string, unknown>[];
+  readonly responseRecordKeys: string[];
+  readonly responseRecordPayloads: unknown[];
+  readonly refusalReasons: string[];
+  unreadableReplies: number;
+};
+
+const createObservedTransport = (
+  server: Parameters<typeof createSyncClientTransport>[0],
+): {
+  readonly transport: StateServiceClientTransportPort;
+  readonly observation: WireObservation;
+} => {
+  const base = createSyncClientTransport(server);
+  const observation: WireObservation = {
+    requestFrames: [],
+    replyFrames: [],
+    readRecordsRequests: [],
+    responseRecordKeys: [],
+    responseRecordPayloads: [],
+    refusalReasons: [],
+    unreadableReplies: 0,
+  };
+  const transport: StateServiceClientTransportPort = {
+    exchange: (input) => {
+      const requestFrame = decodeJsonFrame(input.request);
+      observation.requestFrames.push(requestFrame);
+      if (
+        isRecordValue(requestFrame) &&
+        requestFrame.frame === "request" &&
+        requestFrame.operation === "readRecords" &&
+        isRecordValue(requestFrame.readRecords)
+      ) {
+        observation.readRecordsRequests.push(requestFrame.readRecords);
+      }
+      const replies = base.exchange(input);
+      for (const bytes of replies) {
+        observation.replyFrames.push(bytes);
+        const frame = decodeJsonFrame(bytes);
+        if (frame === undefined) {
+          observation.unreadableReplies += 1;
+          continue;
+        }
+        if (
+          isRecordValue(frame) &&
+          frame.frame === "response" &&
+          frame.operation === "readRecords" &&
+          isRecordValue(frame.body) &&
+          Array.isArray(frame.body.records)
+        ) {
+          for (const record of frame.body.records) {
+            if (isRecordValue(record) && typeof record.key === "string") {
+              observation.responseRecordKeys.push(record.key);
+            }
+            if (isRecordValue(record)) {
+              observation.responseRecordPayloads.push(record.payload);
+            }
+          }
+        }
+        if (
+          isRecordValue(frame) &&
+          frame.frame === "refusal" &&
+          isRecordValue(frame.refusal) &&
+          typeof frame.refusal.reason === "string"
+        ) {
+          observation.refusalReasons.push(frame.refusal.reason);
+        }
+      }
+      return replies;
+    },
+  };
+  return { transport, observation };
+};
+
+const liveGroupRecords = (): readonly StateRecord[] => [
+  buildRecord("queue.entry", "queue.entries:GH-320", 1, {
+    schema: "delivery.queue.entry.v1",
+    ref: "GH-320",
+    priority: 5,
+    recordedAt: "2026-11-07T10:00:00Z",
+  }),
+  buildRecord("dispatch.lane", "dispatch.lanes:GH-320", 2, {
+    schema: "delivery.dispatch.lane.v1",
+    ref: "GH-320",
+    repository: "github.com/acme/widgets",
+    attemptId: "attempt-1",
+    sessionId: "session-1",
+    harnessKind: "opencode",
+    owner: { processId: 4242, startedAt: "2026-11-07T09:00:00Z" },
+    iterationOrdinal: 1,
+    restartsConsumed: 0,
+    state: "active",
+    recordedAt: "2026-11-07T10:00:00Z",
+  }),
+  buildRecord("daemon.lane", "daemon.lanes:GH-320", 3, {
+    schema: "delivery.daemon.lane.v1",
+    ref: "GH-320",
+    state: "delivering",
+    spawnOrdinal: 1,
+    recordedAt: "2026-11-07T10:00:00Z",
+  }),
+  buildRecord("audit.invocation", "audit.bulk:1", 4, {
+    sentinel: SENTINEL,
+    blob: "unrelated-bulk-payload",
+  }),
+];
+
+const createLiveServiceCli = async (
+  label: string,
+  records: readonly StateRecord[],
+): Promise<{
+  readonly brand: typeof SYNTHETIC_BRAND;
+  readonly backend: ReturnType<typeof buildServiceBackend>;
+  readonly observed: ReturnType<typeof createObservedTransport>;
+  readonly projectRoot: string;
+  readonly run: (
+    argv: readonly string[],
+  ) => Promise<{ readonly exitCode: number; readonly stdout: string; readonly stderr: string }>;
+  readonly dispose: () => void;
+}> => {
+  mkdirSync(TMP, { recursive: true });
+  const base = mkdtempSync(join(TMP, `gh531-live-${label}-`));
+  const cwd = createRepository(base, "checkout");
+  const home = join(base, "home");
+  const hostRoot = join(base, "host");
+  mkdirSync(home, { recursive: true });
+  mkdirSync(hostRoot, { recursive: true, mode: 0o700 });
+  const brand = SYNTHETIC_BRAND;
+  const stateRootEnv = `${brand.environmentPrefix.toUpperCase().replace(/_+$/u, "")}_STATE_DIR`;
+  const environment: Readonly<Record<string, string>> = {
+    HOME: home,
+    PATH: "/usr/bin:/bin",
+    [stateRootEnv]: hostRoot,
+  };
+  const projectRoot = productionStateRoot({
+    environment,
+    cwd,
+    homeDirectory: home,
+    brand,
+  });
+  liveLock(hostRoot);
+  const baseBackend = buildServiceBackend({
+    edge: createMemoryEdge(),
+    root: projectRoot,
+    records,
+  });
+  const writer = createStateServiceGroupCommitWriter(baseBackend.edge, baseBackend.engine);
+  const server = createStateServiceServer({
+    buildId: "test-build",
+    primaryRoot: projectRoot,
+    servedRoots: [projectRoot],
+    now: baseBackend.edge.now,
+    foldOutboxLag,
+    load: () => ({ ok: true, value: baseBackend.engine }),
+    commit: (_root, _engine, requests) => {
+      const committed = writer.appendBatch({ path: baseBackend.ledgerPath }, requests);
+      return committed.ok
+        ? {
+            ok: true,
+            value: {
+              outcomes: committed.value.outcomes,
+              records: committed.value.records.length,
+              fsyncLatencyMs: committed.value.fsyncLatencyMs,
+            },
+          }
+        : { ok: false, error: { reason: "service-unavailable", detail: committed.detail } };
+    },
+    admin: (_root, request) => {
+      if (request.operation === "fence") return { ok: true, value: { held: false, stale: false } };
+      if (request.operation === "replaceDocument") {
+        return {
+          ok: true,
+          value: {
+            name: request.document.name,
+            path: `${projectRoot}/documents.default/${request.document.name}`,
+            sequence: baseBackend.engine.currentSeq(),
+          },
+        };
+      }
+      return {
+        ok: false,
+        error: {
+          reason: "service-unavailable",
+          detail: "admin operation not composed by the acceptance fixture",
+        },
+      };
+    },
+    status: (root, engine) => ({
+      root,
+      seq: engine.currentSeq(),
+      byteOffset: engine.currentByteOffset(),
+      lastChecksum: engine.currentChecksum(),
+      records: engine.recordCount(),
+    }),
+  });
+  const backend = { ...baseBackend, server };
+  const observed = createObservedTransport(server);
+  const program = (await createProductionComposer({
+    harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    environment,
+    cwd,
+    homeDirectory: home,
+    workingName: brand.binaryName,
+    processId: 4242,
+    signalHost: { once: () => undefined, removeListener: () => undefined },
+    serviceClientTransport: () => observed.transport,
+  })(brand)) as CommandProgram;
+  let tick = 0;
+  const run = async (
+    argv: readonly string[],
+  ): Promise<{ readonly exitCode: number; readonly stdout: string; readonly stderr: string }> => {
+    tick += 1;
+    const stdout = bufferSink();
+    const stderr = bufferSink();
+    const exitCode = await runCli(
+      argv,
+      { stdout, stderr },
+      {
+        brand,
+        clock: { now: () => 1_700_000_000_000 + tick },
+        newRunId: () => `run-gh531-ac-${label}-${tick}`,
+        secrets: [],
+        program,
+      },
+    );
+    return { exitCode, stdout: stdout.value, stderr: stderr.value };
+  };
+  return {
+    brand,
+    backend,
+    observed,
+    projectRoot,
+    run,
+    dispose: () => rmSync(base, { recursive: true, force: true }),
+  };
+};
+
+const expectWireFrameWithinBound = (bytes: Uint8Array): void => {
+  expect(bytes.length).toBeGreaterThanOrEqual(4);
+  if (bytes.length < 4) return;
+  const declared = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, false);
+  expect(declared).toBe(bytes.length - 4);
+  expect(declared).toBeLessThanOrEqual(STATE_SERVICE_MAX_FRAME_BYTES);
+};
+
+const identityForLiveRoot = (stateDirectory: string): StateStoreIdentity => ({
+  level: "local",
+  workspaceId: "default",
+  fenceNamespace: "cli",
+  schemaVersion: STATE_SCHEMA_VERSION,
+  stateDirectory,
+});
+
+describe("AC-10 narrow family reads transmit no unrelated records", () => {
+  test("AC-10 queue list, queue add and lanes list transmit only allowed family records", async () => {
+    const live = await createLiveServiceCli("ac10", liveGroupRecords());
+    try {
+      const listed = await live.run(["queue", "list", "--json"]);
+      expect(listed.exitCode, `${listed.stdout}\n${listed.stderr}`).toBe(0);
+      expect(`${listed.stdout}${listed.stderr}`).not.toContain("state.service.unavailable");
+
+      const added = await live.run(["queue", "add", "GH-901", "--json"]);
+      expect(added.exitCode, `${added.stdout}\n${added.stderr}`).toBe(0);
+      expect(`${added.stdout}${added.stderr}`).not.toContain("state.service.unavailable");
+
+      const relisted = await live.run(["queue", "list", "--json"]);
+      expect(relisted.exitCode, `${relisted.stdout}\n${relisted.stderr}`).toBe(0);
+
+      const lanes = await live.run(["lanes", "list", "--json"]);
+      expect(lanes.exitCode, `${lanes.stdout}\n${lanes.stderr}`).toBe(0);
+
+      const requests = live.observed.observation.readRecordsRequests;
+      expect(requests.length).toBeGreaterThan(0);
+      for (const request of requests) {
+        const prefix = request.keyPrefix;
+        expect(typeof prefix).toBe("string");
+        if (typeof prefix === "string") expect(prefix).toMatch(ALLOWED_READ_PREFIX);
+      }
+
+      const keys = live.observed.observation.responseRecordKeys;
+      expect(keys.length).toBeGreaterThan(0);
+      const unrelatedKeys = keys.filter((key) => !ALLOWED_READ_PREFIX.test(key));
+      const unrelatedRecordCount = unrelatedKeys.length;
+      expect(unrelatedRecordCount).toBe(0);
+      expect(unrelatedKeys).toEqual([]);
+
+      const listData = JSON.parse(relisted.stdout) as {
+        readonly data?: { readonly entries?: readonly { readonly ref?: string }[] };
+      };
+      const refs = (listData.data?.entries ?? []).map((entry) => entry.ref);
+      expect(refs).toContain("GH-320");
+      expect(refs).toContain("GH-901");
+    } finally {
+      live.dispose();
+    }
+  });
+});
+
+describe("AC-11 a store over the 16 MB frame bound serves live reads and writes", () => {
+  test("AC-11 queue list, queue add and client.readRecords succeed without unavailable or oversize frames", async () => {
+    const records: StateRecord[] = [
+      buildRecord("queue.entry", "queue.entries:GH-320", 1, {
+        schema: "delivery.queue.entry.v1",
+        ref: "GH-320",
+        priority: 5,
+        recordedAt: "2026-11-07T10:00:00Z",
+      }),
+    ];
+    for (let index = 0; index < 18; index += 1) {
+      records.push(
+        buildRecord("audit.invocation", `audit.bulk:${index + 1}`, index + 2, {
+          sentinel: SENTINEL,
+          blob: "x".repeat(1_000_000),
+        }),
+      );
+    }
+    const live = await createLiveServiceCli("ac11", records);
+    try {
+      const listed = await live.run(["queue", "list", "--json"]);
+      expect(listed.exitCode, `${listed.stdout}\n${listed.stderr}`).toBe(0);
+      expect(`${listed.stdout}${listed.stderr}`).not.toContain("state.service.unavailable");
+
+      const added = await live.run(["queue", "add", "GH-901", "--json"]);
+      expect(added.exitCode, `${added.stdout}\n${added.stderr}`).toBe(0);
+      expect(`${added.stdout}${added.stderr}`).not.toContain("state.service.unavailable");
+
+      const relisted = await live.run(["queue", "list", "--json"]);
+      expect(relisted.exitCode, `${relisted.stdout}\n${relisted.stderr}`).toBe(0);
+      const listData = JSON.parse(relisted.stdout) as {
+        readonly data?: { readonly entries?: readonly { readonly ref?: string }[] };
+      };
+      const refs = (listData.data?.entries ?? []).map((entry) => entry.ref);
+      expect(refs).toContain("GH-320");
+      expect(refs).toContain("GH-901");
+
+      const directObserved = createObservedTransport(live.backend.server);
+      const client = createStateServiceClient({
+        identity: identityForLiveRoot(live.projectRoot),
+        transport: directObserved.transport,
+        client: TEST_CLIENT_IDENTITY,
+      });
+      const read = client.readRecords();
+      expect(read.ok).toBe(true);
+      if (read.ok) {
+        expect(read.value.records.length).toBe(records.length + 1);
+        const sequences = read.value.records.map((record) => record.sequence);
+        const sorted = [...sequences].sort((left, right) => left - right);
+        expect(sequences).toEqual(sorted);
+        expect(new Set(sequences).size).toBe(sequences.length);
+        expect(new Set(read.value.records.map((record) => record.key)).size).toBe(
+          read.value.records.length,
+        );
+      }
+      expect(directObserved.observation.readRecordsRequests.length).toBeGreaterThan(1);
+
+      for (const frame of live.observed.observation.replyFrames) {
+        expectWireFrameWithinBound(frame);
+      }
+      for (const frame of directObserved.observation.replyFrames) {
+        expectWireFrameWithinBound(frame);
+      }
+    } finally {
+      live.dispose();
+    }
+  });
+});
+
+describe("AC-13 no unrelated record payload leaks over the service", () => {
+  test("AC-13 wire frames, returned records and command output never contain the unrelated sentinel", async () => {
+    const live = await createLiveServiceCli("ac13", liveGroupRecords());
+    try {
+      const outputs: { readonly stdout: string; readonly stderr: string }[] = [];
+      const commands: readonly (readonly string[])[] = [
+        ["queue", "list", "--json"],
+        ["queue", "add", "GH-902", "--json"],
+        ["lanes", "list", "--json"],
+      ];
+      for (const argv of commands) {
+        const result = await live.run(argv);
+        expect(result.exitCode).toBe(0);
+        outputs.push({ stdout: result.stdout, stderr: result.stderr });
+      }
+
+      const directObserved = createObservedTransport(live.backend.server);
+      const client = createStateServiceClient({
+        identity: identityForLiveRoot(live.projectRoot),
+        transport: directObserved.transport,
+        client: TEST_CLIENT_IDENTITY,
+      });
+      const read = client.readRecords("queue.");
+      expect(read.ok).toBe(true);
+      if (read.ok) {
+        expect(read.value.records.every((record) => record.key.startsWith("queue."))).toBe(true);
+      }
+
+      const replyFrames = [
+        ...live.observed.observation.replyFrames,
+        ...directObserved.observation.replyFrames,
+      ];
+      expect(replyFrames.length).toBeGreaterThan(0);
+      for (const frame of replyFrames) {
+        expect(new TextDecoder().decode(frame)).not.toContain(SENTINEL);
+      }
+      for (const output of outputs) {
+        expect(output.stdout).not.toContain(SENTINEL);
+        expect(output.stderr).not.toContain(SENTINEL);
+      }
+      const keys = [
+        ...live.observed.observation.responseRecordKeys,
+        ...directObserved.observation.responseRecordKeys,
+      ];
+      expect(keys.some((key) => !ALLOWED_READ_PREFIX.test(key))).toBe(false);
+      expect(JSON.stringify(live.observed.observation.responseRecordPayloads)).not.toContain(
+        SENTINEL,
+      );
+      expect(JSON.stringify(directObserved.observation.responseRecordPayloads)).not.toContain(
+        SENTINEL,
+      );
+    } finally {
+      live.dispose();
     }
   });
 });
