@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-527"
-revision: 9
+revision: 10
 generatedBy: "contract revise@0.1.0"
 title: "Deny the question tool on unattended delivery seats, tolerate additive capsule event keys on read, and guard weekday peak-window parking"
 kind: "fix"
@@ -164,7 +164,7 @@ proofs:
 work:
   phases:
     - id: "PH-05"
-      title: "Author the capsule additive-key acceptance cases first"
+      title: "Write the capsule additive-key acceptance cases first"
       goal: "The data-flag acceptance cases for AC-03 and AC-08 exist under tests/acceptance/capsule-additive-keys.acceptance.test.ts before any coder phase: additive payload keys parse and are preserved on read, the delivered strict refusals and strict append refusal hold, and a concurrency rehearsal races two appenders on one capsule events.jsonl through the shipped file runtime and append lock."
       criteria: ["AC-03", "AC-08"]
       paths:
