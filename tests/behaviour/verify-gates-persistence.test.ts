@@ -644,6 +644,47 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     expect(requests).toHaveLength(0);
   });
 
+  test("a fail then a pass at the same head supersedes, and a repeated pass is idempotent", async () => {
+    const seen = new Set<string>();
+    const requests: CapsuleProducerRequest[] = [];
+    const capsule: CapsuleProducerPort = {
+      append: (request) => {
+        if (seen.has(request.eventKey)) {
+          return { ok: true, appended: false, eventKey: request.eventKey };
+        }
+        seen.add(request.eventKey);
+        requests.push(request);
+        return {
+          ok: true,
+          appended: true,
+          sequence: requests.length,
+          eventKey: request.eventKey,
+        };
+      },
+    };
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    let next = { stdout: "", stderr: "", status: 1, timedOut: false };
+    const runtime = qualityRuntime(capsule, reads, { runAggregate: async () => next });
+
+    const failed = await run(["verify", "gates", "GH-517", "--quality-gates"], runtime);
+    expect(failed.exitCode).toBe(1);
+    next = { stdout: "", stderr: "", status: 0, timedOut: false };
+    const passed = await run(["verify", "gates", "GH-517", "--quality-gates"], runtime);
+    expect(passed.exitCode).toBe(0);
+    expect(requests).toHaveLength(2);
+    expect(requests[0]?.eventKey).not.toBe(requests[1]?.eventKey);
+    expect(requests[1]?.payload).toMatchObject({
+      gates: [
+        { gateId: "tests", verdict: "pass", reason: "aggregate-check-passed" },
+        { gateId: "lint", verdict: "pass", reason: "aggregate-check-passed" },
+      ],
+    });
+
+    const replay = await run(["verify", "gates", "GH-517", "--quality-gates"], runtime);
+    expect(replay.exitCode).toBe(0);
+    expect(requests).toHaveLength(2);
+  });
+
   test("a throwing capsule is a disclosure and the gate verdict is unchanged", async () => {
     const throwingCapsule: CapsuleProducerPort = {
       append: () => {

@@ -211,10 +211,12 @@ const appendGateCapsule = (
       readonly verdict: string;
       readonly reason: string;
     }[];
+    /** The recorder's per-verdict key; absent keeps the shared merge-path key. */
+    readonly eventKey?: string;
   },
 ): CapsuleDisclosure | undefined => {
   if (capsule === undefined) return undefined;
-  const eventKey = capsuleGateEventKey(input.gateSet, input.headSha);
+  const eventKey = input.eventKey ?? capsuleGateEventKey(input.gateSet, input.headSha);
   const gates = input.gates;
   try {
     return capsuleDisclosureOf(
@@ -757,6 +759,9 @@ export const createVerifyGatesQualityHandler = (
               gateSet,
               headSha,
               gates,
+              // A later verdict at the same head supersedes the earlier one;
+              // the same verdict at the same head keeps one idempotent key.
+              eventKey: capsuleGateEventKey(`${gateSet}:${verdict}`, headSha),
             });
     } catch (error) {
       // The capsule is non-gating: a throwing append is one bounded disclosure.
