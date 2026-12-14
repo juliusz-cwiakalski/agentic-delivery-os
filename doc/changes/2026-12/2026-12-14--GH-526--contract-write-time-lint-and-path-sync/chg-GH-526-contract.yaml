@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-526"
-revision: 12
-generatedBy: "contract set@0.1.0"
+revision: 13
+generatedBy: "contract revise@0.1.0"
 title: "Close contract write-time lint blind spots and add bounded path-sync reconciliation"
 kind: "fix"
 changeType: "fix"
@@ -148,18 +148,20 @@ work:
         - "packages/core/src/domain/phase-commit-message.ts"
         - "tests/behaviour/contract-write-transaction.test.ts"
         - "tests/checks/contract-idempotency.test.ts"
+        - "packages/core/src/domain/index.ts"
+        - "tests/acceptance/contract-delivery-metadata.acceptance.test.ts"
       steps:
         - id: "PH-01-S01"
           action: "Fix phaseOrdinalOf in contract-scope so a numeric PH-00 projects as ordinal 0 instead of index 1, and add a phase identifier violation rule in contract-identifiers naming the PH-01 convention"
           verify: [{cite: "cmd-scope"}]
         - id: "PH-01-S02"
-          action: "Move the phase title verb-phrase grammar helper into contract-document without a lint-change cycle, update the lint-change and phase-commit-message imports, add the 72-code-unit phase commit-subject bound computed from commitTypeForPhase(phaseId) (chore for PH-nn; maximum title length 68 - type.length - changeRef.length) in contract-write, and update content-inventory allowances for the moved or added exports"
+          action: "Move the phase title verb-phrase grammar helper into contract-document without a lint-change cycle, update the lint-change and phase-commit-message imports and the domain barrel re-export source in packages/core/src/domain/index.ts, add the 72-code-unit phase commit-subject bound computed from commitTypeForPhase(phaseId) (chore for PH-nn; maximum title length 68 - type.length - changeRef.length) in contract-write, and update content-inventory allowances for the moved or added exports"
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-01-S03"
           action: "Add the shared write-time invariant gate to runContractWrite for set, add, revise and path-sync covering PH-00, phase title grammar and derived subject length, bare directory paths from an injected pathIsDirectory fact, and projected plan validate errors, with zero bytes and no event on refusal"
           verify: [{cite: "cmd-write"}]
         - id: "PH-01-S04"
-          action: "Inject pathIsDirectory through ContractWriteRuntime in both production.ts contract write compositions and the write test harness, update existing lowercase phase-title fixtures to valid capitalised verb phrases across the write suites including contract-write-transaction and contract-idempotency, and add proof cases for PH-00, projection, bare directory and title refusals"
+          action: "Inject pathIsDirectory through ContractWriteRuntime in both production.ts contract write compositions and the write test harness, update existing lowercase phase-title fixtures to valid capitalised verb phrases across the write suites including contract-write-transaction, contract-idempotency and tests/acceptance/contract-delivery-metadata.acceptance.test.ts, and add proof cases for PH-00, projection, bare directory and title refusals"
           verify: [{cite: "cmd-write"}, {cite: "cmd-scope"}, {cite: "cmd-typecheck"}]
         - id: "PH-01-S05"
           action: "In plan-validate, report an invalid non-positive or non-integer raw phase id as expected a positive integer and exclude it from the duplicate phase-id set so a projected PH-00 never collides with PH-01, while valid duplicate positive ids still report duplicate phase id"
