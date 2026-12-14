@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-527"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Deny the question tool on unattended delivery seats, tolerate additive capsule event keys on read, and guard weekday peak-window parking"
 kind: "fix"
 changeType: "fix"
@@ -143,7 +143,7 @@ proofs:
 work:
   phases:
     - id: "PH-01"
-      title: "Deny the question tool on the unattended delivery seats"
+      title: "Restrict the unattended delivery seats' question tool"
       goal: "The pm, coder and contract-author definitions deny the question tool at the seat, the golden roster, declaration and seat tests prove the rules and the eleven-seat declaring set, the generated Claude plugin is regenerated and current, and one minor lockstep changeset ships."
       criteria: ["AC-01", "AC-02"]
       paths:
