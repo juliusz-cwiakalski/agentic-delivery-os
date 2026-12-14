@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-526"
-revision: 10
-generatedBy: "contract revise@0.1.0"
+revision: 11
+generatedBy: "contract set@0.1.0"
 title: "Close contract write-time lint blind spots and add bounded path-sync reconciliation"
 kind: "fix"
 changeType: "fix"
@@ -128,7 +128,7 @@ work:
   phases:
     - id: "PH-01"
       title: "Fix PH-00 and gate write-time contract invariants"
-      goal: "PH-00 is refused at contract write with an actionable PH-01 diagnostic and never projects onto a duplicate ordinal, and every contract write runs one shared invariant gate that refuses bare directories without trailing slashes, invalid or over-long phase titles and projected plan validation errors before commit."
+      goal: "PH-00 is refused at contract write with an actionable PH-01 diagnostic, never projects onto a duplicate ordinal and is no longer coerced into a duplicate phase id against PH-01 in plan validate, and every contract write runs one shared invariant gate that refuses bare directories without trailing slashes, invalid or over-long phase titles against the derived phase commit-subject bound and projected plan validation errors before commit."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
       paths:
         - "packages/core/src/domain/contract-scope.ts"
@@ -143,19 +143,27 @@ work:
         - "tests/behaviour/contract-cli-revise.test.ts"
         - "tests/behaviour/contract-cli-refusals.test.ts"
         - "tests/structure/content-inventory.test.ts"
+        - "packages/core/src/domain/plan-validate.ts"
+        - "packages/core/src/domain/lint-change.ts"
+        - "packages/core/src/domain/phase-commit-message.ts"
+        - "tests/behaviour/contract-write-transaction.test.ts"
+        - "tests/checks/contract-idempotency.test.ts"
       steps:
         - id: "PH-01-S01"
           action: "Fix phaseOrdinalOf in contract-scope so a numeric PH-00 projects as ordinal 0 instead of index 1, and add a phase identifier violation rule in contract-identifiers naming the PH-01 convention"
           verify: [{cite: "cmd-scope"}]
         - id: "PH-01-S02"
-          action: "Move the phase title verb-phrase grammar helper into contract-document without a lint-change cycle, add the 72-character derived subject bound in contract-write, and update content-inventory allowances for the moved or added exports"
+          action: "Move the phase title verb-phrase grammar helper into contract-document without a lint-change cycle, update the lint-change and phase-commit-message imports, add the 72-code-unit phase commit-subject bound computed from commitTypeForPhase(phaseId) (chore for PH-nn; maximum title length 68 - type.length - changeRef.length) in contract-write, and update content-inventory allowances for the moved or added exports"
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-01-S03"
-          action: "Add the shared write-time invariant gate to runContractWrite for set, add, revise and path-sync covering PH-00, phase title grammar and length, bare directory paths from an injected pathIsDirectory fact, and projected plan validate errors, with zero bytes and no event on refusal"
+          action: "Add the shared write-time invariant gate to runContractWrite for set, add, revise and path-sync covering PH-00, phase title grammar and derived subject length, bare directory paths from an injected pathIsDirectory fact, and projected plan validate errors, with zero bytes and no event on refusal"
           verify: [{cite: "cmd-write"}]
         - id: "PH-01-S04"
-          action: "Inject pathIsDirectory through ContractWriteRuntime in both production.ts contract write compositions and the write test harness, update existing lowercase phase-title fixtures to valid capitalised verb phrases, and add proof cases for PH-00, projection, bare directory and title refusals"
+          action: "Inject pathIsDirectory through ContractWriteRuntime in both production.ts contract write compositions and the write test harness, update existing lowercase phase-title fixtures to valid capitalised verb phrases across the write suites including contract-write-transaction and contract-idempotency, and add proof cases for PH-00, projection, bare directory and title refusals"
           verify: [{cite: "cmd-write"}, {cite: "cmd-scope"}, {cite: "cmd-typecheck"}]
+        - id: "PH-01-S05"
+          action: "In plan-validate, report an invalid non-positive or non-integer raw phase id as expected a positive integer and exclude it from the duplicate phase-id set so a projected PH-00 never collides with PH-01, while valid duplicate positive ids still report duplicate phase id"
+          verify: [{cite: "cmd-scope"}]
       verify: [{cite: "cmd-write"}, {cite: "cmd-scope"}, {cite: "cmd-typecheck"}]
       dependsOn: []
       handover:
@@ -163,7 +171,7 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Add bounded path-sync to reconcile declared paths"
-      goal: "The contract family exposes the bounded typed path-sync verb for one existing phase, writes through the delivered transaction and commit primitive with one contract.written event, and preserves declared-path overlap, dispatch admission and surface-map classification rules."
+      goal: "The contract family exposes the bounded typed path-sync verb for one existing phase, refuses invalid forms including a stored contract whose pre-existing phase title is invalid, writes through the delivered transaction and commit primitive with one contract.written event, and preserves declared-path overlap, dispatch admission and surface-map classification rules."
       criteria: ["AC-06", "AC-07"]
       paths:
         - "packages/core/src/domain/contract-write.ts"
@@ -176,15 +184,16 @@ work:
         - "tests/behaviour/lint-change.test.ts"
         - "tests/structure/content-inventory.test.ts"
         - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "packages/core/src/contracts/index.ts"
       steps:
         - id: "PH-02-S01"
-          action: "Add CONTRACT_PATH_SYNC_MAX_ENTRIES 32 to the contract vocabulary, extend CONTRACT_WRITE_VERBS with path-sync, and implement the single-phase add/remove form, role contract-author and coder rights, 32-entry bounds, identifier preservation, revision bump and contract.written throughCommand path-sync in contract-write"
+          action: "Add CONTRACT_PATH_SYNC_MAX_ENTRIES 32 to contracts/contract.ts, extend CONTRACT_WRITE_VERBS with path-sync, and implement the single-phase add/remove form, role contract-author and coder rights, 32-entry bounds, identifier preservation, revision bump and contract.written throughCommand path-sync in contract-write"
           verify: [{cite: "cmd-path-sync"}]
         - id: "PH-02-S02"
-          action: "Mount the path-sync verb in the contract command definition with --from-file, --role and expectation flags, help entry update, diagnostics and next-command output, and update the export inventories for any new exports"
+          action: "Re-export CONTRACT_PATH_SYNC_MAX_ENTRIES from packages/core/src/contracts/index.ts, mount the path-sync verb in the contract command definition with --from-file, --role and expectation flags, help entry update, diagnostics and next-command output, and update the content and port export inventories for any new exports"
           verify: [{cite: "cmd-path-sync"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S03"
-          action: "Add proof cases that path-sync lands one transaction and event, refuses invalid forms whole, and feeds declared-path overlap, dispatch admission and surface-map/lint classification unchanged"
+          action: "Add proof cases that path-sync lands one transaction and event, refuses invalid forms whole including a stored contract with an invalid pre-existing phase title, and feeds declared-path overlap, dispatch admission and surface-map/lint classification unchanged"
           verify: [{cite: "cmd-path-sync"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-path-sync"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-01"]
@@ -193,7 +202,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Reconcile docs, prompts and release metadata"
-      goal: "The current-truth pages, M6 contract reference page, command registry, lifecycle guide, contract-author and coder prompts and generated Claude plugin state the write-time invariant gate and bounded path-sync verb without contradiction, and the minor changeset lands as the release gate requires."
+      goal: "The current-truth pages, M6 contract reference page, command registry, lifecycle guide, contract-author and coder prompts and generated Claude plugin state the write-time invariant gate and bounded path-sync verb without contradiction, the protected-path and irreversible owner gates are materialized and signed by the owner before phase completion (no signature is recorded yet; the irreversible sign-off includes the rollback plan add-on), and the minor changeset lands as the release gate requires."
       criteria: ["AC-08", "AC-09"]
       paths:
         - "doc/spec/features/feature-contract.md"
@@ -215,7 +224,7 @@ work:
           action: "State the write-time invariant gate, PH-00 refusal and path-sync verb in feature-contract, feature-plan-schema, feature-pm-notes-lint-and-phase-transitions, feature-workflow-family and feature-preflight, the M6 contract reference page, cli-command-registry and change-lifecycle"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-03-S02"
-          action: "State the write-time diagnostics and bounded path-sync usage in the contract-author and coder prompts, regenerate the two Claude plugin copies with scripts/build-claude-plugin.sh, and add the five-package minor changeset"
+          action: "State the write-time diagnostics and bounded path-sync usage in the contract-author and coder prompts, regenerate the two Claude plugin copies with scripts/build-claude-plugin.sh, add the five-package minor changeset, and record the owner-gate treatment for protected-path and irreversible paths (materialized and signed by the owner before completion; no signature recorded yet; rollback plan add-on for irreversible sign-off)"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-03-S03"
           action: "Add the doc-conformance case asserting the reconciled sentences and run the help-guide coverage, plugin current and aggregate gates"
@@ -228,7 +237,7 @@ work:
       executor: "doc-syncer"
   commands:
     - {name: "cmd-scope", spec: {argv: ["bun", "test", "tests/behaviour/contract-scope-bridge.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-write", spec: {argv: ["bun", "test", "tests/behaviour/contract-write-refusals.test.ts", "tests/behaviour/contract-cli-set.test.ts", "tests/behaviour/contract-cli-revise.test.ts", "tests/behaviour/contract-cli-refusals.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-write", spec: {argv: ["bun", "test", "tests/behaviour/contract-write-refusals.test.ts", "tests/behaviour/contract-cli-set.test.ts", "tests/behaviour/contract-cli-revise.test.ts", "tests/behaviour/contract-cli-refusals.test.ts", "tests/behaviour/contract-write-transaction.test.ts", "tests/checks/contract-idempotency.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-path-sync", spec: {argv: ["bun", "test", "tests/behaviour/contract-write-transaction.test.ts", "tests/behaviour/queue-plan-overlap.test.ts", "tests/behaviour/dispatch-lane-overlap-admission.test.ts", "tests/behaviour/lint-change.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts", "tests/checks/help-guide-coverage.test.ts", "tests/checks/contract-plugin-current.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
