@@ -477,11 +477,7 @@ describe("TC-10 production lint recognizes a path-synced contract's generatedBy"
 
     // A new existing file becomes the phase's declared path through path-sync.
     const extraPath = "packages/core/src/domain/probe-extra.ts";
-    writeFileSync(
-      join(composition.root, extraPath),
-      "export const probeExtra = 1;\n",
-      "utf8",
-    );
+    writeFileSync(join(composition.root, extraPath), "export const probeExtra = 1;\n", "utf8");
     git(composition.root, ["add", extraPath]);
     git(composition.root, ["commit", "-m", `feat(${REF}): add the path-sync probe file`]);
 

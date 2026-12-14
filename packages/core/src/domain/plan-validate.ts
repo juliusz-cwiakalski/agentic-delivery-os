@@ -513,8 +513,7 @@ export const validatePlanValue = (value: unknown, changeRef = ""): ValidatedDocu
       // duplicate detection, so a projected PH-00 (id 0) never collides with
       // PH-01 (id 1). Valid duplicate positive ids still report duplicate.
       const rawId = isRecord(raw) ? raw.id : undefined;
-      const validPositiveId =
-        typeof rawId === "number" && Number.isInteger(rawId) && rawId > 0;
+      const validPositiveId = typeof rawId === "number" && Number.isInteger(rawId) && rawId > 0;
       if (validPositiveId) {
         if (seen.has(parsed.id)) {
           errors.push(

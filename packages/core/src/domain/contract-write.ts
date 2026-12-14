@@ -1048,9 +1048,7 @@ const mergeSource = (request: ContractWriteRequest): unknown => {
  * Refuse a form-carried PH-00 before add/revise unknown-identifier handling can
  * mask it (GH-526 AC-01). The field is the form item's `work.phases[i].id`.
  */
-const formPhaseIdentifierFailure = (
-  request: ContractWriteRequest,
-): ContractFailure | undefined => {
+const formPhaseIdentifierFailure = (request: ContractWriteRequest): ContractFailure | undefined => {
   if (request.verb === "set") {
     if (request.section !== undefined && request.section !== "work") return undefined;
     const source = mergeSource(request);
@@ -1155,7 +1153,9 @@ const storedPathText = (entry: unknown): string | undefined => {
 const compactPathEntryPath = (
   entry: unknown,
   field: string,
-): { readonly ok: true; readonly path: string } | { readonly ok: false; readonly failure: ContractFailure } => {
+):
+  | { readonly ok: true; readonly path: string }
+  | { readonly ok: false; readonly failure: ContractFailure } => {
   if (typeof entry === "string") {
     const path = line(entry);
     return path === undefined
@@ -1522,7 +1522,9 @@ const mergeContractValue = (
     if (!isRecord(work) || !Array.isArray(work.phases)) {
       return {
         ok: false,
-        failures: [failure("change.schema.invalid", "work.phases", "the stored work has no phases")],
+        failures: [
+          failure("change.schema.invalid", "work.phases", "the stored work has no phases"),
+        ],
       };
     }
     const phases = work.phases;
@@ -2178,9 +2180,7 @@ export const runContractWrite = async (
   }
   for (const section of sections) {
     const allowed =
-      request.verb === "path-sync"
-        ? CONTRACT_PATH_SYNC_ROLES
-        : CONTRACT_SECTION_ROLES[section];
+      request.verb === "path-sync" ? CONTRACT_PATH_SYNC_ROLES : CONTRACT_SECTION_ROLES[section];
     if (!(allowed as readonly string[]).includes(request.role)) {
       const finding =
         section === "proofs"

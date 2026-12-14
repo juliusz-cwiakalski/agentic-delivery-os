@@ -4024,6 +4024,9 @@ type Gh526Row = {
 
 const GH526_PAGES = [
   "doc/spec/features/feature-contract.md",
+  "doc/spec/features/feature-capsule.md",
+  "doc/spec/features/feature-cli-entrypoint.md",
+  "doc/spec/features/feature-change-write-transaction.md",
   "doc/spec/features/feature-plan-schema.md",
   "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md",
   "doc/spec/features/feature-workflow-family.md",
@@ -4043,6 +4046,37 @@ const GH526_ROWS: readonly Gh526Row[] = [
       "CONTRACT_PATH_SYNC_MAX_ENTRIES",
       "contract path-sync@0.1.0",
       "no automatic declaration policy",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    stale: [
+      "the contract write commands (`contract set`, `contract add`, `contract revise`), and `jaiship state migrate`",
+    ],
+    required: [
+      "`contract path-sync` is a `contract.written` producer beside `contract set`, `contract add` and `contract revise`",
+      "the contract write commands (`contract set`, `contract add`, `contract revise`, `contract path-sync`), and `jaiship state migrate`",
+      '`throughCommand: "path-sync"`',
+      "`generatedBy: contract path-sync@0.1.0`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-cli-entrypoint.md",
+    stale: ["| `contract` | `set`, `add`, `revise`, `classify`, `show`, `ids` |"],
+    required: [
+      "| `contract` | `set`, `add`, `revise`, `path-sync`, `classify`, `show`, `ids` |",
+      "`contract set`, `add`, `revise`, `path-sync`, `classify`, `show` and `ids` reach their handler",
+      "`contract path-sync <ref> --from-file <form> --role <contract-author|coder>`",
+      "shared write-time invariant gate refuses `PH-00`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-change-write-transaction.md",
+    stale: ["The contract hook set and the four write verbs"],
+    required: [
+      "Every contract write verb (`contract set`, `contract add`, `contract revise`, `contract classify` and `contract path-sync`) runs through this one transaction.",
+      "the writing verbs (`set`, `add`, `revise`, `classify`, `path-sync`)",
+      '`contract path-sync` carries `throughCommand: "path-sync"` with `sections: ["work"]`',
     ],
   },
   {
@@ -4111,7 +4145,7 @@ export const gh526Violations = (
   const declared = rows.map((row) => row.page).sort();
   const expected = [...GH526_PAGES].sort();
   if (JSON.stringify(declared) !== JSON.stringify(expected)) {
-    failures.push("GH-526 page set is not the declared eight");
+    failures.push("GH-526 page set is not the declared eleven");
   }
   for (const row of rows) {
     if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
@@ -4139,13 +4173,13 @@ describe("GH-526 TC-09 the current-truth surfaces state the write-time invariant
     }
   };
 
-  test("the eight declared pages are reconciled in both directions", () => {
+  test("the eleven declared pages are reconciled in both directions", () => {
     expect(gh526Violations(GH526_ROWS, pageText)).toEqual([]);
   });
 
   test("the page set is exact and every stale arm fails by name", () => {
-    expect(gh526Violations(GH526_ROWS.slice(0, 7), pageText).join("\n")).toContain(
-      "is not the declared eight",
+    expect(gh526Violations(GH526_ROWS.slice(0, 10), pageText).join("\n")).toContain(
+      "is not the declared eleven",
     );
     const failures: string[] = [];
     for (const row of GH526_ROWS) {

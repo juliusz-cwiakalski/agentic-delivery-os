@@ -31,13 +31,10 @@ import {
   checkContractBytes,
   emitContractDocument,
   parseContractValue,
-  phaseTitleViolation as phaseTitleViolationRule,
+  phaseTitleViolation,
 } from "./contract-document.js";
 import { parseStepIdentifier } from "./contract-identifiers.js";
 import { contractScanStrings, mechanicalFinding } from "./contract-write.js";
-
-/** The shared verb-phrase rule, referenced locally under its anchored name. */
-const phaseTitleViolation = phaseTitleViolationRule;
 import { parseLandingHeader } from "./merge-landing-subject.js";
 import { globToRegExp } from "./plan-paths.js";
 import {
@@ -46,6 +43,8 @@ import {
   type SurfaceMapReport,
   surfaceMapReport,
 } from "./surface-map.js";
+
+// phaseTitleViolation: the shared verb-phrase rule from contract-document.ts.
 
 /** The one gate-set identity a `lint change` run records (EVT-GATE-OUTCOME). */
 export const LINT_CHANGE_GATE_SET = "change.lint.v1" as const;

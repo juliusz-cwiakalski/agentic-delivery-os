@@ -62,16 +62,11 @@ describe("TC-07 a path added through path-sync participates in declared-path ove
     try {
       const beforeFlags = storedContract(target).flags;
       const formPath = join(target.root, "path-sync-overlap.yaml");
-      writeFileSync(
-        formPath,
-        `phase: "PH-01"\nadd:\n  - ${SHARED}\n`,
-        "utf8",
-      );
-      const synced = await invokeWrite(
-        target,
-        ["path-sync", CHANGE_REF, "--from-file", formPath],
-        { "--from-file": formPath, "--role": "coder" },
-      );
+      writeFileSync(formPath, `phase: "PH-01"\nadd:\n  - ${SHARED}\n`, "utf8");
+      const synced = await invokeWrite(target, ["path-sync", CHANGE_REF, "--from-file", formPath], {
+        "--from-file": formPath,
+        "--role": "coder",
+      });
       expect(synced.arm).toBe("contract");
       expect(storedContract(target).flags).toEqual(beforeFlags);
 
@@ -112,10 +107,7 @@ describe("TC-07 a path added through path-sync participates in declared-path ove
 
       const fs = nodePmNotesFileSystemFacts();
       const scopeOf = (ref: string): PlanScope => {
-        const read = readDeclaredScopePaths(
-          { changesDirectory: target.changesDirectory, fs },
-          ref,
-        );
+        const read = readDeclaredScopePaths({ changesDirectory: target.changesDirectory, fs }, ref);
         if (read.status !== "resolved") throw new Error(`${ref} did not resolve`);
         return read.scope;
       };
@@ -151,9 +143,9 @@ describe("TC-07 a path added through path-sync participates in declared-path ove
         reviseOrder.matrix[0]?.ordering,
       );
       expect(syncOrder.sharedFiles).toEqual([{ path: SHARED, refs: [CHANGE_REF, OTHER_REF] }]);
-      expect(
-        syncOrder.conflictFlags.find((row) => row.flag === "shared-contract")?.paths,
-      ).toEqual([SHARED]);
+      expect(syncOrder.conflictFlags.find((row) => row.flag === "shared-contract")?.paths).toEqual([
+        SHARED,
+      ]);
 
       const queueHarness = createQueueEdgeHarness("path-sync-overlap", {
         overrides: {
@@ -183,8 +175,15 @@ describe("TC-07 a path added through path-sync participates in declared-path ove
         ]);
         expect(run.exitCode).toBe(0);
         const data = json(run.stdout).data as {
-          readonly matrix: readonly { readonly verdict?: string; readonly sharedPaths?: readonly string[] }[];
-          readonly order: readonly { readonly ref: string; readonly reason: string; readonly after: readonly string[] }[];
+          readonly matrix: readonly {
+            readonly verdict?: string;
+            readonly sharedPaths?: readonly string[];
+          }[];
+          readonly order: readonly {
+            readonly ref: string;
+            readonly reason: string;
+            readonly after: readonly string[];
+          }[];
         };
         expect(data.matrix[0]?.verdict).toBe("run-in-sequence");
         expect(data.matrix[0]?.sharedPaths).toEqual([SHARED]);

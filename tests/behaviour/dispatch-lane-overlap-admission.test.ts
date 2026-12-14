@@ -420,11 +420,10 @@ describe("TC-07 a path added through path-sync participates in dispatch lane adm
     try {
       const formPath = join(target.root, "path-sync-admission.yaml");
       writeFileSync(formPath, `phase: "PH-01"\nadd:\n  - ${SHARED}\n`, "utf8");
-      const synced = await invokeWrite(
-        target,
-        ["path-sync", CHANGE_REF, "--from-file", formPath],
-        { "--from-file": formPath, "--role": "coder" },
-      );
+      const synced = await invokeWrite(target, ["path-sync", CHANGE_REF, "--from-file", formPath], {
+        "--from-file": formPath,
+        "--role": "coder",
+      });
       expect(synced.arm).toBe("contract");
 
       const liveScope = readLiveDeclaredScope({

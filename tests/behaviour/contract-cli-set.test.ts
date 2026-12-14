@@ -664,10 +664,7 @@ describe("TC-CLI-001c write-time bare-directory path invariant (TC-03)", () => {
     const pathIsDirectory = (path: string): boolean => path === directory;
     const contractForPath = (path: string): unknown => {
       const parsed = yaml.parse(
-        CONTRACT_V1.replace(
-          'paths: ["packages/core/src/index.ts"]',
-          `paths: ["${path}"]`,
-        ),
+        CONTRACT_V1.replace('paths: ["packages/core/src/index.ts"]', `paths: ["${path}"]`),
       );
       if (!parsed.ok) throw new Error("the path fixture did not parse");
       return parsed.value;
@@ -695,17 +692,18 @@ describe("TC-CLI-001c write-time bare-directory path invariant (TC-03)", () => {
     target.dispose();
     harness = undefined;
 
-    const acceptedPaths = ["packages/core/src/", "packages/core/src/**", "packages/core/src/index.ts"];
+    const acceptedPaths = [
+      "packages/core/src/",
+      "packages/core/src/**",
+      "packages/core/src/index.ts",
+    ];
     for (const [index, path] of acceptedPaths.entries()) {
       const accepted = createHarness({ pathIsDirectory });
       try {
         const form = writeForm(
           accepted,
           `accepted-path-${String(index)}.yaml`,
-          CONTRACT_V1.replace(
-            'paths: ["packages/core/src/index.ts"]',
-            `paths: ["${path}"]`,
-          ),
+          CONTRACT_V1.replace('paths: ["packages/core/src/index.ts"]', `paths: ["${path}"]`),
         );
         const written = await invoke(accepted, ["set", CHANGE_REF, "--from-file", form], {
           "--from-file": form,

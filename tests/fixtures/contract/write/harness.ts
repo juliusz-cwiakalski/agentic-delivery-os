@@ -273,9 +273,7 @@ export const createHarness = (
     },
     secretScan: (value) => /-----BEGIN [A-Z ]*PRIVATE KEY-----/u.test(value),
     ...(options.milestone === undefined ? {} : { milestone: options.milestone }),
-    ...(options.pathIsDirectory === undefined
-      ? {}
-      : { pathIsDirectory: options.pathIsDirectory }),
+    ...(options.pathIsDirectory === undefined ? {} : { pathIsDirectory: options.pathIsDirectory }),
   };
 
   const locate = (): { readonly folder: string; readonly file: string } => ({

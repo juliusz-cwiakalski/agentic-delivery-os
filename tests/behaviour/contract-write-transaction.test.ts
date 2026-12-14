@@ -291,16 +291,11 @@ describe("TC-WRITE-001 the contract write runs the delivered transaction order w
 
     // The contract-author role is admitted as well; a PM call is forbidden.
     const authorForm = join(target.root, "path-sync-author.yaml");
-    writeFileSync(
-      authorForm,
-      'phase: "PH-01"\nadd:\n  - packages/core/src/author.ts\n',
-      "utf8",
-    );
-    const authored = await invoke(
-      target,
-      ["path-sync", CHANGE_REF, "--from-file", authorForm],
-      { "--from-file": authorForm, "--role": "contract-author" },
-    );
+    writeFileSync(authorForm, 'phase: "PH-01"\nadd:\n  - packages/core/src/author.ts\n', "utf8");
+    const authored = await invoke(target, ["path-sync", CHANGE_REF, "--from-file", authorForm], {
+      "--from-file": authorForm,
+      "--role": "contract-author",
+    });
     expect(authored.arm).toBe("contract");
     expect(authored.revision).toBe(3);
     const forbidden = await write(target, {
@@ -329,12 +324,13 @@ describe("TC-WRITE-001 the contract write runs the delivered transaction order w
       formIndex += 1;
       const path = join(target.root, `path-sync-bad-${String(formIndex)}.yaml`);
       writeFileSync(path, text, "utf8");
-      const outcome = await invoke(
-        target,
-        ["path-sync", CHANGE_REF, "--from-file", path],
-        { "--from-file": path, "--role": "coder" },
-      );
-      const error = outcome.error as { readonly code?: string; readonly summary?: string } | undefined;
+      const outcome = await invoke(target, ["path-sync", CHANGE_REF, "--from-file", path], {
+        "--from-file": path,
+        "--role": "coder",
+      });
+      const error = outcome.error as
+        | { readonly code?: string; readonly summary?: string }
+        | undefined;
       return { code: error?.code, summary: String(error?.summary ?? "") };
     };
 
@@ -355,9 +351,7 @@ describe("TC-WRITE-001 the contract write runs the delivered transaction order w
     expect(overBound.code).toBe("change.schema.invalid");
     expect(overBound.summary).toContain(String(CONTRACT_PATH_SYNC_MAX_ENTRIES));
 
-    const directory = await refusalOf(
-      'phase: "PH-01"\nadd:\n  - packages/core/src/dir\n',
-    );
+    const directory = await refusalOf('phase: "PH-01"\nadd:\n  - packages/core/src/dir\n');
     expect(directory.code).toBe("change.schema.invalid");
     expect(directory.summary).toContain("trailing slash");
 
@@ -394,7 +388,10 @@ describe("TC-WRITE-001 the contract write runs the delivered transaction order w
       "Deliver a probe that exceeds the fifty seven code unit phase title bound",
     ];
     for (const [index, title] of invalidTitles.entries()) {
-      const stored = CONTRACT_V1.replace('title: "Deliver the probe"', `title: ${JSON.stringify(title)}`);
+      const stored = CONTRACT_V1.replace(
+        'title: "Deliver the probe"',
+        `title: ${JSON.stringify(title)}`,
+      );
       const badTarget = createHarness({ contract: stored });
       const badHash = badTarget.hash(`${badTarget.folder}/chg-GH-901-contract.yaml`);
       const badOutcome = await write(badTarget, {

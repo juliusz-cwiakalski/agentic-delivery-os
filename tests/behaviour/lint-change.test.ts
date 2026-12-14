@@ -416,8 +416,7 @@ describe("TC-08 a path added through path-sync is classified by surface-map and 
       base: { ref: "base-sha", map },
       head: { ref: "head-sha", map },
     };
-    const pathExists = (path: string): boolean =>
-      path === PROTECTED_PATH || path === FLAGGED_PATH;
+    const pathExists = (path: string): boolean => path === PROTECTED_PATH || path === FLAGGED_PATH;
 
     const writeTarget = createWriteHarness({ contract: canonical(baseValue()) });
     let syncedLint: LintHarness | undefined;
