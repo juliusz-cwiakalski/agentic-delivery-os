@@ -1,0 +1,210 @@
+/**
+ * GH-521 PH-06 — the landing text (AC-10, AC-18, AC-20, AC-21).
+ *
+ * `buildLandingText` renders the squash title and body from the declared
+ * contract facts: the declared squash title else the delivery title, the
+ * authored squash text else the description, a bounded evidence tail and the
+ * trailers. Authored bytes are never truncated; an over-bound body or a body
+ * shaped as a commit inventory is refused. The merge decision validates the
+ * same pair through the same composer, so a value it refuses never lands.
+ *
+ * The dogfood case reads this change's own contract and asserts the rendered
+ * landing is its authored text, not a commit inventory.
+ */
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseContractYaml } from "@delivery-os/adapters/file";
+import { parseContractDocument } from "@delivery-os/core";
+import { decideLandingMetadata } from "../../packages/core/src/domain/merge-contract-metadata";
+import {
+  buildLandingText,
+  type MessageDeliveryTextFacts,
+} from "../../packages/core/src/messages/delivery-text";
+
+const facts = (overrides: Partial<MessageDeliveryTextFacts> = {}): MessageDeliveryTextFacts => ({
+  changeRef: "GH-521",
+  deliveryRequest: {
+    title: "feat(core): the delivery title",
+    description: "The authored description.",
+  },
+  closes: false,
+  generatedBy: "jaiship/0.0.0+templates/1",
+  evidence: [],
+  ...overrides,
+});
+
+const bodyOf = (input: MessageDeliveryTextFacts): string => {
+  const result = buildLandingText(input);
+  if (!result.ok) throw new Error(`expected a rendered landing, got ${result.code}`);
+  return result.body;
+};
+
+describe("TC-LAND-001 the landing pair is the declared squash text else the delivery text", () => {
+  test("the squash title and message win when declared", () => {
+    const rendered = buildLandingText(
+      facts({
+        squash: {
+          commitTitle: "feat(core): the squash title",
+          commitMessage: "The authored squash message.",
+        },
+      }),
+    );
+    if (!rendered.ok) throw new Error(rendered.code);
+    expect(rendered.title).toBe("feat(core): the squash title");
+    expect(rendered.body.startsWith("The authored squash message.")).toBe(true);
+  });
+
+  test("the delivery request values render when squash is absent", () => {
+    const rendered = buildLandingText(facts());
+    if (!rendered.ok) throw new Error(rendered.code);
+    expect(rendered.title).toBe("feat(core): the delivery title");
+    expect(rendered.body.startsWith("The authored description.")).toBe(true);
+  });
+
+  test("the trailers carry Refs, Areas, Generated-by and Co-authored-by", () => {
+    const body = bodyOf(
+      facts({ areas: ["core", "tests"], coAuthors: ["agent <a@example.com>"] }),
+    );
+    expect(body).toContain("Refs: GH-521");
+    expect(body).toContain("Areas: core, tests");
+    expect(body).toContain("Generated-by: jaiship/0.0.0+templates/1");
+    expect(body).toContain("Co-authored-by: agent <a@example.com>");
+  });
+
+  test("Closes appears only when declared, and Refs is always present", () => {
+    const open = bodyOf(facts({ pullRequest: { number: 77, url: "https://example/77" } }));
+    expect(open).toContain("Refs: GH-521");
+    expect(open).not.toContain("Closes: #77");
+    const closed = bodyOf(
+      facts({ closes: true, pullRequest: { number: 77, url: "https://example/77" } }),
+    );
+    expect(closed).toContain("Closes: #77");
+    expect(closed).toContain("Refs: GH-521");
+  });
+});
+
+describe("TC-LAND-002 the evidence tail is bounded and omitted when empty", () => {
+  test("no evidence omits the Evidence block", () => {
+    const body = bodyOf(facts());
+    expect(body).not.toContain("Evidence:");
+  });
+
+  test("at most ten evidence lines render, each one line", () => {
+    const evidence = Array.from({ length: 12 }, (_, index) => `evidence ${index}\nsecond line`);
+    const body = bodyOf(facts({ evidence }));
+    expect(body).toContain("Evidence:");
+    expect(body).toContain("- evidence 0 second line");
+    expect(body).toContain("- evidence 9 second line");
+    expect(body).not.toContain("evidence 10");
+  });
+});
+
+describe("TC-LAND-003 an over-bound or inventory body is refused, never truncated", () => {
+  test("61 authored lines are refused", () => {
+    const rendered = buildLandingText(
+      facts({
+        squash: {
+          commitTitle: "feat(core): the squash title",
+          commitMessage: Array.from({ length: 61 }, () => "line").join("\n"),
+        },
+      }),
+    );
+    expect(rendered.ok).toBe(false);
+    if (rendered.ok) return;
+    expect(rendered.code).toBe("message.authored.over-bound");
+  });
+
+  test("6,001 authored characters are refused", () => {
+    const rendered = buildLandingText(
+      facts({
+        squash: {
+          commitTitle: "feat(core): the squash title",
+          commitMessage: "a".repeat(6_001),
+        },
+      }),
+    );
+    expect(rendered.ok).toBe(false);
+    if (rendered.ok) return;
+    expect(rendered.code).toBe("message.authored.over-bound");
+  });
+
+  test("a commit-inventory body is refused before any landing", () => {
+    const rendered = buildLandingText(
+      facts({
+        squash: {
+          commitTitle: "feat(core): the squash title",
+          commitMessage: "The authored text.\n\n* feat(core): an inventory line\n* fix(cli): another",
+        },
+      }),
+    );
+    expect(rendered.ok).toBe(false);
+    if (rendered.ok) return;
+    expect(rendered.code).toBe("message.squash.inventory");
+  });
+
+  test("the merge decision refuses the same inventory body with zero bytes transmitted", () => {
+    const decision = decideLandingMetadata({
+      changeRef: "GH-521",
+      sourceRef: "feat/GH-521/message-composition-service",
+      providerTitle: "feat(core): the delivery title",
+      read: {
+        kind: "declared",
+        contract: {
+          deliveryRequest: {
+            title: "feat(core): the delivery title",
+            description: "The authored description.",
+          },
+          squash: {
+            commitTitle: "feat(core): the squash title",
+            commitMessage: "* feat(core): an inventory line",
+          },
+        },
+      },
+    });
+    expect(decision).toEqual({
+      kind: "refused",
+      code: "merge.landing-subject-unusable",
+      reason: "residual-non-conforming",
+    });
+  });
+});
+
+describe("TC-LAND-004 dogfood: this change's own landing is authored, not an inventory", () => {
+  test("message landing GH-521 renders the contract's squash text", () => {
+    const root = process.cwd();
+    const path =
+      "doc/changes/2026-12/2026-12-13--GH-521--message-composition-service/chg-GH-521-contract.yaml";
+    const text = readFileSync(join(root, path), "utf8");
+    const parsed = parseContractDocument(text, {
+      parse: (value) => {
+        const result = parseContractYaml(value, "repository-committed", path);
+        return result.ok
+          ? { ok: true, value: result.facts.values }
+          : { ok: false, reason: "parse" };
+      },
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const document = parsed.document;
+    expect(document.squash).toBeDefined();
+    expect(document.deliveryRequest).toBeDefined();
+    if (document.squash === undefined || document.deliveryRequest === undefined) return;
+    const rendered = buildLandingText({
+      changeRef: "GH-521",
+      deliveryRequest: document.deliveryRequest,
+      closes: document.deliveryRequest.closes === true,
+      generatedBy: "jaiship/0.0.0+templates/1",
+      evidence: [],
+      squash: document.squash,
+    });
+    if (!rendered.ok) throw new Error(`${rendered.code}: ${rendered.summary}`);
+    expect(rendered.title).toBe(document.squash.commitTitle);
+    expect(rendered.body.startsWith(document.squash.commitMessage)).toBe(true);
+    expect(rendered.body).toContain("Refs: GH-521");
+    // The inventory shape the old provider fallback produced is absent.
+    expect(/^\* (?:feat|fix|docs|test|refactor|chore|build|ci|perf|style|revert)\(/mu.test(rendered.body)).toBe(
+      false,
+    );
+  });
+});
