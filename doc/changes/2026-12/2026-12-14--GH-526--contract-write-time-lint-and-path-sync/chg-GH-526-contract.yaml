@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-526"
-revision: 19
-generatedBy: "contract revise@0.1.0"
+revision: 20
+generatedBy: "contract set@0.1.0"
 title: "Close contract write-time lint blind spots and add bounded path-sync reconciliation"
 kind: "fix"
 changeType: "fix"
@@ -251,7 +251,7 @@ work:
   commands:
     - {name: "cmd-scope", spec: {argv: ["bun", "test", "tests/behaviour/contract-scope-bridge.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-write", spec: {argv: ["bun", "test", "tests/behaviour/contract-write-refusals.test.ts", "tests/behaviour/contract-cli-set.test.ts", "tests/behaviour/contract-cli-revise.test.ts", "tests/behaviour/contract-cli-refusals.test.ts", "tests/behaviour/contract-write-transaction.test.ts", "tests/checks/contract-idempotency.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-path-sync", spec: {argv: ["bun", "test", "tests/behaviour/contract-write-transaction.test.ts", "tests/behaviour/queue-plan-overlap.test.ts", "tests/behaviour/dispatch-lane-overlap-admission.test.ts", "tests/behaviour/lint-change.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-path-sync", spec: {argv: ["bun", "test", "tests/behaviour/contract-write-transaction.test.ts", "tests/behaviour/queue-plan-overlap.test.ts", "tests/behaviour/dispatch-lane-overlap-admission.test.ts", "tests/behaviour/lint-change.test.ts", "tests/structure/contract-production-composition.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts", "tests/checks/help-guide-coverage.test.ts", "tests/checks/contract-plugin-current.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
