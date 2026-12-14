@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-527"
-revision: 2
+revision: 3
 generatedBy: "contract revise@0.1.0"
 title: "Deny the question tool on unattended delivery seats, tolerate additive capsule event keys on read, and guard weekday peak-window parking"
 kind: "fix"
@@ -188,7 +188,7 @@ work:
         required: false
         nextInputs: []
     - id: "PH-02"
-      title: "Tolerate additive capsule payload keys on read"
+      title: "Handle additive capsule payload keys on read"
       goal: "The capsule reader accepts and preserves unknown additive payload keys on known event kinds under the accepted schema ids after production workflow status and brief change read a real capsule, while every delivered malformed-envelope, unknown-kind, missing-required-key, non-object-payload, over-cap and strict-append refusal stays."
       criteria: ["AC-03", "AC-04"]
       paths:
