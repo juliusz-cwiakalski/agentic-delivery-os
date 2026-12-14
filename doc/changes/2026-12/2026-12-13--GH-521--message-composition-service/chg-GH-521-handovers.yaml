@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-521"
-revision: 6
+revision: 7
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -80,4 +80,20 @@ handovers:
       - "the subject names the area; the ref is in Refs"
     nextInputs:
       - "packages/core/src/messages/builders.ts"
+    evidence: []
+  - phase: "PH-06"
+    done:
+      - "landing.squash renders the authored pair with bounded evidence"
+      - "message pr renders the verbatim title, Evidence and three risks"
+      - "the merge refuses an over-bound or inventory landing body"
+      - "commit.telemetry carries id, version and context hash"
+      - "deliveryRequest.closes is additive; Refs is the default"
+    deviations:
+      - "the merge sends authored bytes; landing is the fallback"
+      - "commit-act and contract-document are outside the paths"
+      - "the message family joins the prompt set in the next phase"
+    openRisks:
+      - "the close trailer needs the pull request number"
+    nextInputs:
+      - "packages/core/src/messages/delivery-text.ts"
     evidence: []
