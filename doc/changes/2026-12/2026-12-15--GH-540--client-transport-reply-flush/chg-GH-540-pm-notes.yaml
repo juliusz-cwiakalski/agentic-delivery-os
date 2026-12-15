@@ -52,6 +52,9 @@ notes:
   - text: "PH-02 complete (executor coder): blocker #1 fixed by @acceptance-author (commit ddd13eb4a: 420 small queue entries ~700 KiB read frame, GH-320/GH-901 retained, acceptance suite 5 pass / 0 fail). PH-02-S04 and PH-02-S05 recorded (commits 34ce12180, c25b8f2ca); phase commit 41e79f615 via `jaiship commit GH-540 --from-phase PH-02`. Evidence: acceptance 5 pass, socket 8 pass, fallback 12 pass, content inventory 13 pass, preflight/typecheck/build pass. Fold remains contract pending PH-03/PH-04 declared paths to clear transient change.paths.unmodified. Next PH-03 executor doc-syncer."
     type: info
     date: "2026-12-15"
+  - text: "PH-03 complete (executor doc-syncer): steps PH-03-S01 (commit 01df19649) and PH-03-S02 (commit d009f415e) recorded --role doc-syncer; feature-state-layer.md updated with client transport complete reply delivery/flush wording, transport.ts component entry, GH-540 related_changes, last_updated; doc-distribution guard 96 docs pass, current-truth suite 21 pass, pnpm typecheck pass. `commit --from-phase PH-03` refused staging-blocked-untracked (doc already landed by step.done commit); no hand commit. Fold still contract pending PH-04 paths. Next PH-04 executor coder."
+    type: info
+    date: "2026-12-15"
   - text: "Retro: the contract's PH-01-S01 action text embedded a literal foreign tracker ref GH-901 (a sample queue ref), which the step.done commit-message renderer put into the commit body; message.refs.foreign refused the step record and forced a contract reopen plus revision mid-delivery. Prevent recurrence: contract-author authoring should avoid tracker-ref-shaped literals (e.g. GH-901) in step actions — use neutral placeholders without digits or the current ref."
     type: retro
     date: "2026-12-15"

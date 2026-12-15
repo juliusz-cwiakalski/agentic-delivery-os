@@ -32,6 +32,7 @@ const DECISION_INDEX = "doc/decisions/00-index.md";
 const CHANGESET = ".changeset/gh-490-async-outbox-minor.md";
 const SCHEDULING_ENGINE = "doc/spec/features/feature-scheduling-engine.md";
 const CHANGESET_GH_531 = ".changeset/gh-531-state-service-readrecords-frame-minor.md";
+const CHANGESET_GH_540 = ".changeset/gh-540-state-service-client-reply-flush-minor.md";
 
 const read = (relative: string): string => {
   const path = join(ROOT, relative);
@@ -417,5 +418,37 @@ describe("PH-03 the current truth states paged resident state service reads and 
       "`queue.`, `dispatch.*` and `daemon.*` family prefixes",
       "unchanged payloads and exit behavior",
     ]);
+  });
+});
+
+describe("PH-04 the current truth pins the client transport reply-delivery fix and its changeset", () => {
+  test("the state-layer page states the full two-frame reply is flushed before exit and the GH-540 changeset names the five fixed-group packages at minor", () => {
+    expectTokens(STATE_LAYER, read(STATE_LAYER), [
+      "The synchronous client transport completes reply delivery by flushing the full two-frame reply before the child exits, so replies larger than the OS pipe buffer arrive intact",
+      "instead of being truncated to `state.service.unavailable`",
+    ]);
+    const changeset = read(CHANGESET_GH_540);
+    for (const packageName of [
+      "@delivery-os/core",
+      "@delivery-os/adapters",
+      "@delivery-os/cli",
+      "@delivery-os/mcp",
+      "@delivery-os/opencode",
+    ]) {
+      expect(changeset).toContain(`"${packageName}": minor`);
+    }
+    expect(changeset).not.toContain("@delivery-os/testkit");
+    const match = /^---\n([\s\S]*?)\n---\n([\s\S]+)$/u.exec(changeset);
+    expect(match).not.toBeNull();
+    if (match === null) return;
+    for (const line of (match[1] ?? "").split("\n")) {
+      if (line.trim().length === 0) continue;
+      expect(line).toMatch(/^"[^"]+": minor$/u);
+    }
+    const body = (match[2] ?? "").trim();
+    expect(body.length).toBeGreaterThan(0);
+    expect(body).toContain("client transport reply delivery");
+    expect(body).toContain("two-frame reply");
+    expect(body).toContain("OS pipe buffer");
   });
 });
