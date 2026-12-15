@@ -111,7 +111,11 @@ const syncRecord = (
     ...(outcome === "conflicted" ? { paths: ["src/a.ts"], pathsTotal: 1 } : {}),
   };
   syncOrdinal += 1;
-  const appended = appendDispatchLaneSync(store, `seed-sync-${ref}-${outcome}-${syncOrdinal}`, record);
+  const appended = appendDispatchLaneSync(
+    store,
+    `seed-sync-${ref}-${outcome}-${syncOrdinal}`,
+    record,
+  );
   expect(appended.ok).toBe(true);
 };
 

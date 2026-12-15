@@ -4726,13 +4726,19 @@ describe("GH-549 TC-DOCREC-005 the current truth states the recorded-lane resume
     const text = read("doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md");
     const d2 = text.slice(text.indexOf("### D2:"), text.indexOf("### D3:"));
     const d6 = text.slice(text.indexOf("### D6:"), text.indexOf("### D7:"));
-    expect(d2).toContain("Amended by GH-549: the sync-iteration refusal applies only to a fresh dispatch");
+    expect(d2).toContain(
+      "Amended by GH-549: the sync-iteration refusal applies only to a fresh dispatch",
+    );
     expect(d2).toContain(
       "a recorded-lane resume (`--resume-prompt` plus a resolved recorded lane carrying a session identity) skips only that refusal",
     );
     expect(d2).toContain("unchanged with no CLI help or grammar change");
-    expect(d6).toContain("One completed merge per lane for its lifetime, and that bound is unchanged by GH-549");
-    expect(d6).toContain("Amended by GH-549: a recorded-lane resume is admitted past a consumed sync iteration");
+    expect(d6).toContain(
+      "One completed merge per lane for its lifetime, and that bound is unchanged by GH-549",
+    );
+    expect(d6).toContain(
+      "Amended by GH-549: a recorded-lane resume is admitted past a consumed sync iteration",
+    );
     expect(d6).toContain(
       "the fresh-dispatch refusal is unchanged and still carries `lane:<ref>; iteration:<n>` in `error.summary`",
     );
