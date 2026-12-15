@@ -198,7 +198,7 @@ work:
     - {name: "cmd-doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-lane-admission-doc", spec: {argv: ["bun", "test", "tests/behaviour/lane-admission-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["thin-coverage"]
+  active: ["thin-coverage", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A caller could forge the resume fact to bypass the sync budget for a fresh dispatch.", mitigation: "The optional resume field belongs to the dispatch-only lane claim input and defaults to false; only createDispatchCommandRuntime sets it from --resume-prompt plus a resolved recorded lane via resolveDispatchLane; daemon, coordinator and operator callers omit it; tests pin fresh-dispatch refusal and direct default refusal."}
