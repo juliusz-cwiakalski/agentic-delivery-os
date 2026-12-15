@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-530"
 revision: 2
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Return concise recovery guidance for legacy, incompatible and corrupt change folders"
 kind: "fix"
 changeType: "fix"
@@ -249,7 +249,7 @@ work:
     - {name: "cmd-doc", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["thin-coverage", "contract"]
   removed: []
   risks: []
 notes:
