@@ -4,11 +4,21 @@
  * listener, an identified gating write leaves one identity record, and a write
  * with no established identity is refused.
  */
-import { describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
+  createNodeServiceClientTransport,
   createNodeServiceEdge,
   createNodeServiceTransport,
 } from "../../packages/adapters/src/service/index";
@@ -418,6 +428,248 @@ describe("TC-05 server emits a prompt deterministic refusal for oversize respons
       expect(decoded.value.requestId).toBe(2);
       expect(decoded.value.refusal.reason).toBe("frame-oversize");
       expect(decoded.value.refusal.detail).toContain(String(STATE_SERVICE_MAX_FRAME_BYTES));
+    }
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* GH-540 AC-01/PROOF-01/TC-01 large reply over the real Node client transport */
+/* -------------------------------------------------------------------------- */
+
+setDefaultTimeout(60_000);
+
+const isObjectValue = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const fileUrl = (relativePath: string): string =>
+  pathToFileURL(join(process.cwd(), relativePath)).href;
+
+const socketChildSource =
+  (): string => `const { readFileSync, writeFileSync } = await import("node:fs");
+const { join } = await import("node:path");
+const config = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const { createNodeServiceTransport } = await import(${JSON.stringify(fileUrl("packages/adapters/src/service/index.ts"))});
+const { buildServiceBackend, createMemoryEdge } = await import(${JSON.stringify(fileUrl("tests/fixtures/state/service-harness.ts"))});
+const { buildRecord } = await import(${JSON.stringify(fileUrl("packages/core/src/state/ledger.ts"))});
+const records = Array.from({ length: 90 }, (_value, index) => buildRecord("park", "shard:" + String(index + 1), index + 1, { chunk: "x".repeat(8000) }));
+const backend = buildServiceBackend({ edge: createMemoryEdge(), root: config.root, records });
+const transport = createNodeServiceTransport({ root: config.root, socketPath: config.socketPath, lockOwned: () => true });
+let connectionIndex = 0;
+await transport.listen((connection) => {
+  connectionIndex += 1;
+  const captured = [];
+  const wrapped = {
+    id: connection.id,
+    write: (bytes) => {
+      captured.push(Buffer.from(bytes));
+      writeFileSync(join(config.captureDir, "connection-" + String(connectionIndex) + ".bin"), Buffer.concat(captured));
+      connection.write(bytes);
+    },
+    onBytes: (handler) => connection.onBytes(handler),
+    onClose: (handler) => connection.onClose(handler),
+    close: () => connection.close(),
+  };
+  const session = backend.server.openConnection(wrapped);
+  wrapped.onBytes((bytes) => {
+    for (const encoded of session.receive(bytes)) wrapped.write(encoded);
+  });
+  wrapped.onClose(() => session.close());
+});
+process.stdout.write("READY\\n");
+`;
+
+const readReady = async (proc: ReturnType<typeof Bun.spawn>): Promise<void> => {
+  const reader = proc.stdout.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  for (;;) {
+    const chunk = await reader.read();
+    if (chunk.done) {
+      const stderr = await new Response(proc.stderr).text();
+      throw new Error(`service child exited before READY: ${stderr}`);
+    }
+    text += decoder.decode(chunk.value, { stream: true });
+    if (text.includes("READY")) {
+      reader.releaseLock();
+      return;
+    }
+  }
+};
+
+const splitReplyFrames = (bytes: Uint8Array): readonly Uint8Array[] => {
+  const frames: Uint8Array[] = [];
+  let offset = 0;
+  while (offset + 4 <= bytes.length) {
+    const declared = new DataView(bytes.buffer, bytes.byteOffset + offset, 4).getUint32(0, false);
+    const end = offset + 4 + declared;
+    if (end > bytes.length) break;
+    frames.push(bytes.slice(offset, end));
+    offset = end;
+  }
+  return frames;
+};
+
+const expectFrameBoundary = (frame: Uint8Array): void => {
+  expect(frame.length).toBeGreaterThanOrEqual(4);
+  if (frame.length < 4) return;
+  const declared = new DataView(frame.buffer, frame.byteOffset, 4).getUint32(0, false);
+  expect(declared).toBe(frame.length - 4);
+};
+
+const encodeOrThrow = (value: StateServiceFrame): Uint8Array => {
+  const encoded = encodeStateServiceFrame(value);
+  if (!encoded.ok) throw new Error(encoded.error.detail);
+  return encoded.value;
+};
+
+describe("AC-01 a real Node client transport exchange delivers a reply larger than the pipe buffer", () => {
+  test("a real Node client transport exchange over a Unix socket returns an intact two-frame reply larger than 600,000 bytes and preserves a small two-frame exchange", async () => {
+    const base = mkdtempSync(join(tmpdir(), "gh540-socket-client-"));
+    const root = join(base, "host");
+    mkdirSync(root, { recursive: true, mode: 0o700 });
+    chmodSync(root, 0o700);
+    const captureDir = join(base, "captures");
+    mkdirSync(captureDir, { recursive: true });
+    const socketPath = join(root, "state-service.sock");
+    const scriptPath = join(base, "service-child.ts");
+    writeFileSync(scriptPath, socketChildSource());
+    const configPath = join(base, "service-child-config.json");
+    writeFileSync(configPath, JSON.stringify({ root, socketPath, captureDir }));
+    const child = Bun.spawn([process.execPath, scriptPath, configPath], {
+      cwd: process.cwd(),
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    try {
+      await readReady(child);
+      const transport = createNodeServiceClientTransport({
+        root,
+        socketPath,
+        environment: { PATH: process.env.PATH ?? "/usr/bin:/bin" },
+        timeoutMs: 10_000,
+      });
+      const hello = encodeOrThrow({
+        frame: "hello",
+        requestId: 1,
+        minVersion: "state.protocol.v1",
+        maxVersion: "state.protocol.v1",
+        client: TEST_CLIENT_IDENTITY,
+      });
+      const largeRequest = encodeOrThrow({
+        frame: "request",
+        requestId: 2,
+        operation: "readRecords",
+        readRecords: { atSeq: 90 },
+      });
+
+      const frames = transport.exchange({ hello, request: largeRequest });
+      expect(frames).toHaveLength(2);
+      const helloReply = frames[0];
+      const response = frames[1];
+      expect(helloReply).toBeDefined();
+      expect(response).toBeDefined();
+      if (helloReply === undefined || response === undefined) return;
+
+      expect(response.length).toBeGreaterThan(600_000);
+      expectFrameBoundary(helloReply);
+      expectFrameBoundary(response);
+
+      const captured = splitReplyFrames(
+        new Uint8Array(readFileSync(join(captureDir, "connection-1.bin"))),
+      );
+      expect(captured).toHaveLength(2);
+      const capturedHello = captured[0];
+      const capturedResponse = captured[1];
+      expect(capturedHello).toBeDefined();
+      expect(capturedResponse).toBeDefined();
+      if (capturedHello === undefined || capturedResponse === undefined) return;
+      expect(Buffer.compare(Buffer.from(helloReply), Buffer.from(capturedHello))).toBe(0);
+      expect(Buffer.compare(Buffer.from(response), Buffer.from(capturedResponse))).toBe(0);
+
+      const decodedHello = decodeStateServiceFrame(helloReply);
+      expect(decodedHello.ok).toBe(true);
+      if (decodedHello.ok) expect(decodedHello.value.frame).toBe("hello-reply");
+
+      const decoded = decodeStateServiceFrame(response);
+      expect(decoded.ok).toBe(true);
+      if (!decoded.ok) return;
+      expect(decoded.value.frame).toBe("response");
+      if (decoded.value.frame !== "response") return;
+      expect(decoded.value.operation).toBe("readRecords");
+      const body = decoded.value.body;
+      expect(isObjectValue(body)).toBe(true);
+      if (!isObjectValue(body)) return;
+      const records = body["records"];
+      expect(Array.isArray(records)).toBe(true);
+      if (!Array.isArray(records)) return;
+      expect(records).toHaveLength(90);
+      const typedRecords = records.filter(isObjectValue);
+      expect(typedRecords).toHaveLength(90);
+      expect(typedRecords.map((record) => record["key"])).toEqual(
+        Array.from({ length: 90 }, (_value, index) => `shard:${index + 1}`),
+      );
+      expect(typedRecords.map((record) => record["sequence"])).toEqual(
+        Array.from({ length: 90 }, (_value, index) => index + 1),
+      );
+      for (const record of typedRecords) {
+        const payload = record["payload"];
+        expect(isObjectValue(payload)).toBe(true);
+        if (isObjectValue(payload)) expect(payload["chunk"]).toBe("x".repeat(8000));
+      }
+
+      const smallRequest = encodeOrThrow({
+        frame: "request",
+        requestId: 2,
+        operation: "readRecords",
+        readRecords: { atSeq: 1 },
+      });
+      const smallFrames = transport.exchange({ hello, request: smallRequest });
+      expect(smallFrames).toHaveLength(2);
+      const smallHello = smallFrames[0];
+      const smallResponse = smallFrames[1];
+      expect(smallHello).toBeDefined();
+      expect(smallResponse).toBeDefined();
+      if (smallHello === undefined || smallResponse === undefined) return;
+      expect(smallResponse.length).toBeGreaterThan(0);
+      expectFrameBoundary(smallHello);
+      expectFrameBoundary(smallResponse);
+
+      const capturedSmall = splitReplyFrames(
+        new Uint8Array(readFileSync(join(captureDir, "connection-2.bin"))),
+      );
+      expect(capturedSmall).toHaveLength(2);
+      const capturedSmallHello = capturedSmall[0];
+      const capturedSmallResponse = capturedSmall[1];
+      expect(capturedSmallHello).toBeDefined();
+      expect(capturedSmallResponse).toBeDefined();
+      if (capturedSmallHello === undefined || capturedSmallResponse === undefined) return;
+      expect(Buffer.compare(Buffer.from(smallHello), Buffer.from(capturedSmallHello))).toBe(0);
+      expect(Buffer.compare(Buffer.from(smallResponse), Buffer.from(capturedSmallResponse))).toBe(
+        0,
+      );
+
+      const decodedSmall = decodeStateServiceFrame(smallResponse);
+      expect(decodedSmall.ok).toBe(true);
+      if (!decodedSmall.ok) return;
+      expect(decodedSmall.value.frame).toBe("response");
+      if (decodedSmall.value.frame !== "response") return;
+      const smallBody = decodedSmall.value.body;
+      expect(isObjectValue(smallBody)).toBe(true);
+      if (!isObjectValue(smallBody)) return;
+      const smallRecords = smallBody["records"];
+      expect(Array.isArray(smallRecords)).toBe(true);
+      if (!Array.isArray(smallRecords)) return;
+      expect(smallRecords).toHaveLength(1);
+      const onlyRecord = smallRecords[0];
+      expect(isObjectValue(onlyRecord)).toBe(true);
+      if (isObjectValue(onlyRecord)) {
+        expect(onlyRecord["key"]).toBe("shard:1");
+        expect(onlyRecord["sequence"]).toBe(1);
+      }
+    } finally {
+      child.kill();
+      await child.exited;
+      rmSync(base, { recursive: true, force: true });
     }
   });
 });

@@ -134,6 +134,7 @@ import {
   createHostSpawnRunner,
   createHostSpawnStarter,
   createMutationPolicyRunner,
+  createNodeCompactionTelemetryStore,
   createNodeMutationStore,
   createNodeMutationTree,
   createNodeReadTelemetryStore,
@@ -184,6 +185,7 @@ import {
   buildPrepWavePrompt,
   bundleReadReport,
   CHANGE_SECRET_PATTERNS,
+  changeFolderRecoveryGuidance,
   type ChangeRegisterGrammarValue,
   type ContextBundleTicket,
   type CoordinatorSettings,
@@ -248,6 +250,7 @@ import {
   harnessAgentIdentityViolation,
   isAsyncEffectIntent,
   isLargeChange,
+  isLegacyChangeFolder,
   isLeaseStale,
   isRunInFlight,
   joinFigures,
@@ -346,6 +349,7 @@ import {
   reposListDataOf,
   resolveBinding,
   resolveCloneScope,
+  resolveCompactionSettings,
   resolveConfig,
   resolveCoordinatorSettings,
   resolveDispatchIdentity,
@@ -431,11 +435,13 @@ import {
   CLOSEOUT_OPERATION_TIMEOUT_MS,
   type CloseoutMilestoneFacts,
   COMMIT_TYPES,
+  type CompactionBoundarySeam,
   CONTRACT_FILE_PATTERN,
   CONTRACT_MILESTONE_NONE,
   CONTRACT_SCHEMA_ID,
   type CommandFailureHarnessDetail,
   type ConfigErrorCode,
+  type ConfigFailure,
   type ConfigNodeOrigins,
   type ConfigPriorOutcome,
   type ConfigValue,
@@ -4083,10 +4089,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           read: (ref: string) => {
             const located = contractStore.resolve(ref);
             if (!located.ok) return { ok: false as const, reason: "missing" as const };
+            const folder = changeFolderLabel(located.folder);
             const text = contractStore.read(located.file);
-            return text === undefined
-              ? { ok: false as const, reason: "missing" as const }
-              : { ok: true as const, folder: located.folder, file: located.file, bytes: text };
+            if (text === undefined) {
+              return isLegacyChangeFolder(contractStore.listFolder(located.folder), ref)
+                ? { ok: false as const, reason: "legacy" as const, folder }
+                : { ok: false as const, reason: "missing" as const };
+            }
+            return { ok: true as const, folder, file: located.file, bytes: text };
           },
           yaml: { parse: (text: string) => contractYamlParse(text) },
           grammar: registerGrammarValue(cwd),
@@ -4497,10 +4507,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       read: (changeRef: string) => {
         const located = contractStore.resolve(changeRef);
         if (!located.ok) return { ok: false, reason: "missing" as const };
+        const folder = changeFolderLabel(located.folder);
         const text = contractStore.read(located.file);
-        return text === undefined
-          ? { ok: false, reason: "missing" as const }
-          : { ok: true, folder: located.folder, file: located.file, bytes: text };
+        if (text === undefined) {
+          return isLegacyChangeFolder(contractStore.listFolder(located.folder), changeRef)
+            ? { ok: false, reason: "legacy" as const, folder }
+            : { ok: false, reason: "missing" as const };
+        }
+        return { ok: true, folder, file: located.file, bytes: text };
       },
       yaml: { parse: (text: string) => contractYamlParse(text) },
       worktreeRoot: cwd,
@@ -9953,6 +9967,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       changesDirectory,
       committedBlob: readCommittedBlob,
     });
+    const changeFolderLabel = (folder: string): string =>
+      relativePath(cwd, folder).replace(/\\/gu, "/");
     const contractYamlParse = (
       text: string,
     ):
@@ -9984,8 +10000,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     ): import("./commands/contract.js").ContractReadResult => {
       const located = contractStore.resolve(changeRef);
       if (!located.ok) return { ok: false, code: located.code, detail: located.detail };
+      const folderLabel = changeFolderLabel(located.folder);
       const text = contractStore.read(located.file);
       if (text === undefined) {
+        if (isLegacyChangeFolder(contractStore.listFolder(located.folder), changeRef)) {
+          return {
+            ok: false,
+            code: "change.file.legacy",
+            detail: `the change folder is on the earlier shape; no contract is stored at ${located.file}`,
+            remediationHint: changeFolderRecoveryGuidance(folderLabel),
+          };
+        }
         return {
           ok: false,
           code: "change.schema.invalid",
@@ -9999,6 +10024,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ok: false,
           code: first?.code ?? "change.schema.invalid",
           detail: `${located.file}: ${first?.field ?? "document"} ${first?.detail ?? "is invalid"}`,
+          remediationHint: changeFolderRecoveryGuidance(folderLabel),
         };
       }
       return {
@@ -10551,7 +10577,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const read = contractRead(ref);
         return read.ok
           ? { ok: true, ref: read.ref, document: read.document }
-          : { ok: false, code: read.code, detail: read.detail };
+          : {
+              ok: false,
+              code: read.code,
+              detail: read.detail,
+              ...(read.remediationHint === undefined
+                ? {}
+                : { remediationHint: read.remediationHint }),
+            };
       },
       openItems: (ref) => {
         const located = contractStore.resolve(ref);
@@ -11380,6 +11413,48 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ...(outcome.finding === undefined ? {} : { finding: outcome.finding }),
           };
     };
+    // GH-532 PH-03-S02 (API-4, OQ-01): resolve the compaction branch per
+    // boundary scope and supply the host-local telemetry sink while leaving the
+    // usage observer and compaction port absent, so production observes no
+    // usage and fabricates no token count.
+    type CompactionConfigurationRead =
+      | {
+          readonly ok: true;
+          readonly values: Readonly<Record<string, ConfigValue>>;
+          readonly origins: ConfigNodeOrigins;
+        }
+      | { readonly ok: false; readonly error: ConfigFailure };
+    let compactionConfigurationCache: CompactionConfigurationRead | undefined;
+    const compactionConfiguration = (): CompactionConfigurationRead => {
+      if (compactionConfigurationCache !== undefined) return compactionConfigurationCache;
+      const acquired = acquireProjectConfiguration(gitRootForConfig());
+      if (!acquired.ok) {
+        compactionConfigurationCache = { ok: false, error: acquired.error };
+        return compactionConfigurationCache;
+      }
+      const resolved = resolveConfig({ sources: acquired.sources });
+      if (!resolved.ok) {
+        compactionConfigurationCache = { ok: false, error: resolved.error };
+        return compactionConfigurationCache;
+      }
+      compactionConfigurationCache = {
+        ok: true,
+        values: resolved.value.values,
+        origins: resolved.value.origins,
+      };
+      return compactionConfigurationCache;
+    };
+    const compactionBoundarySeam: CompactionBoundarySeam = {
+      resolvePolicy: (scope) => {
+        const configuration = compactionConfiguration();
+        if (!configuration.ok) return { ok: false, error: configuration.error };
+        return resolveCompactionSettings(configuration.values, configuration.origins, scope);
+      },
+      telemetry: {
+        append: (record) =>
+          createNodeCompactionTelemetryStore(stateDirectory, record.changeRef).append(record),
+      },
+    };
     const stepRuntime: import("./commands/step.js").StepCommandRuntime = {
       admission,
       read: (ref) => {
@@ -11441,6 +11516,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       messageMeta,
       nowIso,
       runId: "step-write",
+      compaction: compactionBoundarySeam,
     };
     const workflowRuntime: import("./commands/workflow.js").WorkflowCommandRuntime = {
       guardFacts: workflowGuardFacts,
@@ -11448,7 +11524,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const read = contractRead(ref);
         return read.ok
           ? { ok: true, ref: read.ref, document: read.document }
-          : { ok: false, code: read.code, detail: read.detail };
+          : {
+              ok: false,
+              code: read.code,
+              detail: read.detail,
+              ...(read.remediationHint === undefined
+                ? {}
+                : { remediationHint: read.remediationHint }),
+            };
       },
       events: readChangeEvents,
       legacyTransitions: (ref) => {
@@ -11471,6 +11554,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       messageMeta,
       nowIso,
       runId: "workflow-write",
+      compaction: compactionBoundarySeam,
     };
     const reviewRuntime: import("./commands/review.js").ReviewCommandRuntime = {
       read: (ref) => {
@@ -11527,6 +11611,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       nowIso,
       runId: "review-write",
+      compaction: compactionBoundarySeam,
     };
     // GH-437 F-06 (AC-09, DEC-09, OQ-04): the reviewer's mutation in a copy of
     // the tree. The fault set is read only from `.jaiship/mutation/`, the run

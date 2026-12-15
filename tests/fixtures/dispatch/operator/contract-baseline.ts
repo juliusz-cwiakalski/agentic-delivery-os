@@ -171,8 +171,8 @@ export const CONTRACT_BASELINE: ContractBaseline = {
   // `lane.resume-start-bound` leaf. GH-437 DM-1 adds the `surfaceMap` branch
   // and its eleven nodes (schemaVersion, flags, the seven pattern lists,
   // protected, thinCoverageBelow). GH-529 adds the `provider.peakDefaults`
-  // record branch leaf.
-  configurationKeyCount: 124,
+  // record branch leaf. GH-532 adds the `compaction` branch and its keys.
+  configurationKeyCount: 134,
   opencode: {
     supportedOperations: [
       "spawn",

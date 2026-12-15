@@ -1,0 +1,112 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-530
+branch: fix/GH-530/legacy-change-folder-recovery-guidance
+status: PASS
+summary: >-
+  All four declared phases (PH-01..PH-04, nine steps each with a step.done event)
+  landed in the declared source, test, spec and changeset paths; the five-surface
+  legacy/schema/corrupt guidance matrix passes in both channels and the error
+  table, compatibility projection, prompt conformance and doc conformance are
+  unchanged. Reproduced cmd-compat 25 pass, cmd-prod 18 pass, cmd-error-table
+  10 pass, cmd-prompt and cmd-doc 113 pass, pnpm typecheck pass, lint change
+  GH-530 pass (0 findings), plan validate valid/full/readyForDevelopment, and
+  aggregate pnpm check whose only failures were two privacy-literals tests timing
+  out at the 5s bun default under shared host load; the same suite passes 39/39
+  with the recorded BUN_OPTIONS=--timeout=15000 accommodation. No material
+  finding stands; four useful findings cover an absolute host path in the legacy
+  detail summary, an undeclared lint-change classification kind fix, and two
+  disclosed process deviations (PH-04-S02 out-of-phase-path edits and step-commit
+  attribution drift). The documented owner irreversible sign-off gate remains
+  open in open-items revision 1 for PR-open.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 2
+  low: 2
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: medium
+    confidence: high
+    category: code
+    location: packages/cli/src/production.ts:9964
+    message: >-
+      The new legacy-folder refusal detail in production contractRead
+      interpolates the absolute located.file path into summary (and thus human
+      stderr and JSON error.summary) while the guidance uses the
+      repository-relative folder label, so contract show, workflow status and
+      brief change carry a non-deterministic host path.
+    suggestion: >-
+      Use the repository-relative folderLabel in the legacy detail (as the
+      guidance already does), or state the inspected folder once through the
+      guidance sentence.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-2
+    severity: medium
+    confidence: high
+    category: contract
+    location: packages/cli/src/commands/lint.ts:450
+    message: >-
+      PH-02-S01 changes lint changeTarget kind from 'change' to 'lint' for
+      lint.* codes, so non-legacy missing/unreadable lint-change failures now
+      classify as lint.target.missing/lint.document.unreadable instead of the
+      base classifier's contained fallback.internal; API-2, AC-04, PROOF-06 and
+      the seven spec pages describe that non-legacy missing behavior as
+      existing/unchanged without declaring this classification fix.
+    suggestion: >-
+      Record the lint-change classification correction in the contract (API-2,
+      AC-04, PROOF-06) and the reconciled spec pages, or revert the kind change
+      if the unchanged-behavior boundary is required.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-3
+    severity: low
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-15--GH-530--legacy-change-folder-recovery-guidance/chg-GH-530-pm-notes.yaml:49
+    message: >-
+      PH-04-S02 (3399431e9) edited tests/checks/prompt-conformance.test.ts and
+      readiness-review/readiness-iter-1.md outside PH-04's declared
+      tests/checks/doc-conformance.test.ts path; both edits are formatting and
+      privacy-redaction only and are disclosed in pm-notes, but the phase path
+      list does not cover the phase diff.
+    suggestion: >-
+      Declare the extra paths on the step or phase (or land the formatting and
+      redaction in the owning phase) so the phase scope diff is clean.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-4
+    severity: low
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-15--GH-530--legacy-change-folder-recovery-guidance/chg-GH-530-pm-notes.yaml:40
+    message: >-
+      Step commits 9371005a6, 199af1beb and 08e294d5a contain only events.jsonl
+      because all PH-01 and PH-02 work landed in 9ecbba72f and 6cafcf08a, so
+      those step messages describe changes absent from their diffs and the
+      per-step history is not traceable to step work; the commit --from-phase
+      refusal is disclosed in pm-notes.
+    suggestion: >-
+      Commit each step's work in its own step commit (or record the grouped
+      commit mapping in the handover) so step messages match their diffs.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+reviewed_at: 2026-12-15T17:04:30Z
+next_step: PROCEED

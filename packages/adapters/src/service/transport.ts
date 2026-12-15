@@ -120,15 +120,19 @@ const CLIENT_EXCHANGE_SCRIPT = `
 const net = require("node:net");
 const path = process.env.STATE_SERVICE_SOCKET;
 if (!path) process.exit(5);
+const timer = setTimeout(() => process.exit(4), 10000);
+process.stdout.on("error", () => process.exit(2));
 const chunks = [];
 process.stdin.on("data", (chunk) => chunks.push(chunk));
 process.stdin.on("end", () => {
   const payload = Buffer.concat(chunks);
   let buffer = Buffer.alloc(0);
   const output = [];
+  let finished = false;
   const socket = net.connect(path);
   socket.on("connect", () => socket.write(payload));
   socket.on("data", (chunk) => {
+    if (finished) return;
     buffer = Buffer.concat([buffer, chunk]);
     for (;;) {
       if (buffer.length < 4) return;
@@ -137,14 +141,17 @@ process.stdin.on("end", () => {
       output.push(buffer.subarray(0, 4 + declared));
       buffer = buffer.subarray(4 + declared);
       if (output.length === 2) {
-        process.stdout.write(Buffer.concat(output));
+        finished = true;
+        clearTimeout(timer);
         socket.destroy();
-        process.exit(0);
+        process.stdout.end(Buffer.concat(output));
+        return;
       }
     }
   });
-  socket.on("error", () => process.exit(3));
-  setTimeout(() => process.exit(4), 10000);
+  socket.on("error", () => {
+    if (!finished) process.exit(3);
+  });
 });
 `;
 

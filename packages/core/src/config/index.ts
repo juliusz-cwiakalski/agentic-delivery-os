@@ -6,6 +6,10 @@
 export {
   BOOTSTRAP_DESCRIPTOR,
   type CatalogField,
+  COMPACTION_BRANCH,
+  type CompactionScope,
+  type CompactionScopeOverride,
+  type CompactionSettings,
   COORDINATOR_BRANCH,
   type ConfigCatalog,
   type CoordinatorSettings,
@@ -19,6 +23,7 @@ export {
   PRODUCTION_CATALOG,
   QUEUE_BRANCH,
   type QueueSettings,
+  resolveCompactionSettings,
   resolveCoordinatorSettings,
   resolveDaemonSettings,
   resolveLaneSettings,

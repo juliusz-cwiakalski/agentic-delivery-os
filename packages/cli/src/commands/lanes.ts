@@ -106,8 +106,12 @@ export const createLanesCommandDefinition = (runtime: LanesCommandRuntime): Comm
   ...(runtime.watch === undefined
     ? {}
     : {
-        stream: (invocation: { readonly flags: Readonly<Record<string, string | true>> }) =>
-          invocation.flags["--watch"] !== undefined ? runtime.watch!() : (async function* () {})(),
+        stream: (invocation: { readonly flags: Readonly<Record<string, string | true>> }) => {
+          const watch = runtime.watch;
+          return invocation.flags["--watch"] !== undefined && watch !== undefined
+            ? watch()
+            : (async function* () {})();
+        },
       }),
   positionals: { max: 2 },
   humanText: (data: unknown): string => renderLanesHuman(data as QueueLanesData),

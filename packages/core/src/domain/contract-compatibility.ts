@@ -52,6 +52,23 @@ const failure = (field: string, detail: string): ContractFailure => ({
   detail,
 });
 
+/** The one-line recovery instruction a read refusal carries for one folder. */
+export const changeFolderRecoveryGuidance = (folder: string): string =>
+  `Read the existing artifacts in ${folder}, then recreate the change through jaiship commands without hand-editing tool-owned state.`;
+
+/**
+ * Whether one change folder carries earlier-shape artifacts and no contract.
+ * The pm-notes file exists in both shapes, so it is never evidence of the
+ * earlier shape; a contract file always wins.
+ */
+export const isLegacyChangeFolder = (files: readonly string[], changeRef: string): boolean => {
+  const prefix = `chg-${changeRef}`;
+  if (files.includes(`${prefix}-contract.yaml`)) return false;
+  return LEGACY_ARTIFACT_SUFFIXES.some(
+    (suffix) => suffix !== "-pm-notes.yaml" && files.includes(`${prefix}${suffix}`),
+  );
+};
+
 /** Project one earlier-shape folder read-only; a folder of another ref is refused. */
 export const mapLegacyChangeToReadModel = (
   input: LegacyFolderInput,

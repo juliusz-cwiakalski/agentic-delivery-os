@@ -320,6 +320,19 @@ export {
  * Both live beside the one-shot runner and on the same contracts-only import
  * edge; neither is a child-process site, because both spawn through it.
  */
+/**
+ * The host-local compaction telemetry store (GH-532 API-5): trigger-only
+ * aggregate records outside the state store and the change capsule.
+ */
+export {
+  compactionTelemetryDirectory,
+  compactionTelemetryFilePath,
+  type CompactionTelemetryStore,
+  type CompactionTelemetryStoreAppend,
+  type CompactionTelemetryStoreFailureCode,
+  type CompactionTelemetryStoreRead,
+  createNodeCompactionTelemetryStore,
+} from "./compaction-telemetry-store.js";
 export {
   createNodeReadTelemetryStore,
   READ_TELEMETRY_DIRECTORY,

@@ -20,6 +20,7 @@ import type {
   ContractYamlPort,
 } from "../../packages/core/src/contracts/index";
 import { REVIEW_FINDING_STATUSES } from "../../packages/core/src/contracts/review";
+import { resolveCompactionSettings } from "../../packages/core/src/config/index";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { buildReviewVerdict } from "../../packages/core/src/domain/finding-lifecycle";
 
@@ -285,5 +286,179 @@ describe("TC-16 an illegal status transition appends nothing", () => {
       "--non-material-reason": "no path reaches it",
     });
     expect(accepted.error).toBeUndefined();
+  });
+});
+
+describe("GH-532 compaction boundary seam on review verdict", () => {
+  const values = (overrides: Record<string, unknown> = {}) => ({
+    compaction: {
+      enabled: true,
+      "soft-limit-tokens": 1000,
+      boundaries: { phase: true, workflow: true, review: true },
+      ...overrides,
+    },
+  });
+  const makeObserver = (respond: () => unknown) => {
+    let calls = 0;
+    const fn = () => {
+      calls += 1;
+      return respond();
+    };
+    return { fn, calls: () => calls };
+  };
+  const makeSink = () => {
+    const records: unknown[] = [];
+    return {
+      fn: {
+        append: (record: unknown) => {
+          records.push(record);
+          return { ok: true };
+        },
+      },
+      records,
+    };
+  };
+
+  test("a triggered verdict returns the review-boundary directive with reader scope and one record", async () => {
+    const h = harness();
+    const scopes: unknown[] = [];
+    const observer = makeObserver(() => ({ observed: true, currentTokens: 1200 }));
+    const sink = makeSink();
+    Object.assign(h.runtime, {
+      compaction: {
+        resolvePolicy: (scope: unknown) => {
+          scopes.push(scope);
+          return resolveCompactionSettings(values(), {}, scope as never);
+        },
+        scope: { profile: "fast", model: "m1" },
+        observeUsage: observer.fn,
+        telemetry: sink.fn,
+      },
+    });
+    const result = await run(h, ["verdict", "GH-999"], {
+      "--reader": "reviewer",
+      "--round": "1",
+      "--verdict": "pass",
+    });
+    expect(result.error).toBeUndefined();
+    expect(scopes).toEqual([{ role: "reviewer", profile: "fast", model: "m1" }]);
+    expect((result.data as Record<string, unknown>).compaction).toEqual({
+      recommended: true,
+      reason: "review-boundary",
+      currentTokens: 1200,
+      softLimit: 1000,
+    });
+    expect(observer.calls()).toBe(1);
+    expect(sink.records).toHaveLength(1);
+    expect((sink.records[0] as Record<string, unknown>).outcome).toBe("directive");
+  });
+
+  test("an attached port is invoked once, non-boundary verbs stay silent, and a refusal lands nothing", async () => {
+    const h = harness();
+    const portCalls: unknown[] = [];
+    Object.assign(h.runtime, {
+      compaction: {
+        resolvePolicy: (scope: unknown) => resolveCompactionSettings(values(), {}, scope as never),
+        observeUsage: () => ({ observed: true, currentTokens: 1200 }),
+        port: { invoke: (input: unknown) => portCalls.push(input) },
+        telemetry: makeSink().fn,
+      },
+    });
+    const ported = await run(h, ["verdict", "GH-999"], {
+      "--reader": "reviewer",
+      "--round": "1",
+      "--verdict": "pass",
+    });
+    expect(ported.error).toBeUndefined();
+    expect((ported.data as Record<string, unknown>).compaction).toBeUndefined();
+    expect(portCalls).toHaveLength(1);
+
+    const scopes: unknown[] = [];
+    const observer = makeObserver(() => ({ observed: true, currentTokens: 1200 }));
+    const quiet = harness();
+    Object.assign(quiet.runtime, {
+      compaction: {
+        resolvePolicy: (scope: unknown) => {
+          scopes.push(scope);
+          return resolveCompactionSettings(values(), {}, scope as never);
+        },
+        observeUsage: observer.fn,
+        telemetry: makeSink().fn,
+      },
+    });
+    await run(quiet, ["finding", "list", "GH-999"]);
+    await run(quiet, ["rounds", "allowed", "GH-999"], { "--reader": "reviewer", "--round": "2" });
+    expect(scopes).toHaveLength(0);
+    expect(observer.calls()).toBe(0);
+
+    const refused = harness();
+    Object.assign(refused.runtime, {
+      compaction: {
+        resolvePolicy: () => ({
+          ok: false,
+          error: { kind: "config", code: "config.value.invalid", key: "compaction.enabled" },
+        }),
+        observeUsage: observer.fn,
+      },
+    });
+    const failure = await run(refused, ["verdict", "GH-999"], {
+      "--reader": "reviewer",
+      "--round": "1",
+      "--verdict": "pass",
+    });
+    expect((failure.error as { code?: string } | undefined)?.code).toBe("config.value.invalid");
+    expect(refused.events).toHaveLength(0);
+    expect(observer.calls()).toBe(0);
+  });
+
+  test("disabled boundary and unobserved or invalid usage trigger nothing", async () => {
+    const disabled = harness();
+    const disabledScopes: unknown[] = [];
+    const disabledObserver = makeObserver(() => ({ observed: true, currentTokens: 1200 }));
+    Object.assign(disabled.runtime, {
+      compaction: {
+        resolvePolicy: (scope: unknown) => {
+          disabledScopes.push(scope);
+          return resolveCompactionSettings(
+            values({ boundaries: { phase: true, workflow: true, review: false } }),
+            {},
+            scope as never,
+          );
+        },
+        observeUsage: disabledObserver.fn,
+      },
+    });
+    const off = await run(disabled, ["verdict", "GH-999"], {
+      "--reader": "reviewer",
+      "--round": "1",
+      "--verdict": "pass",
+    });
+    expect(off.error).toBeUndefined();
+    expect(disabledScopes).toHaveLength(1);
+    expect(disabledObserver.calls()).toBe(0);
+
+    for (const response of [
+      () => ({ observed: false }),
+      () => ({ observed: true, currentTokens: -1 }),
+      () => ({ observed: true, currentTokens: 1.5 }),
+      () => Promise.reject(new Error("observer failed")),
+    ]) {
+      const h = harness();
+      Object.assign(h.runtime, {
+        compaction: {
+          resolvePolicy: (scope: unknown) =>
+            resolveCompactionSettings(values(), {}, scope as never),
+          observeUsage: makeObserver(response).fn,
+          telemetry: makeSink().fn,
+        },
+      });
+      const result = await run(h, ["verdict", "GH-999"], {
+        "--reader": "reviewer",
+        "--round": "1",
+        "--verdict": "pass",
+      });
+      expect(result.error).toBeUndefined();
+      expect((result.data as Record<string, unknown>).compaction).toBeUndefined();
+    }
   });
 });

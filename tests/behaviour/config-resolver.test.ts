@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { resolveHostStateRoot } from "../../packages/core/src/app/state-scope";
-import { resolveDaemonSettings, resolvePollSettings } from "../../packages/core/src/config/index";
+import {
+  resolveCompactionSettings,
+  resolveDaemonSettings,
+  resolvePollSettings,
+} from "../../packages/core/src/config/index";
 import {
   type ConfigCatalog,
   renderSystemdUnit,
@@ -288,5 +292,86 @@ describe("GH-238 daemon and poll branches", () => {
     expect(one).toEqual({ ok: true, value: "/srv/one" });
     expect(two).toEqual({ ok: true, value: "/srv/two" });
     expect(one).not.toEqual(two);
+  });
+});
+
+describe("GH-532 compaction scope resolver", () => {
+  test("absent branch resolves shipped defaults for any scope", () => {
+    const resolved = resolveCompactionSettings({}, {}, { role: "coder" });
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.value).toEqual({
+      enabled: true,
+      softLimitTokens: 120000,
+      boundaries: { phase: true, workflow: true, review: true },
+      roles: {},
+      profiles: {},
+      models: {},
+    });
+  });
+
+  test("model over profile over role over base applies field by field and skips unmatched scopes", () => {
+    const values = {
+      compaction: {
+        enabled: true,
+        "soft-limit-tokens": 120000,
+        boundaries: { phase: true, workflow: true, review: true },
+        roles: { coder: { "soft-limit-tokens": 100000 }, reviewer: { enabled: false } },
+        profiles: { fast: { enabled: false, "soft-limit-tokens": 90000 } },
+        models: { "deepseek/deepseek-flash": { enabled: true } },
+      },
+    };
+    const partial = resolveCompactionSettings(
+      values,
+      {},
+      {
+        role: "coder",
+        profile: "fast",
+        model: "deepseek/deepseek-flash",
+      },
+    );
+    expect(partial.ok).toBe(true);
+    if (partial.ok) {
+      expect(partial.value.softLimitTokens).toBe(90000);
+      expect(partial.value.enabled).toBe(true);
+    }
+    const unmatched = resolveCompactionSettings(values, {}, { role: "auditor" });
+    expect(unmatched.ok).toBe(true);
+    if (unmatched.ok) expect(unmatched.value.softLimitTokens).toBe(120000);
+    const optOut = resolveCompactionSettings(values, {}, { role: "reviewer" });
+    expect(optOut.ok).toBe(true);
+    if (optOut.ok) expect(optOut.value.enabled).toBe(false);
+  });
+
+  test("invalid and unknown keys fail closed naming the dotted path and origin", () => {
+    const origins = {
+      "compaction.roles.coder.soft-limit-tokens": {
+        layer: "system" as const,
+        file: "fixtures/system.yaml",
+        line: 11,
+      },
+    };
+    const invalid = resolveCompactionSettings(
+      { compaction: { roles: { coder: { "soft-limit-tokens": 0 } } } },
+      origins,
+    );
+    expect(invalid.ok).toBe(false);
+    if (!invalid.ok) {
+      expect(invalid.error).toMatchObject({
+        code: "config.value.invalid",
+        key: "compaction.roles.coder.soft-limit-tokens",
+        layer: "system",
+        file: "fixtures/system.yaml",
+        line: 11,
+      });
+    }
+    const unknown = resolveCompactionSettings({
+      compaction: { models: { "deepseek/deepseek-flash": { bogus: true } } },
+    });
+    expect(unknown.ok).toBe(false);
+    if (!unknown.ok) {
+      expect(unknown.error.code).toBe("config.key.unknown");
+      expect(unknown.error.key).toBe("compaction.models.deepseek/deepseek-flash.bogus");
+    }
   });
 });

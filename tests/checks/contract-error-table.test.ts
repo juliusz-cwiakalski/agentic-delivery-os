@@ -216,3 +216,25 @@ describe("TC-LINT-008 the documented table and the machine table bind both ways"
     expect(readFile(ROOT, DOC)).not.toContain(planted);
   });
 });
+
+describe("GH-530 TC-06 the delivered error table stays unchanged by recovery guidance", () => {
+  test("GH-530 keeps 229 machine identities, 26 change rows and the unchanged change.file.legacy row", () => {
+    expect(ERROR_TABLE).toHaveLength(229);
+    const rows = changeRows();
+    expect(rows).toHaveLength(26);
+    const legacy = rows.find((entry) => entry.code === "change.file.legacy");
+    expect(legacy).toBeDefined();
+    expect(legacy).toMatchObject({
+      code: "change.file.legacy",
+      domainKind: "change",
+      category: "user",
+      retryable: false,
+      consequence: "not_landed",
+      projectionClass: "user-validation",
+    });
+    expect(legacy?.summary ?? "").toContain("The contract write transaction");
+    expect(legacy?.summary ?? "").not.toContain("Read the existing artifacts in");
+    expect(legacy?.remediationHint ?? "").not.toContain("Read the existing artifacts in");
+    expect(JSON.stringify(ERROR_TABLE)).not.toContain("Read the existing artifacts in");
+  });
+});

@@ -3170,6 +3170,39 @@ export {
   type QueueReadyWorkItemObservation,
   type QueueReadyWorkItemRelation,
 } from "./queue-ready.js";
+// The lifecycle-aware soft context-compaction seam (GH-532; API-2, AC-01..AC-04):
+// scope, usage observation, invocation port, closed boundary reasons and
+// outcomes, directive and trigger-only host-local telemetry vocabulary.
+export {
+  COMPACTION_BOUNDARY_REASONS,
+  COMPACTION_SCOPE_FIELD_MAX_CHARS,
+  COMPACTION_TELEMETRY_DIRECTORY,
+  COMPACTION_TELEMETRY_DIRECTORY_MODE,
+  COMPACTION_TELEMETRY_FILE,
+  COMPACTION_TELEMETRY_FILE_MODE,
+  COMPACTION_TELEMETRY_MAX_BYTES,
+  COMPACTION_TELEMETRY_OUTCOMES,
+  COMPACTION_TELEMETRY_SCHEMA_ID,
+  COMPACTION_USAGE_ABSENCE_REASONS,
+  type CompactionBoundaryReason,
+  type CompactionBoundarySeam,
+  type CompactionBoundarySettings,
+  type CompactionDirective,
+  type CompactionPolicyRead,
+  type CompactionPolicySettings,
+  type CompactionPort,
+  type CompactionPortInvocation,
+  type CompactionScope,
+  type CompactionSeamScope,
+  type CompactionTelemetryAppend,
+  type CompactionTelemetryOutcome,
+  type CompactionTelemetryRecord,
+  type CompactionTelemetrySink,
+  type CompactionUsageAbsenceReason,
+  type CompactionUsageInput,
+  type CompactionUsageObservation,
+  type CompactionUsageObserver,
+} from "./compaction.js";
 // The host-local read-telemetry vocabulary (GH-436 F-8; DEC-08): the record
 // schema, the two read kinds and the required/optional keys. Never committed.
 export {

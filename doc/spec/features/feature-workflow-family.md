@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-WORKFLOW-FAMILY
 status: Current
 created: 2026-12-07
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 owners: ["engineering"]
 service: delivery-os
-summary: "The workflow family and the state it folds: the nine shipped states parameterized by the light, flagged and phased shapes, the step position read from the same events, the declarative exit guards and their three verdicts (including the `flagsConfirmed` and `ownerGatesCleared` facts, and a `gatesGreen` fact that a reused full-tier `gate.outcome` satisfies at the current head while a fast-tier outcome never does), the single durable completion the tool records when a guard passes over the recorded gate outcome and cleared by an explicit reopen or the one late-confirmation reopen, `workflow status` and `workflow next`, the RFIND-/VFACT- reopen, the one late-confirmation preflight reopen keyed by the confirmation event, the step family that records progress as a `step.done` event over `PH-<nn>-S<nn>`, the one committed handover file under `change.handover.v1`, the commit messages the step, the completion and the reopen render through the typed `delivery.message.context.v1` service, and the `commit --from-phase` message derived from the phase title, its criteria, its landed steps and its handover with no model call, where the derived subject's type comes from `commitTypeForPhase` (`chore` for `PH-nn`) and the contract write-time gate bounds the phase title to the derived 72-code-unit phase commit subject (maximum title length `68 - type.length - changeRef.length` code units)."
+summary: "The workflow family and the state it folds: the nine shipped states parameterized by the light, flagged and phased shapes, the step position read from the same events, the declarative exit guards and their three verdicts (including the `flagsConfirmed` and `ownerGatesCleared` facts, and a `gatesGreen` fact that a reused full-tier `gate.outcome` satisfies at the current head while a fast-tier outcome never does), the single durable completion the tool records when a guard passes over the recorded gate outcome and cleared by an explicit reopen or the one late-confirmation reopen, `workflow status` and `workflow next`, the RFIND-/VFACT- reopen, the one late-confirmation preflight reopen keyed by the confirmation event, the step family that records progress as a `step.done` event over `PH-<nn>-S<nn>`, the one committed handover file under `change.handover.v1`, the commit messages the step, the completion and the reopen render through the typed `delivery.message.context.v1` service, and the `commit --from-phase` message derived from the phase title, its criteria, its landed steps and its handover with no model call, where the derived subject's type comes from `commitTypeForPhase` (`chore` for `PH-nn`) and the contract write-time gate bounds the phase title to the derived 72-code-unit phase commit subject (maximum title length `68 - type.length - changeRef.length` code units), and the optional lifecycle compaction boundary seam on `step done` and `workflow next`, which evaluates the typed `compaction` policy against observed usage through a separate observation-only usage observer and invocation-only compaction port and on a trigger returns a structured directive or invokes the port with trigger-only host-local telemetry."
 links:
-  related_changes: ["GH-436", "GH-437", "GH-410", "GH-458", "GH-517", "GH-520", "GH-521", "GH-526"]
+  related_changes: ["GH-436", "GH-437", "GH-410", "GH-458", "GH-517", "GH-520", "GH-521", "GH-526", "GH-530", "GH-532"]
   related_decisions: ["ODR-0008", "TDR-0094"]
   contracts:
     - "packages/core/src/contracts/workflow.ts"
@@ -16,6 +16,8 @@ links:
     - "packages/core/src/contracts/handover.ts"
     - "packages/core/src/domain/workflow-state.ts"
     - "packages/core/src/domain/step-state.ts"
+    - "packages/core/src/contracts/compaction.ts"
+    - "packages/core/src/domain/compaction.ts"
     - "packages/core/src/domain/handover-draft.ts"
     - "packages/core/src/domain/phase-commit-message.ts"
     - "packages/core/src/messages/registry.ts"
@@ -114,6 +116,8 @@ A flag confirmation that lands after a recorded `preflight` completion reopens `
 
 `workflow next <ref>` prints the state, the phase, the step, the agent, the bundle command and the guards when the state needs no judgment. When the state needs judgment, it names the question and the options instead: the review round and its verdict commands, the pre-code reader's round and ceiling, or the PM's definition-of-done evidence.
 
+The read surfaces `contract show`, `workflow status`, `lint change`, `preflight` and `brief change` return `change.file.legacy` for a legacy folder and `change.schema.invalid` for a contract whose `schemaVersion` is incompatible or whose YAML is corrupt or malformed, each at exit `1`. Each carries the exact one-line guidance "Read the existing artifacts in <folder>, then recreate the change through jaiship commands without hand-editing tool-owned state." with the inspected repository-relative folder path substituted. The failure sets `summary` to the existing detail followed by that sentence and sets `remediationHint` to that sentence, so the guidance appears in both human stderr (the summary line) and the `--json` error envelope (as both `summary` and `remediationHint`). The three fixture classes (a legacy folder, an incompatible `schemaVersion` and corrupt or malformed contract YAML) are the acceptance matrix; no production unreadable-read path is claimed, and an unreadable injected domain lint or preflight read keeps its existing refusal identity (`lint.document.unreadable` for `lint change` and `change.ref.unresolved` for `preflight`). Error-table rows, codes, category, retryability, consequence and projection class stay unchanged, and non-legacy missing behavior keeps its existing codes and detail with the error-table remediation hint and no recovery guidance: `change.schema.invalid` with the no-contract-is-stored detail (`no contract is stored`) for `contract show`, `workflow status` and `brief change`, `lint.target.missing` for `lint change` and `change.ref.unresolved` for `preflight`. No migration logic, automatic repair, artifact write, created contract, compatibility-projection change or prompt change is added; the guidance is message-only.
+
 ### 3.6 `workflow reopen`
 
 `workflow reopen <ref> <state> --reason <RFIND-nn|VFACT-nn>` appends one `phase.transition` with operation `reopen` and records the reason in the landing commit's body. Only an `RFIND-` finding reference or a `VFACT-` verified fact reference is accepted. The reopened state becomes the first not-completed state of the shape's order, so the change returns to it.
@@ -152,6 +156,50 @@ A phase title that is not a verb phrase with an object is refused `change.phase.
 - A guard that cannot observe a required fact records nothing and leaves the fold where it was.
 - A handover entry over its bound or a document over its bound is refused with nothing landed.
 - A commit that combines `--phase` and `--from-phase` is refused as an invocation error.
+- A contract read over a legacy, schema-incompatible or corrupt change folder is refused with the classified code and the shared one-line recovery guidance in `summary` and `remediationHint` in both human stderr and the `--json` error envelope; non-legacy missing-contract behavior stays unchanged and no artifact byte is written.
+
+### 3.11 Lifecycle compaction boundaries
+
+Two of the three qualifying compaction boundaries live in this family; the
+`review-boundary` is specified in [Finding Life Cycle](feature-finding-lifecycle.md).
+Each command runtime accepts an optional `CompactionBoundarySeam` carrying policy
+resolution, optional `profile`/`model` seam scope, a separate observation-only
+`CompactionUsageObserver`, an invocation-only `CompactionPort` and a telemetry
+sink ([Harness Adapters](feature-harness-adapters.md)). The policy comes from the
+`compaction` branch through `resolveCompactionSettings(values, origins, scope)`
+([Configuration Layer](feature-config-layer.md)).
+
+| Boundary | Qualifying command | Scope evaluated |
+|---|---|---|
+| `phase-boundary` | `step done` completing the final declared step of a phase | recorded role (explicit `--role`, else the phase executor, else `coder`) plus seam `profile`/`model` |
+| `workflow-boundary` | successful `workflow next` | no role, seam `profile`/`model` only |
+| `review-boundary` | successful `review verdict` | reader role (`pre-code-reader`/`reviewer`) plus seam `profile`/`model` ([Finding Life Cycle](feature-finding-lifecycle.md)) |
+
+The policy is resolved before the landing; an invalid policy refusal fails
+closed with the configuration failure before any step, completion or verdict
+event is appended. A disabled branch, a boundary flag set to `false`, a scoped
+opt-out or an invalid boundary stops before observing usage; an absent or
+unobserved observer, an invalid count, or an observer throw/rejection fabricates
+no token count. Only a boundary whose observed `currentTokens` is at or above the
+resolved soft limit triggers:
+
+- With no port attached, the command success payload carries `data.compaction`
+  with `recommended: true`, `reason` (`phase-boundary` or `workflow-boundary`),
+  `currentTokens` and `softLimit`.
+- With an attached port, `invoke` receives `{ changeRef, boundary, currentTokens,
+  softLimit, scope }` once, no `data.compaction` appears, and a port failure is
+  non-gating.
+- Either way, one bounded aggregate-only telemetry record is attempted with
+  outcome `directive` or `port-invoked`; the append failure is non-gating and no
+  record is written below threshold, on disabled/opted-out policy or boundary, on
+  unobserved usage, or on a non-boundary path.
+
+Non-boundary paths never evaluate compaction: a mid-phase `step done`, an
+already-done final step replay, `step reopen`, `workflow status` and
+`workflow reopen` produce no directive, invoke no observer or port and append no
+telemetry. The shipped production composition supplies the policy resolver and
+host-local telemetry sink but attaches no live usage observer and no port, so a
+boundary in production observes no usage and never fabricates a token count.
 
 ## 4. Technical Architecture & Codebase Map
 
@@ -213,6 +261,8 @@ The machine payload is the authority. The human render prints the state, the pha
 ## 7. Operational and Support
 
 ### 7.1 Configuration
+
+The family adds no configuration key of its own; the compaction boundaries read the typed `compaction` branch through the injected resolver ([Configuration Layer](feature-config-layer.md)).
 
 The family adds no configuration key of its own. The branch name and the tracker column are read from the change's own facts. The messages it lands read the `message` branch of the [configuration layer](feature-config-layer.md): `message.templates` overrides the shipped templates and `message.trackerPrefixes` declares the tracker prefix set the single-change-ref rule reads. The family's one tracker read is the optional `ticketBound` guard fact: it reads the work item observation, treats `observed` as bound and `not-found` as observed unmet, and degrades to unknown at exit 0 when the tracker or the credential is unreadable, so a missing or rejected tracker credential never refuses the family and never issues a credential-triggered refusal.
 
