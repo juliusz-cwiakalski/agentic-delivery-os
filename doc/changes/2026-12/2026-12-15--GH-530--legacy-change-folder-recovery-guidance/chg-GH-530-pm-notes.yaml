@@ -64,3 +64,9 @@ notes:
   - text: "Quality-gates failure diagnosis (@fixer): no deterministic GH-530 failure. All fast sub-gates passed individually; standalone `pnpm test` passed 16277 pass / 4 skip / 0 fail. The aggregate failure is an unrelated pre-existing host-load performance flake in tests/checks/spend-join-performance.test.ts:18 (TC-SPEND-011, last changed by d386325b2/GH-434, outside the change diff): p95=2041.70ms vs budget 2000ms; isolated re-run passes. No fix applied; working tree clean. Re-running the delivery quality-gates recorder `jaiship verify gates GH-530 --quality-gates`."
     type: info
     date: "2026-12-15"
+  - text: "Quality gates PASS recorded: second `jaiship verify gates GH-530 --quality-gates` run (BUN_OPTIONS=--timeout=15000, GIT_CONFIG_GLOBAL=/dev/null, ~32.7m) appended delivery.quality-gates.v1 gate.outcome at events.jsonl sequence 70 for HEAD 4a6dd85c0835d4adac745f70daeaa786569d97f6 with all 8 declared gates verdict pass reason aggregate-check-passed (tests, lint, format, typecheck, boundaries, prompt-conformance, help-guide-coverage, exports-parity); CLI exited 2 fallback.internal after appending the passing outcome (known post-append human-renderer defect from GH-526/GH-527/GH-533; the recorded outcome is valid and no suite failed). Log tmp/run-logs-runner/2026-12-15/194758-verify-gates-GH-530-quality-gates.log. Range lint verdict earlier PASS 56 commits 0 offending; advancing gates -> dod."
+    type: info
+    date: "2026-12-15"
+  - text: "Retro — `jaiship verify gates GH-530 --quality-gates` again exited 2 fallback.internal after appending the passing delivery.quality-gates.v1 outcome (same known post-append renderer defect recorded on GH-526/GH-527/GH-533). No rerun needed because the outcome is recorded; out-of-scope product defect, not remediated in this change; follow-up ticket proposal carried in the earlier retro note."
+    type: retro
+    date: "2026-12-15"
