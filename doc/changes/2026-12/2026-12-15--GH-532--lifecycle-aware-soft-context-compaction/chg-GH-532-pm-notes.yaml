@@ -64,3 +64,12 @@ notes:
   - text: "Retro — aggregate gate surfaced pre-existing base lint errors. What happened: `pnpm check` in PH-05-S02 failed at lint on two noNonNullAssertion errors in lane-executor.ts and lanes.ts that are identical on base 1b719bdcd and untouched by this branch, so the first full aggregate run happened only at the last phase and blocked step landing. Why missed: no earlier step ran the full lint gate and the base itself is lint-dirty on these two files. Prevent recurrence: run the full aggregate gate or at least lint on the touched tree earlier in delivery; when the base carries lint errors the change must cite them as verified facts and declare the remediation paths before PH-05."
     type: retro
     date: "2026-12-15"
+  - text: "Owner answer: OQ-01 question ref 1 answered by CEO adopting the declared default (commit 3f1e7e6ab, open-items revision 4, questions empty): no live harness compaction adapter or production usage observer in this change; that work is a separate ticket. No production token figure is fabricated."
+    type: decision
+    date: "2026-12-15"
+  - text: "Delivery PH-05-S02/S03 gate verdict: local aggregate quality gate `pnpm check` run with the CEO-disclosed local-host accommodation `BUN_OPTIONS=--timeout=15000 GIT_CONFIG_GLOBAL=/dev/null` (CI default 5s remains authoritative; log tmp/tmpdir/gh532-pnpm-check-10.log). lint, format:check, typecheck, changeset-precheck (five-package minor changeset, testkit absent) and the post-test chain passed; 16,306 tests passed, 4 skipped, 2 shared-host-sensitive tests failed (state-fence-wait 10,712ms vs 8,060ms; dispatch-parity-battery TC-PARITY-003 60s timeout). Both passed isolated on a quieter host (state-fence-wait 9/9; parity 11/11 on rerun). An earlier full run (gh532-pnpm-check-9.log) failed only projects-performance TC-PROJ-037 p95 651ms vs 500ms, also passing isolated 2/2. No GH-532 feature, acceptance or doc-conformance test failed. doc-distribution-guard PASS (96 docs, no drift); no dependency, package or CI job added."
+    type: info
+    date: "2026-12-15"
+  - text: "Retro — shared-host contention forced repeated full aggregate gate reruns (~33-48 min each) that each failed only a different load-sensitive timing test (5s Bun timeouts, latency floors, concurrency rehearsal) while all GH-532 suites passed. Prevent recurrence: use the disclosed local BUN_OPTIONS timeout accommodation, check host load first, and isolate confirmed host-load-sensitive timing suites instead of rerunning the whole battery."
+    type: retro
+    date: "2026-12-15"
