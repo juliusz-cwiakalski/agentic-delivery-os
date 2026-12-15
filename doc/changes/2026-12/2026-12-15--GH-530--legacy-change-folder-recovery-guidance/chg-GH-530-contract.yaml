@@ -249,7 +249,7 @@ work:
     - {name: "cmd-doc", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["thin-coverage", "contract"]
+  active: ["thin-coverage", "contract", "irreversible"]
   removed: []
   risks: []
 notes:
