@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-532"
-revision: 3
+revision: 4
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-ec55ef80d8bb6c29a57cfc4ea8613276"
+  key: "idem-8f3e629514957bdc93cd189dc4213b22"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "OQ-01: Should this change deliver a live harness compaction adapter or a production usage observer that reads current session context usage from existing session-total or telemetry surfaces where a session is known?"
-    owner: "owner"
-    askedAt: "2026-12-15T04:58:28.339Z"
-    expires: "2026-12-17T23:59:59Z"
-    default: "No for this change: contract defines the separate injected CompactionUsageObserver and invocation-only CompactionPort; production supplies no live port or usage observer, so qualifying boundaries observe no usage and emit no directive, port call or telemetry, and no token count is fabricated; a live adapter or production observer is a separate ticket unless the owner directs otherwise."
+questions: []
 decisions: []
