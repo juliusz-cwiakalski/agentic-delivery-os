@@ -579,9 +579,10 @@ const HARNESS_BRANCH = {
  * `lane.liveness-interval` is the lane liveness evaluation cadence in
  * milliseconds (integer > 0). `lane.restart-budget` is the per-delivery restart
  * bound (integer >= 0; zero is a valid admit-no-restarts policy).
- * `lane.worktree-root` is the root under which lane worktrees are created (a
- * path string; unset means the sibling-of-main-checkout default derived at
- * dispatch time). `lane.disable-worktrees` is the worktree-lane exception
+ * `lane.worktree-root` is the root under which managed lane worktrees are
+ * created as `<worktree-root>/<cloneKey>/<ref>` (a path string; unset means the
+ * managed `<hostRoot>/worktrees` default derived at dispatch time, GH-528
+ * DEC-01). `lane.disable-worktrees` is the worktree-lane exception
  * (boolean; unset or false keeps worktree lanes on). `lane.disable-peak-pausing`
  * is the automatic peak-pausing exception (boolean; unset or false keeps
  * pausing on, true supplies no in-flight watch). `lane.max-concurrent-lanes`
@@ -871,9 +872,10 @@ export type LaneSettings = {
   /** Restarts per delivery; zero admits no restarts. */
   readonly restartBudget: number;
   /**
-   * The lane worktree root (GH-404 DM-3); absent means the
-   * sibling-of-main-checkout default derived from the clone's physical
-   * location at dispatch time.
+   * The managed lane worktree root (GH-404 DM-3; GH-528 DEC-01); absent means
+   * `<hostRoot>/worktrees` derived from the resolved host state root at
+   * dispatch time, and every placement nests under
+   * `<worktree-root>/<cloneKey>/<ref>`.
    */
   readonly worktreeRoot?: string;
   /**

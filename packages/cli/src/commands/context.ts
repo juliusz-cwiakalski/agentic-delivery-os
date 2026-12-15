@@ -13,6 +13,7 @@ import {
   type ContextBundleBuildInput,
   type ContextBundleTicket,
   contextSectionValues,
+  type LocalStateScopes,
   readContextSection,
   selectBundleSections,
 } from "@delivery-os/core";
@@ -26,7 +27,11 @@ import {
   type ReadTelemetryRecord,
 } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
-import { renderContextBundleText, renderContextSectionText } from "../output/context-text.js";
+import {
+  renderContextBundleText,
+  renderContextScopesText,
+  renderContextSectionText,
+} from "../output/context-text.js";
 
 /** One stored contract read, the same shape the `contract` family consumes. */
 export type ContextReadResult =
@@ -71,6 +76,13 @@ export type ContextCommandRuntime = {
   readonly state?: (changeRef: string) => string;
   readonly handover?: (changeRef: string, phase: string) => unknown;
   readonly appendRead?: (record: ReadTelemetryRecord, changeRef: string) => ContextReadAppend;
+  /**
+   * Resolve the three local-state scopes for a change: workstation, the
+   * repository-shared local scope and the per-change local scope (GH-528
+   * DEC-02). Optional so embedders that never serve `context scopes` keep
+   * composing without it.
+   */
+  readonly scopes?: (changeRef: string, changeFolder: string) => LocalStateScopes;
   readonly nowIso: () => string;
 };
 
@@ -264,7 +276,30 @@ const getHandler = async (
   };
 };
 
-const VERBS = ["bundle", "get"] as const;
+const scopesHandler = async (
+  runtime: ContextCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Promise<Record<string, unknown>> => {
+  const ref = refOf(flags, positionals);
+  if (!isChangeRef(ref)) {
+    return invocationFailure("context scopes requires: scopes <ref>");
+  }
+  const read = runtime.read(ref);
+  if (!read.ok) return changeFailure(read.code, read.detail);
+  if (runtime.scopes === undefined) {
+    return invocationFailure("context scopes is not composed in this runtime");
+  }
+  return {
+    data: {
+      arm: "context",
+      ref,
+      scopes: runtime.scopes(ref, read.folder),
+    },
+  };
+};
+
+const VERBS = ["bundle", "get", "scopes"] as const;
 
 /** Build the `context` command definition over the injected runtime. */
 export const createContextCommandDefinition = (
@@ -277,13 +312,16 @@ export const createContextCommandDefinition = (
   humanText: (data) => {
     const bundle = renderContextBundleText(data);
     if (bundle !== undefined) return bundle;
-    return renderContextSectionText(data);
+    const section = renderContextSectionText(data);
+    if (section !== undefined) return section;
+    return renderContextScopesText(data);
   },
   exitProjection: (data) => (bundleRefused(data) ? "user-validation" : "success"),
   handler: ({ flags, positionals }) => {
     const verb = positionals[0];
     if (verb === "bundle") return bundleHandler(runtime, flags, positionals);
     if (verb === "get") return getHandler(runtime, flags, positionals);
+    if (verb === "scopes") return scopesHandler(runtime, flags, positionals);
     return invocationFailure(`context requires one of: ${VERBS.join(", ")}`);
   },
 });

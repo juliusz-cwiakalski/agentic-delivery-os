@@ -18,6 +18,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { join } from "node:path";
 import {
   acquireFileConfig,
   affectedRepositoryTargets,
@@ -2314,6 +2315,8 @@ export type CloseoutComposition = {
   readonly provider: CloseoutProviderRuntime;
   readonly git: CloseoutGitRuntime;
   readonly state: CloseoutStateRuntime;
+  /** The per-change local scratch cleanup hook (GH-528 AC-05). */
+  readonly cleanupChangeLocal?: CloseoutRunInput["cleanupChangeLocal"];
   readonly nowIso: () => string;
   readonly newFenceToken: () => string;
   /**
@@ -2446,6 +2449,12 @@ export type CloseoutCompositionOptions = {
   readonly telemetry?: CloseoutTelemetryRuntime;
   /** The resolved harness configuration used to construct the capture capability. */
   readonly harness?: HarnessSettings;
+  /**
+   * Resolve one ref's absolute change folder (GH-528 AC-05). Present, the
+   * composition derives the per-change `.local` cleanup hook from it so a
+   * merged applied closeout removes only `<changeFolder>/.local`.
+   */
+  readonly changeFolderOf?: (workItemRef: string) => string | undefined;
   /**
    * GH-490 PH-05: co-build the first closeout.operation record with the
    * change's `spend-row` async intent through the seam. The production
@@ -3396,6 +3405,18 @@ export const createCloseoutComposition = (
       nowMs: closeoutNowMs(),
       ...(hook.handle === undefined ? {} : { handle: hook.handle }),
     });
+  const cleanupChangeLocal: CloseoutRunInput["cleanupChangeLocal"] | undefined =
+    options.changeFolderOf === undefined
+      ? undefined
+      : (hook: { readonly workItemRef: string }): void => {
+          const changeFolder = options.changeFolderOf?.(hook.workItemRef);
+          if (changeFolder === undefined || changeFolder.length === 0) return;
+          try {
+            rmSync(join(changeFolder, ".local"), { recursive: true, force: true });
+          } catch {
+            // Fail-open: cleanup never changes a landed closeout verdict.
+          }
+        };
   return {
     planFacts,
     provider,
@@ -3415,6 +3436,7 @@ export const createCloseoutComposition = (
     diffReadFor: (workItemRef) => diffReads.get(workItemRef),
     ...(telemetry === undefined ? {} : { telemetry }),
     ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
+    ...(cleanupChangeLocal === undefined ? {} : { cleanupChangeLocal }),
     capsuleExpected: (workItemRef) => capsuleExpectedEvents(options.store, workItemRef),
   };
 };
@@ -3468,6 +3490,9 @@ export const createCloseoutCommandRuntime = (
       ...(composition.sweepLaneLogs === undefined
         ? {}
         : { sweepLaneLogs: composition.sweepLaneLogs }),
+      ...(composition.cleanupChangeLocal === undefined
+        ? {}
+        : { cleanupChangeLocal: composition.cleanupChangeLocal }),
     });
   };
   return {

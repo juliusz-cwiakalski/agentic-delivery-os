@@ -3720,7 +3720,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/output/sync-text.ts": ["renderSyncText"],
   "cli/src/output/commit-text.ts": ["renderCommitHuman"],
   "cli/src/output/change-brief-text.ts": ["renderChangeBriefText"],
-  "cli/src/output/context-text.ts": ["renderContextBundleText", "renderContextSectionText"],
+  "cli/src/output/context-text.ts": [
+    "renderContextBundleText",
+    "renderContextScopesText",
+    "renderContextSectionText",
+  ],
   "cli/src/output/plan-text.ts": [
     "serializePlanDiffText",
     "serializePlanOverlapText",
@@ -4323,7 +4327,9 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "projectsContainerPath",
     "resolveHostStateRoot",
     "resolveLaneWorktreePlacement",
+    "resolveLocalStateScopes",
     "resolveCloneScope",
+    "scopeProjectKey",
     "selectHostStateRoot",
     "sanitizeProjectBasename",
     "serializeProjectIdentityMarker",

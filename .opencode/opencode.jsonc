@@ -2,20 +2,36 @@
   "$schema": "https://opencode.ai/config.json",
   "default_agent": "pm",
   // A lane's read, grep and edit tools are confined to its checkout, its
-  // worktree and the product's default state root (TDR-0089 C-1). Rules are
-  // ordered and the last match wins; `external_directory` is checked before a
-  // read, grep or edit of an external path, and a denial names the external
-  // directory boundary. Shell, glob and list are not contained and the withdrawn
+  // worktree, the repository-shared local scope and the product's default
+  // state root (TDR-0089 C-1, GH-528 DEC-06). Rules are ordered and the last
+  // match wins; `external_directory` is checked before a read, grep or edit of
+  // an external path, and a denial names the external directory boundary.
+  // Managed sibling worktrees under `worktrees/**` stay external-denied while
+  // the active worktree (the lane's location) and the repository-shared local
+  // scope are carved out; the base `.env` ask rules are restated after the
+  // state-root read allow so a managed worktree does not gain an unconditional
+  // env read. Shell, glob and list are not contained and the withdrawn
   // tool-call bound's live source is absent on harness 2.3.2; each is a #468
   // residual, not a claim of this block.
   "permissions": [
     { "action": "external_directory", "resource": "*", "effect": "deny" },
     { "action": "external_directory", "resource": "~/.jaiship-state/*", "effect": "allow" },
     { "action": "external_directory", "resource": "~/.jaiship-state/**", "effect": "allow" },
+    { "action": "external_directory", "resource": "~/.jaiship-state/worktrees/*", "effect": "deny" },
+    { "action": "external_directory", "resource": "~/.jaiship-state/worktrees/**", "effect": "deny" },
+    { "action": "external_directory", "resource": "~/.jaiship-state/projects/*/local/*", "effect": "allow" },
+    { "action": "external_directory", "resource": "~/.jaiship-state/projects/*/local/**", "effect": "allow" },
     { "action": "read", "resource": "~/.jaiship-state/*", "effect": "allow" },
     { "action": "read", "resource": "~/.jaiship-state/**", "effect": "allow" },
+    { "action": "read", "resource": "*.env", "effect": "ask" },
+    { "action": "read", "resource": "*.env.*", "effect": "ask" },
+    { "action": "read", "resource": "*.env.example", "effect": "allow" },
     { "action": "edit", "resource": "~/.jaiship-state/*", "effect": "deny" },
-    { "action": "edit", "resource": "~/.jaiship-state/**", "effect": "deny" }
+    { "action": "edit", "resource": "~/.jaiship-state/**", "effect": "deny" },
+    { "action": "edit", "resource": "~/.jaiship-state/worktrees/*", "effect": "allow" },
+    { "action": "edit", "resource": "~/.jaiship-state/worktrees/**", "effect": "allow" },
+    { "action": "edit", "resource": "~/.jaiship-state/projects/*/local/*", "effect": "allow" },
+    { "action": "edit", "resource": "~/.jaiship-state/projects/*/local/**", "effect": "allow" }
   ],
   "mcp": {
     "github-mcp": {

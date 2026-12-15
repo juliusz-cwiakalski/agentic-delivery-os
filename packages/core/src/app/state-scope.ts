@@ -407,25 +407,31 @@ export const stateScopeRoots = (outcome: CloneScopeOutcome): StateScopeRoots => 
 });
 
 /**
- * The lane worktree placement facts (GH-404 F-2, DM-3), derived from the
- * clone's PHYSICAL location: the effective worktree root (the explicit
- * `lane.worktree-root` setting wins; absent takes the sibling-of-main-checkout
- * default) and the deterministic worktree path. The worktree is provisioned
- * DETACHED at the base tip — no lane branch is ever created (review
- * remediation, Decision 1). The clone identity and state-root derivations
- * above are untouched (TC-IDENT-001's pin stands); this is the one additive
- * placement rule, and it never accepts a symlinked alias — the composition
- * tier resolves the clone's real path once and supplies it here (NFR-7).
+ * The lane worktree placement facts (GH-404 F-2, DM-3; GH-528 DEC-01),
+ * derived from the resolved host state root and the clone identity key: the
+ * effective worktree root (the explicit `lane.worktree-root` setting wins;
+ * absent takes `<host-root>/worktrees`) and the deterministic worktree path
+ * `<worktree-root>/<project-key>/<ref>`. The worktree is provisioned DETACHED
+ * at the base tip — no lane branch is ever created (review remediation,
+ * Decision 1). The clone identity and state-root derivations above are
+ * untouched; this is the one placement rule, and the composition tier supplies
+ * the already-resolved host root and project key.
  */
 export type LaneWorktreePlacement = {
   readonly worktreeRoot: string;
   readonly worktreePath: string;
 };
 
+/** The project key a scope contributes to managed placement (literal `unbound` outside a project). */
+export const scopeProjectKey = (outcome: CloneScopeOutcome): string =>
+  outcome.scope.kind === "project" ? outcome.scope.cloneKey : PROJECT_UNBOUND_SEGMENT;
+
 export const resolveLaneWorktreePlacement = (input: {
-  /** The clone's realpath-resolved location, supplied by the composition tier. */
-  readonly physicalCheckoutRoot: string;
-  /** The resolved `lane.worktree-root` setting; absent is the sibling default. */
+  /** The resolved host state root, supplied by the composition tier. */
+  readonly hostRoot: string;
+  /** The clone identity key; literal `unbound` outside project scope. */
+  readonly cloneKey: string;
+  /** The resolved `lane.worktree-root` setting; absent takes the managed default. */
   readonly configuredWorktreeRoot?: string;
   readonly ref: string;
 }): LaneWorktreePlacement => {
@@ -433,15 +439,43 @@ export const resolveLaneWorktreePlacement = (input: {
     ...(input.configuredWorktreeRoot === undefined
       ? {}
       : { configuredRoot: input.configuredWorktreeRoot }),
-    physicalCheckoutRoot: input.physicalCheckoutRoot,
+    hostRoot: input.hostRoot,
   });
   return {
     worktreeRoot,
     worktreePath: laneWorktreePath({
       worktreeRoot,
-      physicalCheckoutRoot: input.physicalCheckoutRoot,
+      cloneKey: input.cloneKey,
       ref: input.ref,
     }),
+  };
+};
+
+/** The three resolved local-state scopes (GH-528 DEC-02). */
+export type LocalStateScopes = {
+  /** The workstation state root (`<host-root>`). */
+  readonly workstation: string;
+  /** The clone's repository-shared local state, surviving worktree removal. */
+  readonly repositoryShared: string;
+  /** The per-change local scratch inside the resolved change folder. */
+  readonly changeLocal: string;
+};
+
+/**
+ * Resolve the three local-state scopes from the resolved clone scope and the
+ * resolved change folder: workstation `<hostRoot>`, repository-shared
+ * `<projectStateRoot>/local` and per-change `<changeFolder>/.local`
+ * (GH-528 DEC-02, API-4).
+ */
+export const resolveLocalStateScopes = (input: {
+  readonly scope: CloneScopeOutcome;
+  readonly changeFolder: string;
+}): LocalStateScopes => {
+  const roots = stateScopeRoots(input.scope);
+  return {
+    workstation: roots.hostRoot,
+    repositoryShared: `${trimTrailingSeparators(roots.projectRoot)}/local`,
+    changeLocal: `${trimTrailingSeparators(input.changeFolder)}/.local`,
   };
 };
 

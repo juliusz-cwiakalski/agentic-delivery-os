@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-CONTEXT-BUNDLE
 status: Current
 created: 2026-12-07
-last_updated: 2026-12-10
+last_updated: 2026-12-15
 owners: ["engineering"]
 service: delivery-os
-summary: "The just-in-time role bundle and on-demand section read: ten bundle roles with tool-held mandatory section sets, the declared section order, a deterministic sha256 bundle hash, a missing list with one reason per absent section, the phase contextFor add-on that may widen and never narrow a role's set, three measures with a single warning that never truncates, the host-local read-telemetry JSONL store and its bundle/fetch records, and the fetch-rate and served-read amplification report the change brief carries."
+summary: "The just-in-time role bundle and on-demand section read: ten bundle roles with tool-held mandatory section sets, the declared section order, a deterministic sha256 bundle hash, a missing list with one reason per absent section, the phase contextFor add-on that may widen and never narrow a role's set, three measures with a single warning that never truncates, the host-local read-telemetry JSONL store and its bundle/fetch records, the fetch-rate and served-read amplification report the change brief carries, and the `context scopes <ref>` verb exposing the three resolved local-state scopes (workstation, repository-shared and per-change) in machine and human output."
 links:
-  related_changes: ["GH-436", "GH-437"]
+  related_changes: ["GH-436", "GH-437", "GH-528"]
   related_decisions: ["ODR-0008"]
   contracts:
     - "packages/core/src/contracts/context-bundle.ts"
@@ -16,8 +16,10 @@ links:
     - "packages/core/src/domain/context-bundle.ts"
     - "packages/core/src/domain/bundle-measures.ts"
     - "packages/core/src/domain/change-brief.ts"
+    - "packages/core/src/app/state-scope.ts"
     - "packages/adapters/src/host/read-telemetry-store.ts"
     - "packages/cli/src/commands/context.ts"
+    - "packages/cli/src/output/context-text.ts"
 ---
 
 # Feature: Context Bundle
@@ -28,7 +30,7 @@ links:
 
 A context bundle is a deterministic projection of one change contract for one role at one moment. It answers the role's question without a whole-file read: it serves the role's mandatory sections in the declared order, names every mandatory section the contract cannot produce, stamps the contract revision and a sha256 bundle hash, and reports the measures that show whether the projection spends more attention than the role needs. The bundle is not a second artifact. It is derived from the contract, the role, the state, the phase, the active flags, the optional ticket read and the optional confirmed handover.
 
-The command family is `context`. `context bundle` builds the whole set; `context get` serves one section identifier on demand, which is also the identifier the bundle prints. Both are read-only over the committed scope. A served bundle appends one host-local read record; a fetch appends one fetch record. Neither writes a capsule event, a commit, an artifact byte or a worktree change.
+The command family is `context`. `context bundle` builds the whole set; `context get` serves one section identifier on demand, which is also the identifier the bundle prints; `context scopes <ref>` exposes the three resolved local-state scopes for a change. All three are read-only. A served bundle appends one host-local read record; a fetch appends one fetch record; `context scopes` appends no read record. None writes a capsule event, a commit, an artifact byte or a worktree change.
 
 The tool holds the mandatory set per role. A change contract may widen a role's set on one phase through `contextFor`, and an exclusion that names a mandatory section is ignored and disclosed, so a phase never removes a section the role must read. The bundle is served whole even when it exceeds its shape's warning line; the warning names the measure and the sections that carry the excess and truncates nothing.
 
@@ -51,10 +53,21 @@ The tool holds the mandatory set per role. A change contract may widen a role's 
 
 ```text
 jaiship context bundle <ref> --for <role> [--phase <PH-nn>] [--ref <ref>]
-jaiship context get <ref> --section <id> --role <role> [--phase <PH-nn>] [--reason <text>]
+jaiship context get <ref> --section <id> --role <role> [--phase <PH-nn>] [--reason <text>] [--ref <ref>]
+jaiship context scopes <ref> [--ref <ref>]
 ```
 
 `--for` and `--role` select the same role. `--ref` reads the named change from outside a lane, which is how a reviewer receives a bundle in a plain checkout. `--section` accepts a section name or a section name with one item identifier (`criteria.AC-02`, `work.PH-03`, `handover.PH-05`). The global `--json`, `--verbose` and `--pretty` flags are accepted. No verb reads stdin and none prompts. A missing role, a missing reference or an unknown section is an invocation or `change.*` refusal before any read record is written.
+
+`context scopes <ref>` returns the context data payload `data.arm: "context"`, `data.ref` and `data.scopes` with the three resolved paths (GH-528 DEC-02, API-4):
+
+| Key | Meaning |
+|---|---|
+| `workstation` | `<hostRoot>` — the workstation state scope (`~/.jaiship-state/**` by default) |
+| `repositoryShared` | `<projectStateRoot>/local` — the clone's repository-shared local scope (`~/.jaiship-state/projects/<cloneKey>/local`), shared by linked worktrees and surviving worktree removal |
+| `changeLocal` | `<changeFolder>/.local` — the per-change local scratch scope |
+
+The human render prints the same three resolved paths with `workstation:`, `repositoryShared:` and `changeLocal:` labels. An invalid or unresolved ref is refused with the existing context/change identities, and the verb adds no capsule event, commit, artifact byte or state record.
 
 ### 3.2 The ten roles and their mandatory sets
 
@@ -137,8 +150,9 @@ The builder is a pure function of the parsed contract and the injected reading f
 | `packages/core/src/contracts/read-telemetry.ts` | The read-record schema, kinds and keys. |
 | `packages/adapters/src/host/read-telemetry-store.ts` | The host-local JSONL store, its path and its atomic append and read. |
 | `packages/core/src/domain/change-brief.ts` | The `brief change` projection that carries `readTelemetry`. |
-| `packages/cli/src/commands/context.ts` | The `bundle` and `get` handlers and their refusals. |
-| `packages/cli/src/output/context-text.ts` | The human bundle and section render. |
+| `packages/core/src/app/state-scope.ts` | The pure `resolveLocalStateScopes` resolver: workstation `<hostRoot>`, repository-shared `<projectStateRoot>/local` and per-change `<changeFolder>/.local`. |
+| `packages/cli/src/commands/context.ts` | The `bundle`, `get` and `scopes` handlers and their refusals. |
+| `packages/cli/src/output/context-text.ts` | The human bundle, section and scopes render. |
 
 ### 4.3 API and data architecture
 
@@ -168,7 +182,7 @@ The machine payload is the authority. The human render names each section and th
 | Behaviour | `tests/behaviour/context-bundle-mandatory-set.test.ts` | An excluded mandatory section is still served |
 | Behaviour | `tests/behaviour/context-bundle-warning-line.test.ts` | An over-line bundle is served with one warning |
 | Behaviour | `tests/behaviour/context-bundle-determinism.test.ts` | Two builds are byte-identical with the same hash |
-| Behaviour | `tests/behaviour/context-get-section.test.ts` | One section is fetched and one record is written |
+| Behaviour | `tests/behaviour/context-get-section.test.ts` | One section is fetched and one record is written; `context scopes` returns the three resolved local-state scopes in machine and human form and refuses an invalid or unresolved ref with the existing identities |
 | Behaviour | `tests/behaviour/context-read-telemetry.test.ts` | A read leaves no committed byte |
 | Behaviour | `tests/behaviour/bundle-measures-amplification.test.ts` | The fetch rate and the amplification for the fixture change |
 | Behaviour | `tests/behaviour/change-surface-entrypoint.test.ts` | The family through the shipped entrypoint |

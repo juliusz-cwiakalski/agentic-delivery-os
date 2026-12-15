@@ -436,3 +436,293 @@ describe("TC-ENGINE-065 the lifecycle prose names the engine and the fallback", 
     }
   });
 });
+
+describe("TC-ENGINE-067 the managed worktree hierarchy and scoped local state are reconciled", () => {
+  const render = (relative: string): string => {
+    const text = read(relative);
+    expect(relative).toMatch(/\S/);
+    expect(text.length).toBeGreaterThan(0);
+    return normalized(text);
+  };
+
+  const tokens: readonly (readonly [string, readonly string[]])[] = [
+    [
+      "doc/spec/features/feature-config-layer.md",
+      [
+        "<worktree-root>/<cloneKey>/<ref>",
+        "<hostRoot>/worktrees",
+        "lane.worktree-root",
+        "three local-state scopes",
+        "~/.jaiship-state/projects/*/local/**",
+        "read *.env",
+        "`read *.env.example`",
+      ],
+    ],
+    [
+      "doc/spec/features/feature-dispatch-engine.md",
+      [
+        "<worktree-root>/<cloneKey>/<ref>",
+        "<hostRoot>/worktrees",
+        "Recorded worktree paths remain authoritative",
+        "jaiship context scopes <ref>",
+        "<hostRoot>/projects/<cloneKey>/local",
+        "doc/changes/**/.local/",
+        "doc/changes/.+/\\.local/",
+        "sibling worktrees",
+        "`.env`",
+      ],
+    ],
+    [
+      "doc/spec/features/feature-state-layer.md",
+      [
+        "Three local-state scopes",
+        "workstation scope",
+        "repository-shared scope",
+        "per-change scope",
+        "jaiship context scopes <ref>",
+        'data.arm: "context"',
+        "workstation",
+        "repositoryShared",
+        "changeLocal",
+        "`~/.jaiship-state/worktrees/*`",
+        "`~/.jaiship-state/worktrees/**`",
+        "`~/.jaiship-state/projects/*/local/*`",
+        "`~/.jaiship-state/projects/*/local/**`",
+        "`read *.env` ask",
+        "`read *.env.*` ask",
+        "`read *.env.example` allow",
+        "four edit-* seats",
+        "inside another state-root subtree",
+        "removed idempotently",
+      ],
+    ],
+    [
+      "doc/spec/features/feature-closeout.md",
+      [
+        "recorded lane worktree path remains authoritative",
+        "<changeFolder>/.local",
+        "removes `<changeFolder>/.local` idempotently",
+        "repository-shared local scope",
+        "refusal arm",
+        "doc/changes/**/.local/",
+      ],
+    ],
+    [
+      "doc/spec/features/feature-context-bundle.md",
+      [
+        "jaiship context scopes <ref>",
+        'data.arm: "context"',
+        "workstation",
+        "repositoryShared",
+        "changeLocal",
+        "<projectStateRoot>/local",
+        "appends no read record",
+      ],
+    ],
+    [
+      "doc/spec/features/feature-harness-adapters.md",
+      [
+        "`~/.jaiship-state/worktrees/*`",
+        "`~/.jaiship-state/worktrees/**`",
+        "`~/.jaiship-state/projects/*/local/*`",
+        "`~/.jaiship-state/projects/*/local/**`",
+        "`read *.env` ask",
+        "`read *.env.*` ask",
+        "`read *.env.example` allow",
+        "edit-* seats",
+        "explicit `lane.worktree-root`",
+        "inside another state-root subtree",
+      ],
+    ],
+    [
+      "doc/spec/features/feature-cli-entrypoint.md",
+      [
+        "context scopes",
+        "workstation",
+        "repositoryShared",
+        "changeLocal",
+        "per-change `.local` cleanup",
+        "`bundle`, `get`, `scopes`",
+      ],
+    ],
+    [
+      "doc/spec/features/feature-commit-primitive.md",
+      ["doc/changes/**/.local/", "doc/changes/.+/\\.local/", "COMMIT_FORBIDDEN_PATH_PATTERNS"],
+    ],
+    [
+      "doc/spec/features/feature-agents-and-commands.md",
+      [
+        "jaiship context scopes <ref>",
+        "workstation scope",
+        "repository-shared scope",
+        "per-change scope",
+        "`.ai/local/**` is checkout-local scratch only",
+        ".ados-claude/agents/*.md",
+      ],
+    ],
+    [
+      "AGENTS.md",
+      [
+        "three scopes",
+        "jaiship context scopes <ref>",
+        "`.ai/local/**` is checkout-local scratch only",
+        "<worktree-root>/<cloneKey>/<ref>",
+        "<hostRoot>/worktrees",
+        "doc/changes/**/.local/",
+        "~/.jaiship-state/projects/<cloneKey>/local",
+      ],
+    ],
+    [
+      "doc/guides/engine-first-operations.md",
+      [
+        "<worktree-root>/<cloneKey>/<ref>",
+        "<hostRoot>/worktrees",
+        "recorded worktree path remains authoritative",
+        "three scopes",
+        "jaiship context scopes <ref>",
+        "`~/.jaiship-state/worktrees/**`",
+        "`read *.env` ask",
+        "edit-denied for coder/pm/contract-author",
+      ],
+    ],
+    [
+      "doc/guides/change-lifecycle.md",
+      [
+        "three scopes",
+        "jaiship context scopes <ref>",
+        "<worktree-root>/<cloneKey>/<ref>",
+        "<hostRoot>/worktrees",
+        "doc/changes/**/.local/",
+        "removes it idempotently",
+        "`.env`/`.env.*` secret ask",
+      ],
+    ],
+    [
+      "doc/planning/oss-tooling/milestones/m6/commands/context.md",
+      [
+        "jaiship context scopes <ref>",
+        "Three verbs",
+        "Local-state scopes",
+        "scopes.workstation",
+        "scopes.repositoryShared",
+        "scopes.changeLocal",
+        'data.arm: "context"',
+        "appends no read-telemetry record",
+      ],
+    ],
+    [
+      "doc/quality/test-specs/test-spec-dispatch-engine.md",
+      [
+        "<worktree-root>/<cloneKey>/<ref>",
+        "<hostRoot>/worktrees",
+        "harness-lane-containment.test.ts",
+        "sibling worktrees external-denied",
+        "shared-local edit",
+        "`read *.env` ask",
+      ],
+    ],
+    [
+      "doc/quality/test-specs/test-spec-state-layer.md",
+      [
+        "resolveLocalStateScopes",
+        "workstation",
+        "repositoryShared",
+        "changeLocal",
+        "context scopes",
+        "harness-lane-containment.test.ts",
+        "per-change `.local`",
+      ],
+    ],
+    [
+      "doc/planning/oss-tooling/cli-command-registry.md",
+      [
+        "context scopes",
+        "workstation",
+        "repositoryShared",
+        "changeLocal",
+        "per-change `<changeFolder>/.local`",
+      ],
+    ],
+    [
+      "doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md",
+      [
+        "last_updated: 2026-12-15",
+        "GH-528",
+        "DEC-06",
+        "DEC-07",
+        "`external_directory` denies on `~/.jaiship-state/worktrees/*`",
+        "`~/.jaiship-state/projects/*/local/*`",
+        "`read *.env` ask",
+        "four edit-* seats",
+        "explicit `lane.worktree-root`",
+        "three local-state scopes",
+      ],
+    ],
+    ["doc/decisions/00-index.md", ["Amended by GH-528", "GH-528", "TDR-0089"]],
+  ];
+
+  test("every declared current-truth document and the decision record carry the new statements", () => {
+    expect(tokens.length).toBeGreaterThanOrEqual(17);
+    for (const [path, required] of tokens) {
+      expect(required.length).toBeGreaterThan(0);
+      const text = render(path);
+      for (const token of required) {
+        expect({ path, token, present: text.includes(token) }).toEqual({
+          path,
+          token,
+          present: true,
+        });
+      }
+    }
+  });
+
+  test("stale sibling-default and old placement claims are gone from the reconciled docs", () => {
+    for (const path of [
+      "doc/spec/features/feature-config-layer.md",
+      "doc/spec/features/feature-dispatch-engine.md",
+      "doc/quality/test-specs/test-spec-dispatch-engine.md",
+      "doc/guides/engine-first-operations.md",
+    ]) {
+      const text = render(path);
+      expect({ path, stale: text.includes("<checkout-basename>-<ref>") }).toEqual({
+        path,
+        stale: false,
+      });
+      expect({ path, stale: text.includes("sibling-of-main-checkout") }).toEqual({
+        path,
+        stale: false,
+      });
+    }
+  });
+
+  test("the five-package minor changeset exists and names the delivered surface", () => {
+    const path = ".changeset/gh-528-managed-worktree-root-scoped-local-state-minor.md";
+    const text = render(path);
+    for (const pkg of [
+      '"@delivery-os/core": minor',
+      '"@delivery-os/adapters": minor',
+      '"@delivery-os/cli": minor',
+      '"@delivery-os/mcp": minor',
+      '"@delivery-os/opencode": minor',
+    ]) {
+      expect({ pkg, present: text.includes(pkg) }).toEqual({ pkg, present: true });
+    }
+    for (const token of [
+      "<worktree-root>/<cloneKey>/<ref>",
+      "<hostRoot>/worktrees",
+      "jaiship context scopes <ref>",
+      "~/.jaiship-state/projects/*/local/**",
+      "doc/changes/**/.local/",
+    ]) {
+      expect({ token, present: text.includes(token) }).toEqual({ token, present: true });
+    }
+  });
+
+  test("the changeset and reconciled docs reference GH-528 where supported", () => {
+    expect(read("doc/spec/features/feature-config-layer.md")).toContain('"GH-528"');
+    expect(read("doc/spec/features/feature-harness-adapters.md")).toContain('"GH-528"');
+    expect(
+      read("doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md"),
+    ).toContain('related_changes: ["GH-427", "GH-528"]');
+  });
+});
