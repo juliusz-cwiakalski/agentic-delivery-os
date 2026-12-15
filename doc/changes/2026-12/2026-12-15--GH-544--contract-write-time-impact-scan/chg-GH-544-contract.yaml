@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-544"
-revision: 11
-generatedBy: "contract revise@0.1.0"
+revision: 12
+generatedBy: "contract set@0.1.0"
 title: "Contract write-time impact scan names pinning tests and documents"
 kind: "feature"
 changeType: "feat"
@@ -15,6 +15,8 @@ milestone: "M6: Efficient change delivery"
 goal:
   statement: "Every contract write through contract set and contract revise and every later lint change and preflight run reports each test or document that refers to a declared source path's identifiers or exported symbols unless the contract declares the pinning path in work or docs or answers it not affected with a reason, catching the omitted pin before the readiness reader runs."
   docs:
+    - "doc/00-index.md"
+    - "doc/planning/oss-tooling/milestones/m1/commands/lint.md"
     - "doc/spec/features/feature-contract.md"
     - "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md"
     - "doc/spec/features/feature-preflight.md"
@@ -30,23 +32,23 @@ goal:
     - "doc/guides/change-lifecycle.md"
   scope:
     in:
-      - "Add a pure domain impact-scan module that derives identifiers and exported symbols (including dotted code literals and backticked doc identifiers) from every declared existing source path and looks up matching references in tests/** and doc/** excluding doc/changes/**, deterministically, offline and bounded"
+      - "Add a pure domain impact-scan module that derives identifiers and exported symbols (including dotted code literals and backticked doc identifiers) from every declared existing source path under packages/, schemas/ or .opencode/ and looks up matching references in tests/** and doc/** excluding doc/changes/**, doc/decisions/**, doc/planning/** and doc/inception/**, deterministically, offline and bounded"
       - "Add an explicit typed not-affected answer under work.impactAnswers ({path, reason}) to the closed contract schema, parser, canonical emission, contract show rendering and schema tests; declaration stays a pinning path in work phase or step paths, proofs.tests paths or goal.docs"
       - "Refuse an undeclared and unanswered pin at contract set and contract revise write time with change.impact.undeclared naming the pinning file and linking identifier, writing zero bytes, no event and no commit; add the error-table row"
       - "Report the same undeclared pins in lint change step 4 and in a new preflight impact check (the eighth ordered check) with the pinning file and linking identifier before any readiness reader runs"
-      - "Reconcile current-truth docs and every error-table count pin, add the minor lockstep changeset for the five fixed packages, and record the post-landing first-eight-lane readiness measurement in GH-544 pm-notes"
+      - "Reconcile current-truth docs and every error-table count pin, add the minor lockstep changeset for the five fixed packages, and record the post-landing first-eight-lane readiness measurement as a GH-544 tracker comment tracked by a GH-544 open-items trigger"
     interfaces:
       - {id: "API-1", surface: "core impact scan domain module", impact: "added", contract: "packages/core/src/domain/impact-scan.ts exports pure sourceIdentifiersOf(path, text) returning the distinct sorted identifiers and exported symbols of a declared source file, evaluateImpactPins(input) returning the sorted distinct undeclared pins {sourcePath, path, identifier}, and the types ImpactFacts {sourceText(path), referencesOf(identifiers)} and ImpactReference {path, identifier}; exported through packages/core/src/domain/index.ts and packages/core/src/index.ts and listed in tests/structure/content-inventory.test.ts"}
       - {id: "API-2", surface: "contract work.impactAnswers field and machine schema", impact: "added", contract: "schemas/contract.schema.json and the closed parser/emitter admit optional work.impactAnswers as an array of closed {path, reason} objects whose path is a one-line path and whose reason is a non-empty one-line string; canonical emission emits it after work phases and commands and contract show renders each path and reason; an absent field keeps existing stored contracts byte-identical and an invalid entry is refused change.schema.invalid at its field"}
       - {id: "API-3", surface: "contract write-time impact gate", impact: "modified", contract: "ContractWriteRuntime gains optional impact?: ImpactFacts; after the delivered write-time invariant gate the transaction refuses contract set and contract revise with change.impact.undeclared when evaluateImpactPins finds a pinning file not declared in effective work phase or step paths, proofs.tests paths or goal.docs and not answered in work.impactAnswers; the refusal field names the pinning path, the detail names the declared source path and linking identifier, and zero bytes, no event and no commit land; add, add-batch, classify and path-sync unchanged and an absent impact fact skips only this check"}
-      - {id: "API-4", surface: "lint change and preflight impact reporting", impact: "modified", contract: "LINT_CHANGE_FAILURE_CODES gains change.impact.undeclared and LintChangeRuntime gains optional impact?: ImpactFacts; lint step 4 paths raises a finding {code: change.impact.undeclared, field: pinning path, identifier: linking identifier, detail: names source path} and keeps the nine steps; PREFLIGHT_CHECK_IDS becomes eight checks with impact between obligations and typed-block, PREFLIGHT_MISS_CATEGORIES gains impact mapped to change.impact.undeclared, PreflightRuntime gains optional impact?: ImpactFacts, and the impact check miss carries field and subject as the pinning path with the source path and linking identifier in detail; production composes one bounded deterministic offline index over tests/** and doc/** excluding doc/changes/** (5000 files, 256 KiB per file)"}
+      - {id: "API-4", surface: "lint change and preflight impact reporting", impact: "modified", contract: "LINT_CHANGE_FAILURE_CODES gains change.impact.undeclared and LintChangeRuntime gains optional impact?: ImpactFacts; lint step 4 paths raises a finding {code: change.impact.undeclared, field: pinning path, identifier: linking identifier, detail: names source path} and keeps the nine steps; PREFLIGHT_CHECK_IDS becomes eight checks with impact between obligations and typed-block, PREFLIGHT_MISS_CATEGORIES gains impact mapped to change.impact.undeclared, PreflightRuntime gains optional impact?: ImpactFacts, and the impact check miss carries field and subject as the pinning path with the source path and linking identifier in detail; production composes one bounded deterministic offline index over tests/** and doc/** excluding doc/changes/**, doc/decisions/**, doc/planning/** and doc/inception/** (5000 files, 256 KiB per file)"}
       - {id: "API-5", surface: "error table and documented table", impact: "modified", contract: "ERROR_TABLE gains change.impact.undeclared (domainKind change, category user, retryable false, consequence not_landed, projectionClass user-validation, summary naming lint change step 4 and the preflight impact check, remediation hint naming work paths, goal.docs and work.impactAnswers), moving the table to 230 identities, 27 change rows, 229 delivered rows, 79 allowlisted two-segment codes and sync arithmetic BASELINE_ROWS.length + 196; doc/spec/features/feature-result-contract.md documents the row and all count-pin pages and suites move together"}
   nonGoals:
     - {id: "NG-01", statement: "No write-time impact refusal on contract add, add-batch, classify, path-sync or state migrate; only set and revise run it at write time and lint change and preflight check every stored contract"}
     - {id: "NG-02", statement: "No new CLI command, no new flag, no change to the result envelope shape or exit projection beyond the additive error-table row and the additive preflight check report"}
     - {id: "NG-03", statement: "No prompt, agent-definition, command-definition, skill or generated plugin change; no new model or network call and no external index service or persisted cache"}
     - {id: "NG-04", statement: "No automatic declaration, suppression or waiver of a pin: the author declares the pinning path or answers not affected with a reason"}
-    - {id: "NG-05", statement: "No new telemetry or measurement command; the post-landing first-eight-lane measurement is recorded as a GH-544 pm-notes note"}
+    - {id: "NG-05", statement: "No new telemetry or measurement command; the post-landing first-eight-lane measurement is recorded as a GH-544 tracker comment triggered by a GH-544 open-items entry due after eight lanes"}
 criteria:
   - {id: "AC-01", type: "example", statement: "Given a scratch checkout whose declared source path edits a behaviour an existing test or document quotes by identifier or exported symbol, when contract set or contract revise runs while that pinning path is absent from effective work paths, proofs.tests paths and goal.docs and absent from work.impactAnswers, then the write is refused with code change.impact.undeclared naming the pinning path in field and the linking identifier in detail, leaves zero bytes, appends no contract.written event and creates no commit; declaring the pinning path in work paths or goal.docs or adding a work.impactAnswers entry with a non-empty reason lets the same write land."}
   - {id: "AC-02", type: "property", statement: "For every declared existing source path under packages/, schemas/ or .opencode/, the reverse index derives its identifiers and exported symbols (including dotted code literals and backticked doc identifiers), finds whole-token references in tests/** and doc/** excluding doc/changes/**, doc/decisions/**, doc/planning/** and doc/inception/** in deterministic sorted order with at most one pin per source path and referring file named by the lexicographically first linking identifier, skips absent or edit:add paths, shell or extensionless files, non-source paths and paths under tests/ or doc/, and uses only injected offline facts bounded to 5000 files and 256 KiB per file; work.impactAnswers parses, re-emits canonically and renders closed {path, reason} entries with a non-empty reason and absent field leaves older contracts byte-identical."}
@@ -175,8 +177,8 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Enforce undeclared pin refusal across checks"
-      goal: "ERROR_TABLE carries change.impact.undeclared; contract set and revise refuse an undeclared or unanswered pin through the injected ImpactFacts; lint step 4 and preflight's eighth impact check report it with the pinning file and linking identifier; production composes the bounded offline index and the behaviour and production suites are green."
-      criteria: ["AC-01", "AC-02", "AC-03"]
+      goal: "ERROR_TABLE carries change.impact.undeclared and its documented row, count pages and count-pin suites move to 230/27/229/+196; set and revise refuse undeclared pins through ImpactFacts; lint step 4 and the eighth preflight check report them; production composes the offline index and behaviour, error-table and production suites are green."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-05"]
       paths:
         - "packages/core/src/contracts/error-table.ts"
         - "packages/core/src/domain/contract-write.ts"
@@ -192,17 +194,48 @@ work:
         - "tests/behaviour/workflow-guard-completion.test.ts"
         - "tests/checks/contract-performance.test.ts"
         - "tests/structure/contract-production-composition.test.ts"
+        - "tests/behaviour/preflight-typed-block.test.ts"
+        - "doc/spec/features/feature-result-contract.md"
+        - "doc/spec/features/feature-metrics.md"
+        - "doc/spec/features/feature-ceremony-runner.md"
+        - "doc/spec/features/feature-install-lifecycle.md"
+        - "tests/checks/contract-error-table.test.ts"
+        - "tests/checks/error-table-sync.test.ts"
+        - "tests/structure/error-table.test.ts"
+        - "tests/checks/supervision-error-socialization.test.ts"
+        - "tests/checks/seat-binding-vocabulary.test.ts"
+        - "tests/structure/ceremony-contract.test.ts"
+        - "tests/structure/dispatch-attempts-taxonomy.test.ts"
+        - "tests/structure/verify-gates-suite-map-contract.test.ts"
+        - "tests/behaviour/ceremony-nonregression.test.ts"
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
+        - "tests/checks/doc-conformance.test.ts"
       steps:
         - id: "PH-02-S01"
-          action: "Add the change.impact.undeclared row to ERROR_TABLE with the DEC-05 fields and summary, extend the write, lint and preflight runtimes with optional ImpactFacts, evaluate the write-time refusal for contract set and revise after writeInvariantViolation in contract-write.ts, raise change.impact.undeclared in lint step 4 paths and run the new eighth impact check between obligations and typed-block in preflight with the impact miss category and code."
+          action: "Add the change.impact.undeclared row to ERROR_TABLE with the DEC-05 fields and summary, extend the write, lint and preflight runtimes with optional ImpactFacts, evaluate the write-time refusal for contract set and revise after writeInvariantViolation in contract-write.ts, raise change.impact.undeclared in lint step 4 paths and run the new eighth impact check between obligations and typed-block in preflight with the impact miss category and code; move the documented row, count-bearing page phrases, count-pin suites, operator baseline fixture and affected doc-conformance count assertions to 230/27/229/+196."
           paths:
             - "packages/core/src/contracts/error-table.ts"
             - "packages/core/src/domain/contract-write.ts"
             - "packages/core/src/domain/lint-change.ts"
             - "packages/core/src/domain/preflight.ts"
-          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-write-refusals"}, {cite: "cmd-lint-change"}, {cite: "cmd-preflight-pass"}]
+            - "doc/spec/features/feature-result-contract.md"
+            - "doc/spec/features/feature-metrics.md"
+            - "doc/spec/features/feature-ceremony-runner.md"
+            - "doc/spec/features/feature-install-lifecycle.md"
+            - "tests/checks/contract-error-table.test.ts"
+            - "tests/checks/error-table-sync.test.ts"
+            - "tests/structure/error-table.test.ts"
+            - "tests/checks/supervision-error-socialization.test.ts"
+            - "tests/checks/seat-binding-vocabulary.test.ts"
+            - "tests/structure/ceremony-contract.test.ts"
+            - "tests/structure/dispatch-attempts-taxonomy.test.ts"
+            - "tests/structure/verify-gates-suite-map-contract.test.ts"
+            - "tests/behaviour/ceremony-nonregression.test.ts"
+            - "tests/fixtures/dispatch/operator/contract-baseline.ts"
+            - "tests/checks/doc-conformance.test.ts"
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-write-refusals"}, {cite: "cmd-lint-change"}, {cite: "cmd-preflight-pass"}, {cite: "cmd-error-table"}, {cite: "cmd-structure-error-table"}, {cite: "cmd-error-table-sync"}, {cite: "cmd-count-pins"}, {cite: "cmd-doc"}]
         - id: "PH-02-S02"
-          action: "Compose the production reverse index once over the worktree (tests/** and doc/** excluding doc/changes/**, bounded offline walk) and inject ImpactFacts into the contract write, lintRuntime.change and preflightRuntime; extend the three contract fixtures' harnesses with optional impact facts and update preflight check-order and gate-outcome expectations in tests/behaviour/workflow-guard-completion.test.ts and tests/checks/contract-performance.test.ts and the workflow guard check-id seed."
+          action: "Compose the production reverse index once over the worktree (tests/** and doc/** excluding doc/changes/**, doc/decisions/**, doc/planning/** and doc/inception/**, bounded offline walk) and inject ImpactFacts into the contract write, lintRuntime.change and preflightRuntime; extend the three contract fixtures' harnesses with optional impact facts and update preflight check-order and gate-outcome expectations in tests/behaviour/preflight-typed-block.test.ts (checks impact at report.checks[6] and typed-block at report.checks[7]), tests/behaviour/workflow-guard-completion.test.ts and tests/checks/contract-performance.test.ts and the workflow guard check-id seed."
           paths:
             - "packages/cli/src/production.ts"
             - "tests/fixtures/contract/write/harness.ts"
@@ -210,7 +243,8 @@ work:
             - "tests/fixtures/contract/preflight/harness.ts"
             - "tests/behaviour/workflow-guard-completion.test.ts"
             - "tests/checks/contract-performance.test.ts"
-          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-prod"}, {cite: "cmd-contract-performance"}]
+            - "tests/behaviour/preflight-typed-block.test.ts"
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-prod"}, {cite: "cmd-contract-performance"}, {cite: "cmd-preflight-typed-block"}]
         - id: "PH-02-S03"
           action: "Extend tests/behaviour/contract-write-refusals.test.ts with reverse-index extraction and set/revise refusal-then-declare-or-answer cases; extend tests/behaviour/lint-change.test.ts and tests/behaviour/preflight-pass.test.ts with the undeclared, declared and answered impact cases; extend tests/structure/contract-production-composition.test.ts with the scratch-checkout fixture change refused at write time and reported by lint change and preflight until declared or answered."
           paths:
@@ -219,14 +253,14 @@ work:
             - "tests/behaviour/preflight-pass.test.ts"
             - "tests/structure/contract-production-composition.test.ts"
           verify: [{cite: "cmd-write-refusals"}, {cite: "cmd-lint-change"}, {cite: "cmd-preflight-pass"}, {cite: "cmd-prod"}]
-      verify: [{cite: "cmd-write-refusals"}, {cite: "cmd-lint-change"}, {cite: "cmd-preflight-pass"}, {cite: "cmd-prod"}, {cite: "cmd-contract-performance"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-write-refusals"}, {cite: "cmd-lint-change"}, {cite: "cmd-preflight-pass"}, {cite: "cmd-prod"}, {cite: "cmd-contract-performance"}, {cite: "cmd-preflight-typed-block"}, {cite: "cmd-error-table"}, {cite: "cmd-structure-error-table"}, {cite: "cmd-error-table-sync"}, {cite: "cmd-count-pins"}, {cite: "cmd-doc"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
         nextInputs: []
     - id: "PH-03"
       title: "Reconcile impact scan current-truth docs"
-      goal: "The current-truth spec pages, the m6 contract and preflight reference pages, the CLI command registry and the change lifecycle guide state the impact-scan contract, work.impactAnswers, the set/revise refusal, lint step 4 code, eighth preflight check and moved error-table counts without contradicting GH-526 or GH-530."
+      goal: "The current-truth spec pages including doc/00-index.md and doc/planning/oss-tooling/milestones/m1/commands/lint.md, the m6 contract and preflight reference pages, the CLI command registry and the change lifecycle guide state the impact-scan contract, work.impactAnswers, the set/revise refusal, lint step 4 code, eighth preflight check and moved error-table counts without contradicting GH-526 or GH-530."
       criteria: ["AC-05"]
       paths:
         - "doc/spec/features/feature-contract.md"
@@ -242,9 +276,11 @@ work:
         - "doc/planning/oss-tooling/milestones/m6/commands/preflight.md"
         - "doc/planning/oss-tooling/cli-command-registry.md"
         - "doc/guides/change-lifecycle.md"
+        - "doc/00-index.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/lint.md"
       steps:
         - id: "PH-03-S01"
-          action: "Reconcile the named spec, reference and guide pages: state work.impactAnswers and its closed shape, the set/revise write-time change.impact.undeclared refusal with zero bytes/no event/no commit, lint step 4 change.impact.undeclared with the pinning file and linking identifier, the eighth preflight impact check and impact miss category, the production bounded offline reverse index over tests/** and doc/** excluding doc/changes/**, and the 230-identity/27-change-row/229-delivered-row error table; update the documented row and all count mentions; keep the GH-526 and GH-530 required statements while making the additive row and the recovery-guidance unchanged-row scope consistent."
+          action: "Reconcile the named pages: state work.impactAnswers and its closed shape, set/revise refusal change.impact.undeclared with zero bytes/no event/no commit, lint step 4 change.impact.undeclared with pinning file and linking identifier, the eighth preflight impact check and impact category, and the bounded offline reverse index over tests/** and doc/** excluding doc/changes/**, doc/decisions/**, doc/planning/** and doc/inception/**; update doc/00-index.md to eight ordered checks and the M1 lint page with change.impact.undeclared in the closed change rows; keep GH-526 and GH-530 required statements and the 230/27/229 error table consistent, preserving the count phrases landed in PH-02-S01."
           verify: [{cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-typecheck"}]
       dependsOn: ["PH-02"]
@@ -254,27 +290,19 @@ work:
       executor: "doc-syncer"
     - id: "PH-04"
       title: "Update count pins and confirm release gate"
-      goal: "All error-table count pins, doc-conformance assertions, the operator contract baseline and the pinned suites reflect 230 identities and 27 change rows; the doc conformance, error-table and count-pin suites pass; the minor lockstep changeset exists; the aggregate ts-aggregate gate is green."
+      goal: "GH-544 doc-conformance assertions pass with the reconciled docs and preserved GH-526 and GH-530 statements; the minor lockstep changeset exists; the aggregate ts-aggregate gate is green."
       criteria: ["AC-04", "AC-05", "AC-06"]
       paths:
-        - "tests/checks/contract-error-table.test.ts"
-        - "tests/checks/error-table-sync.test.ts"
-        - "tests/structure/error-table.test.ts"
         - "tests/checks/doc-conformance.test.ts"
-        - "tests/checks/supervision-error-socialization.test.ts"
-        - "tests/checks/seat-binding-vocabulary.test.ts"
-        - "tests/structure/ceremony-contract.test.ts"
-        - "tests/structure/dispatch-attempts-taxonomy.test.ts"
-        - "tests/structure/verify-gates-suite-map-contract.test.ts"
-        - "tests/behaviour/ceremony-nonregression.test.ts"
-        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
         - {path: ".changeset/gh-544-contract-write-time-impact-scan-minor.md", edit: "add"}
       steps:
         - id: "PH-04-S01"
-          action: "Update every error-table count pin and fixture to 230 identities, 27 change rows, 229 delivered rows and BASELINE_ROWS.length + 196 (including tests/checks/contract-error-table.test.ts, tests/checks/error-table-sync.test.ts, tests/structure/error-table.test.ts, the count-pin suites and tests/fixtures/dispatch/operator/contract-baseline.ts); add the GH-544 page-claim assertions to tests/checks/doc-conformance.test.ts and refresh the count and unchanged-row assertions while keeping the GH-526 and GH-530 claims intact."
+          action: "Add the GH-544 page-claim assertions to tests/checks/doc-conformance.test.ts and refresh any unchanged-row assertions while keeping the GH-526 and GH-530 claims intact; confirm the error-table, doc-conformance and count-pin commands remain green after doc reconciliation."
+          paths:
+            - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-error-table"}, {cite: "cmd-structure-error-table"}, {cite: "cmd-error-table-sync"}, {cite: "cmd-count-pins"}, {cite: "cmd-doc"}]
         - id: "PH-04-S02"
-          action: "Add .changeset/gh-544-contract-write-time-impact-scan-minor.md with minor bumps for @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode and a concise summary; run typecheck and confirm the aggregate ts-aggregate gate passes; record the AC-04 baseline and post-landing measurement plan in GH-544 pm-notes as a pm-notes note rather than a tool field."
+          action: "Add .changeset/gh-544-contract-write-time-impact-scan-minor.md with minor bumps for @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode and a concise summary; run typecheck and confirm the aggregate ts-aggregate gate passes; record the AC-04 baseline and measurement method in GH-544 pm-notes and open a GH-544 open-items entry due after the eighth post-landing lane for the tracker-comment measurement."
           paths:
             - {path: ".changeset/gh-544-contract-write-time-impact-scan-minor.md", edit: "add"}
           verify: [{cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
@@ -287,6 +315,7 @@ work:
     - {name: "cmd-write-refusals", spec: {argv: ["bun", "test", "tests/behaviour/contract-write-refusals.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-lint-change", spec: {argv: ["bun", "test", "tests/behaviour/lint-change.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-preflight-pass", spec: {argv: ["bun", "test", "tests/behaviour/preflight-pass.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-preflight-typed-block", spec: {argv: ["bun", "test", "tests/behaviour/preflight-typed-block.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-contract-performance", spec: {argv: ["bun", "test", "tests/checks/contract-performance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-prod", spec: {argv: ["bun", "test", "tests/structure/contract-production-composition.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-contract-schema", spec: {argv: ["bun", "test", "tests/behaviour/contract-schema.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
@@ -305,6 +334,6 @@ flags:
     - {id: "RSK-02", statement: "The post-landing AC-04 measurement cannot be observed before merge and depends on complete lane records.", mitigation: "Record the 6 of 6 and 3.0 baseline and measurement method in GH-544 pm-notes, open a GH-544 open-items trigger due after eight post-landing lanes, record the result as a GH-544 tracker comment, keep the proof manual and not merge-blocking, and treat missing lane records as an explicit measurement gap."}
     - {id: "RSK-03", statement: "Adding one error-table row moves global identity counts pinned across many spec pages and test suites, so an omitted pin fails the aggregate gate.", mitigation: "PH-02-S01 updates the documented row, count-bearing pages, count-pin suites, doc-conformance count assertions and fixture with the error row and runs the error-table, count-pin and doc commands; PH-04 adds the new doc-conformance claims and confirms the aggregate ts-aggregate gate."}
 notes:
-  - {name: "impact-scan-contract", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "Declared source paths are existing declared work paths under packages/, scripts/, tools/, schemas/ or .opencode/ with a source-like extension; absent or edit:add paths and tests/doc paths are skipped. sourceIdentifiersOf extracts exported and declared symbols, code string literals and dotted code literals, JSON/YAML keys and values, and backticked markdown identifiers excluding generic stop words and tokens shorter than 4 characters. evaluateImpactPins matches whole tokens in tests/** and doc/** excluding doc/changes/**, bounded at 5000 files and 256 KiB per file, skips node_modules, dist and .git, sorts deterministically and collapses to one pin per source path and referring file named by the lexicographically first linking identifier. A pin is declared by a path in any effective phase or step work path, any proofs.tests path, or goal.docs; it is answered by a closed work.impactAnswers {path, reason} entry with a non-empty reason. Lint finding field is the pinning path and identifier is the linking token; preflight miss category impact has field and subject the pinning path and detail naming source path and identifier."}
-  - {name: "commands-and-proofs", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "Every proof test path exists on the base and is extended by the named phase; no new test file is declared. Every cmd-* is a bun test invocation over existing test paths or pnpm typecheck, all admitted by the merge-base command policy; pnpm check is proven through the ts-aggregate gate because it is off the allowlist. The changeset path is declared edit add. PH-01 and PH-02 green runs execute their cited suites on the base tree before edits; PH-04 is the final phase and owns the count-pin, doc-conformance, changeset and aggregate-confirmation obligations."}
-  - {name: "scope-flags-and-boundaries", readBy: ["pm", "readiness-reviewer", "reviewer"], text: "Flags active are contract and thin-coverage; PM confirms them with contract classify. flags.removed is empty because history-proposed irreversible, protected-path and data were never confirmed and carry no owner gate for this change; no protected path is touched (no .opencode/agents, .opencode/commands, .opencode/skills or .ados-claude file). Add-ons: thin-coverage characterization baseline is the green contract-schema, content-inventory, lint-change and preflight-pass suites before PH-01 edits packages/**/src/**; contract and thin-coverage consumer check is tests/structure/contract-production-composition.test.ts via cmd-prod plus tests/checks/doc-conformance.test.ts via cmd-doc. Rollback plan is reverting the PH-01 impact-scan/schema edits, the PH-02 error-row/write/lint/preflight/production edits and test changes, the PH-03 doc reconciliations and the PH-04 count-pin/test/changeset edits, with no schema migration, state rewrite or prompt change. Scope boundary: write-time refusal only on contract set and revise; add, add-batch, classify, path-sync and state migrate stay unchanged; lint and preflight cover every stored contract; no new CLI verb, flag, envelope field, prompt or network/model call is added."}
+  - {name: "impact-scan-contract", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "Declared source paths are existing declared work paths under packages/, schemas/ or .opencode/ with a source-like extension; absent or edit:add paths, shell or extensionless files and tests/doc paths are skipped. sourceIdentifiersOf extracts exported and declared symbols, code string literals and dotted code literals, JSON/YAML keys and values, and backticked markdown identifiers excluding generic stop words and tokens shorter than 4 characters. evaluateImpactPins matches whole tokens in tests/** and doc/** excluding doc/changes/**, doc/decisions/**, doc/planning/** and doc/inception/**, bounded at 5000 files and 256 KiB per file, skips node_modules, dist and .git, sorts deterministically and collapses to one pin per source path and referring file named by the lexicographically first linking identifier. A pin is declared by a path in any effective phase or step work path, any proofs.tests path, or goal.docs; it is answered by a closed work.impactAnswers {path, reason} entry with a non-empty reason. Lint finding field is the pinning path and identifier is the linking token; preflight miss category impact has field and subject the pinning path and detail naming source path and identifier."}
+  - {name: "commands-and-proofs", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "Every proof test path exists on the base and is extended by the named phase; no new test file is declared. Every cmd-* is a bun test invocation over existing test paths or pnpm typecheck, all admitted by the merge-base command policy; pnpm check is proven through the ts-aggregate gate because it is off the allowlist. The changeset path is declared edit add. PH-01 and PH-02 green runs execute their cited suites on the base tree before edits; PH-02-S01 lands the error-table count pins, count-bearing page phrases and documented row with the error row, and PH-04 is the final phase owning the GH-544 doc-conformance claims, changeset and aggregate confirmation."}
+  - {name: "scope-flags-and-boundaries", readBy: ["pm", "readiness-reviewer", "reviewer"], text: "Flags active are contract and thin-coverage; PM confirms them with contract classify. flags.removed is empty because history-proposed irreversible, protected-path and data were never confirmed and carry no owner gate for this change; no protected path is touched (no .opencode/agents, .opencode/commands, .opencode/skills or .ados-claude file). Add-ons: thin-coverage characterization baseline is the green contract-schema, content-inventory, lint-change and preflight-pass suites before PH-01 edits packages/**/src/**; contract and thin-coverage consumer check is tests/structure/contract-production-composition.test.ts via cmd-prod plus tests/checks/doc-conformance.test.ts via cmd-doc. Rollback plan is reverting the PH-01 impact-scan/schema edits, the PH-02 error-row/write/lint/preflight/production/test/count-pin/count-page edits, the PH-03 doc reconciliations and the PH-04 doc-conformance/changeset edits, with no schema migration, state rewrite or prompt change. Scope boundary: write-time refusal only on contract set and revise; add, add-batch, classify, path-sync and state migrate stay unchanged; lint and preflight cover every stored contract; reverse index roots are packages/, schemas/ and .opencode/ with corpus tests/** and doc/** excluding doc/changes/**, doc/decisions/**, doc/planning/** and doc/inception/**; no new CLI verb, flag, envelope field, prompt or network/model call is added."}
