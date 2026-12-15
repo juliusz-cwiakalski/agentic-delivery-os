@@ -4684,7 +4684,10 @@ describe("GH-532 TC-05 the current-truth surfaces state lifecycle-aware soft con
     const config = pageText("doc/spec/features/feature-config-layer.md") ?? "";
     const mutated = (page: string): string | undefined =>
       page === "doc/spec/features/feature-config-layer.md"
-        ? config.replace("**model over profile over role over base**", "role over profile over model")
+        ? config.replace(
+            "**model over profile over role over base**",
+            "role over profile over model",
+          )
         : pageText(page);
     const failures = gh532Violations(GH532_ROWS, mutated);
     expect(failures.length).toBeGreaterThan(0);

@@ -57,9 +57,7 @@ export const isCompactionPolicyActive = (
  * Normalize one observation from the injected observer: only a finite
  * non-negative integer count is observed; anything else fabricates no count.
  */
-export const normalizeCompactionUsageObservation = (
-  value: unknown,
-): CompactionUsageObservation => {
+export const normalizeCompactionUsageObservation = (value: unknown): CompactionUsageObservation => {
   if (!isRecord(value) || value.observed !== true) return { observed: false };
   const tokens = value.currentTokens;
   if (

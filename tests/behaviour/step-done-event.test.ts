@@ -216,7 +216,6 @@ describe("TC-08 a step done appends one event and leaves the contract byte-ident
   });
 });
 
-
 describe("GH-532 compaction boundary seam on final step done", () => {
   const values = (overrides: Record<string, unknown> = {}) => ({
     compaction: {

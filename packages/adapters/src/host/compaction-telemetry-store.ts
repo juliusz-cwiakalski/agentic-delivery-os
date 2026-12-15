@@ -40,7 +40,11 @@ export type CompactionTelemetryStoreAppend =
 
 /** One read outcome: verified records, or a disclosed refusal. */
 export type CompactionTelemetryStoreRead =
-  | { readonly ok: true; readonly path: string; readonly records: readonly CompactionTelemetryRecord[] }
+  | {
+      readonly ok: true;
+      readonly path: string;
+      readonly records: readonly CompactionTelemetryRecord[];
+    }
   | {
       readonly ok: false;
       readonly code: CompactionTelemetryStoreFailureCode;
@@ -94,7 +98,9 @@ const ALLOWED_KEYS = new Set([
 
 const validScopeField = (value: unknown): value is string | undefined =>
   value === undefined ||
-  (typeof value === "string" && value.length > 0 && value.length <= COMPACTION_SCOPE_FIELD_MAX_CHARS);
+  (typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= COMPACTION_SCOPE_FIELD_MAX_CHARS);
 
 const parseRecord = (value: unknown): CompactionTelemetryRecord | undefined => {
   if (!isRecord(value)) return undefined;

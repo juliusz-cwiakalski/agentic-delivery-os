@@ -345,7 +345,6 @@ describe("TC-32 the brief reports the fetch rate and the amplification", () => {
   });
 });
 
-
 describe("GH-532 trigger-only host-local compaction telemetry store", () => {
   const RECORD = {
     schemaVersion: "delivery.compaction.telemetry.v1" as const,

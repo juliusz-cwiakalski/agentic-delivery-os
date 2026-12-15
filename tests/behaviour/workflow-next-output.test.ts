@@ -301,7 +301,6 @@ describe("TC-20 the next line names the bundle and the judgment question", () =>
   });
 });
 
-
 describe("GH-532 compaction boundary seam on workflow next", () => {
   const values = (overrides: Record<string, unknown> = {}) => ({
     compaction: {
@@ -313,12 +312,23 @@ describe("GH-532 compaction boundary seam on workflow next", () => {
   });
   const makeObserver = (respond: () => unknown) => {
     let calls = 0;
-    const fn = () => (calls += 1, respond());
+    const fn = () => {
+      calls += 1;
+      return respond();
+    };
     return { fn, calls: () => calls };
   };
   const makeSink = () => {
     const records: unknown[] = [];
-    return { fn: { append: (record: unknown) => (records.push(record), { ok: true }) }, records };
+    return {
+      fn: {
+        append: (record: unknown) => {
+          records.push(record);
+          return { ok: true };
+        },
+      },
+      records,
+    };
   };
 
   test("a triggered next returns the workflow-boundary directive with no role and one telemetry record", async () => {

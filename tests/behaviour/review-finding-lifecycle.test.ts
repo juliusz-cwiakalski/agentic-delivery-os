@@ -289,7 +289,6 @@ describe("TC-16 an illegal status transition appends nothing", () => {
   });
 });
 
-
 describe("GH-532 compaction boundary seam on review verdict", () => {
   const values = (overrides: Record<string, unknown> = {}) => ({
     compaction: {
@@ -301,12 +300,23 @@ describe("GH-532 compaction boundary seam on review verdict", () => {
   });
   const makeObserver = (respond: () => unknown) => {
     let calls = 0;
-    const fn = () => (calls += 1, respond());
+    const fn = () => {
+      calls += 1;
+      return respond();
+    };
     return { fn, calls: () => calls };
   };
   const makeSink = () => {
     const records: unknown[] = [];
-    return { fn: { append: (record: unknown) => (records.push(record), { ok: true }) }, records };
+    return {
+      fn: {
+        append: (record: unknown) => {
+          records.push(record);
+          return { ok: true };
+        },
+      },
+      records,
+    };
   };
 
   test("a triggered verdict returns the review-boundary directive with reader scope and one record", async () => {
@@ -436,7 +446,8 @@ describe("GH-532 compaction boundary seam on review verdict", () => {
       const h = harness();
       Object.assign(h.runtime, {
         compaction: {
-          resolvePolicy: (scope: unknown) => resolveCompactionSettings(values(), {}, scope as never),
+          resolvePolicy: (scope: unknown) =>
+            resolveCompactionSettings(values(), {}, scope as never),
           observeUsage: makeObserver(response).fn,
           telemetry: makeSink().fn,
         },

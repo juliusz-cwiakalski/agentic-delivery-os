@@ -260,7 +260,9 @@ const seamScopeOf = (
 const resolveCompactionPolicyFor = (
   seam: CompactionBoundarySeam | undefined,
   scope: CompactionScope,
-): { readonly ok: true; readonly policy?: CompactionPolicySettings } | { readonly ok: false; readonly code: string; readonly summary: string } => {
+):
+  | { readonly ok: true; readonly policy?: CompactionPolicySettings }
+  | { readonly ok: false; readonly code: string; readonly summary: string } => {
   if (seam === undefined) return { ok: true };
   try {
     const resolved = seam.resolvePolicy(scope);
@@ -273,7 +275,11 @@ const resolveCompactionPolicyFor = (
     }
     return { ok: true, policy: resolved.value };
   } catch {
-    return { ok: false, code: "config.value.invalid", summary: "the compaction policy resolver failed" };
+    return {
+      ok: false,
+      code: "config.value.invalid",
+      summary: "the compaction policy resolver failed",
+    };
   }
 };
 
@@ -284,7 +290,8 @@ const observeCompactionUsageFor = async (
   const observer = seam.observeUsage;
   if (observer === undefined) return { observed: false };
   try {
-    const raw = typeof observer === "function" ? await observer(input) : await observer.observe(input);
+    const raw =
+      typeof observer === "function" ? await observer(input) : await observer.observe(input);
     return normalizeCompactionUsageObservation(raw);
   } catch {
     return { observed: false };

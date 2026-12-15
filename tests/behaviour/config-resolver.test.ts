@@ -321,11 +321,15 @@ describe("GH-532 compaction scope resolver", () => {
         models: { "deepseek/deepseek-flash": { enabled: true } },
       },
     };
-    const partial = resolveCompactionSettings(values, {}, {
-      role: "coder",
-      profile: "fast",
-      model: "deepseek/deepseek-flash",
-    });
+    const partial = resolveCompactionSettings(
+      values,
+      {},
+      {
+        role: "coder",
+        profile: "fast",
+        model: "deepseek/deepseek-flash",
+      },
+    );
     expect(partial.ok).toBe(true);
     if (partial.ok) {
       expect(partial.value.softLimitTokens).toBe(90000);

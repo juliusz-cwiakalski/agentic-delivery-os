@@ -1479,11 +1479,7 @@ const parseCompactionOverrideMap = (
     let softLimitTokens: number | undefined;
     if (entry["soft-limit-tokens"] !== undefined) {
       if (!positiveCompactionLimit(entry["soft-limit-tokens"])) {
-        return laneFailure(
-          "config.value.invalid",
-          origins,
-          `${path}.soft-limit-tokens`,
-        );
+        return laneFailure("config.value.invalid", origins, `${path}.soft-limit-tokens`);
       }
       softLimitTokens = entry["soft-limit-tokens"];
     }
@@ -1548,11 +1544,7 @@ export const resolveCompactionSettings = (
         const value = rawBoundaries[key];
         if (value !== undefined) {
           if (typeof value !== "boolean") {
-            return laneFailure(
-              "config.value.invalid",
-              origins,
-              `compaction.boundaries.${key}`,
-            );
+            return laneFailure("config.value.invalid", origins, `compaction.boundaries.${key}`);
           }
           next[key] = value;
         }
