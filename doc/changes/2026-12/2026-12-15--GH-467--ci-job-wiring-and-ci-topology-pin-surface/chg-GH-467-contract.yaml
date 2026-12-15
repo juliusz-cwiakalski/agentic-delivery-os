@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-467"
-revision: 1
+revision: 2
 generatedBy: "contract set@0.1.0"
 title: "CI-job wiring and the declared CI topology pin surface"
 kind: "feature"
@@ -169,7 +169,7 @@ work:
         nextInputs: []
       executor: "doc-syncer"
   commands:
-    - {name: "cmd-topology-pins", spec: {argv: ["bun", "test", "tests/checks/ci-checks.test.ts", "tests/structure/ci-topology-pin.test.ts", "tests/checks/merge-suite-discovery.test.ts", "tests/checks/namespace-gate-binding.test.ts", "tests/checks/privacy-ci-wiring.test.ts", "tests/checks/license-ci-binding.test.ts", "tests/checks/id-prefix-register-binding.test.ts", "tests/checks/ci-wiring.test.ts", "tests/gate/changeset-precheck-wiring.test.ts", "tests/checks/milestone-workflow.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-topology-pins", spec: {argv: ["bun", "test", "tests/checks/ci-checks.test.ts", "tests/structure/ci-topology-pin.test.ts", "tests/checks/merge-suite-discovery.test.ts", "tests/checks/namespace-gate-binding.test.ts", "tests/checks/license-ci-binding.test.ts", "tests/checks/id-prefix-register-binding.test.ts", "tests/checks/ci-wiring.test.ts", "tests/gate/changeset-precheck-wiring.test.ts", "tests/checks/milestone-workflow.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-retired-checks", spec: {argv: ["bun", "test", "tests/checks/retired-phase-callers.test.ts", "tests/checks/retired-consumer-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-doc-tests", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
