@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-549"
-revision: 17
-generatedBy: "contract set@0.1.0"
+revision: 18
+generatedBy: "contract revise@0.1.0"
 title: "Admit a recorded-lane resume after the lane consumed its one sync iteration"
 kind: "fix"
 changeType: "fix"
@@ -219,7 +219,7 @@ work:
             - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-claim-admission"}, {cite: "cmd-doc-conformance"}, {cite: "cmd-typecheck"}]
         - id: "PH-03-S02"
-          action: "Per DEC-06 keep production ERROR_TABLE unchanged per NG-02: restore doc/spec/features/feature-result-contract.md queue.sync-budget-exhausted row (and row-584 narrative if it rewrote stored hint/summary) to match packages/core/src/contracts/error-table.ts:1560-1563, and adjust GH-549 doc-conformance and lane-admission pins so restored row/unchanged error table pass while resume behavior stays in narrative; keep error-table, doc-conformance and lane-admission tests green."
+          action: "Per DEC-06 keep production ERROR_TABLE unchanged per NG-02: restore doc/spec/features/feature-result-contract.md queue.sync-budget-exhausted row (and row-584 narrative if it rewrote stored hint/summary) to match packages/core/src/contracts/error-table.ts:1560-1563, and adjust GH-549 doc-conformance and lane-admission pins so restored row/unchanged error table pass while resume behavior stays in narrative; keep bun test tests/structure/error-table.test.ts, bun test tests/checks/doc-conformance.test.ts and bun test tests/behaviour/lane-admission-spec-current-truth.test.ts green."
           paths:
             - "doc/spec/features/feature-result-contract.md"
             - "tests/checks/doc-conformance.test.ts"
