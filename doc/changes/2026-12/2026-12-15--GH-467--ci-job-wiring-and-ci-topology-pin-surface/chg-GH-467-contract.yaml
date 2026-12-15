@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-467"
-revision: 2
-generatedBy: "contract set@0.1.0"
+revision: 3
+generatedBy: "contract add@0.1.0"
 title: "CI-job wiring and the declared CI topology pin surface"
 kind: "feature"
 changeType: "ci"
@@ -175,7 +175,12 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "The CI topology pin surface spans many suites; adding one job without updating every exact literal, count, pin fixture and checkNames leaves the unmutated tree red.", mitigation: "PH-01 updates every declared pin file in one step and verifies with cmd-topology-pins and cmd-retired-checks."}
+    - {id: "RSK-02", statement: "The decision-61 owner gate for the .github/workflows/ci.yml edit has no default and blocks delivery until signed.", mitigation: "The PM keeps the typed owner-gate open item visible; no agent confirms the flag or answers the gate."}
+    - {id: "RSK-03", statement: "The mutation battery expectations can drift from the actual red sets if new suites pin the job set.", mitigation: "AC-04 names the exact red-check set per fault and TC-04 fails on any surprise red or non-red named check."}
+    - {id: "RSK-04", statement: "A new job display name that is duplicate or empty invalidates the expected verify-gates job set and adds a wrong preflight gate name.", mitigation: "TC-01 and TC-03 pin the unique non-empty display name TS retired-surface invariants and check that the job id and display name are readable gate names."}
+    - {id: "RSK-05", statement: "The post-merge observation AC-42 is mentioned by GH-469 and could be duplicated or recorded at an impossible pre-merge point.", mitigation: "DEC-04 and OQ-01 assign AC-05 to GH-467 per GH-436 DEC-32 and name the pm-notes closeout notes entry appended after merge as the single home."}
 notes:
   - {name: "pin-surface-inventory", readBy: ["coder", "readiness-reviewer", "reviewer"], text: "CI topology pin surface: tests/fixtures/pins/workflow-topology.json pins ci.yml jobs (24 to 25) and checkNames for tests/checks/ci-checks.test.ts and conformance-workflow.test.ts; scripts/checks/ci-topology.ts BASH_JOBS (7) and TS_JOBS (17 to 18) with validate requiring listed jobs and every scripts/checks/*.ts named in package.json or a workflow; ci-bindingness.ts and ci-supply-chain.ts scan every ts- job. Exact pins failing on an added job: topologyViolations and toHaveLength(24) in tests/structure/ci-topology-pin.test.ts; TC-F7-006 jobs equality in tests/checks/merge-suite-discovery.test.ts; TS_JOBS literal at ~709 and job-set equality at ~731/~854 in tests/checks/ci-checks.test.ts; namespace-gate-binding.test.ts:55; privacy-ci-wiring.test.ts:78-84; license-ci-binding.test.ts:109; id-prefix-register-binding.test.ts:144-170; ci-wiring.test.ts:140; changeset-precheck-wiring.test.ts:473; milestone-workflow.test.ts validateTopology. Job id and display name join preflight gate names and verify-gates expected jobs. Current-truth docs to reconcile: feature-monorepo-scaffold-toolchain.md:220-222, feature-verify-gates.md:180 (stale 23), feature-quality-gates-and-pr.md:67,71."}
   - {name: "verify-on-base", readBy: ["coder"], text: "Every verify command is an existing repository gate because preflight executes each cited command on the base before delivery. Never cite a new file as a verify command; all proof tests extend existing tests/checks/ci-checks.test.ts and tests/checks/doc-conformance.test.ts, and all three cmd-* commands run existing files. The new tests are expected red on base and green after delivery. Do not confirm flags or answer the owner-gate open item; the PM confirms environment-bound after the contract exists."}
