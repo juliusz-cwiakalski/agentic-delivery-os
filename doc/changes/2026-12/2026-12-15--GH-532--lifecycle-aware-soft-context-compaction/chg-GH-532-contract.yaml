@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-532"
-revision: 12
+revision: 13
 generatedBy: "contract revise@0.1.0"
 title: "Lifecycle-aware soft context compaction at phase and milestone boundaries"
 kind: "feature"
@@ -254,13 +254,13 @@ work:
         - "doc/spec/features/feature-state-layer.md"
       steps:
         - id: "PH-04-S01"
-          action: "Reconcile doc/spec/features/feature-config-layer.md: add the typed compaction branch to the branch lists, overview, structure table and glossary, stating keys enabled, soft-limit-tokens schema-typed number, boundaries phase/workflow/review and roles/profiles/models record maps, defaults enabled true, 120000 and all boundaries true, resolveConfig code-only config.key.unknown and config.value.invalid schema refusals without key names, resolveCompactionSettings fail-closed whole-branch validation naming dotted keys and origins for unknown keys and non-boolean or non-positive-integer limits, scope selector {role, profile, model} with model over profile over role over base precedence, scoped opt-out and the shipped config artifact regeneration."
+          action: "Reconcile doc/spec/features/feature-config-layer.md: add the compaction branch (enabled, number soft-limit-tokens, boundaries, role/profile/model maps), defaults, schema resolveConfig code-only refusals vs resolveCompactionSettings dotted-key validation, scope selector precedence, scoped opt-out and config artifact regeneration; keep all existing branch lists, tables and glossary consistent."
           verify: [{gate: "doc-distribution-guard"}]
         - id: "PH-04-S02"
-          action: "Reconcile doc/spec/features/feature-harness-adapters.md, feature-closeout.md, feature-workflow-family.md and feature-finding-lifecycle.md: state the separate injected CompactionUsageObserver and invocation-only CompactionPort seams with no new harness operation, lifecycle capability, gap reason or session compact member; keep closeout harness-compaction-unavailable as the declared capability gap; document final-step step done with recorded-role scope, successful workflow next with no-role optional seam profile/model scope and successful review verdict with reader-role scope as the only qualifying boundaries, with data.compaction only when observed usage reaches the soft limit and no port is attached, port invocation when attached, trigger-only telemetry and non-boundary or unobserved silence."
+          action: "Reconcile feature-harness-adapters.md, feature-closeout.md, feature-workflow-family.md and feature-finding-lifecycle.md: document separate CompactionUsageObserver and invocation-only CompactionPort seams, unchanged harness/session vocabulary and closeout harness-compaction-unavailable gap; list the three qualifying boundaries with per-boundary scope, no-port data.compaction, attached port invocation, trigger-only telemetry and non-boundary/unobserved silence."
           verify: [{gate: "doc-distribution-guard"}]
         - id: "PH-04-S03"
-          action: "Reconcile doc/spec/features/feature-telemetry-v2.md and feature-state-layer.md: state the trigger-only host-local append-only JSONL compaction telemetry at <state root>/compaction-telemetry/<REF>/compaction-telemetry.jsonl under delivery.compaction.telemetry.v1 with directory 0700 and file 0600, 4096-byte cap, aggregate-only bounded fields including outcome directive or port-invoked, malformed-line skipping and non-gating append failure, declare it emitted only on a triggered qualifying boundary and never below threshold, disabled, opted-out, unobserved or non-boundary, declare it outside state record kinds and capsule events, and keep the no-compaction state-log statements accurate; verify existing doc-conformance and doc-distribution guard suites remain green."
+          action: "Reconcile feature-telemetry-v2.md and feature-state-layer.md: document trigger-only host-local JSONL compaction telemetry at <state root>/compaction-telemetry/<REF>/compaction-telemetry.jsonl under delivery.compaction.telemetry.v1 with 0700/0600, 4096-byte cap, aggregate fields, malformed-line skipping and non-gating failure; state it is emitted only on triggers and lies outside state record kinds and capsule events; keep no-log-compaction wording accurate."
           verify: [{cite: "cmd-doc-conformance"}, {gate: "doc-distribution-guard"}]
       verify: [{cite: "cmd-doc-conformance"}, {gate: "doc-distribution-guard"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-03"]
