@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-529"
-revision: 6
+revision: 7
 generatedBy: "contract set@0.1.0"
 title: "Centralize provider peak defaults with per-profile toggle and override"
 kind: "feature"
@@ -151,6 +151,7 @@ work:
         - "tests/structure/provider-contract.test.ts"
         - "tests/structure/provider-profile-contract.test.ts"
         - "tests/structure/status-contract.test.ts"
+        - "tests/structure/provider-peak-days-contract.test.ts"
         - "tests/behaviour/provider-profile-config.test.ts"
         - {path: "tests/behaviour/provider-peak-policy-config.test.ts", edit: "add"}
       steps:
@@ -165,7 +166,7 @@ work:
             - "packages/core/src/contracts/index.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S02"
-          action: "Implement effective policy parsing and resolution in peak-rules.ts and validate.ts: parse provider.peakDefaults entries via parseProfilePeakWindows fail-closed; parse profile peakPolicy with exact keys, reject non-boolean enabled, reject both override and legacy peakWindows at profiles.<name>.peakPolicy, and parse override with the same rules; resolve modes with disabled highest precedence, then legacy peakWindows or override as overridden, else inherited union over profile.providers central peakDefaults entries in order with legacy entry peak conversion (multiplier 1, bufferBefore=peak.bufferSeconds, bufferAfter=0, days copied), fail-closed duplicate span+days conflicts, grace default = min central grace or 0 when only converted entries contribute, derived grace max = smallest buffer and refusal when grace exceeds it; attach the resolved effective policy to the parsed profile; add helper to enumerate effective zone names and to evaluate an effective window open/end at an instant using injected zone facts; export new symbols through provider/index.ts and core index if needed."
+          action: "Implement effective policy parsing and resolution in peak-rules.ts and validate.ts: parse provider.peakDefaults entries via parseProfilePeakWindows fail-closed; parse profile peakPolicy with exact keys, reject non-boolean enabled, reject both override and legacy peakWindows at profiles.<name>.peakPolicy, and parse override with the same rules (syntax-invalid zone literal refuses provider.profile.invalid; grammar-valid unknown zone stays for the composition edge); resolve modes with disabled highest precedence, then legacy peakWindows or override as overridden, else inherited union over profile.providers central peakDefaults entries in order with legacy entry peak conversion (multiplier 1, bufferBefore=peak.bufferSeconds, bufferAfter=0, days copied), fail-closed duplicate span+days conflicts; grace default = min central grace when any central contributes else 0; grace max = smallest buffer edge among central-contributed windows when any central contributes (converted legacy windows carry no grace declaration and do not lower the bound) else 0; refuse grace above derived max; attach the resolved effective policy to each parsed profile as an optional effectivePeakPolicy field with fallback to legacy peakWindows when absent in consumers; add helper to enumerate effective zone names and to evaluate an effective window open/end at an instant using injected zone facts; export new symbols through provider/index.ts and core index if needed."
           paths:
             - "packages/core/src/provider/peak-rules.ts"
             - "packages/core/src/provider/validate.ts"
@@ -173,12 +174,13 @@ work:
             - "packages/core/src/index.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S03"
-          action: "Update tests/structure/content-inventory.test.ts executable allowances for every new exported symbol in the touched core files; update provider/profile/status contract tests for the new shapes and vocabularies; add tests/behaviour/provider-peak-policy-config.test.ts covering TC-01 and TC-04 vectors (DeepSeek inheritance, legacy/override replacement, disabled, converted entry peak, dual override, every malformed override field, duplicate windows, grace bound and unknown-zone helper), and keep existing legacy peakWindows parsing tests green."
+          action: "Update tests/structure/content-inventory.test.ts executable allowances for every new exported symbol in the touched core files; update provider/profile/status contract tests for the new shapes and vocabularies; update tests/structure/provider-peak-days-contract.test.ts so the generated-schema days pin expects 3 schemas (provider.entries peak, profile peakWindows and the new peakDefaults windows) and asserts the new schema shape; add tests/behaviour/provider-peak-policy-config.test.ts covering TC-01 and TC-04 vectors (DeepSeek inheritance, mixed central+legacy inheritance with central-derived grace bound, legacy/override replacement, disabled, converted entry peak with zero grace bound, dual override, syntax-invalid timezone literal Europe/ as provider.profile.invalid, days/bounds/buffers/grace/duplicate validation, grammar-valid Mars/Olympus handled by unknown-zone helper); keep existing legacy peakWindows parsing tests green."
           paths:
             - "tests/structure/content-inventory.test.ts"
             - "tests/structure/provider-contract.test.ts"
             - "tests/structure/provider-profile-contract.test.ts"
             - "tests/structure/status-contract.test.ts"
+            - "tests/structure/provider-peak-days-contract.test.ts"
             - "tests/behaviour/provider-profile-config.test.ts"
             - {path: "tests/behaviour/provider-peak-policy-config.test.ts", edit: "add"}
           verify: [{gate: "ts-test"}, {gate: "ts-typecheck"}]
@@ -199,29 +201,33 @@ work:
         - "packages/cli/src/production.ts"
         - {path: "tests/behaviour/provider-peak-unified-enforcement.test.ts", edit: "add"}
         - {path: "tests/behaviour/status-peak-policy.test.ts", edit: "add"}
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/fixtures/provider/profile/selection/fixtures.ts"
         - "tests/behaviour/provider-nomination-admission.test.ts"
         - "tests/structure/provider-policy-adoption-reference.test.ts"
         - "tests/behaviour/status-providers-parked.test.ts"
         - "tests/behaviour/dispatch-peak-production.test.ts"
       steps:
         - id: "PH-02-S01"
-          action: "Extend selectProfile/nominateProviderProfile to evaluate each candidate profile's effective policy at the injected clock using injected zone facts (UTC default, unknown zone not UTC): an open enabled window makes that profile ineligible with a condition blocker value peak-window, preserving provider.profile.unavailable refusal identity and exit projection; a disabled profile skips peak evaluation; wire the resolved policy rules lookup so a disabled profile is omitted and inherited/overridden profiles expose their effective rules; ensure the profile-eligibility probe no longer evaluates provider entry peaks directly while provider-engine chain resolution keeps them; export any required helper and update allowances only in PH-01 if already covered."
+          action: "Extend selectProfile/nominateProviderProfile to evaluate each candidate profile's effective policy at the injected clock using optional injected zone facts (UTC default, unknown zone not UTC): an open enabled window makes that profile ineligible with a condition blocker value peak-window, preserving provider.profile.unavailable refusal identity and exit projection; a disabled profile skips peak evaluation; profiles constructed programmatically without an attached effectivePeakPolicy fall back to their legacy peakWindows rules when declared else no peak gating, keeping existing fixture literals valid; wire the resolved policy rules lookup so a disabled profile is omitted and inherited/overridden profiles expose their effective rules; ensure the profile-eligibility probe no longer evaluates provider entry peaks directly while provider-engine chain resolution keeps them; export any required helper and update the content-inventory allowances in PH-02-S03; add an optional effective-policy helper to the selection fixture without breaking existing cases."
           paths:
             - "packages/core/src/provider/profile.ts"
             - "packages/core/src/provider/engine.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S02"
-          action: "Wire the CLI composition: createResolvedProviderProbe omits entry-peak evaluation for profile eligibility; production's readPeakRules maps each parsed profile's enabled effective policy to its ProviderProfilePeakRules (disabled omitted) so daemon and dispatch-owned watch share one source; resolveProfileContextFrom and nominationPredicate pass the production Intl zone facts to selection; unknownProviderPeakZone checks every effective profile window zone in addition to provider entries; status resolveProviderConfig parses the profile branch structurally, derives sorted peakPolicies entries (profile, mode, windowCount, graceSeconds when enabled) for non-empty profiles, fails closed config-invalid when the profile branch is malformed, and omits peakPolicies when absent/empty; project additive peakPolicies with cap STATUS_MAX_PROFILE_PEAK_POLICIES=8 in status providersSection including omitted accounting and source-truncated, and render one deterministic `peak-policy <profile> <mode> windows=<n>` line per rendered policy in renderStatusHuman."
+          action: "Wire the CLI composition: createResolvedProviderProbe omits entry-peak evaluation for profile eligibility; production's readPeakRules maps each parsed profile's enabled effective policy to its ProviderProfilePeakRules (disabled omitted, absent effective policy falling back to legacy peakWindows) so daemon and dispatch-owned watch share one source; resolveProfileContextFrom and nominationPredicate pass the production Intl zone facts to selection; unknownProviderPeakZone checks every effective profile window zone in addition to provider entries; status resolveProviderConfig parses the profile branch structurally, derives sorted peakPolicies entries (profile, mode, windowCount, graceSeconds when enabled) for non-empty profiles, fails closed with reason config-invalid and failureCode config.value.invalid (never provider.chain.invalid or provider.profile.invalid) when the profile branch is malformed, and omits peakPolicies when absent/empty; project additive peakPolicies with cap STATUS_MAX_PROFILE_PEAK_POLICIES=8 in status providersSection including omitted accounting and source-truncated, and render one deterministic `peak-policy <profile> <mode> windows=<n>` line per rendered policy in renderStatusHuman."
           paths:
             - "packages/cli/src/edge.ts"
             - "packages/cli/src/production.ts"
             - "packages/core/src/domain/status.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S03"
-          action: "Add tests/behaviour/provider-peak-unified-enforcement.test.ts covering TC-02 admission vectors (inherited/override block boundaries, gap eligibility, disabled bypass and sibling isolation) and TC-03 in-flight watch vectors (open stop with bounded grace and effective windowEnd, window-end resume routing, disabled omission and sibling isolation, override-only windows); add tests/behaviour/status-peak-policy.test.ts covering TC-05 (sorted modes, counts and grace, cap 8 truncation, human peak-policy lines, empty-profile omission, invalid profile config-invalid); update existing nomination, policy-adoption-reference, status-providers-parked and dispatch-peak-production pins affected by effective policy resolution and the probe change."
+          action: "Update tests/structure/content-inventory.test.ts executable allowances for every new exported symbol in the touched PH-02 core files (profile.ts, engine.ts and any domain/status helper) and extend tests/fixtures/provider/profile/selection/fixtures.ts with an optional effective-policy builder while keeping existing fixtures valid; add tests/behaviour/provider-peak-unified-enforcement.test.ts covering TC-02 admission vectors (inherited/override block boundaries, gap eligibility, disabled bypass and sibling isolation) and TC-03 in-flight watch vectors (open stop with bounded grace and effective windowEnd, window-end resume routing, disabled omission and sibling isolation, override-only windows); add tests/behaviour/status-peak-policy.test.ts covering TC-05 (sorted modes, counts and grace, cap 8 truncation, human peak-policy lines, empty-profile omission, invalid profile failure with reason config-invalid and failureCode config.value.invalid); update existing nomination, policy-adoption-reference, status-providers-parked and dispatch-peak-production pins affected by effective policy resolution and the probe change."
           paths:
             - {path: "tests/behaviour/provider-peak-unified-enforcement.test.ts", edit: "add"}
             - {path: "tests/behaviour/status-peak-policy.test.ts", edit: "add"}
+            - "tests/structure/content-inventory.test.ts"
+            - "tests/fixtures/provider/profile/selection/fixtures.ts"
             - "tests/behaviour/provider-nomination-admission.test.ts"
             - "tests/structure/provider-policy-adoption-reference.test.ts"
             - "tests/behaviour/status-providers-parked.test.ts"
@@ -234,7 +240,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Reconcile peak policy specs and release metadata"
-      goal: "Reconcile the declared current-truth specs and the operator guide with the central catalog, peakPolicy toggle/override, effective single-source enforcement and status peakPolicies inspection, and ship the lockstep minor changeset as the final release and spec-reconciliation phase whose aggregate gate obligation is ts-aggregate."
+      goal: "Reconcile the eight declared current-truth specs and guides and the doc-conformance truth-table pins with the central catalog, peakPolicy toggle/override, effective single-source enforcement and status peakPolicies inspection, and ship the lockstep minor changeset as the final release and spec-reconciliation phase whose aggregate gate obligation is ts-aggregate."
       criteria: ["AC-06", "AC-07"]
       paths:
         - "doc/spec/features/feature-config-layer.md"
@@ -242,18 +248,24 @@ work:
         - "doc/spec/features/feature-peak-pausing.md"
         - "doc/spec/features/feature-status-digest.md"
         - "doc/spec/features/feature-provider-engine.md"
+        - "doc/spec/features/feature-resident-daemon.md"
         - "doc/guides/provider-conditions-and-parks.md"
+        - "doc/guides/engine-first-operations.md"
+        - "tests/checks/doc-conformance.test.ts"
         - {path: ".changeset/gh-529-central-peak-defaults-minor.md", edit: "add"}
       steps:
         - id: "PH-03-S01"
-          action: "Reconcile the specs and guide: feature-config-layer states provider.peakDefaults and profile peakPolicy fields plus shipped DeepSeek defaults; feature-provider-profiles states inheritance/override/disabled precedence, legacy peakWindows compatibility, converted entry fallback and status projection; feature-peak-pausing states the effective policy drives both admission and in-flight watch, updates the effect-surface mapping for effective policy inspection, and removes the no-read-surface contradiction for policy inspection; feature-status-digest states the additive bounded peakPolicies field and human peak-policy line; feature-provider-engine states entry peak remains chain-resolution data and feeds inherited policy only when no central default exists; the provider-conditions-and-parks guide's adopted-policy section states effective profile policy drives admission as well as lane watch and no longer calls admission entry-only or profile peakWindows excluded from admission; record through doc-syncer if used."
+          action: "Reconcile the eight specs and guides and their doc-conformance pins: feature-config-layer states provider.peakDefaults and profile peakPolicy fields plus shipped DeepSeek defaults and the mixed central+legacy grace bound; feature-provider-profiles states inheritance/override/disabled precedence, legacy peakWindows compatibility, converted entry fallback and status projection without claiming profile peakWindows are excluded from admission; feature-peak-pausing states the effective policy drives both admission and in-flight watch, updates the effect-surface mapping for effective policy inspection, and removes the no-read-surface contradiction for policy inspection; feature-status-digest states the additive bounded peakPolicies field, human peak-policy line and malformed branch reason config-invalid with failureCode config.value.invalid; feature-provider-engine states entry peak remains chain-resolution data and feeds inherited policy only when no central default exists; feature-resident-daemon states the watch reads the effective resolved profile policy rules; the provider-conditions-and-parks guide's adopted-policy section states effective profile policy drives admission as well as lane watch and no longer calls admission entry-only or profile peakWindows excluded from admission; engine-first-operations states profiles without explicit peakWindows inherit central defaults, are pausable and gate admission so the only-declared-windows and no-admission-gating claims are corrected; update tests/checks/doc-conformance.test.ts GH-374 truth-table rows for provider-conditions-and-parks and feature-provider-profiles (required current sentences, stale phrases and removal of the retired admission-exclusion claim) so the new current sentences pass and no stale sentence remains."
           paths:
             - "doc/spec/features/feature-config-layer.md"
             - "doc/spec/features/feature-provider-profiles.md"
             - "doc/spec/features/feature-peak-pausing.md"
             - "doc/spec/features/feature-status-digest.md"
             - "doc/spec/features/feature-provider-engine.md"
+            - "doc/spec/features/feature-resident-daemon.md"
             - "doc/guides/provider-conditions-and-parks.md"
+            - "doc/guides/engine-first-operations.md"
+            - "tests/checks/doc-conformance.test.ts"
           verify: [{gate: "doc-distribution-guard"}]
         - id: "PH-03-S02"
           action: "Add the lockstep minor changeset .changeset/gh-529-central-peak-defaults-minor.md naming @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode, summarizing the central provider peakDefaults catalog, per-profile peakPolicy enabled/override with legacy peakWindows compatibility, effective-policy single-source admission and in-flight enforcement, and status peakPolicies inspection; then record the final phase handover and run the aggregate ts-aggregate obligation at quality gates (AC-07)."
@@ -264,7 +276,7 @@ work:
       dependsOn: ["PH-02"]
       handover:
         required: true
-        nextInputs: ["spec-reconciliation complete across the six declared docs; minor changeset shipped; ts-aggregate is the quality-gates obligation"]
+        nextInputs: ["spec-reconciliation complete across the eight declared docs plus doc-conformance pins; minor changeset shipped; ts-aggregate is the quality-gates obligation"]
 flags:
   active: ["contract", "thin-coverage", "irreversible"]
   removed: []
