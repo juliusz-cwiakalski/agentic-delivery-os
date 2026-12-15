@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-529"
-revision: 12
+revision: 13
 generatedBy: "contract revise@0.1.0"
 title: "Centralize provider peak defaults with per-profile toggle and override"
 kind: "feature"
@@ -182,7 +182,7 @@ work:
             - "packages/core/src/index.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S03"
-          action: "Update tests/structure/content-inventory.test.ts executable allowances for every new exported symbol in the touched core files; update provider/profile/status contract tests for the new shapes and vocabularies; update tests/structure/provider-peak-days-contract.test.ts so the generated-schema days pin expects 3 schemas (provider.entries peak, profile peakWindows and the new peakDefaults windows) and asserts the new schema shape; add tests/behaviour/provider-peak-policy-config.test.ts covering TC-01 and TC-04 vectors (DeepSeek inheritance, mixed central+legacy inheritance with central-derived grace bound, legacy/override replacement, disabled, converted entry peak with zero grace bound, dual override, syntax-invalid timezone literal Europe/ as provider.profile.invalid, days/bounds/buffers/grace/duplicate validation, grammar-valid Mars/Olympus handled by unknown-zone helper); keep existing legacy peakWindows parsing tests green."
+          action: "Update test executable allowances and contract pins: cover every new exported symbol in tests/structure/content-inventory.test.ts for touched core files; update provider/profile/status contract tests for new shapes/vocabularies; update tests/structure/provider-peak-days-contract.test.ts so the generated-schema days pin expects 3 schemas (provider.entries peak, profile peakWindows, new peakDefaults windows) and asserts the new schema shape; add tests/behaviour/provider-peak-policy-config.test.ts covering TC-01/TC-04 vectors (DeepSeek inheritance, mixed central+legacy inheritance with central-derived grace bound, legacy/override replacement, disabled, converted entry peak with zero grace bound, dual override, syntax-invalid timezone literal Europe/ as provider.profile.invalid, days/bounds/buffers/grace/duplicate validation, grammar-valid Mars/Olympus handled by unknown-zone helper); keep existing legacy peakWindows parsing tests green."
           paths:
             - "tests/structure/content-inventory.test.ts"
             - "tests/structure/provider-contract.test.ts"
@@ -230,7 +230,7 @@ work:
             - "packages/core/src/domain/status.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S03"
-          action: "Update tests/structure/content-inventory.test.ts executable allowances for every new exported symbol in the touched PH-02 core files (profile.ts, engine.ts and any domain/status helper) and extend tests/fixtures/provider/profile/selection/fixtures.ts with an optional effective-policy builder while keeping existing fixtures valid; add tests/behaviour/provider-peak-unified-enforcement.test.ts covering TC-02 admission vectors (inherited/override block boundaries, gap eligibility, disabled bypass and sibling isolation) and TC-03 in-flight watch vectors (open stop with bounded grace and effective windowEnd, window-end resume routing, disabled omission and sibling isolation, override-only windows); add tests/behaviour/status-peak-policy.test.ts covering TC-05 (sorted modes, counts and grace, cap 8 truncation, human peak-policy lines, empty-profile omission, invalid profile failure with reason config-invalid and failureCode config.value.invalid); update existing nomination, policy-adoption-reference, status-providers-parked and dispatch-peak-production pins affected by effective policy resolution and the probe change."
+          action: "Update executable allowances+contract pins: tests/structure/content-inventory.test.ts covers new exports in PH-02 (profile.ts, engine.ts, domain/status helper); extend tests/fixtures/provider/profile/selection/fixtures.ts with optional effective-policy builder; keep fixtures valid; add tests/behaviour/provider-peak-unified-enforcement.test.ts: TC-02 admission (inherit/override bounds, gap eligibility, disabled bypass, sibling isolation), TC-03 in-flight watch (open stop: bounded grace+effective windowEnd, window-end resume route, disabled skip, sibling isolation, override-only windows); add tests/behaviour/status-peak-policy.test.ts: TC-05 (sorted mode/count/grace, cap-8 truncation, human peak-policy line, empty-profile omit, invalid profile reason config-invalid/failureCode config.value.invalid); update nomination/policy-adoption-reference/status-providers-parked/dispatch-peak-production pins for effective-policy resolution+probe."
           paths:
             - {path: "tests/behaviour/provider-peak-unified-enforcement.test.ts", edit: "add"}
             - {path: "tests/behaviour/status-peak-policy.test.ts", edit: "add"}
