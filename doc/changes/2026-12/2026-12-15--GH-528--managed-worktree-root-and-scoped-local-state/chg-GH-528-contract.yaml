@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-528"
-revision: 38
+revision: 39
 generatedBy: "contract revise@0.1.0"
 title: "Manage lane worktrees under a configurable external hierarchy and define scoped local state"
 kind: "feature"
@@ -225,7 +225,7 @@ work:
         nextInputs: []
     - id: "PH-04"
       title: "Reconcile current truth and publish the release"
-      goal: "Every declared current-truth feature page, guide, test spec, command registry, decision-record amendment, context reference page and prompt documentation states the managed worktree hierarchy, containment carve-out, three local-state scopes, context scopes exposure and per-change ignore/removal behavior without contradiction, the reconciliation suite protects those statements, the five-package minor changeset exists and the aggregate gate is green."
+      goal: "Every declared current-truth feature page, guide, test spec, command registry, decision-record amendment, context reference page, root AGENTS.md and prompt documentation states the managed worktree hierarchy, containment carve-out with repository-shared local-scope access and restored `.env` ask rules, three local-state scopes, context scopes exposure and per-change ignore/removal behavior without contradiction, the reconciliation suite protects those statements, the five-package minor changeset exists and the aggregate gate is green."
       criteria: ["AC-06", "AC-07"]
       paths:
         - "doc/spec/features/feature-config-layer.md"
@@ -237,6 +237,7 @@ work:
         - "doc/spec/features/feature-cli-entrypoint.md"
         - "doc/spec/features/feature-commit-primitive.md"
         - "doc/spec/features/feature-agents-and-commands.md"
+        - "AGENTS.md"
         - "doc/guides/engine-first-operations.md"
         - "doc/guides/change-lifecycle.md"
         - "doc/planning/oss-tooling/milestones/m6/commands/context.md"
@@ -249,7 +250,7 @@ work:
         - {path: ".changeset/gh-528-managed-worktree-root-scoped-local-state-minor.md", edit: "add"}
       steps:
         - id: "PH-04-S01"
-          action: "Reconcile feature-config-layer.md and feature-dispatch-engine.md to the default `<hostRoot>/worktrees/<cloneKey>/<ref>` placement, explicit lane.worktree-root hierarchy and recorded-path authority; reconcile feature-state-layer.md, feature-context-bundle.md and feature-closeout.md for the three local-state scopes, context scopes command and per-change cleanup; reconcile feature-harness-adapters.md and TDR-0089 with its index row for the worktrees external-directory deny and edit carve-out, state-store edit truthfulness, four-seat override and override-root limits; reconcile feature-cli-entrypoint.md and doc/planning/oss-tooling/cli-command-registry.md to list context scopes; reconcile feature-commit-primitive.md forbidden-path list with doc/changes/**/.local/; reconcile test-spec-dispatch-engine.md and test-spec-state-layer.md to the managed placement and permission behavior; reconcile feature-agents-and-commands.md and root AGENTS.md statements for the three-scope prompt convention; reconcile engine-first-operations.md and change-lifecycle.md to remove sibling-default and .ai/local-only statements; reconcile doc/planning/oss-tooling/milestones/m6/commands/context.md to document the context scopes verb and its resolved scope paths; extend tests/checks/engine-first-doc-reconciliation.test.ts to assert all new statements across every declared doc, TDR-0089 amendment, context reference page and changeset; add .changeset/gh-528-managed-worktree-root-scoped-local-state-minor.md naming @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor; run the documentation suite and the aggregate gate"
+          action: "Reconcile feature-config-layer.md and feature-dispatch-engine.md to the default `<hostRoot>/worktrees/<cloneKey>/<ref>` placement, explicit lane.worktree-root hierarchy and recorded-path authority; reconcile feature-state-layer.md, feature-context-bundle.md and feature-closeout.md for the three local-state scopes, context scopes command and per-change cleanup; reconcile feature-harness-adapters.md and TDR-0089 with its index row for the worktrees external-directory deny and edit carve-out, the repository-shared local-scope external/read/edit carve-out, the restated `.env`/`.env.*` ask and `.env.example` allow read rules after the state-root read allow, state-store edit truthfulness, four-seat override and explicit-root limits; reconcile feature-cli-entrypoint.md and doc/planning/oss-tooling/cli-command-registry.md to list context scopes; reconcile feature-commit-primitive.md forbidden-path list with doc/changes/**/.local/; reconcile test-spec-dispatch-engine.md and test-spec-state-layer.md to the managed placement and permission behavior; reconcile feature-agents-and-commands.md and root AGENTS.md statements for the three-scope prompt convention and shared-local writability; reconcile engine-first-operations.md and change-lifecycle.md to remove sibling-default and .ai/local-only statements; reconcile doc/planning/oss-tooling/milestones/m6/commands/context.md to document the context scopes verb and its resolved scope paths; extend tests/checks/engine-first-doc-reconciliation.test.ts to assert all new statements including the local-scope and `.env` rule documentation across every declared doc, TDR-0089 amendment, context reference page and changeset; add .changeset/gh-528-managed-worktree-root-scoped-local-state-minor.md naming @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor; run the documentation suite and the aggregate gate"
           verify: [{cite: "cmd-docs-tests"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-docs-tests"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-03"]
