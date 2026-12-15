@@ -141,9 +141,9 @@ no read of the input itself exists:
 
 The resolved effective policy has a bounded read surface: `status` reports each
 profile's `mode`, `windowCount` and optional `graceSeconds`, and human output
-prints one `peak-policy` line per rendered profile. The raw window interval list is
-not listed, polled, or projected as a window object; the composing features name
-the same surfaces ([Dispatch Engine](feature-dispatch-engine.md),
+prints one `peak-policy` line per rendered profile. The raw window interval list has
+no read surface: it is not listed, polled, or projected as a window object; the
+composing features name the same surfaces ([Dispatch Engine](feature-dispatch-engine.md),
 [Resident Dispatch Daemon](feature-resident-daemon.md)), so the mapping is reachable
 from the feature that composes the watch.
 

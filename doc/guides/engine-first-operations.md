@@ -587,7 +587,7 @@ exist:
   the admission refusal, and `jaiship status`'s bounded `peakPolicies[]` summary
   (`profile`, `mode`, `windowCount`, optional `graceSeconds`) with one
   `peak-policy <profile> <mode> windows=<n>` human line per rendered profile; the
-  raw window intervals are never listed or polled.
+  raw window intervals have no read surface and are never listed or polled.
 - **The `lanes` read is profile-blind**: `QueueLane` carries no `providerProfile`
   and the lanes projection shows none, so a `lanes list` reader cannot attribute a
   running lane to a provider profile. The surfaces that do carry the nomination are
