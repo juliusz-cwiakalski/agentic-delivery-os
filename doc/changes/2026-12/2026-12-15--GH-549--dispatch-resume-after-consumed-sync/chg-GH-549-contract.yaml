@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-549"
-revision: 13
+revision: 14
 generatedBy: "contract revise@0.1.0"
 title: "Admit a recorded-lane resume after the lane consumed its one sync iteration"
 kind: "fix"
@@ -137,7 +137,7 @@ work:
             - "packages/cli/src/production.ts"
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-01-S03"
-          action: "Extend tests/behaviour/dispatch-lane-sync-admission.test.ts with TC-02 and TC-03 (resume true admits after release; default/false refuses queue.sync-budget-exhausted naming lane:<ref>; later up-to-date stays consumed; other ref unaffected; unreadable family fails closed even with resume; single-flight, declared-path overlap/cap queue.lease-conflict and budget order preserved; refusals append nothing; claimDispatchLease forwards resume). Extend tests/behaviour/dispatch-resume-recovery.test.ts with TC-01: dispatch a lane, append the delivered synced lane-sync record carrying iteration 1, assert a fresh dispatch without --resume-prompt refuses queue.sync-budget-exhausted with error.summary naming lane:<ref> and iteration:1 and no session spawned, assert an explicit --resume-prompt with no recorded lane still refuses queue.sync-budget-exhausted with error.summary naming lane:<ref> and no session spawned, and assert dispatch --resume-prompt over the recorded lane is admitted and resumes the recorded session with a recorded attempt. Keep every delivered case green."
+          action: "Extend tests/behaviour/dispatch-lane-sync-admission.test.ts with TC-02 and TC-03 (resume true admits after release; absent/false refuses queue.sync-budget-exhausted naming lane:<ref>; later up-to-date stays consumed; other ref unaffected; unreadable family fails closed even with resume; single-flight/overlap/budget order preserved; refusals append nothing; claimDispatchLease forwards resume). Extend tests/behaviour/dispatch-resume-recovery.test.ts with TC-01 (fresh dispatch and explicit --resume-prompt with no recorded lane refused queue.sync-budget-exhausted; recorded-lane resume admitted and resumes recorded session with recorded attempt). Keep delivered cases green."
           paths:
             - "tests/behaviour/dispatch-lane-sync-admission.test.ts"
             - "tests/behaviour/dispatch-resume-recovery.test.ts"
@@ -169,7 +169,7 @@ work:
         - {path: ".changeset/gh-549-dispatch-resume-after-consumed-sync-minor.md", edit: "add"}
       steps:
         - id: "PH-02-S01"
-          action: "Reconcile doc/spec/features/feature-dispatch-engine.md (summary, admission step 4, pre-session refusal list, admission refusal table, sync iteration section), feature-scheduling-engine.md, feature-result-contract.md, feature-queue-ready.md, feature-resident-daemon.md, nonfunctional.md, doc/guides/engine-first-operations.md, the M1 dispatch.md and queue.md reference pages, the M2 queue.md planning page and doc/quality/test-specs/test-spec-dispatch-engine.md: state that a claim carrying the recorded-lane resume predicate (--resume-prompt plus a recorded lane carrying a session identity) skips only the consumed-iteration refusal while fresh dispatch (including --resume-prompt with no recorded lane) keeps queue.sync-budget-exhausted with claim detail `lane:<ref>; iteration:<n>` projected into error.summary; keep admission order, unreadable-family fail-closed, per-ref budget scoping, unchanged error identity/table row and no help/grammar change explicit; remove any unconditional every-claim refusal sentence. Amend doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md under D2 and D6: D2 keeps single flight, cap/overlap, budget, sync iteration and claim order, with the sync-iteration step refusing fresh dispatch only and skipping the consumed refusal for the recorded-lane resume fact; D6 keeps the one-completed-merge lifetime bound and a resumed lane's sync-budget-exhausted when a merge would be needed; record under Evidence/Unknowns or Unresolved Questions that the one-sync-iteration-too-tight revisit trigger is not called because no operator evidence exists and the completed-merge bound remains one, leaving the trigger open for a later evidence-backed change."
+          action: "Reconcile feature-dispatch-engine, feature-scheduling-engine, feature-result-contract, feature-queue-ready, feature-resident-daemon, nonfunctional, engine-first-operations, M1 dispatch/queue reference pages, M2 queue planning page, test-spec-dispatch-engine, TDR-0080 D2/D6: recorded-lane resume predicate skips only consumed-iteration refusal; fresh dispatch keeps queue.sync-budget-exhausted with `lane:<ref>; iteration:<n>` in error.summary; keep admission order, unreadable-family fail-closed, per-ref scope, unchanged identity/table, no help/grammar change; remove unconditional every-claim refusal sentences; TDR records trigger not called (no operator evidence, one-merge bound stays)."
           paths:
             - "doc/spec/features/feature-dispatch-engine.md"
             - "doc/spec/features/feature-scheduling-engine.md"
