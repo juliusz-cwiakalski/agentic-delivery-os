@@ -82,6 +82,9 @@ notes:
   - text: "DoD check (state dod). Guards resolved via `workflow next --json`: gatesGreen true (latest merge/quality gate passed), criteriaProved true (5/5 criteria AC-01..05 have proof obligations), docsReconciled true (feature-state-layer.md exists and doc-syncer step recorded), findingsClosed true (RFIND-01..08 closed), ownerGatesCleared false on irreversible:sign-off. `jaiship blockers sync GH-540` materialized owner gate question #1 'owner gate: irreversible requires sign-off' (owner=owner); PM does not forge owner signature. `plan validate` valid/full/ready; all 11 lifecycle artifacts present. Fold remains dod pending owner sign-off; proceeding to open the PR for owner review as owner gate gates merge and merge authority stays with the human owner."
     type: info
     date: "2026-12-15"
+  - text: "PR-tail sync: `jaiship sync GH-540` answered outcome=conflicted, behind=true, baseRef=main-tools, baseHead=5f766bfa5dec5869cacdb19bc03657c5ff8c4cf2, headBefore=834ff5720192dfd16d6910c6b1fae867f0338f8b, conflict path doc/spec/features/feature-state-layer.md, consumed=false, recorded=true; merge aborted clean. main-tools advanced past 1b719bdcd with GH-528 (5f766bfa5), GH-529 (ef7b35b41) and GH-470 (32628e288); GH-528/529 modified feature-state-layer.md. Branch must be brought up to date resolving the doc conflict before PR creation; delegated conflict resolution to @coder, then re-sync."
+    type: info
+    date: "2026-12-15"
   - text: "Retro: the contract's PH-01-S01 action text embedded a literal foreign tracker ref GH-901 (a sample queue ref), which the step.done commit-message renderer put into the commit body; message.refs.foreign refused the step record and forced a contract reopen plus revision mid-delivery. Prevent recurrence: contract-author authoring should avoid tracker-ref-shaped literals (e.g. GH-901) in step actions — use neutral placeholders without digits or the current ref."
     type: retro
     date: "2026-12-15"
