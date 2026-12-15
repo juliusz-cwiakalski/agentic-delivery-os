@@ -963,7 +963,16 @@ const addBatchHandler = async (
   };
 };
 
-const VERBS = ["set", "add", "revise", "path-sync", "classify", "show", "ids", "add-batch"] as const;
+const VERBS = [
+  "set",
+  "add",
+  "revise",
+  "path-sync",
+  "classify",
+  "show",
+  "ids",
+  "add-batch",
+] as const;
 
 /** Build the `contract` command definition over the injected runtime. */
 export const createContractCommandDefinition = (
