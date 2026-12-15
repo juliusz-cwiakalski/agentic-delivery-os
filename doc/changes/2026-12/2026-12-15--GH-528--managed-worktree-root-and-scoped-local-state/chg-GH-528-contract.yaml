@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-528"
-revision: 11
-generatedBy: "contract classify@0.1.0"
+revision: 12
+generatedBy: "contract set@0.1.0"
 title: "Manage lane worktrees under a configurable external hierarchy and define scoped local state"
 kind: "feature"
 changeType: "feat"
@@ -13,29 +13,42 @@ squash:
   commitMessage: "Provision lane worktrees under a managed external hierarchy defaulting to the host state root, resolve and expose workstation, repository-shared and per-change local-state scopes, and ignore and clean per-change scratch."
 milestone: "M6: Efficient change delivery"
 goal:
-  statement: "Lane worktrees are provisioned and resolved through one managed hierarchy outside parent workspace directories, defaulting to `<host state root>/worktrees/<cloneKey>/<ref>` with `lane.worktree-root` configurable, and the workstation, repository-shared and per-change local-state scopes are resolved, exposed and documented with per-change scratch git-ignored, excluded from commit staging and removed on closeout."
+  statement: "Lane worktrees are provisioned and resolved through one managed hierarchy outside parent workspace directories, defaulting to `<host state root>/worktrees/<cloneKey>/<ref>` with `lane.worktree-root` configurable, while the committed lane containment block carves out the default worktrees subtree so own-worktree edits work, sibling worktrees stay external-denied and state-store access stays unchanged; the workstation, repository-shared and per-change local-state scopes are resolved, exposed, documented and reflected consistently in seat prompts and root instructions, with per-change scratch git-ignored, excluded from commit staging and removed on closeout."
   docs:
     - "doc/spec/features/feature-config-layer.md"
     - "doc/spec/features/feature-dispatch-engine.md"
     - "doc/spec/features/feature-state-layer.md"
     - "doc/spec/features/feature-closeout.md"
     - "doc/spec/features/feature-context-bundle.md"
+    - "doc/spec/features/feature-harness-adapters.md"
+    - "doc/spec/features/feature-cli-entrypoint.md"
+    - "doc/spec/features/feature-commit-primitive.md"
+    - "doc/spec/features/feature-agents-and-commands.md"
     - "doc/guides/engine-first-operations.md"
     - "doc/guides/change-lifecycle.md"
     - "doc/planning/oss-tooling/milestones/m6/commands/context.md"
+    - "doc/quality/test-specs/test-spec-dispatch-engine.md"
+    - "doc/quality/test-specs/test-spec-state-layer.md"
+    - "doc/planning/oss-tooling/cli-command-registry.md"
+    - "doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md"
+    - "doc/decisions/00-index.md"
+    - "AGENTS.md"
   scope:
     in:
       - "Managed lane worktree placement: default root `<host state root>/worktrees`, explicit absolute `lane.worktree-root` root, deterministic placement `<worktree-root>/<cloneKey>/<ref>` using the clone identity key, parent-directory creation before git worktree add, and one placement policy consumed by dispatch, lanes, sync, merge and closeout while recorded worktree paths remain authoritative."
-      - "Three explicit local-state scopes: workstation `<host state root>`, repository-shared `<project state root>/local` shared by every linked worktree of one clone and surviving worktree removal, and per-change `<change folder>/.local`; exposed through `jaiship context scopes <ref>` in machine and human modes."
+      - "Committed containment reconciliation: ordered `.opencode/opencode.jsonc` rules deny `external_directory` on the managed worktree subtree after the state-root allows and allow `edit` on that subtree after the state-root edit deny, so an active lane can edit its own worktree while sibling worktrees are external-denied and state-store access remains unchanged; TDR-0089 and feature-harness-adapters.md record the carve-out and its limits."
+      - "Three explicit local-state scopes: workstation `<host state root>`, repository-shared `<project state root>/local` shared by every linked worktree of one clone and surviving worktree removal, and per-change `<change folder>/.local`; exposed through `jaiship context scopes <ref>` in machine and human modes and reflected consistently in every seat prompt, the built lifecycle prompt, root AGENTS.md and the generated Claude plugin."
       - "Per-change ephemeral handling: ignore `doc/changes/**/.local/` in `.gitignore`, exclude matching paths from `jaiship commit` staging through `COMMIT_FORBIDDEN_PATH_PATTERNS`, and remove the per-change `.local` directory during closeout apply without touching repository-shared files."
-      - "Reconcile current-truth feature pages, guides and the context command reference page, extend existing test suites, update export inventories for new core/CLI exports, and add one minor changeset naming the five fixed-group packages."
+      - "Reconcile all affected current-truth feature pages, guides, test specs, command registry, decision-record amendment and context command reference page, extend existing test suites, update export inventories for new core/CLI exports, and add one minor changeset naming the five fixed-group packages."
     interfaces:
       - {id: "API-1", surface: "lane.worktree-root configuration and placement derivation", impact: "modified", contract: "lane.worktree-root stays an optional absolute path validated as delivered; when absent the root defaults to `<hostStateRoot>/worktrees`, and explicit values use `<configuredRoot>/<cloneKey>/<ref>`; placement inputs include the resolved host state root and project key and no longer derive a sibling root from the checkout parent; state-scope reserves the literal `unbound` project key outside a project scope."}
       - {id: "API-2", surface: "core lane worktree placement helpers and core export surface", impact: "modified", contract: "packages/core/src/domain/lane-worktree-plan.ts and packages/core/src/app/state-scope.ts derive `<worktreeRoot>/<cloneKey>/<ref>`, with `defaultLaneWorktreeRoot` returning `<hostRoot>/worktrees`, `resolveLaneWorktreeRoot` requiring hostRoot when configuredRoot is absent, `laneWorktreePath` accepting projectKey, and `resolveLaneWorktreePlacement` accepting hostRoot and projectKey; export updates flow through packages/core/src/app/index.ts and packages/core/src/index.ts and the export inventory."}
       - {id: "API-3", surface: "production worktree provisioning and closeout worktree resolution", impact: "modified", contract: "provisionLaneWorktree creates parent directories before gitBranches.addWorktree, provisions fresh worktrees at the placement path, preserves recorded-path reuse and recovery, adoption and rollback semantics, and keeps the in-checkout disable-worktrees exception unchanged; lanes, sync, merge and closeout resolve a recorded lane worktree path when present and closeout removes that recorded external path after a successful sweep."}
       - {id: "API-4", surface: "local-state scope resolver and context scopes command", impact: "added", contract: "A pure resolver returns workstation `<hostRoot>`, repositoryShared `<projectStateRoot>/local` and changeLocal `<changeFolder>/.local` from the resolved clone scope and change folder; `jaiship context scopes <ref>` returns a context data payload carrying those three resolved paths with an equivalent human render and rejects an invalid or unresolved ref with existing context/change identities."}
       - {id: "API-5", surface: "per-change scratch ignore, commit exclusion and closeout removal", impact: "modified", contract: ".gitignore adds `doc/changes/**/.local/`; COMMIT_FORBIDDEN_PATH_PATTERNS adds a regex matching files under `doc/changes/**/.local/`; closeout apply removes `<changeFolder>/.local` idempotently after confirming a merged closing apply while leaving `<projectStateRoot>/local` untouched, and refusal arms leave per-change scratch intact."}
-      - {id: "API-6", surface: "current-truth documentation and release changeset", impact: "modified", contract: "feature-config-layer.md, feature-dispatch-engine.md, feature-state-layer.md, feature-closeout.md, feature-context-bundle.md, engine-first-operations.md, change-lifecycle.md and doc/planning/oss-tooling/milestones/m6/commands/context.md state the managed worktree hierarchy, three local-state scopes, context scopes exposure and per-change ignore/removal behavior; one new minor changeset names @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode."}
+      - {id: "API-6", surface: "current-truth documentation and release changeset", impact: "modified", contract: "feature-config-layer.md, feature-dispatch-engine.md, feature-state-layer.md, feature-closeout.md, feature-context-bundle.md, feature-harness-adapters.md, feature-cli-entrypoint.md, feature-commit-primitive.md, feature-agents-and-commands.md, engine-first-operations.md, change-lifecycle.md, doc/planning/oss-tooling/milestones/m6/commands/context.md, test-spec-dispatch-engine.md, test-spec-state-layer.md, cli-command-registry.md, TDR-0089 with its index row and AGENTS.md state the managed worktree hierarchy, containment carve-out, three local-state scopes, context scopes exposure, prompt convention and per-change ignore/removal behavior; one new minor changeset names @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode."}
+      - {id: "API-7", surface: "committed lane containment permissions for managed worktrees", impact: "modified", contract: "`.opencode/opencode.jsonc` keeps the ordered external_directory deny and state-root read allow, adds external_directory deny rules for `~/.jaiship-state/worktrees/*` and `~/.jaiship-state/worktrees/**` after the state-root allows so sibling worktrees are external-denied for every seat, and adds edit allow rules for that worktrees subtree after the state-root edit deny so the active worktree is editable; state-store edit denial for coder/pm/contract-author remains, the four edit-* seats' existing override and non-default override-root limits are documented in feature-harness-adapters.md and TDR-0089, and tests/checks/harness-lane-containment.test.ts exercises the reconciled behavior."}
+      - {id: "API-8", surface: "seat state stanza, lifecycle prompt, root AGENTS.md and generated plugin", impact: "modified", contract: "every `.opencode/agents/*.md` state stanza and `buildLifecyclePrompt` in packages/core/src/domain/dispatch-prompt.ts, mirrored into regenerated `.ados-claude/agents/*.md`, plus root AGENTS.md name the three local-state scopes and `jaiship context scopes <ref>` while preserving the existing state markers and verbatim no-outside-search sentence and treating `.ai/local/**` as checkout-local scratch only; tests/checks/seat-prompts-name-state.test.ts pins the new scope markers and generated mirror."}
   nonGoals:
     - {id: "NG-01", statement: "No change to lane.disable-worktrees in-checkout behavior, other lane configuration keys, lane leases, admission, peak pausing, restart budget or sync semantics."}
     - {id: "NG-02", statement: "No migration, relocation or deletion of existing recorded worktree paths; a recorded path remains authoritative for resume, recovery, lanes, sync, merge and closeout."}
@@ -43,6 +56,7 @@ goal:
     - {id: "NG-04", statement: "No new state record kind, schema version, state protocol change, daemon/session lifecycle change or per-change scratch schema."}
     - {id: "NG-05", statement: "No status digest schema, cap or golden change and no new error-table identity; context scopes reuses existing refusal identities."}
     - {id: "NG-06", statement: "No change to closeout runner-log sweep preservation caps or safety predicates, and no secret, credential or absolute host path persisted in any stored contract string."}
+    - {id: "NG-07", statement: "No generated per-lane permission document, no shell/glob/list containment or network-egress change, no Claude Code adapter containment change, and no removal of the existing four-seat state-root edit override; those remain declared limitations or"}
 criteria:
   - {id: "AC-01", type: "example", statement: "Given a repository clone with a resolved clone key and host root, when dispatch provisions fresh lane worktrees with lane.worktree-root unset or set, then each worktree is created at `<root>/<cloneKey>/<ref>` (default root `<hostRoot>/worktrees`) outside the checkout parent, recorded, and used by lanes, sync, merge and closeout."}
   - {id: "AC-02", type: "property", statement: "Given the checkout parent directory carries an outer workspace AGENTS.md, when a lane is provisioned under the default managed root, then the worktree path is not under that parent workspace, no ancestor directory of the worktree path carries the outer AGENTS.md, and the worktree contains only the repository's own AGENTS.md."}
