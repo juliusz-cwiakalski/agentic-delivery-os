@@ -327,3 +327,21 @@ notes:
       `workflow next` gates -> dod.
     type: info
     date: "2026-12-15"
+  - text: >-
+      Definition-of-done check (state dod, contract revision 39): `brief
+      change` reports contract met, thin-coverage met, irreversible unmet:
+      sign-off; `blockers sync GH-529` materialized owner gate question ref 1
+      "owner gate: irreversible requires sign-off" (owner, no default) in
+      chg-GH-529-open-items.yaml; all 16 review findings are closed/settled;
+      `plan validate GH-529` valid tier=full readyForDevelopment=true;
+      `lint change GH-529` exit 0; docs reconciled with doc-syncer and
+      doc-conformance green; pm-notes carry PH-01/PH-02/PH-03 evidence naming
+      each phase commit and test result. `verify change GH-529` reports
+      verify.ledger.incomplete for the capsule-era null phases table (same
+      known condition as GH-519/GH-527). Owner signature on gate ref 1 via
+      `jaiship blockers answer GH-529 1 --flag irreversible --text <sign-off>`
+      is required before dod/pr completion; PM does not sign for the owner
+      and does not claim dod/pr completion. Proceeding to the PR-open steps
+      without hand-editing events.
+    type: info
+    date: "2026-12-15"
