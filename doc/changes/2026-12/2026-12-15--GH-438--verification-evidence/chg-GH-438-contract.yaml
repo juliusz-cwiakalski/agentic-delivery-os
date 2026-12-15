@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 4
+revision: 5
 generatedBy: "contract add@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -227,6 +227,9 @@ proofs:
     - {id: "TC-13", path: "tests/behaviour/quality-gates-execution-evidence.test.ts", case: "quality gates refuse green without executed test-execution evidence"}
     - {id: "TC-14", path: "tests/checks/t5-current-truth.test.ts", case: "current truth, CLI families, prompts and generated plugin describe the shipped surfaces"}
     - {id: "TC-15", path: "tests/acceptance/verification-evidence.acceptance.test.ts", case: "verification evidence acceptance suite authored first passes after implementation"}
+    - {id: "TC-16", path: "tests/behaviour/verification-evidence-concurrency-rehearsal.test.ts", case: "two concurrent vault puts and two concurrent capsule gate.run appends land whole behind the vault lock and capsule fence with state.lock.busy retry"}
+    - {id: "TC-17", path: "tests/checks/t5-additive-rollback.test.ts", case: "the change is additive-only with a declared revert scope, v4 envelope compatibility, host-level vault and no state schema, record-kind or migration change"}
+    - {id: "TC-18", path: "tests/behaviour/blockers-owner-gate.test.ts", case: "blockers sync materializes irreversible sign-off and protected-path owner gates with no default and clears them only by the owner signature"}
 work:
   phases:
     - id: "PH-01"
