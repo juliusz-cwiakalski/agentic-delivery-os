@@ -1,0 +1,15 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-549"
+revision: 1
+generatedBy: "blockers add@0.1.0"
+receipt:
+  key: "idem-43a669060026723d11777a40f0b837a1"
+  outcome: "applied"
+blockers:
+  - ref: 1
+    text: "PH-01-S03 step.done commit refused commit.commitlint-failed: the commit body is 1264 characters and the cap is 1200; the PH-01-S03 action text is 1075 characters plus trailers/evidence. Shorten the PH-01-S03 action in the contract so the derived step commit body fits <=1200, then rerun 'jaiship step done GH-549 PH-01-S03 --role coder'. No product gap: implementation and both test suites plus typecheck are green in 8af4e7875 and 8959826ac."
+    owner: "contract-author"
+    due: "PH-01"
+    raisedAt: "2026-12-15T19:16:23.340Z"
+questions: []
+decisions: []
