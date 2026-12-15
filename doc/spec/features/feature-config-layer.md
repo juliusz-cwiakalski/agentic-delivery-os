@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-CONFIG-LAYER
 status: Current
 created: 2026-10-30
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 owners: ["engineering"]
 service: delivery-os
 ados_distribution: internal
-summary: "The implemented seven-layer configuration system: ordered defaults, platform and repository sources, environment and CLI facts, a trusted draft-07 partial/final schema, the typed provider catalog branch with dynamic-name record maps (including the spend-ceiling budgets branch) and shipped overridable defaults, declarable credential source keys over the closed four-style vocabulary (literal, environment-prefixed, command, harness-store) with load-time slot-grammar validation and the declarable tracker credential reference (github.credential, shipped default literal GITHUB_TOKEN), per-repository provider policy over the five layers that can declare a provider value, the typed commit branch with the phase-commit disable key, the typed merge branch (freshness bound, declared gate set, deploy expectations), the typed verify branch (the declared suite-to-job map, the two declared gate tiers and the evidence-path list), the typed metrics branch (the burn-rate threshold declaration), the typed surface-map branch (the per-flag pattern lists, the protected list, and the coverage threshold), the typed message branch (the message-template override document and the tracker prefix set the single-change-ref rule reads), the typed harness branch (selected kind, declared integration mode with its origin, the optional declared supported-version window with its shipped default and origin, execution kind, store locations reconciled with the harness data directory and its store override, deny-by-default environment allowlist with the variable-only optional and record-only markers and their mutual-exclusion refusal), the typed lane branch (liveness interval, restart budget, the lane worktree root, the disable-worktrees and disable-peak-pausing exceptions, the per-repository lane cap that decides admission only for a claim composed without a live-scope reader, the declared budget floor and paid balance, the sync CI bound, and the resume-start bound), the typed queue branch (lease TTL and per-condition-type park recheck), the typed daemon branch (eleven cadence, transport, and socket keys), the typed coordinator branch (six supervision policy keys), and the typed poll branch (per-platform base, maximum, and minimum spacing), source restrictions, reset and warning semantics, real origin evidence, the config inspection command in human and machine modes, the per-layer prior-identity read fallback for the two repository-owned layers, and nine classified config errors."
+summary: "The implemented seven-layer configuration system: ordered defaults, platform and repository sources, environment and CLI facts, a trusted draft-07 partial/final schema, the typed provider catalog branch with dynamic-name record maps (including the spend-ceiling budgets branch) and shipped overridable defaults, declarable credential source keys over the closed four-style vocabulary (literal, environment-prefixed, command, harness-store) with load-time slot-grammar validation and the declarable tracker credential reference (github.credential, shipped default literal GITHUB_TOKEN), per-repository provider policy over the five layers that can declare a provider value, the typed commit branch with the phase-commit disable key, the typed merge branch (freshness bound, declared gate set, deploy expectations), the typed verify branch (the declared suite-to-job map, the two declared gate tiers and the evidence-path list), the typed metrics branch (the burn-rate threshold declaration), the typed surface-map branch (the per-flag pattern lists, the protected list, and the coverage threshold), the typed message branch (the message-template override document and the tracker prefix set the single-change-ref rule reads), the typed harness branch (selected kind, declared integration mode with its origin, the optional declared supported-version window with its shipped default and origin, execution kind, store locations reconciled with the harness data directory and its store override, deny-by-default environment allowlist with the variable-only optional and record-only markers and their mutual-exclusion refusal), the typed lane branch (liveness interval, restart budget, the lane worktree root, the disable-worktrees and disable-peak-pausing exceptions, the per-repository lane cap that decides admission only for a claim composed without a live-scope reader, the declared budget floor and paid balance, the sync CI bound, and the resume-start bound), the typed queue branch (lease TTL and per-condition-type park recheck), the typed daemon branch (eleven cadence, transport, and socket keys), the typed coordinator branch (six supervision policy keys), and the typed poll branch (per-platform base, maximum, and minimum spacing), the typed compaction branch (enabled, number soft-limit-tokens, boundary flags, and role/profile/model override maps with a scope-selecting fail-closed resolver), source restrictions, reset and warning semantics, real origin evidence, the config inspection command in human and machine modes, the per-layer prior-identity read fallback for the two repository-owned layers, and nine classified config errors."
 links:
-  related_changes: ["GH-173", "GH-181", "GH-182", "GH-175", "GH-176", "GH-227", "GH-224", "GH-225", "GH-251", "GH-233", "GH-234", "GH-235", "GH-237", "GH-238", "GH-241", "GH-277", "GH-280", "GH-286", "GH-288", "GH-300", "GH-320", "GH-299", "GH-335", "GH-347", "GH-348", "GH-350", "GH-365", "GH-394", "GH-404", "GH-412", "GH-413", "GH-419", "GH-422", "GH-426", "GH-464", "GH-436", "GH-427", "GH-437", "GH-472", "GH-480", "GH-482", "GH-520", "GH-521"]
+  related_changes: ["GH-173", "GH-181", "GH-182", "GH-175", "GH-176", "GH-227", "GH-224", "GH-225", "GH-251", "GH-233", "GH-234", "GH-235", "GH-237", "GH-238", "GH-241", "GH-277", "GH-280", "GH-286", "GH-288", "GH-300", "GH-320", "GH-299", "GH-335", "GH-347", "GH-348", "GH-350", "GH-365", "GH-394", "GH-404", "GH-412", "GH-413", "GH-419", "GH-422", "GH-426", "GH-464", "GH-436", "GH-427", "GH-437", "GH-472", "GH-480", "GH-482", "GH-520", "GH-521", "GH-532"]
   related_decisions: ["ADR-0003", "ADR-0008", "TDR-0003", "TDR-0021", "TDR-0042", "TDR-0050", "TDR-0051", "PDR-0006", "TDR-0056", "TDR-0057", "TDR-0059", "TDR-0082", "TDR-0089", "TDR-0091", "TDR-0094"]
 ---
 
@@ -17,7 +17,7 @@ links:
 
 ## Overview
 
-Configuration resolves from seven ordered layers into one validated, traceable tree. Resolution is pure in `@delivery-os/core`; acquisition of files, platform locations, repository roots, environment facts and legacy names lives behind the existing adapters and the runtime-aware CLI edge. The production ordinary catalog declares the typed `provider`, `commit`, `merge`, `harness`, `github`, `verify`, `metrics`, `message`, `surfaceMap`, `lane`, `queue`, `daemon`, `coordinator`, and `poll` branches; unrelated configuration resolves to `{}` until a consumer declares typed settings.
+Configuration resolves from seven ordered layers into one validated, traceable tree. Resolution is pure in `@delivery-os/core`; acquisition of files, platform locations, repository roots, environment facts and legacy names lives behind the existing adapters and the runtime-aware CLI edge. The production ordinary catalog declares the typed `provider`, `commit`, `merge`, `harness`, `github`, `verify`, `metrics`, `message`, `surfaceMap`, `lane`, `queue`, `daemon`, `coordinator`, `poll`, and `compaction` branches; unrelated configuration resolves to `{}` until a consumer declares typed settings.
 
 Every source is validated before it is merged, every effective value can report where it came from, and inspection through the `config` command uses the same serialization and redaction boundary as every other command. Configuration cannot rename the frozen brand identity, supply a credential from a repository file, or silently interpolate environment values into files.
 
@@ -87,7 +87,7 @@ One trusted draft-07 schema is generated from the typed catalog. A recursively r
 - Top-level `x-` keys are allowed in files as vendor data but do not create environment or CLI mappings.
 - Unknown ordinary keys fail `config.key.unknown`; invalid types, directive shapes and disallowed null fail `config.value.invalid`.
 - Explicit null requires catalog permission.
-- The ordinary production catalog declares the typed `provider`, `commit`, `merge`, `harness`, `github`, `verify`, `metrics`, `message`, `surfaceMap`, `lane`, `queue`, `daemon`, `coordinator`, and `poll` branches. The provider branch's dynamic-name maps (`provider.credentials`, `provider.entries`, `provider.chains`, `provider.profiles.profiles`, `provider.profiles.watch`, `provider.budgets`) use the additive `record` field kind: every child name is arbitrary and every child value is validated against the declared shape, while fixed branches keep exact unknown-key discipline.
+- The ordinary production catalog declares the typed `provider`, `commit`, `merge`, `harness`, `github`, `verify`, `metrics`, `message`, `surfaceMap`, `lane`, `queue`, `daemon`, `coordinator`, `poll`, and `compaction` branches. The provider branch's dynamic-name maps (`provider.credentials`, `provider.entries`, `provider.chains`, `provider.profiles.profiles`, `provider.profiles.watch`, `provider.budgets`) use the additive `record` field kind: every child name is arbitrary and every child value is validated against the declared shape, while fixed branches keep exact unknown-key discipline.
 - `workingName` is the separate required bootstrap descriptor, supplied before discovery and never a mutable config key.
 - Typed extension catalogs exercise the same production resolver for required, nullable, defaulted, deprecated, nested, list, secret and machine-path fields. They are not production settings.
 
@@ -244,7 +244,7 @@ The core build emits `config.schema.json`, `defaults-positions.json` and `schema
 
 ### Cost and limitations
 
-Configuration adds the proposed Ajv and YAML runtime dependencies recorded in the dependency registry; owner license/TDR review gates merge/adoption. The `provider`, `commit`, `merge`, `verify`, `harness`, `github`, `lane`, `queue`, `daemon`, `coordinator`, and `poll` branches are the ordinary production catalogs currently declared; the provider branch's Z.AI descriptor and credential reference ship as overridable defaults with no chain enabled, the `github` branch ships the tracker credential default `{ style: "literal", name: "GITHUB_TOKEN" }`, the commit branch ships `commit.phaseCommit` defaulting to `true`, the lane branch ships the `30000` ms cadence and `3` restart bound, and the coordinator branch ships the six supervision policy values. File interpolation and sidecar behavior are not available here; credential resolution is the separate port documented in [Adapter Ports, Credential Resolution, and Embedded Metadata](feature-adapter-ports.md) — the layer declares and validates source keys, it never resolves one.
+Configuration adds the proposed Ajv and YAML runtime dependencies recorded in the dependency registry; owner license/TDR review gates merge/adoption. The `provider`, `commit`, `merge`, `verify`, `harness`, `github`, `lane`, `queue`, `daemon`, `coordinator`, `poll`, and `compaction` branches are the ordinary production catalogs currently declared; the provider branch's Z.AI descriptor and credential reference ship as overridable defaults with no chain enabled, the `github` branch ships the tracker credential default `{ style: "literal", name: "GITHUB_TOKEN" }`, the commit branch ships `commit.phaseCommit` defaulting to `true`, the lane branch ships the `30000` ms cadence and `3` restart bound, and the coordinator branch ships the six supervision policy values. File interpolation and sidecar behavior are not available here; credential resolution is the separate port documented in [Adapter Ports, Credential Resolution, and Embedded Metadata](feature-adapter-ports.md) — the layer declares and validates source keys, it never resolves one.
 
 ## Quality Assurance Strategy
 
@@ -274,6 +274,7 @@ Configuration adds the proposed Ajv and YAML runtime dependencies recorded in th
 - **Consumed by** coordinator supervision ([Coordinator Supervision](feature-coordinator-supervision.md)) for the resolved `coordinator` branch; the six values are policy data and the branch reuses the existing configuration identities.
 - **Consumed by** verify gates ([Verify Gates](feature-verify-gates.md)) for the one `verify.suite-map` node, read from the repository-committed document alone rather than from a resolved merged tree.
 - **Consumed by** the metrics report ([Metrics Report and Burn-Rate Alarms](feature-metrics.md)) for the one `metrics.burn-rate` node, read from the repository-committed document alone rather than from a resolved merged tree. The node declares the threshold, basis, and window of the burn-rate alarm; absent means undeclared and no default threshold exists.
+- **Consumed by** the lifecycle compaction boundaries ([Workflow Family](feature-workflow-family.md), [Finding Life Cycle](feature-finding-lifecycle.md), [Telemetry v2](feature-telemetry-v2.md)) for the resolved `compaction.*` policy through `resolveCompactionSettings(values, origins, scope)`; the resolver selects per-scope overrides without adding a command or state key.
 - **Separate capability:** credential resolution is the port documented in [Adapter Ports, Credential Resolution, and Embedded Metadata](feature-adapter-ports.md); keyring sources and sidecar transport remain later capabilities, and state storage is the separate [State Layer](feature-state-layer.md).
 
 ## Glossary & References
@@ -293,6 +294,7 @@ A `config debug` consumer that reads the former layer labels reads `repository-c
 | Coordinator branch | The typed `coordinator.stuck-window`, `coordinator.kill-grace`, `coordinator.restart-budget`, `coordinator.resume-context-limit`, `coordinator.collection-interval`, and `coordinator.progress-bound` policy data with shipped defaults and existing configuration identities. |
 | Loop supervision profile | The `loop` family's consumption of the six coordinator keys unchanged — zero keys added, no default changed — with the shell loop's environment knobs mapping onto them. |
 | Metrics branch | The typed `metrics.burn-rate` threshold declaration (positive `threshold`, `cost` or `tokens` `basis`, 1..90-day `window`) with no default; absent means undeclared and every defect is refused `config.value.invalid` before any read. |
+| Compaction branch | The typed `compaction` branch carrying `enabled`, number `soft-limit-tokens`, the `phase`/`workflow`/`review` boundary flags, and `roles`/`profiles`/`models` override maps; `resolveConfig` owns schema code-only refusals, while `resolveCompactionSettings` validates the positive-integer domain and resolves model over profile over role over base. |
 
 See also: [Local Install and Prior-Identity Transition](../../guides/local-install.md), [Provider Engine](feature-provider-engine.md), [Result Contract and Error Table](feature-result-contract.md), [Adapter Ports, Credential Resolution, and Embedded Metadata](feature-adapter-ports.md), [Branding Seam and Working Name](feature-branding-seam.md), [Monorepo Scaffold and Toolchain](feature-monorepo-scaffold-toolchain.md), [Session Lifecycle Economics](feature-session-lifecycle-economics.md), [Scheduling Engine](feature-scheduling-engine.md), [ADR-0003](../../decisions/ADR-0003-oss-monorepo-structure.md), [TDR-0003](../../decisions/TDR-0003-config-parser-schema-and-acquisition.md), and the [repository glossary](../../overview/glossary.md).
 
@@ -643,6 +645,63 @@ root; its contract is in [Scheduling Engine](feature-scheduling-engine.md).
 This repository's committed repository layer is `<repo>/.jaiship/config.yaml` (the brand-derived `<configDirectoryName>/config.yaml`); the prior configuration path is read only through the declared compatibility input. The loaded-path guarantee: whenever the current file exists it is the loaded file, the prior file is not read (never opened) and emits no notice, and every value's origin names the current path; a prior-only world reads the prior file as that same layer and emits exactly one `config-read` notice naming both paths. A legacy input is reported only when it is read, and a presence-only skip is silent. The prior-identity notice carries exactly three read reasons — `config-read`, `state-read`, and `override-read` — at most one line per reason per composed program, on stderr in every mode, never in a payload, and never changing an exit code; a migrated checkout and host emit none.
 
 The pre-freeze compatibility mapping is bounded: a legacy-prefixed name maps only when its mapped current name is a declared catalog key; every other legacy name is left untouched — not an error, not a value, not a notice. The one declared exception is the pre-freeze working-name override (the variable named by the shim registry), read at the entrypoint/edge raw-environment seam before brand and prefix derivation and applied to the current `<environmentPrefix>WORKING_NAME` channel; it is excluded from the configuration layer's unknown-name strictness and adds no configuration key.
+
+## The compaction configuration branch
+
+The production catalog declares a typed `compaction` branch after `poll`. It
+carries the lifecycle soft context-compaction policy as data; resolving the
+branch starts no observer, adapter or port, and the three qualifying lifecycle
+boundaries consume it through their boundary seams
+([Workflow Family](feature-workflow-family.md), [Finding Life Cycle](feature-finding-lifecycle.md)).
+
+| Key | Shape | Default | Semantics |
+|---|---|---|---|
+| `compaction.enabled` | boolean | `true` | The branch-level enable switch. A resolved `false` is opt-out for that scope. |
+| `compaction.soft-limit-tokens` | number (schema-typed) | `120000` | The context-usage soft limit in tokens. The schema accepts any number; `resolveCompactionSettings` requires a positive finite integer. |
+| `compaction.boundaries.phase` | boolean | `true` | Enables the `phase-boundary` evaluation (final-step `step done`). |
+| `compaction.boundaries.workflow` | boolean | `true` | Enables the `workflow-boundary` evaluation (successful `workflow next`). |
+| `compaction.boundaries.review` | boolean | `true` | Enables the `review-boundary` evaluation (successful `review verdict`). |
+| `compaction.roles.<role>` | record of optional `enabled` (boolean) and `soft-limit-tokens` (number) | empty | Per-role scope override; each declared field overrides only that field. |
+| `compaction.profiles.<profile>` | record of optional `enabled` (boolean) and `soft-limit-tokens` (number) | empty | Per-profile scope override; each declared field overrides only that field. |
+| `compaction.models.<model>` | record of optional `enabled` (boolean) and `soft-limit-tokens` (number) | empty | Per-model scope override; each declared field overrides only that field. |
+
+An absent branch or absent key resolves the shipped defaults (`enabled: true`,
+`soft-limit-tokens: 120000`, all three boundaries `true`, and empty `roles`,
+`profiles` and `models` maps) with `defaults` origins.
+
+**Schema split versus branch resolver.** `resolveConfig` and the generated
+schema own shape and type validation only: a wrong-typed compaction field
+(`compaction.soft-limit-tokens` declared as a string, a non-boolean flag, a
+non-object map) fails `config.value.invalid`, and an unknown key under
+`compaction`, `compaction.boundaries` or a `roles`/`profiles`/`models` entry
+fails `config.key.unknown`; both refusals are by code with no key name and carry
+the source layer. The schema accepts numeric zero, negative and fractional soft
+limits. `resolveCompactionSettings(values, origins, scope)` then validates the
+whole branch fail closed, naming the dotted path (and the origin layer, file and
+line when present): an unknown key is `config.key.unknown` naming the dotted
+path, and a non-boolean `enabled`/boundary flag or a non-positive, fractional,
+non-finite or non-number `soft-limit-tokens` on the base or a scope entry is
+`config.value.invalid` naming `compaction.soft-limit-tokens` or the dotted
+`compaction.roles.<role>...`, `compaction.profiles.<profile>...` or
+`compaction.models.<model>...` key.
+
+**Scope selector.** `resolveCompactionSettings(values, origins, scope)` takes
+an optional selector `{ role?, profile?, model? }` and applies matching map
+entries field by field in **model over profile over role over base** order:
+each matching entry overrides only the fields it declares (`enabled` and/or
+`soft-limit-tokens`), an absent selector field or an unmatched map entry is
+skipped, and a resolved `enabled: false` opts that scope out. The resolver
+returns the resolved `{ enabled, softLimitTokens, boundaries, roles, profiles,
+models }` shape; it performs no I/O and reads no ambient state.
+
+**Artifacts and regeneration.** The `compaction` branch joins the catalog's
+generated artifacts: a source change requires regenerating
+`packages/core/dist/config/config.schema.json`,
+`packages/core/dist/config/defaults-positions.json` and
+`packages/core/dist/config/schema-sources.json` through the core build
+(`pnpm build`, also run by `pnpm typecheck`'s `pretypecheck`) before the
+`exports-parity` and `config-default-positions` checks run; no artifact is
+hand-edited.
 
 ## The message configuration branch
 
