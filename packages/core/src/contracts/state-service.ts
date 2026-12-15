@@ -42,6 +42,13 @@ export const STATE_SERVICE_SNAPSHOT_CADENCE_FRAMES = 10_000 as const;
 export const STATE_SERVICE_SNAPSHOT_CADENCE_BYTES = 16_777_216 as const;
 export const STATE_SERVICE_SNAPSHOT_CADENCE_MS = 60_000 as const;
 
+/**
+ * The paged `readRecords` bounds (GH-531 API-7): one page carries at most this
+ * many bytes of encoded records payload and this many records.
+ */
+export const STATE_SERVICE_READ_RECORDS_PAGE_MAX_BYTES = 8_388_608 as const;
+export const STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS = 1_000 as const;
+
 /* ------------------------------ operations ------------------------------- */
 
 /** Every declared operation; `hello` is the handshake, the rest are requests. */
@@ -167,10 +174,18 @@ export type StateServicePinnedRead = {
   readonly keyPrefix?: string;
 };
 
-/** A pinned record read, optionally scoped to one key family. */
+/**
+ * A pinned record read, optionally scoped to one key family and optionally
+ * paginated (GH-531 API-1). Pagination is active whenever `cursor` or `limit`
+ * is present; omitting both keeps the delivered unpaginated full-list shape.
+ * `cursor` is a canonical positive decimal integer string naming the last
+ * returned record's sequence; `limit` is a positive integer capped at 1,000.
+ */
 export type StateServicePinnedRecordsRead = {
   readonly atSeq: number;
   readonly keyPrefix?: string;
+  readonly cursor?: string;
+  readonly limit?: number;
 };
 
 /** The pinned read result: the requested values and the keys that were absent. */
@@ -180,10 +195,15 @@ export type StateServiceReadOutcome = {
   readonly missing: readonly string[];
 };
 
-/** The pinned record read result: matching records in sequence order. */
+/**
+ * The pinned record read result: matching records in sequence order, and on a
+ * paginated read the canonical sequence token of the next page while more
+ * matching records remain at `seq`.
+ */
 export type StateServiceRecordsOutcome = {
   readonly seq: number;
   readonly records: readonly StateRecord[];
+  readonly nextCursor?: string;
 };
 
 /* ----------------------------- write shapes ------------------------------ */

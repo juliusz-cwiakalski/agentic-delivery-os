@@ -16,6 +16,7 @@
 import {
   isCanonicalChangeRef,
   STATE_PROTOCOL_VERSION,
+  STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS,
   type StateAppendOutcome,
   type StateAppendRequest,
   type StateDocumentReplaceRequest,
@@ -333,6 +334,38 @@ export const createStateServiceClient = (
     ...(unreadable.length === 0 ? {} : { unreadable }),
   });
 
+  const readRecordsPages = (
+    atSeq: number,
+    prefix: string | undefined,
+    shard: string | undefined,
+  ): StateResult<readonly StateRecord[]> => {
+    const records: StateRecord[] = [];
+    let cursor: string | undefined;
+    for (;;) {
+      const result = query({
+        operation: "readRecords",
+        readRecords: {
+          atSeq,
+          ...(prefix === undefined ? {} : { keyPrefix: prefix }),
+          limit: STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS,
+          ...(cursor === undefined ? {} : { cursor }),
+        },
+        ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
+      });
+      if (!result.ok) return result;
+      const body = result.value as unknown as StateServiceRecordsOutcome;
+      records.push(...body.records);
+      const next = body.nextCursor;
+      if (typeof next !== "string" || next.length === 0) {
+        return { ok: true, value: records };
+      }
+      if (next === cursor) {
+        return { ok: false, error: failure(identity, "state.store.unknown") };
+      }
+      cursor = next;
+    }
+  };
+
   const composeReadRecords = (
     prefix: string | undefined,
   ): StateResult<{
@@ -351,21 +384,10 @@ export const createStateServiceClient = (
         unreadable.push({ shard, code: STATE_SERVICE_AT_SEQ_CODE });
         continue;
       }
-      const result = query({
-        operation: "readRecords",
-        readRecords: {
-          atSeq: snapshot.seq,
-          ...(prefix === undefined ? {} : { keyPrefix: prefix }),
-        },
-        shard: { root: identity.stateDirectory, shard },
-      });
-      if (!result.ok) {
-        unreadable.push({ shard, code: result.error.code });
-        continue;
-      }
-      const body = result.value as unknown as StateServiceRecordsOutcome;
+      const result = readRecordsPages(snapshot.seq, prefix, shard);
+      if (!result.ok) return result;
       atSeq[shard] = snapshot.seq;
-      records.push(...body.records);
+      records.push(...result.value);
     }
     const evidence = composedEvidence(records.length, atSeq, unreadable);
     pinnedSeq = Math.max(0, ...Object.values(atSeq));
@@ -470,19 +492,14 @@ export const createStateServiceClient = (
     }
     const snapshot = shard === undefined ? status() : status(shard);
     const atSeq = snapshot?.seq ?? 0;
-    const result = query({
-      operation: "readRecords",
-      readRecords: { atSeq, ...(prefix === undefined ? {} : { keyPrefix: prefix }) },
-      ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
-    });
-    if (!result.ok) return result;
-    const body = result.value as unknown as StateServiceRecordsOutcome;
-    pinnedSeq = body.seq;
-    recordCount = body.records.length;
+    const pages = readRecordsPages(atSeq, prefix, shard);
+    if (!pages.ok) return pages;
+    pinnedSeq = atSeq;
+    recordCount = pages.value.length;
     return {
       ok: true,
       value: {
-        records: body.records,
+        records: pages.value,
         evidence: evidenceFor(identity, snapshot?.records ?? 0),
       },
     };
