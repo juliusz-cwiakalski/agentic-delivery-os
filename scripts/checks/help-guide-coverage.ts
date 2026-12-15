@@ -89,6 +89,8 @@ const pageFor = (command: string): string => {
   if (command === "review") return `${M6_PAGE_ROOT}/review.md`;
   // GH-437: the obligation mutation family documents itself in the M6 root.
   if (command === "obligation") return `${M6_PAGE_ROOT}/obligation.md`;
+  // GH-521: the message composition family documents itself in the M6 root.
+  if (command === "message") return `${M6_PAGE_ROOT}/message.md`;
   return `${PAGE_ROOT}/${command}.md`;
 };
 

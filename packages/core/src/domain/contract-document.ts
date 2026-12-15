@@ -490,10 +490,12 @@ const parseDeliveryRequest = (
   validator: ContractValidator,
 ): ContractDeliveryRequest | undefined => {
   if (!("deliveryRequest" in record)) return undefined;
-  const deliveryRequest = validator.object(record.deliveryRequest, "deliveryRequest", [
-    "title",
-    "description",
-  ]);
+  const deliveryRequest = validator.object(
+    record.deliveryRequest,
+    "deliveryRequest",
+    ["title", "description"],
+    ["closes"],
+  );
   if (deliveryRequest === undefined) return undefined;
   const title = boundedLine(
     deliveryRequest.title,
@@ -507,8 +509,20 @@ const parseDeliveryRequest = (
     CONTRACT_DELIVERY_TEXT_MAX,
     validator,
   );
+  let closes: boolean | undefined;
+  if (deliveryRequest.closes !== undefined) {
+    if (typeof deliveryRequest.closes !== "boolean") {
+      validator.failures.push(invalid("deliveryRequest.closes", "must be a boolean"));
+    } else if (deliveryRequest.closes) {
+      closes = true;
+    }
+  }
   if (title === undefined || description === undefined) return undefined;
-  return { title, description };
+  return {
+    title,
+    description,
+    ...(closes === undefined ? {} : { closes }),
+  };
 };
 
 /** Parse the optional `squash` landing pair (GH-496). */
@@ -1372,6 +1386,7 @@ export const emitContractDocument = (document: ContractDocument): string => {
     out.push("deliveryRequest:");
     out.push(`  title: ${quote(document.deliveryRequest.title)}`);
     out.push(`  description: ${quote(document.deliveryRequest.description)}`);
+    if (document.deliveryRequest.closes === true) out.push("  closes: true");
   }
   if (document.squash !== undefined) {
     out.push("squash:");

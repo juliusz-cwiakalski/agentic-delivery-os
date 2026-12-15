@@ -501,9 +501,15 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   entry(
     ["verify"],
     "Verify artifact, gate, and deploy evidence",
-    ["<binary> verify <change|gates|deploy> <ref> [--head <sha>] [--quality-gates]"],
     [
-      ["--head <sha>", "With `gates`, read the named pushed head's CI only"],
+      "<binary> verify <change|gates|gate-run|deploy> <ref> [--head <sha>] [--tier fast|full] [--quality-gates]",
+    ],
+    [
+      [
+        "--head <sha>",
+        "With `gates`, read the named pushed head's CI only; with `gate-run`, evaluate that head",
+      ],
+      ["--tier <fast|full>", "With `gate-run`, run or reuse the declared tier"],
       [
         "--quality-gates",
         "With `gates`, run the aggregate quality command once and record the lifecycle outcome",
@@ -513,6 +519,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> verify change GH-242",
       "<binary> verify gates GH-242 --quality-gates",
       "<binary> verify gates GH-242 --head 0123456789abcdef0123456789abcdef01234567",
+      "<binary> verify gate-run GH-242 --tier fast",
       "<binary> verify deploy GH-242",
     ],
     "verify-change",
@@ -542,6 +549,17 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> verify gates GH-242 --head 0123456789abcdef0123456789abcdef01234567",
     ],
     "verify-gates",
+  ),
+  entry(
+    ["verify", "gate-run"],
+    "Evaluate, reuse or run the declared gate tier",
+    ["<binary> verify gate-run <ref> [--tier fast|full] [--head <sha>]"],
+    [
+      ["--tier <fast|full>", "The declared tier to evaluate; defaults to `full`"],
+      ["--head <sha>", "Evaluate the named commit instead of the current HEAD"],
+    ],
+    ["<binary> verify gate-run GH-242", "<binary> verify gate-run GH-242 --tier fast"],
+    "verify-change",
   ),
   entry(
     ["verify", "deploy"],
@@ -1715,6 +1733,37 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     [
       "<binary> obligation mutate GH-437 --id PROOF-01 --fault-set default --role reviewer",
       "<binary> obligation mutate GH-437 --id PROOF-09 --role reviewer",
+    ],
+  ),
+  // GH-521: the read-only message family renders, shows, lints and explains the
+  // templates and prints the pull request and landing text.
+  m6PageEntry("message")(
+    ["message"],
+    "Render, inspect and lint the message templates, and print the pull request and landing text",
+    [
+      "<binary> message render <operation> --context <file|-> [--channel <commit|pr|squash>]",
+      "<binary> message show <operation> [--effective] [--layers]",
+      "<binary> message lint",
+      "<binary> message explain <sha>",
+      "<binary> message pr <ref>",
+      "<binary> message landing <ref>",
+    ],
+    [
+      [
+        "--context <file|->",
+        "The delivery.message.context.v1 JSON the renderer reads (render only)",
+      ],
+      ["--channel <commit|pr|squash>", "The template channel to render; commit when absent"],
+      ["--effective", "Print the effective template (show only)"],
+      ["--layers", "List every declaring layer and the diff it contributes (show only)"],
+    ],
+    [
+      "<binary> message render step.done --context context.json",
+      "<binary> message show step.done --effective --layers",
+      "<binary> message lint",
+      "<binary> message explain <sha>",
+      "<binary> message pr GH-521",
+      "<binary> message landing GH-521",
     ],
   ),
 ];

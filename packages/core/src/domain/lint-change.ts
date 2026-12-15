@@ -79,6 +79,7 @@ export const LINT_CHANGE_WARNING_KINDS = [
   "ci-mirror-missing",
   "flag-escalation",
   "measure",
+  "change.phase.subject.weak",
 ] as const;
 
 /** One warning kind. */
@@ -246,6 +247,22 @@ const wordsOf = (text: string): number =>
     .trim()
     .split(/\s+/u)
     .filter((word) => word.length > 0).length;
+
+/**
+ * The transformed-subject warning (GH-521 PH-04; AC-07).
+ *
+ * The authored title stays capitalised and is accepted by the lint. When its
+ * transformed subject would be shorter than 20 characters it cannot carry a
+ * readable summary, so the lint warns without changing the verdict.
+ */
+export const phaseSubjectWarnings = (document: ContractDocument): readonly LintChangeWarning[] =>
+  document.work.phases
+    .filter((phase) => phase.title.trim().length < 20)
+    .map((phase) => ({
+      kind: "change.phase.subject.weak" as const,
+      field: `work.phases.${phase.id}.title`,
+      detail: `the transformed subject for ${phase.id} would be ${phase.title.trim().length} characters`,
+    }));
 
 /**
  * The proof join (Appendix C step 3; AC-F4-2).
@@ -1079,7 +1096,9 @@ export const lintChange = (runtime: LintChangeRuntime, changeRef: string): LintC
         break;
       case "proof-join":
         run =
-          document === undefined ? EMPTY_STEP : { findings: joinProofs(document), warnings: [] };
+          document === undefined
+            ? EMPTY_STEP
+            : { findings: joinProofs(document), warnings: phaseSubjectWarnings(document) };
         break;
       case "paths": {
         if (document === undefined) {

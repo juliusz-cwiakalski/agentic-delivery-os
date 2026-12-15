@@ -19,6 +19,7 @@ const TARGETS = [
   { family: "lint", phrase: "--open-items", requires: [] },
   { family: "spend", phrase: "spend change", requires: ["--by"] },
   { family: "state", phrase: "state migrate", requires: ["--dry-run", "--from-file"] },
+  { family: "verify", phrase: "verify gate-run", requires: ["--tier", "--head"] },
 ];
 
 const familyEntry = (family: string): HelpEntry => {
@@ -42,7 +43,9 @@ const optionTokens = (entry: HelpEntry): readonly string[] =>
 const familyPage = (family: string): string =>
   family === "step" || family === "state"
     ? `${M6_PAGE_ROOT}/${family}.md`
-    : `${M1_PAGE_ROOT}/${family}.md`;
+    : family === "verify"
+      ? `${M1_PAGE_ROOT}/verify-change.md`
+      : `${M1_PAGE_ROOT}/${family}.md`;
 
 describe("TC-HELP-001 help and guide coverage", () => {
   test("every prompt-required command has --help and a reconciled reference page", () => {
@@ -102,13 +105,43 @@ describe("TC-ACTION-036 the retro family's M2 page row", () => {
   });
 });
 
+describe("GH-521 TC-22 the message family's M6 page row", () => {
+  test("the message family and its M6 page are in the coverage inventory", () => {
+    const inventory = JSON.parse(
+      readFileSync(join(process.cwd(), "tests/fixtures/help-guide/coverage.json"), "utf8"),
+    ) as { commands: string[]; referencePages: string[] };
+    expect(inventory.commands).toContain("message");
+    expect(inventory.referencePages).toContain(
+      "doc/planning/oss-tooling/milestones/m6/commands/message.md",
+    );
+    expect(runHelpGuideCoverage()).toEqual([]);
+  });
+
+  test("the M6 page documents every read-only verb with its help and version", () => {
+    const page = readFileSync(
+      join(process.cwd(), "doc/planning/oss-tooling/milestones/m6/commands/message.md"),
+      "utf8",
+    );
+    for (const verb of ["message render", "message show", "message lint", "message explain"]) {
+      expect(page).toContain(verb);
+    }
+    for (const flag of ["--context", "--channel", "--layers", "--effective", "--json"]) {
+      expect(page).toContain(flag);
+    }
+    expect(page).toContain("message pr");
+    expect(page).toContain("message landing");
+    expect(page).toContain("--help");
+    expect(page).toContain("--version");
+  });
+});
+
 describe("GH-478 TC-HELP-003 the declared target inventory", () => {
-  test("the fixture declares exactly the six targets on five families", () => {
+  test("the fixture declares exactly the seven targets on six families", () => {
     const inventory = JSON.parse(
       readFileSync(join(process.cwd(), "tests/fixtures/help-guide/coverage.json"), "utf8"),
     ) as { targets: unknown };
     expect(inventory.targets).toEqual(TARGETS);
-    expect(new Set(TARGETS.map((target) => target.family)).size).toBe(5);
+    expect(new Set(TARGETS.map((target) => target.family)).size).toBe(6);
   });
 
   test("the default run over the delivered tree reports no failures", () => {

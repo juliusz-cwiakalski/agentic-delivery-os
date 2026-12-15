@@ -137,6 +137,23 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "parseLcovCoverage",
     "proposeFlags",
   ],
+  "core/src/domain/gate-reuse.ts": [
+    "GATE_REUSE_RUN_REASONS",
+    "capsuleGateIdentityEventKey",
+    "decideGateReuse",
+    "isGreenGateOutcome",
+    "recordedGateOutcomeOf",
+    "recordedGateTier",
+    "sameGateIdentity",
+  ],
+  "core/src/domain/gate-tier.ts": [
+    "declaredTierSteps",
+    "evidencePathViolations",
+    "isGateStepIdentifier",
+    "gateTierPlan",
+    "resolveVerifyEvidencePaths",
+    "resolveVerifyTiers",
+  ],
   "core/src/domain/surface-map.ts": [
     "SURFACE_MAP_DECLARATION_PATH",
     "SURFACE_MAP_RULE_CODES",
@@ -379,6 +396,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "recoverInterruptedLane",
     "runPeakResume",
     "runPeakWatch",
+  ],
+  "core/src/app/gate-run.ts": [
+    "GATE_RUN_OUTPUT_TAIL_CHARS",
+    "gateRunOutputTail",
+    "runGateRun",
+    "scrubGateRunOutputTail",
   ],
   "core/src/app/effects.ts": [
     "appendCommandReceipt",
@@ -1159,6 +1182,16 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "CALLER_PRINCIPAL_MAX_ID_CHARS",
     "LOCAL_CALLER_PRINCIPAL",
   ],
+  "core/src/contracts/ports.ts": ["TREE_READ_REFUSAL_CODES"],
+  "core/src/contracts/product-tree.ts": [
+    "PRODUCT_TREE_CHANGESET_PREFIX",
+    "PRODUCT_TREE_EVIDENCE_DIRECTORIES",
+    "PRODUCT_TREE_EVIDENCE_FILE_NAMES",
+    "PRODUCT_TREE_EVIDENCE_FILE_SUFFIXES",
+    "PRODUCT_TREE_HASH_CHARS",
+    "PRODUCT_TREE_MAX_PATH_CHARS",
+    "PRODUCT_TREE_MAX_TREE_ENTRIES",
+  ],
   "core/src/contracts/memory-record.ts": [
     "HINT_MAX_CHARS",
     "MEMORY_ARCHIVE_INDEX_MAX_LINES",
@@ -1239,6 +1272,22 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "EXACT_CODE_DOMAIN_KINDS",
     "FALLBACK_INTERNAL_CODE",
     "FALLBACK_INVOCATION_CODE",
+  ],
+  "core/src/contracts/gate-tier.ts": [
+    "FAST_TIER_STEP_CEILING_MS",
+    "FAST_TIER_STEP_IDS",
+    "FAST_TIER_TOTAL_BUDGET_MS",
+    "GATE_CHAIN_STEP_IDS",
+    "GATE_EVIDENCE_PATH_GRAMMAR",
+    "GATE_EVIDENCE_PATH_MAX_CHARS",
+    "GATE_EVIDENCE_PATHS_CONFIG_KEY",
+    "GATE_SET_BY_TIER",
+    "GATE_SET_FAST",
+    "GATE_SET_FULL",
+    "GATE_STEP_TABLE",
+    "GATE_TIERS_CONFIG_KEY",
+    "GATE_TIER_IDS",
+    "GATE_TIER_STEP_IDS",
   ],
   "core/src/contracts/merge.ts": [
     "MERGE_BUILTIN_ADMITTED_SURFACES",
@@ -1359,9 +1408,91 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "COMMIT_TEMPERATURE",
     "COMMIT_TOTAL_INPUT_BUDGET",
     "COMMIT_TRANSPORTS",
+    "COMMIT_TRACKER_PREFIXES",
     "COMMIT_TYPES",
     "isCommitRefusalCode",
   ],
+  "core/src/contracts/message.ts": [
+    "MESSAGE_AREA_NAMES",
+    "MESSAGE_CHANNELS",
+    "MESSAGE_CONTEXT_SCHEMA_NAME",
+    "MESSAGE_DEFAULT_TRACKER_PREFIXES",
+    "MESSAGE_GLOBAL_LIMITS",
+    "MESSAGE_OPERATION_DOMAINS",
+    "MESSAGE_TEMPLATE_LAYERS",
+    "MESSAGE_TRAILER_KEYS",
+    "MESSAGE_TRANSFORMS",
+    "MESSAGE_VALIDATION_CODES",
+  ],
+  "core/src/messages/areas.ts": [
+    "DEFAULT_MESSAGE_AREA_MAP",
+    "deriveMessageAreas",
+    "isMessageScope",
+    "matchesMessageAreaPattern",
+    "messageAreaForPath",
+  ],
+  "core/src/messages/config.ts": ["messageLayerSources", "parseMessageTemplateDocument"],
+  "core/src/messages/context.ts": [
+    "createMessageContext",
+    "messagePathCatalog",
+    "messagePathExists",
+  ],
+  "core/src/messages/index.ts": ["MESSAGE_OPERATION_KINDS"],
+  "core/src/messages/references.ts": [
+    "MESSAGE_TRAILER_SOURCES",
+    "foreignTrackerReferences",
+    "renderMessageTrailerLines",
+    "resolveMessagePath",
+    "trackerReferencePattern",
+    "trackerReferencesIn",
+  ],
+  "core/src/messages/delivery-text.ts": ["buildLandingText", "buildPullRequestText"],
+  "core/src/messages/layers.ts": [
+    "declaringLayersOf",
+    "effectiveTemplate",
+    "layerContribution",
+    "resolveMessageTemplates",
+  ],
+  "core/src/messages/operation-kinds.ts": ["MESSAGE_OPERATION_KINDS"],
+  "core/src/messages/registry.ts": [
+    "MESSAGE_OPERATION_CHANNELS",
+    "MESSAGE_TEMPLATES",
+    "shippedTemplate",
+  ],
+  "core/src/messages/render.ts": [
+    "COMPOSE_DEFAULT_TRACKER_PREFIXES",
+    "composeMessage",
+    "messageContextHash",
+    "renderedCommitBody",
+  ],
+  "core/src/messages/builders.ts": [
+    "blockersAnsweredPayload",
+    "blockersPublishedPayload",
+    "buildMessageContext",
+    "commitPhasePayload",
+    "commitStandalonePayload",
+    "contractClassifiedPayload",
+    "contractWrittenPayload",
+    "decisionRecordedPayload",
+    "messageMetaOf",
+    "reviewFindingsRaisedPayload",
+    "reviewFindingsTransitionedPayload",
+    "reviewRoundAllowedPayload",
+    "reviewVerdictPayload",
+    "stateRepairPayload",
+    "stepDonePayload",
+    "workflowTransitionPayload",
+  ],
+  "core/src/messages/transforms.ts": [
+    "applyMessageTransforms",
+    "lowerFirst",
+    "oneLine",
+    "stripArticles",
+    "trimColonTail",
+    "truncateAtWord",
+    "wrapMessageText",
+  ],
+  "core/src/messages/validate.ts": ["lintMessageTemplates", "validateRenderedMessage"],
   "core/src/contracts/dispatch.ts": [
     "ATTEMPTS_DEFAULT_LIMIT",
     "ATTEMPTS_HUMAN_ROW_BUDGET",
@@ -2027,11 +2158,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/domain/commit-safety.ts": ["classifyCommitSafety", "findingClasses"],
   "core/src/domain/commit-message.ts": [
     "appendTrailerLines",
+    "commitTrackerPattern",
     "hasIntactRepairTrailers",
+    "normalizeMessage",
     "repairTrailerLines",
     "renderCommitMessage",
     "sanitizeCommitMessage",
-    "stripInventedRefs",
     "templateCommitMessage",
     "templateSubject",
     "validateCommitMessage",
@@ -2348,6 +2480,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "LINT_CHANGE_WARNING_KINDS",
     "joinProofs",
     "lintChange",
+    "phaseSubjectWarnings",
   ],
   "core/src/domain/change-write-transaction.ts": ["runChangeWrite", "runTypedChangeWrite"],
   "core/src/contracts/contract.ts": [
@@ -2521,8 +2654,10 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/domain/phase-commit-message.ts": [
     "PHASE_COMMIT_BODY_MAX_COLUMNS",
     "PHASE_COMMIT_BODY_MAX_LINES",
+    "PHASE_COMMIT_SUBJECT_MAX",
     "derivePhaseCommitMessage",
     "phaseCommitBodyLines",
+    "truncatePhaseText",
   ],
   "core/src/domain/plan-diff.ts": ["computePlanDiff"],
   "core/src/domain/plan-overlap.ts": [
@@ -2550,6 +2685,13 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "planDocumentFromValidateData",
     "validatePlan",
     "validatePlanValue",
+  ],
+  "core/src/domain/product-tree.ts": [
+    "mergeBaseProductTreeIdentity",
+    "productTreeDirtyPaths",
+    "productTreeExcludedPrefixes",
+    "productTreeIdentity",
+    "toolchainIdentity",
   ],
   "core/src/domain/pm-notes-lint.ts": ["comparedPhaseCount", "firstPhaseDivergence", "lintPmNotes"],
   "core/src/domain/project-groups.ts": [
@@ -3266,6 +3408,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/commands/verify-deploy.ts": ["createVerifyDeployHandler", "isDeployReport"],
   "cli/src/output/deploy-text.ts": ["renderDeployHuman"],
   "cli/src/commands/merge.ts": ["createMergeCommandDefinition", "isDryRunReport", "isMergeReport"],
+  "cli/src/commands/message.ts": ["createMessageCommandDefinition"],
   "cli/src/output/merge-text.ts": ["renderDryRunHuman", "renderMergeHuman", "renderMergeRefusal"],
   "core/src/app/queue.ts": [
     "addQueueDependency",
@@ -3434,6 +3577,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/commands/spend.ts": ["createSpendCommandDefinition"],
   "cli/src/commands/metrics.ts": ["createMetricsCommandDefinition"],
   "cli/src/commands/verify.ts": ["createVerifyCommandDefinition"],
+  "cli/src/commands/verify-gate-run.ts": [
+    "createVerifyGateRunHandler",
+    "isGateRunReport",
+    "renderGateRunHuman",
+  ],
   "cli/src/commands/watchdog.ts": ["createWatchdogCommandDefinition", "renderWatchdogHuman"],
   "cli/src/commands/verify-gates.ts": [
     "createVerifyGatesHandler",
@@ -3881,6 +4029,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/contracts/config.ts": [
     "CONFIG_LAYERS",
+    "MESSAGE_TEMPLATES_CONFIG_KEY",
     "PRE_FREEZE_WORKING_NAME_ENVIRONMENT_VARIABLE",
     "PRIOR_IDENTITY_NOTICE_REASONS",
     "PRIOR_WORKING_NAME_ENVIRONMENT_VARIABLE",
@@ -4190,6 +4339,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/config/catalog.ts": [
     "BOOTSTRAP_DESCRIPTOR",
+    "MESSAGE_TEMPLATES_BRANCH",
     "configEnvironmentNames",
     "COORDINATOR_BRANCH",
     "DAEMON_BRANCH",
@@ -4228,6 +4378,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "adapters/src/git/merge.ts": ["createGitMergeSeam", "MERGE_SEAM_OPERATIONS"],
   "adapters/src/git/fetch.ts": ["FETCH_DEFAULT_TIMEOUT_MS", "createGitFetchSeam"],
   "adapters/src/git/push.ts": ["PUSH_DEFAULT_TIMEOUT_MS", "createGitPushSeam"],
+  "adapters/src/git/product-tree.ts": ["createGitTreeReadPort"],
   "adapters/src/github/deploy-trace.ts": ["createGitHubDeployTraceReader", "normalizeDeployTrace"],
   "adapters/src/inference/index.ts": ["COMMIT_MESSAGE_SCHEMA", "createInferenceTransport"],
   "adapters/src/session/commit-one-shot.ts": ["createHarnessOneShotTransport", "readOneShotPrompt"],
@@ -5108,6 +5259,27 @@ test("actual source file set equals the committed inventory", () => {
     }
   }
   expect(failures).toEqual([]);
+});
+
+test("TC-MESSAGE-001 the message module is inventoried with its executable allowances", () => {
+  const files = [
+    "core/src/contracts/message.ts",
+    "core/src/messages/areas.ts",
+    "core/src/messages/context.ts",
+    "core/src/messages/index.ts",
+    "core/src/messages/references.ts",
+  ];
+  for (const file of files) {
+    expect(inventory.core, file).toContain(file.replace(/^core\//u, ""));
+    expect(EXECUTABLE_ALLOWANCES[file], file).toBeDefined();
+  }
+  expect(EXECUTABLE_ALLOWANCES["core/src/messages/areas.ts"]).toContain("deriveMessageAreas");
+  expect(EXECUTABLE_ALLOWANCES["core/src/messages/references.ts"]).toContain(
+    "renderMessageTrailerLines",
+  );
+  expect(EXECUTABLE_ALLOWANCES["core/src/contracts/message.ts"]).toContain(
+    "MESSAGE_CONTEXT_SCHEMA_NAME",
+  );
 });
 
 test("executable content is limited to the per-file allowlist", () => {

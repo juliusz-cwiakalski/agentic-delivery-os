@@ -256,7 +256,10 @@ const evidence = async (composition: Composition): Promise<void> => {
   // The write must land through the real primitive: one new commit carrying the
   // contract and its event (F-3).
   const subject = git(composition.root, ["log", "-1", "--format=%s"]).trim();
-  expect(subject).toContain(REF);
+  const body = git(composition.root, ["log", "-1", "--format=%b"]).trim();
+  // GH-521: the area is the scope and the change ref lives in the trailer.
+  expect(subject).toMatch(/^[a-z]+\(contract\): /u);
+  expect(body).toContain(`Refs: ${REF}`);
   const changed = git(composition.root, ["show", "--name-only", "--format="]).trim();
   expect(changed).toContain(`${FOLDER}/chg-${REF}-contract.yaml`);
   expect(changed).toContain(`${FOLDER}/events.jsonl`);

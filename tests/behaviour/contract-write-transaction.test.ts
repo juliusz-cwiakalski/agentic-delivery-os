@@ -10,12 +10,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { collectContractIdentifiers, runContractWrite } from "@delivery-os/core";
+import { collectContractIdentifiers, messageMetaOf, runContractWrite } from "@delivery-os/core";
 import { CONTRACT_PATH_SYNC_MAX_ENTRIES, type ContractYamlPort } from "@delivery-os/core/contracts";
 import { createContractCommandDefinition } from "../../packages/cli/src/commands/contract";
 import {
   CHANGE_REF,
   CONTRACT_V1,
+  NOW,
   createHarness,
   type Harness,
   storedContract,
@@ -73,7 +74,12 @@ describe("TC-WRITE-001 the contract write runs the delivered transaction order w
       join(target.root, target.folder, "chg-GH-901-contract.yaml"),
       join(target.root, target.folder, "events.jsonl"),
     ]);
-    expect(commit?.subject).toContain(CHANGE_REF);
+    expect(commit?.subject).toBe("feat(contract): contract add");
+    expect(String(commit?.body)).toContain(`Refs: ${CHANGE_REF}`);
+    // GH-521 PH-08-S03: the context carries stored contract metadata and the
+    // resulting revision (stored revision 1 -> 2).
+    expect(String(commit?.body)).toContain("Contract-Revision: 2");
+    expect(String(commit?.body)).toContain("Role: contract-author");
 
     // The report names the revision, the generation, the commit and the verdict.
     expect(outcome.revision).toBe(2);
@@ -88,6 +94,40 @@ describe("TC-WRITE-001 the contract write runs the delivered transaction order w
     expect(target.events().filter((event) => event.kind === "contract.written")).toHaveLength(1);
     // F-28: the provenance names the verb that wrote the file, not `set` always.
     expect(document.generatedBy).toBe("contract add@0.1.0");
+  });
+
+  test("the message context uses stored metadata, the resulting revision, and a supplied operation timestamp", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    let clockCalls = 0;
+    const outcome = await runContractWrite(
+      {
+        ...target.runtime,
+        nowIso: () => {
+          clockCalls += 1;
+          return NOW;
+        },
+        messageMeta: () => messageMetaOf({ toolName: "jaiship", toolVersion: "0.5.0" }),
+      },
+      {
+        changeRef: CHANGE_REF,
+        role: "contract-author",
+        verb: "add",
+        idempotencyKey: "idem-message-context-000000000000000000000000000000",
+        generatedBy: "contract add@0.1.0",
+        section: "criteria",
+        form: { item: { type: "example", statement: "the context-pinned criterion" } },
+      },
+    );
+    expect(outcome.ok).toBe(true);
+    expect(clockCalls).toBeGreaterThan(0);
+    expect(target.commits).toHaveLength(1);
+    const commit = target.commits[0];
+    expect(commit?.subject).toBe("feat(contract): contract add");
+    expect(String(commit?.body)).toContain("Contract-Revision: 2");
+    expect(String(commit?.body)).toContain("Role: contract-author");
+    expect(String(commit?.body)).toContain("Generated-by: jaiship/0.5.0+templates/1");
+    expect(String(commit?.body)).toContain(`Refs: ${CHANGE_REF}`);
   });
 
   test("a creation carries no identifier and its step is allocated PH-<nn>-S<nn> (F-8, F-15)", async () => {

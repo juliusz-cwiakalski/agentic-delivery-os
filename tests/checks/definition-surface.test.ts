@@ -297,16 +297,17 @@ describe("TC-34 every delivery definition names the binary it invokes", () => {
 });
 
 /**
- * TC-34 (GH-496; AC-03, AC-07) — the pull-request path reads the contract as
- * its only source of the title and body, and the pre-change instruction to
- * generate them independently is gone. The pin is on stable phrases, never a
- * whole sentence, and it does not constrain the declared compatibility path.
+ * TC-34 (GH-496; AC-03, AC-07; GH-521 AC-11) — the pull-request path reads the
+ * message service's rendered text as its only source of the title and body, and
+ * that text is rendered from the contract's delivery request. The pin is on
+ * stable phrases, never a whole sentence, and it does not constrain the declared
+ * compatibility path.
  */
-describe("TC-34 the pull-request definitions read the contract as their only source", () => {
-  test("pr-manager and pm name the contract read and deliveryRequest; the independent-generation instruction is absent", () => {
+describe("TC-34 the pull-request definitions read the rendered text as their only source", () => {
+  test("pr-manager and pm name the message service and deliveryRequest; the independent-generation instruction is absent", () => {
     for (const path of [".opencode/agents/pr-manager.md", ".opencode/agents/pm.md"] as const) {
       const text = read(path);
-      expect(text, path).toContain("jaiship contract show");
+      expect(text, path).toContain("jaiship message pr");
       expect(text, path).toContain("deliveryRequest");
       expect(text, path).toContain("verbatim");
     }

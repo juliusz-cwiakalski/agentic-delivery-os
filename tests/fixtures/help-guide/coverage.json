@@ -47,7 +47,8 @@
     "doc/planning/oss-tooling/milestones/m6/commands/step.md",
     "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
     "doc/planning/oss-tooling/milestones/m6/commands/review.md",
-    "doc/planning/oss-tooling/milestones/m6/commands/obligation.md"
+    "doc/planning/oss-tooling/milestones/m6/commands/obligation.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/message.md"
   ],
   "commands": [
     "status",
@@ -89,7 +90,8 @@
     "step",
     "workflow",
     "review",
-    "obligation"
+    "obligation",
+    "message"
   ],
   "targets": [
     {
@@ -121,6 +123,11 @@
       "family": "state",
       "phrase": "state migrate",
       "requires": ["--dry-run", "--from-file"]
+    },
+    {
+      "family": "verify",
+      "phrase": "verify gate-run",
+      "requires": ["--tier", "--head"]
     }
   ]
 }

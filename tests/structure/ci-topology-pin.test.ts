@@ -101,6 +101,19 @@ describe("TC-GATE-002 the workflow topology pin", () => {
     ]);
   });
 
+  test("ci.yml pins the head-keyed group and the integration-ref cancellation exception", () => {
+    const document = parse(readFileSync(join(ROOT, WORKFLOW_DIR, "ci.yml"), "utf8")) as {
+      concurrency?: { group?: unknown; "cancel-in-progress"?: unknown };
+      jobs?: Record<string, unknown>;
+    };
+    expect(document.concurrency).toEqual({
+      group: "${{ github.workflow }}-${{ github.head_ref || github.ref_name }}",
+      "cancel-in-progress":
+        "${{ !(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/main-tools') }}",
+    });
+    expect(Object.keys(document.jobs ?? {})).toHaveLength(24);
+  });
+
   test("the two delivered workflow suites' check-name inventories equal the pins", () => {
     for (const [file, names] of Object.entries(pin.checkNames)) {
       expect(checkNames(file)).toEqual([...names]);

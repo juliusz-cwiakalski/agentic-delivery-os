@@ -3,18 +3,19 @@ ados_distribution: internal
 id: SPEC-FINDING-LIFECYCLE
 status: Current
 created: 2026-12-07
-last_updated: 2026-12-10
+last_updated: 2026-12-14
 owners: ["engineering"]
 service: delivery-os
-summary: "The review finding life cycle: findings as `review.finding` events over a tool-allocated `RFIND-<nn>`, the five statuses and the transitions between them, the ten categories and their route by category, the three materialities and the non-material reason, the escalation a material finding in design, contract, security or data earns (its flag, that flag's add-ons and the `contract classify` command, never a severity word) and the process finding a material code finding on a missed surface is filed as, the earned-round rule with its two readers, ceilings and the reviewer's request for the answer before a further round, the acceptance rule of authority plus reason plus expiry, the `review verdict` that records the round decision and closes resolved findings, and the definition-of-done rule that no finding stays open."
+summary: "The review finding life cycle: findings as `review.finding` events over a tool-allocated `RFIND-<nn>`, the five statuses and the transitions between them, the ten categories and their route by category, the three materialities and the non-material reason, the escalation a material finding in design, contract, security or data earns (its flag, that flag's add-ons and the `contract classify` command, never a severity word) and the process finding a material code finding on a missed surface is filed as, the earned-round rule with its two readers, ceilings and the reviewer's request for the answer before a further round, the acceptance rule of authority plus reason plus expiry, the `review verdict` that records the round decision and closes resolved findings, the `review finding add-batch` call that raises a whole round as one commit, and the definition-of-done rule that no finding stays open."
 links:
-  related_changes: ["GH-436", "GH-437"]
+  related_changes: ["GH-436", "GH-437", "GH-521"]
   contracts:
     - "packages/core/src/contracts/review.ts"
     - "packages/core/src/contracts/capsule.ts"
     - "packages/core/src/domain/finding-lifecycle.ts"
     - "packages/core/src/domain/review-rounds.ts"
     - "packages/core/src/domain/change-brief.ts"
+    - "packages/core/src/messages/registry.ts"
     - "packages/cli/src/commands/review.ts"
 ---
 
@@ -52,6 +53,7 @@ jaiship review finding add <ref> --category <category> --raised-by <role> --summ
     [--materiality <materiality>] [--round <n>] [--non-material-reason <text>]
     [--path <path>] [--line <n>] [--cites <list>] [--ticket <locator>]
     [--checkable-by <lint|reader>]
+jaiship review finding add-batch <ref> --round <n> --reader <reviewer|pre-code-reader> --from-file <findings.yaml>
 jaiship review finding resolve <ref> <RFIND-nn> --by <role> (--step <PH-nn-Snn> | --note <text>)
 jaiship review finding accept <ref> <RFIND-nn> --by <pm|ceo> --reason <text> --expires <YYYY-MM-DD>
 jaiship review finding withdraw <ref> <RFIND-nn> --by <role>
@@ -61,7 +63,11 @@ jaiship review rounds allowed <ref> --reader <pre-code-reader|reviewer> --round 
 jaiship review verdict <ref> --reader <pre-code-reader|reviewer> --round <n> --verdict <pass|fail>
 ```
 
-No verb reads stdin and none prompts. Every write is gating: a refused append is the command's refusal, the capsule bytes are restored, and one commit records the event log.
+No verb reads stdin and none prompts. Every write is gating: a refused append is the command's refusal, the capsule bytes are restored, and one commit records the event log. Every commit message is rendered from a `delivery.message.context.v1` object — the change, the operation with the reader as actor and `review` as domain, the payload of that operation kind, the references, the evidence and the tool identity — through the one pure renderer and validator ([Commit Primitive](feature-commit-primitive.md)). The `state apply` context carries the stored contract's title and `changeType`, the resulting revision and a real operation timestamp. The change ref lands in `Refs`, the scope is the `review` operation domain, and a raise carries `Findings`, `Review-Round`, `Reviewed-By`, `Areas` and `Generated-by`.
+
+### 3.1.1 A whole round lands in one call
+
+`review finding add-batch <ref> --round <n> --reader <reader> --from-file <findings.yaml>` raises a round of findings in one call: the file carries a non-empty `findings` list, the command builds one `review.findings.raised` context carrying every finding, runs the same `state apply` transaction the generic batch uses, and lands exactly one commit. The batch is the default way a reader raises a round; the single-item `review finding add` stays for one-off use. A failing operation applies none of them and restores the capsule and the contract, so a round is either wholly recorded or not recorded at all, and the commit body lists every allocated `RFIND-` identifier so `git log` answers which gaps a round raised.
 
 ### 3.2 The five statuses
 
@@ -120,7 +126,7 @@ The answer carries the refusal in its reason and the reviewer's request — `rev
 
 ### 3.7 The verdict and the closure
 
-`review verdict <ref> --reader <reader> --round <n> --verdict <pass|fail>` appends one `review.verdict` record and closes every resolved finding at the same time. A resolution is a claim; the verdict is the confirmation. The command reports the round's earned verdict, its reason, the request that answers the next round, the closed finding identifiers and the commit.
+`review verdict <ref> --reader <reader> --round <n> --verdict <pass|fail>` appends one `review.verdict` record and closes every resolved finding at the same time. A resolution is a claim; the verdict is the confirmation. The command reports the round's earned verdict, its reason, the request that answers the next round, the closed finding identifiers and the commit. The commit subject renders from the `review.verdict` context — `chore(review): record <verdict> review verdict` — and carries `Review-Round`, `Review-Verdict`, `Reviewed-By`, `Areas` and `Generated-by`. A transition and a ceiling raise render the same way, from their own operation kind.
 
 ### 3.8 The definition of done
 
@@ -148,7 +154,8 @@ The life cycle, the escalation, the round rule and the definition-of-done view a
 | `packages/core/src/domain/finding-lifecycle.ts` | The finding fold, the raise and transition builders, the escalation and process-finding projection, the verdict closures and the identifier allocation. |
 | `packages/core/src/domain/review-rounds.ts` | The earned-round rule and the large-change measure. |
 | `packages/core/src/domain/change-brief.ts` | The add-on each flag owes and the definition-of-done projection over the folded findings. |
-| `packages/cli/src/commands/review.ts` | The finding, rounds and verdict handlers, and the unflagged-surface read the process-finding rule consumes. |
+| `packages/cli/src/commands/review.ts` | The finding, rounds and verdict handlers, the batch raise arm, and the unflagged-surface read the process-finding rule consumes. |
+| `packages/core/src/messages/**` | The renderer and validator every review commit message renders through ([Commit Primitive](feature-commit-primitive.md)). |
 | `packages/core/src/contracts/capsule.ts` | The `review.finding` and `review.verdict` payload shapes. |
 
 ### 4.3 Data architecture
@@ -181,17 +188,18 @@ The machine payload is the authority. The human list prints each finding, its st
 | Behaviour | `tests/behaviour/review-finding-verdict.test.ts` | A verdict closes resolved findings and closes no open one |
 | Behaviour | `tests/behaviour/review-rounds-earned.test.ts` | The earned-round rule, both ceilings, the recorded raise and the reviewer's request |
 | Behaviour | `tests/behaviour/review-definition-of-done.test.ts` | An open finding fails the definition of done |
+| Behaviour | `tests/behaviour/message-batch.test.ts` | A round of findings and an authoring pass of contract writes each land one commit, a failing operation lands none, and the message carries every identifier |
 | Behaviour | `tests/behaviour/change-surface-entrypoint.test.ts` | The family through the shipped entrypoint |
 
 ## 7. Operational and Support
 
 ### 7.1 Configuration
 
-The family adds no configuration key. The reader vocabulary and the ceilings are declared in the review contract.
+The family adds no configuration key of its own. The reader vocabulary and the ceilings are declared in the review contract. The messages it lands read the `message` branch of the [configuration layer](feature-config-layer.md) — `message.templates` and `message.trackerPrefixes` — through the message service ([Commit Primitive](feature-commit-primitive.md)).
 
 ### 7.2 Observability
 
-Every write prints the folded finding and the next command; when a finding earns an escalation or a process finding, that command is the next command, so the flag is declared after it is named. The rounds and verdict answers print the request that answers a further round.
+Every write prints the folded finding and the next command; when a finding earns an escalation or a process finding, that command is the next command, so the flag is declared after it is named. The rounds and verdict answers print the request that answers a further round. A landed record carries its template id, template version and context hash in the `commit.telemetry` record, which `jaiship message explain <sha>` reads.
 
 ## 8. Dependencies and Risks
 
@@ -211,6 +219,7 @@ Every write prints the folded finding and the next command; when a finding earns
 | Earned round | A further review round justified by a material finding in the round before. |
 | Escalation | The flag a material design, contract, security or data finding names, with that flag's add-ons and the classify command that declares them. |
 | Process finding | The misclassification a material code finding on a surface the contract does not flag is filed as. |
+| Batch raise | One `review finding add-batch` call that lands a whole round of findings as one commit. |
 | Definition of done | The rule that every finding is closed, withdrawn or accepted. |
 
 - [Workflow Family](feature-workflow-family.md)

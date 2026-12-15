@@ -290,13 +290,14 @@ export {
 export { classifyCommitDelta } from "./commit-converge.js";
 export {
   appendTrailerLines,
+  commitTrackerPattern,
   type CommitMessageValidation,
   type CommitMessageValidationInput,
   hasIntactRepairTrailers,
+  normalizeMessage,
   renderCommitMessage,
   repairTrailerLines,
   sanitizeCommitMessage,
-  stripInventedRefs,
   templateCommitMessage,
   templateSubject,
   validateCommitMessage,
@@ -738,6 +739,32 @@ export {
   parseLcovCoverage,
   proposeFlags,
 } from "./flag-proposal.js";
+export {
+  capsuleGateIdentityEventKey,
+  decideGateReuse,
+  GATE_REUSE_RUN_REASONS,
+  type GateIdentity,
+  type GateReuseDecision,
+  type GateReuseInput,
+  type GateReuseRunReason,
+  isGreenGateOutcome,
+  type RecordedGateOutcome,
+  recordedGateOutcomeOf,
+  recordedGateTier,
+  sameGateIdentity,
+} from "./gate-reuse.js";
+export {
+  declaredTierSteps,
+  evidencePathViolations,
+  type GateEvidencePathContext,
+  type GatePlanRead,
+  gateTierPlan,
+  isGateStepIdentifier,
+  resolveVerifyEvidencePaths,
+  resolveVerifyTiers,
+  type VerifyEvidencePathsRead,
+  type VerifyTiersConfigRead,
+} from "./gate-tier.js";
 export { canonicalHarnessJson } from "./harness-canonical.js";
 export {
   type HarnessCapabilityInspection,
@@ -826,6 +853,7 @@ export {
   type LintChangeWarning,
   type LintChangeWarningKind,
   lintChange,
+  phaseSubjectWarnings,
 } from "./lint-change.js";
 export {
   type MeasurementMigrationResult,
@@ -1040,6 +1068,13 @@ export {
   typedBlockFactsOf,
 } from "./preflight.js";
 export {
+  mergeBaseProductTreeIdentity,
+  productTreeDirtyPaths,
+  productTreeExcludedPrefixes,
+  productTreeIdentity,
+  toolchainIdentity,
+} from "./product-tree.js";
+export {
   createDeployGateState,
   deployEvidenceOf,
   evaluateDependencyGate,
@@ -1219,7 +1254,6 @@ export {
   type SpendJoinReportPhase,
 } from "./spend-join.js";
 export { renderSpendHuman, type SpendHumanOptions } from "./spend-text.js";
-
 export { aggregateStatus, evaluateStatusFindings, renderStatusHuman } from "./status.js";
 export {
   attributedValue,

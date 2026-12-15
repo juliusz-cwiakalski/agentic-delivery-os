@@ -725,6 +725,7 @@ export {
   COMMIT_TELEMETRY_SCHEMA_ID,
   COMMIT_TEMPERATURE,
   COMMIT_TOTAL_INPUT_BUDGET,
+  COMMIT_TRACKER_PREFIXES,
   COMMIT_TRANSPORTS,
   COMMIT_TYPES,
   type CommitBundle,
@@ -744,6 +745,7 @@ export {
   type CommitlintOutcome,
   type CommitlintPort,
   type CommitMessageDraft,
+  type CommitMessageIdentity,
   type CommitMessageSource,
   type CommitPlanPhaseContext,
   type CommitPlanPhaseKind,
@@ -771,6 +773,69 @@ export {
   isCommitRefusalCode,
   type PhaseCommitData,
 } from "./commit.js";
+// The message context and template vocabulary (GH-521 PH-02): the closed
+// context, the operation kinds and payloads, the area and transform names, the
+// trailer vocabulary, the limits and the layer and validation vocabulary. Data
+// and types only; the pure derivation lives under `src/messages/`.
+export {
+  MESSAGE_AREA_NAMES,
+  MESSAGE_CHANNELS,
+  MESSAGE_CONTEXT_SCHEMA_NAME,
+  MESSAGE_DEFAULT_TRACKER_PREFIXES,
+  MESSAGE_GLOBAL_LIMITS,
+  MESSAGE_OPERATION_DOMAINS,
+  MESSAGE_TEMPLATE_LAYERS,
+  MESSAGE_TRAILER_KEYS,
+  MESSAGE_TRANSFORMS,
+  MESSAGE_VALIDATION_CODES,
+  type BlockersAnsweredPayload,
+  type BlockersPublishedPayload,
+  type ChangeIntakePayload,
+  type CommitPhasePayload,
+  type CommitStandalonePayload,
+  type ContractClassifiedPayload,
+  type ContractWrittenPayload,
+  type DecisionRecordedPayload,
+  type LandingSquashPayload,
+  type MessageAreaName,
+  type MessageAreas,
+  type MessageBodySection,
+  type MessageChange,
+  type MessageChannel,
+  type MessageContext,
+  type MessageEffectiveTemplate,
+  type MessageEvidence,
+  type MessageEvidenceGate,
+  type MessageFinding,
+  type MessageLayerSource,
+  type MessageLimits,
+  type MessageMeta,
+  type MessageOperation,
+  type MessageOperationDomain,
+  type MessageOperationKind,
+  type MessageOperationPayload,
+  type MessagePathSource,
+  type MessageReferences,
+  type MessageSubjectSpec,
+  type MessageSummarySource,
+  type MessageTemplate,
+  type MessageTemplateDocument,
+  type MessageTemplateLayer,
+  type MessageTemplateOverride,
+  type MessageTrailerKey,
+  type MessageTrailerMapping,
+  type MessageTransform,
+  type MessageValidationCode,
+  type PreflightRunPayload,
+  type PrCreatePayload,
+  type ReviewFindingsRaisedPayload,
+  type ReviewFindingsTransitionedPayload,
+  type ReviewRoundAllowedPayload,
+  type ReviewVerdictPayload,
+  type StateRepairPayload,
+  type StepDoneMessagePayload,
+  type WorkflowTransitionPayload,
+} from "./message.js";
 // The just-in-time context-bundle vocabulary (GH-436 F-1; DEC-01, DEC-02,
 // DEC-16, DEC-22): roles, section identifiers and declared order, the mandatory
 // set per role, the header, the measures and the warning line. Data and types
@@ -1679,6 +1744,32 @@ export {
   FALLBACK_INTERNAL_CODE,
   FALLBACK_INVOCATION_CODE,
 } from "./error-table.js";
+// The declared gate tiers (GH-520 PH-01; DEC-04, DEC-05, API-5): the closed
+// tier vocabulary, the two gate set identities, the closed step table with its
+// argv vectors, tier membership and input paths, and the declared tier order.
+// Data and types only; the pure read and projection live in the core domain
+// tier.
+export {
+  FAST_TIER_STEP_CEILING_MS,
+  FAST_TIER_STEP_IDS,
+  FAST_TIER_TOTAL_BUDGET_MS,
+  GATE_CHAIN_STEP_IDS,
+  GATE_EVIDENCE_PATH_GRAMMAR,
+  GATE_EVIDENCE_PATH_MAX_CHARS,
+  GATE_EVIDENCE_PATHS_CONFIG_KEY,
+  GATE_SET_BY_TIER,
+  GATE_SET_FAST,
+  GATE_SET_FULL,
+  GATE_STEP_TABLE,
+  GATE_TIER_IDS,
+  GATE_TIER_STEP_IDS,
+  GATE_TIERS_CONFIG_KEY,
+  type GatePlanStep,
+  type GateStepDeclaration,
+  type GateStepIdentifier,
+  type GateTierId,
+  type VerifyTiersDeclaration,
+} from "./gate-tier.js";
 // The cross-phase handover vocabulary (GH-436 F-5; DEC-03): the file identity,
 // the header and entry keys, the 1 KiB entry bound and the evidence reference.
 // Data and types only; the draft-and-confirm flow lives in the domain tier.
@@ -2540,12 +2631,37 @@ export type {
   WorkItemStatus,
 } from "./ports.js";
 export {
+  TREE_READ_REFUSAL_CODES,
+  type TreeReadPort,
+  type TreeReadRefusalCode,
+  type TreeReadRequest,
+  type TreeReadResult,
+} from "./ports.js";
+export {
   CALLER_PRINCIPAL_KINDS,
   CALLER_PRINCIPAL_MAX_ID_CHARS,
   type CallerPrincipal,
   type CallerPrincipalKind,
   LOCAL_CALLER_PRINCIPAL,
 } from "./principal.js";
+// The product tree identity (GH-520 PH-02; DEC-02, API-2): the identity schema,
+// the digest width and entry cap, the built-in evidence exclusions and the
+// declared toolchain pins. Data and types only; the pure digest lives in the
+// core domain tier and the tree read port is declared beside the v1 ports.
+export {
+  PRODUCT_TREE_CHANGESET_PREFIX,
+  PRODUCT_TREE_EVIDENCE_DIRECTORIES,
+  PRODUCT_TREE_EVIDENCE_FILE_NAMES,
+  PRODUCT_TREE_EVIDENCE_FILE_SUFFIXES,
+  PRODUCT_TREE_HASH_CHARS,
+  PRODUCT_TREE_MAX_PATH_CHARS,
+  PRODUCT_TREE_MAX_TREE_ENTRIES,
+  type ProductTreeEntry,
+  type ProductTreeIdentity,
+  type ProductTreeIdentityInput,
+  type ToolchainIdentity,
+  type ToolchainPins,
+} from "./product-tree.js";
 // The two-layer state-scope vocabulary (GH-288 F-1, F-2, F-3, DM-1..DM-3):
 // the identity-marker and host-index artifact names and schemas, the project
 // key bounds and pattern, the declared `unbound` segment, the closed
@@ -3508,7 +3624,6 @@ export {
 // The state shard vocabulary (GH-487, TDR-0092): the routing table, the
 // document families, the archive and split sidecars, and the verify selector.
 export * from "./state-shard.js";
-
 // The `delivery.status.v1` vocabulary (GH-175 F-2, DM-1..DM-15): constants and
 // types only; the pure aggregator lives in the core domain tier.
 export {

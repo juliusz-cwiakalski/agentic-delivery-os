@@ -1,0 +1,35 @@
+{
+  "schema": "delivery.message.context.v1",
+  "change": {
+    "ref": "GH-521",
+    "title": "Compose messages",
+    "changeType": "feat",
+    "revision": 28,
+    "shape": "phased"
+  },
+  "meta": {
+    "tool": {
+      "name": "jaiship",
+      "version": "0.0.0"
+    },
+    "templateVersion": "1",
+    "generatedBy": "jaiship/0.0.0+templates/1"
+  },
+  "references": {
+    "changeRef": "GH-521"
+  },
+  "operation": {
+    "kind": "blockers.published",
+    "actor": "coder",
+    "domain": "change",
+    "at": "2026-12-14T00:00:00Z"
+  },
+  "payload": {
+    "items": [
+      {
+        "ref": "GH-521",
+        "question": "A question"
+      }
+    ]
+  }
+}

@@ -54,9 +54,13 @@ describe("TC-13 every lifecycle commit subject is derived", () => {
         { json: true },
       );
       expect(run.exitCode).toBe(0);
-      expect(dataOf(run).subject).toBe(
-        `chore(${COMMIT_REF}): apply an operation list as one transaction`,
-      );
+      const data = dataOf(run);
+      expect(data.subject).toBe("chore(commit): apply an operation list as one transaction");
+      const body = String(data.body);
+      expect(body).toContain(`Refs: ${COMMIT_REF}`);
+      expect(body).toContain("Phase: 6");
+      expect(body).toContain("Areas: commit");
+      expect(body).toContain("Generated-by: ");
     });
   });
 

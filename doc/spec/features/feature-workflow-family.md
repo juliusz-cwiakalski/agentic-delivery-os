@@ -6,10 +6,10 @@ created: 2026-12-07
 last_updated: 2026-12-14
 owners: ["engineering"]
 service: delivery-os
-summary: "The workflow family and the state it folds: the nine shipped states parameterized by the light, flagged and phased shapes, the step position read from the same events, the declarative exit guards and their three verdicts (including the `flagsConfirmed` and `ownerGatesCleared` facts), the single durable completion the tool records when a guard passes over the recorded gate outcome and cleared by an explicit reopen or the one late-confirmation reopen, `workflow status` and `workflow next`, the RFIND-/VFACT- reopen, the one late-confirmation preflight reopen keyed by the confirmation event, the step family that records progress as a `step.done` event over `PH-<nn>-S<nn>`, the one committed handover file under `change.handover.v1`, and the `commit --from-phase` message derived from the phase title, its criteria and its handover with no model call, where the derived subject's type comes from `commitTypeForPhase` (`chore` for `PH-nn`) and the contract write-time gate bounds the phase title to the derived 72-code-unit phase commit subject (maximum title length `68 - type.length - changeRef.length` code units)."
+summary: "The workflow family and the state it folds: the nine shipped states parameterized by the light, flagged and phased shapes, the step position read from the same events, the declarative exit guards and their three verdicts (including the `flagsConfirmed` and `ownerGatesCleared` facts, and a `gatesGreen` fact that a reused full-tier `gate.outcome` satisfies at the current head while a fast-tier outcome never does), the single durable completion the tool records when a guard passes over the recorded gate outcome and cleared by an explicit reopen or the one late-confirmation reopen, `workflow status` and `workflow next`, the RFIND-/VFACT- reopen, the one late-confirmation preflight reopen keyed by the confirmation event, the step family that records progress as a `step.done` event over `PH-<nn>-S<nn>`, the one committed handover file under `change.handover.v1`, the commit messages the step, the completion and the reopen render through the typed `delivery.message.context.v1` service, and the `commit --from-phase` message derived from the phase title, its criteria, its landed steps and its handover with no model call, where the derived subject's type comes from `commitTypeForPhase` (`chore` for `PH-nn`) and the contract write-time gate bounds the phase title to the derived 72-code-unit phase commit subject (maximum title length `68 - type.length - changeRef.length` code units)."
 links:
-  related_changes: ["GH-436", "GH-437", "GH-410", "GH-458", "GH-517", "GH-526"]
-  related_decisions: ["ODR-0008"]
+  related_changes: ["GH-436", "GH-437", "GH-410", "GH-458", "GH-517", "GH-520", "GH-521", "GH-526"]
+  related_decisions: ["ODR-0008", "TDR-0094"]
   contracts:
     - "packages/core/src/contracts/workflow.ts"
     - "packages/core/src/contracts/step.ts"
@@ -18,6 +18,8 @@ links:
     - "packages/core/src/domain/step-state.ts"
     - "packages/core/src/domain/handover-draft.ts"
     - "packages/core/src/domain/phase-commit-message.ts"
+    - "packages/core/src/messages/registry.ts"
+    - "packages/core/src/messages/render.ts"
     - "packages/cli/src/commands/workflow.ts"
     - "packages/cli/src/commands/step.ts"
     - "packages/cli/src/commands/commit.ts"
@@ -35,7 +37,9 @@ The nine shipped states are `intake`, `contract`, `preflight`, `pre_code_read`, 
 
 A phase hands the next session a bounded artifact rather than its transcript. The tool drafts the four confirmable fields from the phase's events, the executor confirms them, and the last step of a phase requiring a handover lands the entry with the step. The entry is committed in `chg-<ref>-handovers.yaml` under `change.handover.v1`, and the next phase's bundle serves that entry alone.
 
-The phase commit is derived, not composed. `commit --from-phase <id>` takes the stored phase's title, its criteria and its confirmed handover, and produces the subject and body with `messageSource: template`, no transport and no model call.
+Every message this family lands is rendered, not authored. A step landing, a completion and a reopen each build one `delivery.message.context.v1` object — the change, the operation with its actor and domain, the payload of that operation kind, the references, the evidence and the tool identity — and the one pure renderer and validator turn it into subject, body and trailers. The change ref lands in the `Refs:` trailer, the scope is a section of the codebase for a step commit and the operation domain for a typed write, and `Generated-by` names the tool and the template version. The registry, the five override layers and the renderer are specified with the commit primitive in [Commit Primitive](feature-commit-primitive.md).
+
+The phase commit is derived, not authored. `commit --from-phase <id>` takes the stored phase's title, its criteria, its landed steps and its confirmed handover, builds a `commit.phase` context and renders the `commit.phase.v1` template with `messageSource: template`, no transport and no model call.
 
 ## 2. Business Context
 
@@ -94,9 +98,11 @@ The step position is the first declared step with no `step.done` event in contra
 
 Each state declares its exit guard as a set of named facts. A read surface observes each fact as true, false or absent. Any observed false fact makes the guard red, any unobserved required fact makes it unknown, and only a complete set observed true passes. A red or unknown guard records nothing. A gate fact reads its gate outcome conservatively: a check reported `pass` or `skipped` is not a failure, while `miss`, `error`, `fail` and an unknown verdict are. A skipped check therefore never blocks a state, and a failed check always does.
 
-`workflow next` evaluates the current state's guard with the facts its read surface supplies. When the guard passes and the state is not already completed, the command appends exactly one `phase.transition` with operation `complete`, commits the event log through the commit primitive with the subject `chore(<ref>): <state> complete`, and prints the next state. A state already complete appends nothing. The completion carries no caller-supplied time: the capsule runtime stamps every event from the tool clock in UTC RFC 3339 with milliseconds.
+`workflow next` evaluates the current state's guard with the facts its read surface supplies. When the guard passes and the state is not already completed, the command appends exactly one `phase.transition` with operation `complete`, commits the event log through the commit primitive, and prints the next state. The commit message is rendered from the `workflow.transition` context: the subject is `<changeType>(<operation domain>): record <state> complete` — `chore(workflow): record delivery complete` for a change whose contract declares `changeType: chore` — the body lists the served guard facts, and `Refs`, `Workflow-State`, `Areas` and `Generated-by` are the trailers. A state already complete appends nothing. The completion carries no caller-supplied time: the capsule runtime stamps every event from the tool clock in UTC RFC 3339 with milliseconds.
 
 The guard facts include `flagsConfirmed` and `ownerGatesCleared` beside the delivered facts. `preflight` requires `preflightPassed` and `flagsConfirmed`; `dod` requires `gatesGreen`, `criteriaProved`, `docsReconciled`, `findingsClosed` and `ownerGatesCleared`; `pr` requires `definitionOfDoneMet`, `requestOpen` and `ownerGatesCleared`. `flagsConfirmed` is true when every active flag has a `change.classified` confirmation, and `ownerGatesCleared` is true when the owner add-on rule reports no applicable unmet owner-signable add-on ([Brief](feature-brief.md)). The two owner-signable add-ons are the `protected-path` owner gate (applicable when the change touches the protected surface map) and the `irreversible` sign-off (which includes the rollback plan add-on); a change touching protected paths or protected/irreversible surfaces has its owner gates materialized with `blockers sync <ref>` and signed by the owner with `blockers answer <ref> <item-ref> --flag <flag>` before completion, and no owner signature is recorded for this change yet (GH-526).
+
+The `gates` state's `gatesGreen` fact reads the capsule `gate.outcome` with the `delivery.merge.gates.v1` gate set and no tier. A reused outcome satisfies it at the current head: `verify gate-run` appends the reuse at that head, carrying the recorded gate entries and their verdicts, so an evidence-only head carries its own green outcome rather than inheriting one from an older head. A fast-tier outcome records under `delivery.gate.fast.v1`, which the fact never reads, so a fast run cannot advance the state ([Verify Gates](feature-verify-gates.md#gate-tiers-and-outcome-reuse)).
 
 A completed state is durable. `workflow next` never re-runs `preflight <ref>`: at `preflight` it completes over the recorded `change.preflight.v1` outcome through `preflightPassed`, so a passing preflight recorded before a base move still completes, and a completion is cleared by an explicit `workflow reopen` or the one late-confirmation reopen below. Re-verification on a moved base belongs to `verify gates` and the merge transaction, and the `step done` write keeps its declared admission guard. At `preflight` with an unconfirmed active flag the projection records nothing and names `contract classify <ref> --confirm`; at `gates` with no accepted outcome it names `verify gates <ref> --quality-gates`.
 
@@ -116,7 +122,7 @@ A flag confirmation that lands after a recorded `preflight` completion reopens `
 
 A step's progress is an event over the stable identifier `PH-<nn>-S<nn>`. The contract file stays byte-identical across the whole phase.
 
-- `step done` appends one `step.done` event carrying the step, its phase, the recorded role (`coder`, `doc-syncer` or `acceptance-author`) and the optional session. The append is gating: a refusal is the command's refusal and the capsule bytes are restored.
+- `step done` appends one `step.done` event carrying the step, its phase, the recorded role (`coder`, `doc-syncer` or `acceptance-author`) and the optional session. The append is gating: a refusal is the command's refusal and the capsule bytes are restored. The commit message renders from the step's context: the subject's summary is the declared step action with its trailing colon trimmed, one line and lower-cased, and `Refs`, `Step`, `Phase`, `Role`, `Areas` and `Generated-by` are the trailers.
 - `step reopen` appends one `phase.transition` over the step identifier with operation `reopen`; the identifier is stable across the cycle, so a later `done` reuses it.
 - A step that is already done reports `already done` and appends nothing; a reopen of a pending step is refused.
 - Every landing commits the event log through the commit primitive, so progress is on the branch and not only in the worktree.
@@ -131,13 +137,13 @@ The bundle serves the previous phase's entry only. It never serves a transcript,
 
 ### 3.9 The derived phase commit
 
-`commit --from-phase <id>` resolves the stored phase from the contract projection (a `PH-<nn>` identifier or a plan phase identifier) and derives the message:
+`commit --from-phase <id>` resolves the stored phase from the contract projection (a `PH-<nn>` identifier or a plan phase identifier), builds a `commit.phase` `delivery.message.context.v1` and renders the `commit.phase.v1` template:
 
-- The subject is `<type>(<ref>): <phase title with its first character lowercased>`, with the type the skeleton declares (`commitTypeForPhase(phaseId)`, which returns `chore` for `PH-nn`). The stored phase title stays capitalized: only the subject's post-colon text starts lowercase, which is what satisfies the repository's config-conventional `subject-case` rule.
-- The body carries the phase's criteria, then one `Done:` line per handover done item, then one `Deviations:` line per handover deviation, bounded to ten lines at 72 columns.
-- The envelope reports `messageSource: template`, `transport: none` and no model call.
+- The subject is `<type>(commit): <phase title with its first character lowercased>`, truncated at a word boundary at 72 characters, with the stored `changeType` when known and the type the skeleton declares otherwise. The stored phase title stays capitalized: only the subject's post-colon text starts lowercase, which is what satisfies the repository's config-conventional `subject-case` rule.
+- The body opens with the full authored title, then carries the identifiers of the criteria the phase serves and the landed step identifiers as list items, then the handover `done:` and `deviations:` evidence items when present, wrapped at 72 columns and bounded to fourteen lines.
+- `Refs`, `Phase`, `Areas` and `Generated-by` are the trailers; the envelope reports `messageSource: template`, `transport: none` and no model call, and the telemetry records the `commit.phase.v1` template id, template version and context hash.
 
-A phase title that is not a verb phrase with an object is refused `change.phase.title.invalid` before anything is staged. A missing stored phase is refused rather than given an invented body. The same title rule and the derived subject bound apply at contract write time through the shared write-time invariant gate: the derived subject `${commitTypeForPhase(phaseId)}(<ref>): ${lowerFirst(title.trim())}` is capped at 72 UTF-16 code units (`COMMIT_MAX_SUBJECT_CHARS`), so the maximum phase title length is `68 - type.length - changeRef.length` code units (57 for `chore` at ref `GH-526`, 59 for `fix`, 58 for `feat`). `contract set`, `contract add`, `contract revise` and `contract path-sync` refuse an invalid or over-long title `change.phase.title.invalid` at `work.phases[i].title` naming the rule and the bound, and the same gate refuses a `PH-00` phase id naming the `PH-01` convention, a bare directory path lacking a trailing slash, and a projected plan-validation error, each with zero bytes, no event and no commit; `contract path-sync` bounds each add/remove list to 32 compact path entries and writes no flags or owner gates.
+A phase title that is not a verb phrase with an object is refused `change.phase.title.invalid` before anything is staged. A missing stored phase is refused rather than given an invented body. The same title rule and the derived subject bound apply at contract write time through the shared write-time invariant gate: the derived subject `${commitTypeForPhase(phaseId)}(<ref>): ${lowerFirst(title.trim())}` is capped at 72 UTF-16 code units (`COMMIT_MAX_SUBJECT_CHARS`), so the maximum phase title length is `68 - type.length - changeRef.length` code units (57 for `chore` at ref `GH-526`, 59 for `fix`, 58 for `feat`), with `commitTypeForPhase(phaseId)` returning `chore` for `PH-nn`. `contract set`, `contract add`, `contract revise` and `contract path-sync` refuse an invalid or over-long title `change.phase.title.invalid` at `work.phases[i].title` naming the rule and the bound, and the same gate refuses a `PH-00` phase id naming the `PH-01` convention, a bare directory path lacking a trailing slash, and a projected plan-validation error, each with zero bytes, no event and no commit; `contract path-sync` bounds each add/remove list to 32 compact path entries and writes no flags or owner gates. `lint change` accepts the authored capitalised title and warns `change.phase.subject.weak` when the transformed subject would be shorter than 20 characters, so a title that cannot carry a readable subject is reported while the contract is written.
 
 ### 3.10 Edge cases and refusals
 
@@ -163,7 +169,8 @@ The fold and the next projection are pure functions over the parsed contract and
 | `packages/core/src/domain/step-state.ts` | The step fold, done and reopen append builders, and the caller-time refusal. |
 | `packages/core/src/contracts/handover.ts` | The handover schema identifier, file pattern, header and entry keys, and both bounds. |
 | `packages/core/src/domain/handover-draft.ts` | The draft from events, the entry parser, the canonical emission and the byte bounds. |
-| `packages/core/src/domain/phase-commit-message.ts` | The derived phase subject and body, its bounds and its title refusal. |
+| `packages/core/src/domain/phase-commit-message.ts` | The derived phase commit context, its rendered subject and body, its bounds and its title refusal. |
+| `packages/core/src/messages/**` | The message service the step, completion and reopen writes render through: the typed context, the shipped registry, the layered resolver, the pure renderer and the validator ([Commit Primitive](feature-commit-primitive.md)). |
 | `packages/cli/src/commands/workflow.ts` | The status, next and reopen handlers and the one completion write. |
 | `packages/cli/src/commands/step.ts` | The done, reopen and handover handlers and the admission guard. |
 | `packages/cli/src/commands/commit.ts` | The `--from-phase` handler and the retained `--phase` atomic form. |
@@ -207,11 +214,11 @@ The machine payload is the authority. The human render prints the state, the pha
 
 ### 7.1 Configuration
 
-The family adds no configuration key. The branch name and the tracker column are read from the change's own facts. The family's one tracker read is the optional `ticketBound` guard fact: it reads the work item observation, treats `observed` as bound and `not-found` as observed unmet, and degrades to unknown at exit 0 when the tracker or the credential is unreadable, so a missing or rejected tracker credential never refuses the family and never issues a credential-triggered refusal.
+The family adds no configuration key of its own. The branch name and the tracker column are read from the change's own facts. The messages it lands read the `message` branch of the [configuration layer](feature-config-layer.md): `message.templates` overrides the shipped templates and `message.trackerPrefixes` declares the tracker prefix set the single-change-ref rule reads. The family's one tracker read is the optional `ticketBound` guard fact: it reads the work item observation, treats `observed` as bound and `not-found` as observed unmet, and degrades to unknown at exit 0 when the tracker or the credential is unreadable, so a missing or rejected tracker credential never refuses the family and never issues a credential-triggered refusal.
 
 ### 7.2 Observability
 
-Every write prints the resulting state and the next allowed command. The completion commit subject names the state; the reopen commit body names the reason.
+Every write prints the resulting state and the next allowed command. The completion subject names the state and the `Workflow-State` trailer repeats it; the reopen body names the reason. A landed message carries `Refs` equal to the change ref and a `Generated-by` trailer naming the tool, its version and the template version, and its `commit.telemetry` record carries the template id, template version and context hash that `jaiship message explain <sha>` prints.
 
 ## 8. Dependencies and Risks
 
@@ -227,6 +234,7 @@ Every write prints the resulting state and the next allowed command. The complet
 | Guard | The named facts a state must observe before its completion is recorded. |
 | Step event | A `step.done` record over a `PH-<nn>-S<nn>` identifier. |
 | Handover | The bounded per-phase entry the next phase's bundle serves. |
+| Message context | The closed `delivery.message.context.v1` object a producer builds; the renderer turns it into bytes. |
 | Derived phase commit | The `commit --from-phase` message computed from the stored phase and its handover. |
 
 - [Change Contract](feature-contract.md)

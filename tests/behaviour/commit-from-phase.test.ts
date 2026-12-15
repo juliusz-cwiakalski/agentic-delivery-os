@@ -21,7 +21,7 @@ import { createProductionComposer } from "../../packages/cli/src/production";
 import { COMMIT_REF, type CommitHarness, withCommitHarness } from "../fixtures/commit/harness";
 import { createRepository, git } from "../fixtures/projects/temp-repos";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
-import { commitCount, dataOf, seedDirtyTree } from "./commit-support";
+import { commitCount, dataOf, seedDirtyTree, telemetryPayloads } from "./commit-support";
 
 const facts = (phaseId = "6"): PhaseCommitFacts => ({
   changeRef: COMMIT_REF,
@@ -54,13 +54,22 @@ describe("TC-12 the phase commit subject and body are derived", () => {
 
       expect(run.exitCode).toBe(0);
       const data = dataOf(run);
-      expect(data.subject).toBe(`chore(${COMMIT_REF}): derive the phase commit subject and body`);
-      expect(data.body).toContain("AC-12");
-      expect(data.body).toContain("AC-13");
-      expect(data.body).toContain("Done: the derivation builds the draft");
-      expect(data.body).toContain("Deviations: the handover is confirmed before the commit");
+      expect(data.subject).toBe("chore(commit): derive the phase commit subject and body");
+      const body = String(data.body);
+      expect(body).toContain("Derive the phase commit subject and body");
+      expect(body).toContain("- AC-12\n- AC-13");
+      expect(body).toContain("- done: the derivation builds the draft");
+      expect(body).toContain("- deviation: the handover is confirmed before the commit");
+      expect(body).toContain(`Refs: ${COMMIT_REF}`);
+      expect(body).toContain("Phase: 6");
+      expect(body).toContain("Areas: commit");
+      expect(body).toContain("Generated-by: ");
       expect(data.messageSource).toBe("template");
       expect(data.transport).toBe("none");
+      expect(telemetryPayloads(harness)[0]?.message).toMatchObject({
+        templateId: "commit.phase.v1",
+        templateVersion: "1",
+      });
       expect(commitCount(harness)).toBe(before + 1);
       // No model call: neither transport answered a request.
       expect(harness.coreTransport.calls).toHaveLength(0);
@@ -106,6 +115,7 @@ const PROD_CONTRACT = [
   'generatedBy: "contract set@0.1.0"',
   'title: "the derived commit probe"',
   'kind: "feature"',
+  'changeType: "feat"',
   `milestone: "${PROD_MILESTONE}"`,
   "goal:",
   '  statement: "the derived commit probe"',
@@ -288,14 +298,74 @@ describe("TC-12 the shipped composition supplies the phase facts", () => {
 
     expect(run.exitCode).toBe(0);
     const data = dataOf(run);
-    expect(data.subject).toBe(`chore(${PROD_REF}): deliver the probe`);
-    expect(data.body).toContain("AC-01: the probe runs");
-    expect(data.body).toContain("Done: the probe is written");
-    expect(data.body).toContain("Deviations: the probe is one file");
+    expect(data.subject).toBe("feat(commit): deliver the probe");
+    const body = String(data.body);
+    expect(body).toContain("Deliver the probe");
+    expect(body).toContain("- AC-01");
+    expect(body).toContain("- done: the probe is written");
+    expect(body).toContain("- deviation: the probe is one file");
+    expect(body).toContain(`Refs: ${PROD_REF}`);
+    expect(body).toContain("Phase: PH-01");
+    expect(body).toContain("Areas: commit");
+    expect(body).toContain(`Generated-by: ${probe.brand.binaryName}/0.0.0+templates/1`);
     expect(data.messageSource).toBe("template");
     expect(data.transport).toBe("none");
     const headAfter = git(probe.root, ["rev-parse", "HEAD"]).trim();
     expect(headAfter).not.toBe(headBefore);
     expect(git(probe.root, ["show", "--name-only", "--format="])).toContain("src/probe.ts");
+    const landedMessage = git(probe.root, ["log", "-1", "--format=%B"]);
+    expect(landedMessage).toContain("feat(commit): deliver the probe");
+    expect(landedMessage).toContain(`Refs: ${PROD_REF}`);
+    expect(landedMessage).toContain("Phase: PH-01");
   });
+});
+
+/* GH-521 PH-04 / AC-07 — the GH-487 and GH-497 title fixtures. */
+
+type PhaseTitleFixture = {
+  readonly title: string;
+  readonly titleLength: number;
+  readonly preFixSubjectLength: number;
+};
+
+const phaseTitleFixtures = JSON.parse(
+  readFileSync(join(process.cwd(), "tests/fixtures/message/phase-titles.json"), "utf8"),
+) as Record<string, PhaseTitleFixture>;
+
+describe("TC-12 the measured phase titles land through --from-phase", () => {
+  const expectedSubjects: Readonly<Record<string, string>> = {
+    "GH-487": "chore(commit): deliver the typed message context with every payload and",
+    "GH-497": "chore(commit): replace the sanitizer and fix the phase commit subject",
+  };
+  for (const [ref, fixture] of Object.entries(phaseTitleFixtures)) {
+    test(`${ref}: the subject fits the cap and the full title opens the body`, async () => {
+      await withCommitHarness(async (harness) => {
+        seedDirtyTree(harness);
+        const run = await harness.runDefinition(
+          definitionWithFacts(harness, {
+            changeRef: COMMIT_REF,
+            phaseId: "6",
+            title: fixture.title,
+            criteria: ["AC-07"],
+            handover: { done: ["the subject lands"], deviations: [] },
+          }),
+          "commit",
+          [COMMIT_REF, "--from-phase", "6"],
+          { json: true },
+        );
+        expect(run.exitCode).toBe(0);
+        const data = dataOf(run);
+        expect(data.subject).toBe(expectedSubjects[ref]);
+        expect((data.subject as string).length).toBeLessThanOrEqual(72);
+        expect((data.subject as string).charAt((data.subject as string).indexOf(": ") + 2)).toMatch(
+          /^[a-z]$/u,
+        );
+        const body = String(data.body);
+        expect(body.replace(/\n/gu, " ")).toContain(fixture.title);
+        expect(body).toContain("- AC-07");
+        expect(body).toContain("- done: the subject lands");
+        expect(body).toContain(`Refs: ${COMMIT_REF}\nPhase: 6\nAreas: commit\nGenerated-by:`);
+      });
+    });
+  }
 });
