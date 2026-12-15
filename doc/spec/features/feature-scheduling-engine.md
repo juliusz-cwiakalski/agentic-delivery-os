@@ -103,8 +103,9 @@ than discovering work by hand.
   refused at configuration validation. The **declared budget**
   (`lane.min-paid-balance-per-lane`, default `0`, and `lane.paid-balance`, absent
   by default) and the lane's **one sync iteration** are further admission
-  conditions decided inside the same claim, and the operator and daemon scope is
-  unchanged ([Dispatch Engine](feature-dispatch-engine.md#lane-lease-and-admission)).
+  conditions decided inside the same claim (a recorded-lane resume skips only the
+  consumed-iteration refusal while a fresh dispatch keeps the refusal), and the
+  operator and daemon scope is unchanged ([Dispatch Engine](feature-dispatch-engine.md#lane-lease-and-admission)).
 - **Release and park under one fence.** `queue release <ref> [--holder <id>]
   [--park <cause>] [--until <iso>]` releases the recorded holder's lease;
   releasing when no lease exists is an explicit idempotent `noop`, and releasing
@@ -348,10 +349,11 @@ than discovering work by hand.
   holder at the envelope root; a live lane count at or above
   `lane.max-concurrent-lanes` refuses `queue.lease-conflict` (with the capacity
   detail above cap `1`); a budget that cannot fund the lane refuses
-  `queue.budget-unmet`; and a live lane that consumed its sync iteration refuses
-  `queue.sync-budget-exhausted`. No refusal appends a lease, attempt, lane, or
-  queue record, starts a session, or
-  publishes an event. The dispatch caller passes the no-renewal flag, so a live
+  `queue.budget-unmet`; and a fresh dispatch whose requesting ref's own
+  lane-sync family carries a consumed iteration refuses
+  `queue.sync-budget-exhausted` (a recorded-lane resume skips only that refusal).
+  No refusal appends a lease, attempt, lane, or queue record, starts a session,
+  or publishes an event. The dispatch caller passes the no-renewal flag, so a live
   same-ref lease is a refusal under any holder — including its own — and never a
   renewal. Fence contention is waited out through the injected delay within the
   lease TTL and then re-decided; a fence that never frees returns its typed
@@ -592,7 +594,7 @@ intents, and every requester/state pair has exactly one outcome:
 |---|---|---|---|---|
 | dispatch family | records the requested ref, any holder | `queue.single-flight`, exit 1, envelope-root `detail.holder` | none | none |
 | dispatch family | live lane count at or above the cap, work item not live | `queue.lease-conflict`, exit 1; above cap `1` the detail appends `cap:<n>; live:<n>` and names the newest other-ref live lease | none | none |
-| dispatch family | a live lane consumed its sync iteration | `queue.sync-budget-exhausted`, exit 1 | none | none |
+| dispatch family | a fresh dispatch whose requesting ref consumed its own sync iteration (skipped only for a recorded-lane resume) | `queue.sync-budget-exhausted`, exit 1, detail `lane:<ref>; iteration:<n>` | none | none |
 | dispatch family | the declared budget cannot fund a further lane | `queue.budget-unmet`, exit 1 | none | none |
 | dispatch family | nothing live, or a stale lease on the requested ref | claimed under the per-lane key | one `acquired`, or `taken-over` with incident evidence | the dispatch proceeds |
 | `queue claim` | same ref, caller's own holder | `renewed` | one `renewed` | none; a claim starts no session |
@@ -608,9 +610,10 @@ regardless of the live holder identity. The cap and budget conditions are decide
 in the same fence from the same verified read, so a refused lane leaves no partial
 lease, worktree, or record; the budget admits a further lane only when
 `lane.paid-balance` is at least `lane.min-paid-balance-per-lane × (live + 1)`, and
-the sync-iteration condition refuses a second lane when any record in a live
-lane's `dispatch.lane-sync` family carries `iteration` (an unreadable family fails
-closed with the delivered `state.*` identity). Once a one-shot lane holds the lease, its
+the sync-iteration condition refuses a fresh dispatch when any record in the
+requesting ref's own `dispatch.lane-sync` family carries `iteration` (an unreadable
+family fails closed with the delivered `state.*` identity). A recorded-lane
+resume skips only that consumed-iteration refusal. Once a one-shot lane holds the lease, its
 run path keeps the lease live for the whole run and park through the delivered
 renewal path at `min(lane.liveness-interval, queue.lease-ttl / 2)`, so a running
 lane stays single-flight across every TTL boundary; a second dispatch of the same
@@ -645,7 +648,10 @@ placement (TDR-0027). The exit stays the row's projection class
 (`user-validation` → 1). The capacity refusal keeps its delivered identity and
 rides the capacity facts in the same bounded detail; `queue.budget-unmet` names
 the floor, the required total, and the declared balance or its absence; and
-`queue.sync-budget-exhausted` names the live lane that consumed its iteration.
+`queue.sync-budget-exhausted` names the requesting ref with detail
+`lane:<ref>; iteration:<n>` projected into the dispatch `error.summary` on a
+fresh dispatch; a recorded-lane resume skips only that refusal.
+Recorded-lane resume predicate: `--resume-prompt` plus a resolved recorded lane carrying a session identity skips only the consumed-iteration refusal; a fresh dispatch keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` projected into `error.summary`, while the admission order, the unreadable-family fail-closed refusal, per-ref scope, and the unchanged error identity and table stay in place, with no CLI help or grammar change.
 
 ## Queue integrity proofs
 
@@ -902,8 +908,11 @@ is raised by a removal declared without its reason; `queue.single-flight` is
 raised when the requested ref already has an active lane and names the live
 holder in the failure envelope's optional command-declared `detail.holder`;
 `queue.budget-unmet` is raised on `dispatch <ref>` when the declared budget cannot
-fund a further lane; and `queue.sync-budget-exhausted` is raised on `dispatch
-<ref>` when a live lane already consumed its one sync iteration. The capacity
+fund a further lane; and `queue.sync-budget-exhausted` is raised on a fresh
+`dispatch <ref>` when the requesting ref's own lane-sync family carries a
+consumed iteration (a recorded-lane resume with `--resume-prompt` plus a resolved
+recorded lane carrying a session identity skips only that refusal; the error
+identity and table are unchanged). The capacity
 refusal above cap `1` reuses the delivered `queue.lease-conflict` row and carries
 `cap:<n>; live:<n>` only in its bounded detail.
 Retryability — a second dispatch succeeds once the holding lane ends — does not

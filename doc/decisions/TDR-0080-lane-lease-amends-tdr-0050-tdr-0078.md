@@ -11,7 +11,7 @@ service: "the dispatch engine's lane lease and admission, the `pr_creation` sync
 decision_scope: repo
 review_date: null
 business_impact: "A repository can deliver non-conflicting changes concurrently once its owner raises the cap, instead of serialising them behind one repository-exclusive lease; the shipped default of 1 keeps today's behaviour and cost. A lane that has fallen behind can no longer report a pull request on a head that cannot merge: the tail syncs, gates, pushes and confirms CI before the pull request, so a behind branch is stopped by name rather than discovered at merge time."
-customer_impact: "An operator reads a refused second lane from one declared identity with a bounded detail (the cap and its deterministic named lease, the required and declared balance, or the live lane that consumed its iteration), sees each lane's worktree and behind-ness on three surfaces without a network call, and sees a refused tail (conflict, unmet precondition, gate verdict, push cause, CI label) named in the lane's own report and folded into the attempt evidence."
+customer_impact: "An operator reads a refused second lane from one declared identity with a bounded detail (the cap and its deterministic named lease, the required and declared balance, or the requesting ref whose fresh dispatch consumed its iteration), sees each lane's worktree and behind-ness on three surfaces without a network call, and sees a refused tail (conflict, unmet precondition, gate verdict, push cause, CI label) named in the lane's own report and folded into the attempt evidence."
 classification:
   domains: [dispatch, queue, lease, concurrency, delivery-lifecycle, git-seams, closeout, configuration, operations]
   archetype: design
@@ -52,7 +52,7 @@ ai_assistance:
   reviewers: []
 revisit_triggers:
   - "A per-lane spend read or a cost-derived budget is proposed. The declared budget is the seam it replaces; deriving funding from `spend`'s zero is rejected here."
-  - "A second sync merge per lane is proposed. One completed merge is the lane's lifetime bound; raising it re-decides the interim spend bound."
+  - "A second sync merge per lane is proposed. One completed merge is the lane's lifetime bound; raising it re-decides the interim spend bound. GH-549 did not call this trigger: it adds no second merge and leaves the one-completed-merge lifetime bound in place, admitting only a recorded-lane resume past the consumed-iteration refusal."
   - "A fetch is proposed inside the merge seam, or a second remote-read act is added to the fetch seam. The merge seam's no-network contract is delivered and scanned."
   - "A cap above 1 is proposed to be accepted with worktrees disabled, or coerced to 1. The combination is a validation refusal, not a residual."
   - "A multi-repository lane or a per-member worktree is proposed. The refusal is this record's settled arm until that later change."
@@ -98,7 +98,7 @@ Driver and author: the GH-412 delivery session, which drafted the record from th
 - Code truth (read for this record): the closed scope set `["repo-exclusive","worktree"]` with `worktree` declared-only; the repository-keyed append target and fold; the in-fence claim with `queue.single-flight`, `queue.lease-conflict`, and the evidenced stale takeover; the repository-keyed renewal; the lane record keyed per ref with additive `worktreePath`; the push seam's fixed-argv, literal non-shell, one-attempt, 60 000 ms house style; the merge seam's no-network scan and the `refresh` rebase; the delivered commit-range gate's four verdicts and its merge-subject tolerance; and the `verify gates` open-pull-request-first workflow.
 - Assumption: the state root is the clone's, shared by every linked worktree, so a lease written by one lane is visible to a dispatch from another.
 - Assumption: the plan artifact is readable in the invoking checkout when the multi-repository refusal runs; an absent or unreadable plan keeps today's `queue.entry.unobserved`.
-- Unknown: live operator evidence on whether one sync iteration is too tight; the budget is a declared policy that later evidence may re-tune (a revisit trigger).
+- Unknown: live operator evidence on whether one sync iteration is too tight; the budget is a declared policy that later evidence may re-tune (a revisit trigger). GH-549 leaves the one-completed-merge bound unchanged and does not call this trigger: there is no operator evidence that the bound is too tight, only that a recorded lane must be able to resume after its consumed iteration.
 
 ## Mental Models & Techniques Used
 
@@ -130,7 +130,7 @@ The dispatch family acquires the declared `worktree` scope under `queue.leases:<
 
 ### D2: The cap and the admission order
 
-Admission is decided inside the one atomic claim, in this order: per-work-item single flight naming the holder; the cap (the repository's live lane leases, with a live `repo-exclusive` lease filling every slot; at or above the cap the delivered `queue.lease-conflict`, with `cap:<n>; live:<n>` appended only above cap 1 and the deterministic newest other-ref live lease named); the declared budget; the sync iteration; the claim. Every refusal is pre-session and appends nothing.
+Admission is decided inside the one atomic claim, in this order: per-work-item single flight naming the holder; the cap (the repository's live lane leases, with a live `repo-exclusive` lease filling every slot; at or above the cap the delivered `queue.lease-conflict`, with `cap:<n>; live:<n>` appended only above cap 1 and the deterministic newest other-ref live lease named); the declared budget; the sync iteration; the claim. Every refusal is pre-session and appends nothing. Amended by GH-549: the sync-iteration refusal applies only to a fresh dispatch, keeping `queue.sync-budget-exhausted` with detail `lane:<ref>; iteration:<n>` projected into `error.summary`; a recorded-lane resume (`--resume-prompt` plus a resolved recorded lane carrying a session identity) skips only that refusal, while the admission order, the unreadable-family fail-closed refusal, per-ref scope, and the error identity and table stay unchanged with no CLI help or grammar change.
 
 ### D3: The declared budget
 
@@ -146,7 +146,7 @@ One bounded fetch through the new fetch seam, one local behind test, and one app
 
 ### D6: The merge-bounded budget and re-entry
 
-One completed merge per lane for its lifetime. A conflicted attempt and a precondition-refused attempt complete no merge and consume nothing. A spent lane's default form still performs the one bounded fetch and behind test; when the branch contains the base it appends one `up-to-date` record and answers `up-to-date`, and it answers `sync-budget-exhausted` (no merge, no record) only when a merge would be needed. `--check` merges nothing and stays available.
+One completed merge per lane for its lifetime, and that bound is unchanged by GH-549. A conflicted attempt and a precondition-refused attempt complete no merge and consume nothing. A spent lane's default form still performs the one bounded fetch and behind test; when the branch contains the base it appends one `up-to-date` record and answers `up-to-date`, and it answers `sync-budget-exhausted` (no merge, no record) only when a merge would be needed. `--check` merges nothing and stays available. Amended by GH-549: a recorded-lane resume is admitted past a consumed sync iteration so a lane whose pre-PR sync completed can finish its remaining lifecycle work; the fresh-dispatch refusal is unchanged and still carries `lane:<ref>; iteration:<n>` in `error.summary`.
 
 ### D7: The fetch seam as the first remote-read act
 
@@ -178,7 +178,7 @@ TDR-0050's DC-1 (the lease scope), DC-2 (the same-ref and other-ref verdicts), a
 
 ### Unresolved Questions
 
-None blocking. The single-iteration budget is a declared policy a later change may re-tune on operator evidence.
+None blocking. The single-iteration budget is a declared policy a later change may re-tune on operator evidence; GH-549 keeps the one-completed-merge lifetime bound and records that the revisit trigger is not called for lack of operator evidence.
 
 ## Implementation Plan
 
