@@ -172,6 +172,61 @@ describe("TC-CONTRACT-002 the schema is draft 2020-12, closed and contract-only"
     expect(violations).toContain("names no expected field or property");
   });
 
+  test("a command spec accepts optional mirrors and an obligation requires its method slot", () => {
+    const root = schema() as {
+      readonly $schema?: string;
+      readonly $id?: string;
+      readonly $defs: Record<string, unknown>;
+    };
+    const compileDef = (
+      name: string,
+    ): ((data: unknown) => boolean) & { errors?: readonly SchemaError[] | null } => {
+      const ajv = new Ajv2020({ allErrors: true, strict: false, unicodeRegExp: false });
+      return ajv.compile({
+        $schema: root.$schema,
+        $defs: root.$defs,
+        $ref: `#/$defs/${name}`,
+      });
+    };
+    const spec = compileDef("commandSpec");
+    const baseSpec = { argv: ["bun", "test"], cwd: ".", origin: "tool" };
+    expect(spec({ ...baseSpec, mirrors: "TS aggregate check" })).toBe(true);
+    expect(spec({ ...baseSpec, mirrors: "" })).toBe(false);
+    expect(spec({ ...baseSpec, mirrors: "two\nlines" })).toBe(false);
+
+    const obligation = compileDef("obligation");
+    const baseObligation = {
+      id: "PROOF-01",
+      criterion: "AC-01",
+      establishes: "the criterion holds",
+      observable: "the test result",
+      predicate: "it exits zero",
+      method: "test",
+      notProven: "an unrun probe",
+      expectedOnBase: "red",
+      requiredForMerge: true,
+      test: "TC-01",
+    };
+    expect(obligation(baseObligation)).toBe(true);
+    expect(obligation({ ...baseObligation, observable: "" })).toBe(false);
+    const missingTest = { ...baseObligation } as Record<string, unknown>;
+    delete missingTest.test;
+    expect(obligation(missingTest)).toBe(false);
+    const commandMissing = {
+      ...baseObligation,
+      method: "command",
+      command: undefined,
+    } as Record<string, unknown>;
+    delete commandMissing.test;
+    delete commandMissing.command;
+    expect(obligation(commandMissing)).toBe(false);
+    expect(
+      (obligation.errors ?? []).some(
+        (error) => error.keyword === "required" && error.params?.missingProperty === "command",
+      ),
+    ).toBe(true);
+  });
+
   test("the schema bounds count UTF-16 code units like the parser", () => {
     const validate = compiled();
     const base = (

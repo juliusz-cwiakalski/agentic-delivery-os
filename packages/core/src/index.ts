@@ -2223,6 +2223,19 @@ export {
   resolveMutationObligation,
   runObligationMutation,
 } from "./domain/obligation-mutate.js";
+// The obligation status and red-kind vocabularies (GH-438 PH-02; AC-01, AC-03).
+export {
+  OBLIGATION_EXPECTED_ON_BASE,
+  OBLIGATION_GUARD_REQUIRED_FIELDS,
+  OBLIGATION_METHODS,
+  OBLIGATION_RED_KINDS,
+  OBLIGATION_STATUSES,
+  type ObligationExpectedOnBase,
+  type ObligationGuardRequiredField,
+  type ObligationMethod,
+  type ObligationRedKind,
+  type ObligationStatus,
+} from "./contracts/obligation.js";
 // The obligation status, red-kind and guard rules (GH-438 PH-02; AC-01, AC-03).
 export {
   classifyObligationRun,
