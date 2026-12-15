@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
 changeType: "feat"
@@ -658,7 +658,7 @@ work:
     - {name: "obligation-tests", spec: {argv: ["bun", "test", "tests/behaviour/obligation-mutate.test.ts", "tests/behaviour/preflight-obligations.test.ts", "tests/behaviour/command-policy-reviewer.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["contract", "thin-coverage", "first-of-a-kind"]
   removed: []
   risks: []
 notes:
