@@ -418,6 +418,7 @@ import {
   type ProviderConfiguration,
   type ProviderParkRecord,
   type ProviderParkView,
+  type ProviderProfileConfiguration,
   type ProviderSleep,
   type ProviderSpendTotalsPort,
   type ProviderSpendTotalsRead,
@@ -444,6 +445,7 @@ import {
   type StatusLanePark,
   type StatusLocalContextRead,
   type StatusParkRead,
+  type StatusProfilePeakPolicy,
   type StatusProviderConfigRead,
   type StatusReadFailure,
   type StatusRepositoryFacts,
@@ -467,7 +469,9 @@ import {
   createProfileProbePort,
   createProviderEngine,
   createProviderWatchStatus,
-  evaluatePeakWindow,
+  effectivePeakPolicyZoneNames,
+  effectivePeakRulesOf,
+  evaluateEffectivePeakWindow,
   evaluateProfileLifecycle,
   isWatchObservationStale,
   normaliseZoneName,
@@ -478,6 +482,7 @@ import {
   type ProviderMigrateSourceState,
   parseAndValidateProfileConfiguration,
   parseAndValidateProviderConfiguration,
+  parseProfileConfiguration,
   parseProviderMigrateSource,
   parseProviderSimulateFixture,
   persistProfileTarget,
@@ -486,6 +491,7 @@ import {
   readProfileTarget,
   readProviderLedger,
   readProviderParkViews,
+  resolveEffectivePeakPolicy,
   resolveProfileForSpawn,
   selectProfile,
   simulateProviderResolution,
@@ -3546,12 +3552,26 @@ export const unknownProviderPeakZone = (
   entries: ProviderConfiguration["entries"],
   names: readonly string[],
   zoneFactsFor: (zone: string) => ProviderZoneFacts | undefined = providerZoneFactsFor,
+  profiles?: ProviderProfileConfiguration["profiles"],
 ): { readonly providerName: string; readonly zone: string } | undefined => {
   for (const name of names) {
     const peak = entries[name]?.peak;
     if (peak === undefined) continue;
     if (zoneFactsFor(peak.timezone) === undefined) {
       return { providerName: name, zone: peak.timezone };
+    }
+  }
+  if (profiles !== undefined) {
+    for (const name of Object.keys(profiles).sort()) {
+      const profile = profiles[name];
+      if (profile === undefined) continue;
+      const zones =
+        profile.effectivePeakPolicy !== undefined
+          ? effectivePeakPolicyZoneNames(profile.effectivePeakPolicy)
+          : (profile.peakWindows?.windows ?? []).map((window) => window.timezone);
+      for (const zone of zones) {
+        if (zoneFactsFor(zone) === undefined) return { providerName: name, zone };
+      }
     }
   }
   return undefined;
@@ -3566,6 +3586,41 @@ const zoneUnknownRefusal = (unknown: { readonly providerName: string; readonly z
     `cannot resolve; correct the zone name, or run where zone data is available (a UTC declaration ` +
     `needs none)`,
 });
+
+/**
+ * The nominated provider whose effective peak window is open at `nowMs`, for
+ * switch/revert evidence attribution (GH-529 RFIND-11). Inherited policies are
+ * attributed to the provider that contributes the open window; an overridden
+ * profile window is attributed to the profile's first nominated provider.
+ */
+const openEffectivePeakSource = (
+  profile: ProviderProfileConfiguration["profiles"][string] | undefined,
+  providers: Pick<ProviderConfiguration, "entries" | "peakDefaults">,
+  nowMs: number,
+  zoneFactsFor: (zone: string) => ProviderZoneFacts | undefined,
+): string | undefined => {
+  if (profile === undefined) return undefined;
+  const policy = profile.effectivePeakPolicy;
+  const rules = policy !== undefined ? effectivePeakRulesOf(policy) : profile.peakWindows;
+  if (rules === undefined) return undefined;
+  const isOpen = (window: Parameters<typeof evaluateEffectivePeakWindow>[0]): boolean => {
+    const facts = zoneFactsFor(normaliseZoneName(window.timezone));
+    return facts !== undefined && evaluateEffectivePeakWindow(window, nowMs, facts).open;
+  };
+  if (!rules.windows.some(isOpen)) return undefined;
+  if (policy?.mode === "inherited") {
+    for (const providerName of profile.providers) {
+      const single = resolveEffectivePeakPolicy(
+        { name: profile.name, providers: [providerName] },
+        providers,
+      );
+      if (!single.ok) continue;
+      const providerRules = effectivePeakRulesOf(single.policy);
+      if (providerRules !== undefined && providerRules.windows.some(isOpen)) return providerName;
+    }
+  }
+  return profile.providers[0];
+};
 
 const stepInstantMs = (step: {
   readonly finishedAt: string | null;
@@ -3661,7 +3716,7 @@ const CHAIN_LEVEL_PARK_CAUSES: ReadonlySet<string> = new Set([
 export const createResolvedProviderProbe = (
   entries: ProviderConfiguration["entries"],
   nowMs: number,
-  zoneFactsFor: (zone: string) => ProviderZoneFacts | undefined = providerZoneFactsFor,
+  _zoneFactsFor: (zone: string) => ProviderZoneFacts | undefined = providerZoneFactsFor,
   facts: ProviderAvailabilityFacts = {},
 ): ReturnType<typeof createProfileProbePort> => {
   // One verified park-fold read per resolution (GH-377 DM-6, NFR-2/NFR-4).
@@ -3750,43 +3805,9 @@ export const createResolvedProviderProbe = (
         recordedUnavailable: true,
       };
     }
-    if (descriptor.peak !== undefined) {
-      const zoneFacts = zoneFactsFor(descriptor.peak.timezone);
-      if (zoneFacts === undefined) {
-        // Never read an unresolvable zone as UTC: the provider is unavailable
-        // for a reason that names the zone, and the command surfaces refuse
-        // `provider.peak.zone-unknown` before they call this probe.
-        return {
-          available: false,
-          condition: "provider.peak.zone-unknown",
-          blockers: [
-            {
-              kind: "condition",
-              value: "provider.peak.zone-unknown",
-              detail:
-                `provider ${providerName}: peak zone ${descriptor.peak.timezone} cannot be ` +
-                `resolved by this composition`,
-            },
-          ],
-          source: `provider ${providerName}: peak zone ${descriptor.peak.timezone} unresolved`,
-        };
-      }
-      const peak = evaluatePeakWindow(descriptor.peak, nowMs, zoneFacts);
-      if (peak.status === "parked") {
-        return {
-          available: false,
-          condition: "peak-window",
-          blockers: [
-            {
-              kind: "condition",
-              value: "peak-window",
-              detail: `provider ${providerName}: peak window active`,
-            },
-          ],
-          source: `provider ${providerName}: peak window`,
-        };
-      }
-    }
+    // GH-529 DEC-04: provider entry peaks are folded into the candidate
+    // profile's effective policy (or bypassed by override/disabled), so the
+    // probe reports only recorded provider state and watch freshness here.
     // Only freshness is consumed at the observation seam (§8.6): a fresh
     // observation contributes nothing, whatever condition it carries, and a
     // provider with no declared watch target is never stale.
@@ -6231,6 +6252,7 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
           providerParsed.config.entries,
           probeNames,
           provider.zoneFactsFor ?? providerZoneFactsFor,
+          profileParsed.config.profiles,
         );
         if (unknownZone !== undefined) return zoneUnknownRefusal(unknownZone);
         const nowMs = provider.clock.nowMs();
@@ -6252,6 +6274,7 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
           profiles: profileParsed.config,
           probe,
           nowMs,
+          zoneFacts: provider.zoneFactsFor ?? providerZoneFactsFor,
           ...(input.agent === undefined ? {} : { agent: input.agent }),
         });
         if (!selection.ok) return selection;
@@ -6267,6 +6290,14 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
               lifecycleProvider = providerName;
               break;
             }
+          }
+          if (lifecycleProvider === undefined) {
+            lifecycleProvider = openEffectivePeakSource(
+              baseProfile,
+              providerParsed.config,
+              nowMs,
+              provider.zoneFactsFor ?? providerZoneFactsFor,
+            );
           }
         }
         const persisted = readProfileTarget(provider.stateStore);
@@ -6613,7 +6644,46 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
         failureCode: "config.value.invalid",
       };
     }
-    return { ok: true, config: parsed.config };
+    const profileParsed = parseProfileConfiguration(snapshot.value.config.values);
+    if (!profileParsed.ok) {
+      return { ok: false, reason: "config-invalid", failureCode: "config.value.invalid" };
+    }
+    const hasProfileBranchContent =
+      Object.keys(profileParsed.config.profiles).length > 0 ||
+      profileParsed.config.preferenceChain !== undefined ||
+      profileParsed.config.pacing !== undefined ||
+      profileParsed.config.watch !== undefined ||
+      profileParsed.config.envRecord !== undefined;
+    const validatedProfiles = hasProfileBranchContent
+      ? parseAndValidateProfileConfiguration(snapshot.value.config.values, parsed.config)
+      : profileParsed;
+    if (!validatedProfiles.ok) {
+      return { ok: false, reason: "config-invalid", failureCode: "config.value.invalid" };
+    }
+    const peakPolicies: StatusProfilePeakPolicy[] = [];
+    for (const [name, profile] of Object.entries(validatedProfiles.config.profiles)) {
+      const resolution = resolveEffectivePeakPolicy(profile, parsed.config);
+      if (!resolution.ok) {
+        return { ok: false, reason: "config-invalid", failureCode: "config.value.invalid" };
+      }
+      const policy = resolution.policy;
+      peakPolicies.push({
+        profile: name,
+        mode: policy.mode,
+        windowCount: policy.enabled ? (policy.rules?.windows.length ?? 0) : 0,
+        ...(policy.enabled && policy.rules !== undefined
+          ? { graceSeconds: policy.rules.graceSecondsDefault }
+          : {}),
+      });
+    }
+    const sortedPolicies = peakPolicies.sort((left, right) =>
+      left.profile < right.profile ? -1 : left.profile > right.profile ? 1 : 0,
+    );
+    return {
+      ok: true,
+      config: parsed.config,
+      ...(sortedPolicies.length === 0 ? {} : { peakPolicies: sortedPolicies }),
+    };
   };
   if (options.status !== undefined) {
     commands.status = createStatusCommandDefinition(

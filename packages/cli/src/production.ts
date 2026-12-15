@@ -566,6 +566,7 @@ import {
 } from "@delivery-os/core/contracts";
 import {
   bindZoneFacts,
+  effectivePeakRulesOf,
   nominateProviderProfile,
   normaliseZoneName,
   parseAndValidateProfileConfiguration,
@@ -2453,6 +2454,15 @@ export const resolveHarnessAdmissionBinding = (request: {
  */
 export type ProfileContextAvailability = Pick<ProviderAvailabilityFacts, "store" | "observations">;
 
+const productionZoneFactsFor = (): ((zone: string) => ProviderZoneFacts | undefined) => {
+  const zonePort = createIntlZonePort();
+  return (zone: string): ProviderZoneFacts | undefined => {
+    const normalised = normaliseZoneName(zone);
+    if (normalised === "UTC") return UTC_ZONE_FACTS;
+    return zonePort.isKnownZone(normalised) ? bindZoneFacts(normalised, zonePort) : undefined;
+  };
+};
+
 export const resolveProfileContextFrom = (
   values: Readonly<Record<string, ConfigValue>>,
   nowMs: number,
@@ -2462,17 +2472,20 @@ export const resolveProfileContextFrom = (
   if (!providerParsed.ok) return undefined;
   const profileParsed = parseAndValidateProfileConfiguration(values, providerParsed.config);
   if (!profileParsed.ok) return undefined;
+  const zoneFactsFor = productionZoneFactsFor();
   // An unresolvable declared zone is a fail-closed absence, never a UTC read:
   // the status and dispatch-context surfaces carry no profile context rather
   // than a selection computed against the wrong clock.
   const unknownZone = unknownProviderPeakZone(
     providerParsed.config.entries,
     Object.keys(providerParsed.config.entries),
+    zoneFactsFor,
+    profileParsed.config.profiles,
   );
   if (unknownZone !== undefined) return undefined;
   const selection = selectProfile({
     profiles: profileParsed.config,
-    probe: createResolvedProviderProbe(providerParsed.config.entries, nowMs, undefined, {
+    probe: createResolvedProviderProbe(providerParsed.config.entries, nowMs, zoneFactsFor, {
       ...(availability.store === undefined ? {} : { store: availability.store }),
       ...(profileParsed.config.watch === undefined ? {} : { watch: profileParsed.config.watch }),
       ...(availability.observations === undefined
@@ -2480,6 +2493,7 @@ export const resolveProfileContextFrom = (
         : { observations: availability.observations }),
     }),
     nowMs,
+    zoneFacts: zoneFactsFor,
   });
   if (!selection.ok) return undefined;
   const profile = profileParsed.config.profiles[selection.decision.profile];
@@ -6445,15 +6459,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           : "provider.profile.invalid";
         return { ok: false, refusal: { code, summary: profileParsed.error.detail } };
       }
+      const zoneFactsFor = productionZoneFactsFor();
       return nominateProviderProfile({
         profiles: profileParsed.config,
-        probe: createResolvedProviderProbe(providerParsed.config.entries, nowMs(), undefined, {
+        probe: createResolvedProviderProbe(providerParsed.config.entries, nowMs(), zoneFactsFor, {
           store,
           ...(profileParsed.config.watch === undefined
             ? {}
             : { watch: profileParsed.config.watch }),
         }),
         nowMs: nowMs(),
+        zoneFacts: zoneFactsFor,
       });
     };
 
@@ -7044,7 +7060,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             );
             if (profileParsed.ok) {
               for (const [name, fact] of Object.entries(profileParsed.config.profiles)) {
-                if (fact.peakWindows !== undefined) rules.set(name, fact.peakWindows);
+                const effective =
+                  fact.effectivePeakPolicy !== undefined
+                    ? effectivePeakRulesOf(fact.effectivePeakPolicy)
+                    : fact.peakWindows;
+                if (effective !== undefined) rules.set(name, effective);
               }
             }
           }

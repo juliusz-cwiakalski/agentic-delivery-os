@@ -1,0 +1,91 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-529
+branch: feat/GH-529/central-peak-defaults-profile-toggle
+status: FAIL
+summary: >-
+  Review round 2 on current tree (contract revision 34, remediation commits).
+  All six round-1 findings are substantively resolved: RFIND-09 contract
+  DEC-08/PH-01-S03 now name all 4 generated-schema days sites and the 2 -> 4
+  pin update (test asserts 4); RFIND-10 status resolveProviderConfig validates
+  non-empty profile branches and returns config-invalid/config.value.invalid
+  with new undeclared-provider and undeclared-tier tests; RFIND-11 peak-window
+  switch/revert providerName attribution is restored via
+  openEffectivePeakSource and the edge-wiring providerName "p0" assertions;
+  RFIND-12 grammar-valid Mars/Olympus composition-edge refusal tests now cover
+  override and inherited effective windows through production profile resolve;
+  RFIND-13 pm-notes records PH-01/PH-02/PH-03 completion evidence (phase id,
+  commit, test result); RFIND-14 feature-status-digest wording is narrowed to
+  the resolve/selection edge and status-peak-policy.test.ts pins the
+  Mars/Olympus override projection with no status zone preflight. Targeted
+  16-file suite passes 368/0 (exit 0), doc-distribution guard exits 0, lint
+  change/plan validate/preflight exit 0. One new material code finding:
+  status resolveProviderConfig now short-circuits validation when
+  provider.profiles.profiles is empty, so an empty profile map combined with
+  an invalid preferenceChain (unknown base/fallback) or invalid watch target
+  is admitted as observed instead of fail-closed config-invalid
+  config.value.invalid (RFIND-15). One new useful contract finding records
+  that TC-04 path mapping still names only provider-peak-policy-config.test.ts
+  although the refusal tests live in provider-profile-edge-wiring.test.ts
+  (RFIND-16). Plan completion evidence is now present; plan_compliance PASS.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 1
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    finding_ref: RFIND-15
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/edge.ts:6651
+    message: >-
+      Status resolveProviderConfig still admits invalid profile branches when
+      provider.profiles.profiles is empty: the Object.keys(profiles).length
+      === 0 short-circuit at edge.ts:6651-6654 returns parseProfileConfiguration
+      without validateProfileConfiguration. Reproduced with a scratch status
+      harness: profiles:{} plus preferenceChain.base "ghost", and separately a
+      watch target with credentialRef "missing-cred", each returned status exit
+      0, providers.state observed, provider-config evidence outcome read, and
+      no config-invalid/config.value.invalid, contrary to AC-05/PROOF-05/TC-05.
+      Materiality material.
+    suggestion: >-
+      Restrict the absent/empty short-circuit to truly empty profile branches
+      (no preferenceChain, watch, pacing or other relational fields) or call
+      parseAndValidateProfileConfiguration whenever the provider.profiles
+      branch declares any content, mapping relational failures to reason
+      config-invalid and failureCode config.value.invalid; add an empty-profiles
+      plus dangling-chain/watch test vector.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    finding_ref: RFIND-16
+    severity: medium
+    confidence: high
+    category: contract
+    location: doc/changes/2026-12/2026-12-15--GH-529--central-peak-defaults-profile-toggle/chg-GH-529-contract.yaml:135
+    message: >-
+      TC-04 (contract line 135) maps the Mars/Olympus
+      provider.peak.zone-unknown refusal case to
+      tests/behaviour/provider-peak-policy-config.test.ts, but that file only
+      asserts parsing and effectivePeakPolicyZoneNames enumeration at lines
+      520-529; the new override and inherited composition-edge refusal tests
+      were added to tests/behaviour/provider-profile-edge-wiring.test.ts:475-490.
+      The covering edge tests exist and pass, but TC-04 path/case mapping and
+      the PH-01 action sentence at line 184 still name only the old file.
+      Materiality useful.
+    suggestion: >-
+      Revise TC-04 and the PH-01 action to name the composition-edge refusal
+      tests in provider-profile-edge-wiring.test.ts alongside the parser file
+      (or move the refusal vector into the declared TC-04 path).
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-15T13:12:16Z
+next_step: RETURN_TO_DELIVERY

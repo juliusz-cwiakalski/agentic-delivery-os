@@ -60,6 +60,7 @@
     "ProviderParkRecord",
     "ProviderParkState",
     "ProviderParkView",
+    "ProviderPeakDefaults",
     "ProviderPeakWindow",
     "ProviderQuotaPolicy",
     "ProviderQuotaView",

@@ -522,7 +522,9 @@ describe("TC-WDAY-031 layered resolution over the shipped defaults (F-1)", () =>
     expect(Object.hasOwn(peak, "days")).toBe(false);
     expect(
       Object.keys(resolved.origins).filter(
-        (path) => path.endsWith(".days") || path.includes(".days["),
+        (path) =>
+          path.startsWith("provider.entries.") &&
+          (path.endsWith(".days") || path.includes(".days[")),
       ),
     ).toEqual([]);
     expect(evaluatePeakWindow(peak, saturdayAt2).status).toBe("parked");

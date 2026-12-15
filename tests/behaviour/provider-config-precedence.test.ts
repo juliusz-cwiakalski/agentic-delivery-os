@@ -46,7 +46,15 @@ const TMP_ROOT = join(process.cwd(), "tmp/tmpdir");
 const CONFIG_DIR = ".jaiship";
 const NOW = Date.UTC(2026, 0, 1, 12, 0, 0);
 const DEFAULTS_FILE = "core/src/config/defaults.ts";
-const PROVIDER_KEYS = ["defaultChain", "credentials", "entries", "chains", "profiles", "budgets"];
+const PROVIDER_KEYS = [
+  "defaultChain",
+  "credentials",
+  "entries",
+  "chains",
+  "profiles",
+  "peakDefaults",
+  "budgets",
+];
 
 /* ------------------------------- fixtures -------------------------------- */
 

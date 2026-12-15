@@ -3,11 +3,11 @@ ados_distribution: redistributable
 id: GUIDE-ENGINE-FIRST-OPERATIONS
 status: Current
 created: 2026-11-18
-last_updated: 2026-12-06
+last_updated: 2026-12-15
 owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the state locations and the default-root-only lane containment, and the declared residuals."
 links:
-  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427"]
+  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-529"]
   related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089"]
 ---
 
@@ -155,8 +155,14 @@ so a window that opens mid-lane is respected without a resident daemon. The watc
 is composed only for a harness that declares the terminate operation, because the
 stop it issues is that operation: a terminate-less harness, the Claude Code
 adapter, composes no watch, so its lanes run through a window and `lanes` reports
-`iteration-start-gating` for it even with pausing enabled. When the
-nominated profile's `peakWindows` rule data declares an open window, the lane is
+`iteration-start-gating` for it even with pausing enabled. The nominated profile's
+effective resolved peak policy (inherited from central `provider.peakDefaults`,
+overridden by `peakPolicy.override` or legacy `peakWindows`, or disabled by
+`peakPolicy.enabled: false`) is also the admission gate: an open enabled window
+makes the profile ineligible with condition blocker `peak-window` and nomination
+refuses `provider.profile.unavailable` at exit `2`, while a disabled profile skips
+both gates and the watch for that profile alone. When the nominated profile's
+effective policy declares an open window, the lane is
 stopped with one bounded-grace stop, parked with cause `peak-window` and the
 window's end, and resumed in the same invocation once the end is observed — the
 same session, branch, and worktree, and exactly one `stop`, one `parked`, and, on
@@ -195,12 +201,18 @@ Run it as follows:
   the same shape must be relaxed or must exclude a parked lane before a lane is
   dispatched into a window; otherwise the probe kills the waiting invocation and
   orphans the park.
-- **Only a profile that declares windows, on a harness that declares `terminate`, is
-  pausable.** The shipped
-  `provider.profiles` branch is empty, so a host that declares no `peakWindows`
-  gets no lane pausing. Declare the windows on the profile your lanes are
-  nominated to, and run them on a harness that declares the terminate operation;
-  a terminate-less harness never pauses.
+- **A non-disabled profile with an effective window, on a harness that declares
+  `terminate`, is pausable.** A profile with no explicit windows inherits the
+  nominated providers' central `provider.peakDefaults` entries (DeepSeek ships
+  Mon-Fri UTC 01:00-04:00 and 06:00-10:00); an explicit `peakPolicy.override` or
+  legacy `peakWindows` replaces the inherited defaults, and
+  `peakPolicy.enabled: false` disables both admission gating and lane pausing for
+  that profile alone. The shipped `provider.profiles` branch is still empty, so a
+  host that declares no profile runs no lane, while the shipped central defaults
+  apply as soon as a profile nominates a provider that carries them. Declare
+  windows on the profile your lanes are nominated to, or rely on the central
+  defaults, and run on a harness that declares the terminate operation; a
+  terminate-less harness never pauses.
 - **Request the pause yourself with `dispatch stop`.** `dispatch stop <ref>
   --cause peak-window --until <iso>` sends the same bounded-grace stop to a running
   lane and parks it at the declared end. It admits the `peak-window` cause only and
@@ -233,8 +245,10 @@ Run it as follows:
   admission-gating-only behaviour, composes no watch, and makes `lanes --json`
   report `peakEnforcement.mode: "iteration-start-gating"`; a harness that declares
   no terminate operation reads the same value with pausing enabled, because no
-  watch is composed for a harness that cannot stop its session. `dispatch stop`
-  keeps working either way.
+  watch is composed for a harness that cannot stop its session. A profile's
+  `peakPolicy.enabled: false` independently disables both admission gating and
+  lane pausing for that profile alone without changing sibling profiles.
+  `dispatch stop` keeps working either way.
 
 ## 2. Inspecting one delivery
 
@@ -567,22 +581,28 @@ exist:
 
 - **`verify deploy` target resolution** is a declared residual: the command's
   delivered behaviour is unchanged and deploy confidence is not engine-verified.
-- **A declared peak window has no read surface** of its own: the engine exposes the
-  park it causes (`dispatch status`'s park fact, `status.laneParks`, the board
-  `PARKED` section, the `peak-window` park record), never a window listing.
+- **An effective peak policy has a summary read surface, not a window listing.**
+  The engine exposes the park it causes (`dispatch status`'s park fact,
+  `status.laneParks`, the board `PARKED` section, the `peak-window` park record),
+  the admission refusal, and `jaiship status`'s bounded `peakPolicies[]` summary
+  (`profile`, `mode`, `windowCount`, optional `graceSeconds`) with one
+  `peak-policy <profile> <mode> windows=<n>` human line per rendered profile; the
+  raw window intervals have no read surface and are never listed or polled.
 - **The `lanes` read is profile-blind**: `QueueLane` carries no `providerProfile`
   and the lanes projection shows none, so a `lanes list` reader cannot attribute a
   running lane to a provider profile. The surfaces that do carry the nomination are
   the attempt history, the daemon and dispatch lane records, the `dispatch status`
   park fact, `status.laneParks`, the board's `PARKED` section, and the
   window-scoped spend evidence.
-- **A lane admitted inside an already-open window bills briefly before it parks.**
-  Profile `peakWindows` do not gate admission, so such a lane spawns and is parked
-  at the first observation: one observation cadence (`lane.liveness-interval`,
-  30 000 ms default) plus the applied grace (`coordinator.kill-grace`, 20 000 ms
-  default) at most, and no billable call after the park instant. There is no
-  pre-session park; an unexpected peak charge is read against that bound before
-  anything else is suspected.
+- **A lane whose effective window opens after admission bills briefly before it
+  parks.** Admission refuses when the profile's effective window is already open
+  (`provider.profile.unavailable` with condition blocker `peak-window`), so an
+  admitted lane enters outside effective windows; if a window governs a later
+  instant, the watch stops it at the next observation: one observation cadence
+  (`lane.liveness-interval`, 30 000 ms default) plus the applied grace
+  (`coordinator.kill-grace`, 20 000 ms default) at most, and no billable call
+  after the park instant. There is no pre-session park; an unexpected peak charge
+  is read against that bound before anything else is suspected.
 - **A machine-wide harness configuration can still outrank the repository's own.**
   The committed binding block binds every roster agent, and the store pivot is what
   catches a machine-wide or managed configuration that wins anyway: the divergence

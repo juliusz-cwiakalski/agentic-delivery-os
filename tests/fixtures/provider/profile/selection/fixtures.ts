@@ -3,6 +3,7 @@
  * test file: the suites import these factories and inject the port fakes.
  */
 import type {
+  EffectivePeakPolicy,
   ProfileHeuristicPolicy,
   ProfileProviderAvailability,
   ProviderProfile,
@@ -35,6 +36,23 @@ export const available = (source = "clear"): ProfileProviderAvailability => ({
   condition: "clear",
   blockers: [],
   source,
+});
+
+/** Attach resolved effective peak policies to selected profiles without changing existing fixtures. */
+export const withEffectivePeakPolicies = (
+  configuration: ProviderProfileConfiguration,
+  policies: Readonly<Record<string, EffectivePeakPolicy>>,
+): ProviderProfileConfiguration => ({
+  ...configuration,
+  profiles: Object.fromEntries(
+    Object.entries(configuration.profiles).map(([name, profile]) => {
+      const effectivePeakPolicy = policies[name];
+      return [
+        name,
+        effectivePeakPolicy === undefined ? profile : { ...profile, effectivePeakPolicy },
+      ];
+    }),
+  ),
 });
 
 export const exhausted = (providerName: string): ProfileProviderAvailability => ({
