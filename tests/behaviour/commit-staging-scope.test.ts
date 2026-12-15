@@ -6,6 +6,9 @@
  * real lifecycle completion stages.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { computeStagingPlan } from "../../packages/core/src/domain/commit-staging";
 import { COMMIT_CHANGE_DIRECTORY, withCommitHarness } from "../fixtures/commit/harness";
 import { COMMIT_REF, dataOf, excludedOf } from "./commit-support";
 
@@ -70,6 +73,61 @@ describe("F-6 commit --phase --dry-run previews the DEC-4 completion union", () 
         expect(harness.repo.commitCount()).toBe(beforeCommits);
       },
       { seedFiles: SEED },
+    );
+  });
+});
+
+describe("GH-528 AC-04 per-change .local scratch is ignored and forbidden", () => {
+  test("the repository .gitignore ignores change-folder .local and commit never stages it", async () => {
+    const repositoryGitignore = readFileSync(join(process.cwd(), ".gitignore"), "utf8");
+    const localFile = `${COMMIT_CHANGE_DIRECTORY}/.local/scratch.txt`;
+    await withCommitHarness(
+      async (harness) => {
+        harness.repo.write(localFile, "per-change scratch\n");
+        harness.repo.write("src/new-file.ts", "export const n = 1;\n");
+        const statusBefore = harness.repo.statusPorcelain();
+        expect(statusBefore).not.toContain(".local");
+        expect(statusBefore).toContain("src/new-file.ts");
+
+        const run = await harness.runCommit([COMMIT_REF]);
+        expect(run.exitCode).toBe(0);
+        const staged = dataOf(run).stagedFiles as readonly string[];
+        expect(staged).toEqual(["src/new-file.ts"]);
+        expect(staged.some((path) => path.includes("/.local/"))).toBe(false);
+        expect(harness.repo.stagedPaths()).not.toContain(localFile);
+
+        const plan = computeStagingPlan({
+          files: [
+            {
+              path: localFile,
+              status: "untracked",
+              tracked: false,
+              binary: false,
+              sizeBytes: 19,
+              overCap: false,
+            },
+            {
+              path: "src/new-file.ts",
+              status: "untracked",
+              tracked: false,
+              binary: false,
+              sizeBytes: 21,
+              overCap: false,
+            },
+          ],
+          scopePaths: [COMMIT_CHANGE_DIRECTORY, "src/new-file.ts"],
+          scopeSource: "plan-absent",
+        });
+        expect(plan.excluded).toContainEqual({ path: localFile, kind: "forbidden-path" });
+        expect(plan.include.map((entry) => entry.path)).toEqual(["src/new-file.ts"]);
+      },
+      {
+        seedFiles: {
+          ".gitignore": repositoryGitignore,
+          "README.md": "# fixture\n",
+          "src/existing.ts": "export const v = 1;\n",
+        },
+      },
     );
   });
 });

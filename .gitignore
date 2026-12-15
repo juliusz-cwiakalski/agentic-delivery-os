@@ -3,6 +3,7 @@ tmp/
 doc/**/tmp/
 .ai/**/tmp/
 .ai/local/
+doc/changes/**/.local/
 .ai/local
 .claudecode.json
 

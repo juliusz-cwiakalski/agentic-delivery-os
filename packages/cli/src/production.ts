@@ -5499,6 +5499,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       git: gitBranches,
       store,
+      // GH-528 AC-05: resolve the change folder so merged applied closeout
+      // removes only the per-change `.local` scratch.
+      changeFolderOf: (workItemRef) => {
+        const folder = readChangeFolder(workItemRef);
+        if (folder === undefined) return undefined;
+        return isAbsolute(folder) ? folder : join(cwd, folder);
+      },
       nowIso,
       nowMs,
       newFenceToken,

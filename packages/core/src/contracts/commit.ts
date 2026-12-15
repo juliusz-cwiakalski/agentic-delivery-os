@@ -125,6 +125,7 @@ export const COMMIT_NOISE_PATH_PATTERNS = [
 export const COMMIT_FORBIDDEN_PATH_PATTERNS = [
   "^tmp/",
   "^\\.ai/local/",
+  "doc/changes/.+/\\.local/",
   "(^|/)\\.env(\\.|$)",
   "(^|/)id_rsa$",
   "(^|/)id_ed25519$",

@@ -46,3 +46,9 @@ notes:
   - text: "PH-01 implementation complete and verify green (cmd-worktree-tests exit 0, 113 pass / 0 fail, 7 files; pnpm typecheck/lint/format exit 0) after resuming the parked coder's uncommitted edits, but step landing is blocked: `jaiship step done GH-528 PH-01-S01 --role coder` runs preflight then refuses `commit.commitlint-failed: body is 2273 characters; the cap is 1200` because the step.done template embeds the full step action and contract rev 43 PH-01-S01 action is 2136 chars (PH-03-S01 1257 and PH-04-S01 1919 will hit the same cap). Remediation: contract-author compacts the long step actions below the body cap (keeping requirements in DEC/notes), then coder records PH-01-S01 and lands the phase. All PH-01 edits remain uncommitted in the worktree."
     type: retro
     date: "2026-12-15"
+  - text: "Contract revision 46 by @contract-author (commits 27749b69c, a05b7a7f4, 2bcf67e6d): compacted step actions PH-01-S01 853, PH-03-S01 853, PH-04-S01 796 (PH-02-S01 619 unchanged), no scope/identifier change; lint change pass, preflight pass (checks=7 misses=0), plan validate valid."
+    type: info
+    date: "2026-12-15"
+  - text: "PH-01 complete (coder): managed worktree placement `<root>/<cloneKey>/<ref>` defaulting to `<hostRoot>/worktrees`, harness containment carve-outs (.env ask restatement, repository-shared local read/edit, worktree subtree edit), local-state scopes resolver and `jaiship context scopes <ref>`, tests/extensions. Step PH-01-S01 recorded in commit eea62dfa69b; phase commit 891e71c19a93. Verify: cmd-worktree-tests exit 0 (113 pass / 0 fail, 7 files), typecheck/format/lint exit 0. Handover not required. Next state reports PH-02/PH-02-S01 (coder)."
+    type: info
+    date: "2026-12-15"

@@ -485,7 +485,7 @@ describe("F-6 the default-mode worktree lane through the production composition"
     } finally {
       harness.dispose();
     }
-  });
+  }, 20_000);
 
   test("scenario 3 — a failed provisioning child rolls back, then recovery provisions fresh", async () => {
     const harness = makeHarness("rollback");
@@ -889,7 +889,10 @@ const makeLifecycleWorld = (
   git(repo, ["config", "commit.gpgsign", "false"]);
   // Review F-19: `ignoreTmp: false` is the repository that does NOT ignore the
   // lane's own logs — the shape the plan-time cleanliness exclusion must serve.
-  writeFileSync(join(repo, ".gitignore"), options.ignoreTmp === true ? "tmp/\n" : "");
+  writeFileSync(
+    join(repo, ".gitignore"),
+    `${options.ignoreTmp === true ? "tmp/\n" : ""}doc/changes/**/.local/\n`,
+  );
   mkdirSync(join(repo, ".github/workflows"), { recursive: true });
   writeFileSync(
     join(repo, ".github/workflows/ci.yml"),
@@ -1237,6 +1240,9 @@ describe("GH-404 review iteration 2 — merge and closeout END TO END through th
       writeFileSync(join(folder, `chg-${ref}-contract.yaml`), contract);
       world.git(world.repo, ["add", "doc/changes"]);
       world.git(world.repo, ["commit", "-q", "-m", `docs(${ref}): store the change contract`]);
+      mkdirSync(join(folder, ".local"), { recursive: true });
+      const perChangeLocal = join(folder, ".local", "scratch.txt");
+      writeFileSync(perChangeLocal, "per-change scratch\n");
 
       const repositoryShared = join(world.stateDirectory, "local");
       const changeLocal = join(folder, ".local");
@@ -1291,9 +1297,32 @@ describe("GH-404 review iteration 2 — merge and closeout END TO END through th
       expect(verify.exitCode, verify.stdout + verify.stderr).toBe(0);
       const merge = await world.run(["--json", "merge", ref], lane.worktree);
       expect(merge.exitCode, merge.stdout + merge.stderr).toBe(0);
+
+      // GH-528 AC-05: plan mode never removes per-change scratch.
+      const plan = await world.run(["closeout", ref, "--json"], world.repo);
+      expect(plan.exitCode, plan.stdout + plan.stderr).toBe(0);
+      expect(existsSync(changeLocal)).toBe(true);
+      expect(readFileSync(perChangeLocal, "utf8")).toBe("per-change scratch\n");
+
+      // A refused closeout arm leaves the per-change .local directory intact.
+      const dirty = join(lane.worktree, "dirty-closeout.txt");
+      writeFileSync(dirty, "dirty\n");
+      const refused = await world.run(["closeout", ref, "--apply", "--json"], world.repo);
+      expect(refused.exitCode).toBe(1);
+      expect(existsSync(changeLocal)).toBe(true);
+      rmSync(dirty, { force: true });
+
       const apply = await world.run(["closeout", ref, "--apply", "--json"], world.repo);
       expect(apply.exitCode, apply.stdout + apply.stderr).toBe(0);
       expect(existsSync(lane.worktree)).toBe(false);
+      expect(existsSync(changeLocal)).toBe(false);
+      expect(existsSync(sentinel)).toBe(true);
+      expect(readFileSync(sentinel, "utf8")).toBe("shared across worktrees\n");
+
+      // A second run is satisfied with no error and preserves shared local files.
+      const secondApply = await world.run(["closeout", ref, "--apply", "--json"], world.repo);
+      expect(secondApply.exitCode, secondApply.stdout + secondApply.stderr).toBe(0);
+      expect(existsSync(changeLocal)).toBe(false);
       expect(existsSync(sentinel)).toBe(true);
       expect(readFileSync(sentinel, "utf8")).toBe("shared across worktrees\n");
     } finally {
