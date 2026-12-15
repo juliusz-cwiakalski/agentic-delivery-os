@@ -1,0 +1,65 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-533
+branch: fix/GH-533/state-store-atomic-file-mode
+status: FAIL
+summary: >-
+  The atomic-0600 creation fix is sound and well proved: runtime-edge creation now passes
+  mode 0o600 at OS create for writeFile/appendFile, precreates the SQLite index temporary
+  and absent index at 0600, exposes the non-port onFileCreated observer before ensureMode,
+  and keeps verifyPermissions/openFailure exact. Focused suites (30 pass for permissions,
+  current-truth and acceptance; 27 pass for rehearsal, conformance and release invariants),
+  typecheck and plan validation pass. One material contract finding fails the round: the
+  contract requires a patch changeset (DEC-04, AC-06, scope) while repository invariant
+  TC-SYNC-011/TC-RELEASE-001 requires every added changeset to declare the five fixed-group
+  packages at minor; the delivered changeset declares minor under a misleading -patch.md
+  filename, so AC-06 is unproven and the contract rests on a false release-policy fact.
+  One useful process finding records the workflow next review->gates advance without a
+  reviewer verdict. Mutation could not run because no fault set is declared under
+  .jaiship/mutation (obligation mutate PROOF-02 refused change.ref.unresolved).
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: contract
+    location: .changeset/gh-533-state-store-atomic-file-mode-patch.md:2
+    message: >-
+      Contract DEC-04, AC-06 and the scope require a patch changeset, but repository
+      invariant TC-SYNC-011 (tests/structure/changeset-additivity.test.ts) and
+      TC-RELEASE-001 (tests/checks/privacy-release.test.ts) require every added changeset
+      to declare exactly the five fixed-group packages at minor. The delivered changeset
+      declares all five at minor under a -patch.md filename, so AC-06 ("the patch changeset
+      is present") is unproven and the contract rests on a false release-policy fact.
+    suggestion: >-
+      Revise the contract (DEC-04, AC-06, goal/scope wording) to require the repository's
+      five-package minor changeset per TC-SYNC-011/TC-RELEASE-001, then rename the delivered
+      changeset to a -minor.md name so the filename matches the declaration.
+    suppressed: false
+    published_url: null
+  - id: F-2
+    severity: low
+    confidence: high
+    category: process
+    location: >-
+      doc/changes/2026-12/2026-12-14--GH-533--state-store-atomic-file-mode/chg-GH-533-pm-notes.yaml:52
+    message: >-
+      A `jaiship workflow next GH-533` call advanced the fold review->gates before any
+      reviewer verdict existed (disclosed in the pm-notes retro); the workflow guard that
+      decides review completion must require the round reviewer verdict. No ticket tracks
+      this tooling defect.
+    suggestion: >-
+      File a ticket for the workflow review-completion guard so `workflow next` cannot
+      advance review before the reviewer verdict stands.
+    suppressed: false
+    published_url: null
+reviewed_at: 2026-12-14T21:10:00Z
+next_step: REVISION_REQUESTED

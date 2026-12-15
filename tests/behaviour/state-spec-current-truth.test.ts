@@ -14,6 +14,7 @@ import { join } from "node:path";
 const ROOT = process.cwd();
 const STATE_LAYER = "doc/spec/features/feature-state-layer.md";
 const STATE_REF = "doc/planning/oss-tooling/milestones/m6/commands/state.md";
+const TDR_0004 = "doc/decisions/TDR-0004-state-storage-engine.md";
 
 const read = (relative: string): string => {
   const path = join(ROOT, relative);
@@ -28,6 +29,29 @@ const bullet = (text: string, label: string): string => {
   const end = rest.indexOf("\n- **");
   return end < 0 ? rest : rest.slice(0, end);
 };
+
+const sectionBetween = (text: string, startHeading: string, endHeading: string): string => {
+  const start = text.indexOf(startHeading);
+  if (start < 0) throw new Error(`expected heading is missing: ${startHeading}`);
+  const rest = text.slice(start);
+  const end = rest.indexOf(endHeading);
+  if (end < 0) throw new Error(`expected heading is missing: ${endHeading}`);
+  return rest.slice(0, end);
+};
+
+const lineWith = (text: string, prefix: string): string => {
+  const line = text.split("\n").find((candidate) => candidate.startsWith(prefix));
+  if (line === undefined) throw new Error(`expected line is missing: ${prefix}`);
+  return line;
+};
+
+/** The post-creation mechanism this change replaces; neither page may keep it. */
+const STALE_PERMISSION_WORDING: readonly RegExp[] = [
+  /applied after creation/i,
+  /mode[- ]set[- ]after[- ]creation/i,
+  /\bmode set after creation\b/i,
+  /\bset after creation\b/i,
+];
 
 /** Over-claims this change rules out: whole-ledger verification is never per read. */
 const OVER_CLAIMS: readonly RegExp[] = [
@@ -104,5 +128,90 @@ describe("TC-08 the current truth states the new trust boundary", () => {
     expect(text).toContain("30,000 ms");
     expect(text).toContain("JAISHIP_STATE_FENCE_WAIT_MS");
     expect(text).toContain("500 ms");
+  });
+});
+
+describe("TC-05 the reconciled permission contract states atomic creation at 0700/0600", () => {
+  test("the least-privilege permissions bullet states atomic creation with no wider transient mode", () => {
+    const permissions = bullet(read(STATE_LAYER), "**Least-privilege permissions:**");
+    expect(permissions.length).toBeGreaterThan(0);
+    for (const token of [
+      "POSIX mode `0700`",
+      "`0600`",
+      "atomically at creation",
+      "before any file is observable",
+      "no wider transient mode",
+      "independent of the inherited umask",
+      "open verifies",
+      "state.permission.denied",
+      "current-user-only ACL",
+    ]) {
+      expect(permissions, token).toContain(token);
+    }
+  });
+
+  test("the Windows platform contract POSIX line states atomic creation and keeps the Windows ACL contract and OQ-2 conditional", () => {
+    const contract = sectionBetween(
+      read(STATE_LAYER),
+      "### Windows platform contract",
+      "### Evidence model",
+    );
+    const posix = lineWith(contract, "- On POSIX the exact bits");
+    for (const token of [
+      "`0700` (directory)",
+      "`0600` (file)",
+      "applied atomically at creation",
+      "before any file is observable",
+      "no wider transient mode",
+      "independent of the inherited umask",
+      "verified on open",
+    ]) {
+      expect(posix, token).toContain(token);
+    }
+    const windows = lineWith(
+      contract,
+      "- On Windows an equivalent ACL restricted to the current user",
+    );
+    for (const token of [
+      "current user",
+      "`icacls`",
+      "applied at creation",
+      "verified on open",
+      "state.permission.denied",
+    ]) {
+      expect(windows, token).toContain(token);
+    }
+    expect(contract).toContain("OQ-2");
+  });
+
+  test("TDR-0004 §6 states the POSIX exact bits at creation and keeps the Windows ACL and Proposed status", () => {
+    const text = read(TDR_0004);
+    expect(text).toMatch(/^status: Proposed\s*$/m);
+    const section = sectionBetween(
+      text,
+      "### 6. Windows ACL mechanism",
+      "### Constraint Compliance Attestation",
+    );
+    for (const token of [
+      "`win32`",
+      "icacls <path> /inheritance:r /grant:r <currentUser>:F",
+      "current user",
+      "verifies it on open",
+      "exact bits 0700/0600 are set at creation",
+      "umask cannot widen them",
+      "no wider transient mode is exposed",
+      "exact-bit checks verify them on open",
+    ]) {
+      expect(section, token).toContain(token);
+    }
+  });
+
+  test("neither reconciled page keeps applied-after-creation or mode-set-after-creation wording", () => {
+    for (const page of [STATE_LAYER, TDR_0004]) {
+      const text = read(page);
+      for (const pattern of STALE_PERMISSION_WORDING) {
+        expect(text).not.toMatch(pattern);
+      }
+    }
   });
 });

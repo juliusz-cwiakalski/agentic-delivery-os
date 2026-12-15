@@ -40,7 +40,7 @@ revisit_triggers:
   - "A consumer (M0-S6/S8/S10) needs a record/read shape the container contract cannot express."
   - "A store-format change is required; it must ship a new state schema version and a classified mismatch path."
 links:
-  related_changes: [GH-174, GH-173]
+  related_changes: [GH-174, GH-173, GH-533]
   supersedes: []
   superseded_by: []
   spec: ["doc/changes/2026-10/2026-10-30--GH-174--state-layer/chg-GH-174-spec.md"]
@@ -190,7 +190,7 @@ The binding is acquired with `createRequire(import.meta.url)`: try `bun:sqlite`,
 ### 6. Windows ACL mechanism — refine GH-174 F-8, AC-F8-2, OQ-2
 
 - The platform branch is driven by an injected platform value on the runtime edge, never by an ambient probe in the state tier.
-- On `win32` the edge applies, at creation, an ACL restricted to the current user (`icacls <path> /inheritance:r /grant:r <currentUser>:F`) and verifies it on open; a foreign grant or a failed application fails `state.permission.denied`. On POSIX the exact-bit 0700/0600 checks apply (mode set after creation so umask cannot widen it).
+- On `win32` the edge applies, at creation, an ACL restricted to the current user (`icacls <path> /inheritance:r /grant:r <currentUser>:F`) and verifies it on open; a foreign grant or a failed application fails `state.permission.denied`. On POSIX the exact bits 0700/0600 are set at creation so umask cannot widen them and no wider transient mode is exposed, and the exact-bit checks verify them on open.
 - Linux CI never claims Windows verification: TC-STATE-017 records the platform skip and the owner-environment dependency. The documented platform contract ships with `doc/spec/features/feature-state-layer.md`.
 
 ### Constraint Compliance Attestation
