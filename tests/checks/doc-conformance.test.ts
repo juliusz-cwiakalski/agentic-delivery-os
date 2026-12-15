@@ -994,10 +994,11 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "The table declares 204 machine identities",
       "allowlist of 77 declared identities",
       "the thirteen concrete `merge` rows",
+      "The table declares 229 machine identities",
     ],
     required: [
       "install | user | false | not_landed | Build and install from the main checkout",
-      "The table declares 229 machine identities",
+      "The table declares 230 machine identities",
       "allowlist of 79 declared identities",
       "the ten `install` rows",
       "the thirteen `harness` rows",
@@ -1022,8 +1023,9 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "186 identities",
       "204 identities",
       "77-entry allowlist",
+      "229 identities",
     ],
-    required: ["229 identities", "79-entry allowlist"],
+    required: ["230 identities", "79-entry allowlist"],
   },
   {
     page: "doc/spec/features/feature-metrics.md",
@@ -1070,12 +1072,15 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "203 delivered rows",
       "77 allowlisted two-segment codes",
       "BASELINE_ROWS.length + 170",
-    ],
-    required: [
       "229 entries",
       "228 delivered rows",
-      "79 allowlisted two-segment codes",
       "BASELINE_ROWS.length + 195",
+    ],
+    required: [
+      "230 entries",
+      "229 delivered rows",
+      "79 allowlisted two-segment codes",
+      "BASELINE_ROWS.length + 196",
       "family count (40)",
     ],
   },
@@ -1205,10 +1210,10 @@ describe("GH-346 TC-INST-111/112 the page set states the delivered truth", () =>
     );
     const withoutRequired = (page: string): string | undefined =>
       page === "doc/spec/features/feature-ceremony-runner.md"
-        ? (pageText(page) ?? "").replaceAll("229 identities", "the moved count")
+        ? (pageText(page) ?? "").replaceAll("230 identities", "the moved count")
         : pageText(page);
     expect(pageClaimViolations(GH346_ROWS, withoutRequired).join("\n")).toContain(
-      "missing required phrase: 229 identities",
+      "missing required phrase: 230 identities",
     );
   });
 
@@ -1301,12 +1306,15 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "The table declares 204 machine identities",
       "the same 204 identities",
       "BASELINE_ROWS.length + 170",
-    ],
-    required: [
       "229 machine identities",
       "the same 229 identities",
-      "delivered-rows metric",
       "BASELINE_ROWS.length + 195",
+    ],
+    required: [
+      "230 machine identities",
+      "the same 230 identities",
+      "delivered-rows metric",
+      "BASELINE_ROWS.length + 196",
       "the sixteen `provider` rows",
       "provider.peak.zone-unknown",
       "provider.budget.exceeded",
@@ -1326,8 +1334,9 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "186 identities",
       "204 identities",
       "77-entry allowlist",
+      "229 identities",
     ],
-    required: ["229 identities", "79-entry allowlist"],
+    required: ["230 identities", "79-entry allowlist"],
   },
   {
     page: "doc/spec/features/feature-metrics.md",
@@ -1356,8 +1365,11 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "204 entries",
       "203 delivered rows",
       "BASELINE_ROWS.length + 170",
+      "229 entries",
+      "228 delivered rows",
+      "BASELINE_ROWS.length + 195",
     ],
-    required: ["229 entries", "228 delivered rows", "BASELINE_ROWS.length + 195"],
+    required: ["230 entries", "229 delivered rows", "BASELINE_ROWS.length + 196"],
   },
   {
     page: "doc/spec/features/feature-install-lifecycle.md",
@@ -1374,8 +1386,9 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "declared table total at 186 machine identities",
       "declared table total at 204 machine identities",
       "77 declared identities",
+      "declared table total at 229 machine identities",
     ],
-    required: ["declared table total at 229 machine identities", "79 declared identities"],
+    required: ["declared table total at 230 machine identities", "79 declared identities"],
   },
   {
     page: "doc/spec/features/feature-provider-engine.md",

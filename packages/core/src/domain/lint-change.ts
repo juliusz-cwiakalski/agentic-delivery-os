@@ -26,6 +26,7 @@ import {
 import { identifierViolations } from "./change-open-items.js";
 import { decideCommandPolicy } from "./command-policy.js";
 import { changeFolderRecoveryGuidance } from "./contract-compatibility.js";
+import { evaluateImpactPins, type ImpactFacts } from "./impact-scan.js";
 import { checkStepPaths, compactContract, effectiveStepPaths } from "./contract-compact-form.js";
 import {
   type ContractYamlPort,
@@ -67,6 +68,7 @@ export const LINT_CHANGE_FAILURE_CODES = [
   "change.secret.detected",
   "change.canonical.diverges",
   "change.provenance.missing",
+  "change.impact.undeclared",
 ] as const;
 
 /** One failure code the lint may raise. */
@@ -218,6 +220,11 @@ export type LintChangeRuntime = {
    */
   readonly milestoneUnreadable?: boolean;
   readonly measures?: LintChangeMeasures;
+  /**
+   * The offline reverse-index facts step 4 consults (GH-544 DEC-04). Absent
+   * skips only the impact check in the paths step.
+   */
+  readonly impact?: ImpactFacts;
 };
 
 /** The outcome: the report, or a refusal that names its code and carries the report. */
@@ -890,6 +897,31 @@ const pathStep = (
         code: "change.paths.out-of-scope",
         field: path,
         detail: `the diff touches ${path} outside every declared path`,
+      });
+    }
+  }
+  if (runtime.impact !== undefined) {
+    const workPaths = document.work.phases.flatMap((phase) => [
+      ...phase.paths.map((entry) => ({ path: entry.path, edit: entry.edit })),
+      ...phase.steps.flatMap((step) =>
+        (step.paths ?? []).map((entry) => ({ path: entry.path, edit: entry.edit })),
+      ),
+    ]);
+    const declaredPaths = [
+      ...document.proofs.tests.map((test) => test.path),
+      ...(document.goal.docs === "none" ? [] : document.goal.docs),
+    ];
+    for (const pin of evaluateImpactPins({
+      workPaths,
+      declaredPaths,
+      answers: document.work.impactAnswers ?? [],
+      facts: runtime.impact,
+    })) {
+      findings.push({
+        code: "change.impact.undeclared",
+        field: pin.path,
+        identifier: pin.identifier,
+        detail: `the declared source path ${pin.sourcePath} is referenced by ${pin.path} through identifier ${pin.identifier}`,
       });
     }
   }

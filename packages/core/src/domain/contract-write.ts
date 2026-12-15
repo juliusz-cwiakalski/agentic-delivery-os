@@ -86,6 +86,7 @@ import {
   phaseIdentifierViolation,
 } from "./contract-identifiers.js";
 import { deriveContractPlan } from "./contract-scope.js";
+import { evaluateImpactPins, type ImpactFacts } from "./impact-scan.js";
 import { validatePlanValue } from "./plan-validate.js";
 
 /** The writing verbs (F-2, GH-526 DEC-03). */
@@ -591,6 +592,12 @@ export type ContractWriteRuntime = {
    * phase-title and projected-plan invariants still run.
    */
   readonly pathIsDirectory?: (path: string) => boolean;
+  /**
+   * The offline reverse-index facts the write-time impact gate consults
+   * (GH-544 DEC-03). Absent skips only this check; a set or revise write
+   * refuses an undeclared, unanswered pin with `change.impact.undeclared`.
+   */
+  readonly impact?: ImpactFacts;
 };
 
 /** The successful write's report: the transaction's facts plus the write's own. */
@@ -2357,6 +2364,35 @@ export const runContractWrite = async (
             code: invariant.code,
             detail: invariant.detail,
             field: invariant.field,
+          } satisfies ChangeTransactionRefusal;
+        }
+      }
+      if (
+        (request.verb === "set" || request.verb === "revise") &&
+        runtime.impact !== undefined
+      ) {
+        const workPaths = document.work.phases.flatMap((phase) => [
+          ...phase.paths.map((entry) => ({ path: entry.path, edit: entry.edit })),
+          ...phase.steps.flatMap((step) =>
+            (step.paths ?? []).map((entry) => ({ path: entry.path, edit: entry.edit })),
+          ),
+        ]);
+        const declaredPaths = [
+          ...document.proofs.tests.map((test) => test.path),
+          ...(document.goal.docs === "none" ? [] : document.goal.docs),
+        ];
+        const pin = evaluateImpactPins({
+          workPaths,
+          declaredPaths,
+          answers: document.work.impactAnswers ?? [],
+          facts: runtime.impact,
+        })[0];
+        if (pin !== undefined) {
+          return {
+            ok: false,
+            code: "change.impact.undeclared",
+            field: pin.path,
+            detail: `the declared source path ${pin.sourcePath} is referenced by ${pin.path} through identifier ${pin.identifier}`,
           } satisfies ChangeTransactionRefusal;
         }
       }

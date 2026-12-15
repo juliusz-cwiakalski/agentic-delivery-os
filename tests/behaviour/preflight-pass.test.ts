@@ -74,6 +74,7 @@ describe("TC-PREFLIGHT-007 a pass writes no artifact byte, the gate runtime appe
         "literals",
         "gates",
         "obligations",
+        "impact",
         "typed-block",
       ]);
       // The append is non-gating: no kind is added and the verdict is unchanged.

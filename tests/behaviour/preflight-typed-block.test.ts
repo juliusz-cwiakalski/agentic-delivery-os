@@ -24,7 +24,7 @@ describe("TC-PREFLIGHT-009 every check in a ticket's typed block requires an obl
       const outcome = await runPreflight(harness.runtime, CHANGE_REF);
       expect(outcome.ok).toBe(false);
       if (outcome.ok) throw new Error("the uncovered check passed");
-      const check = outcome.report.checks[6];
+      const check = outcome.report.checks[7];
       expect([check?.id, check?.status, check?.checked]).toEqual(["typed-block", "miss", 3]);
       const miss = check?.misses[0];
       expect(miss?.category).toBe("typed-block");
@@ -53,8 +53,8 @@ describe("TC-PREFLIGHT-009 every check in a ticket's typed block requires an obl
     try {
       const outcome = await runPreflight(covered.runtime, CHANGE_REF);
       expect(outcome.ok).toBe(true);
-      expect(outcome.report.checks[6]?.status).toBe("pass");
-      expect(outcome.report.checks[6]?.checked).toBe(2);
+      expect(outcome.report.checks[7]?.status).toBe("pass");
+      expect(outcome.report.checks[7]?.checked).toBe(2);
     } finally {
       covered.dispose();
     }
@@ -64,9 +64,9 @@ describe("TC-PREFLIGHT-009 every check in a ticket's typed block requires an obl
     try {
       const outcome = await runPreflight(absent.runtime, CHANGE_REF);
       expect(outcome.ok).toBe(true);
-      expect(outcome.report.checks[6]?.status).toBe("skipped");
-      expect(outcome.report.checks[6]?.detail).toContain("no typed block");
-      expect(outcome.report.checks[6]?.checked).toBe(0);
+      expect(outcome.report.checks[7]?.status).toBe("skipped");
+      expect(outcome.report.checks[7]?.detail).toContain("no typed block");
+      expect(outcome.report.checks[7]?.checked).toBe(0);
     } finally {
       absent.dispose();
     }
@@ -76,7 +76,7 @@ describe("TC-PREFLIGHT-009 every check in a ticket's typed block requires an obl
     try {
       const outcome = await runPreflight(undeclared.runtime, CHANGE_REF);
       expect(outcome.ok).toBe(true);
-      expect(outcome.report.checks[6]?.status).toBe("skipped");
+      expect(outcome.report.checks[7]?.status).toBe("skipped");
     } finally {
       undeclared.dispose();
     }
@@ -88,8 +88,8 @@ describe("TC-PREFLIGHT-009 every check in a ticket's typed block requires an obl
     try {
       const outcome = await runPreflight(malformed.runtime, CHANGE_REF);
       expect(outcome.ok).toBe(true);
-      expect(outcome.report.checks[6]?.status).toBe("skipped");
-      expect(outcome.report.checks[6]?.detail).toContain("does not parse");
+      expect(outcome.report.checks[7]?.status).toBe("skipped");
+      expect(outcome.report.checks[7]?.detail).toContain("does not parse");
     } finally {
       malformed.dispose();
     }
@@ -149,7 +149,7 @@ describe("TC-PREFLIGHT-009c an unreadable tracker is its own disclosed state (F-
     try {
       const outcome = await runPreflight(harness.runtime, CHANGE_REF);
       expect(outcome.ok).toBe(true);
-      const check = outcome.report.checks[6];
+      const check = outcome.report.checks[7];
       expect(check?.status).toBe("skipped");
       expect(check?.subject).toBe("unreadable");
       expect(check?.detail).toContain("tracker could not be read");
