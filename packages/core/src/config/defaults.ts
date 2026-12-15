@@ -120,6 +120,14 @@ export const PRODUCTION_DEFAULTS = {
     gitlab: { "base-interval": 5000, "max-interval": 60000, "min-spacing": 1000 },
     jira: { "base-interval": 5000, "max-interval": 60000, "min-spacing": 1000 },
   },
+  compaction: {
+    enabled: true,
+    "soft-limit-tokens": 120000,
+    boundaries: { phase: true, workflow: true, review: true },
+    roles: {},
+    profiles: {},
+    models: {},
+  },
 } as const;
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>

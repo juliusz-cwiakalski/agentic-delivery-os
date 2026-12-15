@@ -4342,6 +4342,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/config/catalog.ts": [
     "BOOTSTRAP_DESCRIPTOR",
     "MESSAGE_TEMPLATES_BRANCH",
+    "COMPACTION_BRANCH",
     "configEnvironmentNames",
     "COORDINATOR_BRANCH",
     "DAEMON_BRANCH",
@@ -4355,6 +4356,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "VERIFY_BRANCH",
     "fieldAt",
     "catalogPaths",
+    "resolveCompactionSettings",
     "resolveCoordinatorSettings",
     "resolveDaemonSettings",
     "resolveLaneSettings",

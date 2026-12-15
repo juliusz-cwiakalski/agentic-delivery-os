@@ -687,6 +687,42 @@ export const POLL_BRANCH = {
 } as const satisfies CatalogField;
 
 /**
+ * The typed `compaction` branch (GH-532; AC-01).
+ *
+ * The branch declares the soft context-compaction policy at the three
+ * lifecycle boundaries. `resolveConfig` owns the schema split (wrong types
+ * `config.value.invalid`, unknown keys `config.key.unknown`, no key naming);
+ * `resolveCompactionSettings` validates the positive integer domain and the
+ * model-over-profile-over-role-over-base scope precedence fail closed.
+ */
+const COMPACTION_OVERRIDE_FIELD = {
+  type: "object",
+  fields: {
+    enabled: { type: "boolean" },
+    "soft-limit-tokens": { type: "number" },
+  },
+} as const satisfies CatalogField;
+
+export const COMPACTION_BRANCH = {
+  type: "object",
+  fields: {
+    enabled: { type: "boolean" },
+    "soft-limit-tokens": { type: "number" },
+    boundaries: {
+      type: "object",
+      fields: {
+        phase: { type: "boolean" },
+        workflow: { type: "boolean" },
+        review: { type: "boolean" },
+      },
+    },
+    roles: { type: "record", value: COMPACTION_OVERRIDE_FIELD },
+    profiles: { type: "record", value: COMPACTION_OVERRIDE_FIELD },
+    models: { type: "record", value: COMPACTION_OVERRIDE_FIELD },
+  },
+} as const satisfies CatalogField;
+
+/**
  * The typed `message.templates` branch (GH-521 PH-03; AC-17).
  *
  * One override document per configuration layer: a version and a map keyed by
@@ -823,6 +859,7 @@ export const PRODUCTION_CATALOG = {
   daemon: DAEMON_BRANCH,
   coordinator: COORDINATOR_BRANCH,
   poll: POLL_BRANCH,
+  compaction: COMPACTION_BRANCH,
 } as const satisfies ConfigCatalog;
 
 export const fieldAt = (
@@ -1370,6 +1407,184 @@ export const resolvePollSettings = (
     };
   }
   return { ok: true, value: resolved };
+};
+
+/** The scope selector a compaction policy resolves for one boundary. */
+export type CompactionScope = {
+  readonly role?: string;
+  readonly profile?: string;
+  readonly model?: string;
+};
+
+/** One resolved scope override; absent fields inherit the next-less-specific scope. */
+export type CompactionScopeOverride = {
+  readonly enabled?: boolean;
+  readonly softLimitTokens?: number;
+};
+
+/** The resolved `compaction` branch for one scope selector. */
+export type CompactionSettings = {
+  readonly enabled: boolean;
+  readonly softLimitTokens: number;
+  readonly boundaries: {
+    readonly phase: boolean;
+    readonly workflow: boolean;
+    readonly review: boolean;
+  };
+  readonly roles: Readonly<Record<string, CompactionScopeOverride>>;
+  readonly profiles: Readonly<Record<string, CompactionScopeOverride>>;
+  readonly models: Readonly<Record<string, CompactionScopeOverride>>;
+};
+
+const COMPACTION_ROOT_KEYS = [
+  "enabled",
+  "soft-limit-tokens",
+  "boundaries",
+  "roles",
+  "profiles",
+  "models",
+] as const;
+const COMPACTION_BOUNDARY_KEYS = ["phase", "workflow", "review"] as const;
+const COMPACTION_OVERRIDE_KEYS = ["enabled", "soft-limit-tokens"] as const;
+
+const positiveCompactionLimit = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && Number.isInteger(value) && value > 0;
+
+const parseCompactionOverrideMap = (
+  branch: Record<string, unknown>,
+  field: "roles" | "profiles" | "models",
+  origins: ConfigNodeOrigins,
+): Result<Record<string, CompactionScopeOverride>, ConfigFailure> => {
+  const raw = branch[field];
+  if (raw === undefined) return { ok: true, value: {} };
+  if (!isPlainRecord(raw)) {
+    return laneFailure("config.value.invalid", origins, `compaction.${field}`);
+  }
+  const resolved: Record<string, CompactionScopeOverride> = {};
+  for (const [name, entry] of Object.entries(raw)) {
+    const path = `compaction.${field}.${name}`;
+    if (!isPlainRecord(entry)) return laneFailure("config.value.invalid", origins, path);
+    for (const key of Object.keys(entry)) {
+      if (!(COMPACTION_OVERRIDE_KEYS as readonly string[]).includes(key)) {
+        return laneFailure("config.key.unknown", origins, `${path}.${key}`);
+      }
+    }
+    let enabled: boolean | undefined;
+    if (entry.enabled !== undefined) {
+      if (typeof entry.enabled !== "boolean") {
+        return laneFailure("config.value.invalid", origins, `${path}.enabled`);
+      }
+      enabled = entry.enabled;
+    }
+    let softLimitTokens: number | undefined;
+    if (entry["soft-limit-tokens"] !== undefined) {
+      if (!positiveCompactionLimit(entry["soft-limit-tokens"])) {
+        return laneFailure(
+          "config.value.invalid",
+          origins,
+          `${path}.soft-limit-tokens`,
+        );
+      }
+      softLimitTokens = entry["soft-limit-tokens"];
+    }
+    resolved[name] = {
+      ...(enabled === undefined ? {} : { enabled }),
+      ...(softLimitTokens === undefined ? {} : { softLimitTokens }),
+    };
+  }
+  return { ok: true, value: resolved };
+};
+
+/**
+ * Validate the whole `compaction` branch fail closed (naming the dotted key and
+ * its origin) and resolve the model-over-profile-over-role-over-base scope
+ * selector field by field. Absent branch or fields resolve shipped defaults.
+ */
+export const resolveCompactionSettings = (
+  values: Readonly<Record<string, ConfigValue>>,
+  origins: ConfigNodeOrigins = {},
+  scope: CompactionScope = {},
+): Result<CompactionSettings, ConfigFailure> => {
+  const branch = values.compaction;
+  let enabled = true;
+  let softLimitTokens = 120_000;
+  let boundaries = { phase: true, workflow: true, review: true };
+  let roles: Record<string, CompactionScopeOverride> = {};
+  let profiles: Record<string, CompactionScopeOverride> = {};
+  let models: Record<string, CompactionScopeOverride> = {};
+  if (branch !== undefined) {
+    if (!isPlainRecord(branch)) {
+      return laneFailure("config.value.invalid", origins, "compaction");
+    }
+    for (const key of Object.keys(branch)) {
+      if (!(COMPACTION_ROOT_KEYS as readonly string[]).includes(key)) {
+        return laneFailure("config.key.unknown", origins, `compaction.${key}`);
+      }
+    }
+    if (branch.enabled !== undefined) {
+      if (typeof branch.enabled !== "boolean") {
+        return laneFailure("config.value.invalid", origins, "compaction.enabled");
+      }
+      enabled = branch.enabled;
+    }
+    if (branch["soft-limit-tokens"] !== undefined) {
+      if (!positiveCompactionLimit(branch["soft-limit-tokens"])) {
+        return laneFailure("config.value.invalid", origins, "compaction.soft-limit-tokens");
+      }
+      softLimitTokens = branch["soft-limit-tokens"];
+    }
+    if (branch.boundaries !== undefined) {
+      const rawBoundaries = branch.boundaries;
+      if (!isPlainRecord(rawBoundaries)) {
+        return laneFailure("config.value.invalid", origins, "compaction.boundaries");
+      }
+      for (const key of Object.keys(rawBoundaries)) {
+        if (!(COMPACTION_BOUNDARY_KEYS as readonly string[]).includes(key)) {
+          return laneFailure("config.key.unknown", origins, `compaction.boundaries.${key}`);
+        }
+      }
+      const next = { phase: true, workflow: true, review: true };
+      for (const key of COMPACTION_BOUNDARY_KEYS) {
+        const value = rawBoundaries[key];
+        if (value !== undefined) {
+          if (typeof value !== "boolean") {
+            return laneFailure(
+              "config.value.invalid",
+              origins,
+              `compaction.boundaries.${key}`,
+            );
+          }
+          next[key] = value;
+        }
+      }
+      boundaries = next;
+    }
+    const parsedRoles = parseCompactionOverrideMap(branch, "roles", origins);
+    if (!parsedRoles.ok) return parsedRoles;
+    roles = parsedRoles.value;
+    const parsedProfiles = parseCompactionOverrideMap(branch, "profiles", origins);
+    if (!parsedProfiles.ok) return parsedProfiles;
+    profiles = parsedProfiles.value;
+    const parsedModels = parseCompactionOverrideMap(branch, "models", origins);
+    if (!parsedModels.ok) return parsedModels;
+    models = parsedModels.value;
+  }
+  const apply = (entry: CompactionScopeOverride | undefined): void => {
+    if (entry === undefined) return;
+    if (entry.enabled !== undefined) enabled = entry.enabled;
+    if (entry.softLimitTokens !== undefined) softLimitTokens = entry.softLimitTokens;
+  };
+  if (scope.role !== undefined && Object.hasOwn(roles, scope.role)) apply(roles[scope.role]);
+  if (scope.profile !== undefined && Object.hasOwn(profiles, scope.profile)) {
+    apply(profiles[scope.profile]);
+  }
+  if (scope.model !== undefined && Object.hasOwn(models, scope.model)) {
+    apply(models[scope.model]);
+  }
+  return {
+    ok: true,
+    value: { enabled, softLimitTokens, boundaries, roles, profiles, models },
+  };
 };
 
 /* --------------------------- state-directory scope ----------------------- */

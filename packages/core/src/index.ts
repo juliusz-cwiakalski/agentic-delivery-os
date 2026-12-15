@@ -505,6 +505,10 @@ export { SURFACE_MAP_BRANCH } from "./config/catalog.js";
 export {
   BOOTSTRAP_DESCRIPTOR,
   type CatalogField,
+  COMPACTION_BRANCH,
+  type CompactionScope,
+  type CompactionScopeOverride,
+  type CompactionSettings,
   COORDINATOR_BRANCH,
   type ConfigCatalog,
   type CoordinatorSettings,
@@ -527,6 +531,7 @@ export {
   type QueueSettings,
   type ResolveConfigInput,
   type ResolvedConfig,
+  resolveCompactionSettings,
   resolveConfig,
   resolveCoordinatorSettings,
   resolveDaemonSettings,
