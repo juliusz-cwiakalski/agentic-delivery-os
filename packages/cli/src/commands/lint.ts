@@ -447,7 +447,7 @@ const changeTarget = async (
     return {
       ok: false,
       error: {
-        kind: "change",
+        kind: outcome.code.startsWith("lint.") ? "lint" : "change",
         code: outcome.code,
         summary: [
           outcome.detail,
