@@ -608,10 +608,13 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
       try {
         const migrated = await runtime.migrate({ dryRun: true });
         if ("error" in migrated) {
-          return {
-            code: migrated.error.code,
-            detail: migrated.error.summary ?? migrated.error.code,
-          };
+          const summary = migrated.error.summary ?? migrated.error.code;
+          const detail = summary.includes("state service migrate")
+            ? migrated.error.code === "state.store.torn" && !summary.includes("state verify")
+              ? `${summary}; run state verify and state salvage`
+              : summary
+            : `${summary}; run state service migrate once the cause is removed, or state verify and state salvage for an unverifiable store`;
+          return { code: migrated.error.code, detail };
         }
       } catch {
         // Fall through to the generic named remedy.
