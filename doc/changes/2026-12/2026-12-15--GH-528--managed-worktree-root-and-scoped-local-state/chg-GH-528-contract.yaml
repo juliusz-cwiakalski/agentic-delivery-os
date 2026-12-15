@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-528"
-revision: 26
+revision: 27
 generatedBy: "contract set@0.1.0"
 title: "Manage lane worktrees under a configurable external hierarchy and define scoped local state"
 kind: "feature"
@@ -153,8 +153,8 @@ work:
   phases:
     - id: "PH-01"
       title: "Implement managed worktree root and local scopes"
-      goal: "Fresh lane worktrees provision under the managed external hierarchy `<root>/<cloneKey>/<ref>` defaulting to `<hostRoot>/worktrees`, no sibling default remains in placement resolution, and the three local-state scopes resolve and are exposed through `jaiship context scopes <ref>`."
-      criteria: ["AC-01", "AC-02", "AC-03"]
+      goal: "Fresh lane worktrees provision under the managed external hierarchy `<root>/<cloneKey>/<ref>` defaulting to `<hostRoot>/worktrees`, no sibling default remains in placement resolution, the committed containment block carves out the default worktrees subtree so own-worktree edits work while sibling worktrees are external-denied, and the three local-state scopes resolve and are exposed through `jaiship context scopes <ref>`."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-08"]
       paths:
         - "packages/core/src/domain/lane-worktree-plan.ts"
         - "packages/core/src/app/state-scope.ts"
@@ -165,15 +165,17 @@ work:
         - "packages/cli/src/commands/context.ts"
         - "packages/cli/src/output/context-text.ts"
         - "packages/cli/src/help.ts"
+        - ".opencode/opencode.jsonc"
         - "tests/structure/state-scope.test.ts"
         - "tests/behaviour/dispatch-worktree-lifecycle.test.ts"
         - "tests/behaviour/dispatch-resume-recovery.test.ts"
         - "tests/behaviour/dispatch-production-worktree.test.ts"
         - "tests/behaviour/context-get-section.test.ts"
+        - "tests/checks/harness-lane-containment.test.ts"
         - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Implement the managed placement and local-scope resolver: change lane-worktree-plan and state-scope placement inputs to derive `<root>/<cloneKey>/<ref>` where the unset root is `<hostRoot>/worktrees` and an explicit lane.worktree-root is preserved as the root; update state-scope exports and the config catalog comments; pass hostRoot and cloneKey from production, create the target parent directory before gitBranches.addWorktree while keeping recorded-path reuse, recovery, adoption and rollback and the disable-worktrees exception unchanged; add the pure local-state scopes resolver returning workstation `<hostRoot>`, repositoryShared `<projectStateRoot>/local` and changeLocal `<changeFolder>/.local`; add the `scopes` verb and runtime seam to context plus its human renderer, production wiring and the context help grammar/options/example in packages/cli/src/help.ts; extend the existing state-scope, lifecycle, capacity/resume, production-worktree, context-get-section and content-inventory suites for the new placement, outer-AGENTS isolation, context scopes output, shared-scope survival across fresh worktree and closeout, and core/CLI export inventory updates; update the legacy placement assertions rather than adding new test files"
+          action: "Implement the managed placement, containment carve-out and local-scope resolver: change lane-worktree-plan and state-scope placement inputs to derive `<root>/<cloneKey>/<ref>` where the unset root is `<hostRoot>/worktrees` and an explicit lane.worktree-root is preserved as the root; update state-scope exports and the config catalog comments; pass hostRoot and cloneKey from production, create the target parent directory before gitBranches.addWorktree while keeping recorded-path reuse, recovery, adoption and rollback and the disable-worktrees exception unchanged; add ordered `.opencode/opencode.jsonc` rules denying external_directory on `~/.jaiship-state/worktrees/*` and `~/.jaiship-state/worktrees/**` after the state-root allows and allowing edit on that subtree after the state-root edit deny, keeping state-store read allow and edit deny; add the pure local-state scopes resolver returning workstation `<hostRoot>`, repositoryShared `<projectStateRoot>/local` and changeLocal `<changeFolder>/.local`; add the `scopes` verb and runtime seam to context plus its human renderer, production wiring and the context help grammar/options/example in packages/cli/src/help.ts; extend the existing state-scope, lifecycle, capacity/resume, production-worktree, context-get-section and content-inventory suites for the new placement, outer-AGENTS isolation, context scopes output, shared-scope survival across fresh worktree and closeout, and core/CLI export inventory updates; extend tests/checks/harness-lane-containment.test.ts for own-worktree read/grep/edit, sibling worktree external_directory denial across every seat, truthful state-store edit behavior and explicit-root limits; update the legacy placement assertions rather than adding new test files"
           verify: [{cite: "cmd-worktree-tests"}]
       verify: [{cite: "cmd-worktree-tests"}]
       dependsOn: []
@@ -203,8 +205,27 @@ work:
         required: false
         nextInputs: []
     - id: "PH-03"
+      title: "Reconcile seat prompts with local-state scopes"
+      goal: "Every seat prompt, generated Claude agent mirror, the built lifecycle prompt and root AGENTS.md name the three local-state scopes and context scopes command consistently, preserve the existing state markers and no-outside-search sentence, and keep `.ai/local/**` as checkout-local scratch only."
+      criteria: ["AC-09"]
+      paths:
+        - ".opencode/agents/"
+        - ".ados-claude/agents/"
+        - "AGENTS.md"
+        - "packages/core/src/domain/dispatch-prompt.ts"
+        - "tests/checks/seat-prompts-name-state.test.ts"
+      steps:
+        - id: "PH-03-S01"
+          action: "Through delegated @toolsmith work update the state stanza in every .opencode/agents/*.md definition and buildLifecyclePrompt in packages/core/src/domain/dispatch-prompt.ts to name the change-folder typed stores, clone state root `~/.jaiship-state/**`, memory `.ai/memory/**`, and the three resolved local-state scopes (workstation `~/.jaiship-state/**`, repository-shared `~/.jaiship-state/projects/<cloneKey>/local`, per-change `<changeFolder>/.local` via `jaiship context scopes <ref>`) while keeping `.ai/local/**` as checkout-local scratch only, preserving every existing required marker and the verbatim no-outside-search sentence; update the memory section of root AGENTS.md to the same convention; regenerate `.ados-claude/agents/*.md` with scripts/build-claude-plugin.sh without hand-editing generated files; extend tests/checks/seat-prompts-name-state.test.ts to assert the new scope markers across .opencode/agents definitions, generated .ados-claude agents, the lifecycle prompt and AGENTS.md while keeping the existing marker and forbidden-search assertions; record that protected `.opencode/agents/**` requires the protected-path owner gate"
+          verify: [{cite: "cmd-prompt-tests"}]
+      verify: [{cite: "cmd-prompt-tests"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
       title: "Reconcile current truth and publish the release"
-      goal: "The five feature pages, two guides and context command reference page state the managed worktree hierarchy, three local-state scopes, context scopes exposure and per-change ignore/removal behavior without contradiction, the reconciliation suite protects those statements and the changeset, and the aggregate check is green."
+      goal: "Every declared current-truth feature page, guide, test spec, command registry, decision-record amendment, context reference page and prompt documentation states the managed worktree hierarchy, containment carve-out, three local-state scopes, context scopes exposure and per-change ignore/removal behavior without contradiction, the reconciliation suite protects those statements, the five-package minor changeset exists and the aggregate gate is green."
       criteria: ["AC-06", "AC-07"]
       paths:
         - "doc/spec/features/feature-config-layer.md"
@@ -212,24 +233,34 @@ work:
         - "doc/spec/features/feature-state-layer.md"
         - "doc/spec/features/feature-closeout.md"
         - "doc/spec/features/feature-context-bundle.md"
+        - "doc/spec/features/feature-harness-adapters.md"
+        - "doc/spec/features/feature-cli-entrypoint.md"
+        - "doc/spec/features/feature-commit-primitive.md"
+        - "doc/spec/features/feature-agents-and-commands.md"
         - "doc/guides/engine-first-operations.md"
         - "doc/guides/change-lifecycle.md"
         - "doc/planning/oss-tooling/milestones/m6/commands/context.md"
+        - "doc/quality/test-specs/test-spec-dispatch-engine.md"
+        - "doc/quality/test-specs/test-spec-state-layer.md"
+        - "doc/planning/oss-tooling/cli-command-registry.md"
+        - "doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md"
+        - "doc/decisions/00-index.md"
         - "tests/checks/engine-first-doc-reconciliation.test.ts"
         - {path: ".changeset/gh-528-managed-worktree-root-scoped-local-state-minor.md", edit: "add"}
       steps:
-        - id: "PH-03-S01"
-          action: "Reconcile feature-config-layer.md and feature-dispatch-engine.md to the default `<hostRoot>/worktrees/<cloneKey>/<ref>` placement, explicit lane.worktree-root hierarchy and recorded-path authority; reconcile feature-state-layer.md, feature-context-bundle.md and feature-closeout.md for the three local-state scopes, context scopes command and per-change cleanup; reconcile engine-first-operations.md and change-lifecycle.md remove sibling-default and .ai/local-only statements; reconcile doc/planning/oss-tooling/milestones/m6/commands/context.md to document the context scopes verb and its resolved scope paths; extend tests/checks/engine-first-doc-reconciliation.test.ts to assert the new statements, context reference page and changeset; add .changeset/gh-528-managed-worktree-root-scoped-local-state-minor.md naming @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor; run the documentation suite and the aggregate gate"
+        - id: "PH-04-S01"
+          action: "Reconcile feature-config-layer.md and feature-dispatch-engine.md to the default `<hostRoot>/worktrees/<cloneKey>/<ref>` placement, explicit lane.worktree-root hierarchy and recorded-path authority; reconcile feature-state-layer.md, feature-context-bundle.md and feature-closeout.md for the three local-state scopes, context scopes command and per-change cleanup; reconcile feature-harness-adapters.md and TDR-0089 with its index row for the worktrees external-directory deny and edit carve-out, state-store edit truthfulness, four-seat override and override-root limits; reconcile feature-cli-entrypoint.md and doc/planning/oss-tooling/cli-command-registry.md to list context scopes; reconcile feature-commit-primitive.md forbidden-path list with doc/changes/**/.local/; reconcile test-spec-dispatch-engine.md and test-spec-state-layer.md to the managed placement and permission behavior; reconcile feature-agents-and-commands.md and root AGENTS.md statements for the three-scope prompt convention; reconcile engine-first-operations.md and change-lifecycle.md to remove sibling-default and .ai/local-only statements; reconcile doc/planning/oss-tooling/milestones/m6/commands/context.md to document the context scopes verb and its resolved scope paths; extend tests/checks/engine-first-doc-reconciliation.test.ts to assert all new statements across every declared doc, TDR-0089 amendment, context reference page and changeset; add .changeset/gh-528-managed-worktree-root-scoped-local-state-minor.md naming @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor; run the documentation suite and the aggregate gate"
           verify: [{cite: "cmd-docs-tests"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-docs-tests"}, {gate: "ts-aggregate"}]
-      dependsOn: ["PH-02"]
+      dependsOn: ["PH-03"]
       handover:
         required: false
         nextInputs: []
       executor: "doc-syncer"
   commands:
-    - {name: "cmd-worktree-tests", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-production-worktree.test.ts", "tests/behaviour/dispatch-worktree-lifecycle.test.ts", "tests/behaviour/dispatch-resume-recovery.test.ts", "tests/behaviour/context-get-section.test.ts", "tests/structure/state-scope.test.ts", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-worktree-tests", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-production-worktree.test.ts", "tests/behaviour/dispatch-worktree-lifecycle.test.ts", "tests/behaviour/dispatch-resume-recovery.test.ts", "tests/behaviour/context-get-section.test.ts", "tests/structure/state-scope.test.ts", "tests/structure/content-inventory.test.ts", "tests/checks/harness-lane-containment.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-scratch-tests", spec: {argv: ["bun", "test", "tests/behaviour/commit-staging-scope.test.ts", "tests/behaviour/closeout-worktree.test.ts", "tests/behaviour/closeout-worktree-idempotency.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-prompt-tests", spec: {argv: ["bun", "test", "tests/checks/seat-prompts-name-state.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-docs-tests", spec: {argv: ["bun", "test", "tests/checks/engine-first-doc-reconciliation.test.ts", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["thin-coverage", "contract", "irreversible"]
