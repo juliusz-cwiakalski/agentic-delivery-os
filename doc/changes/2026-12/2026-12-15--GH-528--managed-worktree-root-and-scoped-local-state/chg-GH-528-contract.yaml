@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-528"
-revision: 9
+revision: 10
 generatedBy: "contract revise@0.1.0"
 title: "Manage lane worktrees under a configurable external hierarchy and define scoped local state"
 kind: "feature"
@@ -172,7 +172,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Reconcile current truth and publish the release"
-      goal: "The five feature pages and two guides state the managed worktree hierarchy, three local-state scopes, context scopes exposure and per-change ignore/removal behavior without contradiction, the reconciliation suite protects those statements and the changeset, and the aggregate check is green."
+      goal: "The five feature pages, two guides and context command reference page state the managed worktree hierarchy, three local-state scopes, context scopes exposure and per-change ignore/removal behavior without contradiction, the reconciliation suite protects those statements and the changeset, and the aggregate check is green."
       criteria: ["AC-06", "AC-07"]
       paths:
         - "doc/spec/features/feature-config-layer.md"
@@ -182,11 +182,12 @@ work:
         - "doc/spec/features/feature-context-bundle.md"
         - "doc/guides/engine-first-operations.md"
         - "doc/guides/change-lifecycle.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/context.md"
         - "tests/checks/engine-first-doc-reconciliation.test.ts"
         - {path: ".changeset/gh-528-managed-worktree-root-scoped-local-state-minor.md", edit: "add"}
       steps:
         - id: "PH-03-S01"
-          action: "Reconcile feature-config-layer.md and feature-dispatch-engine.md to the default `<hostRoot>/worktrees/<cloneKey>/<ref>` placement, explicit lane.worktree-root hierarchy and recorded-path authority; reconcile feature-state-layer.md, feature-context-bundle.md and feature-closeout.md for the three local-state scopes, context scopes command and per-change cleanup; reconcile engine-first-operations.md and change-lifecycle.md remove sibling-default and .ai/local-only statements; extend tests/checks/engine-first-doc-reconciliation.test.ts to assert the new statements and the changeset; add .changeset/gh-528-managed-worktree-root-scoped-local-state-minor.md naming @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor; run the documentation suite and the aggregate gate"
+          action: "Reconcile feature-config-layer.md and feature-dispatch-engine.md to the default `<hostRoot>/worktrees/<cloneKey>/<ref>` placement, explicit lane.worktree-root hierarchy and recorded-path authority; reconcile feature-state-layer.md, feature-context-bundle.md and feature-closeout.md for the three local-state scopes, context scopes command and per-change cleanup; reconcile engine-first-operations.md and change-lifecycle.md remove sibling-default and .ai/local-only statements; reconcile doc/planning/oss-tooling/milestones/m6/commands/context.md to document the context scopes verb and its resolved scope paths; extend tests/checks/engine-first-doc-reconciliation.test.ts to assert the new statements, context reference page and changeset; add .changeset/gh-528-managed-worktree-root-scoped-local-state-minor.md naming @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor; run the documentation suite and the aggregate gate"
           verify: [{cite: "cmd-docs-tests"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-docs-tests"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-02"]
