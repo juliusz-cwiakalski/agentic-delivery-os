@@ -134,6 +134,8 @@ export type ProviderNominationInput = {
   readonly agent?: string;
   /** The delivered hard capability gate, when the admitting composition requires it. */
   readonly requireVision?: boolean;
+  /** Optional injected zone facts for effective peak-policy evaluation. */
+  readonly zoneFacts?: (zone: string) => ProviderZoneFacts | undefined;
 };
 
 /** The closed refusal identities the nomination carries (TDR-0028 D2). */
@@ -178,6 +180,7 @@ export const nominateProviderProfile = (
     nowMs: input.nowMs,
     ...(input.agent === undefined ? {} : { agent: input.agent }),
     ...(input.requireVision === undefined ? {} : { requireVision: input.requireVision }),
+    ...(input.zoneFacts === undefined ? {} : { zoneFacts: input.zoneFacts }),
   });
   if (selection.ok) return { ok: true, profile: selection.decision.profile };
   if (!(NOMINATION_REFUSAL_CODES as readonly string[]).includes(selection.code)) {

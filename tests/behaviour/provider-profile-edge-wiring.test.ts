@@ -364,7 +364,6 @@ describe("TC-PROFILE-044/024..028 profile resolve production wiring", () => {
       newProfile: "fallback",
       reason: "switch",
       revertCondition: "peak-window",
-      providerName: "p0",
     });
 
     const persisted = store.read({ requiredKeys: ["provider.profile-target"] });
@@ -403,7 +402,7 @@ describe("TC-PROFILE-044/024..028 profile resolve production wiring", () => {
       previousProfile: "fallback",
       newProfile: "base",
       reason: "revert",
-      providerName: "p0",
+      revertCondition: "peak-window",
     });
 
     const persisted = store.read({ requiredKeys: ["provider.profile-target"] });

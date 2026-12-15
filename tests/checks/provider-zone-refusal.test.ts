@@ -124,7 +124,7 @@ describe("GH-350 TC-ZONE-003 a runtime-unknown zone refuses by name before evalu
 describe("GH-350 B2 an unresolvable zone fails closed on every probe surface", () => {
   const unknown = unknownZone();
 
-  test("the profile probe never reads an unknown zone as UTC", async () => {
+  test("the profile probe leaves entry peak evaluation to the effective policy", async () => {
     const { createResolvedProviderProbe } = await import("../../packages/cli/src/edge");
     const closedEntries = (timezone: string) => {
       const parsed = parseProviderConfiguration({
@@ -149,18 +149,17 @@ describe("GH-350 B2 an unresolvable zone fails closed on every probe surface", (
       if (!parsed.ok) throw new Error(parsed.error.detail);
       return parsed.config.entries;
     };
-    const unknownProbe = createResolvedProviderProbe(closedEntries(unknown), now, () => undefined);
-    const availability = unknownProbe.probe("provider-a");
-    expect(availability.available).toBe(false);
-    expect(availability.condition).toBe("provider.peak.zone-unknown");
-    expect(availability.source).toContain(unknown);
-    expect(availability.blockers.map((blocker) => blocker.detail).join("\n")).toContain(unknown);
-
+    // GH-529 DEC-04: provider entry peaks are folded into the candidate
+    // profile's effective policy, never evaluated by the entry probe.
     const port = createCountingZonePort({ "Europe/Berlin": BERLIN_STEPS });
-    const known = createResolvedProviderProbe(closedEntries("Europe/Berlin"), now, (zone) =>
-      port.isKnownZone(zone) ? bindZoneFacts(zone, port) : undefined,
-    );
-    expect(known.probe("provider-a").available).toBe(true);
+    for (const zone of [unknown, "Europe/Berlin"]) {
+      const probe = createResolvedProviderProbe(closedEntries(zone), now, (requested) =>
+        port.isKnownZone(requested) ? bindZoneFacts(requested, port) : undefined,
+      );
+      const availability = probe.probe("provider-a");
+      expect(availability.available).toBe(true);
+      expect(availability.condition).toBe("clear");
+    }
   });
 
   test("the status/dispatch profile-context read returns nothing for an unknown zone", async () => {

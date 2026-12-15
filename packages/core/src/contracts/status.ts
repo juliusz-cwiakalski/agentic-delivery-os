@@ -547,7 +547,12 @@ export type StatusPipelineRunRead =
 
 /** The resolved provider configuration read result (DM-4, DM-9). */
 export type StatusProviderConfigRead =
-  | { readonly ok: true; readonly config: ProviderConfiguration }
+  | {
+      readonly ok: true;
+      readonly config: ProviderConfiguration;
+      /** Per-profile effective peak policies (GH-529); absent when no profiles are declared. */
+      readonly peakPolicies?: readonly StatusProfilePeakPolicy[];
+    }
   | {
       readonly ok: false;
       readonly reason: "config-invalid" | "provider-chain-unresolved";

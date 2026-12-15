@@ -1534,8 +1534,8 @@ describe("GH-374 TC-POL-NOM-001 nomination returns delivery and provider.profile
 
 /* -------------------------------- NOM-002 -------------------------------- */
 
-describe("GH-374 TC-POL-NOM-002 the corrected policy resolves a weekday and refuses only the mixed profile", () => {
-  test("02:00Z resolves delivery, 05:00Z refuses delivery while paid is eligible and selected", async () => {
+describe("GH-374 TC-POL-NOM-002 the committed effective windows drive admission", () => {
+  test("02:00Z refuses both profiles inside the window; the 05:00Z gap admits delivery", async () => {
     const providers = declaredProviderConfig();
     const profiles = declaredProfileConfig();
     const at = (hours: number) => Date.UTC(2026, 10, 20, hours, 0, 0);
@@ -1545,33 +1545,38 @@ describe("GH-374 TC-POL-NOM-002 the corrected policy resolves a weekday and refu
       probe: createResolvedProviderProbe(providers.entries, at(2)),
       nowMs: at(2),
     });
-    expect(early.ok).toBe(true);
-    if (early.ok) expect(early.decision.profile).toBe("delivery");
-
-    const mixed = selectProfile({
-      profiles,
-      probe: createResolvedProviderProbe(providers.entries, at(5)),
-      nowMs: at(5),
-    });
-    expect(mixed.ok).toBe(true);
-    if (mixed.ok) {
-      expect(mixed.decision.profile).toBe("paid");
-      const delivery = mixed.decision.eligibility.find((entry) => entry.profile === "delivery");
+    expect(early.ok).toBe(false);
+    if (!early.ok) {
+      expect(early.code).toBe("provider.profile.unavailable");
+      const delivery = early.eligibility.find((entry) => entry.profile === "delivery");
       expect(delivery?.verdict).toBe("ineligible");
       expect(delivery?.blockers).toHaveLength(1);
       expect(delivery?.blockers[0]?.kind).toBe("condition");
       expect(delivery?.blockers[0]?.value).toBe("peak-window");
-      const paid = mixed.decision.eligibility.find((entry) => entry.profile === "paid");
-      expect(paid?.verdict).toBe("eligible");
+      const paid = early.eligibility.find((entry) => entry.profile === "paid");
+      expect(paid?.verdict).toBe("ineligible");
+      expect(paid?.blockers[0]?.value).toBe("peak-window");
+    }
+
+    const gap = selectProfile({
+      profiles,
+      probe: createResolvedProviderProbe(providers.entries, at(5)),
+      nowMs: at(5),
+    });
+    expect(gap.ok).toBe(true);
+    if (gap.ok) {
+      expect(gap.decision.profile).toBe("delivery");
+      const paid = gap.decision.eligibility.find((entry) => entry.profile === "paid");
+      expect(paid?.verdict).toBe("shadowed");
     }
 
     const noonProbe = createResolvedProviderProbe(providers.entries, NOON_MS);
     const noon = nominateProviderProfile({ profiles, probe: noonProbe, nowMs: NOON_MS });
     expect(noon.ok).toBe(true);
 
-    for (const [hours, expected] of [
-      [2, "delivery"],
-      [5, "paid"],
+    for (const [hours, exitCode, expectedProfile] of [
+      [2, 2, undefined],
+      [5, 0, "delivery"],
     ] as const) {
       const composed = harness({
         label: `nom002-${hours}`,
@@ -1582,19 +1587,26 @@ describe("GH-374 TC-POL-NOM-002 the corrected policy resolves a weekday and refu
       });
       try {
         const result = await composed.run(["provider", "profile", "resolve", "--json"]);
-        expect([hours, result.exitCode]).toEqual([hours, 0]);
-        expect([hours, asRecord(result.data).profile]).toEqual([hours, expected]);
+        expect([hours, result.exitCode]).toEqual([hours, exitCode]);
+        if (expectedProfile === undefined) {
+          expect([hours, asRecord(result.data).outcome]).toEqual([hours, "refused"]);
+          expect([hours, asRecord(result.data).code]).toEqual([
+            hours,
+            "provider.profile.unavailable",
+          ]);
+        } else {
+          expect([hours, asRecord(result.data).profile]).toEqual([hours, expectedProfile]);
+        }
       } finally {
         composed.cleanup();
       }
     }
   });
 
-  // TC-WDAY-028 step 6 (F-2): inside the directive's own window every declared
-  // provider parks, so the nomination refuses with the delivered `+`-joined
-  // multi-blocker eligibility string. This is the tree's only assertion of the
-  // `engine.ts` blocker join; losing it lets the join change to `|` unnoticed.
-  test("a weekday 07:00Z inside the window refuses every profile with the multi-blocker strings", async () => {
+  // TC-WDAY-028 step 6 (F-2): inside the committed windows both profiles carry
+  // the effective `peak-window` blocker; the `+`-joined multi-blocker
+  // eligibility string is asserted with an unavailable provider probe as well.
+  test("a weekday 07:00Z inside the window refuses every profile with the effective blocker", async () => {
     const providers = declaredProviderConfig();
     const profiles = declaredProfileConfig();
     const nowMs = Date.UTC(2026, 10, 20, 7, 0, 0);
@@ -1608,9 +1620,29 @@ describe("GH-374 TC-POL-NOM-002 the corrected policy resolves a weekday and refu
     if (nomination.ok) return;
     expect(nomination.refusal.code).toBe("provider.profile.unavailable");
     expect(nomination.refusal.eligibility).toEqual([
-      "delivery:ineligible:condition+condition",
+      "delivery:ineligible:condition",
       "paid:ineligible:condition",
     ]);
+
+    // The delivered `+`-joined multi-blocker eligibility string (engine.ts join).
+    const unavailableProbe = {
+      probe: () => ({
+        available: false,
+        condition: "quota-exhausted" as const,
+        blockers: [
+          { kind: "condition" as const, value: "quota-exhausted", detail: "provider unavailable" },
+        ],
+        source: "quota-exhausted",
+      }),
+    };
+    const multi = nominateProviderProfile({ profiles, probe: unavailableProbe, nowMs });
+    expect(multi.ok).toBe(false);
+    if (!multi.ok) {
+      expect(multi.refusal.eligibility).toEqual([
+        "delivery:ineligible:condition+condition+condition",
+        "paid:ineligible:condition+condition",
+      ]);
+    }
 
     const composed = harness({
       label: "nom002-0700",
@@ -1633,11 +1665,9 @@ describe("GH-374 TC-POL-NOM-002 the corrected policy resolves a weekday and refu
       expect(delivery.verdict).toBe("ineligible");
       const deliveryBlockers = delivery.blockers;
       if (!Array.isArray(deliveryBlockers)) throw new Error("expected the delivery blockers");
-      expect(deliveryBlockers).toHaveLength(2);
-      for (const blocker of deliveryBlockers) {
-        expect(asRecord(blocker).kind).toBe("condition");
-        expect(asRecord(blocker).value).toBe("peak-window");
-      }
+      expect(deliveryBlockers).toHaveLength(1);
+      expect(asRecord(deliveryBlockers[0]).kind).toBe("condition");
+      expect(asRecord(deliveryBlockers[0]).value).toBe("peak-window");
       const paid = asRecord(eligibility.find((entry) => asRecord(entry).profile === "paid"));
       expect(paid.verdict).toBe("ineligible");
       const paidBlockers = paid.blockers;

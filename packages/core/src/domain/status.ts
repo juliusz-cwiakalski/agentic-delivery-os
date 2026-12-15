@@ -33,6 +33,7 @@ import {
   STATUS_MAX_OPEN_PULL_REQUESTS,
   STATUS_MAX_PARKED_CHANGES,
   STATUS_MAX_PIPELINE_RUNS,
+  STATUS_MAX_PROFILE_PEAK_POLICIES,
   STATUS_MAX_PROVIDER_ENTRIES,
   STATUS_MAX_PROVIDER_PARKS,
   STATUS_MAX_READY_ITEMS,
@@ -69,6 +70,7 @@ import {
   type StatusProviderConfigRead,
   type StatusProviderEntry,
   type StatusProviderPark,
+  type StatusProfilePeakPolicy,
   type StatusPullRequestItem,
   type StatusReadFailure,
   type StatusReadyItem,
@@ -1278,6 +1280,11 @@ const compareProviderParks = (left: StatusProviderPark, right: StatusProviderPar
   return compareText(left.name, right.name);
 };
 
+const comparePeakPolicies = (
+  left: StatusProfilePeakPolicy,
+  right: StatusProfilePeakPolicy,
+): number => compareText(left.profile, right.profile);
+
 const providersSection = (facts: StatusFacts): StatusSection => {
   const configRead = facts.providers.config;
   const parkRead = facts.providers.parks;
@@ -1387,6 +1394,11 @@ const providersSection = (facts: StatusFacts): StatusSection => {
   }));
   const rankedParks = [...providerParks].sort(compareProviderParks);
   const renderedParks = capped(rankedParks, STATUS_MAX_PROVIDER_PARKS);
+  const rankedPeakPolicies = [...(configRead.peakPolicies ?? [])].sort(comparePeakPolicies);
+  const renderedPeakPolicies = capped(
+    rankedPeakPolicies,
+    STATUS_MAX_PROFILE_PEAK_POLICIES,
+  );
   const chainPark = activeParks.find(
     (park) => park.subjectKind === "chain" && park.subjectName === chainInfo.name,
   );
@@ -1406,8 +1418,11 @@ const providersSection = (facts: StatusFacts): StatusSection => {
         };
 
   const omitted =
-    entries.length - renderedEntries.length + providerParks.length - renderedParks.length;
-  const total = entries.length + providerParks.length;
+    entries.length -
+    renderedEntries.length +
+    (providerParks.length - renderedParks.length) +
+    (rankedPeakPolicies.length - renderedPeakPolicies.length);
+  const total = entries.length + providerParks.length + rankedPeakPolicies.length;
   const truncated = omitted > 0;
   if (truncated) reasons.push("source-truncated");
   const state: StatusSectionState = parkFailure ? "degraded" : "observed";
@@ -1431,6 +1446,7 @@ const providersSection = (facts: StatusFacts): StatusSection => {
     chain,
     entries: renderedEntries,
     parks: renderedParks,
+    ...(renderedPeakPolicies.length === 0 ? {} : { peakPolicies: renderedPeakPolicies }),
     ...(laneParks.length === 0 ? {} : { laneParks }),
   };
 };
@@ -2084,6 +2100,9 @@ export const renderStatusHuman = (digest: StatusDigest, brand: BrandIdentity): s
     lines.push(
       `providers  ${providers.state}  chain ${chain} | active parks ${parkCount} | ${entries} entries${truncationSuffix(providers)}${prerequisiteSuffix(providers)}${ownerHoldSuffix(providers)}`,
     );
+    for (const policy of providers.peakPolicies ?? []) {
+      lines.push(`peak-policy ${policy.profile} ${policy.mode} windows=${String(policy.windowCount)}`);
+    }
   }
 
   const parked = digest.sections.find((section) => section.id === "parked-work");
