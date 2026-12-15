@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-528"
-revision: 18
+revision: 19
 generatedBy: "contract add@0.1.0"
 title: "Manage lane worktrees under a configurable external hierarchy and define scoped local state"
 kind: "feature"
