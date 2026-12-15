@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-529"
-revision: 30
-generatedBy: "contract set@0.1.0"
+revision: 31
+generatedBy: "contract add@0.1.0"
 title: "Centralize provider peak defaults with per-profile toggle and override"
 kind: "feature"
 changeType: "feat"
