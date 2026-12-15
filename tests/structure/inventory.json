@@ -121,6 +121,7 @@
     "src/contracts/verify-gates.ts",
     "src/contracts/watchdog.ts",
     "src/contracts/workflow.ts",
+    "src/domain/acceptance-guard.ts",
     "src/domain/action-aging.ts",
     "src/domain/action-closure.ts",
     "src/domain/action-filing.ts",

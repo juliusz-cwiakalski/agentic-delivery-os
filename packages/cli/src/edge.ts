@@ -109,6 +109,7 @@ import {
 import { createIntlZonePort } from "@delivery-os/adapters/time-zone";
 import {
   type ActionArtifactVerdict,
+  acceptancePhaseOrderInputOf,
   actionArtifactPlaneOpen,
   actionListEntry,
   actionWindowEntries,
@@ -1054,12 +1055,14 @@ const resolvePlanRead = (
     work: contract.document.work,
     ...(notesValue === undefined ? {} : { variant: notesValue.variant }),
   });
-  return {
-    ok: true,
+  const projectedRead = {
+    ok: true as const,
     artifact,
     text: emitProjectedPlan(projected),
-    origin: "contract-projection",
+    origin: "contract-projection" as const,
+    acceptance: acceptancePhaseOrderInputOf(contract.document),
   };
+  return projectedRead;
 };
 
 /**

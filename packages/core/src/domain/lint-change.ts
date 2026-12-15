@@ -23,6 +23,7 @@ import {
   type ContractMilestoneExpectation,
   type ContractPath,
 } from "#contracts";
+import { acceptancePhaseOrderInputOf, acceptancePhaseOrderViolation } from "./acceptance-guard.js";
 import { identifierViolations } from "./change-open-items.js";
 import { decideCommandPolicy } from "./command-policy.js";
 import { checkStepPaths, compactContract, effectiveStepPaths } from "./contract-compact-form.js";
@@ -336,6 +337,15 @@ export const joinProofs = (document: ContractDocument): readonly LintChangeFindi
         detail: issue.detail,
       });
     }
+  }
+  const acceptanceViolation = acceptancePhaseOrderViolation(acceptancePhaseOrderInputOf(document));
+  if (acceptanceViolation !== undefined) {
+    findings.push({
+      code: "change.schema.invalid",
+      field: acceptanceViolation.field,
+      identifier: acceptanceViolation.phaseId,
+      detail: acceptanceViolation.detail,
+    });
   }
   for (const [index, phase] of document.work.phases.entries()) {
     const problem = phaseTitleViolation(phase.title);
@@ -1107,6 +1117,21 @@ export const lintChange = (runtime: LintChangeRuntime, changeRef: string): LintC
     switch (stepId) {
       case "parse-and-schema": {
         const parsed = parseStep(runtime, read.bytes);
+        const guardFailure = parsed.findings.find((finding) =>
+          finding.field.startsWith("proofs.obligations"),
+        );
+        if (parsed.document === undefined && guardFailure !== undefined) {
+          // AC-01: an obligation-guard refusal at the parse step writes no
+          // report and no gate.outcome event; the refusal names field and id.
+          return {
+            ok: false,
+            code: guardFailure.code,
+            field: guardFailure.field,
+            detail: `${read.file}: step parse-and-schema raised ${guardFailure.code} at ${guardFailure.field}: ${guardFailure.detail}`,
+            remediationHint: changeFolderRecoveryGuidance(read.folder),
+            writtenBytes: 0,
+          };
+        }
         document = parsed.document;
         const metadata =
           parsed.document === undefined || parsed.findings.length > 0

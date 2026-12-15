@@ -29,6 +29,7 @@ import {
   type ContractFact,
   type ContractMilestoneExpectation,
 } from "#contracts";
+import { acceptancePhaseOrderInputOf, acceptancePhaseOrderViolation } from "./acceptance-guard.js";
 import {
   type CitedCommand,
   type CommandReviewerRecord,
@@ -1016,21 +1017,36 @@ export const runPreflight = async (
         })
       : undefined;
 
-  if (budget !== undefined || document === undefined || !document.ok) {
+  const acceptanceViolation =
+    budget === undefined && document !== undefined && document.ok
+      ? acceptancePhaseOrderViolation(acceptancePhaseOrderInputOf(document.document))
+      : undefined;
+  if (
+    budget !== undefined ||
+    document === undefined ||
+    !document.ok ||
+    acceptanceViolation !== undefined
+  ) {
     const failure =
-      budget !== undefined
-        ? { code: budget.code, field: budget.field, detail: budget.detail }
-        : document !== undefined && !document.ok
-          ? {
-              code: document.failures[0]?.code ?? "change.schema.invalid",
-              field: document.failures[0]?.field ?? "<document>",
-              detail: document.failures[0]?.detail ?? "the contract does not parse",
-            }
-          : {
-              code: "change.schema.invalid",
-              field: "<document>",
-              detail: `the contract does not parse as YAML 1.2 (the cap is ${String(CONTRACT_MAX_BYTES)} bytes)`,
-            };
+      acceptanceViolation !== undefined
+        ? {
+            code: "change.schema.invalid",
+            field: acceptanceViolation.field,
+            detail: acceptanceViolation.detail,
+          }
+        : budget !== undefined
+          ? { code: budget.code, field: budget.field, detail: budget.detail }
+          : document !== undefined && !document.ok
+            ? {
+                code: document.failures[0]?.code ?? "change.schema.invalid",
+                field: document.failures[0]?.field ?? "<document>",
+                detail: document.failures[0]?.detail ?? "the contract does not parse",
+              }
+            : {
+                code: "change.schema.invalid",
+                field: "<document>",
+                detail: `the contract does not parse as YAML 1.2 (the cap is ${String(CONTRACT_MAX_BYTES)} bytes)`,
+              };
     const missEntry = miss({
       category: "fact",
       check: "citations",

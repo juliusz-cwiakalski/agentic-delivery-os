@@ -1801,6 +1801,18 @@ export {
   resolveMutationObligation,
   runObligationMutation,
 } from "./obligation-mutate.js";
+
+// The security/data acceptance phase-order guard (GH-438 PH-02; AC-08).
+export {
+  ACCEPTANCE_PHASE_ORDER_FLAGS,
+  acceptancePhaseOrderInputOf,
+  acceptancePhaseOrderViolation,
+  type AcceptancePhaseOrderDocument,
+  type AcceptancePhaseOrderInput,
+  type AcceptancePhaseOrderPhase,
+  type AcceptancePhaseOrderViolation,
+} from "./acceptance-guard.js";
+
 // The obligation status, red-kind and guard rules (GH-438 PH-02; AC-01, AC-03).
 export {
   classifyObligationRun,

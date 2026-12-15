@@ -47,6 +47,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "resolveMutationObligation",
     "runObligationMutation",
   ],
+  "core/src/domain/acceptance-guard.ts": [
+    "ACCEPTANCE_PHASE_ORDER_FLAGS",
+    "acceptancePhaseOrderInputOf",
+    "acceptancePhaseOrderViolation",
+  ],
   "core/src/domain/obligation-status.ts": [
     "classifyObligationRun",
     "isGreenObligationStatus",
