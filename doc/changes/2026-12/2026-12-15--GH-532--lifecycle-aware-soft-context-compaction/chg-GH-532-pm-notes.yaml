@@ -73,3 +73,6 @@ notes:
   - text: "Retro — shared-host contention forced repeated full aggregate gate reruns (~33-48 min each) that each failed only a different load-sensitive timing test (5s Bun timeouts, latency floors, concurrency rehearsal) while all GH-532 suites passed. Prevent recurrence: use the disclosed local BUN_OPTIONS timeout accommodation, check host load first, and isolate confirmed host-load-sensitive timing suites instead of rerunning the whole battery."
     type: retro
     date: "2026-12-15"
+  - text: "Delivery PH-05 complete by @coder: steps PH-05-S01 350aa57b, PH-05-S02 2ddde45c3, PH-05-S03 0b97c62da; no separate phase commit (tree clean after step commits); delivery complete recorded in 20b6fdffd. Verify: cmd-doc-conformance 91/91 PASS, ts-aggregate `pnpm check` with disclosed accommodation (16,306 pass, 4 skip, two host-load-sensitive tests pass isolated; changeset-precheck satisfied five-package minor changeset with testkit absent), doc-distribution-guard PASS (96 docs, no drift), acceptance suite passing. No dependency, package or CI job added. Fold moved to review, agent reviewer."
+    type: info
+    date: "2026-12-15"
