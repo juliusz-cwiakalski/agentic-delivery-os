@@ -92,6 +92,22 @@ const nextFree = (stored: readonly number[], taken: Set<number>): number => {
   return next;
 };
 
+/**
+ * The phase identifier rule (GH-526 DEC-01): contract phases start at PH-01.
+ *
+ * A numeric zero phase id such as PH-00 is refused naming the PH-01 convention,
+ * so a form or stored document never carries an ordinal that collides with the
+ * first phase. A non-matching id is left to the register grammar.
+ */
+export const phaseIdentifierViolation = (id: string): string | undefined => {
+  const trimmed = id.trim();
+  const digits = /^PH-([0-9]+)$/u.exec(trimmed);
+  if (digits === null) return undefined;
+  const value = Number.parseInt(digits[1] as string, 10);
+  if (value > 0) return undefined;
+  return `${trimmed} is not a phase identifier: phase identifiers start at PH-01 (the PH-01 convention numbers the first phase PH-01)`;
+};
+
 /** Render an identifier at the width the register row declares. */
 export const formatContractIdentifier = (prefix: string, value: number, width: number): string =>
   `${prefix}-${String(value).padStart(width, "0")}`;

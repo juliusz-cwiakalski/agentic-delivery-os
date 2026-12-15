@@ -24,9 +24,15 @@ import {
   type ChangeRepositoryPort,
   type ChangeStoreLocation,
   type ChangeWriterRole,
+  COMMIT_MAX_SUBJECT_CHARS,
+  CONTRACT_ACCESS_VALUES,
+  CONTRACT_DEFAULT_ACCESS,
+  CONTRACT_DEFAULT_EDIT,
+  CONTRACT_EDIT_VALUES,
   CONTRACT_FLAGS,
   CONTRACT_MAX_BYTES,
   CONTRACT_OWNER_FLAGS,
+  CONTRACT_PATH_SYNC_MAX_ENTRIES,
   CONTRACT_PM_REMOVABLE_FLAGS,
   CONTRACT_SCHEMA_ID,
   CONTRACT_SECTIONS,
@@ -65,20 +71,25 @@ import {
 } from "./command-policy.js";
 import { compactContract } from "./contract-compact-form.js";
 import { LEGACY_ARTIFACT_SUFFIXES } from "./contract-compatibility.js";
+import { commitTypeForPhase } from "./commit-skeleton.js";
 import type { ContractYamlPort } from "./contract-document.js";
 import {
   checkContractBytes,
   emitContractDocument,
   parseContractValue,
+  phaseTitleViolation,
 } from "./contract-document.js";
 import {
   allocateIdentifiers,
   type ContractIdentifierMapping,
   parseStepIdentifier,
+  phaseIdentifierViolation,
 } from "./contract-identifiers.js";
+import { deriveContractPlan } from "./contract-scope.js";
+import { validatePlanValue } from "./plan-validate.js";
 
-/** The four writing verbs (F-2). */
-export const CONTRACT_WRITE_VERBS = ["set", "add", "revise", "classify"] as const;
+/** The writing verbs (F-2, GH-526 DEC-03). */
+export const CONTRACT_WRITE_VERBS = ["set", "add", "revise", "classify", "path-sync"] as const;
 
 /** One writing verb. */
 export type ContractWriteVerb = (typeof CONTRACT_WRITE_VERBS)[number];
@@ -466,6 +477,7 @@ const prepareSetSections = (input: {
 /** The section a verb writes when the invocation names none. */
 export const contractSectionsOf = (request: ContractWriteRequest): readonly ContractSection[] => {
   if (request.verb === "classify") return ["flags"];
+  if (request.verb === "path-sync") return ["work"];
   if (request.section !== undefined) {
     return (CONTRACT_SECTIONS as readonly string[]).includes(request.section)
       ? [request.section as ContractSection]
@@ -473,6 +485,9 @@ export const contractSectionsOf = (request: ContractWriteRequest): readonly Cont
   }
   return CONTRACT_AUTHOR_SECTIONS;
 };
+
+/** The roles that may call the bounded path-sync verb (GH-526 DEC-03). */
+const CONTRACT_PATH_SYNC_ROLES: readonly ChangeWriterRole[] = ["contract-author", "coder"];
 
 /** One write form: the decoded `--from-file` value. */
 export type ContractWriteForm = {
@@ -482,6 +497,12 @@ export type ContractWriteForm = {
   readonly items?: readonly unknown[];
   readonly supersedes?: string;
   readonly document?: unknown;
+  /** The one existing phase a path-sync names (GH-526 DEC-03). */
+  readonly phase?: string;
+  /** The compact path entries a path-sync adds. */
+  readonly add?: readonly unknown[];
+  /** The compact path entries a path-sync removes. */
+  readonly remove?: readonly unknown[];
 };
 
 /** The evidence a classification cites (DEC-17). */
@@ -564,6 +585,12 @@ export type ContractWriteRuntime = {
    * Absent compacts every inline command to a definition.
    */
   readonly gateNames?: readonly string[];
+  /**
+   * Whether one declared path is an existing directory in the worktree (GH-526
+   * API-4). Absent skips only the bare-directory trailing-slash check; the PH-00,
+   * phase-title and projected-plan invariants still run.
+   */
+  readonly pathIsDirectory?: (path: string) => boolean;
 };
 
 /** The successful write's report: the transaction's facts plus the write's own. */
@@ -882,6 +909,21 @@ export const parseContractWriteForm = (
       items = value.items;
     }
   }
+  const phase = value.phase === undefined ? undefined : line(value.phase);
+  if (value.phase !== undefined && phase === undefined) {
+    failures.push(failure("change.schema.invalid", "form.phase", "expected a one-line phase id"));
+  }
+  const addList = (name: "add" | "remove"): readonly unknown[] | undefined => {
+    const raw = value[name];
+    if (raw === undefined) return undefined;
+    if (!Array.isArray(raw)) {
+      failures.push(failure("change.schema.invalid", `form.${name}`, "expected a list"));
+      return undefined;
+    }
+    return raw;
+  };
+  const add = addList("add");
+  const remove = addList("remove");
   if (failures.length > 0) return { ok: false, failures };
   return {
     ok: true,
@@ -892,6 +934,9 @@ export const parseContractWriteForm = (
       ...(value.item === undefined ? {} : { item: value.item }),
       ...(items === undefined ? {} : { items }),
       ...(value.document === undefined ? {} : { document: value.document }),
+      ...(phase === undefined ? {} : { phase }),
+      ...(add === undefined ? {} : { add }),
+      ...(remove === undefined ? {} : { remove }),
     },
   };
 };
@@ -1014,6 +1059,249 @@ const mergeSource = (request: ContractWriteRequest): unknown => {
 };
 
 /**
+ * Refuse a form-carried PH-00 before add/revise unknown-identifier handling can
+ * mask it (GH-526 AC-01). The field is the form item's `work.phases[i].id`.
+ */
+const formPhaseIdentifierFailure = (request: ContractWriteRequest): ContractFailure | undefined => {
+  if (request.verb === "set") {
+    if (request.section !== undefined && request.section !== "work") return undefined;
+    const source = mergeSource(request);
+    if (!isRecord(source)) return undefined;
+    const work = source.work;
+    if (!isRecord(work) || !Array.isArray(work.phases)) return undefined;
+    for (const [index, item] of work.phases.entries()) {
+      if (!isRecord(item)) continue;
+      const id = line(item.id);
+      if (id === undefined) continue;
+      const violation = phaseIdentifierViolation(id);
+      if (violation !== undefined) {
+        return failure("change.schema.invalid", `work.phases[${String(index)}].id`, violation);
+      }
+    }
+    return undefined;
+  }
+  if (request.verb !== "add" && request.verb !== "revise") return undefined;
+  if (request.section !== "work") return undefined;
+  const form = request.form ?? {};
+  const incoming = itemsOf(form);
+  for (const [index, item] of incoming.entries()) {
+    if (!isRecord(item)) continue;
+    const id = line(item.id);
+    if (id === undefined) continue;
+    const violation = phaseIdentifierViolation(id);
+    if (violation !== undefined) {
+      return failure("change.schema.invalid", `work.phases[${String(index)}].id`, violation);
+    }
+  }
+  const updateId = request.itemId ?? form.supersedes;
+  if (updateId !== undefined) {
+    const violation = phaseIdentifierViolation(updateId);
+    if (violation !== undefined) {
+      return failure("change.schema.invalid", "work.phases[0].id", violation);
+    }
+  }
+  return undefined;
+};
+
+const lowerFirst = (value: string): string =>
+  value.length === 0 ? value : `${value.charAt(0).toLowerCase()}${value.slice(1)}`;
+
+/** The derived phase commit-subject rule and its UTF-16 title bound (GH-526 AC-04). */
+const phaseTitleBoundViolation = (
+  phaseId: string,
+  title: string,
+  changeRef: string,
+): string | undefined => {
+  const type = commitTypeForPhase(phaseId);
+  const trimmed = title.trim();
+  const maxTitle = COMMIT_MAX_SUBJECT_CHARS - 4 - type.length - changeRef.length;
+  const bound =
+    `${String(maxTitle)} UTF-16 code units (68 - type.length(${String(type.length)}) - changeRef.length(${String(changeRef.length)})) ` +
+    `for ${type} (${String(COMMIT_MAX_SUBJECT_CHARS)}-code-unit subject cap)`;
+  const grammar = phaseTitleViolation(title);
+  if (grammar !== undefined) {
+    return `${grammar}; the maximum phase title length is ${bound}`;
+  }
+  const subject = `${type}(${changeRef}): ${lowerFirst(trimmed)}`;
+  if (trimmed.length <= maxTitle && subject.length <= COMMIT_MAX_SUBJECT_CHARS) {
+    return undefined;
+  }
+  return (
+    `the phase title is ${String(trimmed.length)} UTF-16 code units and the derived phase commit subject ` +
+    `'${subject}' is ${String(subject.length)} UTF-16 code units, exceeding the ${String(COMMIT_MAX_SUBJECT_CHARS)}-code-unit cap; ` +
+    `the maximum phase title length is ${bound}`
+  );
+};
+
+/** A bare directory path without a trailing slash is refused (GH-526 AC-03). */
+const pathDirectoryFailure = (
+  path: string,
+  field: string,
+  pathIsDirectory: ((path: string) => boolean) | undefined,
+): ContractFailure | undefined => {
+  if (pathIsDirectory === undefined) return undefined;
+  const trimmed = path.trim();
+  if (
+    trimmed.length === 0 ||
+    trimmed.endsWith("/") ||
+    trimmed.includes("*") ||
+    trimmed.includes("?")
+  ) {
+    return undefined;
+  }
+  if (!pathIsDirectory(trimmed)) return undefined;
+  return failure(
+    "change.schema.invalid",
+    field,
+    `the declared path ${trimmed} is a directory; a directory path must end with a trailing slash (${trimmed}/)`,
+  );
+};
+
+/** The stored path string of one compact entry, or undefined when it is malformed. */
+const storedPathText = (entry: unknown): string | undefined => {
+  if (typeof entry === "string") return entry;
+  return isRecord(entry) ? line(entry.path) : undefined;
+};
+
+/** Validate one compact path-sync entry and return its path. */
+const compactPathEntryPath = (
+  entry: unknown,
+  field: string,
+):
+  | { readonly ok: true; readonly path: string }
+  | { readonly ok: false; readonly failure: ContractFailure } => {
+  if (typeof entry === "string") {
+    const path = line(entry);
+    return path === undefined
+      ? {
+          ok: false,
+          failure: failure("change.schema.invalid", field, "a path is a non-empty one-line string"),
+        }
+      : { ok: true, path };
+  }
+  if (!isRecord(entry)) {
+    return {
+      ok: false,
+      failure: failure(
+        "change.schema.invalid",
+        field,
+        "expected a path or a compact path entry {path, access?, edit?}",
+      ),
+    };
+  }
+  for (const key of Object.keys(entry)) {
+    if (key !== "path" && key !== "access" && key !== "edit") {
+      return {
+        ok: false,
+        failure: failure("change.schema.invalid", `${field}.${key}`, "undeclared field"),
+      };
+    }
+  }
+  const path = line(entry.path);
+  if (path === undefined) {
+    return {
+      ok: false,
+      failure: failure("change.schema.invalid", `${field}.path`, "expected a one-line path"),
+    };
+  }
+  if ("access" in entry) {
+    if (
+      typeof entry.access !== "string" ||
+      !(CONTRACT_ACCESS_VALUES as readonly string[]).includes(entry.access)
+    ) {
+      return {
+        ok: false,
+        failure: failure(
+          "change.schema.invalid",
+          `${field}.access`,
+          `expected one of ${CONTRACT_ACCESS_VALUES.join(", ")}`,
+        ),
+      };
+    }
+    if (entry.access === CONTRACT_DEFAULT_ACCESS) {
+      return {
+        ok: false,
+        failure: failure(
+          "change.schema.invalid",
+          `${field}.access`,
+          "a redundant default; a bare path already means write",
+        ),
+      };
+    }
+  }
+  if ("edit" in entry) {
+    if (
+      typeof entry.edit !== "string" ||
+      !(CONTRACT_EDIT_VALUES as readonly string[]).includes(entry.edit)
+    ) {
+      return {
+        ok: false,
+        failure: failure(
+          "change.schema.invalid",
+          `${field}.edit`,
+          `expected one of ${CONTRACT_EDIT_VALUES.join(", ")}`,
+        ),
+      };
+    }
+    if (entry.edit === CONTRACT_DEFAULT_EDIT) {
+      return {
+        ok: false,
+        failure: failure(
+          "change.schema.invalid",
+          `${field}.edit`,
+          "a redundant default; a bare path already means modify",
+        ),
+      };
+    }
+  }
+  return { ok: true, path };
+};
+
+/** One pure write-time invariant validator for set, add, revise and path-sync (DEC-02). */
+const writeInvariantViolation = (
+  document: ContractDocument,
+  request: ContractWriteRequest,
+  pathIsDirectory: ((path: string) => boolean) | undefined,
+): ContractFailure | undefined => {
+  for (const [phaseIndex, phase] of document.work.phases.entries()) {
+    const phaseField = `work.phases[${String(phaseIndex)}]`;
+    const idViolation = phaseIdentifierViolation(phase.id);
+    if (idViolation !== undefined) {
+      return failure("change.schema.invalid", `${phaseField}.id`, idViolation);
+    }
+    const titleViolation = phaseTitleBoundViolation(phase.id, phase.title, request.changeRef);
+    if (titleViolation !== undefined) {
+      return failure("change.phase.title.invalid", `${phaseField}.title`, titleViolation);
+    }
+    for (const [pathIndex, entry] of phase.paths.entries()) {
+      const directory = pathDirectoryFailure(
+        entry.path,
+        `${phaseField}.paths[${String(pathIndex)}].path`,
+        pathIsDirectory,
+      );
+      if (directory !== undefined) return directory;
+    }
+    for (const [stepIndex, step] of phase.steps.entries()) {
+      for (const [pathIndex, entry] of (step.paths ?? []).entries()) {
+        const directory = pathDirectoryFailure(
+          entry.path,
+          `${phaseField}.steps[${String(stepIndex)}].paths[${String(pathIndex)}].path`,
+          pathIsDirectory,
+        );
+        if (directory !== undefined) return directory;
+      }
+    }
+  }
+  const plan = deriveContractPlan({ changeRef: request.changeRef, work: document.work });
+  const validated = validatePlanValue(plan, request.changeRef);
+  const first = validated.errors[0];
+  if (first === undefined) return undefined;
+  const phase = first.phase === undefined ? "" : ` at phase ${String(first.phase)}`;
+  const detail = `${first.code}: ${first.field} ${first.problem}${first.detail === undefined ? "" : ` (${first.detail})`}${phase}`;
+  return failure("change.schema.invalid", `plan.${first.field}`, detail);
+};
+
+/**
  * Compose the next contract value from the stored document and the request.
  *
  * Plain data in, plain data out; the delivered parser is the only validator, so
@@ -1031,6 +1319,8 @@ const mergeContractValue = (
   const failures: ContractFailure[] = [];
   let value: Record<string, unknown>;
   const reason = request.reason ?? `${request.verb} write`;
+  const formPhaseFailure = formPhaseIdentifierFailure(request);
+  if (formPhaseFailure !== undefined) return { ok: false, failures: [formPhaseFailure] };
 
   if (request.verb === "set") {
     const source = mergeSource(request);
@@ -1170,6 +1460,149 @@ const mergeContractValue = (
   value = JSON.parse(JSON.stringify(stored)) as Record<string, unknown>;
   // F-28: the stored provenance names the verb that wrote this revision.
   value.generatedBy = request.generatedBy;
+
+  if (request.verb === "path-sync") {
+    const form = request.form ?? {};
+    const phaseId = line(form.phase);
+    if (phaseId === undefined) {
+      return {
+        ok: false,
+        failures: [
+          failure(
+            "change.schema.invalid",
+            "form.phase",
+            "the path-sync form names one existing phase id",
+          ),
+        ],
+      };
+    }
+    const rawAdd = form.add ?? [];
+    const rawRemove = form.remove ?? [];
+    if (!Array.isArray(rawAdd) || !Array.isArray(rawRemove)) {
+      return {
+        ok: false,
+        failures: [failure("change.schema.invalid", "form", "add and remove are lists")],
+      };
+    }
+    if (rawAdd.length === 0 && rawRemove.length === 0) {
+      return {
+        ok: false,
+        failures: [
+          failure(
+            "change.schema.invalid",
+            "form",
+            "the path-sync form adds or removes at least one path",
+          ),
+        ],
+      };
+    }
+    if (rawAdd.length > CONTRACT_PATH_SYNC_MAX_ENTRIES) {
+      return {
+        ok: false,
+        failures: [
+          failure(
+            "change.schema.invalid",
+            "form.add",
+            `a path-sync list holds at most ${String(CONTRACT_PATH_SYNC_MAX_ENTRIES)} entries`,
+          ),
+        ],
+      };
+    }
+    if (rawRemove.length > CONTRACT_PATH_SYNC_MAX_ENTRIES) {
+      return {
+        ok: false,
+        failures: [
+          failure(
+            "change.schema.invalid",
+            "form.remove",
+            `a path-sync list holds at most ${String(CONTRACT_PATH_SYNC_MAX_ENTRIES)} entries`,
+          ),
+        ],
+      };
+    }
+    const adds: { readonly entry: unknown; readonly path: string }[] = [];
+    for (const [index, entry] of rawAdd.entries()) {
+      const parsed = compactPathEntryPath(entry, `form.add[${String(index)}]`);
+      if (!parsed.ok) return { ok: false, failures: [parsed.failure] };
+      adds.push({ entry, path: parsed.path });
+    }
+    const removals: string[] = [];
+    for (const [index, entry] of rawRemove.entries()) {
+      const parsed = compactPathEntryPath(entry, `form.remove[${String(index)}]`);
+      if (!parsed.ok) return { ok: false, failures: [parsed.failure] };
+      removals.push(parsed.path);
+    }
+    const work = readPath(value, ["work"]);
+    if (!isRecord(work) || !Array.isArray(work.phases)) {
+      return {
+        ok: false,
+        failures: [
+          failure("change.schema.invalid", "work.phases", "the stored work has no phases"),
+        ],
+      };
+    }
+    const phases = work.phases;
+    const storedIds = phases
+      .filter(isRecord)
+      .map((phase) => line(phase.id))
+      .filter((id): id is string => id !== undefined);
+    const phase = phases.find((item) => isRecord(item) && line(item.id) === phaseId);
+    if (!isRecord(phase)) {
+      return {
+        ok: false,
+        failures: [
+          failure(
+            "change.ref.unresolved",
+            "form.phase",
+            `the phase ${phaseId} is not stored; existing phases: ${storedIds.join(", ")}`,
+          ),
+        ],
+      };
+    }
+    const removeSet = new Set(removals);
+    const existingPaths = Array.isArray(phase.paths) ? [...phase.paths] : [];
+    const nextPaths = existingPaths.filter((entry) => {
+      const path = storedPathText(entry);
+      return path === undefined || !removeSet.has(path);
+    });
+    if (Array.isArray(phase.steps)) {
+      for (const step of phase.steps) {
+        if (!isRecord(step) || !Array.isArray(step.paths)) continue;
+        const kept = step.paths.filter((entry) => {
+          const path = storedPathText(entry);
+          return path === undefined || !removeSet.has(path);
+        });
+        if (kept.length === 0) delete step.paths;
+        else step.paths = kept;
+      }
+    }
+    for (const add of adds) {
+      const existingIndex = nextPaths.findIndex((entry) => storedPathText(entry) === add.path);
+      if (existingIndex >= 0) nextPaths[existingIndex] = add.entry;
+      else nextPaths.push(add.entry);
+    }
+    phase.paths = nextPaths;
+    value.revision = current.revision + 1;
+    const parsed = parseContractValue(value, {
+      ...(milestone === undefined ? {} : { milestone }),
+    });
+    if (!parsed.ok) return { ok: false, failures: parsed.failures };
+    return {
+      ok: true,
+      document: parsed.document,
+      mapping: { idempotencyKey: request.idempotencyKey, allocations: [], aliases: {} },
+      sections: ["work"],
+      event: {
+        kind: "contract.written",
+        payload: {
+          revision: parsed.document.revision,
+          sections: ["work"],
+          reason: request.finding === undefined ? reason : `${reason} (${request.finding})`,
+          throughCommand: "path-sync",
+        },
+      },
+    };
+  }
 
   if (request.verb === "classify") {
     const flags = readPath(value, ["flags"]);
@@ -1651,7 +2084,12 @@ const recoverAllocations = (
   // supersede successor, and its replay returns that allocation only because the
   // applied event's payload carries it; on a capsule with no payload reader the
   // fallback would answer [] for a minting revise. The comment states what holds.
-  if (request.verb === "set" || request.verb === "classify" || request.verb === "revise") {
+  if (
+    request.verb === "set" ||
+    request.verb === "classify" ||
+    request.verb === "revise" ||
+    request.verb === "path-sync"
+  ) {
     return [];
   }
   const section = request.section;
@@ -1755,14 +2193,18 @@ export const runContractWrite = async (
     );
   }
   for (const section of sections) {
-    if (!(CONTRACT_SECTION_ROLES[section] as readonly string[]).includes(request.role)) {
+    const allowed =
+      request.verb === "path-sync" ? CONTRACT_PATH_SYNC_ROLES : CONTRACT_SECTION_ROLES[section];
+    if (!(allowed as readonly string[]).includes(request.role)) {
       const finding =
         section === "proofs"
           ? mechanicalFinding({ check: "contract.role", subject: request.changeRef, section })
           : undefined;
       return refusal(
         "change.role.forbidden",
-        `the role ${request.role} has no rights over ${section}`,
+        request.verb === "path-sync"
+          ? `the role ${request.role} has no rights over path-sync; use contract-author or coder`
+          : `the role ${request.role} has no rights over ${section}`,
         nextCommand,
         { field: section, ...(finding === undefined ? {} : { finding }) },
       );
@@ -1914,6 +2356,17 @@ export const runContractWrite = async (
           detail: dangling.detail,
           field: dangling.field,
         } satisfies ChangeTransactionRefusal;
+      }
+      if (request.verb !== "classify") {
+        const invariant = writeInvariantViolation(document, request, runtime.pathIsDirectory);
+        if (invariant !== undefined) {
+          return {
+            ok: false,
+            code: invariant.code,
+            detail: invariant.detail,
+            field: invariant.field,
+          } satisfies ChangeTransactionRefusal;
+        }
       }
       computedVerdict = "clean";
       return undefined;

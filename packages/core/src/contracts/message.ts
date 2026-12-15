@@ -265,7 +265,7 @@ export type ChangeIntakePayload = {
 
 /** `contract.written` payload. */
 export type ContractWrittenPayload = {
-  readonly verb: "set" | "add" | "revise" | "classify";
+  readonly verb: "set" | "add" | "revise" | "classify" | "path-sync";
   readonly sections: readonly string[];
   readonly storedIds: readonly string[];
   readonly allocations: readonly string[];

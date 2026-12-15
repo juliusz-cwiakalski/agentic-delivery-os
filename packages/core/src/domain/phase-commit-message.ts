@@ -24,7 +24,7 @@ import {
   messageMetaOf,
   renderedCommitBody,
 } from "../messages/index.js";
-import { phaseTitleViolation } from "./lint-change.js";
+import { phaseTitleViolation } from "./contract-document.js";
 
 /** The body is a summary, not an essay: fourteen 72-column lines. */
 export const PHASE_COMMIT_BODY_MAX_LINES = 14;

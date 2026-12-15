@@ -4132,3 +4132,207 @@ describe("GH-517 TC-08 the current-truth surfaces state finalization durability"
     expect(failures).toEqual([]);
   });
 });
+
+/**
+ * GH-526 TC-09 — the current-truth reconciliation for the contract write-time
+ * invariant gate and bounded path-sync reconciliation: the five feature pages,
+ * the M6 contract reference page, the command registry and the lifecycle guide
+ * state the gate, the PH-00 refusal, the path-sync verb and the owner-gate
+ * treatment. A self-contained page-claim table in the GH-517 idiom.
+ */
+type Gh526Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale?: readonly string[];
+};
+
+const GH526_PAGES = [
+  "doc/spec/features/feature-contract.md",
+  "doc/spec/features/feature-capsule.md",
+  "doc/spec/features/feature-cli-entrypoint.md",
+  "doc/spec/features/feature-change-write-transaction.md",
+  "doc/spec/features/feature-plan-schema.md",
+  "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-preflight.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
+  "doc/planning/oss-tooling/cli-command-registry.md",
+  "doc/guides/change-lifecycle.md",
+] as const;
+
+const GH526_ROWS: readonly Gh526Row[] = [
+  {
+    page: "doc/spec/features/feature-contract.md",
+    stale: ["Six verbs and no interactive mode", "The section-rights table, the four write verbs"],
+    required: [
+      "The write-time invariant gate",
+      "Seven verbs",
+      "CONTRACT_PATH_SYNC_MAX_ENTRIES",
+      "contract path-sync@0.1.0",
+      "no automatic declaration policy",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    stale: [
+      "the contract write commands (`contract set`, `contract add`, `contract revise`), and `jaiship state migrate`",
+    ],
+    required: [
+      "`contract path-sync` is a `contract.written` producer beside `contract set`, `contract add` and `contract revise`",
+      "the contract write commands (`contract set`, `contract add`, `contract revise`, `contract path-sync`), and `jaiship state migrate`",
+      '`throughCommand: "path-sync"`',
+      "`generatedBy: contract path-sync@0.1.0`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-cli-entrypoint.md",
+    stale: ["| `contract` | `set`, `add`, `revise`, `classify`, `show`, `ids` |"],
+    required: [
+      "| `contract` | `set`, `add`, `revise`, `path-sync`, `classify`, `show`, `ids` |",
+      "`contract set`, `add`, `revise`, `path-sync`, `classify`, `show` and `ids` reach their handler",
+      "`contract path-sync <ref> --from-file <form> --role <contract-author|coder>`",
+      "shared write-time invariant gate refuses `PH-00`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-change-write-transaction.md",
+    stale: ["The contract hook set and the four write verbs"],
+    required: [
+      "Every contract write verb (`contract set`, `contract add`, `contract revise`, `contract classify` and `contract path-sync`) runs through this one transaction.",
+      "the writing verbs (`set`, `add`, `revise`, `classify`, `path-sync`)",
+      '`contract path-sync` carries `throughCommand: "path-sync"` with `sections: ["work"]`',
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-plan-schema.md",
+    stale: ["Duplicate ids are `plan.schema.invalid`."],
+    required: [
+      "projects as ordinal 0",
+      "excluded from duplicate detection",
+      "reports only the invalid positive id at phase 1",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md",
+    required: [
+      "step 4 of `lint change` reads the stored declared work paths including those added by path-sync",
+      "change.paths.not-started",
+      "`change.map.protected`/`change.map.narrowed`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    stale: ["with the type the skeleton declares. The stored phase title stays capitalized"],
+    required: [
+      "maximum phase title length is `68 - type.length - changeRef.length` code units",
+      "owner gates materialized with `blockers sync <ref>`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-preflight.md",
+    required: ["The write-time invariant gate precedes preflight"],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
+    stale: ["Six verbs, one work-item reference"],
+    required: ["## Write-time invariant gate", "## Owner gates", "Seven verbs"],
+  },
+  {
+    page: "doc/planning/oss-tooling/cli-command-registry.md",
+    stale: ["The change contract family (M6, GH-435): `set`"],
+    required: [
+      "GH-526 (`path-sync`, write-time invariant gate)",
+      "The shared write-time invariant gate refuses a `PH-00` phase id",
+    ],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    stale: ["`PH-` phases, `PH-<nn>-S<nn>` steps, paths, verify commands"],
+    required: [
+      "no owner signature is recorded for this change yet (GH-526)",
+      "rollback plan add-on",
+      "naming the `PH-01` convention",
+      "trailing slash",
+      "68 - type.length - changeRef.length",
+      "The contract write-time invariant gate.",
+      "Owner gates are materialized and signed by the owner before completion.",
+      "jaiship contract path-sync <workItemRef> --from-file <form> --role coder",
+    ],
+  },
+];
+
+export const gh526Violations = (
+  rows: readonly Gh526Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH526_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-526 page set is not the declared eleven");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    for (const phrase of row.stale ?? []) {
+      if (text.includes(phrase)) failures.push(`${row.page}: stale phrase present: ${phrase}`);
+    }
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`${row.page}: missing required phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-526 TC-09 the current-truth surfaces state the write-time invariant gate and path-sync", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the eleven declared pages are reconciled in both directions", () => {
+    expect(gh526Violations(GH526_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every stale arm fails by name", () => {
+    expect(gh526Violations(GH526_ROWS.slice(0, 10), pageText).join("\n")).toContain(
+      "is not the declared eleven",
+    );
+    const failures: string[] = [];
+    for (const row of GH526_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale ?? []) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh526Violations(GH526_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every required arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH526_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? original.split(phrase).join("") : pageText(page);
+        const found = gh526Violations(GH526_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});

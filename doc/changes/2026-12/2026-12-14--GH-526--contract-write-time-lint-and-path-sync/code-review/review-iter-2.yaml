@@ -1,0 +1,45 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-526
+branch: fix/GH-526/contract-write-time-lint-and-path-sync
+base_ref: b31990a8e
+head_sha: 3bae16ddf
+status: PASS
+summary: >-
+  Targeted round-2 re-review after remediation (contract revision 26 adds
+  PH-03-S04 and PH-03-S05; commits 1026c908a, 6fa34143a, phase commit 97a19c6c6).
+  All three round-1 findings are verified addressed. RFIND-08: biome format is
+  clean over all 3910 files (the nine files are reformatted), and pnpm typecheck
+  passes; the full pnpm check aggregate remains the quality-gates state's gate.
+  RFIND-09: the three stale current-truth pages are reconciled
+  (feature-capsule.md producer table and contract-write paragraph,
+  feature-cli-entrypoint.md verb table and handler paragraph,
+  feature-change-write-transaction.md verb/transaction paragraphs), added to
+  PH-03 declared paths, and pinned by extended GH-526 doc-conformance
+  assertions; cmd-docs passes 106/0. RFIND-10: lint-change.ts imports
+  phaseTitleViolation directly with contiguous imports; the remaining comment is
+  the VFACT-07 anchor and is not a defect. plan validate is valid, all PH-03
+  steps S01..S05 are recorded done, and no new material finding exists. Verdict
+  PASS.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+verification:
+  commands:
+    - "pnpm format:check — pass (3910 files)"
+    - "bun test tests/checks/doc-conformance.test.ts tests/checks/help-guide-coverage.test.ts tests/checks/contract-plugin-current.test.ts — 106 pass / 0 fail"
+    - "pnpm typecheck — pass"
+    - "jaiship plan validate GH-526 — valid"
+  resolved:
+    - "RFIND-08 — 9 files formatted; format:check green"
+    - "RFIND-09 — feature-capsule.md, feature-cli-entrypoint.md, feature-change-write-transaction.md reconciled and declared in PH-03"
+    - "RFIND-10 — alias/const removed; direct phaseTitleViolation import"
+findings: []
+reviewed_at: 2026-12-14T22:55:00Z
+next_step: PROCEED

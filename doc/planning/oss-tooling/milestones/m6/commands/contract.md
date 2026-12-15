@@ -28,6 +28,7 @@ jaiship contract set <ref> [--from-file <form>] --role <role>
 jaiship contract add <ref> --section <id> --from-file <item> --role <role> [--id <id>]
 jaiship contract add-batch <ref> --role <role> --from-file <writes.yaml>
 jaiship contract revise <ref> --reason <text> --from-file <form> --role <role> [--finding RFIND-<nn>]
+jaiship contract path-sync <ref> --from-file <form> --role <role>
 jaiship contract classify <ref> [--paths <path,...>] [--confirm <flags> | --remove <flag> --reason <text>] --role <role>
 jaiship contract show <ref> [--since-revision <n>]
 jaiship contract ids <ref>
@@ -51,6 +52,13 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
   a file path, never stdin.
 - `--role <role>` — `contract-author`, `acceptance-author`, `pm`, `owner` or
   `coder`. An undeclared value is `change.schema.invalid` naming the field.
+  `contract path-sync` accepts only `contract-author` or `coder`; another
+  declared role is refused `change.role.forbidden`.
+- `--from-file <path>` for `path-sync` — a form naming one existing phase id
+  (`phase`) and `add` and `remove` lists of compact path entries (`<path>` or
+  `{path, access?, edit?}` with the compact defaults). Each list is bounded to
+  32 entries per invocation (`CONTRACT_PATH_SYNC_MAX_ENTRIES`); an empty form,
+  a list over the bound, or a malformed entry is `change.schema.invalid`.
 - `--expect-revision <n>`, `--expect-generation <g>` — the value the writer read.
   A mismatch is `change.revision.stale` or `change.generation.stale` and reports
   the observed value.
@@ -73,6 +81,26 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
 - `contract revise` writes a new revision, keeps every identifier, records the
   reason and cites `--finding` when given. A revise without `--reason` is
   refused before any write.
+- `contract path-sync` reconciles one existing phase's declared paths during
+  delivery. It updates only that phase's `paths` (removing an exact removed path
+  also removes it from that phase's steps), bumps the revision, keeps every
+  identifier, writes only paths (no flags or classifications), appends one
+  `contract.written` event with `throughCommand: "path-sync"` and the declared
+  payload key set (`revision`, `sections`, `reason`, `throughCommand`), and
+  lands one commit through the delivered write transaction; a replay returns
+  the recorded result with no second revision, event or commit. The write
+  records `generatedBy: contract path-sync@0.1.0`, which production
+  `shippedGeneratedBy` and the harness `SHIPPED_GENERATED_BY` recognize so
+  `lint change` provenance passes without a runtime override. An unknown phase
+  is `change.ref.unresolved` naming the existing phases; an empty form,
+  over-bound list, bare directory path, a stored contract whose pre-existing
+  phase title fails the grammar or length rule, or any other write-time
+  invariant violation refuses the whole write with zero bytes, no event and no
+  commit. Declared-path overlap, `queue plan --overlap`, dispatch lane
+  admission, `lint change` and surface-map classification read the same stored
+  work paths; path-sync writes no flags, and a newly touched flagged or
+  protected path still requires the normal `contract classify` or owner gate
+  (no automatic declaration policy).
 - `contract classify` writes only `flags` and raises no content revision. With
   neither `--confirm` nor `--remove` it is the propose read: it prints each
   proposed flag with the fact that proposed it and writes no event, byte or
@@ -96,6 +124,44 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
 - `contract ids` prints every identifier with its kind, status, home and
   revision. Neither reader writes a byte.
 
+## Write-time invariant gate
+
+One pure validator runs inside the write transaction before commit for
+`contract set`, `contract add`, `contract revise` and `contract path-sync`:
+
+- A `PH-00` phase id is refused `change.schema.invalid` at
+  `work.phases[i].id` naming the `PH-01` convention (contract identifiers start
+  at `PH-01`).
+- A bare directory path lacking a trailing slash is refused
+  `change.schema.invalid` at its path field naming the trailing slash
+  (`<path>/`), from the injected `pathIsDirectory` fact; an absent fact skips
+  only the directory check. A trailing-slash directory, a glob and a regular
+  file path are accepted.
+- A phase title failing the shared verb-phrase grammar or the derived phase
+  commit-subject bound is refused `change.phase.title.invalid` at
+  `work.phases[i].title` naming the rule and the maximum title length. The
+  derived subject is
+  `${commitTypeForPhase(phaseId)}(<ref>): ${lowerFirst(title.trim())}`, capped
+  at 72 UTF-16 code units (`COMMIT_MAX_SUBJECT_CHARS`); `commitTypeForPhase`
+  returns `chore` for `PH-nn` (`COMMIT_DEFAULT_TYPE`), so the maximum title
+  length is `68 - type.length - changeRef.length` UTF-16 code units (`57` for
+  `chore` at ref `GH-526`, `59` for `fix`, `58` for `feat`).
+- A projected plan-validation error is refused `change.schema.invalid` at the
+  named plan field (the `work` section projected through `deriveContractPlan`
+  and checked with `validatePlanValue`).
+
+Every refusal writes zero bytes, appends no event and creates no commit. The
+gate reuses declared `change.*` codes and adds no schema field or error code.
+
+## Owner gates
+
+A change touching protected paths or protected/irreversible surfaces has its
+owner gates materialized with `blockers sync <ref>` and signed by the owner with
+`blockers answer <ref> <item-ref> --flag <flag>` before completion. The two
+owner-signable add-ons are the `protected-path` owner gate (applicable when the
+change touches the protected surface map) and the `irreversible` sign-off,
+which includes the rollback plan add-on, and no owner signature is recorded for this change yet (GH-526).
+
 ## Delivery metadata
 
 The optional delivery-facing header keys are emitted after `kind`:
@@ -117,8 +183,8 @@ both dependencies bind in the schema and in the parser. When `changeType` and
 `deliveryRequest` are both stored, `deliveryRequest.title` must parse as a
 conventional header whose type equals `changeType`. A creation `contract set`
 declares `changeType` and `deliveryRequest` and records
-`deliveryMetadata: declared`; `add`, `add-batch`, `revise` and `classify` never
-force adoption, and a contract created before this change takes the derived
+`deliveryMetadata: declared`; `add`, `add-batch`, `revise`, `path-sync` and `classify`
+never force adoption, and a contract created before this change takes the derived
 defaults.
 
 The stored values are the authored delivery text and are never regenerated:

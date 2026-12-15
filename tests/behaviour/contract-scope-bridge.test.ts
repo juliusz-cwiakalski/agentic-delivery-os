@@ -35,6 +35,7 @@ import {
   computeStagingPlan,
   emitProjectedPlan,
   deriveContractPlan,
+  validatePlanValue,
 } from "../../packages/core/src/domain/index";
 import { appendPhaseTransition } from "../../packages/core/src/state/index";
 import { makeCeremonyState } from "../fixtures/ceremony/state";
@@ -381,6 +382,61 @@ describe("TC-WRITE-006 the seam projects the contract's work section", () => {
     } finally {
       world.dispose();
     }
+  });
+
+  test("a PH-00 contract projects ordinal 0 and plan validate excludes it from duplicate detection (TC-02)", () => {
+    const scopePhase = (id: string) => ({
+      id,
+      title: "Deliver the probe",
+      paths: [{ path: "src/probe.ts" }],
+    });
+
+    const ph00WithPh01 = deriveContractPlan({
+      changeRef: REF,
+      work: { phases: [scopePhase("PH-00"), scopePhase("PH-01")] },
+    });
+    expect(ph00WithPh01.phases.map((phase) => phase.id)).toEqual([0, 1]);
+    const validated = validatePlanValue(ph00WithPh01, REF);
+    expect(validated.errors).toContainEqual(
+      expect.objectContaining({
+        code: "plan.schema.invalid",
+        field: "id",
+        phase: 1,
+        detail: "expected a positive integer",
+      }),
+    );
+    expect(validated.errors.some((error) => error.detail === "duplicate phase id")).toBe(false);
+    expect(validated.errors).toHaveLength(1);
+
+    const ph00Alone = deriveContractPlan({
+      changeRef: REF,
+      work: { phases: [scopePhase("PH-00")] },
+    });
+    expect(ph00Alone.phases.map((phase) => phase.id)).toEqual([0]);
+    expect(
+      validatePlanValue(ph00Alone, REF).errors.some(
+        (error) => error.field === "id" && error.detail === "expected a positive integer",
+      ),
+    ).toBe(true);
+
+    const duplicatePositive = deriveContractPlan({
+      changeRef: REF,
+      work: { phases: [scopePhase("PH-01"), scopePhase("PH-01")] },
+    });
+    expect(validatePlanValue(duplicatePositive, REF).errors).toContainEqual(
+      expect.objectContaining({
+        field: "id",
+        phase: 1,
+        detail: "duplicate phase id",
+      }),
+    );
+
+    const normal = deriveContractPlan({
+      changeRef: REF,
+      work: { phases: [scopePhase("PH-01"), scopePhase("PH-02")] },
+    });
+    expect(normal.phases.map((phase) => phase.id)).toEqual([1, 2]);
+    expect(validatePlanValue(normal, REF).errors).toEqual([]);
   });
 
   test("the projection passes leases, weightClass and doneArtifacts through unchanged", () => {

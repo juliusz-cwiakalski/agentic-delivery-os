@@ -11,6 +11,7 @@ import {
   createHarness,
   type Harness,
   write,
+  yaml,
 } from "../fixtures/contract/write/harness";
 
 let harness: Harness | undefined;
@@ -141,5 +142,71 @@ describe("TC-WRITE-002 a refused contract write leaves zero bytes and reports th
     if (retried.ok) expect(retried.report.replayed).toBe(false);
     expect(target.commits).toHaveLength(commits + 1);
     expect(CHANGE_REF).toBe("GH-901");
+  });
+
+  test("PH-00 is refused at set, add and revise with zero bytes, no event and no commit (TC-01)", async () => {
+    const setTarget = createHarness();
+    harness = setTarget;
+    const setParsed = yaml.parse(CONTRACT_V1.replace('id: "PH-01"', 'id: "PH-00"'));
+    if (!setParsed.ok) throw new Error("the PH-00 set fixture did not parse");
+    const setOutcome = await write(setTarget, {
+      verb: "set",
+      idempotencyKey: "idem-01010101010101010101010101010101",
+      form: { document: setParsed.value },
+    });
+    expect(setOutcome.ok).toBe(false);
+    if (!setOutcome.ok) {
+      expect(setOutcome.code).toBe("change.schema.invalid");
+      expect(setOutcome.field).toBe("work.phases[0].id");
+      expect(setOutcome.detail).toContain("PH-01");
+      expect(setOutcome.writtenBytes).toBe(0);
+    }
+    expect(setTarget.readContractFile()).toBeUndefined();
+    expect(setTarget.events()).toHaveLength(0);
+    expect(setTarget.commits).toHaveLength(0);
+    setTarget.dispose();
+    harness = undefined;
+
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const fileHash = target.hash(`${target.folder}/chg-GH-901-contract.yaml`);
+    const treeHash = target.treeHash();
+    const eventCount = target.events().length;
+    const commits = target.commits.length;
+    const ph00Item = { id: "PH-00", title: "Deliver the probe" };
+
+    const addOutcome = await write(target, {
+      verb: "add",
+      section: "work",
+      idempotencyKey: "idem-02020202020202020202020202020202",
+      form: { item: ph00Item },
+    });
+    expect(addOutcome.ok).toBe(false);
+    if (!addOutcome.ok) {
+      expect(addOutcome.code).toBe("change.schema.invalid");
+      expect(addOutcome.field).toBe("work.phases[0].id");
+      expect(addOutcome.detail).toContain("PH-01");
+      expect(addOutcome.writtenBytes).toBe(0);
+    }
+
+    const reviseOutcome = await write(target, {
+      verb: "revise",
+      section: "work",
+      reason: "probe PH-00 refusal",
+      idempotencyKey: "idem-03030303030303030303030303030303",
+      form: { item: ph00Item },
+    });
+    expect(reviseOutcome.ok).toBe(false);
+    if (!reviseOutcome.ok) {
+      expect(reviseOutcome.code).toBe("change.schema.invalid");
+      expect(reviseOutcome.field).toBe("work.phases[0].id");
+      expect(reviseOutcome.detail).toContain("PH-01");
+      expect(reviseOutcome.writtenBytes).toBe(0);
+    }
+
+    expect(target.hash(`${target.folder}/chg-GH-901-contract.yaml`)).toBe(fileHash);
+    expect(target.treeHash()).toBe(treeHash);
+    expect(target.events()).toHaveLength(eventCount);
+    expect(target.commits).toHaveLength(commits);
   });
 });
