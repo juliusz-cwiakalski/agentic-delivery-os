@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-540"
-revision: 2
+revision: 3
 generatedBy: "contract set@0.1.0"
 title: "Flush resident state service client transport replies before exit"
 kind: "fix"
@@ -60,7 +60,7 @@ facts:
   - {id: "VFACT-11", statement: "The doc-syncer allowed surface lists only doc paths and its non-goals forbid source code changes, so a doc-syncer phase cannot own a test or changeset path.",
      check: {kind: "read", target: ".opencode/agents/doc-syncer.md", observed: "the allowed surface lists doc/00-index.md, doc/guides/**, doc/overview/**, doc/spec/**, doc/contracts/**, doc/domain/**, doc/quality/**, doc/ops/**, doc/diagrams/** and doc/decisions/** (lines 63-75), and non_goals state do not modify source code (lines 29-31); tests and .changeset paths are outside it."}}
   - {id: "VFACT-12", statement: "With security or data active the acceptance-author writes command-level acceptance tests under tests/acceptance/ before any coder phase, the predecessor GH-533 contract establishes the acceptance-author phase convention, and the stored GH-540 flags include both security and data.",
-     check: {kind: "read", target: [".opencode/agents/acceptance-author.md#role", "doc/changes/2026-12/2026-12-14--GH-533--state-store-atomic-file-mode/chg-GH-533-contract.yaml#work", "doc/changes/2026-12/2026-12-15--GH-540--client-transport-reply-flush/chg-GH-540-contract.yaml#flags"], observed: "acceptance-author.md states the acceptance author writes tests before the coder for security/data flags and places tests inside declared paths; the GH-533 contract defines PH-01 executor acceptance-author with dependsOn [] and a tests/acceptance/state-store-atomic-file-mode.acceptance.test.ts edit:add path before coder PH-02; the GH-540 stored flags active list includes security and data."}}
+     check: {kind: "read", target: [".opencode/agents/acceptance-author.md", "doc/changes/2026-12/2026-12-14--GH-533--state-store-atomic-file-mode/chg-GH-533-contract.yaml", "doc/changes/2026-12/2026-12-15--GH-540--client-transport-reply-flush/chg-GH-540-contract.yaml"], observed: "acceptance-author.md states the acceptance author writes tests before the coder for security/data flags and places tests inside declared paths; the GH-533 contract defines PH-01 executor acceptance-author with dependsOn [] and a tests/acceptance/state-store-atomic-file-mode.acceptance.test.ts edit:add path before coder PH-02; the GH-540 stored flags active list includes security and data."}}
   - {id: "VFACT-13", statement: "The predecessor GH-533 contract schedules the flagged add-ons through an acceptance-author first phase, a coder characterization baseline step, a named consumer check command and a rollback plan recorded in its decisions and notes.",
      check: {kind: "read", target: "doc/changes/2026-12/2026-12-14--GH-533--state-store-atomic-file-mode/chg-GH-533-contract.yaml", observed: "DEC-05 schedules PH-01 acceptance-author first, PH-02-S00 characterizing existing suites green before edits, cmd-state-conformance as the consumer check and a revert rollback plan; the deterministic-regression-and-preflight note records the rollback plan and gates; PH-02 verify includes ts-typecheck and ts-aggregate gates."}}
 decisions:
