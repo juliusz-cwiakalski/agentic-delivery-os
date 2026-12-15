@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-532"
-revision: 8
+revision: 9
 generatedBy: "contract add@0.1.0"
 title: "Lifecycle-aware soft context compaction at phase and milestone boundaries"
 kind: "feature"
@@ -86,7 +86,7 @@ facts:
   - {id: "VFACT-06", statement: "The command success envelope has exactly five closed top-level keys and carries handler data unchanged, so an additive directive belongs inside data.",
      check: {kind: "read", target: ["packages/core/src/contracts/result.ts#CommandResultSuccess", "packages/cli/src/index.ts#buildEnvelope"], observed: "CommandResultSuccess contains schemaVersion, runId, exitCode, timing and data only; buildEnvelope copies outcome.data into the success envelope's data member without adding or rewriting keys."}}
   - {id: "VFACT-07", statement: "The harness contract vocabulary declares seven operations and four lifecycle capabilities with no compaction operation, and the session port has no compaction member.",
-     check: {kind: "read", target: ["packages/core/src/contracts/harness.ts#HARNESS_OPERATIONS", "packages/core/src/contracts/harness.ts#HARNESS_LIFECYCLE_CAPABILITIES", "packages/core/src/contracts/harness.ts#HarnessSessionPort"], observed: "HARNESS_OPERATIONS is spawn, deliver, resume, steer, collect, session-list and terminate; HARNESS_LIFECYCLE_CAPABILITIES is headless-spawn, resume-steer-injection, session-introspection and telemetry-extraction; HarnessSessionPort exposes spawn, deliver, resume, collect, classify, liveness and list with optional capabilities and terminate only."}}
+     check: {kind: "read", target: ["packages/core/src/contracts/harness.ts#HARNESS_OPERATIONS", "packages/core/src/contracts/harness.ts#HARNESS_LIFECYCLE_CAPABILITIES", "packages/core/src/contracts/harness.ts#HarnessSessionPort"], observed: "HARNESS_OPERATIONS is spawn, deliver, resume, steer, collect, session-list and terminate; HARNESS_LIFECYCLE_CAPABILITIES is headless-spawn, resume-steer-injection, session-introspection and telemetry-extraction; HarnessSessionPort exposes spawn, deliver, resume, collect, classify, liveness and listSessions with optional capabilities and terminate only."}}
   - {id: "VFACT-08", statement: "Closeout declares harness context-compaction invocation a capability gap and has a pinned absence test forbidding invented compaction APIs.",
      check: {kind: "read", target: ["packages/core/src/domain/closeout.ts", "tests/structure/closeout-compaction-absence.test.ts", "doc/spec/features/feature-closeout.md#Session compaction"], observed: "closeout.ts emits gap harness-compaction-unavailable; closeout-compaction-absence.test.ts asserts closeout.ts contains that gap and no compactSession or compaction( call and that session.ts contains no compact substring; feature-closeout states the harness context-compaction invocation is a declared capability gap and closeout invents no API while session-compaction appends a capsule.compaction-checkpoint."}}
   - {id: "VFACT-09", statement: "The host-local read-telemetry store is the delivered precedent for a bounded, non-gating JSONL artifact outside state records.",
