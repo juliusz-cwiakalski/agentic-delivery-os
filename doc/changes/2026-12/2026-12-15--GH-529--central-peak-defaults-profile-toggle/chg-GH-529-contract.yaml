@@ -265,7 +265,7 @@ work:
         required: true
         nextInputs: ["spec-reconciliation complete across the six declared docs; minor changeset shipped; ts-aggregate is the quality-gates obligation"]
 flags:
-  active: ["contract", "thin-coverage"]
+  active: ["contract", "thin-coverage", "irreversible"]
   removed: []
   risks: []
 notes:
