@@ -26,6 +26,7 @@ import type {
   ContractDocument,
   ContractYamlPort,
 } from "../../packages/core/src/contracts/index";
+import { resolveCompactionSettings } from "../../packages/core/src/config/index";
 import { sanitizeCommitMessage } from "../../packages/core/src/domain/commit-message";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { WORKFLOW_STATE_GUARDS } from "../../packages/core/src/domain/workflow-state";
@@ -297,5 +298,150 @@ describe("TC-20 the next line names the bundle and the judgment question", () =>
     }
     const lint = await createCommitlintProbe({ cwd: process.cwd() }).check(sanitized);
     expect(lint).toEqual({ status: "valid", errors: [] });
+  });
+});
+
+
+describe("GH-532 compaction boundary seam on workflow next", () => {
+  const values = (overrides: Record<string, unknown> = {}) => ({
+    compaction: {
+      enabled: true,
+      "soft-limit-tokens": 1000,
+      boundaries: { phase: true, workflow: true, review: true },
+      ...overrides,
+    },
+  });
+  const makeObserver = (respond: () => unknown) => {
+    let calls = 0;
+    const fn = () => (calls += 1, respond());
+    return { fn, calls: () => calls };
+  };
+  const makeSink = () => {
+    const records: unknown[] = [];
+    return { fn: { append: (record: unknown) => (records.push(record), { ok: true }) }, records };
+  };
+
+  test("a triggered next returns the workflow-boundary directive with no role and one telemetry record", async () => {
+    const events = [completed("intake", 1)];
+    const runtime = runtimeOf(events);
+    const scopes: unknown[] = [];
+    const observer = makeObserver(() => ({ observed: true, currentTokens: 1200 }));
+    const sink = makeSink();
+    Object.assign(runtime, {
+      compaction: {
+        resolvePolicy: (scope: unknown) => {
+          scopes.push(scope);
+          return resolveCompactionSettings(values(), {}, scope as never);
+        },
+        scope: { profile: "fast", model: "m1" },
+        observeUsage: observer.fn,
+        telemetry: sink.fn,
+      },
+    });
+    const result = (await createWorkflowCommandDefinition(runtime).handler({
+      command: "workflow",
+      flags: {},
+      argv: [],
+      positionals: ["next", "GH-999"],
+      brand: { binaryName: "jaiship" } as never,
+    })) as Record<string, unknown>;
+    expect(result.error).toBeUndefined();
+    expect(scopes).toEqual([{ profile: "fast", model: "m1" }]);
+    expect((result.data as Record<string, unknown>).compaction).toEqual({
+      recommended: true,
+      reason: "workflow-boundary",
+      currentTokens: 1200,
+      softLimit: 1000,
+    });
+    expect(observer.calls()).toBe(1);
+    expect(sink.records).toHaveLength(1);
+    expect((sink.records[0] as Record<string, unknown>).outcome).toBe("directive");
+  });
+
+  test("an attached port is invoked once; below threshold, disabled, unobserved and status stay silent", async () => {
+    const events = [completed("intake", 1)];
+    const runtime = runtimeOf(events);
+    const portCalls: unknown[] = [];
+    Object.assign(runtime, {
+      compaction: {
+        resolvePolicy: (scope: unknown) => resolveCompactionSettings(values(), {}, scope as never),
+        observeUsage: () => ({ observed: true, currentTokens: 1200 }),
+        port: { invoke: (input: unknown) => portCalls.push(input) },
+        telemetry: makeSink().fn,
+      },
+    });
+    const portResult = (await createWorkflowCommandDefinition(runtime).handler({
+      command: "workflow",
+      flags: {},
+      argv: [],
+      positionals: ["next", "GH-999"],
+      brand: { binaryName: "jaiship" } as never,
+    })) as Record<string, unknown>;
+    expect(portResult.error).toBeUndefined();
+    expect((portResult.data as Record<string, unknown>).compaction).toBeUndefined();
+    expect(portCalls).toHaveLength(1);
+
+    const silent = runtimeOf(events);
+    const scopes: unknown[] = [];
+    const observer = makeObserver(() => ({ observed: true, currentTokens: 1200 }));
+    Object.assign(silent, {
+      compaction: {
+        resolvePolicy: (scope: unknown) => {
+          scopes.push(scope);
+          return resolveCompactionSettings(
+            values({ boundaries: { phase: true, workflow: false, review: true } }),
+            {},
+            scope as never,
+          );
+        },
+        observeUsage: observer.fn,
+        telemetry: makeSink().fn,
+      },
+    });
+    const status = (await createWorkflowCommandDefinition(silent).handler({
+      command: "workflow",
+      flags: {},
+      argv: [],
+      positionals: ["status", "GH-999"],
+      brand: { binaryName: "jaiship" } as never,
+    })) as Record<string, unknown>;
+    expect(status.error).toBeUndefined();
+    expect(scopes).toHaveLength(0);
+    expect(observer.calls()).toBe(0);
+    const next = (await createWorkflowCommandDefinition(silent).handler({
+      command: "workflow",
+      flags: {},
+      argv: [],
+      positionals: ["next", "GH-999"],
+      brand: { binaryName: "jaiship" } as never,
+    })) as Record<string, unknown>;
+    expect(next.error).toBeUndefined();
+    expect(scopes).toHaveLength(1);
+    expect(observer.calls()).toBe(0);
+  });
+
+  test("a policy refusal fails closed before any append", async () => {
+    const events = [completed("intake", 1)];
+    const runtime = runtimeOf(events);
+    const seen = makeObserver(() => ({ observed: true, currentTokens: 1200 }));
+    Object.assign(runtime, {
+      compaction: {
+        resolvePolicy: () => ({
+          ok: false,
+          error: { kind: "config", code: "config.value.invalid", key: "compaction.roles.coder" },
+        }),
+        observeUsage: seen.fn,
+      },
+    });
+    const result = (await createWorkflowCommandDefinition(runtime).handler({
+      command: "workflow",
+      flags: {},
+      argv: [],
+      positionals: ["next", "GH-999"],
+      brand: { binaryName: "jaiship" } as never,
+    })) as Record<string, unknown>;
+    expect((result.error as { code?: string } | undefined)?.code).toBe("config.value.invalid");
+    expect(events).toHaveLength(1);
+    expect(seen.calls()).toBe(0);
   });
 });
