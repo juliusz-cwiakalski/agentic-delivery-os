@@ -299,3 +299,16 @@ notes:
       reproduction/diagnosis to @fixer.
     type: retro
     date: "2026-12-15"
+  - text: >-
+      @fixer reproduced each prior failure on HEAD 105a7ed94 with
+      GIT_CONFIG_GLOBAL=/dev/null: every one passes individually (privacy
+      suites 39/39 under --timeout 60000, parity 58s, project/owner-hold,
+      engine-first 18/18, etc.; TC-PROJ-037 latency floor and privacy scan
+      time pre-date GH-529 at merge-base). Root cause: host CPU contention
+      from concurrent lanes with borderline 5s/60s test timeouts and the 500ms
+      latency floor; no GH-529 regression found. Gates rerun uses the
+      disclosed local host accommodation BUN_OPTIONS=--timeout=15000 with
+      GIT_CONFIG_GLOBAL=/dev/null (CI default 5s remains authoritative); this
+      accommodation is for the local host rerun only and is recorded here.
+    type: info
+    date: "2026-12-15"
