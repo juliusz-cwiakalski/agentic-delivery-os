@@ -52,6 +52,9 @@ notes:
   - text: "PH-01 complete (coder): managed worktree placement `<root>/<cloneKey>/<ref>` defaulting to `<hostRoot>/worktrees`, harness containment carve-outs (.env ask restatement, repository-shared local read/edit, worktree subtree edit), local-state scopes resolver and `jaiship context scopes <ref>`, tests/extensions. Step PH-01-S01 recorded in commit eea62dfa69b; phase commit 891e71c19a93. Verify: cmd-worktree-tests exit 0 (113 pass / 0 fail, 7 files), typecheck/format/lint exit 0. Handover not required. Next state reports PH-02/PH-02-S01 (coder)."
     type: info
     date: "2026-12-15"
+  - text: "PH-02 complete (coder): per-change `.local/` scratch is git-ignored (`.gitignore` `doc/changes/**/.local/`), excluded from commit staging by forbidden-path pattern in COMMIT_FORBIDDEN_PATH_PATTERNS, and removed idempotently by closeout apply through the production change-folder resolution while preserving repository-shared local files and refusal arms. Step PH-02-S01 recorded in commit a0df2e33946; phase commit b44c50323ab3. Verify: cmd-worktree-tests exit 0 (113 pass / 0 fail, 7 files), cmd-scratch-tests exit 0 (15 pass / 0 fail, 3 files). Handover not required. Next state reports PH-03/PH-03-S01 (coder; definition edits via @toolsmith)."
+    type: info
+    date: "2026-12-15"
   - text: "PH-02 complete (coder): per-change `.local/` scratch is git-ignored (`doc/changes/**/.local/`), excluded from commit staging through COMMIT_FORBIDDEN_PATH_PATTERNS, and removed idempotently by a merged applied closeout through the cleanup hook wired with production change-folder resolution; plan and refusal arms preserve scratch and the repository-shared local scope stays untouched. Step PH-02-S01 recorded in commit a0df2e33946; this phase commit adds the evidence note. Verify: cmd-worktree-tests exit 0 (113 pass / 0 fail, 7 files), cmd-scratch-tests exit 0 (15 pass / 0 fail, 3 files). Handover not required."
     type: info
     date: "2026-12-15"
