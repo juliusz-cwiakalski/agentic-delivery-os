@@ -1,0 +1,101 @@
+change_id: GH-529
+title: "Centralize provider default peak hours with per-profile enable/disable toggle and window overrides"
+branch: feat/GH-529/central-peak-defaults-profile-toggle
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: >-
+      Intake 2026-12-15. Ticket GH-529 is OPEN, labels `change` and
+      `priority:medium`, milestone `M6: Efficient change delivery` attached.
+      No change folder existed and the checkout was a detached HEAD at the
+      main-tools tip 1b719bdcd (fix(GH-527)); branch
+      `feat/GH-529/central-peak-defaults-profile-toggle` created from
+      origin/main-tools (equal to HEAD). Scope from the ticket: (1) a central
+      provider default peak-hours catalog in config/defaults so each provider's
+      canonical off-peak schedule is declared once (DeepSeek Mon-Fri
+      01:00-04:00Z and 06:00-10:00Z UTC as the example, other providers
+      centrally configurable); (2) a per-profile peak-hours policy with an
+      explicit `enabled: true|false` toggle (default enabled) and an optional
+      `override` block, where a profile inherits the central peak windows of
+      its nominated providers automatically when enabled; (3) admission refuses
+      new lanes when the effective resolved peak windows for the nominated
+      profile are active, in-flight lanes pause at peak start and resume at
+      window end, and existing explicit `peakWindows` declarations stay
+      supported and fail-closed validated; (4) `jaiship` status/config
+      inspection prints the effective resolved peak policy per profile
+      (inherited vs overridden vs disabled); (5) `pnpm check` passes.
+      Cross-check against `doc/spec/**`: feature-config-layer.md defines
+      `provider.entries.<name>.peak` as a single optional zone-aware window
+      (timezone, startSecondsOfDay, endSecondsOfDay, bufferSeconds, days) and
+      the shipped defaults declare zai-coding-plan with a UTC 06:00-10:00 peak
+      and a 7200-second buffer; feature-provider-profiles.md defines the
+      per-profile `peakWindows` branch (windows list, multiplier, buffers,
+      required graceSecondsDefault, derived graceSecondsMax, closed mon..sun
+      days, fail-closed validation) as in-flight lane-watch rule data only —
+      profile peakWindows do not feed admission, which reads each provider
+      entry's declared peak; feature-peak-pausing.md confirms admission gating
+      by provider entry peak and in-flight watch by profile peakWindows with
+      the delivered pause/resume semantics. The ticket's unification (one
+      effective per-profile peak policy that drives both admission and
+      in-flight pausing, inherited from a central provider catalog with
+      enabled/override) therefore extends all three pages and requires a
+      design decision on how a central provider catalog expresses multiple
+      windows for one provider (the delivered entry `peak` is one window) and
+      on the exact profile config field shape while preserving the delivered
+      `peakWindows` grammar. No blocking human question identified; the
+      contract author records the design decisions.
+    type: info
+    date: "2026-12-15"
+  - text: >-
+      Pre-delegation gate: pm-notes created with the branch declaration before
+      any artifact delegation; `workflow next GH-529` records the intake
+      transition when its guard passes.
+    type: info
+    date: "2026-12-15"
+  - text: >-
+      Contract authored by @contract-author through the `contract` family to
+      revision 1 (contract set commit 3d86ea0e8): goal, criteria AC-01..AC-07,
+      12 verified facts, 11 decisions + 3 open questions with defaults, 12
+      proofs / 5 test cases, 3 phases (PH-01 core config defaults catalog and
+      per-profile peakPolicy validation via coder; PH-02 effective-policy
+      admission and in-flight watch plus status inspection via coder; PH-03
+      doc-syncer current-truth reconciliation and lockstep minor changeset).
+      Design: `provider.peakDefaults.<providerName>` catalog with shipped
+      DeepSeek Mon-Fri UTC 01:00-04:00Z and 06:00-10:00Z windows; per-profile
+      `peakPolicy { enabled?, override? }`, legacy `peakWindows` kept as
+      overridden; one effective policy drives both admission and the in-flight
+      watch; status prints per-profile mode (inherited/overridden/disabled).
+      Flags confirmed via `contract classify`: contract, thin-coverage (role
+      pm), irreversible (role owner, `.changeset/**`); protected-path,
+      security, data, environment-bound not active because `.jaiship/config.yaml`
+      and `.opencode/**` stay untouched (DEC-05/OQ-01). `jaiship lint change
+      GH-529` exit 0; `jaiship preflight GH-529` exit 0 (7 checks, 0 misses);
+      `jaiship plan validate GH-529` exit 0 valid, readyForDevelopment=true.
+      Shape phased (3 phases), so dor_check (pre-code read) runs next.
+    type: info
+    date: "2026-12-15"
+  - text: >-
+      Retro: I batched three `jaiship workflow next GH-529` calls after the
+      contract/preflight gates; the third call on `pre_code_read` saw no
+      material finding and recorded pre_code_read complete (commit 845a51c34)
+      before the readiness-reviewer round had run. No delivery work started.
+      Remediation: run the pre-code reader round immediately; if it returns a
+      material finding, reopen `pre_code_read` citing that finding and follow
+      the reopen path before any coder phase; if READY, record the round
+      verdict before delegating coder work. Lesson: invoke one `workflow next`
+      per state, and only after that state's named agent has completed its
+      turn.
+    type: retro
+    date: "2026-12-15"
