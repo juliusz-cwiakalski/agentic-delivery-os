@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 2
+revision: 3
 generatedBy: "contract add@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -151,6 +151,16 @@ facts:
      check: {kind: "read", target: "packages/adapters/src/host/mutation-runner.ts#mutationStorePath", observed: "mutationStorePath joins stateRoot, OBLIGATION_MUTATION_STORE_DIRECTORY and changeRef; createNodeMutationStore appends one JSONL record"}}
   - {id: "VFACT-23", statement: "The change branch was created from the main-tools tip before any contract existed for GH-438.",
      check: {kind: "read", target: "doc/changes/2026-12/2026-12-15--GH-438--verification-evidence/chg-GH-438-pm-notes.yaml#notes", observed: "pm-notes records the start at main-tools tip b9a28c425 with no change folder or branch existing before intake"}}
+  - {id: "VFACT-24", statement: "Plan validation validates schema, tier, phases and members without reading the contract's flags or phase executors, and no security/data acceptance-author ordering rule exists on the base.",
+     check: {kind: "read", target: "packages/core/src/domain/plan-validate.ts#validatePlanValue", observed: "validatePlanValue checks schemaVersion, tier, phases and members; PlanPhase has no executor or flags field and no acceptance-author ordering validation exists"}}
+  - {id: "VFACT-25", statement: "The repository typecheck excludes tests/acceptance: package.json typecheck runs pnpm -r typecheck and tsc -p tests/types/tsconfig.json, tests/types/tsconfig.json includes only ./**/*.type-test.ts, and package tsconfigs include src only.",
+     check: {kind: "read", target: ["package.json", "tests/types/tsconfig.json", "packages/core/tsconfig.json"], observed: "package.json typecheck is pnpm -r typecheck && pnpm exec tsc -p tests/types/tsconfig.json; tests/types/tsconfig.json include is [./**/*.type-test.ts]; package tsconfig include is [src/**/*.ts]"}}
+  - {id: "VFACT-26", statement: "The owner add-on rule materializes the irreversible sign-off and protected-path owner gates with no default and clears them only by the owner's recorded signature.",
+     check: {kind: "read", target: "packages/core/src/domain/change-brief.ts#ownerAddOnsOf", observed: "ownerAddOnsOf marks irreversible sign-off and protected-path owner gate as owner-signable with no default, met only by a recorded owner signature, and blockers sync stores one owner gate per missing add-on"}}
+  - {id: "VFACT-27", statement: "The five named live consumer suites exist on the base and pass together in one command.",
+     check: {kind: "read", target: ["tests/behaviour/contract-cli-entrypoint.test.ts", "tests/behaviour/capsule-verify-producer.test.ts", "tests/structure/content-inventory.test.ts", "tests/checks/contract-schema-examples.test.ts", "tests/checks/contract-prompt-inventory.test.ts"], observed: "all five suites run together on the base with bun test and pass (29 pass, 0 fail across 5 files)"}}
+  - {id: "VFACT-28", statement: "The eleven named characterization baseline suites exist on the base and pass together in one command.",
+     check: {kind: "read", target: ["tests/checks/contract-schema-examples.test.ts", "tests/checks/contract-error-table.test.ts", "tests/checks/contract-prompt-inventory.test.ts", "tests/behaviour/contract-cli-entrypoint.test.ts", "tests/behaviour/capsule-verify-producer.test.ts", "tests/structure/capsule-contract.test.ts", "tests/structure/content-inventory.test.ts", "tests/behaviour/definition-of-done-findings.test.ts", "tests/behaviour/verify-gates-lifecycle.test.ts", "tests/behaviour/obligation-mutate.test.ts", "tests/behaviour/preflight-pass.test.ts"], observed: "all eleven suites run together on the base with bun test and pass (74 pass, 0 fail across 11 files)"}}
 decisions:
   taken:
   - {id: "DEC-01", question: "How is an obligation kept from degenerating into a bare test reference?", choice: "Keep the stored obligation fields and require non-empty observable, predicate, method, notProven, expectedOnBase and requiredForMerge with a method-matching test or command slot; add optional mirrors on a command spec; enforce at schema, contract write, lint change and preflight with a field-naming refusal and zero bytes/events.",
