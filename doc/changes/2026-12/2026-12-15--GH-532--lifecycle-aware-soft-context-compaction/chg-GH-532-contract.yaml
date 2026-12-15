@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-532"
-revision: 15
+revision: 16
 generatedBy: "contract path-sync@0.1.0"
 title: "Lifecycle-aware soft context compaction at phase and milestone boundaries"
 kind: "feature"
@@ -278,6 +278,7 @@ work:
         - {path: "tests/acceptance/compaction-boundary.acceptance.test.ts", access: "read"}
         - "packages/adapters/src/daemon/lane-executor.ts"
         - "packages/cli/src/commands/lanes.ts"
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
       steps:
         - id: "PH-05-S01"
           action: "Extend tests/checks/doc-conformance.test.ts with a coder-owned current-truth screen over the seven spec pages requiring compaction branch defaults, schema-vs-resolver validation, scope precedence, separated observer/port seams, unchanged harness vocabulary and closeout gap, boundary scopes, trigger-only telemetry path/permissions/cap and non-state/capsule status; forbid stale wording and prove a mutated copy fails the screen."
