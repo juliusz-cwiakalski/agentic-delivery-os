@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-528"
-revision: 46
-generatedBy: "contract revise@0.1.0"
+revision: 47
+generatedBy: "contract path-sync@0.1.0"
 title: "Manage lane worktrees under a configurable external hierarchy and define scoped local state"
 kind: "feature"
 changeType: "feat"
@@ -173,6 +173,7 @@ work:
         - "tests/behaviour/context-get-section.test.ts"
         - "tests/checks/harness-lane-containment.test.ts"
         - "tests/structure/content-inventory.test.ts"
+        - "tests/fixtures/entrypoint/alias-baseline.json"
       steps:
         - id: "PH-01-S01"
           action: "Implement managed placement, containment and local scopes: derive `<root>/<cloneKey>/<ref>` (default `<hostRoot>/worktrees`, explicit lane.worktree-root root) and create parent directories before git worktree add, keeping recorded-path reuse/recovery/adoption/rollback and disable-worktrees; add ordered `.opencode/opencode.jsonc` rules for worktrees external_directory deny, repository-shared local external/read/edit allow, restated `.env`/`.env.*` ask with `.env.example` allow, worktrees edit allow and state-store edit-deny truthfulness; add workstation/repositoryShared/changeLocal resolver, context `scopes` verb/renderer/help and exports; extend existing state-scope, lifecycle, resume, production-worktree, context-get-section, content-inventory and harness-lane-containment suites for placement, outer-AGENTS isolation, scopes and containment."
