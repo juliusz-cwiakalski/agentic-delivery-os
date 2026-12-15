@@ -37,3 +37,6 @@ notes:
   - text: "Retro — PH-01-S03 step-done refused commit.commitlint-failed (body 1264 > 1200) because the contract step action was verbose (1075 chars) and PH-02-S01 was 1691 chars; a second block was prevented by shortening both. Why missed: contract authoring did not check step action length against the derived step-done commit body cap (action + ~190 chars overhead <= 1200). Prevent recurrence: keep step action text under ~900 chars in contracts or trim during authoring."
     type: retro
     date: "2026-12-15"
+  - text: "PH-01 plan phase completed: steps PH-01-S01, PH-01-S02 and PH-01-S03 landed (commits 8af4e7875, 8959826ac, 29f9bc1ac). Verification: bun test tests/behaviour/dispatch-lane-sync-admission.test.ts 15 pass / 0 fail; bun test tests/behaviour/dispatch-resume-recovery.test.ts 6 pass / 0 fail; pnpm typecheck exit 0. Phase commit follows on PH-01."
+    type: info
+    date: "2026-12-15"
