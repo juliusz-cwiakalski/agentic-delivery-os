@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-470"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-854838906b91f2696fe67c0fe903c282"
+  key: "idem-b73e4e352e156f4b46d1d6dca96b4a3a"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Quality-gates battery failed twice with exit 1 (all 8 aggregate gates) on five Bun 5000ms timeout flakes on the shared host (TC-LICREG-024, TC-PRIVACY-008, TC-PRIVACY-020, TC-WIRE-002, TC-SPEND-011); base main-tools also fails TC-PRIVACY-008 and GH-470 is docs-only with no code/test diff. The change cannot leave the gates state without a green aggregate outcome. Should the lane be re-run on an unloaded host, or is a follow-up ticket raising per-test timeouts expected?"
-    owner: "owner"
-    askedAt: "2026-12-15T13:03:07.680Z"
-    expires: "2026-12-16T12:00:00Z"
-    default: "Re-run verify gates on an unloaded host; if timeouts persist, file a follow-up ticket raising the affected tests' timeouts"
+questions: []
 decisions: []
