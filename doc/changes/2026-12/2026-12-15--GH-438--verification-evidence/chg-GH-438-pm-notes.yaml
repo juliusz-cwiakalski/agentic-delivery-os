@@ -46,3 +46,6 @@ notes:
   - text: "PH-03 complete (plan phase PH-03, phase commit derived through jaiship commit GH-438 --from-phase PH-03): steps PH-03-S01, PH-03-S02 and PH-03-S03 landed. Verification: pnpm typecheck exit 0; evidence-vault tests 9 pass / 0 fail / 136 expects. Added evidence record contract, pure vault rules, host-level store under the configured project state root with locked atomic writes, caps, retention, keep pins, integrity checks, trust levels and the evidence put/show/get/list/keep command handlers and text output."
     type: info
     date: "2026-12-15"
+  - text: "PH-04 complete (plan phase PH-04, phase commit derived through jaiship commit GH-438 --from-phase PH-04): steps PH-04-S01, PH-04-S02, PH-04-S03 and PH-04-S04 landed. Verification: pnpm typecheck exit 0; obligation-tests 6 pass / 0 fail / 83 expects; consumer-check 30 pass / 0 fail / 231 expects; PH-04 focused behavior suite 15 pass / 0 fail / 330 expects across 7 files (run-legs, mutate-removal, mutate, command-policy, preflight-obligations, command-policy-reviewer, concurrency rehearsal). Added the two-leg obligation runner and host adapter, gate.run capsule v4 event and fold pins, obligation run/mutate CLI with --removal, evidence and findings, and the vault/capsule concurrency rehearsal."
+    type: info
+    date: "2026-12-15"
