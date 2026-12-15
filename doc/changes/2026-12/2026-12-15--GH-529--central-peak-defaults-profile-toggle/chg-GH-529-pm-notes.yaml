@@ -276,3 +276,26 @@ notes:
       completes; gates next.
     type: info
     date: "2026-12-15"
+  - text: >-
+      Gates: range lint gate VERDICT PASS — 112 commits in range, 0 offending
+      commit(s), 0 distinct rule(s) hit, mode none; commitlint binary
+      node_modules/.bin/commitlint, origin repository-local, ref
+      refs/remotes/origin/main-tools; base main-tools merge-base 1b719bdcd,
+      head b1e23e5cf.
+    type: info
+    date: "2026-12-15"
+  - text: >-
+      Gates run `jaiship verify gates GH-529 --quality-gates` on head
+      b1e23e5cf FAILED (exit 1, 36m23s): aggregate `pnpm check` exited 1 and
+      all eight gates recorded fail with reason aggregate-check-failed in
+      delivery.quality-gates.v1:tests,lint,format,typecheck,boundaries,prompt-conformance,help-guide-coverage,exports-parity;
+      the CLI buffered child output so failing test names are absent from
+      tmp/tmpdir/gh529-verify-gates-quality-gates.log. The prior coder
+      full-check log tmp/tmpdir/gh529-final-check-3.log showed 11 failures:
+      two real doc-reconciliation tests (TC-ENGINE-040/042) fixed in
+      4ebfc5b3f; the remaining 9 are host-load 5-60s timeouts/latency
+      thresholds in unrelated suites (privacy, wire, parity, project latency,
+      log bounds, etc.) with host load 6-8 on 16 cores. Delegating failure
+      reproduction/diagnosis to @fixer.
+    type: retro
+    date: "2026-12-15"
