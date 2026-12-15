@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-528"
-revision: 43
-generatedBy: "contract set@0.1.0"
+revision: 44
+generatedBy: "contract revise@0.1.0"
 title: "Manage lane worktrees under a configurable external hierarchy and define scoped local state"
 kind: "feature"
 changeType: "feat"
@@ -175,7 +175,7 @@ work:
         - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Implement the managed placement, containment carve-outs and local-scope resolver: change lane-worktree-plan and state-scope placement inputs to derive `<root>/<cloneKey>/<ref>` where the unset root is `<hostRoot>/worktrees` and an explicit lane.worktree-root is preserved as the root; update state-scope exports and the config catalog comments; pass hostRoot and cloneKey from production, create the target parent directory before gitBranches.addWorktree while keeping recorded-path reuse, recovery, adoption and rollback and the disable-worktrees exception unchanged; add ordered `.opencode/opencode.jsonc` rules denying external_directory on `~/.jaiship-state/worktrees/*` and `~/.jaiship-state/worktrees/**` after the state-root allows, allowing external_directory on `~/.jaiship-state/projects/*/local/*` and `~/.jaiship-state/projects/*/local/**`, restating `read *.env` ask, `read *.env.*` ask and `read *.env.example` allow after the state-root read allows, and allowing edit on the worktrees and repository-shared local subtrees after the state-root edit deny while keeping state-store read allow and edit deny; add the pure local-state scopes resolver returning workstation `<hostRoot>`, repositoryShared `<projectStateRoot>/local` and changeLocal `<changeFolder>/.local`; add the `scopes` verb and runtime seam to context plus its human renderer, production wiring and the context help grammar/options/example in packages/cli/src/help.ts; extend the existing state-scope, lifecycle, capacity/resume, production-worktree, context-get-section and content-inventory suites for the new placement, outer-AGENTS isolation, context scopes output, shared-scope survival across fresh worktree and closeout, and core/CLI export inventory updates; extend tests/checks/harness-lane-containment.test.ts for own-worktree read/grep/edit, sibling worktree external_directory denial across every seat, repository-shared local read/edit carve-out, managed-worktree `.env`/`.env.*` ask and `.env.example` allow, truthful state-store edit behavior and explicit-root limits; update the legacy placement assertions rather than adding new test files"
+          action: "Implement managed placement, containment and local scopes: derive `<root>/<cloneKey>/<ref>` (default `<hostRoot>/worktrees`, explicit lane.worktree-root root) and create parent directories before git worktree add, keeping recorded-path reuse/recovery/adoption/rollback and disable-worktrees; add ordered `.opencode/opencode.jsonc` rules for worktrees external_directory deny, repository-shared local external/read/edit allow, restated `.env`/`.env.*` ask with `.env.example` allow, worktrees edit allow and state-store edit-deny truthfulness; add workstation/repositoryShared/changeLocal resolver, context `scopes` verb/renderer/help and exports; extend existing state-scope, lifecycle, resume, production-worktree, context-get-section, content-inventory and harness-lane-containment suites for placement, outer-AGENTS isolation, scopes and containment."
           verify: [{cite: "cmd-worktree-tests"}]
       verify: [{cite: "cmd-worktree-tests"}]
       dependsOn: []
