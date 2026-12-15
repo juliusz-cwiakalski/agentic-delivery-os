@@ -231,3 +231,33 @@ notes:
       boundary, not at review.
     type: retro
     date: "2026-12-15"
+  - text: >-
+      Review round 2 (targeted re-review of RFIND-09..14): FAIL (record
+      code-review/review-iter-2.yaml; verdict commit 2655e9d94). All six
+      round-1 findings verified resolved/closed at contract revision 34 and
+      the remediation/docs commits; targeted 16 suites 368 pass / 0 fail;
+      doc-distribution guard exit 0; lint change, plan validate, preflight
+      exit 0. New findings: RFIND-15 code/material — status
+      resolveProviderConfig skips validateProfileConfiguration when
+      provider.profiles.profiles is empty, so profiles:{} with preferenceChain
+      base ghost or a watch credentialRef missing-cred exits 0 observed
+      instead of config-invalid / config.value.invalid (AC-05/PROOF-05/TC-05);
+      RFIND-16 contract/useful — contract TC-04 path names
+      provider-peak-policy-config.test.ts only while the refusal tests were
+      added to provider-profile-edge-wiring.test.ts:475-490. Reopened
+      `delivery` with `workflow reopen GH-529 delivery --reason RFIND-15`;
+      remediation to @coder (RFIND-15) and @contract-author (RFIND-16).
+      Round 3 is earned by the material finding.
+    type: info
+    date: "2026-12-15"
+  - text: >-
+      Retro on review round 2: the round-1 status fix validated the profile
+      branch only when the profiles map was non-empty, leaving an empty-map
+      path with an invalid preferenceChain or watch credential reference
+      accepted; and the TC-04 path claim was not updated to the file where the
+      edge refusal tests landed. Prevention: validate the whole
+      provider.profiles branch regardless of whether profiles is empty, and
+      when a remediation adds a test in a different file, update the matching
+      TC/PROOF path in the contract in the same pass.
+    type: retro
+    date: "2026-12-15"
