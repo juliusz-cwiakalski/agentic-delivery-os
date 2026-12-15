@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-540"
-revision: 5
+revision: 6
 generatedBy: "contract revise@0.1.0"
 title: "Flush resident state service client transport replies before exit"
 kind: "fix"
@@ -130,7 +130,7 @@ work:
           action: "Extend tests/behaviour/state-service-socket.test.ts with a real-socket child service process backed by buildServiceBackend whose readRecords response frame exceeds 600,000 bytes, driven through createNodeServiceClientTransport, asserting exactly two byte-intact frames, decoded response completeness and no incomplete-reply, plus a small-reply non-regression exchange; the service must run in a separate child process or event loop from the synchronous exchange"
           verify: [{cite: "cmd-transport"}]
         - id: "PH-02-S03"
-          action: "Extend tests/behaviour/state-service-fallback.test.ts with a live Unix-socket service child process and the production CLI composition wired to createNodeServiceClientTransport over a store whose encoded queue read response frame exceeds 600,000 bytes, asserting queue list --json and queue add GH-901 --json exit 0 with no state.service.unavailable, the added entry is listed and the observed queue read reply frame exceeds 600,000 bytes intact"
+          action: "Extend tests/behaviour/state-service-fallback.test.ts with a live Unix-socket service child process and the production CLI composition wired to createNodeServiceClientTransport over a store whose encoded queue read response frame exceeds 600,000 bytes, asserting queue list --json and queue add <queue-ref> --json exit 0 with no state.service.unavailable, the added entry is listed and the observed queue read reply frame exceeds 600,000 bytes intact"
           verify: [{cite: "cmd-live-queue"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S04"
           action: "Run the acceptance-author suite authored in PH-01 inline (bun test tests/acceptance/state-service-client-reply-flush.acceptance.test.ts) after the transport fix and confirm every case passes alongside the regression checks; do not edit the acceptance file in this phase and report the run as step evidence. Do not run the ts-aggregate gate in this phase because changeset-precheck would fail missing-changeset before PH-04 adds the changeset; PH-04's ts-aggregate gate runs after the changeset exists and executes tests/acceptance through pnpm test."
