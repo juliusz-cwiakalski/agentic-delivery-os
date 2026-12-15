@@ -28,3 +28,6 @@ notes:
   - text: "Retro — pre-code read round 1 NOT_READY: contract proofs left two declared AC checks without a proof case (AC-01 no-recorded-lane refusal and AC-02 overlap/cap under resume) and the contract missed the TDR-0080 amendment and envelope text wording. Why missed: proof authoring mapped each AC to one representative case instead of enumerating every AC clause, and docs scope stopped at feature specs without checking the governing TDR. Prevent recurrence: cross-check each AC sentence against a proof predicate and list governing TDRs during contract authoring."
     type: retro
     date: "2026-12-15"
+  - text: "Pre-code read round 2 (reader pre-code-reader, targeted re-review of contract revision 2→13 delta): PASS verdict record 2eba1eda0; RFIND-01..04 closed/settled, no new findings, definition of done met. Contract revision 13 addressed all four: AC-01 no-recorded-lane refusal and AC-02 overlap/cap under resume covered by proof/test/step; error.summary wording corrected (VFACT-13); flags note/RSK-04/DEC-03 record PM confirmation with owner sign-off add-on unmet; DEC-05/VFACT-12/AC-04/PROOF-04/TC-04/PH-02 reconcile TDR-0080 D2/D6 in place and record why its one-sync-iteration revisit trigger is not called. State pre_code_read; advancing to delivery."
+    type: info
+    date: "2026-12-15"
