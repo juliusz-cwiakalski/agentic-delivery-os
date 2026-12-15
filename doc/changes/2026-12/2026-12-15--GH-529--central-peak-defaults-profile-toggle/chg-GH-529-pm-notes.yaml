@@ -261,3 +261,18 @@ notes:
       TC/PROOF path in the contract in the same pass.
     type: retro
     date: "2026-12-15"
+  - text: >-
+      Review round 3 (final, ceiling): PASS (record code-review/review-iter-3.yaml;
+      verdict commit d5f4362c5). RFIND-15 and RFIND-16 verified resolved/closed:
+      code commit 14fccdeb9 validates the whole provider.profiles branch when
+      any content is declared (empty profiles map plus dangling preferenceChain
+      or watch credentialRef now config-invalid / config.value.invalid;
+      absent/truly empty stays observed with peakPolicies omitted), contract
+      revision 39 maps TC-04 parser vs TC-06/PROOF-08 composition-edge refusal
+      to both test files, docs commit 92dda81f7 reconciled status/peak/config
+      pages and doc-conformance pins. RFIND-09..14 previously closed; no new
+      findings; targeted 16 suites 369 pass / 0 fail; doc-distribution guard
+      exit 0; lint change, plan validate, preflight exit 0. Review state
+      completes; gates next.
+    type: info
+    date: "2026-12-15"
