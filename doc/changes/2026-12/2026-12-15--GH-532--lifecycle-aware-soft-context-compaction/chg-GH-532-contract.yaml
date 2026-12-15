@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-532"
-revision: 13
+revision: 14
 generatedBy: "contract revise@0.1.0"
 title: "Lifecycle-aware soft context compaction at phase and milestone boundaries"
 kind: "feature"
@@ -278,13 +278,13 @@ work:
         - {path: "tests/acceptance/compaction-boundary.acceptance.test.ts", access: "read"}
       steps:
         - id: "PH-05-S01"
-          action: "Extend tests/checks/doc-conformance.test.ts with a coder-owned current-truth screen over the seven reconciled spec pages requiring the compaction branch, key defaults, schema resolveConfig code refusals and resolveCompactionSettings key-named semantic validation with scope-selector precedence, separated CompactionUsageObserver and invocation-only CompactionPort seams, unchanged harness vocabulary and closeout capability gap, per-boundary scope, trigger-only directives or port invocation with non-boundary and unobserved silence, and the host-local compaction telemetry path, schema, permissions, cap and non-state or non-capsule status, forbidding stale contradictory wording, and proving the screen fails on a mutated copy."
+          action: "Extend tests/checks/doc-conformance.test.ts with a coder-owned current-truth screen over the seven spec pages requiring compaction branch defaults, schema-vs-resolver validation, scope precedence, separated observer/port seams, unchanged harness vocabulary and closeout gap, boundary scopes, trigger-only telemetry path/permissions/cap and non-state/capsule status; forbid stale wording and prove a mutated copy fails the screen."
           verify: [{cite: "cmd-doc-conformance"}]
         - id: "PH-05-S02"
-          action: "Add .changeset/gh-532-lifecycle-aware-soft-context-compaction-minor.md declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body describing the compaction configuration, boundary seam and host-local telemetry; do not hand-edit package versions or dependencies."
+          action: "Add .changeset/gh-532-lifecycle-aware-soft-context-compaction-minor.md declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body; do not hand-edit versions or dependencies."
           verify: [{gate: "ts-aggregate"}]
         - id: "PH-05-S03"
-          action: "Run the aggregate gate over the extended acceptance, config, boundary, telemetry, structure and doc-conformance suites, the changeset precheck and the doc distribution guard; confirm the acceptance-author suite from PH-01 passes, the five-package minor changeset satisfies the changeset additivity invariant, and no dependency, workspace package or CI job was added; this final phase records the release and spec-reconciliation obligations."
+          action: "Run the aggregate gate over extended acceptance, config, boundary, telemetry, structure and doc-conformance suites, changeset precheck and doc distribution guard; confirm PH-01 acceptance passes, the five-package minor changeset satisfies additivity, and no dependency, package or CI job was added; record release and spec-reconciliation completion."
           verify: [{gate: "ts-aggregate"}, {gate: "doc-distribution-guard"}]
       verify: [{cite: "cmd-doc-conformance"}, {gate: "ts-aggregate"}, {gate: "doc-distribution-guard"}]
       dependsOn: ["PH-04"]
