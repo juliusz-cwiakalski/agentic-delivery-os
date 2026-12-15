@@ -29,6 +29,7 @@ import {
   CAPSULE_NOW,
   CAPSULE_REF,
   makeChangeTree,
+  makeEvent,
   makeMemoryFs,
   makeMemoryRuntime,
 } from "../fixtures/capsule/harness";
@@ -158,9 +159,10 @@ describe("TC-CAP-001 capsule location resolution", () => {
 
 describe("TC-CAP-002 capsule contract", () => {
   test("the schema id and the closed vocabularies are exactly declared", () => {
-    expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v3");
-    expect(CAPSULE_EVENT_KINDS.length).toBe(15);
-    expect(new Set(CAPSULE_EVENT_KINDS).size).toBe(15);
+    expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v4");
+    expect(CAPSULE_EVENT_KINDS.length).toBe(16);
+    expect(new Set(CAPSULE_EVENT_KINDS).size).toBe(16);
+    expect(CAPSULE_EVENT_KINDS).toContain("gate.run");
     expect([...CAPSULE_WRITERS].sort()).toEqual([
       "closeout",
       "commit",
@@ -317,6 +319,97 @@ describe("TC-01 gate.outcome provenance is declared and the payload stays closed
       runId: "run-0001",
     });
     expect(delivered.ok).toBe(true);
+  });
+});
+
+describe("GH-438 AC-02 gate.run capsule event (delivery.capsule.event.v4)", () => {
+  test("gate.run appends under the verify writer with the declared payload and prior envelopes stay readable", () => {
+    const memory = makeMemoryFs({
+      directories: ["/changes", "/changes/2026-11", `/changes/2026-11/${CAPSULE_FOLDER}`],
+    });
+    const runtime = makeMemoryRuntime(memory, "/changes");
+    const payload = {
+      subject: "PROOF-01",
+      leg: "candidate",
+      tree: "t".repeat(64),
+      candidate: "c".repeat(40),
+      command: ["bun", "test", "tests/acceptance/probe.acceptance.test.ts"],
+      status: "PASS",
+      counts: { selected: 1, executed: 1, passed: 1, failed: 0, skipped: 0 },
+      durationMs: 12,
+      environment: "e".repeat(64),
+      evidence: "f".repeat(64),
+    };
+    expect(CAPSULE_PAYLOAD_FIELDS["gate.run"].required).toEqual([
+      "subject",
+      "leg",
+      "tree",
+      "command",
+      "status",
+      "counts",
+      "durationMs",
+      "environment",
+      "evidence",
+    ]);
+    expect(CAPSULE_PAYLOAD_FIELDS["gate.run"].optional).toContain("waiverReason");
+    expect(CAPSULE_PAYLOAD_FIELDS["gate.run"].optional).toContain("waiverExpiresAt");
+    expect(CAPSULE_PAYLOAD_FIELDS["gate.run"].optional).toContain("waiverApprovedBy");
+    const appended = runtime.append({
+      changeRef: CAPSULE_REF,
+      workspaceChangesDirectory: "/changes",
+      writer: "verify",
+      kind: "gate.run",
+      eventKey: "gate-run-1",
+      payload,
+      runId: "run-0001",
+    });
+    expect(appended.ok).toBe(true);
+    if (appended.ok) expect(appended.sequence).toBe(2);
+    const file = `/changes/2026-11/${CAPSULE_FOLDER}/events.jsonl`;
+    const text = memory.files.get(file) ?? "";
+    expect(text).toContain('"schemaId":"delivery.capsule.event.v4"');
+    const parsed = parseCapsuleEvents(text);
+    expect(parsed.ok).toBe(true);
+  });
+
+  test("an unknown gate.run payload key is refused and v3 remains readable", () => {
+    const memory = makeMemoryFs({
+      directories: ["/changes", "/changes/2026-11", `/changes/2026-11/${CAPSULE_FOLDER}`],
+    });
+    const runtime = makeMemoryRuntime(memory, "/changes");
+    const minimal = {
+      subject: "PROOF-01",
+      leg: "base",
+      tree: "t".repeat(64),
+      command: ["bun", "test", "tests/acceptance/probe.acceptance.test.ts"],
+      status: "FAIL",
+      counts: { selected: 1, executed: 1, passed: 0, failed: 1, skipped: 0 },
+      durationMs: 4,
+      environment: "e".repeat(64),
+      evidence: "f".repeat(64),
+      unexpected: "undeclared",
+    };
+    const refused = runtime.append({
+      changeRef: CAPSULE_REF,
+      workspaceChangesDirectory: "/changes",
+      writer: "verify",
+      kind: "gate.run",
+      eventKey: "gate-run-bad",
+      payload: minimal,
+      runId: "run-0001",
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.code).toBe("capsule.invalid-vocabulary");
+
+    const v3Events = [
+      makeEvent(1, "capsule.opened", "contract", {
+        contractVersion: "delivery.capsule.v1",
+        workItemRef: CAPSULE_REF,
+      }, { schemaId: "delivery.capsule.event.v3" }),
+    ];
+    const text = v3Events.map((event) => JSON.stringify(event)).join("\n") + "\n";
+    const parsed = parseCapsuleEvents(text);
+    expect(parsed.ok).toBe(true);
   });
 });
 

@@ -112,6 +112,8 @@ export type MutationTreePort = {
   ) => void;
   /** A deterministic digest of the tree content. */
   readonly digest?: (root: string) => string;
+  /** Resolve the merge base against a base ref in the source repository. */
+  readonly mergeBase?: (sourceRoot: string, baseRef: string) => string | undefined;
 };
 
 /** The invocation one mutation hands the policy: a cited vector inside a copy. */
@@ -284,6 +286,9 @@ export type ObligationGateRunPayload = {
   readonly waiverReason?: string;
   readonly waiverExpiresAt?: string;
   readonly waiverApprovedBy?: string;
+  readonly reason?: string;
+  readonly faultSet?: string;
+  readonly removal?: true;
 };
 
 /** One recorded obligation run result. */

@@ -368,3 +368,19 @@ export {
   type EvidenceVaultLockScheduler,
   type NodeEvidenceVaultStoreOptions,
 } from "./evidence-vault.js";
+// The obligation run host adapter (GH-438 PH-04; AC-02, AC-09):
+// git facts, merge-base tree materialization, the confined policy port and the
+// evidence sink over the host-level vault.
+export {
+  createNodeObligationEvidencePort,
+  createNodeObligationGit,
+  createNodeObligationTree,
+  createObligationPolicyRunner,
+  isSafeObligationRelativePath,
+  obligationTreeDigest,
+  type NodeGitResult,
+  type NodeGitRunner,
+  type NodeObligationEvidencePortOptions,
+  type ObligationPolicyRunnerOptions,
+} from "./obligation-runner.js";
+

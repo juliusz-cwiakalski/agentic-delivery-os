@@ -208,6 +208,7 @@ export const CAPSULE_PAYLOAD_FIELDS = {
       "waiverReason",
       "waiverExpiresAt",
       "waiverApprovedBy",
+      "reason",
       "faultSet",
       "removal",
     ],

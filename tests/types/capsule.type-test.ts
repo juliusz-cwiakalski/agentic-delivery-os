@@ -33,11 +33,11 @@ type WriterUnion = Expect<
 /** Every declared kind is a string literal, never `any`/`unknown`. */
 type KindIsString = Expect<Equal<CapsuleEventKind extends string ? true : false, true>>;
 
-/** The v3 envelope carries the current schema id or a readable v1/v2 id (EVT-CAPSULE-V3). */
+/** The v4 envelope carries the current schema id or a readable v1/v2/v3 id (EVT-CAPSULE-V4). */
 type EnvelopeShape = Expect<
   Equal<
     CapsuleEvent["schemaId"],
-    "delivery.capsule.event.v1" | "delivery.capsule.event.v2" | "delivery.capsule.event.v3"
+    "delivery.capsule.event.v1" | "delivery.capsule.event.v2" | "delivery.capsule.event.v3" | "delivery.capsule.event.v4"
   >
 >;
 

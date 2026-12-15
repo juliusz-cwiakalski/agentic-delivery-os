@@ -23,10 +23,19 @@ import {
   type MutationTreePort,
   OBLIGATION_FAULT_SET_DIRECTORY,
   OBLIGATION_MUTATION_SCHEMA_ID,
+  OBLIGATION_RUN_EVIDENCE_KIND,
+  type ObligationCapsulePort,
+  type ObligationCounts,
+  type ObligationEnvironmentFacts,
+  type ObligationEvidencePort,
+  type ObligationFindingRecorder,
+  type ObligationGateRunPayload,
+  type ObligationGitPort,
   type ObligationMutationRecord,
   type ObligationMutationStatus,
   type ObligationPolicyPort,
 } from "#contracts";
+import { obligationEnvironmentFingerprint, obligationGateRunEventKey } from "./obligation-run.js";
 
 /** The refusal a mutation answers with; every branch is data, never a throw. */
 export type ObligationMutationRefusal = {
@@ -37,7 +46,11 @@ export type ObligationMutationRefusal = {
 
 /** What one mutation produced: the host-local record, or a refusal. */
 export type ObligationMutationOutcome =
-  | { readonly ok: true; readonly record: ObligationMutationRecord }
+  | {
+      readonly ok: true;
+      readonly record: ObligationMutationRecord;
+      readonly finding?: { readonly id?: string };
+    }
   | ObligationMutationRefusal;
 
 /** The facts a mutation is decided and run over; every value is injected. */
@@ -45,15 +58,33 @@ export type ObligationMutationInput = {
   readonly contract: ContractDocument;
   readonly obligationId: string;
   readonly role: string;
-  /** The fault set the run applies; absent is a refusal, never a baseline run. */
+  /** The fault set the run applies; absent is a refusal unless `removal` is set. */
   readonly faultSet: MutationFaultSet | undefined;
+  /** The removal check: revert the change's source files in the copy to the merge base. */
+  readonly removal?: boolean;
+  /** The base ref the removal check resolves its merge base against. */
+  readonly baseRef?: string;
+  /** The merge base SHA, when the caller already resolved it. */
+  readonly mergeBase?: string;
+  /** The changed source paths the removal check reverts. */
+  readonly changedPaths?: readonly string[];
+  /** The candidate commit SHA, when the caller already resolved it. */
+  readonly candidate?: string;
+  readonly git?: ObligationGitPort;
   readonly allowlist: readonly (readonly string[])[];
   readonly worktreeRoot: string;
   readonly tempRoot: string;
   readonly runId: string;
   readonly clock: () => string;
+  readonly nowMs?: () => number;
   readonly tree: MutationTreePort;
   readonly policy: ObligationPolicyPort;
+  readonly evidence?: ObligationEvidencePort;
+  readonly capsule?: ObligationCapsulePort;
+  readonly environmentFingerprint?: string;
+  readonly environmentFacts?: ObligationEnvironmentFacts;
+  readonly toolVersion?: string;
+  readonly finding?: ObligationFindingRecorder;
 };
 
 /** The one stored obligation and the command it cites. */
@@ -259,10 +290,23 @@ export const runObligationMutation = async (
   }
   const resolved = resolveMutationObligation(input.contract, input.obligationId);
   if (!resolved.ok) return resolved;
-  if (input.faultSet === undefined) {
+  const removal = input.removal === true;
+  if (removal && input.faultSet !== undefined) {
+    return refusal(
+      "change.schema.invalid",
+      "the removal check and a fault-set mutation are exclusive; name one mode",
+    );
+  }
+  if (!removal && input.faultSet === undefined) {
     return refusal(
       "change.ref.unresolved",
-      `no fault set is declared under ${OBLIGATION_FAULT_SET_DIRECTORY}; name one with --fault-set <name>`,
+      `no fault set is declared under ${OBLIGATION_FAULT_SET_DIRECTORY}; name one with --fault-set <name> or use --removal`,
+    );
+  }
+  if (removal && input.tree.revertToBase === undefined) {
+    return refusal(
+      "state.write.failed",
+      "the tree port declares no removal check, so the mutation cannot revert the copy to the merge base",
     );
   }
   const destination = temporaryRoot(
@@ -275,10 +319,39 @@ export const runObligationMutation = async (
     return failureOf(error);
   }
   try {
-    try {
-      input.tree.apply(destination, input.faultSet);
-    } catch (error) {
-      return failureOf(error);
+    const startedAt = input.nowMs?.() ?? 0;
+    let mergeBase: string | undefined = input.mergeBase;
+    if (removal) {
+      const baseRef = input.baseRef ?? "main-tools";
+      mergeBase ??= input.git?.mergeBase(baseRef) ?? input.tree.mergeBase?.(input.worktreeRoot, baseRef);
+      if (mergeBase === undefined || mergeBase.length === 0) {
+        return refusal(
+          "change.ref.unresolved",
+          `the merge base against ${baseRef} cannot be resolved, so the removal check cannot revert the copy`,
+        );
+      }
+      const declared = [
+        ...new Set([
+          ...(input.changedPaths ?? []),
+          ...input.contract.work.phases.flatMap((phase) =>
+            phase.paths.map((entry) => entry.path),
+          ),
+        ]),
+      ];
+      try {
+        input.tree.revertToBase?.(destination, input.worktreeRoot, {
+          mergeBase,
+          paths: declared,
+        });
+      } catch (error) {
+        return failureOf(error);
+      }
+    } else {
+      try {
+        input.tree.apply(destination, input.faultSet as MutationFaultSet);
+      } catch (error) {
+        return failureOf(error);
+      }
     }
     const run = await input.policy.run({
       argv: resolved.command.argv,
@@ -290,13 +363,130 @@ export const runObligationMutation = async (
     if (run.denial !== undefined) {
       return refusal(
         run.denial.code.length > 0 ? run.denial.code : "change.command.not-allowed",
-        run.denial.detail,
+        run.denial.code.length > 0
+          ? `${run.denial.detail} (policy decision ${run.denial.decisionId})`
+          : run.denial.detail,
       );
     }
     const status = mutationStatusOf({
       outcome: run.record.outcome,
       timedOut: run.timedOut,
     });
+    const modeName = removal ? "removal" : (input.faultSet as MutationFaultSet).name;
+    const occurredAt = input.clock();
+    const durationMs = Math.max(0, (input.nowMs?.() ?? startedAt) - startedAt);
+    const treeDigest = input.tree.digest?.(destination) ?? input.runId;
+    const candidate =
+      input.git?.headSha() ?? input.candidate ?? mergeBase ?? "unavailable";
+    const environment =
+      input.environmentFingerprint ??
+      obligationEnvironmentFingerprint(
+        input.environmentFacts ?? {
+          platform: "unknown",
+          arch: "unknown",
+          bunVersion: "unknown",
+          pnpmVersion: "unknown",
+          nodeVersion: "unknown",
+        },
+      );
+    const counts: ObligationCounts =
+      status === "killed"
+        ? { selected: 1, executed: 1, passed: 0, failed: 1, skipped: 0 }
+        : status === "survived"
+          ? { selected: 1, executed: 1, passed: 1, failed: 0, skipped: 0 }
+          : { selected: 1, executed: 0, passed: 0, failed: 0, skipped: 1 };
+
+    let evidenceRef: string | undefined;
+    if (input.evidence !== undefined) {
+      const body = {
+        schemaVersion: "delivery.obligation-mutation.evidence.v1",
+        changeRef: input.contract.changeRef,
+        obligationId: resolved.obligation.id,
+        criterion: resolved.obligation.criterion,
+        leg: "mutant",
+        removal,
+        faultSet: modeName,
+        status,
+        tree: treeDigest,
+        candidate,
+        command: resolved.command.argv,
+        cwd: resolved.command.cwd,
+        origin: resolved.command.origin,
+        ...(run.record.exitCode === undefined ? {} : { exitCode: run.record.exitCode }),
+        result: run.record.result,
+        decisionId: run.record.decisionId,
+        environmentFingerprint: environment,
+        occurredAt,
+      };
+      const put = input.evidence.put({
+        changeRef: input.contract.changeRef,
+        kind: OBLIGATION_RUN_EVIDENCE_KIND,
+        summary: `${resolved.obligation.id} mutant ${status}`,
+        body: new TextEncoder().encode(JSON.stringify(body)),
+        command: resolved.command.argv.join(" "),
+        commit: candidate,
+        tree: treeDigest,
+        environmentFingerprint: environment,
+        attemptId: input.runId,
+        nowMs: input.nowMs?.() ?? startedAt,
+        nowIso: occurredAt,
+      });
+      if (!put.ok) return refusal(put.code, put.detail);
+      evidenceRef = put.ref;
+    }
+
+    if (input.capsule !== undefined) {
+      const evidence = evidenceRef ?? `mutant:${input.runId}`;
+      const payload: ObligationGateRunPayload = {
+        subject: resolved.obligation.id,
+        leg: "mutant",
+        tree: treeDigest,
+        candidate,
+        command: [...resolved.command.argv],
+        status,
+        counts,
+        durationMs,
+        environment,
+        evidence,
+        ...(mergeBase === undefined ? {} : { mergeBase }),
+        origin: resolved.command.origin,
+        result: run.record.result,
+        decisionId: run.record.decisionId,
+        ...(removal ? { removal: true as const, faultSet: "removal" } : { faultSet: modeName }),
+      };
+      const eventKey = obligationGateRunEventKey({
+        changeRef: input.contract.changeRef,
+        obligationId: resolved.obligation.id,
+        leg: "mutant",
+        candidate,
+        tree: treeDigest,
+        evidence,
+      });
+      const appended = input.capsule.append({
+        changeRef: input.contract.changeRef,
+        writer: "verify",
+        kind: "gate.run",
+        eventKey,
+        payload,
+        runId: input.runId,
+        occurredAt,
+      });
+      if (!appended.ok) return refusal(appended.code, appended.detail);
+    }
+
+    let finding: { readonly id?: string } | undefined;
+    if (status === "survived" && input.finding !== undefined) {
+      const recorded = input.finding.record({
+        category: "coverage",
+        materiality: "material",
+        raisedBy: "reviewer",
+        summary: `the mutation ${modeName} survived ${resolved.obligation.id}`,
+        obligationId: resolved.obligation.id,
+      });
+      if (!recorded.ok) return refusal(recorded.code, recorded.detail);
+      finding = recorded.id === undefined ? {} : { id: recorded.id };
+    }
+
     return {
       ok: true,
       record: {
@@ -304,16 +494,19 @@ export const runObligationMutation = async (
         changeRef: input.contract.changeRef,
         obligationId: resolved.obligation.id,
         criterion: resolved.obligation.criterion,
-        faultSet: input.faultSet.name,
+        faultSet: modeName,
         leg: "mutant",
+        ...(removal ? { removal: true as const } : {}),
         status,
         command: [...resolved.command.argv],
         cwd: resolved.command.cwd,
         ...(run.record.exitCode === undefined ? {} : { exitCode: run.record.exitCode }),
         result: run.record.result,
         decisionId: run.record.decisionId,
-        occurredAt: input.clock(),
+        ...(evidenceRef === undefined ? {} : { evidence: evidenceRef }),
+        occurredAt,
       },
+      ...(finding === undefined ? {} : { finding }),
     };
   } finally {
     try {
