@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-528"
-revision: 3
+revision: 4
 generatedBy: "blockers sync@0.1.0"
 receipt:
-  key: "idem-8c82229e064eb0a8629ecb7f9b8fc566"
+  key: "idem-e948b45879c661f311ae316267310ab6"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 2
-    text: "owner gate: protected-path requires an owner gate when the change touches the map"
-    owner: "owner"
-    askedAt: "2026-12-15T16:19:11.572Z"
+questions: []
 decisions: []
