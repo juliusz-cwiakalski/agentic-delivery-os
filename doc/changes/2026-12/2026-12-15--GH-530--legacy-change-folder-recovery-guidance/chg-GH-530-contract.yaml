@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-530"
-revision: 10
-generatedBy: "contract set@0.1.0"
+revision: 11
+generatedBy: "contract path-sync@0.1.0"
 title: "Return concise recovery guidance for legacy, incompatible and corrupt change folders"
 kind: "fix"
 changeType: "fix"
@@ -179,6 +179,7 @@ work:
         - "tests/checks/contract-error-table.test.ts"
         - "tests/checks/prompt-conformance.test.ts"
         - {path: ".changeset/gh-530-legacy-change-folder-recovery-guidance-minor.md", edit: "add"}
+        - "packages/cli/src/commands/lint.ts"
       steps:
         - id: "PH-02-S01"
           action: "Extend tests/structure/contract-production-composition.test.ts with a GH-530 fixture helper and four cases: legacy folder with earlier-shape artifacts and no contract, contract with schemaVersion change.contract.v2, contract with corrupted/malformed YAML, and a non-legacy pm-notes-only folder missing its contract; drive contract show, workflow status, lint change, preflight and brief change in both human (runCli without --json) and --json modes, asserting exit 1, expected error code and field, exact guidance sentence and repository-relative folder path in human stderr summary line and JSON error.summary and error.remediationHint, unchanged table category/retryable/consequence, byte-identical non-event folder files, no created contract in the legacy folder, and existing messages/codes kept for non-legacy missing cases."
