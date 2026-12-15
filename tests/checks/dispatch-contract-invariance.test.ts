@@ -166,6 +166,7 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
     if (!resolved.ok) return;
     expect(Object.keys(resolved.value.values).sort()).toEqual([
       "commit",
+      "compaction",
       "coordinator",
       "daemon",
       "github",

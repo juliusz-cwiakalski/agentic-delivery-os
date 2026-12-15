@@ -1873,7 +1873,18 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "readHarnessCaptureOutcomes",
     "readHarnessTelemetry",
   ],
-  "adapters/src/host/index.ts": ["createHostSpawnRunner", "createHostSpawnStarter"],
+  "adapters/src/host/index.ts": [
+    "createHostSpawnRunner",
+    "createHostSpawnStarter",
+    "compactionTelemetryDirectory",
+    "compactionTelemetryFilePath",
+    "createNodeCompactionTelemetryStore",
+  ],
+  "adapters/src/host/compaction-telemetry-store.ts": [
+    "compactionTelemetryDirectory",
+    "compactionTelemetryFilePath",
+    "createNodeCompactionTelemetryStore",
+  ],
   "adapters/src/host/read-telemetry-store.ts": [
     "READ_TELEMETRY_DIRECTORY",
     "createNodeReadTelemetryStore",
@@ -2610,6 +2621,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/domain/closeout-thread-policy.ts": ["evaluateThreadPolicy"],
   "core/src/domain/closeout-worktree.ts": ["evaluateWorktreeSafety", "planCloseoutWorktreeRemoval"],
+  "core/src/domain/compaction.ts": [
+    "buildCompactionTelemetryRecord",
+    "evaluateCompactionPolicy",
+    "isCompactionPolicyActive",
+    "normalizeCompactionUsageObservation",
+  ],
   "core/src/domain/closeout.ts": [
     "branchConvention",
     "boundCloseoutData",
@@ -4039,6 +4056,18 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "validateProfileConfiguration",
     "validateProviderConfiguration",
   ],
+  "core/src/contracts/compaction.ts": [
+    "COMPACTION_BOUNDARY_REASONS",
+    "COMPACTION_SCOPE_FIELD_MAX_CHARS",
+    "COMPACTION_TELEMETRY_DIRECTORY",
+    "COMPACTION_TELEMETRY_DIRECTORY_MODE",
+    "COMPACTION_TELEMETRY_FILE",
+    "COMPACTION_TELEMETRY_FILE_MODE",
+    "COMPACTION_TELEMETRY_MAX_BYTES",
+    "COMPACTION_TELEMETRY_OUTCOMES",
+    "COMPACTION_TELEMETRY_SCHEMA_ID",
+    "COMPACTION_USAGE_ABSENCE_REASONS",
+  ],
   "core/src/contracts/config.ts": [
     "CONFIG_LAYERS",
     "MESSAGE_TEMPLATES_CONFIG_KEY",
@@ -4355,6 +4384,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/config/catalog.ts": [
     "BOOTSTRAP_DESCRIPTOR",
     "MESSAGE_TEMPLATES_BRANCH",
+    "COMPACTION_BRANCH",
     "configEnvironmentNames",
     "COORDINATOR_BRANCH",
     "DAEMON_BRANCH",
@@ -4368,6 +4398,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "VERIFY_BRANCH",
     "fieldAt",
     "catalogPaths",
+    "resolveCompactionSettings",
     "resolveCoordinatorSettings",
     "resolveDaemonSettings",
     "resolveLaneSettings",

@@ -18,6 +18,10 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import {
+  compactionTelemetryFilePath,
+  createNodeCompactionTelemetryStore,
+} from "../../packages/adapters/src/host/compaction-telemetry-store";
+import {
   createNodeReadTelemetryStore,
   readTelemetryFilePath,
 } from "../../packages/adapters/src/host/read-telemetry-store";
@@ -337,6 +341,77 @@ describe("TC-32 the brief reports the fetch rate and the amplification", () => {
       expect(statSync(current.stateRoot).isDirectory()).toBe(true);
     } finally {
       current.dispose();
+    }
+  });
+});
+
+describe("GH-532 trigger-only host-local compaction telemetry store", () => {
+  const RECORD = {
+    schemaVersion: "delivery.compaction.telemetry.v1" as const,
+    changeRef: "GH-532",
+    reason: "phase-boundary" as const,
+    outcome: "directive" as const,
+    currentTokens: 1200,
+    softLimit: 1000,
+    role: "coder",
+    profile: "fast",
+    model: "model-1",
+    occurredAt: NOW,
+  };
+
+  test("appends one aggregate-only record at the host-local path with bounded modes", () => {
+    const current = fixture("compaction-append");
+    try {
+      const store = createNodeCompactionTelemetryStore(current.stateRoot, "GH-532");
+      const appended = store.append(RECORD);
+      expect(appended.ok).toBe(true);
+      const file = compactionTelemetryFilePath(current.stateRoot, "GH-532");
+      expect(file).toBe(
+        join(current.stateRoot, "compaction-telemetry", "GH-532", "compaction-telemetry.jsonl"),
+      );
+      expect(existsSync(file)).toBe(true);
+      const directory = join(current.stateRoot, "compaction-telemetry", "GH-532");
+      expect(statSync(directory).mode & 0o777).toBe(0o700);
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+      const lines = readFileSync(file, "utf8").trim().split("\n");
+      expect(lines).toHaveLength(1);
+      expect(JSON.parse(lines[0] ?? "{}")).toMatchObject(RECORD);
+      const read = store.read();
+      expect(read.ok).toBe(true);
+      if (!read.ok) return;
+      expect(read.records).toHaveLength(1);
+      expect(read.records[0]).toMatchObject({ reason: "phase-boundary", outcome: "directive" });
+    } finally {
+      current.dispose();
+    }
+  });
+
+  test("refuses oversized and over-bound records, skips malformed lines, and never gates on missing root", () => {
+    const current = fixture("compaction-bounds");
+    try {
+      const store = createNodeCompactionTelemetryStore(current.stateRoot, "GH-532");
+      expect(store.append(RECORD).ok).toBe(true);
+      expect(store.append({ ...RECORD, role: "r".repeat(129) }).ok).toBe(false);
+      expect(store.append({ ...RECORD, padding: "x".repeat(4096) }).ok).toBe(false);
+      const file = compactionTelemetryFilePath(current.stateRoot, "GH-532");
+      expect(readFileSync(file, "utf8").trim().split("\n")).toHaveLength(1);
+      writeFileSync(file, `${readFileSync(file, "utf8")}not-json\n{"broken":true}\n`);
+      const read = store.read();
+      expect(read.ok).toBe(true);
+      if (read.ok) expect(read.records).toHaveLength(1);
+    } finally {
+      current.dispose();
+    }
+    const base = join(process.cwd(), "tmp", "tmpdir");
+    mkdirSync(base, { recursive: true });
+    const root = mkdtempSync(join(base, "gh532-compaction-missing-"));
+    try {
+      const missing = join(root, "missing-state");
+      const store = createNodeCompactionTelemetryStore(missing, "GH-532");
+      expect(store.append(RECORD)).toMatchObject({ ok: false, code: "state.root.missing" });
+      expect(existsSync(join(missing, "compaction-telemetry"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

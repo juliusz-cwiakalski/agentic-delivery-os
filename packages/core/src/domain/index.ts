@@ -8,6 +8,16 @@ export type DomainPlaceholder = { readonly __tier: "domain" };
 
 export type { CloseoutTelemetryRuntime } from "#contracts";
 export {
+  buildCompactionTelemetryRecord,
+  type CompactionEvaluation,
+  type CompactionEvaluationInput,
+  type CompactionTelemetryRecordInput,
+  evaluateCompactionPolicy,
+  isCompactionPolicyActive,
+  normalizeCompactionUsageObservation,
+} from "./compaction.js";
+
+export {
   type BlockerDelegationDecision,
   type BlockerGuardRequest,
   type BlockerGuardVerdict,

@@ -49,6 +49,7 @@ describe("TC-CONFIG-023 pure root API and unchanged composition declaration", ()
       "daemon",
       "coordinator",
       "poll",
+      "compaction",
     ]);
     expect(PRODUCTION_CATALOG.provider.type).toBe("object");
     expect(PRODUCTION_CATALOG.commit.type).toBe("object");
@@ -138,6 +139,7 @@ describe("TC-BACKLOG-009 no configuration surface is added for the mapping or th
       "daemon",
       "coordinator",
       "poll",
+      "compaction",
     ]);
     expect(Object.keys(PRODUCTION_CATALOG).filter((key) => /adapter/iu.test(key))).toEqual([]);
   });

@@ -14,16 +14,20 @@
  */
 
 import {
+  buildCompactionTelemetryRecord,
   buildMessageContext,
   buildWorkflowCompletionEvent,
   buildWorkflowNext,
   buildWorkflowReopenEvent,
   buildWorkflowStatus,
   deriveWorkflowShape,
+  evaluateCompactionPolicy,
   foldWorkflowState,
+  isCompactionPolicyActive,
   isWorkflowReopenReason,
   mergeWorkflowTransitions,
   messageMetaOf,
+  normalizeCompactionUsageObservation,
   planLateFlagConfirmationReopen,
   planWorkflowCompletion,
   WORKFLOW_STATE_GUARDS,
@@ -34,7 +38,22 @@ import {
   workflowTransitionPayload,
   workflowTransitionsOf,
 } from "@delivery-os/core";
-import type { MessageChange, MessageContext, MessageMeta } from "@delivery-os/core/contracts";
+import type {
+  CompactionBoundaryReason,
+  CompactionBoundarySeam,
+  CompactionDirective,
+  CompactionPolicySettings,
+  CompactionPort,
+  CompactionPortInvocation,
+  CompactionScope,
+  CompactionTelemetryRecord,
+  CompactionTelemetrySink,
+  CompactionUsageInput,
+  CompactionUsageObservation,
+  MessageChange,
+  MessageContext,
+  MessageMeta,
+} from "@delivery-os/core/contracts";
 import {
   type BrandIdentity,
   type CapsuleAppendResult,
@@ -130,6 +149,8 @@ export type WorkflowCommandRuntime = {
     document: ContractDocument,
     events: readonly CapsuleEvent[],
   ) => WorkflowGuardRead | Promise<WorkflowGuardRead>;
+  /** The optional compaction boundary seam; absence preserves base behavior. */
+  readonly compaction?: CompactionBoundarySeam;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -265,6 +286,122 @@ const statusHandler = async (
   };
 };
 
+const seamScopeOf = (
+  seam: CompactionBoundarySeam | undefined,
+): { readonly profile?: string; readonly model?: string } => ({
+  ...(seam?.scope?.profile === undefined ? {} : { profile: seam.scope.profile }),
+  ...(seam?.scope?.model === undefined ? {} : { model: seam.scope.model }),
+});
+
+const resolveCompactionPolicyFor = (
+  seam: CompactionBoundarySeam | undefined,
+  scope: CompactionScope,
+):
+  | { readonly ok: true; readonly policy?: CompactionPolicySettings }
+  | { readonly ok: false; readonly code: string; readonly summary: string } => {
+  if (seam === undefined) return { ok: true };
+  try {
+    const resolved = seam.resolvePolicy(scope);
+    if (!resolved.ok) {
+      return {
+        ok: false,
+        code: resolved.error.code,
+        summary: resolved.error.key ?? "the compaction policy refused this scope",
+      };
+    }
+    return { ok: true, policy: resolved.value };
+  } catch {
+    return {
+      ok: false,
+      code: "config.value.invalid",
+      summary: "the compaction policy resolver failed",
+    };
+  }
+};
+
+const observeCompactionUsageFor = async (
+  seam: CompactionBoundarySeam,
+  input: CompactionUsageInput,
+): Promise<CompactionUsageObservation> => {
+  const observer = seam.observeUsage;
+  if (observer === undefined) return { observed: false };
+  try {
+    const raw =
+      typeof observer === "function" ? await observer(input) : await observer.observe(input);
+    return normalizeCompactionUsageObservation(raw);
+  } catch {
+    return { observed: false };
+  }
+};
+
+const invokeCompactionPortFor = async (
+  port: CompactionPort,
+  invocation: CompactionPortInvocation,
+): Promise<void> => {
+  try {
+    if (typeof port === "function") await port(invocation);
+    else await port.invoke(invocation);
+  } catch {
+    // A port failure is non-gating: the boundary command outcome stands.
+  }
+};
+
+const emitCompactionTelemetryFor = async (
+  sink: CompactionTelemetrySink,
+  record: CompactionTelemetryRecord,
+): Promise<void> => {
+  try {
+    if (typeof sink === "function") await sink(record);
+    else await sink.append(record);
+  } catch {
+    // A telemetry append failure is non-gating: the command outcome stands.
+  }
+};
+
+const evaluateCompactionBoundaryFor = async (options: {
+  readonly seam: CompactionBoundarySeam | undefined;
+  readonly policy: CompactionPolicySettings | undefined;
+  readonly changeRef: string;
+  readonly boundary: CompactionBoundaryReason;
+  readonly scope: CompactionScope;
+  readonly nowIso: () => string;
+}): Promise<CompactionDirective | undefined> => {
+  const { seam, policy, changeRef, boundary, scope, nowIso } = options;
+  if (seam === undefined || policy === undefined) return undefined;
+  if (!isCompactionPolicyActive(policy, boundary)) return undefined;
+  const observation = await observeCompactionUsageFor(seam, {
+    changeRef,
+    boundary,
+    scope,
+    softLimitTokens: policy.softLimitTokens,
+  });
+  const decision = evaluateCompactionPolicy({
+    changeRef,
+    policy,
+    boundary,
+    scope,
+    observation,
+    portAttached: seam.port !== undefined,
+  });
+  if (!decision.triggered) return undefined;
+  if (decision.outcome === "port-invoked") {
+    if (seam.port !== undefined) await invokeCompactionPortFor(seam.port, decision.invocation);
+  }
+  if (seam.telemetry !== undefined) {
+    const record = buildCompactionTelemetryRecord({
+      changeRef,
+      reason: boundary,
+      outcome: decision.outcome,
+      currentTokens: decision.currentTokens,
+      softLimit: decision.softLimit,
+      scope,
+      occurredAt: nowIso(),
+    });
+    await emitCompactionTelemetryFor(seam.telemetry, record);
+  }
+  return decision.outcome === "directive" ? decision.directive : undefined;
+};
+
 const nextHandler = async (
   runtime: WorkflowCommandRuntime,
   positionals: readonly string[],
@@ -279,6 +416,12 @@ const nextHandler = async (
   const document = inputs.value.read.document;
   const events = inputs.value.events.events;
   const fold = foldWorkflowState(deriveWorkflowShape(document), inputs.transitions.transitions);
+  const compactionSeam = runtime.compaction;
+  const compactionScope: CompactionScope = seamScopeOf(compactionSeam);
+  const compactionResolved = resolveCompactionPolicyFor(compactionSeam, compactionScope);
+  if (!compactionResolved.ok) {
+    return refusalOf(compactionResolved.code, compactionResolved.summary);
+  }
   // A completed preflight is durable and is completed over the recorded
   // preflight gate outcome the guard facts read; `workflow next` never re-runs
   // admission (GH-517 API-1, DEC-02). Only an explicit reopen clears a
@@ -366,6 +509,14 @@ const nextHandler = async (
       ...(guardRead?.factSources === undefined ? {} : { factSources: guardRead.factSources }),
       ...(guardRead === undefined ? {} : { factObservations: guardRead.observations }),
     });
+    const compactionDirective = await evaluateCompactionBoundaryFor({
+      seam: compactionSeam,
+      policy: compactionResolved.policy,
+      changeRef,
+      boundary: "workflow-boundary",
+      scope: compactionScope,
+      nowIso: runtime.nowIso,
+    });
     return {
       data: {
         arm: "workflow-next",
@@ -377,6 +528,7 @@ const nextHandler = async (
           eventKey: reopen.eventKey,
           ordinal: reopen.ordinal,
         },
+        ...(compactionDirective === undefined ? {} : { compaction: compactionDirective }),
       },
     };
   }
@@ -447,6 +599,14 @@ const nextHandler = async (
       });
     }
   }
+  const compactionDirective = await evaluateCompactionBoundaryFor({
+    seam: compactionSeam,
+    policy: compactionResolved.policy,
+    changeRef,
+    boundary: "workflow-boundary",
+    scope: compactionScope,
+    nowIso: runtime.nowIso,
+  });
   return {
     data: {
       arm: "workflow-next",
@@ -461,6 +621,7 @@ const nextHandler = async (
               ordinal: recorded.ordinal,
             },
           }),
+      ...(compactionDirective === undefined ? {} : { compaction: compactionDirective }),
       nextCommand: `workflow status ${changeRef}`,
     },
   };

@@ -59,6 +59,8 @@ const CONFIG = [
   "  profiles:",
   "    profiles:",
   "      delivery:",
+  "        tier: standard",
+  "        providers: []",
   "        seats:",
   "          coder: {model: deepseek/deepseek-flash, pacingClass: judgment, capability: text-only}",
   "",

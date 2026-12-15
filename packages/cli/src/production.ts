@@ -134,6 +134,7 @@ import {
   createHostSpawnRunner,
   createHostSpawnStarter,
   createMutationPolicyRunner,
+  createNodeCompactionTelemetryStore,
   createNodeMutationStore,
   createNodeMutationTree,
   createNodeReadTelemetryStore,
@@ -346,6 +347,7 @@ import {
   reposListDataOf,
   resolveBinding,
   resolveCloneScope,
+  resolveCompactionSettings,
   resolveConfig,
   resolveCoordinatorSettings,
   resolveDispatchIdentity,
@@ -431,11 +433,13 @@ import {
   CLOSEOUT_OPERATION_TIMEOUT_MS,
   type CloseoutMilestoneFacts,
   COMMIT_TYPES,
+  type CompactionBoundarySeam,
   CONTRACT_FILE_PATTERN,
   CONTRACT_MILESTONE_NONE,
   CONTRACT_SCHEMA_ID,
   type CommandFailureHarnessDetail,
   type ConfigErrorCode,
+  type ConfigFailure,
   type ConfigNodeOrigins,
   type ConfigPriorOutcome,
   type ConfigValue,
@@ -11379,6 +11383,48 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ...(outcome.finding === undefined ? {} : { finding: outcome.finding }),
           };
     };
+    // GH-532 PH-03-S02 (API-4, OQ-01): resolve the compaction branch per
+    // boundary scope and supply the host-local telemetry sink while leaving the
+    // usage observer and compaction port absent, so production observes no
+    // usage and fabricates no token count.
+    type CompactionConfigurationRead =
+      | {
+          readonly ok: true;
+          readonly values: Readonly<Record<string, ConfigValue>>;
+          readonly origins: ConfigNodeOrigins;
+        }
+      | { readonly ok: false; readonly error: ConfigFailure };
+    let compactionConfigurationCache: CompactionConfigurationRead | undefined;
+    const compactionConfiguration = (): CompactionConfigurationRead => {
+      if (compactionConfigurationCache !== undefined) return compactionConfigurationCache;
+      const acquired = acquireProjectConfiguration(gitRootForConfig());
+      if (!acquired.ok) {
+        compactionConfigurationCache = { ok: false, error: acquired.error };
+        return compactionConfigurationCache;
+      }
+      const resolved = resolveConfig({ sources: acquired.sources });
+      if (!resolved.ok) {
+        compactionConfigurationCache = { ok: false, error: resolved.error };
+        return compactionConfigurationCache;
+      }
+      compactionConfigurationCache = {
+        ok: true,
+        values: resolved.value.values,
+        origins: resolved.value.origins,
+      };
+      return compactionConfigurationCache;
+    };
+    const compactionBoundarySeam: CompactionBoundarySeam = {
+      resolvePolicy: (scope) => {
+        const configuration = compactionConfiguration();
+        if (!configuration.ok) return { ok: false, error: configuration.error };
+        return resolveCompactionSettings(configuration.values, configuration.origins, scope);
+      },
+      telemetry: {
+        append: (record) =>
+          createNodeCompactionTelemetryStore(stateDirectory, record.changeRef).append(record),
+      },
+    };
     const stepRuntime: import("./commands/step.js").StepCommandRuntime = {
       admission,
       read: (ref) => {
@@ -11440,6 +11486,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       messageMeta,
       nowIso,
       runId: "step-write",
+      compaction: compactionBoundarySeam,
     };
     const workflowRuntime: import("./commands/workflow.js").WorkflowCommandRuntime = {
       guardFacts: workflowGuardFacts,
@@ -11470,6 +11517,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       messageMeta,
       nowIso,
       runId: "workflow-write",
+      compaction: compactionBoundarySeam,
     };
     const reviewRuntime: import("./commands/review.js").ReviewCommandRuntime = {
       read: (ref) => {
@@ -11526,6 +11574,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       nowIso,
       runId: "review-write",
+      compaction: compactionBoundarySeam,
     };
     // GH-437 F-06 (AC-09, DEC-09, OQ-04): the reviewer's mutation in a copy of
     // the tree. The fault set is read only from `.jaiship/mutation/`, the run

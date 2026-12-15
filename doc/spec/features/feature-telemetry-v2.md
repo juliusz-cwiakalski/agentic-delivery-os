@@ -3,15 +3,16 @@ ados_distribution: internal
 id: SPEC-TELEMETRY-V2
 status: Current
 created: 2026-11-13
-last_updated: 2026-11-22
+last_updated: 2026-12-15
 owners: ["engineering"]
 service: delivery-os
-summary: "Harness telemetry v2: per-step token, calls, and cost ingest beside the delivered opencode JSONL drain with present-zero distinguished from omitted, five-dimension attribution joined from session economics and command-audit identity, one bounded read-only per-session totals query at stream close captured as a harness.telemetry.baseline record, schema-versioned additive step and baseline record families under delivery.telemetry.storage.v1 with re-read migration, classified damage, linear growth, the captured delivery.harness.telemetry.v1 row's additive seat, resolved-model, store-sourced duration, and observed-axis-absence members over the observed store contract, the stream-ingest/closeout-capture/combined reading bases with the declared session-dedup combination rule, the storage identity the peak-pause window-scoped zero-spend evidence counts over, the metrics report's dispatch and burn-rate reads over the same families, and aggregates-only privacy."
+summary: "Harness telemetry v2: per-step token, calls, and cost ingest beside the delivered opencode JSONL drain with present-zero distinguished from omitted, five-dimension attribution joined from session economics and command-audit identity, one bounded read-only per-session totals query at stream close captured as a harness.telemetry.baseline record, schema-versioned additive step and baseline record families under delivery.telemetry.storage.v1 with re-read migration, classified damage, linear growth, the captured delivery.harness.telemetry.v1 row's additive seat, resolved-model, store-sourced duration, and observed-axis-absence members over the observed store contract, the stream-ingest/closeout-capture/combined reading bases with the declared session-dedup combination rule, the storage identity the peak-pause window-scoped zero-spend evidence counts over, the metrics report's dispatch and burn-rate reads over the same families, aggregates-only privacy, and the separate trigger-only host-local JSONL lifecycle compaction telemetry (`delivery.compaction.telemetry.v1`) at `<state root>/compaction-telemetry/<REF>/compaction-telemetry.jsonl` outside the state record kinds and capsule events."
 links:
-  related_changes: ["GH-291", "GH-294", "GH-299", "GH-335", "GH-381", "GH-384"]
+  related_changes: ["GH-291", "GH-294", "GH-299", "GH-335", "GH-381", "GH-384", "GH-532"]
   related_decisions: ["ADR-0003", "ADR-0008", "TDR-0004", "TDR-0016", "TDR-0040", "TDR-0043"]
   contracts:
     - "packages/core/src/contracts/telemetry.ts"
+    - "packages/core/src/contracts/compaction.ts"
     - "packages/core/src/contracts/harness-telemetry.ts"
     - "packages/core/src/contracts/economics.ts"
     - "packages/core/src/contracts/harness.ts"
@@ -114,7 +115,39 @@ The storage identity is the brand-neutral `delivery.telemetry.storage.v1`; a ver
 | `harness.telemetry.baseline` | `delivery.harness.telemetry.baseline.v1` | `harness.telemetry.baseline:` |
 | `harness.telemetry.capture` | `delivery.telemetry.capture.v1` | `harness.telemetry.capture:` |
 
-Appends run through the delivered fenced append path. A step append is one framed, checksummed, fsynced record with no per-step whole-ledger re-read, so ingest stays bounded and constant-memory on a long session; a baseline append is idempotent by (run, session), and the idempotency read runs inside the acquired fence so two concurrent captures of one session cannot both append. One ingest-accounting record is appended per session close over the same fenced path, so a degradation that never produced a step record still leaves a counted trace. Strict payload validation classifies a torn or shape-invalid record as the delivered `state.store.torn`; an unsupported version is `state.schema.mismatch`; an unknown store condition is `state.store.unknown`. Growth is linear in records: one bounded append per captured step, plus one or two per session close (always the accounting record, and the baseline when the session's totals were read), no compaction, no backfill, no derived document.
+Appends run through the delivered fenced append path. A step append is one framed, checksummed, fsynced record with no per-step whole-ledger re-read, so ingest stays bounded and constant-memory on a long session; a baseline append is idempotent by (run, session), and the idempotency read runs inside the acquired fence so two concurrent captures of one session cannot both append. One ingest-accounting record is appended per session close over the same fenced path, so a degradation that never produced a step record still leaves a counted trace. Strict payload validation classifies a torn or shape-invalid record as the delivered `state.store.torn`; an unsupported version is `state.schema.mismatch`; an unknown store condition is `state.store.unknown`. Growth is linear in records: one bounded append per captured step, plus one or two per session close (always the accounting record, and the baseline when the session's totals were read), no ledger compaction, no backfill, no derived document.
+
+## 4a. Lifecycle compaction telemetry
+
+Lifecycle soft context compaction emits its own host-local operational
+telemetry, outside the state ledger and the change capsule. It is a separate
+append-only JSONL file at
+`<state root>/compaction-telemetry/<REF>/compaction-telemetry.jsonl`, written
+by the adapters host store (`packages/adapters/src/host/compaction-telemetry-store.ts`)
+under the schema identifier `delivery.compaction.telemetry.v1`. The directory is
+created `0700` and the file is written `0600`; each appended line is one JSON
+record capped at 4096 bytes. The allowed aggregate-only fields are
+`schemaVersion`, `changeRef`, `reason` (`phase-boundary`, `workflow-boundary`
+or `review-boundary`), `outcome` (`directive` or `port-invoked`), numeric
+`currentTokens` and `softLimit`, optional `role`, `profile` and `model` strings
+of at most 128 characters, and `occurredAt`. No prompt, message body,
+transcript, diff, tool output or credential material can enter a record. A read
+validates every field and skips malformed or unknown-shape lines instead of
+failing the whole file.
+
+Emission is **trigger-only**: exactly one record is attempted per enabled
+qualifying boundary whose observed `currentTokens` is at or above the resolved
+soft limit, whether the boundary returns a `data.compaction` directive or
+invokes an attached compaction port. Zero records are written below threshold,
+on disabled or opted-out policy or boundary, on unobserved usage, or on any
+non-boundary call. A missing state root, an invalid or oversized record, or an
+append write failure is a non-gating refusal (`state.root.missing`,
+`compaction.telemetry.invalid` or `state.write.failed`) that never changes a
+command's exit code or payload. The artifact is host-local evidence only: it
+adds no state record kind, no capsule event kind, no routed-state-kind change,
+no schema-version bump and no derived document, and it stays outside the state
+store's record set, salvage path and repair path, beside read telemetry and the
+per-command fence telemetry artifact.
 
 Telemetry records are state-ledger records and never enter the memory change capsule.
 

@@ -4467,3 +4467,252 @@ describe("GH-526 TC-09 the current-truth surfaces state the write-time invariant
     expect(failures).toEqual([]);
   });
 });
+
+/**
+ * GH-532 TC-05 — the coder-owned current-truth screen over the seven reconciled
+ * spec pages for lifecycle-aware soft context compaction. Each page declares the
+ * phrases that pin the delivered compaction branch, scope precedence, separated
+ * observer/port seams, per-boundary scopes, trigger-only host-local telemetry and
+ * unchanged harness/closeout vocabulary, plus stale wording the page must never
+ * carry again. A mutated copy must fail the screen.
+ */
+type Gh532Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH532_PAGES = [
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-closeout.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-finding-lifecycle.md",
+  "doc/spec/features/feature-telemetry-v2.md",
+  "doc/spec/features/feature-state-layer.md",
+] as const;
+
+const GH532_ROWS: readonly Gh532Row[] = [
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "## The compaction configuration branch",
+      "| `compaction.enabled` | boolean | `true` |",
+      "| `compaction.soft-limit-tokens` | number (schema-typed) | `120000` |",
+      "| `compaction.boundaries.phase` | boolean | `true` |",
+      "| `compaction.boundaries.workflow` | boolean | `true` |",
+      "| `compaction.boundaries.review` | boolean | `true` |",
+      "**Schema split versus branch resolver.**",
+      "`resolveCompactionSettings(values, origins, scope)` then validates the",
+      "**Scope selector.**",
+      "**model over profile over role over base**",
+      "performs no I/O and reads no ambient state",
+    ],
+    stale: [
+      "role over profile over model",
+      "resolveConfig refuses a zero soft limit",
+      "compaction is a harness operation",
+      "compaction.soft-limit-tokens defaults to unlimited",
+      "compaction is a derived document",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    required: [
+      "### Lifecycle compaction seam",
+      "Lifecycle soft context compaction is not a harness operation and adds no harness",
+      "**`CompactionUsageObserver` is observation-only.**",
+      "**`CompactionPort` is invocation-only.**",
+      "Only that shape counts as observed; absent, invalid, throwing or rejecting",
+      "**`CompactionBoundarySeam`** bundles the optional lifecycle-only inputs each",
+      "`HARNESS_LIFECYCLE_CAPABILITIES` stays four, `HARNESS_GAP_REASONS`",
+      "`harness-compaction-unavailable` capability gap remains as stated",
+      "no live usage observer and no compaction port",
+    ],
+    stale: [
+      "a new harness operation `compact`",
+      "`CompactionUsageObserver` may invoke compaction",
+      "`CompactionPort` observes usage",
+      "HARNESS_OPERATIONS stays eight",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-closeout.md",
+    required: [
+      "The harness context-compaction invocation is a declared capability gap",
+      "the closeout `harness-compaction-unavailable` gap is unchanged",
+      "Closeout adds no configuration key.",
+      "The lifecycle `compaction` branch belongs to the [Configuration Layer](feature-config-layer.md) and governs the step, workflow and review boundaries",
+      "The separate lifecycle compaction seams (`CompactionUsageObserver` and invocation-only `CompactionPort`)",
+      "The checkpoint event key derives from the sorted session-id set plus the last verified commit",
+    ],
+    stale: [
+      "closeout exposes compaction through a new `compaction` key",
+      "closeout invokes a harness compaction API",
+      "`CompactionPort` is bound to closeout",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      "### 3.11 Lifecycle compaction boundaries",
+      "| `phase-boundary` | `step done` completing the final declared step of a phase |",
+      "| `workflow-boundary` | successful `workflow next` | no role, seam `profile`/`model` only |",
+      "| `review-boundary` | successful `review verdict` |",
+      "The policy is resolved before the landing; an invalid policy refusal fails",
+      "Non-boundary paths never evaluate compaction",
+      "data.compaction",
+      "outcome `directive` or `port-invoked`",
+      "attaches no live usage observer and no port",
+    ],
+    stale: [
+      "every `step done` evaluates compaction",
+      "workflow status evaluates compaction",
+      "role is required on `workflow-boundary`",
+      "workflow reopen evaluates compaction",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-finding-lifecycle.md",
+    required: [
+      "**Compaction boundary.**",
+      "The policy is resolved through `resolveCompactionSettings(values, origins, scope)`",
+      "scope `{ role: reader, profile?, model? }`",
+      "fails closed with the configuration failure before the verdict event is appended",
+      "`review finding` (all verbs, including `add-batch`), `review finding list` and `review rounds` never evaluate compaction",
+      'reason: "review-boundary"',
+      "attaches no live usage observer and no port",
+    ],
+    stale: [
+      "`review finding list` evaluates compaction",
+      "the review boundary uses a hard-coded role",
+      "`review-boundary` uses `coder` scope",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-telemetry-v2.md",
+    required: [
+      "## 4a. Lifecycle compaction telemetry",
+      "<state root>/compaction-telemetry/<REF>/compaction-telemetry.jsonl",
+      "delivery.compaction.telemetry.v1",
+      "created `0700` and the file is written `0600`",
+      "capped at 4096 bytes",
+      "Emission is **trigger-only**",
+      "adds no state record kind, no capsule event kind",
+      "no schema-version bump and no derived document",
+    ],
+    stale: [
+      "compaction telemetry is a state record kind",
+      "compaction telemetry is stored in the state ledger",
+      "compaction telemetry is written on every boundary call",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      "**Compaction telemetry is not a state record:**",
+      "<state root>/compaction-telemetry/<REF>/compaction-telemetry.jsonl",
+      "directory mode `0700`, file mode `0600`, a 4096-byte record cap",
+      "It is emitted only on a triggered qualifying boundary",
+      "It is not a record kind, carries no key prefix, enters no derived document, capsule event, salvage path or repair path",
+      "adds no schema-version bump or routed-kind change",
+    ],
+    stale: [
+      "compaction telemetry is a record kind",
+      "compaction telemetry enters a derived document",
+      "compaction telemetry writes a capsule event",
+    ],
+  },
+];
+
+export const gh532Violations = (
+  rows: readonly Gh532Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH532_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-532 page set is not the declared seven");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    for (const phrase of row.stale) {
+      if (text.includes(phrase)) failures.push(`${row.page}: stale phrase present: ${phrase}`);
+    }
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`${row.page}: missing required phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-532 TC-05 the current-truth surfaces state lifecycle-aware soft context compaction", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the seven declared pages are reconciled in both directions", () => {
+    expect(gh532Violations(GH532_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every stale arm fails by name", () => {
+    expect(gh532Violations(GH532_ROWS.slice(0, 6), pageText).join("\n")).toContain(
+      "is not the declared seven",
+    );
+    const failures: string[] = [];
+    for (const row of GH532_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh532Violations(GH532_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every required arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH532_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? original.split(phrase).join("") : pageText(page);
+        const found = gh532Violations(GH532_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("a mutated copy fails the screen", () => {
+    const config = pageText("doc/spec/features/feature-config-layer.md") ?? "";
+    const mutated = (page: string): string | undefined =>
+      page === "doc/spec/features/feature-config-layer.md"
+        ? config.replace(
+            "**model over profile over role over base**",
+            "role over profile over model",
+          )
+        : pageText(page);
+    const failures = gh532Violations(GH532_ROWS, mutated);
+    expect(failures.length).toBeGreaterThan(0);
+    expect(failures.join("\n")).toContain("missing required phrase");
+    expect(failures.join("\n")).toContain("stale phrase present: role over profile over model");
+  });
+});

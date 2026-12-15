@@ -36,6 +36,7 @@
     "commit.ts:COMMIT_TELEMETRY_RECORD_KEY_PREFIX": "commit.telemetry:",
     "commit.ts:COMMIT_TELEMETRY_RECORD_KIND": "commit.telemetry",
     "commit.ts:COMMIT_TELEMETRY_SCHEMA_ID": "delivery.commit.telemetry.v1",
+    "compaction.ts:COMPACTION_TELEMETRY_SCHEMA_ID": "delivery.compaction.telemetry.v1",
     "coordinator.ts:COORDINATOR_EXHAUSTION_KEY_PREFIX": "coordinator.exhaustion:",
     "coordinator.ts:COORDINATOR_EXHAUSTION_PAYLOAD_SCHEMA": "delivery.coordinator.exhaustion.v1",
     "coordinator.ts:COORDINATOR_EXHAUSTION_RECORD_KIND": "coordinator.exhaustion",
