@@ -70,6 +70,12 @@ notes:
   - text: "Retro: quality-gates battery failed aggregate-check-failed without naming the failing sub-check (child output suppressed in the captured log), costing a full 35m47s run before diagnosis. Prevent recurrence: capture the aggregate command's own stdout/stderr or run the candidate aggregate directly enough to identify the failing sub-check before recording a gate outcome; fix the failure and re-run quality gates."
     type: retro
     date: "2026-12-15"
+  - text: "@fixer diagnosis: no GH-540 code defect; direct `pnpm check` with GIT_CONFIG_GLOBAL=/dev/null TMPDIR=$PWD/tmp/tmpdir BUN_OPTIONS='--timeout=15000' exited 0 (16,272 pass, 4 skip, 0 fail; logs tmp/tmpdir/opencode/gh540-quality-gates-repro.log); earlier failures were host-contention 5s per-test timeouts (load avg 7-12 from other host processes). Re-ran `jaiship verify gates GH-540 --quality-gates` via @runner on head aea02e9a6 with same env (BUN_OPTIONS timeout): again exited 1 verify.gates.failed after 34.7 min, recorded delivery.quality-gates.v1 all 8 gates fail/aggregate-check-failed; output suppressed (only 2-line error). Diagnosing divergence between lifecycle aggregate command and direct pnpm check."
+    type: info
+    date: "2026-12-15"
+  - text: "@fixer root cause of lifecycle gate failure: `verify gates --quality-gates` runs `bun run check` with a 3,600,000 ms bound and copies all string env vars verbatim (BUN_OPTIONS/GIT_CONFIG_GLOBAL/TMPDIR/GITHUB_TOKEN pass through); no GH-540 defect and no env stripping. Failure was host contention: lane jaiship-GH-532 ran a concurrent full check 17:33+ (load avg 8-12), and one aggregate nonzero marks all 8 suites fail while the error path drops captured stderr. Recommended correction: rerun on idle host with BUN_OPTIONS='--timeout=60000'; optional CLI fix (include stderrTail in failure envelope) not in scope. Re-running lifecycle gate now."
+    type: info
+    date: "2026-12-15"
   - text: "Retro: the contract's PH-01-S01 action text embedded a literal foreign tracker ref GH-901 (a sample queue ref), which the step.done commit-message renderer put into the commit body; message.refs.foreign refused the step record and forced a contract reopen plus revision mid-delivery. Prevent recurrence: contract-author authoring should avoid tracker-ref-shaped literals (e.g. GH-901) in step actions — use neutral placeholders without digits or the current ref."
     type: retro
     date: "2026-12-15"
