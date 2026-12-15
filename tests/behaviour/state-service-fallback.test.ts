@@ -7,9 +7,19 @@
  * whose socket is unreachable refuses `state.service.unavailable` and lands
  * nothing; a live reachable service routes through the client.
  */
-import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { type CommandProgram, runCli } from "../../packages/cli/src/index";
 import {
   composeProductionStateStore,
@@ -31,6 +41,7 @@ import {
   createStateServiceClient,
   createStateServiceGroupCommitWriter,
   createStateServiceServer,
+  decodeStateServiceFrame,
 } from "../../packages/core/src/state/service/index";
 import { productionStateRoot } from "../fixtures/daemon/mount-harness";
 import { createRepository } from "../fixtures/projects/temp-repos";
@@ -830,6 +841,253 @@ describe("TC-04 live-service queue and lanes reads stay within allowed prefixes"
       }
     } finally {
       live.dispose();
+    }
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* GH-540 AC-02/PROOF-02/TC-02 live queue commands over a large read frame     */
+/* -------------------------------------------------------------------------- */
+
+setDefaultTimeout(120_000);
+
+const isObjectValue = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const fileUrl = (relativePath: string): string =>
+  pathToFileURL(join(process.cwd(), relativePath)).href;
+
+const liveQueueChildSource =
+  (): string => `const { readFileSync, writeFileSync } = await import("node:fs");
+const { join } = await import("node:path");
+const config = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const { createNodeServiceTransport } = await import(${JSON.stringify(fileUrl("packages/adapters/src/service/index.ts"))});
+const { createStateServiceServer, createStateServiceGroupCommitWriter } = await import(${JSON.stringify(fileUrl("packages/core/src/state/service/index.ts"))});
+const { foldOutboxLag } = await import(${JSON.stringify(fileUrl("packages/core/src/domain/outbox-async.ts"))});
+const { buildRecord } = await import(${JSON.stringify(fileUrl("packages/core/src/state/ledger.ts"))});
+const { buildServiceBackend, createMemoryEdge } = await import(${JSON.stringify(fileUrl("tests/fixtures/state/service-harness.ts"))});
+const records = [buildRecord("queue.entry", "queue.entries:GH-320", 1, { schema: "delivery.queue.entry.v1", ref: "GH-320", repository: "github.com/acme/widgets", repositoryRoot: "/tmp/acme-repo", priority: 5, recordedAt: "2026-11-07T10:00:00Z" })];
+for (let index = 0; index < 50; index += 1) {
+  const ref = "GH-" + String(950 + index);
+  records.push(buildRecord("queue.entry", "queue.entries:" + ref, index + 2, { schema: "delivery.queue.entry.v1", ref, repository: "github.com/acme/" + "r".repeat(13000), repositoryRoot: "/tmp/acme-repo", priority: 100, recordedAt: "2026-11-07T10:00:00Z" }));
+}
+const edge = createMemoryEdge();
+const baseBackend = buildServiceBackend({ edge, root: config.stateRoot, records });
+const writer = createStateServiceGroupCommitWriter(baseBackend.edge, baseBackend.engine);
+const server = createStateServiceServer({
+  buildId: "test-build",
+  primaryRoot: config.stateRoot,
+  servedRoots: [config.stateRoot],
+  now: baseBackend.edge.now,
+  foldOutboxLag,
+  load: () => ({ ok: true, value: baseBackend.engine }),
+  commit: (_root, _engine, requests) => {
+    const committed = writer.appendBatch({ path: baseBackend.ledgerPath }, requests);
+    return committed.ok
+      ? { ok: true, value: { outcomes: committed.value.outcomes, records: committed.value.records.length, fsyncLatencyMs: committed.value.fsyncLatencyMs } }
+      : { ok: false, error: { reason: "service-unavailable", detail: committed.detail } };
+  },
+  admin: (_root, request) => {
+    if (request.operation === "fence") return { ok: true, value: { held: false, stale: false } };
+    if (request.operation === "replaceDocument") {
+      return { ok: true, value: { name: request.document.name, path: config.stateRoot + "/documents.default/" + request.document.name, sequence: baseBackend.engine.currentSeq() } };
+    }
+    return { ok: false, error: { reason: "service-unavailable", detail: "admin operation not composed by the GH-540 fixture" } };
+  },
+  status: (root, engine) => ({ root, seq: engine.currentSeq(), byteOffset: engine.currentByteOffset(), lastChecksum: engine.currentChecksum(), records: engine.recordCount() }),
+});
+const transport = createNodeServiceTransport({ root: config.hostRoot, socketPath: config.socketPath, lockOwned: () => true });
+let connectionIndex = 0;
+await transport.listen((connection) => {
+  connectionIndex += 1;
+  const captured = [];
+  const wrapped = {
+    id: connection.id,
+    write: (bytes) => {
+      captured.push(Buffer.from(bytes));
+      writeFileSync(join(config.captureDir, "connection-" + String(connectionIndex) + ".bin"), Buffer.concat(captured));
+      connection.write(bytes);
+    },
+    onBytes: (handler) => connection.onBytes(handler),
+    onClose: (handler) => connection.onClose(handler),
+    close: () => connection.close(),
+  };
+  const session = server.openConnection(wrapped);
+  wrapped.onBytes((bytes) => {
+    for (const encoded of session.receive(bytes)) wrapped.write(encoded);
+  });
+  wrapped.onClose(() => session.close());
+});
+process.stdout.write("READY\\n");
+`;
+
+const readReady = async (proc: ReturnType<typeof Bun.spawn>): Promise<void> => {
+  const reader = proc.stdout.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  for (;;) {
+    const chunk = await reader.read();
+    if (chunk.done) {
+      const stderr = await new Response(proc.stderr).text();
+      throw new Error(`service child exited before READY: ${stderr}`);
+    }
+    text += decoder.decode(chunk.value, { stream: true });
+    if (text.includes("READY")) {
+      reader.releaseLock();
+      return;
+    }
+  }
+};
+
+const splitCapturedFrames = (bytes: Uint8Array): readonly Uint8Array[] => {
+  const frames: Uint8Array[] = [];
+  let offset = 0;
+  while (offset + 4 <= bytes.length) {
+    const declared = new DataView(bytes.buffer, bytes.byteOffset + offset, 4).getUint32(0, false);
+    const end = offset + 4 + declared;
+    if (end > bytes.length) break;
+    frames.push(bytes.slice(offset, end));
+    offset = end;
+  }
+  return frames;
+};
+
+describe("AC-02 live queue list and add succeed through the real Node transport on a large queue read frame", () => {
+  test("queue list --json and queue add GH-901 --json exit 0 without state.service.unavailable, list GH-901 and observe a queue read reply frame above 600,000 bytes intact", async () => {
+    mkdirSync(TMP, { recursive: true });
+    const base = mkdtempSync(join(TMP, "gh540-fallback-live-"));
+    try {
+      const cwd = createRepository(base, "checkout");
+      const home = join(base, "home");
+      mkdirSync(home, { recursive: true });
+      const hostRoot = join(base, "host");
+      mkdirSync(hostRoot, { recursive: true, mode: 0o700 });
+      chmodSync(hostRoot, 0o700);
+      const captureDir = join(base, "captures");
+      mkdirSync(captureDir, { recursive: true });
+      const brand = SYNTHETIC_BRAND;
+      const stateRootEnv = `${brand.environmentPrefix.toUpperCase().replace(/_+$/u, "")}_STATE_DIR`;
+      const environment: Readonly<Record<string, string>> = {
+        HOME: home,
+        PATH: "/usr/bin:/bin",
+        [stateRootEnv]: hostRoot,
+      };
+      const stateRoot = productionStateRoot({
+        environment,
+        cwd,
+        homeDirectory: home,
+        brand,
+      });
+      mkdirSync(stateRoot, { recursive: true, mode: 0o700 });
+      liveLock(hostRoot);
+      const socketPath = join(hostRoot, "state-service.sock");
+      const scriptPath = join(base, "queue-service-child.ts");
+      writeFileSync(scriptPath, liveQueueChildSource());
+      const configPath = join(base, "queue-service-child-config.json");
+      writeFileSync(configPath, JSON.stringify({ hostRoot, stateRoot, socketPath, captureDir }));
+      const child = Bun.spawn([process.execPath, scriptPath, configPath], {
+        cwd: process.cwd(),
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      try {
+        await readReady(child);
+        const program = (await createProductionComposer({
+          harnessVersionProbe: async () => ({
+            status: "answered" as const,
+            stdout: "opencode v2.3.2",
+          }),
+          environment,
+          cwd,
+          homeDirectory: home,
+          workingName: brand.binaryName,
+          processId: 4242,
+          signalHost: { once: () => undefined, removeListener: () => undefined },
+        })(brand, { command: "queue", groupScoped: false })) as CommandProgram;
+        let tick = 0;
+        const run = async (
+          argv: readonly string[],
+        ): Promise<{
+          readonly exitCode: number;
+          readonly stdout: string;
+          readonly stderr: string;
+        }> => {
+          tick += 1;
+          const stdout = bufferSink();
+          const stderr = bufferSink();
+          const exitCode = await runCli(
+            argv,
+            { stdout, stderr },
+            {
+              brand,
+              clock: { now: () => 1_700_000_000_000 + tick },
+              newRunId: () => `run-gh540-live-${tick}`,
+              secrets: [],
+              program,
+            },
+          );
+          return { exitCode, stdout: stdout.value, stderr: stderr.value };
+        };
+
+        const listed = await run(["queue", "list", "--json"]);
+        expect(listed.exitCode, `${listed.stdout}\n${listed.stderr}`).toBe(0);
+        expect(`${listed.stdout}${listed.stderr}`).not.toContain("state.service.unavailable");
+
+        const added = await run(["queue", "add", "GH-901", "--json"]);
+        expect(added.exitCode, `${added.stdout}\n${added.stderr}`).toBe(0);
+        expect(`${added.stdout}${added.stderr}`).not.toContain("state.service.unavailable");
+
+        const relisted = await run(["queue", "list", "--json"]);
+        expect(relisted.exitCode, `${relisted.stdout}\n${relisted.stderr}`).toBe(0);
+        expect(`${relisted.stdout}${relisted.stderr}`).not.toContain("state.service.unavailable");
+        const listData = JSON.parse(relisted.stdout) as {
+          readonly data?: { readonly entries?: readonly { readonly ref?: string }[] };
+        };
+        const refs = (listData.data?.entries ?? []).map((entry) => entry.ref);
+        expect(refs).toContain("GH-320");
+        expect(refs).toContain("GH-901");
+
+        const captureFiles = readdirSync(captureDir)
+          .filter((name) => name.endsWith(".bin"))
+          .sort();
+        expect(captureFiles.length).toBeGreaterThan(0);
+        let queueReadResponseFrames = 0;
+        let largestQueueReadFrame = 0;
+        let observedSeededQueueRecord = false;
+        for (const file of captureFiles) {
+          const frames = splitCapturedFrames(new Uint8Array(readFileSync(join(captureDir, file))));
+          for (const frame of frames) {
+            expect(frame.length).toBeGreaterThanOrEqual(4);
+            if (frame.length < 4) continue;
+            const declared = new DataView(frame.buffer, frame.byteOffset, 4).getUint32(0, false);
+            expect(declared).toBe(frame.length - 4);
+            const decoded = decodeStateServiceFrame(frame);
+            expect(decoded.ok).toBe(true);
+            if (!decoded.ok) continue;
+            if (decoded.value.frame !== "response") continue;
+            if (decoded.value.operation !== "readRecords") continue;
+            queueReadResponseFrames += 1;
+            largestQueueReadFrame = Math.max(largestQueueReadFrame, frame.length);
+            const body = decoded.value.body;
+            if (!isObjectValue(body)) continue;
+            const records = body["records"];
+            if (!Array.isArray(records)) continue;
+            for (const record of records) {
+              if (isObjectValue(record) && record["key"] === "queue.entries:GH-320") {
+                observedSeededQueueRecord = true;
+              }
+            }
+          }
+        }
+        expect(queueReadResponseFrames).toBeGreaterThan(0);
+        expect(largestQueueReadFrame).toBeGreaterThan(600_000);
+        expect(observedSeededQueueRecord).toBe(true);
+      } finally {
+        child.kill();
+        await child.exited;
+      }
+    } finally {
+      rmSync(base, { recursive: true, force: true });
     }
   });
 });
