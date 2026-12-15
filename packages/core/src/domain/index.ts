@@ -1813,6 +1813,28 @@ export {
   type AcceptancePhaseOrderViolation,
 } from "./acceptance-guard.js";
 
+// The obligation run's pure decision (GH-438 PH-04; AC-02, AC-03, AC-09).
+export {
+  buildObligationGateRunPayload,
+  evaluateObligationRunStaleness,
+  isObligationRunScope,
+  obligationDigestOf,
+  obligationEnvironmentFingerprint,
+  obligationGateRunEventKey,
+  obligationRedKindOfOutput,
+  obligationWatchlistDigest,
+  parseObligationCounts,
+  resolveObligationRunCommand,
+  resolveObligationTestPath,
+  runObligationLeg,
+  selectObligationRunTargets,
+  type ObligationRunInput,
+  type ObligationRunOutcome,
+  type ObligationRunRefusal,
+  type ResolvedRunObligation,
+  type ResolvedRunSelection,
+} from "./obligation-run.js";
+
 // The obligation status, red-kind and guard rules (GH-438 PH-02; AC-01, AC-03).
 export {
   classifyObligationRun,

@@ -8,7 +8,7 @@
  */
 
 /** The machine schema identifier of one capsule event line (EVT-1, DM-1). */
-export const CAPSULE_SCHEMA_ID = "delivery.capsule.event.v3" as const;
+export const CAPSULE_SCHEMA_ID = "delivery.capsule.event.v4" as const;
 
 /**
  * The first delivered v1 envelope identifier, still readable by the v3 reader
@@ -22,10 +22,17 @@ export const CAPSULE_LEGACY_SCHEMA_ID = "delivery.capsule.event.v1" as const;
  */
 export const CAPSULE_V2_SCHEMA_ID = "delivery.capsule.event.v2" as const;
 
-/** The envelope identifiers the v3 reader accepts (EVT-CAPSULE-V3). */
+/**
+ * The delivered v3 envelope identifier, still readable by the v4 reader
+ * (EVT-CAPSULE-V4: a v3 capsule is never rewritten and no content is dropped).
+ */
+export const CAPSULE_V3_SCHEMA_ID = "delivery.capsule.event.v3" as const;
+
+/** The envelope identifiers the v4 reader accepts (EVT-CAPSULE-V4). */
 export const CAPSULE_ACCEPTED_SCHEMA_IDS = [
   CAPSULE_LEGACY_SCHEMA_ID,
   CAPSULE_V2_SCHEMA_ID,
+  CAPSULE_V3_SCHEMA_ID,
   CAPSULE_SCHEMA_ID,
 ] as const;
 
@@ -51,7 +58,7 @@ export const CAPSULE_ENVELOPE_KEYS = [
   "payload",
 ] as const;
 
-/** The closed fifteen-kind event vocabulary (Appendix C, DEC-11, DEC-12). */
+/** The closed sixteen-kind event vocabulary (Appendix C, DEC-11, DEC-12, GH-438). */
 export const CAPSULE_EVENT_KINDS = [
   "capsule.opened",
   "phase.transition",
@@ -70,6 +77,8 @@ export const CAPSULE_EVENT_KINDS = [
   // GH-436 appends the two v3 kinds in their declared order (DEC-12, DM-5).
   "step.done",
   "review.finding",
+  // GH-438 appends the one v4 kind in its declared position (AC-02, DEC-03).
+  "gate.run",
 ] as const;
 
 /** The closed seven-writer vocabulary (Appendix C; GH-434 adds `contract`; GH-436 adds `step` and `review`). */
@@ -170,6 +179,37 @@ export const CAPSULE_PAYLOAD_FIELDS = {
       "addressed",
       "acceptance",
       "checkableBy",
+    ],
+  },
+  // GH-438 appends the v4 gate.run shape (DEC-03, API-6): every obligation run
+  // and mutation leg carries its status, counts, tree, environment and
+  // evidence reference, with waiver provenance when a waiver is recorded.
+  "gate.run": {
+    required: [
+      "subject",
+      "leg",
+      "tree",
+      "command",
+      "status",
+      "counts",
+      "durationMs",
+      "environment",
+      "evidence",
+    ],
+    optional: [
+      "candidate",
+      "redKind",
+      "mergeBase",
+      "obligationDigest",
+      "watchlistDigest",
+      "origin",
+      "result",
+      "decisionId",
+      "waiverReason",
+      "waiverExpiresAt",
+      "waiverApprovedBy",
+      "faultSet",
+      "removal",
     ],
   },
 } as const;

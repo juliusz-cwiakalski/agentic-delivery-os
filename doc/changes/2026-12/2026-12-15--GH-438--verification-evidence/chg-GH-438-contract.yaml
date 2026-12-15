@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 15
+revision: 16
 generatedBy: "contract path-sync@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -442,6 +442,13 @@ work:
         - "tests/structure/capsule-contract.test.ts"
         - "tests/structure/event-additivity-inventory.test.ts"
         - {path: "tests/behaviour/verification-evidence-concurrency-rehearsal.test.ts", edit: "add"}
+        - "tests/types/capsule.type-test.ts"
+        - "packages/testkit/src/conformance/capsule.ts"
+        - "tests/conformance/capsule-events.test.ts"
+        - "tests/behaviour/capsule-reader.test.ts"
+        - "tests/behaviour/capsule-fold-inputs.test.ts"
+        - "tests/structure/inventory.json"
+        - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Implement the two-leg runner: materialize the merge-base tree by digest with the change's test files added once for the acceptance set, run on the candidate for the candidate leg, classify status/redKind and counts, compute the environment fingerprint, enforce staleness and run every command through the delivered command policy"

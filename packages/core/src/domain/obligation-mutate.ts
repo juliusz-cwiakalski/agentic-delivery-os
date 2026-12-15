@@ -305,6 +305,7 @@ export const runObligationMutation = async (
         obligationId: resolved.obligation.id,
         criterion: resolved.obligation.criterion,
         faultSet: input.faultSet.name,
+        leg: "mutant",
         status,
         command: [...resolved.command.argv],
         cwd: resolved.command.cwd,
