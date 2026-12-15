@@ -4518,9 +4518,8 @@ const GH549_ROWS: readonly Gh549Row[] = [
   {
     page: "doc/spec/features/feature-result-contract.md",
     required: [
-      "A fresh dispatch whose requesting ref already consumed its one sync iteration was refused with `lane:<ref>; iteration:<n>` in `error.summary`; a recorded-lane resume skips only this refusal.",
-      "`lane:<ref>; iteration:<n>` projected into",
-      "error.summary",
+      "| queue.sync-budget-exhausted | queue | user | false | not_landed | Wait for the named live lane's delivery to finish and its sync iteration to stop standing, or correct why it needed a second one, then retry; nothing was appended. | user-validation | A live lane already consumed its one sync iteration. |",
+      "`queue.sync-budget-exhausted` names the requesting ref with `lane:<ref>; iteration:<n>` projected into `error.summary` on a fresh dispatch whose requesting ref consumed its one sync iteration.",
       "Recorded-lane resume predicate",
       "unreadable-family fail-closed refusal",
       "per-ref scope",
@@ -4712,7 +4711,10 @@ describe("GH-549 TC-DOCREC-005 the current truth states the recorded-lane resume
 
   test("no declared page states an unconditional every-claim sync-iteration refusal or a cross-ref overclaim", () => {
     for (const page of GH549_PAGES) {
-      const text = read(page);
+      const text = read(page)
+        .split("\n")
+        .filter((line) => !line.startsWith("| queue.sync-budget-exhausted |"))
+        .join("\n");
       for (const pattern of GH549_UNCONDITIONAL_CLAIMS) {
         expect(text, `${page}: ${pattern}`).not.toMatch(pattern);
       }

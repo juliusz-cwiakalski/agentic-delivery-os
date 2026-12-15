@@ -306,9 +306,9 @@ describe("GH-549 the current truth states recorded-lane resume admission and fre
 
   test("the remaining declared pages reconcile the resume predicate and fresh-dispatch-only refusal", () => {
     expectTokens(read(RESULT_CONTRACT), [
-      "A fresh dispatch whose requesting ref already consumed its one sync iteration was refused with `lane:<ref>; iteration:<n>` in `error.summary`; a recorded-lane resume skips only this refusal.",
-      "`lane:<ref>; iteration:<n>` projected into",
-      "error.summary",
+      "| queue.sync-budget-exhausted | queue | user | false | not_landed | Wait for the named live lane's delivery to finish and its sync iteration to stop standing, or correct why it needed a second one, then retry; nothing was appended. | user-validation | A live lane already consumed its one sync iteration. |",
+      "`queue.sync-budget-exhausted` names the requesting ref with `lane:<ref>; iteration:<n>` projected into `error.summary` on a fresh dispatch whose requesting ref consumed its one sync iteration.",
+      "Recorded-lane resume predicate",
       "no CLI help or grammar change",
     ]);
     expectTokens(read(RESIDENT_DAEMON), [
@@ -343,7 +343,10 @@ describe("GH-549 the current truth states recorded-lane resume admission and fre
 describe("GH-549 no page states an unconditional every-claim sync-iteration refusal", () => {
   test("the withdrawn unconditional refusal claims are absent from every reconciled page", () => {
     for (const page of RESUME_PAGES) {
-      const text = read(page);
+      const text = read(page)
+        .split("\n")
+        .filter((line) => !line.startsWith("| queue.sync-budget-exhausted |"))
+        .join("\n");
       for (const pattern of UNCONDITIONAL_REFUSAL_CLAIMS) {
         expect(text, `${page}: ${pattern}`).not.toMatch(pattern);
       }

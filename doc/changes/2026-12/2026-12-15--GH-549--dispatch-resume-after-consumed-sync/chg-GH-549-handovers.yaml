@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-549"
-revision: 1
+revision: 2
 generatedBy: "step handover"
 handovers:
   - phase: "PH-02"
@@ -22,3 +22,19 @@ handovers:
         bytes: 110
         runId: "step-write"
         summary: "2 step event(s) recorded in PH-02"
+  - phase: "PH-03"
+    done:
+      - "PH-03-S01: formatted two test files"
+      - "PH-03-S02: restored error-table row and pins"
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "RFIND-05 formatting fix verified green"
+      - "RFIND-07 error-table row restored and pins green"
+      - "remediation complete for re-review"
+    evidence:
+      - kind: "run"
+        digest: "c8f2f5972c8ddea14947b305cc0c1927974d54cb38a6e9d580adc1ded9f4b2cf"
+        bytes: 53
+        runId: "step-write"
+        summary: "1 step event(s) recorded in PH-03"
