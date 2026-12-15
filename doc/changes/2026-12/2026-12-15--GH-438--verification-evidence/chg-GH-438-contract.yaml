@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 5
-generatedBy: "contract add@0.1.0"
+revision: 6
+generatedBy: "contract set@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
 changeType: "feat"
@@ -234,24 +234,34 @@ work:
   phases:
     - id: "PH-01"
       title: "Write verification evidence acceptance tests first"
-      goal: "Author the command-level acceptance suite for verification evidence before any coder phase, covering the obligation guard, two legs, statuses and red kinds, waivers, watchlist, mutation/removal, definition of done, evidence vault provenance/retention and the quality gate; coder phases may not edit this file."
+      goal: "Author the command-level acceptance suite for verification evidence before any coder phase, covering the obligation guard, two legs, statuses and red kinds, waivers, watchlist, mutation/removal, definition of done, evidence vault provenance/retention and the quality gate; wire a dedicated acceptance tsconfig into pnpm typecheck so the expected-red file is compile-checked before coder phases; coder phases may not edit this file."
       criteria: ["AC-08"]
       paths:
         - {path: "tests/acceptance/verification-evidence.acceptance.test.ts", edit: "add"}
+        - {path: "tests/acceptance/tsconfig.verification-evidence.json", edit: "add"}
+        - "package.json"
       steps:
         - id: "PH-01-S01"
-          action: "Author tests/acceptance/verification-evidence.acceptance.test.ts first for AC-01 through AC-13 public behavior, keeping it compiling on the base and expected red until implementation; do not edit implementation or source paths"
+          action: "Author tests/acceptance/verification-evidence.acceptance.test.ts first for AC-01 through AC-13 public behavior against the base APIs, keeping it compiling and expected red until implementation; do not edit implementation or source paths"
+          paths:
+            - {path: "tests/acceptance/verification-evidence.acceptance.test.ts", edit: "add"}
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-01-S02"
+          action: "Add tests/acceptance/tsconfig.verification-evidence.json (extends tsconfig.base.json, noEmit, includes only tests/acceptance/verification-evidence.acceptance.test.ts) and wire it into the root package.json typecheck script after the existing type-test project so pnpm typecheck compiles the acceptance file before any coder phase; record that ts-typecheck on the base excludes tests/acceptance"
+          paths:
+            - {path: "tests/acceptance/tsconfig.verification-evidence.json", edit: "add"}
+            - "package.json"
           verify: [{gate: "ts-typecheck"}]
       verify: [{gate: "ts-typecheck"}]
       dependsOn: []
       handover:
         required: true
-        nextInputs: ["The authored acceptance test file and its expected-red base observation"]
+        nextInputs: ["The authored acceptance test file, the dedicated acceptance tsconfig wired into pnpm typecheck and the expected-red base observation"]
       executor: "acceptance-author"
     - id: "PH-02"
       title: "Guard obligations and classify statuses and red kinds"
-      goal: "Extend the obligation vocabulary with the closed statuses PASS, FAIL, ERROR, FLAKY, SKIPPED, NOT_APPLICABLE, STALE, WAIVED and closed red kinds; require observable, predicate, method, notProven, expectedOnBase, requiredForMerge and a method-matching slot at schema, contract write, lint and preflight with field-naming refusals and zero bytes."
-      criteria: ["AC-01", "AC-03"]
+      goal: "Extend the obligation vocabulary with the closed statuses PASS, FAIL, ERROR, FLAKY, SKIPPED, NOT_APPLICABLE, STALE, WAIVED and closed red kinds; require observable, predicate, method, notProven, expectedOnBase, requiredForMerge and a method-matching slot at schema, contract write, lint and preflight with field-naming refusals and zero bytes; open with the green characterization baseline, run the named consumer check, and implement the security/data acceptance phase-order guard across plan validation, contract write, lint change and preflight."
+      criteria: ["AC-01", "AC-03", "AC-08", "AC-15", "AC-16"]
       paths:
         - "packages/core/src/contracts/obligation.ts"
         - "packages/core/src/contracts/contract.ts"
@@ -272,7 +282,27 @@ work:
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/inventory.json"
         - "schemas/contract.schema.json"
+        - {path: "packages/core/src/domain/acceptance-guard.ts", edit: "add"}
+        - "packages/core/src/domain/plan-validate.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/commands/plan.ts"
+        - {path: "tests/behaviour/acceptance-author-guard.test.ts", edit: "add"}
       steps:
+        - id: "PH-02-S04"
+          action: "Record the thin-coverage characterization baseline before any coder source edit: run characterization-baseline over the eleven named existing suites and record their green assertions, confirming PH-01 changed only the acceptance file, its dedicated tsconfig and the root package.json typecheck wiring"
+          paths:
+            - {path: "tests/checks/contract-schema-examples.test.ts", access: "read"}
+            - {path: "tests/checks/contract-error-table.test.ts", access: "read"}
+            - {path: "tests/checks/contract-prompt-inventory.test.ts", access: "read"}
+            - {path: "tests/behaviour/contract-cli-entrypoint.test.ts", access: "read"}
+            - {path: "tests/behaviour/capsule-verify-producer.test.ts", access: "read"}
+            - {path: "tests/structure/capsule-contract.test.ts", access: "read"}
+            - {path: "tests/structure/content-inventory.test.ts", access: "read"}
+            - {path: "tests/behaviour/definition-of-done-findings.test.ts", access: "read"}
+            - {path: "tests/behaviour/verify-gates-lifecycle.test.ts", access: "read"}
+            - {path: "tests/behaviour/obligation-mutate.test.ts", access: "read"}
+            - {path: "tests/behaviour/preflight-pass.test.ts", access: "read"}
+          verify: [{cite: "characterization-baseline"}]
         - id: "PH-02-S01"
           action: "Declare the closed status and red-kind vocabularies and the obligation guard helpers in contracts and pure domain, with mirrors accepted on a command spec"
           paths:
@@ -297,11 +327,33 @@ work:
             - {path: "tests/checks/obligation-guard.test.ts", edit: "add"}
             - {path: "tests/behaviour/obligation-statuses-red-kinds.test.ts", edit: "add"}
           verify: [{gate: "ts-typecheck"}]
-      verify: [{cite: "typecheck"}, {cite: "contract-tests"}]
-      dependsOn: []
+        - id: "PH-02-S05"
+          action: "Implement the security/data acceptance phase-order guard in acceptance-guard.ts and wire it into plan validation, contract write, lint change and preflight so a change whose acceptance-author phase does not precede every coder phase is refused naming the offending phase; extend tests/behaviour/acceptance-author-guard.test.ts with the refusal cases for contract write, lint change, preflight and plan validation"
+          paths:
+            - {path: "packages/core/src/domain/acceptance-guard.ts", edit: "add"}
+            - "packages/core/src/domain/plan-validate.ts"
+            - "packages/core/src/domain/contract-write.ts"
+            - "packages/core/src/domain/lint-change.ts"
+            - "packages/core/src/domain/preflight.ts"
+            - "packages/core/src/domain/index.ts"
+            - "packages/cli/src/edge.ts"
+            - "packages/cli/src/commands/plan.ts"
+            - {path: "tests/behaviour/acceptance-author-guard.test.ts", edit: "add"}
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-02-S06"
+          action: "Run the named consumer-check command over the five live capsule, contract and CLI consumer suites and record the green result as the contract flag's executed consumer check"
+          paths:
+            - {path: "tests/behaviour/contract-cli-entrypoint.test.ts", access: "read"}
+            - {path: "tests/behaviour/capsule-verify-producer.test.ts", access: "read"}
+            - {path: "tests/structure/content-inventory.test.ts", access: "read"}
+            - {path: "tests/checks/contract-schema-examples.test.ts", access: "read"}
+            - {path: "tests/checks/contract-prompt-inventory.test.ts", access: "read"}
+          verify: [{cite: "consumer-check"}]
+      verify: [{cite: "typecheck"}, {cite: "contract-tests"}, {cite: "consumer-check"}, {cite: "characterization-baseline"}]
+      dependsOn: ["PH-01"]
       handover:
         required: true
-        nextInputs: ["The obligation status/red-kind vocabulary, guard helper and refusal codes"]
+        nextInputs: ["The green characterization baseline, the obligation status/red-kind vocabulary and guard helper, the acceptance phase-order guard and the consumer check result"]
     - id: "PH-03"
       title: "Record evidence bodies in the host level vault"
       goal: "Deliver the host-level evidence vault beside telemetry under the configured project state root, keyed by stable repository identity, qualified change identity, attempt/run identity and content hash with branch and ref metadata only, provenance, trust levels, retention, caps, keep pins and the evidence put/show/get/list/keep command handlers."
@@ -327,7 +379,7 @@ work:
             - "packages/core/src/contracts/index.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-03-S02"
-          action: "Implement the pure vault rules and host adapter under the configured project state root beside telemetry, never inside a worktree, with content-hash integrity, tool-only put, PM/CEO keep, retention and cap refusals, missing/expired reported absent, and branch/ref metadata only so a record survives rename, rebase and deleted worktree"
+          action: "Implement the pure vault rules and host adapter under the configured project state root beside telemetry, never inside a worktree, with content-hash integrity, tool-only put, PM/CEO keep, retention and cap refusals, missing/expired reported absent, atomic locked writes so concurrent puts land whole, and branch/ref metadata only so a record survives rename, rebase and deleted worktree"
           paths:
             - {path: "packages/core/src/domain/evidence-vault.ts", edit: "add"}
             - {path: "packages/adapters/src/host/evidence-vault.ts", edit: "add"}
@@ -350,7 +402,7 @@ work:
     - id: "PH-04"
       title: "Run obligations on both legs and extend mutation"
       goal: "Deliver obligation run for the base and candidate legs under the command policy, record statuses, counts, trees, duration, environment fingerprint and evidence reference, emit audited gate.run events, and extend obligation mutate with the removal check and gate.run/vault recording."
-      criteria: ["AC-02", "AC-06", "AC-09"]
+      criteria: ["AC-02", "AC-06", "AC-09", "AC-17"]
       paths:
         - {path: "packages/core/src/domain/obligation-run.ts", edit: "add"}
         - {path: "packages/adapters/src/host/obligation-runner.ts", edit: "add"}
@@ -374,6 +426,7 @@ work:
         - "tests/behaviour/contract-events.test.ts"
         - "tests/structure/capsule-contract.test.ts"
         - "tests/structure/event-additivity-inventory.test.ts"
+        - {path: "tests/behaviour/verification-evidence-concurrency-rehearsal.test.ts", edit: "add"}
       steps:
         - id: "PH-04-S01"
           action: "Implement the two-leg runner: materialize the merge-base tree by digest with the change's test files added once for the acceptance set, run on the candidate for the candidate leg, classify status/redKind and counts, compute the environment fingerprint, enforce staleness and run every command through the delivered command policy"
@@ -403,7 +456,12 @@ work:
             - {path: "tests/behaviour/obligation-mutate-removal.test.ts", edit: "add"}
             - {path: "tests/behaviour/obligation-command-policy.test.ts", edit: "add"}
           verify: [{gate: "ts-typecheck"}]
-      verify: [{cite: "typecheck"}, {cite: "obligation-tests"}]
+        - id: "PH-04-S04"
+          action: "Author and run the data-flag concurrency rehearsal tests/behaviour/verification-evidence-concurrency-rehearsal.test.ts: two concurrent evidence put writers and two concurrent gate.run capsule appenders over one change land every body content-hash-intact and every event whole behind the vault lock and capsule fence, a refused writer reads state.lock.busy and lands on retry, and the fold shows both events in one order"
+          paths:
+            - {path: "tests/behaviour/verification-evidence-concurrency-rehearsal.test.ts", edit: "add"}
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{cite: "typecheck"}, {cite: "obligation-tests"}, {cite: "consumer-check"}]
       dependsOn: ["PH-02", "PH-03"]
       handover:
         required: true
@@ -445,7 +503,7 @@ work:
             - {path: "tests/behaviour/obligation-watchlist.test.ts", edit: "add"}
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-05-S03"
-          action: "Implement the acceptance-test path guard refusing a coder write or commit on a declared acceptance test path while admitting the acceptance author, and add the guard test"
+          action: "Extend the acceptance-test path guard refusing a coder write or commit on a declared acceptance test path while admitting the acceptance author, and extend tests/behaviour/acceptance-author-guard.test.ts with the coder write/commit refusal cases"
           paths:
             - {path: "packages/core/src/domain/acceptance-guard.ts", edit: "add"}
             - "packages/core/src/domain/commit-safety.ts"
@@ -644,13 +702,14 @@ work:
     - id: "PH-09"
       title: "Prove the surface and ship the release"
       goal: "Prove the reconciled current truth and the shipped surfaces with the current-truth suite, run the aggregate and distribution gates, and add the five-package minor changeset; record the release and spec-reconciliation obligations as complete."
-      criteria: ["AC-14"]
+      criteria: ["AC-14", "AC-18", "AC-19"]
       paths:
         - {path: "tests/checks/t5-current-truth.test.ts", edit: "add"}
         - {path: ".changeset/gh-438-verification-evidence-minor.md", edit: "add"}
         - "tests/checks/doc-conformance.test.ts"
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/inventory.json"
+        - {path: "tests/checks/t5-additive-rollback.test.ts", edit: "add"}
       steps:
         - id: "PH-09-S01"
           action: "Add tests/checks/t5-current-truth.test.ts pinning the obligation guard, statuses, legs, vault location/trust/retention, #93 gate, acceptance boundary, evidence family and prompt-required set against the reconciled pages, and update doc-conformance and content-inventory pins"
@@ -671,7 +730,13 @@ work:
             - "tests/checks/t5-current-truth.test.ts"
             - "tests/checks/doc-conformance.test.ts"
           verify: [{gate: "ts-aggregate"}, {gate: "doc-distribution-guard"}]
-      verify: [{cite: "typecheck"}, {gate: "ts-aggregate"}, {gate: "doc-distribution-guard"}]
+        - id: "PH-09-S04"
+          action: "Author tests/checks/t5-additive-rollback.test.ts proving the irreversible rollback plan's additive-only no-migration property (revert scope is the declared work paths, capsule envelope v4 keeps prior envelopes and gate.outcome readable, the evidence vault is host-level outside state records, and no state schema version, record kind or migration is added) and run owner-gate-tests proving blockers sync materializes irreversible sign-off and protected-path owner gates cleared only by the owner signature"
+          paths:
+            - {path: "tests/checks/t5-additive-rollback.test.ts", edit: "add"}
+            - {path: "tests/behaviour/blockers-owner-gate.test.ts", access: "read"}
+          verify: [{cite: "owner-gate-tests"}, {gate: "ts-typecheck"}]
+      verify: [{cite: "typecheck"}, {gate: "ts-aggregate"}, {gate: "doc-distribution-guard"}, {cite: "owner-gate-tests"}]
       dependsOn: ["PH-01", "PH-02", "PH-03", "PH-04", "PH-05", "PH-06", "PH-07", "PH-08"]
       handover:
         required: false
@@ -681,6 +746,9 @@ work:
     - {name: "contract-tests", spec: {argv: ["bun", "test", "tests/checks/contract-schema-examples.test.ts", "tests/checks/contract-prompt-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "obligation-tests", spec: {argv: ["bun", "test", "tests/behaviour/obligation-mutate.test.ts", "tests/behaviour/preflight-obligations.test.ts", "tests/behaviour/command-policy-reviewer.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "consumer-check", spec: {argv: ["bun", "test", "tests/behaviour/contract-cli-entrypoint.test.ts", "tests/behaviour/capsule-verify-producer.test.ts", "tests/structure/content-inventory.test.ts", "tests/checks/contract-schema-examples.test.ts", "tests/checks/contract-prompt-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "characterization-baseline", spec: {argv: ["bun", "test", "tests/checks/contract-schema-examples.test.ts", "tests/checks/contract-error-table.test.ts", "tests/checks/contract-prompt-inventory.test.ts", "tests/behaviour/contract-cli-entrypoint.test.ts", "tests/behaviour/capsule-verify-producer.test.ts", "tests/structure/capsule-contract.test.ts", "tests/structure/content-inventory.test.ts", "tests/behaviour/definition-of-done-findings.test.ts", "tests/behaviour/verify-gates-lifecycle.test.ts", "tests/behaviour/obligation-mutate.test.ts", "tests/behaviour/preflight-pass.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "owner-gate-tests", spec: {argv: ["bun", "test", "tests/behaviour/blockers-owner-gate.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["contract", "thin-coverage", "first-of-a-kind", "data", "irreversible", "protected-path"]
   removed: []
