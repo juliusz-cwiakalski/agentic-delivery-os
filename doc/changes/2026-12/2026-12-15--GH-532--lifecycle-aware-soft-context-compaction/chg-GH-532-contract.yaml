@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-532"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Lifecycle-aware soft context compaction at phase and milestone boundaries"
 kind: "feature"
 changeType: "feat"
@@ -306,7 +306,7 @@ work:
     - {name: "cmd-read-telemetry", spec: {argv: ["bun", "test", "tests/behaviour/context-read-telemetry.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["contract", "thin-coverage", "first-of-a-kind", "security", "data", "irreversible", "protected-path"]
   removed: []
   risks: []
 notes:
