@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-529"
-revision: 5
-generatedBy: "contract add@0.1.0"
+revision: 6
+generatedBy: "contract set@0.1.0"
 title: "Centralize provider peak defaults with per-profile toggle and override"
 kind: "feature"
 changeType: "feat"
@@ -125,11 +125,11 @@ proofs:
     - {id: "PROOF-06", criterion: "AC-06", establishes: "The eight declared current-truth specs and guides and the GH-374 doc-conformance pins describe the new catalog, policy, unified effective enforcement and status inspection, and one minor changeset exists.", observable: "The eight declared documentation files, tests/checks/doc-conformance.test.ts GH-374 truth-table pins, and .changeset/gh-529-central-peak-defaults-minor.md in the delivered tree.", predicate: "Each of the eight pages (including engine-first-operations and feature-resident-daemon) states its share of the new behavior accurately, no page still states profile peakWindows are excluded from admission, admission is entry-level only, or a profile without peakWindows has no enforcement, the doc-conformance GH-374 required/stale/retired rows assert the new current sentences and carry no admission-exclusion retired claim, and the changeset lists the five fixed-group packages at minor.", method: "manual", notProven: "A manual read is a reviewer obligation; doc-distribution-guard and the ts-test conformance scan run in the quality-gates state.", expectedOnBase: "red", requiredForMerge: true}
     - {id: "PROOF-07", criterion: "AC-07", establishes: "The full aggregate check battery is green on the change branch at the quality-gates state.", observable: "The CI ts-aggregate job, which runs pnpm check after the deterministic prompt and help/guide conformance scans.", predicate: "The job exits 0.", method: "command", notProven: "It does not prove every local environment reproduces the CI image; the declared aggregate job is the gate.", command: {gate: "ts-aggregate"}, expectedOnBase: "green", requiredForMerge: true}
   tests:
-    - {id: "TC-01", path: "tests/behaviour/provider-peak-policy-config.test.ts", case: "effective policy resolution modes: DeepSeek central inheritance, legacy/override replacement, disabled toggle, converted legacy entry peak and dual-override refusal"}
+    - {id: "TC-01", path: "tests/behaviour/provider-peak-policy-config.test.ts", case: "effective policy resolution modes: DeepSeek central inheritance, mixed central+legacy inheritance with central-derived grace bound validating, legacy/override replacement, disabled toggle, converted legacy entry peak with zero grace bound and dual-override refusal"}
     - {id: "TC-02", path: "tests/behaviour/provider-peak-unified-enforcement.test.ts", case: "admission/profile selection blocks inherited and override windows with peak-window blocker and provider.profile.unavailable, admits outside, and disabled bypasses entry peak while a sibling blocks"}
     - {id: "TC-03", path: "tests/behaviour/provider-peak-unified-enforcement.test.ts", case: "in-flight watch over effective rules pauses at open, parks until effective end, resumes at end, isolates disabled profiles and uses override windows only"}
-    - {id: "TC-04", path: "tests/behaviour/provider-peak-policy-config.test.ts", case: "override fail-closed matrix for timezone, days, bounds, buffers, grace bound, duplicates, zero windows, dual override and unknown zone refusal"}
-    - {id: "TC-05", path: "tests/behaviour/status-peak-policy.test.ts", case: "status providers peakPolicies sorted inheritance/override/disabled entries with cap and truncation, human peak-policy lines, empty-profile omission and invalid-profile config-invalid failure"}
+    - {id: "TC-04", path: "tests/behaviour/provider-peak-policy-config.test.ts", case: "override fail-closed matrix for syntax-invalid timezone literal Europe/, days, bounds, buffers, grace bound, duplicates, zero windows, dual override, and grammar-valid unknown zone Mars/Olympus refused provider.peak.zone-unknown at the composition edge"}
+    - {id: "TC-05", path: "tests/behaviour/status-peak-policy.test.ts", case: "status providers peakPolicies sorted inheritance/override/disabled entries with cap and truncation, human peak-policy lines, empty-profile omission and invalid-profile failure with reason config-invalid and failureCode config.value.invalid"}
 work:
   phases:
     - id: "PH-01"
