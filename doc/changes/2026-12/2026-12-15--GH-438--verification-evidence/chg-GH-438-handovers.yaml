@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-438"
-revision: 3
+revision: 4
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -44,3 +44,20 @@ handovers:
         bytes: 105
         runId: "step-write"
         summary: "2 step event(s) recorded in PH-03"
+  - phase: "PH-04"
+    done:
+      - "PH-04-S01: two-leg runner, command policy, staleness."
+      - "PH-04-S02: gate.run capsule v4 event, fold and event pins."
+      - "PH-04-S03: run/mutate CLI, removal, evidence, findings."
+      - "PH-04-S04: vault/capsule concurrency rehearsal with lock retry."
+    deviations:
+      - "Path-sync added inventory and capsule test pins to PH-04."
+    openRisks: []
+    nextInputs:
+      - "The obligation run runtime seam, gate.run event payload and mutation/removal result shape"
+    evidence:
+      - kind: "run"
+        digest: "037fb4a78bfbac32b7d0d84532457179383624594c0acdb78f37ca0f4b03668d"
+        bytes: 157
+        runId: "step-write"
+        summary: "3 step event(s) recorded in PH-04"
