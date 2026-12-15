@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-530"
-revision: 3
+revision: 4
 generatedBy: "contract revise@0.1.0"
 title: "Return concise recovery guidance for legacy, incompatible and corrupt change folders"
 kind: "fix"
@@ -223,6 +223,24 @@ work:
         required: false
         nextInputs: []
       executor: "doc-syncer"
+    - id: "PH-04"
+      title: "Verify doc conformance and release boundary"
+      goal: "The doc conformance suite asserts the reconciled recovery-guidance statements on all seven current-truth pages, the release boundary is confirmed as the PH-02 minor lockstep changeset for the five fixed packages, and the aggregate ts-aggregate gate is green."
+      criteria: ["AC-06", "AC-07"]
+      paths:
+        - "tests/checks/doc-conformance.test.ts"
+      steps:
+        - id: "PH-04-S01"
+          action: "Extend tests/checks/doc-conformance.test.ts with GH-530 assertions that each of the seven reconciled pages carries the required recovery-guidance statements, the summary/remediationHint mapping, the unchanged error-table and non-legacy missing-contract boundaries, and no stale sentence denying guidance; run the doc conformance and typecheck commands."
+          verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}]
+        - id: "PH-04-S02"
+          action: "Confirm the release boundary is the PH-02 .changeset/gh-530-legacy-change-folder-recovery-guidance-minor.md naming the five fixed packages at minor, confirm the rollback plan recorded in the scope-flags-and-boundaries note, and confirm the aggregate gate ts-aggregate passes with changeset-precheck, prompt-conformance, help-guide-coverage, exports-parity, lint, format, typecheck, boundaries and tests green."
+          verify: [{cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
+      dependsOn: ["PH-03"]
+      handover:
+        required: false
+        nextInputs: []
   commands:
     - {name: "cmd-compat", spec: {argv: ["bun", "test", "tests/behaviour/contract-compatibility.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-inventory", spec: {argv: ["bun", "test", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
