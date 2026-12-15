@@ -360,3 +360,11 @@ export {
   mutationStorePath,
   readMutationFaultSet,
 } from "./mutation-runner.js";
+// The host-level evidence vault store (GH-438 PH-03; AC-10, AC-11, AC-12):
+// bodies and metadata under `<project state root>/evidence/` behind one lock.
+export {
+  createNodeEvidenceVaultStore,
+  evidenceVaultRoot,
+  type EvidenceVaultLockScheduler,
+  type NodeEvidenceVaultStoreOptions,
+} from "./evidence-vault.js";

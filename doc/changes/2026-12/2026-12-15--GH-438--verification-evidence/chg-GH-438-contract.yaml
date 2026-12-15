@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 14
+revision: 15
 generatedBy: "contract path-sync@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -384,6 +384,8 @@ work:
         - {path: "tests/behaviour/evidence-vault-identity.test.ts", edit: "add"}
         - {path: "tests/behaviour/evidence-vault-retention.test.ts", edit: "add"}
         - {path: "tests/behaviour/evidence-vault-provenance.test.ts", edit: "add"}
+        - "tests/structure/inventory.json"
+        - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "Declare the evidence record contract with producer, commit, tree, environment fingerprint, trust level claimed|tool-observed|independently-verified, content hash, identity tuple, branch/ref metadata and the 90-day/10 MB/200 MB bounds"

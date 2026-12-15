@@ -1984,3 +1984,30 @@ export {
   workflowStateOf,
   workflowTransitionsOf,
 } from "./workflow-state.js";
+
+// The host-level evidence vault pure rules (GH-438 PH-03; AC-10, AC-11, AC-12).
+export {
+  buildEvidenceRecord,
+  evidenceAvailabilityOf,
+  evidenceBodyCapRefusal,
+  evidenceChangeCapRefusal,
+  evidenceDefaultTrustLevel,
+  evidenceEnvironmentFingerprint,
+  evidenceIntegrityMatches,
+  evidenceKeepRoleRefusal,
+  evidencePutRoleRefusal,
+  evidenceQualifiedChangeId,
+  evidenceReadRefusal,
+  evidenceRetentionExpired,
+  evidenceVaultRoot,
+  evidenceVaultRules,
+  isEvidenceContentHash,
+  isEvidenceKeepRole,
+  isEvidencePutRole,
+  isEvidenceSafeSegment,
+  isEvidenceTrustLevel,
+  markEvidenceKept,
+  parseEvidenceRecord,
+  validateEvidenceContext,
+  validateEvidencePut,
+} from "./evidence-vault.js";
