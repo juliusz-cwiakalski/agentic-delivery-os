@@ -178,3 +178,24 @@ describe("TC-GH418-030 the scan covers every declared root, non-vacuously", () =
     }
   });
 });
+
+describe("GH-530 TC-07 no prompt definition carries the recovery guidance sentence", () => {
+  const GUIDANCE_PHRASES = [
+    "Read the existing artifacts in",
+    "recreate the change through jaiship commands without hand-editing tool-owned state",
+  ] as const;
+
+  test("GH-530 no .opencode agents or commands definition contains the recovery guidance sentence and the conformance suite stays green", () => {
+    const files = scannedPromptFiles().filter(
+      (file) => file.startsWith(".opencode/agents/") || file.startsWith(".opencode/commands/"),
+    );
+    expect(files.filter((file) => file.startsWith(".opencode/agents/")).length).toBeGreaterThan(0);
+    expect(files.filter((file) => file.startsWith(".opencode/commands/")).length).toBeGreaterThan(0);
+    const offending = files.filter((file) => {
+      const text = readFileSync(join(process.cwd(), file), "utf8");
+      return GUIDANCE_PHRASES.some((phrase) => text.includes(phrase));
+    });
+    expect(offending).toEqual([]);
+    expect(runPromptConformance()).toEqual([]);
+  });
+});
