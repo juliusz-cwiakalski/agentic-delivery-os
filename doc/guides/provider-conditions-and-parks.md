@@ -250,25 +250,45 @@ are visible in review and to CI:
 - **Chains.** The default chain `subscription-first` walks the subscription entry
   first and allows the declared paid fallback; `subscription-only` is the
   never-pay chain — the subscription entry alone, with paid fallback disallowed.
-- **Admission pause (entry level).** Each entry's declared peak is a weekday-only
-  window that closes admission on Monday through Friday from 06:00 to 10:00 UTC.
-  Both committed provider windows declare `days: [mon, tue, wed, thu, fri]` over
-  the `UTC` zone, and the day is evaluated on the declared zone's civil weekday;
-  the subscription's 7200-second buffer opens its pause at 04:00 on a weekday,
-  and the paid entry's 0-second buffer closes admission at 06:00. This layer is
-  unchanged by the lane-watch layer below.
-  Weekends and the Chinese public holidays are **not** restricted: a Saturday or
-  Sunday resolves and dispatches normally.
-- **Lane-watch peaks (profile level).** Each profile's `peakWindows` are daemon
-  lane-watch rule data and a separate layer from entry admission. The committed
-  late 06:00-10:00 UTC weekday window declares a 300-second before-buffer, so it
-  opens at 05:55 UTC, and its 600-second after-buffer keeps a parked lane until
-  10:10 UTC. The early 01:00-04:00 UTC window keeps its 1800-second before-buffer
-  and 300-second after-buffer, so its effective end is 04:05 UTC. An in-flight
-  lane therefore keeps running through the weekday 04:05-05:55 UTC interval, is
-  stopped once with a 300-second grace, and is parked until 10:10 UTC.
+- **Effective peak policy.** A profile's effective resolved peak policy is the
+  single rule source for both dispatch admission and in-flight lane watch.
+  Precedence is closed: `peakPolicy.enabled: false` selects `disabled`;
+  `peakPolicy.override` or legacy `peakWindows` select `overridden` as a full
+  replacement (declaring both refuses `provider.profile.invalid`); otherwise
+  `inherited` unions the nominated providers' central `provider.peakDefaults`
+  entries in profile provider order, converting a legacy provider entry peak
+  (multiplier `1`, `bufferBeforeSeconds` from the entry buffer,
+  `bufferAfterSeconds` `0`, copied days) only when that provider has no central
+  default. The shipped central catalog declares DeepSeek's Mon-Fri UTC
+  `01:00–04:00` and `06:00–10:00` windows with buffers `1800`/`300` and
+  `300`/`600`, multiplier `2` and `graceSeconds: 300`; other providers are
+  centrally configurable through the configuration layers. A disabled profile
+  skips admission gating and in-flight pausing while a sibling enabled profile
+  still blocks at the same instant.
+- **This repository's committed policy.** This repository's committed
+  configuration document still declares legacy profile `peakWindows` on both
+  `delivery` and `paid`, so both profiles resolve `overridden` (legacy explicit
+  windows stay valid and fail closed validated). The committed windows are
+  Mon-Fri UTC `01:00–04:00` with `1800`/`300` buffers (effective `00:30–04:05`)
+  and `06:00–10:00` with `300`/`600` buffers (effective `05:55–10:10`) under a
+  required `300`-second grace; the day is evaluated on the declared zone's civil
+  weekday. Admission closes and in-flight lanes park on those effective weekday
+  windows, while the weekday `04:05–05:55` UTC interval stays eligible and
+  running. Weekends and the Chinese public holidays are **not** restricted: a
+  Saturday or Sunday resolves and dispatches normally. The committed provider
+  entries also keep their legacy entry peaks (`zai-coding-plan` 7200-second
+  buffer, paid entry 0-second buffer) as provider-engine chain-resolution data
+  and as converted fallback data only when no central default exists; they no
+  longer separately gate profile admission.
+- **Inspection.** `jaiship status` reports each profile's effective policy in the
+  providers section `peakPolicies[]` (`profile`, `mode`, `windowCount`, optional
+  `graceSeconds`) and human `peak-policy <profile> <mode> windows=<n>` lines;
+  entries are sorted by profile name, capped at `STATUS_MAX_PROFILE_PEAK_POLICIES`
+  (`8`) with omitted accounting, and omitted when no profiles are declared. A
+  malformed `provider.profiles` branch fails the provider configuration read
+  closed with reason `config-invalid` and `failureCode: "config.value.invalid"`.
 - **No overlay required.** The committed configuration already carries the
-  300-second lane-watch margin, so no operator overlay is required to obtain the
+  300-second grace and buffers, so no operator overlay is required to obtain the
   04:05-05:55 UTC gap; an overlay that sets the buffers to 300 agrees with the
   effective configuration.
 - **Ceilings.** A trailing-day cost ceiling of 20 **parks** every governed entry
@@ -281,11 +301,12 @@ are visible in review and to CI:
   spawn. The synchronous probe reads **no live quota or balance**; live verification belongs to the daemon path.
   Recorded parks are facts, not fetches: resolution performs no quota call, no
   watch transport call, no credential read, and no state write.
-- **Declared cost.** The paid entry's declared weekday window is 06:00–10:00 UTC,
-  so paid capacity is available again on weekday mornings before 06:00 (the
-  earlier 01:00 start is retired, and the weekend is unrestricted). The weekday
-  window is the directive's cost interval; giving paid capacity back outside it
-  is the stated trade-off.
+- **Declared cost.** The paid entry's declared weekday window is 06:00–10:00 UTC.
+  Under the committed effective profile policy the early 01:00–04:00 UTC window
+  also closes admission and parks in-flight lanes, and the late window's buffers
+  extend it from 05:55 to 10:10 UTC, so the weekday 04:05–05:55 UTC gap is the
+  only open interval; weekends and public holidays remain unrestricted. Giving
+  paid capacity back outside the effective windows is the stated trade-off.
 - **Retired dependency.** The shell profile directory and the pre-iteration hook
   are not on this repository's delivery path: this repository installs no
   pre-iteration hook and does not source a legacy shell profile, so the typed

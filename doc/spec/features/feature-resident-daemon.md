@@ -403,7 +403,12 @@ The supervision cycle runs the profile-window watch once per cycle, before
 action handling, when the composition supplies the peak-pause ports; a
 composition without them keeps the delivered cycle unchanged. The watch reads
 each in-flight lane's recorded provider profile nomination and only that
-profile's declared `peakWindows` rules ([Provider Peak Pausing](feature-peak-pausing.md)):
+profile's effective resolved peak-policy rules — inherited from nominated
+providers' central `provider.peakDefaults` (with a legacy provider entry peak
+converted only when that provider has no central default), overridden by
+`peakPolicy.override` or legacy `peakWindows`, or disabled by
+`peakPolicy.enabled: false`
+([Provider Peak Pausing](feature-peak-pausing.md)):
 a window whose day set does not govern the instant's declared-zone civil weekday is
 skipped and the scan continues to the next declared window, and when a governing
 window is open on its declared zone's clock (buffer included), every
@@ -411,7 +416,8 @@ in-flight lane nominated to it receives a bounded-grace stop — the deadline is
 recorded and can never outlast the window buffer — and the lane lands parked
 with cause `peak-window`, the profile named, and `until` at the effective
 window end, as one `queue.park` record appended under one fence, exactly once
-per episode. The park carries the closed preservation classification
+per episode. A disabled profile contributes no rules and produces no stop while
+a sibling enabled profile still parks at the same instant. The park carries the closed preservation classification
 `preserved | session-state-not-preserved`; a preservation failure never
 refuses the park and never extends the grace. Lanes on other providers are
 untouched: the decision reads the nomination and that profile's window state

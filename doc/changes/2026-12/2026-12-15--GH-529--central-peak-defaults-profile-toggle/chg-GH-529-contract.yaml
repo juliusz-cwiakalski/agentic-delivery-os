@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-529"
-revision: 17
+revision: 18
 generatedBy: "contract revise@0.1.0"
 title: "Centralize provider peak defaults with per-profile toggle and override"
 kind: "feature"
@@ -267,7 +267,7 @@ work:
         - {path: ".changeset/gh-529-central-peak-defaults-minor.md", edit: "add"}
       steps:
         - id: "PH-03-S01"
-          action: "Reconcile specs+guides+pins: feature-{config-layer: peakDefaults/peakPolicy, DeepSeek defaults, central+legacy grace bound; provider-profiles: disable>override>inherit, legacy peakWindows, converted fallback, status projection, no exclusion claim; peak-pausing: policy gates admission+watch, effect-surface map, no-read-surface gap removed; status-digest: bounded additive peakPolicies, human peak-policy line, malformed branch config-invalid/config.value.invalid; provider-engine: entry peak chain-resolution data; inherited only absent default; resident-daemon: watch reads effective profile rules}, provider-conditions-and-parks: effective policy gates admission+watch, entry-only/exclusion claims gone; engine-first-operations: no explicit peakWindows -> central defaults, pausable, gates admission; tests/checks/doc-conformance.test.ts GH-374 guide+profiles rows (current sentences, stale phrases, retired exclusion claim); new pass, none stale."
+          action: "Reconcile specs+guides+pins: feature-{config-layer: peakDefaults/peakPolicy, DeepSeek defaults, central+legacy grace bound; provider-profiles: disable>override>inherit, legacy peakWindows, converted fallback, status projection, no exclusion claim; peak-pausing: policy gates admission+watch, effect-surface map, no-read-surface gap removed; status-digest: bounded additive peakPolicies, human peak-policy line, malformed branch config-invalid/config.value.invalid; provider-engine: entry peak chain-resolution data; inherited only absent default; resident-daemon: watch reads effective profile rules}, provider-conditions-and-parks: effective policy gates admission+watch, entry-only/exclusion claims gone; engine-first-operations: no explicit peakWindows -> central defaults, pausable, gates admission; tests/checks/doc-conformance.test.ts guide+profiles rows (current sentences, stale phrases, retired exclusion claim); new pass, none stale."
           paths:
             - "doc/spec/features/feature-config-layer.md"
             - "doc/spec/features/feature-provider-profiles.md"
