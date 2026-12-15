@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-542"
-revision: 4
+revision: 5
 generatedBy: "contract set@0.1.0"
 title: "Own the resident state service lifecycle from the daemon, report it through the production doctor, and migrate once with a verified backup"
 kind: "fix"
@@ -277,9 +277,9 @@ work:
         - "doc/guides/delivery-modes.md"
         - "doc/planning/oss-tooling/milestones/m6/commands/state.md"
         - "doc/planning/oss-tooling/milestones/m1/commands/doctor.md"
-        - {path: "doc/decisions/TDR-0095-daemon-owned-state-service-lifecycle-migrated-verdict.md", edit: "add"}
-        - "doc/decisions/00-index.md"
-        - "doc/decisions/00-register.md"
+        - {path: "doc/decisions/TDR-0095-daemon-owned-state-service-lifecycle-migrated-verdict.md", access: "read", edit: "add"}
+        - {path: "doc/decisions/00-index.md", access: "read"}
+        - {path: "doc/decisions/00-register.md", access: "read"}
       steps:
         - id: "PH-05-S01"
           action: "Update feature-resident-daemon.md and feature-state-layer.md to state TDR-0095 D-1 daemon-owned start, drain and immediate stop, new-build replacement, install-to-daemon-restart chain, ensure idempotent and never starting the service, unit independence with KillMode=process and no PartOf, and TDR-0095 D-2 marker presence and consistency verdict, snapshot rebuild only, pre-GH-542 marker, and first-start atomic readback-verified relative backup and guard; retain signals no service process scoped to a lane stop or kill and existing truthful tokens so the current-truth suite stays green before the pin is narrowed."
@@ -288,7 +288,7 @@ work:
           action: "Update feature-install-lifecycle.md, feature-doctor.md, feature-cli-entrypoint.md, feature-autonomous-delivery.md, the delivery-modes guide, the state command reference and the doctor command reference to document install status service and shard groups from the one verdict, the production-mounted doctor and its state check service and shard facts with named start or migrate fix hints, the 42-family prompt-required set with doctor appended last, and remove contradicting residual doctor and freshness sentences without editing tests or changesets."
           verify: [{cite: "cmd-docs"}]
         - id: "PH-05-S03"
-          action: "Ensure TDR-0095 and its index and register are present and consistent: TDR-0095 Proposed with null decision_date, D-1 to D-4, supersedes TDR-0090 and scoped supersession of TDR-0090 D1 and C-10 and GH-518 DEC-04 amendment, 00-index row and prose paragraph, 00-register State schema row naming TDR-0095 as scoped successor with anchors D-1 to D-4, and TDR-0090 unedited; edit only the declared doc paths."
+          action: "Read and verify the decision-advisor-authored TDR-0095, its index row and prose paragraph and its register State schema row as read-only declared paths, confirming Proposed status, null decision_date, D-1 to D-4, supersedes TDR-0090, scoped supersession of TDR-0090 D1 and C-10, GH-518 DEC-04 body amendment and TDR-0090 unedited; do not rewrite these three files or any source; edit only the writable declared doc paths."
           verify: [{gate: "doc-distribution-guard"}]
       verify: [{cite: "cmd-docs"}, {gate: "doc-distribution-guard"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-04"]
