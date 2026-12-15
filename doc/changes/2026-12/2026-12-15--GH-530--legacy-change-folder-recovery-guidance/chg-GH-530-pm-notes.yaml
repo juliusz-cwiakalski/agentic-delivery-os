@@ -61,3 +61,6 @@ notes:
   - text: "Retro — the quality-gates recorder spent ~33 minutes running the full aggregate and exited verify.gates.failed without forwarding the aggregate child output, so the failing check is unknown and a second full run is required. Why missed: PH-04 had run pnpm check green earlier, but the verifying run used the same 5s-timeout-sensitive suites under shared-host load with no per-suite visibility. Prevent recurrence: reproduce with the aggregate child output captured (or run the declared sub-suites separately) to name the failing check before re-running the recorder."
     type: retro
     date: "2026-12-15"
+  - text: "Quality-gates failure diagnosis (@fixer): no deterministic GH-530 failure. All fast sub-gates passed individually; standalone `pnpm test` passed 16277 pass / 4 skip / 0 fail. The aggregate failure is an unrelated pre-existing host-load performance flake in tests/checks/spend-join-performance.test.ts:18 (TC-SPEND-011, last changed by d386325b2/GH-434, outside the change diff): p95=2041.70ms vs budget 2000ms; isolated re-run passes. No fix applied; working tree clean. Re-running the delivery quality-gates recorder `jaiship verify gates GH-530 --quality-gates`."
+    type: info
+    date: "2026-12-15"
