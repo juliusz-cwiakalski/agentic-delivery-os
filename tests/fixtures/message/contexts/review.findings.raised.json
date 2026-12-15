@@ -1,0 +1,91 @@
+{
+  "schema": "delivery.message.context.v1",
+  "change": {
+    "ref": "GH-521",
+    "title": "Compose messages",
+    "changeType": "feat",
+    "revision": 28,
+    "shape": "phased"
+  },
+  "meta": {
+    "tool": {
+      "name": "jaiship",
+      "version": "0.0.0"
+    },
+    "templateVersion": "1",
+    "generatedBy": "jaiship/0.0.0+templates/1"
+  },
+  "references": {
+    "changeRef": "GH-521",
+    "findings": [
+      "RFIND-01",
+      "RFIND-02",
+      "RFIND-03",
+      "RFIND-04",
+      "RFIND-05",
+      "RFIND-06",
+      "RFIND-07",
+      "RFIND-08"
+    ]
+  },
+  "operation": {
+    "kind": "review.findings.raised",
+    "actor": "coder",
+    "domain": "review",
+    "at": "2026-12-14T00:00:00Z"
+  },
+  "payload": {
+    "reader": "reviewer",
+    "round": 1,
+    "findings": [
+      {
+        "id": "RFIND-01",
+        "category": "code",
+        "materiality": "material",
+        "summary": "Finding 1"
+      },
+      {
+        "id": "RFIND-02",
+        "category": "code",
+        "materiality": "material",
+        "summary": "Finding 2"
+      },
+      {
+        "id": "RFIND-03",
+        "category": "code",
+        "materiality": "material",
+        "summary": "Finding 3"
+      },
+      {
+        "id": "RFIND-04",
+        "category": "code",
+        "materiality": "material",
+        "summary": "Finding 4"
+      },
+      {
+        "id": "RFIND-05",
+        "category": "code",
+        "materiality": "material",
+        "summary": "Finding 5"
+      },
+      {
+        "id": "RFIND-06",
+        "category": "code",
+        "materiality": "material",
+        "summary": "Finding 6"
+      },
+      {
+        "id": "RFIND-07",
+        "category": "code",
+        "materiality": "material",
+        "summary": "Finding 7"
+      },
+      {
+        "id": "RFIND-08",
+        "category": "code",
+        "materiality": "material",
+        "summary": "Finding 8"
+      }
+    ]
+  }
+}

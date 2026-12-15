@@ -71,6 +71,9 @@ const GH415_CLAUSE =
 /** The GH-489 clause: the resident state service's global flag and state summary. */
 const GH489_CLAUSE =
   " Regenerated deliberately for GH-489's resident state service: the global options gained the `--no-service` line and the `state` summary gained the service wording, and every other cell is byte-unchanged.";
+/** The GH-521 clause: the message composition family appended after `obligation`. */
+const GH521_CLAUSE =
+  " Regenerated deliberately for GH-521: the help cell's Commands list gained the `message` line immediately after `obligation` (the forty-one-family set; `obligation` 40th, `message` 41st and last), and every other cell is byte-unchanged.";
 
 /**
  * The capture environment: a PATH that cannot resolve `gh` (so the transport
@@ -244,6 +247,7 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
     const workflowSummary = helpEntryFor(["workflow"])?.summary;
     const reviewSummary = helpEntryFor(["review"])?.summary;
     const obligationSummary = helpEntryFor(["obligation"])?.summary;
+    const messageSummary = helpEntryFor(["message"])?.summary;
     for (const summary of [
       productsSummary,
       clonesSummary,
@@ -260,33 +264,35 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
       workflowSummary,
       reviewSummary,
       obligationSummary,
+      messageSummary,
     ]) {
       expect(summary).toBeDefined();
     }
     // The live product and clone lines sit immediately after supervise, ahead of
     // the unchanged install/loop/provider/push/state/decisions/contract/preflight/
     // sync rows and GH-436's appended context/step/workflow/review tail.
-    expect(afterOther.at(-16)).toBe(`  supervise  ${helpEntryFor(["supervise"])?.summary ?? ""}`);
-    expect(afterOther.at(-15)).toBe(`  products  ${productsSummary ?? ""}`);
-    expect(afterOther.at(-14)).toBe(`  clones  ${clonesSummary ?? ""}`);
-    expect(afterOther.at(-13)).toBe(`  loop  ${loopSummary ?? ""}`);
-    expect(afterOther.at(-12)).toBe(`  provider  ${providerSummary ?? ""}`);
-    expect(afterOther.at(-11)).toBe(`  push  ${pushSummary ?? ""}`);
-    expect(afterOther.at(-10)).toBe(`  state  ${stateSummary ?? ""}`);
-    expect(afterOther.at(-9)).toBe(`  decisions  ${decisionsSummary ?? ""}`);
-    expect(afterOther.at(-8)).toBe(`  contract  ${contractSummary ?? ""}`);
-    expect(afterOther.at(-7)).toBe(`  preflight  ${preflightSummary ?? ""}`);
-    expect(afterOther.at(-6)).toBe(`  sync  ${syncSummary ?? ""}`);
-    expect(afterOther.at(-5)).toBe(`  context  ${contextSummary ?? ""}`);
-    expect(afterOther.at(-4)).toBe(`  step  ${stepSummary ?? ""}`);
-    expect(afterOther.at(-3)).toBe(`  workflow  ${workflowSummary ?? ""}`);
-    expect(afterOther.at(-2)).toBe(`  review  ${reviewSummary ?? ""}`);
-    expect(afterOther.at(-1)).toBe(`  obligation  ${obligationSummary ?? ""}`);
+    expect(afterOther.at(-17)).toBe(`  supervise  ${helpEntryFor(["supervise"])?.summary ?? ""}`);
+    expect(afterOther.at(-16)).toBe(`  products  ${productsSummary ?? ""}`);
+    expect(afterOther.at(-15)).toBe(`  clones  ${clonesSummary ?? ""}`);
+    expect(afterOther.at(-14)).toBe(`  loop  ${loopSummary ?? ""}`);
+    expect(afterOther.at(-13)).toBe(`  provider  ${providerSummary ?? ""}`);
+    expect(afterOther.at(-12)).toBe(`  push  ${pushSummary ?? ""}`);
+    expect(afterOther.at(-11)).toBe(`  state  ${stateSummary ?? ""}`);
+    expect(afterOther.at(-10)).toBe(`  decisions  ${decisionsSummary ?? ""}`);
+    expect(afterOther.at(-9)).toBe(`  contract  ${contractSummary ?? ""}`);
+    expect(afterOther.at(-8)).toBe(`  preflight  ${preflightSummary ?? ""}`);
+    expect(afterOther.at(-7)).toBe(`  sync  ${syncSummary ?? ""}`);
+    expect(afterOther.at(-6)).toBe(`  context  ${contextSummary ?? ""}`);
+    expect(afterOther.at(-5)).toBe(`  step  ${stepSummary ?? ""}`);
+    expect(afterOther.at(-4)).toBe(`  workflow  ${workflowSummary ?? ""}`);
+    expect(afterOther.at(-3)).toBe(`  review  ${reviewSummary ?? ""}`);
+    expect(afterOther.at(-2)).toBe(`  obligation  ${obligationSummary ?? ""}`);
+    expect(afterOther.at(-1)).toBe(`  message  ${messageSummary ?? ""}`);
     // Removing the two new lines yields exactly the pre-GH-408 set.
     const withoutNew = afterOther.filter(
       (row) => !row.startsWith("  products  ") && !row.startsWith("  clones  "),
     );
-    expect(withoutNew).toHaveLength(beforeOther.length + 12);
+    expect(withoutNew).toHaveLength(beforeOther.length + 13);
     // GH-434 phase 13 B8: the blockers row moved to the two-armed help, so the
     // expected pre-GH-408 set takes that one row from the live render.
     const liveBlockersRow = afterOther.find((row) => row.startsWith("  blockers  "));
@@ -312,17 +318,18 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
       `  workflow  ${workflowSummary ?? ""}`,
       `  review  ${reviewSummary ?? ""}`,
       `  obligation  ${obligationSummary ?? ""}`,
+      `  message  ${messageSummary ?? ""}`,
     ]);
     expect(beforeOther).toHaveLength(25);
     expect(loopOther).toHaveLength(26);
-    expect(afterOther).toHaveLength(39);
+    expect(afterOther).toHaveLength(40);
     expect(before.rows).toHaveLength(26);
-    expect(after.rows).toHaveLength(40);
+    expect(after.rows).toHaveLength(41);
   });
 
   test("the provenance note gained exactly the GH-350, GH-416, GH-412, GH-408, GH-434, GH-435, GH-436, GH-437 and GH-415 clauses", () => {
     expect(working.captureProvenanceNote).toBe(
-      `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}${GH412_CLAUSE}${GH408_CLAUSE}${GH434_CLAUSE}${GH435_CLAUSE}${GH435_PREFLIGHT_CLAUSE}${GH415_CLAUSE}${GH436_CLAUSE}${GH436_STEP_WORKFLOW_CLAUSE}${GH436_REVIEW_CLAUSE}${GH436_PHASE_RETIREMENT_CLAUSE}${GH437_CLAUSE}${GH489_CLAUSE}`,
+      `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}${GH412_CLAUSE}${GH408_CLAUSE}${GH434_CLAUSE}${GH435_CLAUSE}${GH435_PREFLIGHT_CLAUSE}${GH415_CLAUSE}${GH436_CLAUSE}${GH436_STEP_WORKFLOW_CLAUSE}${GH436_REVIEW_CLAUSE}${GH436_PHASE_RETIREMENT_CLAUSE}${GH437_CLAUSE}${GH489_CLAUSE}${GH521_CLAUSE}`,
     );
   });
 

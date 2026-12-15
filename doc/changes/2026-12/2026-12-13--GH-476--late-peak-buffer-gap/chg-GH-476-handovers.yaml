@@ -1,0 +1,18 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-476"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-02"
+    done:
+      - "PH-02-S01: separated entry admission (unchanged: subscription 7200s buffer opens 04:00Z, paid 0s buffer closes 06:00Z) from the lane-watch layer (late 300s before-buffer opens 05:55Z, 600s after-buffer parks to 10:10Z, weekday 04:05-05:55Z gap); no overlay required."
+      - "PH-02-S02: read and left unchanged feature-peak-pausing, feature-provider-profiles, feature-provider-engine and feature-config-layer; they state the mechanism or the unchanged shipped 7200s buffer, none committed profile values."
+    deviations: []
+    openRisks: []
+    nextInputs: []
+    evidence:
+      - kind: "run"
+        digest: "443970c56e6007284f0c1f93810f3938755a5c36284a31ec7b740949cde92537"
+        bytes: 58
+        runId: "step-write"
+        summary: "1 step event(s) recorded in PH-02"

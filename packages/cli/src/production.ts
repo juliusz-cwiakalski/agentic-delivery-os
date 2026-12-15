@@ -221,6 +221,7 @@ import {
   declaredPathsOfScope,
   deriveChangedLiteralsReport,
   deriveLaneWorktreeEnvironment,
+  deriveMessageAreas,
   deriveWorkflowShape,
   detectPriorNamespace,
   dispatchLogsFamilyRoot,
@@ -400,6 +401,11 @@ import {
   workflowFactSourceOf,
   workflowStateOf,
   workflowTransitionsOf,
+  messageLayerSources,
+  composeMessage,
+  messageMetaOf,
+  MESSAGE_TRAILER_KEYS,
+  renderedCommitBody,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
@@ -439,6 +445,7 @@ import {
   type CredentialPort,
   type CredentialReference,
   type DaemonReachability,
+  type MessageContext,
   type DaemonSettings,
   DELIVERY_RESULT_TOKENS,
   type DeliveryRequest,
@@ -601,6 +608,7 @@ import { createCloseoutCommandDefinition } from "./commands/closeout.js";
 import type { CoordinatorSessionFacts } from "./commands/coordinator-loop.js";
 import type { DaemonCommandRuntime } from "./commands/daemon.js";
 import { createInstallCommandDefinition } from "./commands/install.js";
+import { createMessageCommandDefinition, type MessageCommandRuntime } from "./commands/message.js";
 import type { ProductsRuntimeRead } from "./commands/products.js";
 import type {
   ProjectGroupRuntimeRead,
@@ -3980,24 +3988,33 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const normalized = /^[0-9]+$/u.test(phaseId) ? `PH-${phaseId.padStart(2, "0")}` : phaseId;
         const phase = read.document.work.phases.find((entry) => entry.id === normalized);
         if (phase === undefined) return undefined;
-        const criteria = phase.criteria.map((id) => {
-          const criterion = read.document.criteria.find((entry) => entry.id === id);
-          return criterion === undefined ? id : `${criterion.id}: ${criterion.statement}`;
-        });
+        const criteria = [...phase.criteria];
         const handovers = readHandoverDocument(changeRef);
         const entry =
           handovers.ok && handovers.document !== undefined
             ? handovers.document.handovers.find((item) => item.phase === normalized)
             : undefined;
+        const events = readChangeEvents(changeRef);
+        const steps = events.ok
+          ? foldStepState(events.events).done.filter((step) => step.startsWith(`${normalized}-`))
+          : [];
         return {
           changeRef,
           phaseId: normalized,
           title: phase.title,
           criteria,
+          ...(steps.length === 0 ? {} : { steps }),
           handover: {
             done: entry?.done ?? [],
             deviations: entry?.deviations ?? [],
           },
+          changeTitle: read.document.title,
+          ...(read.document.changeType === undefined
+            ? {}
+            : { changeType: read.document.changeType }),
+          revision: read.document.revision,
+          meta: messageMetaOf({ toolName: brand.binaryName, toolVersion: "0.0.0" }),
+          operationAt: nowIso(),
         };
       },
     });
@@ -5235,6 +5252,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
       const parsed = parseContractDocument(read.text, { parse: contractYamlParse });
       if (!parsed.ok) return { kind: "unreadable", reason: "unparseable" };
+      const landingFacts = messageRuntime.readDeliveryFacts?.(workItemRef);
       return {
         kind: "declared",
         contract: {
@@ -5245,6 +5263,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ? {}
             : { deliveryRequest: parsed.document.deliveryRequest }),
           ...(parsed.document.squash === undefined ? {} : { squash: parsed.document.squash }),
+          generatedBy: `${brand.binaryName}/0.0.0+templates/1`,
+          ...(landingFacts?.areas === undefined ? {} : { areas: landingFacts.areas }),
+          ...(landingFacts?.coAuthors === undefined ? {} : { coAuthors: landingFacts.coAuthors }),
+          ...(landingFacts?.evidence === undefined ? {} : { evidence: landingFacts.evidence }),
+          ...(landingFacts?.pullRequest === undefined
+            ? {}
+            : { pullRequest: landingFacts.pullRequest }),
         },
       };
     };
@@ -9587,10 +9612,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         artifacts,
       };
     };
-    const commitTypedWrite = async (request: {
+    const commitRenderedRequest = async (request: {
       readonly files: readonly string[];
       readonly subject: string;
       readonly body?: string;
+      readonly message?: {
+        readonly templateId: string;
+        readonly templateVersion: string;
+        readonly contextHash: string;
+      };
     }): Promise<
       | { readonly ok: true; readonly sha: string }
       | { readonly ok: false; readonly code: string; readonly detail: string }
@@ -9604,10 +9634,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         };
       }
       const type = header[1] ?? "";
-      const ref = header[2] ?? "";
+      const scope = header[2] ?? "";
       const commitType = (COMMIT_TYPES as readonly string[]).includes(type)
         ? (type as (typeof COMMIT_TYPES)[number])
         : "feat";
+      // The rendered subject names the area as its scope; the change ref lives
+      // in the `Refs:` trailer, and the primitive's sanitizer must allow it.
+      const refsOfBody = /^Refs: ([A-Z][A-Z0-9]*-[0-9]+)$/mu.exec(request.body ?? "")?.[1];
+      const ref = refsOfBody ?? scope;
       const baseline = (await commitRuntime.currentHead()) ?? "";
       // F-3: the primitive's scope is repository-relative. The contract store is
       // built on the absolute changes directory, so an absolute file is handed
@@ -9626,7 +9660,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ref,
           refSource: "argument",
           type: commitType,
-          scope: ref,
+          scope,
           breaking: false,
         },
         scope: { paths: scopePaths, source: "plan-union" },
@@ -9637,6 +9671,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           subject: request.subject,
           ...(request.body === undefined ? {} : { body: request.body }),
           breaking: false,
+          ...(request.message === undefined ? {} : { message: request.message }),
         },
       });
       if (outcome.kind === "failure") {
@@ -9647,9 +9682,97 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
       return { ok: true, sha: outcome.commitSha ?? "" };
     };
+    /**
+     * The typed-write seam (GH-521 PH-05, AC-09). A producer hands over the
+     * context it built; a bare subject string is refused, never rendered here.
+     */
+    const commitTypedWrite = async (request: {
+      readonly files: readonly string[];
+      readonly message: MessageContext;
+    }): Promise<
+      | { readonly ok: true; readonly sha: string }
+      | { readonly ok: false; readonly code: string; readonly detail: string }
+    > => {
+      const context: unknown = request.message;
+      if (
+        typeof context !== "object" ||
+        context === null ||
+        (context as { schema?: unknown }).schema !== "delivery.message.context.v1"
+      ) {
+        return {
+          ok: false,
+          code: "message.context.invalid",
+          detail: "the typed-write seam accepts a delivery.message.context.v1, not a subject",
+        };
+      }
+      const operation = (context as MessageContext).operation;
+      const changeRef = (context as MessageContext).change.ref;
+      const rendered = composeMessage({ context: context as MessageContext });
+      if (!rendered.ok) {
+        return { ok: false, code: rendered.code, detail: rendered.summary };
+      }
+      const baseline = (await commitRuntime.currentHead()) ?? "";
+      const scopePaths = request.files.map((file) => {
+        if (!isAbsolute(file)) return file;
+        const relative = relativePath(cwd, file);
+        return relative.startsWith("..") || isAbsolute(relative) ? file : relative;
+      });
+      const commitType = (COMMIT_TYPES as readonly string[]).includes(
+        (context as MessageContext).change.changeType,
+      )
+        ? ((context as MessageContext).change.changeType as (typeof COMMIT_TYPES)[number])
+        : "feat";
+      const outcome = await commitRuntime.runAct({
+        mode: "standalone",
+        skeleton: {
+          ref: changeRef,
+          refSource: "argument",
+          type: commitType,
+          scope: operation.domain,
+          breaking: false,
+        },
+        scope: { paths: scopePaths, source: "plan-union" },
+        requiresBody: false,
+        dryRun: false,
+        baselineHead: baseline,
+        draft: {
+          subject: rendered.subject,
+          body: renderedCommitBody(rendered),
+          breaking: false,
+          message: {
+            templateId: rendered.templateId,
+            templateVersion: rendered.templateVersion,
+            contextHash: rendered.contextHash,
+          },
+        },
+      });
+      if (outcome.kind === "failure") {
+        return { ok: false, code: outcome.code, detail: outcome.detail ?? "the primitive refused" };
+      }
+      if (outcome.kind === "no-pending-work") {
+        return { ok: false, code: "commit.staging-blocked-untracked", detail: "nothing to commit" };
+      }
+      return { ok: true, sha: outcome.commitSha ?? "" };
+    };
+    /** The tool identity every producer context carries. */
+    const messageMeta = () => messageMetaOf({ toolName: brand.binaryName, toolVersion: "0.0.0" });
+    /** The CLI command runtimes' commit port: a context renders, a string is a rendered message. */
+    const commitWritePort = (
+      files: readonly string[],
+      message: string | MessageContext,
+      body?: string,
+    ) =>
+      typeof message === "string"
+        ? commitRenderedRequest({
+            files,
+            subject: message,
+            ...(body === undefined ? {} : { body }),
+          })
+        : commitTypedWrite({ files, message });
     const commitRuntime = createCommitCommandRuntime(commitOptions);
     const changeArm: import("./commands/blockers.js").ChangeArmRuntime = {
       clockIso: nowIso,
+      messageMeta,
       readOwnerAddOns: (ref) => ownerAddOnReportOf(ref),
       read: (ref: string) => {
         const located = changeStore.resolve(ref);
@@ -9670,12 +9793,77 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               detail: `${located.file}: ${parsed.issues[0]?.field ?? "document"} ${parsed.issues[0]?.detail ?? ""}`,
             };
       },
-      apply: (request: Parameters<typeof runChangeWrite>[1]) =>
-        runChangeWrite(
+      apply: (request: import("./commands/blockers.js").ChangeArmWrite) => {
+        const message = request.message;
+        const context =
+          typeof message === "object" &&
+          message !== null &&
+          (message as { schema?: unknown }).schema === "delivery.message.context.v1"
+            ? (message as unknown as MessageContext)
+            : undefined;
+        if (context === undefined) {
+          return runChangeWrite(
+            {
+              clock: { nowIso },
+              store: changeStore,
+              repository: { commit: commitRenderedRequest },
+              decode: decodeChangeDocument,
+              lockPath: changeLockFilePath(hostRoot, request.changeRef),
+              lock: {
+                port: changeLockPort,
+                sleep: (milliseconds) => {
+                  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+                },
+                maxAttempts: CHANGE_LOCK_MAX_ATTEMPTS,
+                retryMs: CHANGE_LOCK_RETRY_MS,
+                stalenessMs: CHANGE_LOCK_STALENESS_MS,
+              },
+              generationFacts: changeGenerationFacts,
+              validate: (document) =>
+                validateOpenItemsDocument(document, { grammar: registerGrammarValue(cwd) }),
+              capsule: {
+                append: (event) => {
+                  const appended = changeCapsule.append({
+                    changeRef: event.changeRef,
+                    writer: "contract",
+                    kind: event.kind,
+                    eventKey: event.eventKey,
+                    payload: event.payload,
+                    runId: "change-write",
+                  });
+                  return appended.ok
+                    ? { ok: true, appended: appended.appended }
+                    : { ok: false, code: appended.code, detail: appended.detail };
+                },
+                snapshot: snapshotCapsule,
+                restore: restoreCapsule,
+              },
+            },
+            {
+              ...request,
+              message: message as { readonly subject: string; readonly body?: string },
+            },
+          );
+        }
+        const rendered = composeMessage({ context });
+        if (!rendered.ok) {
+          return Promise.resolve({ ok: false, code: rendered.code, detail: rendered.summary });
+        }
+        return runChangeWrite(
           {
             clock: { nowIso },
             store: changeStore,
-            repository: { commit: commitTypedWrite },
+            repository: {
+              commit: (commitRequest) =>
+                commitRenderedRequest({
+                  ...commitRequest,
+                  message: {
+                    templateId: rendered.templateId,
+                    templateVersion: rendered.templateVersion,
+                    contextHash: rendered.contextHash,
+                  },
+                }),
+            },
             decode: decodeChangeDocument,
             lockPath: changeLockFilePath(hostRoot, request.changeRef),
             lock: {
@@ -9708,8 +9896,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               restore: restoreCapsule,
             },
           },
-          request,
-        ),
+          {
+            ...request,
+            message: { subject: rendered.subject, body: renderedCommitBody(rendered) },
+          },
+        );
+      },
     };
     // GH-435: the contract family. One contract store, the same host-local
     // lock, generation facts, capsule runtime and delivered commit primitive as
@@ -10116,9 +10308,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return runContractWrite(
           {
             store: contractStore,
-            repository: { commit: commitTypedWrite },
+            repository: { commit: commitRenderedRequest },
             yaml: { parse: contractYamlParse },
             grammar: registerGrammarValue(cwd),
+            messageMeta,
+            nowIso,
             ...(milestone === undefined ? {} : { milestone }),
             commandPolicy: {
               allowlist,
@@ -10200,6 +10394,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         );
       },
       generatedBy: "contract set@0.1.0",
+      applyBatch: (request) => runStateApply(stateApplyRuntime, request),
+      readTextFile: (path) => {
+        try {
+          return readFileSync(path, "utf8");
+        } catch {
+          return undefined;
+        }
+      },
+      parseYaml: (text) => {
+        const parsed = contractYamlParse(text);
+        return parsed.ok ? { ok: true as const, value: parsed.value } : { ok: false as const };
+      },
       formPath: (ref) => `${cwd}/.ai/local/contracts/${ref}-form.yaml`,
       writeForm: (path, text) => {
         try {
@@ -11180,8 +11386,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           writeFileSync(file, bytes, "utf8");
         },
       },
-      commit: (files, subject, body) =>
-        commitTypedWrite({ files, subject, ...(body === undefined ? {} : { body }) }),
+      commit: commitWritePort,
+      messageMeta,
       nowIso,
       runId: "step-write",
     };
@@ -11210,8 +11416,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }),
       snapshot: snapshotCapsule,
       restore: restoreCapsule,
-      commit: (files, subject, body) =>
-        commitTypedWrite({ files, subject, ...(body === undefined ? {} : { body }) }),
+      commit: commitWritePort,
+      messageMeta,
       nowIso,
       runId: "workflow-write",
     };
@@ -11254,8 +11460,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }),
       snapshot: snapshotCapsule,
       restore: restoreCapsule,
-      commit: (files, subject, body) =>
-        commitTypedWrite({ files, subject, ...(body === undefined ? {} : { body }) }),
+      commit: commitWritePort,
+      messageMeta,
+      applyBatch: (request) => runStateApply(stateApplyRuntime, request),
+      readTextFile: (path) => {
+        try {
+          return readFileSync(path, "utf8");
+        } catch {
+          return undefined;
+        }
+      },
+      parseYaml: (text) => {
+        const parsed = contractYamlParse(text);
+        return parsed.ok ? { ok: true as const, value: parsed.value } : { ok: false as const };
+      },
       nowIso,
       runId: "review-write",
     };
@@ -11286,6 +11504,139 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       tempRoot: mutationTemporaryRoot,
       nowIso,
       runId: invocation?.runId ?? "obligation-mutate",
+    };
+    /** The `state apply` transaction runtime, shared by the batch verbs (GH-521 API-8). */
+    const stateApplyRuntime: import("@delivery-os/core").StateApplyRuntime = {
+      parseYaml: (text) => {
+        const parsed = contractYamlParse(text);
+        return parsed.ok ? { ok: true, value: parsed.value } : { ok: false };
+      },
+      readEvents: readChangeEvents,
+      readContract: (ref) => {
+        const read = contractRead(ref);
+        return read.ok
+          ? { ok: true, document: read.document }
+          : { ok: false, code: read.code, detail: read.detail };
+      },
+      contractBytes: (ref) => {
+        const located = contractStore.resolve(ref);
+        return located.ok ? contractStore.read(located.file) : undefined;
+      },
+      restoreContract: (ref, bytes) => {
+        const located = contractStore.resolve(ref);
+        if (located.ok) contractStore.restore(located.file, bytes);
+      },
+      applyContract: async (writeRequest) => {
+        const milestone = await resolveMilestoneExpectation(writeRequest.changeRef);
+        const allowlist = await readCommandAllowlist();
+        const recorded: {
+          kind: CapsuleEventKind;
+          eventKey: string;
+          payload: Readonly<Record<string, unknown>>;
+        }[] = [];
+        const outcome = await runContractWrite(
+          {
+            store: contractStore,
+            // The recording repository never lands a commit: the apply
+            // transaction owns the one commit that follows the events.
+            repository: {
+              commit: async () => ({ ok: true, sha: "state-apply-recording" }),
+            },
+            yaml: { parse: contractYamlParse },
+            grammar: registerGrammarValue(cwd),
+            messageMeta,
+            nowIso,
+            ...(milestone === undefined ? {} : { milestone }),
+            commandPolicy: {
+              allowlist,
+              worktreeRoot: cwd,
+              gateNames: ciGateNames(),
+              existingPath: (path) => existsSync(join(cwd, path)),
+            },
+            lockPath: (ref) => changeLockFilePath(hostRoot, ref),
+            lock: {
+              port: changeLockPort,
+              sleep: (milliseconds) => {
+                Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+              },
+              maxAttempts: CHANGE_LOCK_MAX_ATTEMPTS,
+              retryMs: CHANGE_LOCK_RETRY_MS,
+              stalenessMs: CHANGE_LOCK_STALENESS_MS,
+            },
+            generationFacts: changeGenerationFacts,
+            capsule: {
+              append: (event) => {
+                recorded.push({
+                  kind: event.kind,
+                  eventKey: event.eventKey,
+                  payload: event.payload,
+                });
+                return { ok: true, appended: true };
+              },
+              eventKeys: (folder) => readContractEvents(folder).map((event) => event.eventKey),
+              lastAppliedEventKey: (folder, kind) => {
+                const matching = readContractEvents(folder).filter((event) => event.kind === kind);
+                return matching[matching.length - 1]?.eventKey;
+              },
+              eventPayload: (folder, eventKey) =>
+                readContractEvents(folder).find((event) => event.eventKey === eventKey)?.payload,
+            },
+            evidence: {
+              hasVfact: (ref, id) => {
+                const read = contractRead(ref);
+                return read.ok && read.document.facts.some((fact) => fact.id === id);
+              },
+              hasOwnerAnswer: (ref, flag) => {
+                const located = contractStore.resolve(ref);
+                if (!located.ok) return false;
+                return readContractEvents(located.folder).some(
+                  (event) =>
+                    event.kind === "change.classified" &&
+                    event.eventKey === `change.classified:${ref}:${flag}`,
+                );
+              },
+            },
+            secretScan: (value) => CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
+            gateNames: ciGateNames(),
+          },
+          writeRequest,
+        );
+        if (!outcome.ok) {
+          return {
+            ok: false,
+            code: outcome.code,
+            detail: outcome.detail,
+            ...(outcome.field === undefined ? {} : { field: outcome.field }),
+          };
+        }
+        const first = recorded[0];
+        return {
+          ok: true,
+          file: outcome.report.file,
+          document: outcome.document,
+          allocations: outcome.report.allocations,
+          ...(first === undefined ? {} : { event: first }),
+        };
+      },
+      append: (event) => {
+        const appended = changeCapsule.append({
+          changeRef: event.changeRef,
+          writer: event.writer,
+          kind: event.kind as CapsuleEventKind,
+          eventKey: event.eventKey,
+          payload: event.payload,
+          runId: "state-apply",
+        });
+        return appended.ok
+          ? { ok: true, appended: appended.appended }
+          : { ok: false, code: appended.code, detail: appended.detail };
+      },
+      snapshot: snapshotCapsule,
+      restore: restoreCapsule,
+      commit: commitRenderedRequest,
+      generatedBy: "state apply@0.1.0",
+      messageMeta,
+      nowIso,
     };
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
@@ -11542,6 +11893,19 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             }),
         }),
         repairedBy: "pm",
+        messageMeta,
+        nowIso,
+        changeFacts: (ref) => {
+          const read = contractRead(ref);
+          if (!read.ok) return undefined;
+          return {
+            title: read.document.title,
+            ...(read.document.changeType === undefined
+              ? {}
+              : { changeType: read.document.changeType }),
+            revision: read.document.revision,
+          };
+        },
         // GH-472 AC-02: the operator recovery names the invoked fence attempt.
         newFenceToken,
         readFile: (path) => {
@@ -11566,7 +11930,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           retryMs: CHANGE_LOCK_RETRY_MS,
           stalenessMs: CHANGE_LOCK_STALENESS_MS,
         },
-        commit: commitTypedWrite,
+        commit: commitRenderedRequest,
         // GH-435 F-10: the earlier-shape migration through the same contract
         // store, host-local lock, generation facts, capsule runtime and
         // delivered commit primitive as the typed write path.
@@ -11580,7 +11944,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           return runChangeMigrate(
             {
               store: contractStore,
-              repository: { commit: commitTypedWrite },
+              repository: { commit: commitRenderedRequest },
               yaml: { parse: contractYamlParse },
               lockPath: (ref) => changeLockFilePath(hostRoot, ref),
               lock: {
@@ -11641,143 +12005,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // finding event and the recorded contract event are appended before the
         // one commit; a refusal restores the capsule bytes and the contract
         // bytes, so a failing operation applies none of them.
-        apply: async (request) =>
-          runStateApply(
-            {
-              parseYaml: (text) => {
-                const parsed = contractYamlParse(text);
-                return parsed.ok ? { ok: true, value: parsed.value } : { ok: false };
-              },
-              readEvents: readChangeEvents,
-              readContract: (ref) => {
-                const read = contractRead(ref);
-                return read.ok
-                  ? { ok: true, document: read.document }
-                  : { ok: false, code: read.code, detail: read.detail };
-              },
-              contractBytes: (ref) => {
-                const located = contractStore.resolve(ref);
-                return located.ok ? contractStore.read(located.file) : undefined;
-              },
-              restoreContract: (ref, bytes) => {
-                const located = contractStore.resolve(ref);
-                if (located.ok) contractStore.restore(located.file, bytes);
-              },
-              applyContract: async (writeRequest) => {
-                const milestone = await resolveMilestoneExpectation(writeRequest.changeRef);
-                const allowlist = await readCommandAllowlist();
-                const recorded: {
-                  kind: CapsuleEventKind;
-                  eventKey: string;
-                  payload: Readonly<Record<string, unknown>>;
-                }[] = [];
-                const outcome = await runContractWrite(
-                  {
-                    store: contractStore,
-                    // The recording repository never lands a commit: the apply
-                    // transaction owns the one commit that follows the events.
-                    repository: {
-                      commit: async () => ({ ok: true, sha: "state-apply-recording" }),
-                    },
-                    yaml: { parse: contractYamlParse },
-                    grammar: registerGrammarValue(cwd),
-                    ...(milestone === undefined ? {} : { milestone }),
-                    commandPolicy: {
-                      allowlist,
-                      worktreeRoot: cwd,
-                      gateNames: ciGateNames(),
-                      existingPath: (path) => existsSync(join(cwd, path)),
-                    },
-                    lockPath: (ref) => changeLockFilePath(hostRoot, ref),
-                    lock: {
-                      port: changeLockPort,
-                      sleep: (milliseconds) => {
-                        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
-                      },
-                      maxAttempts: CHANGE_LOCK_MAX_ATTEMPTS,
-                      retryMs: CHANGE_LOCK_RETRY_MS,
-                      stalenessMs: CHANGE_LOCK_STALENESS_MS,
-                    },
-                    generationFacts: changeGenerationFacts,
-                    capsule: {
-                      append: (event) => {
-                        recorded.push({
-                          kind: event.kind,
-                          eventKey: event.eventKey,
-                          payload: event.payload,
-                        });
-                        return { ok: true, appended: true };
-                      },
-                      eventKeys: (folder) =>
-                        readContractEvents(folder).map((event) => event.eventKey),
-                      lastAppliedEventKey: (folder, kind) => {
-                        const matching = readContractEvents(folder).filter(
-                          (event) => event.kind === kind,
-                        );
-                        return matching[matching.length - 1]?.eventKey;
-                      },
-                      eventPayload: (folder, eventKey) =>
-                        readContractEvents(folder).find((event) => event.eventKey === eventKey)
-                          ?.payload,
-                    },
-                    evidence: {
-                      hasVfact: (ref, id) => {
-                        const read = contractRead(ref);
-                        return read.ok && read.document.facts.some((fact) => fact.id === id);
-                      },
-                      hasOwnerAnswer: (ref, flag) => {
-                        const located = contractStore.resolve(ref);
-                        if (!located.ok) return false;
-                        return readContractEvents(located.folder).some(
-                          (event) =>
-                            event.kind === "change.classified" &&
-                            event.eventKey === `change.classified:${ref}:${flag}`,
-                        );
-                      },
-                    },
-                    secretScan: (value) =>
-                      CHANGE_SECRET_PATTERNS.some((pattern) => pattern.test(value)),
-                    gateNames: ciGateNames(),
-                  },
-                  writeRequest,
-                );
-                if (!outcome.ok) {
-                  return {
-                    ok: false,
-                    code: outcome.code,
-                    detail: outcome.detail,
-                    ...(outcome.field === undefined ? {} : { field: outcome.field }),
-                  };
-                }
-                const first = recorded[0];
-                return {
-                  ok: true,
-                  file: outcome.report.file,
-                  document: outcome.document,
-                  allocations: outcome.report.allocations,
-                  ...(first === undefined ? {} : { event: first }),
-                };
-              },
-              append: (event) => {
-                const appended = changeCapsule.append({
-                  changeRef: event.changeRef,
-                  writer: event.writer,
-                  kind: event.kind as CapsuleEventKind,
-                  eventKey: event.eventKey,
-                  payload: event.payload,
-                  runId: "state-apply",
-                });
-                return appended.ok
-                  ? { ok: true, appended: appended.appended }
-                  : { ok: false, code: appended.code, detail: appended.detail };
-              },
-              snapshot: snapshotCapsule,
-              restore: restoreCapsule,
-              commit: commitTypedWrite,
-              generatedBy: "state apply@0.1.0",
-            },
-            { changeRef: request.changeRef, text: request.text },
-          ),
+        apply: async (request) => runStateApply(stateApplyRuntime, request),
       },
       dispatch,
       verify: {
@@ -12334,11 +12562,216 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         };
       },
     };
+    const stringListValue = (value: unknown): readonly string[] | undefined => {
+      if (!Array.isArray(value)) return undefined;
+      const values = value.filter((entry): entry is string => typeof entry === "string");
+      return values.length === value.length && values.length > 0 ? values : undefined;
+    };
+    const pullRequestUrlPattern = /https?:\/\/[^\s]+\/(?:pull|merge_requests)\/(\d+)/u;
+    const pullRequestFromUrl = (
+      value: string,
+    ): { readonly number: number; readonly url: string } | undefined => {
+      const match = pullRequestUrlPattern.exec(value);
+      if (match === null) return undefined;
+      const number = Number.parseInt(match[1] ?? "", 10);
+      return Number.isInteger(number) && number > 0 ? { number, url: match[0] } : undefined;
+    };
+    const pullRequestMetadata = (
+      notes: Readonly<Record<string, unknown>> | undefined,
+    ): { readonly number: number; readonly url: string } | undefined => {
+      if (notes === undefined) return undefined;
+      const declared = notes.pullRequest;
+      if (typeof declared === "string") {
+        const parsed = pullRequestFromUrl(declared);
+        if (parsed !== undefined) return parsed;
+      }
+      if (isRecord(declared)) {
+        const url = typeof declared.url === "string" ? declared.url : undefined;
+        const number =
+          typeof declared.number === "number"
+            ? declared.number
+            : typeof declared.number === "string" && /^[0-9]+$/u.test(declared.number)
+              ? Number.parseInt(declared.number, 10)
+              : undefined;
+        if (url !== undefined && number !== undefined && Number.isInteger(number) && number > 0) {
+          return { number, url };
+        }
+        if (url !== undefined) {
+          const parsed = pullRequestFromUrl(url);
+          if (parsed !== undefined) return parsed;
+        }
+      }
+      const list = notes.notes;
+      if (!Array.isArray(list)) return undefined;
+      for (let index = list.length - 1; index >= 0; index -= 1) {
+        const entry = list[index];
+        if (!isRecord(entry) || typeof entry.text !== "string") continue;
+        const parsed = pullRequestFromUrl(entry.text);
+        if (parsed !== undefined) return parsed;
+      }
+      return undefined;
+    };
+    const deliveryEvidence = (
+      events: readonly import("@delivery-os/core/contracts").CapsuleEvent[],
+    ): readonly string[] => {
+      const lines: string[] = [];
+      const latestGates = new Map<string, Record<string, unknown>>();
+      for (const event of events) {
+        if (!isRecord(event.payload)) continue;
+        if (event.kind === "review.verdict") {
+          const iteration = event.payload.iteration;
+          const verdict = event.payload.verdict;
+          if (
+            (typeof iteration === "number" || typeof iteration === "string") &&
+            typeof verdict === "string"
+          ) {
+            lines.push(`review round ${String(iteration)}: ${verdict}`);
+          }
+        }
+        if (event.kind === "gate.outcome") {
+          const gateSet = event.payload.gateSet;
+          if (typeof gateSet === "string") latestGates.set(gateSet, event.payload);
+        }
+      }
+      for (const gateSet of [...latestGates.keys()].sort()) {
+        const payload = latestGates.get(gateSet);
+        if (payload === undefined) continue;
+        const gates = Array.isArray(payload.gates) ? payload.gates : [];
+        const tally = new Map<string, number>();
+        for (const gate of gates) {
+          if (!isRecord(gate) || typeof gate.verdict !== "string") continue;
+          tally.set(gate.verdict, (tally.get(gate.verdict) ?? 0) + 1);
+        }
+        if (tally.size === 0) continue;
+        const summary = [...tally.entries()]
+          .map(([verdict, count]) => `${String(count)} ${verdict}`)
+          .join(", ");
+        const headSha = typeof payload.headSha === "string" ? payload.headSha.slice(0, 12) : "";
+        lines.push(
+          headSha.length === 0
+            ? `gate ${gateSet}: ${summary}`
+            : `gate ${gateSet} (${headSha}): ${summary}`,
+        );
+      }
+      return lines;
+    };
+    const messageRuntime: MessageCommandRuntime = {
+      readContextFile: (path) => {
+        try {
+          return path === "-" ? readFileSync(0, "utf8") : readFileSync(path, "utf8");
+        } catch {
+          return undefined;
+        }
+      },
+      readTemplates: () => {
+        const acquired = acquireProjectConfiguration(gitRootForConfig());
+        if (!acquired.ok) return { sources: [], trackerPrefixes: ["GH"] };
+        const resolved = resolveConfig({ sources: acquired.sources });
+        let trackerPrefixes: readonly string[] = ["GH"];
+        if (resolved.ok) {
+          const message = resolved.value.values.message;
+          if (typeof message === "object" && message !== null && !Array.isArray(message)) {
+            const declared = (message as Record<string, unknown>).trackerPrefixes;
+            if (Array.isArray(declared)) {
+              trackerPrefixes = declared.filter(
+                (entry): entry is string => typeof entry === "string",
+              );
+            }
+          }
+        }
+        return { sources: messageLayerSources(acquired.sources), trackerPrefixes };
+      },
+      readDeliveryFacts: (ref) => {
+        const read = contractRead(ref);
+        if (!read.ok || read.document.deliveryRequest === undefined) return undefined;
+        const request = read.document.deliveryRequest;
+        const squash = read.document.squash;
+        const closes = (request as { readonly closes?: boolean }).closes === true;
+        const notesRead = readPmNotesText({ changeRef: ref, changesDirectory, fs: notesFs });
+        const notesRecord = notesRead.ok && isRecord(notesRead.value) ? notesRead.value : undefined;
+        const eventsRead = readChangeEvents(ref);
+        const events = eventsRead.ok ? eventsRead.events : [];
+        const declaredPaths = read.document.work.phases.flatMap((phase) => [
+          ...phase.paths.map((entry) => entry.path),
+          ...phase.steps.flatMap((step) => (step.paths ?? []).map((entry) => entry.path)),
+        ]);
+        const suppliedAreas = stringListValue(notesRecord?.areas);
+        const derivedAreas =
+          declaredPaths.length === 0 ? undefined : deriveMessageAreas({ paths: declaredPaths }).all;
+        const areas = suppliedAreas ?? derivedAreas;
+        const coAuthors =
+          stringListValue(notesRecord?.coAuthors) ?? stringListValue(notesRecord?.["co-authors"]);
+        const pullRequest = pullRequestMetadata(notesRecord);
+        return {
+          changeRef: ref,
+          deliveryRequest: { title: request.title, description: request.description },
+          closes,
+          ...(pullRequest === undefined ? {} : { pullRequest }),
+          ...(areas === undefined || areas.length === 0 ? {} : { areas }),
+          generatedBy: `${brand.binaryName}/0.0.0+templates/1`,
+          ...(coAuthors === undefined ? {} : { coAuthors }),
+          evidence: deliveryEvidence(events),
+          risks: read.document.flags.risks.map((risk) => ({
+            statement: risk.statement,
+            mitigation: risk.mitigation,
+          })),
+          ...(squash === undefined ? {} : { squash }),
+        };
+      },
+      readCommitTelemetry: async (sha) => {
+        const read = store.readRecords("commit.telemetry:");
+        if (!read.ok) return undefined;
+        let payload: Record<string, unknown> | undefined;
+        for (const record of read.value.records) {
+          const value = record.payload;
+          if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
+          const candidate = value as Record<string, unknown>;
+          if (candidate.commitSha === sha) {
+            payload = candidate;
+            break;
+          }
+        }
+        if (payload === undefined) return undefined;
+        const message = payload.message;
+        const identity =
+          typeof message === "object" && message !== null && !Array.isArray(message)
+            ? (message as Record<string, unknown>)
+            : undefined;
+        if (identity === undefined) return undefined;
+        const templateId = String(identity.templateId ?? "");
+        const trailers = await (async (): Promise<readonly string[] | undefined> => {
+          try {
+            const text = await gitBranches.readCommitMessage({ ref: sha, maxBytes: 64 * 1024 });
+            if (text === undefined) return undefined;
+            const keys = new Set<string>(MESSAGE_TRAILER_KEYS);
+            const lines = text
+              .split("\n")
+              .map((line) => line.trim())
+              .filter((line) => {
+                const separator = line.indexOf(":");
+                return separator > 0 && keys.has(line.slice(0, separator));
+              });
+            return lines.length === 0 ? undefined : lines;
+          } catch {
+            return undefined;
+          }
+        })();
+        return {
+          sha,
+          operation: templateId.replace(/\.v\d+$/u, "") || "commit.standalone",
+          templateId,
+          templateVersion: String(identity.templateVersion ?? ""),
+          contextHash: String(identity.contextHash ?? ""),
+          ...(trailers === undefined ? {} : { trailers }),
+        };
+      },
+    };
     const installProgram = {
       commands: {
         ...program.program.commands,
         install: createInstallCommandDefinition(installRuntime),
         closeout: createCloseoutCommandDefinition(closeoutWithMeasurement),
+        message: createMessageCommandDefinition(messageRuntime),
       },
     };
     // An invocation outside every checkout keeps the declared `unbound` scope,

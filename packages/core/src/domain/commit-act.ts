@@ -16,6 +16,7 @@ import {
   type CommitGitPort,
   type CommitlintPort,
   type CommitMessageDraft,
+  type CommitMessageIdentity,
   type CommitMessageSource,
   type CommitSafetyPort,
   type CommitScopeSource,
@@ -36,6 +37,7 @@ import {
 } from "./commit-message.js";
 import { classifyCommitSafety, findingClasses } from "./commit-safety.js";
 import { computeStagingPlan } from "./commit-staging.js";
+import { sha256Hex } from "./sha256.js";
 import { type CommitTransportPorts, generateCommitMessage } from "./commit-transport.js";
 
 /** The staging scope the act computes against. */
@@ -178,9 +180,49 @@ const addSpend = (left: CommitTokenSpend, right: CommitTokenSpend): CommitTokenS
 const distinctAreas = (staging: CommitStagingPlan): number =>
   new Set(staging.include.map((entry) => entry.path.split("/")[0] ?? entry.path)).size;
 
-/** Replace every foreign tracker-shaped reference with the resolved ref. */
-const neutralized = (text: string, ref: string): string =>
-  text.replace(/\b[A-Z][A-Z0-9]*-\d+\b/gu, (candidate) => (candidate === ref ? candidate : ref));
+/**
+ * The deterministic message identity for the legacy template path (GH-521
+ * API-5). The legacy fallback has no `delivery.message.context.v1`; the hash is
+ * taken over the canonical JSON of the commit facts it does render from, and the
+ * template id names that fallback so a landed record stays traceable.
+ */
+const templateMessageIdentity = (request: CommitActRequest): CommitMessageIdentity => {
+  const canonical = JSON.stringify({
+    schema: "delivery.message.context.v1",
+    change: { ref: request.skeleton.ref },
+    operation: { kind: "commit.template" },
+    payload: {
+      skeleton: request.skeleton,
+      scope: { paths: [...request.scope.paths].sort(), source: request.scope.source },
+      ...(request.planSummary === undefined ? {} : { planSummary: request.planSummary }),
+    },
+  });
+  return {
+    templateId: "commit.template",
+    templateVersion: "1",
+    contextHash: sha256Hex(canonical),
+  };
+};
+
+/**
+ * A message rendered from a delivery context carries its own type and area
+ * scope while the change ref lives in the Refs trailer; the commit primitive's
+ * legacy type/scope comparison validates that header against the skeleton it
+ * would have generated, not the rendered context. Keep the skeleton's ref and
+ * phase identity for the ref rule, and compare the rendered header to itself.
+ */
+const renderedSkeletonOf = (
+  skeleton: CommitActRequest["skeleton"],
+  message: CommitMessageDraft,
+): CommitActRequest["skeleton"] => {
+  const header = /^([a-z]+)\(([^)]+)\): /u.exec(message.subject);
+  if (header === null) return skeleton;
+  return {
+    ...skeleton,
+    type: header[1] as CommitActRequest["skeleton"]["type"],
+    scope: header[2] as string,
+  };
+};
 
 /**
  * Resolve the message through at most two model calls, then the template.
@@ -212,31 +254,19 @@ const resolveMessage = async (
 > => {
   const requiresBody = request.requiresBody || distinctAreas(staging) > 1;
   if (request.draft !== undefined) {
-    const sanitized =
-      request.draftPreservesRefs === true
-        ? {
-            ...request.draft,
-            subject: request.draft.subject.replace(/[\r\n]+/gu, " ").trim(),
-            ...(request.draft.body === undefined ? {} : { body: request.draft.body.trim() }),
-          }
-        : sanitizeCommitMessage(request.draft, request.skeleton);
-    // A derived draft's criteria are the phase's own identifiers, not invented
-    // tracker references: validate a copy whose foreign references read the
-    // resolved ref, then land the real message.
-    const validationDraft =
-      request.draftPreservesRefs === true
-        ? {
-            ...sanitized,
-            subject: neutralized(sanitized.subject, request.skeleton.ref),
-            ...(sanitized.body === undefined
-              ? {}
-              : { body: neutralized(sanitized.body, request.skeleton.ref) }),
-          }
-        : sanitized;
-    const lint = await ports.commitlint.check(sanitized);
+    const sanitized = sanitizeCommitMessage(request.draft, request.skeleton);
+    const message: CommitMessageDraft =
+      request.draft.message === undefined
+        ? sanitized
+        : { ...sanitized, message: request.draft.message };
+    const lint = await ports.commitlint.check(message);
+    const validationSkeleton =
+      message.message === undefined
+        ? request.skeleton
+        : renderedSkeletonOf(request.skeleton, message);
     const validation = validateCommitMessage({
-      draft: validationDraft,
-      skeleton: request.skeleton,
+      draft: message,
+      skeleton: validationSkeleton,
       requiresBody: false,
       commitlint: lint,
     });
@@ -249,7 +279,7 @@ const resolveMessage = async (
     }
     return {
       ok: true,
-      message: sanitized,
+      message,
       source: "template",
       transport: "none",
       tokenSpend: zeroSpend(),
@@ -319,7 +349,7 @@ const resolveMessage = async (
   }
   return {
     ok: true,
-    message: template,
+    message: { ...template, message: templateMessageIdentity(request) },
     source: "template",
     transport: "none",
     tokenSpend: spend,
@@ -421,6 +451,7 @@ export const runCommitAct = async (
     landedAt: ports.nowIso(),
     ...(transitionId === undefined ? {} : { transitionId }),
     ...(resolved.failover.length === 0 ? {} : { failover: resolved.failover }),
+    ...(resolved.message.message === undefined ? {} : { message: resolved.message.message }),
   });
 
   let transitionId = request.existingTransitionId;

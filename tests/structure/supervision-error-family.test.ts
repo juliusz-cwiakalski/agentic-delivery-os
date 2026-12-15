@@ -42,12 +42,13 @@ const superviseRows = entries.filter((entry) => entry.domainKind === "supervise"
 describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
   test("DOMAIN_KINDS gains supervise once", () => {
     expect(DOMAIN_KINDS.filter((kind) => kind === "supervise")).toHaveLength(1);
-    // GH-299's `metrics`, GH-346's `install` and GH-434's `change` mount after
-    // `supervise`, in that order.
-    expect(DOMAIN_KINDS.at(-4)).toBe("supervise");
-    expect(DOMAIN_KINDS.at(-3)).toBe("metrics");
-    expect(DOMAIN_KINDS.at(-2)).toBe("install");
-    expect(DOMAIN_KINDS.at(-1)).toBe("change");
+    // GH-299's `metrics`, GH-346's `install`, GH-434's `change` and GH-521's
+    // `message` mount after `supervise`, in that order.
+    expect(DOMAIN_KINDS.at(-5)).toBe("supervise");
+    expect(DOMAIN_KINDS.at(-4)).toBe("metrics");
+    expect(DOMAIN_KINDS.at(-3)).toBe("install");
+    expect(DOMAIN_KINDS.at(-2)).toBe("change");
+    expect(DOMAIN_KINDS.at(-1)).toBe("message");
   });
 
   test("exactly two rows carry the declared identity, category, consequence, and projection", () => {
@@ -142,6 +143,7 @@ describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
         entry.domainKind !== "metrics" &&
         entry.domainKind !== "install" &&
         entry.domainKind !== "change" &&
+        entry.domainKind !== "message" &&
         !NEW_PROVIDER_CODES.has(entry.code) &&
         !NEW_GH349_CODES.has(entry.code) &&
         !NEW_GH366_CODES.has(entry.code) &&
@@ -173,14 +175,16 @@ describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
         .sort(),
     ).toEqual([...NEW_GH349_CODES].sort());
     // The tail keeps its delivered order: the two supervise rows, the one
-    // metrics row, the ten install rows, and the change kind's twenty-six rows
-    // (GH-434's nine, GH-435's sixteen and GH-436's one time-refusal row).
-    expect(entries.slice(-39).map((entry) => entry.domainKind)).toEqual([
+    // metrics row, the ten install rows, the change kind's twenty-six rows
+    // (GH-434's nine, GH-435's sixteen and GH-436's one time-refusal row), and
+    // the message kind's twenty rows.
+    expect(entries.slice(-59).map((entry) => entry.domainKind)).toEqual([
       "supervise",
       "supervise",
       "metrics",
       ...new Array(10).fill("install"),
       ...new Array(26).fill("change"),
+      ...new Array(20).fill("message"),
     ]);
   });
 
