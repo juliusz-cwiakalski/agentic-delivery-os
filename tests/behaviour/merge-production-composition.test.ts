@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createGitMergeSeam } from "@delivery-os/adapters/git";
-import { emitContractDocument, parseContractValue } from "@delivery-os/core";
+import { buildLandingText, emitContractDocument, parseContractValue } from "@delivery-os/core";
 import { MERGE_COMPOSITION_EMITTABLE_CODES } from "../../packages/cli/src/production";
 import { projectExitCode } from "../../packages/cli/src/projection";
 import {
@@ -1575,8 +1575,25 @@ describe("GH-496 the production contract read classifies every record arm", () =
     const { harness, run, body } = await probe("readable");
     try {
       expect(run.exitCode, run.stderr).toBe(0);
-      expect(body?.commit_title).toBe(SQUASH_TITLE);
-      expect(body?.commit_message).toBe(SQUASH_MESSAGE);
+      const expected = buildLandingText({
+        changeRef: MERGE_PROD_REF,
+        deliveryRequest: {
+          title: REQUEST_TITLE,
+          description: "The declared request description.",
+        },
+        closes: false,
+        generatedBy: `${harness.brand.binaryName}/0.0.0+templates/1`,
+        evidence: [],
+        squash: { commitTitle: SQUASH_TITLE, commitMessage: SQUASH_MESSAGE },
+      });
+      if (!expected.ok) throw new Error(expected.code);
+      expect(body?.commit_title).toBe(expected.title);
+      expect(body?.commit_message).toBe(expected.body);
+      expect(String(body?.commit_message)).toContain(SQUASH_MESSAGE);
+      expect(String(body?.commit_message)).toContain(`Refs: ${MERGE_PROD_REF}`);
+      expect(String(body?.commit_message)).toContain(
+        `Generated-by: ${harness.brand.binaryName}/0.0.0+templates/1`,
+      );
     } finally {
       harness.dispose();
     }

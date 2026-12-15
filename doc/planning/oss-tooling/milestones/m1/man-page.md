@@ -42,6 +42,14 @@ table; exit codes are the standalone projection (0 success, 1 user or
 validation, 2 platform or provider). Where a bash predecessor emitted a
 stable key=value summary, the replacement emits the same shape.
 
+Every message the tool lands — a commit subject and body, a pull request title
+and body, a squash landing message — is rendered from one typed
+`delivery.message.context.v1` object through one declarative template registry,
+one pure renderer and one validator. The `message` family is the read-only window
+on that service: it renders a context, prints the effective template and its
+layer, lints the registry, traces a landed commit to its template, and prints the
+pull request and landing text.
+
 ## COMMAND FAMILIES
 
 ### Deliver
@@ -122,6 +130,21 @@ stream.
 | Command (first delivered) | Usage |
 |---|---|
 | `mcp` (M1-S7) | `<binary> mcp serve` (tools: status, verify-artifact, gate-report) |
+| `message` (M6) | `<binary> message <render\|show\|lint\|explain\|pr\|landing> ...` |
+
+`message` is the read-only window on the one message service the delivery
+composes every commit, pull request and squash text through. It writes nothing:
+every write stays in the command that owns it. The row carries its milestone
+because the family completes the surface this page describes for M1.
+
+| Verb | Usage |
+|---|---|
+| `message render` | `<binary> message render <operation> --context <file\|-> [--channel commit\|pr\|squash] [--json]` — render a message from a `delivery.message.context.v1` context |
+| `message show` | `<binary> message show <operation> [--effective] [--layers] [--json]` — print the effective template and the layer that won; `--layers` prints every declaring layer, the templates it contributes and each template's contributed override diff |
+| `message lint` | `<binary> message lint [--json]` — validate the registry and the repository override against the context schema |
+| `message explain` | `<binary> message explain <sha> [--json]` — print the operation, template id and version, context hash and trailers recorded for a landed commit |
+| `message pr` | `<binary> message pr <ref> [--json]` — print the pull request title and body |
+| `message landing` | `<binary> message landing <ref> [--json]` — print the squash title and body |
 
 ## GLOBAL OPTIONS
 
@@ -157,8 +180,10 @@ environment-only and never in files.
 ## FILES
 
 repository committed and local config under the config dir from the branding
-seam; state lives in the local state dir (JSONL event log plus SQLite
-indexes).
+seam, including the `message.templates` and `message.trackerPrefixes` branches
+that override the shipped message templates and declare the tracker prefixes the
+single-change-ref rule reads; state lives in the local state dir (JSONL event log
+plus SQLite indexes).
 
 ## SEE ALSO
 

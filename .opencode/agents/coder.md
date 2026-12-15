@@ -13,7 +13,7 @@ claude:
 
 <cli_invocation>
   <binary>Every command here is a subcommand of this repository's product CLI, run from the repository root. Run it as `jaiship`; a repository that configures another working name uses that one. A harness slash command (`/review`, `/commit`) is not a CLI verb and keeps its form.</binary>
-  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `obligation`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
+  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `message`, `obligation`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
   <help>Read exact flags from `jaiship <family> --help`, and treat help as a lead, not authority: an implemented verb can be absent from its page, an advertised verb can lack its production reader, and a family the installed revision does not compose fails before it prints a page. Confirm the composed command answers before depending on it; a refusal is evidence, never a pass.</help>
   <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
 </cli_invocation>
@@ -73,6 +73,7 @@ folder's declared discovery path and product roots.
 <item>If remediation tasks were added after review, execute them first and re-validate affected acceptance criteria.</item>
 <item>Validate acceptance criteria with evidence.</item>
 <item>Commit each plan phase with `jaiship commit <workItemRef> --from-phase <PH-nn>`: the subject is the phase title and the body carries the phase's criteria, then the handover's `done` and `deviations`, derived with no model call. Never compose a message or pass placeholders.</item>
+<item>The pull request and landing text are the service's, never yours: `jaiship message pr <workItemRef>` prints the pull request title and body and `jaiship message landing <workItemRef>` the squash title and body, both rendered from the contract. Never compose either, and never copy a body out of `jaiship contract show`.</item>
 <item>Add the delivery's changeset before the first gate run; a release-affecting phase that has not added it is a gate precondition, not a test failure.</item>
 <item>Publish a typed blocker on the change arm with `jaiship blockers publish <workItemRef> "<text>" --owner <owner> --due <PH-id>` (a resolved ref, no `--lane`) instead of prose; never write the pm-notes `blockers:` collection.</item>
 <item>Stop only when all phases are complete or blocked.</item>

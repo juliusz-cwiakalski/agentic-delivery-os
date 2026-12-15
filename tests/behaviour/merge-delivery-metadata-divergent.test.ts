@@ -8,10 +8,12 @@
  * landing call, with no transaction record and no rewritten request record.
  */
 import { describe, expect, test } from "bun:test";
+import { buildLandingText } from "../../packages/core/src/messages/delivery-text";
 import {
   baseRequest,
   createMergeHarness,
   MERGE_CLOCK_MS,
+  MERGE_REF,
   verificationRecord,
 } from "../fixtures/merge/harness";
 
@@ -21,6 +23,10 @@ const isoAt = (offsetMs: number): string => new Date(MERGE_CLOCK_MS + offsetMs).
 const CONTRACT_TITLE = "feat(GH-301): the contract title";
 const CONTRACT_DESCRIPTION = "The contract description.";
 const MESSAGE = "The squash landing message.";
+const GENERATED_BY = "jaiship/0.0.0+templates/1";
+const AREAS = ["core", "tests"] as const;
+const CO_AUTHORS = ["agent <a@example.com>"] as const;
+const EVIDENCE = ["review round 1: pass"] as const;
 
 const declared = () => ({
   kind: "declared" as const,
@@ -28,8 +34,27 @@ const declared = () => ({
     changeType: "feat" as const,
     deliveryRequest: { title: CONTRACT_TITLE, description: CONTRACT_DESCRIPTION },
     squash: { commitTitle: CONTRACT_TITLE, commitMessage: MESSAGE },
+    generatedBy: GENERATED_BY,
+    areas: AREAS,
+    coAuthors: CO_AUTHORS,
+    evidence: EVIDENCE,
   },
 });
+
+const renderedLanding = () => {
+  const rendered = buildLandingText({
+    changeRef: MERGE_REF,
+    deliveryRequest: { title: CONTRACT_TITLE, description: CONTRACT_DESCRIPTION },
+    closes: false,
+    generatedBy: GENERATED_BY,
+    areas: AREAS,
+    coAuthors: CO_AUTHORS,
+    evidence: EVIDENCE,
+    squash: { commitTitle: CONTRACT_TITLE, commitMessage: MESSAGE },
+  });
+  if (!rendered.ok) throw new Error(rendered.code);
+  return rendered;
+};
 
 const errorOf = (run: { envelope?: Record<string, unknown> }) =>
   run.envelope?.error as Record<string, unknown> | undefined;
@@ -80,8 +105,15 @@ describe("TC-07 a divergent provider title refuses before any landing", () => {
       harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
       const run = await harness.run();
       expect(run.exitCode).toBe(0);
-      expect(harness.landings[0]?.commitTitle).toBe(CONTRACT_TITLE);
-      expect(harness.landings[0]?.commitMessage).toBe(MESSAGE);
+      const rendered = renderedLanding();
+      expect(harness.landings[0]?.commitTitle).toBe(rendered.title);
+      expect(harness.landings[0]?.commitMessage).toBe(rendered.body);
+      expect(harness.landings[0]?.commitMessage).toContain(MESSAGE);
+      expect(harness.landings[0]?.commitMessage).toContain("Refs: GH-301");
+      expect(harness.landings[0]?.commitMessage).toContain("Areas: core, tests");
+      expect(harness.landings[0]?.commitMessage).toContain(`Generated-by: ${GENERATED_BY}`);
+      expect(harness.landings[0]?.commitMessage).toContain("Co-authored-by: agent <a@example.com>");
+      expect(harness.landings[0]?.commitMessage).toContain("Evidence:\n\n- review round 1: pass");
     } finally {
       harness.cleanup();
     }

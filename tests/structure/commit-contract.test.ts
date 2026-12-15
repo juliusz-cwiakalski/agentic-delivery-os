@@ -170,3 +170,18 @@ describe("GH-434 the repair trailer identity is contract data", () => {
     expect(source).not.toContain("Repaired-By: ");
   });
 });
+
+describe("GH-521 PH-05 the typed-write seam accepts a context", () => {
+  test("the commit act renders a message context and no producer passes a bare subject", () => {
+    const act = readFileSync(join(ROOT, "packages/core/src/domain/commit-act.ts"), "utf8");
+    // The pure domain tier renders nothing: the composition renders the context.
+    expect(act).not.toContain("messages/index.js");
+    const production = readFileSync(join(ROOT, "packages/cli/src/production.ts"), "utf8");
+    const start = production.indexOf("const commitTypedWrite");
+    expect(start).toBeGreaterThan(0);
+    const block = production.slice(start, production.indexOf("const commitWritePort", start));
+    expect(block).toContain("readonly message: MessageContext");
+    expect(block).not.toContain("readonly subject");
+    expect(block).toContain("message.context.invalid");
+  });
+});

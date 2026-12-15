@@ -19,6 +19,9 @@ import {
   parseContractWriteForm,
   proposeFlags,
   type SurfaceMap,
+  type StateApplyOperation,
+  type StateApplyOutcome,
+  type StateApplyRequest,
 } from "@delivery-os/core";
 import {
   type ChangeWriterRole,
@@ -103,6 +106,12 @@ export type ContractCommandRuntime = {
   readonly writeForm: (path: string, text: string) => boolean;
   /** The proposal's injected sources; absent proposes nothing and writes nothing. */
   readonly proposal?: ContractFlagProposalRuntime;
+  /** `contract add-batch`: the delivered `state apply` transaction over one authoring pass. */
+  readonly applyBatch?: (request: StateApplyRequest) => Promise<StateApplyOutcome>;
+  readonly readTextFile?: (path: string) => string | undefined;
+  readonly parseYaml?: (
+    text: string,
+  ) => { readonly ok: true; readonly value: unknown } | { readonly ok: false };
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -848,7 +857,73 @@ const idsHandler = (
   };
 };
 
-const VERBS = ["set", "add", "revise", "classify", "show", "ids"] as const;
+/**
+ * `contract add-batch <ref> --role <role> --from-file <writes.yaml>`
+ * (GH-521 PH-05, API-8; AC-16). One call, one `contract.written` context
+ * carrying every stored identifier, one commit; a failing operation applies
+ * none.
+ */
+const addBatchHandler = async (
+  runtime: ContractCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  positionals: readonly string[],
+): Promise<Record<string, unknown>> => {
+  const ref = positionals[1];
+  const role = stringFlag(flags, "--role");
+  const file = stringFlag(flags, "--from-file");
+  if (!isChangeRef(ref) || role === undefined || file === undefined) {
+    return invocationFailure(
+      "contract add-batch requires: add-batch <ref> --role <role> --from-file <writes.yaml>",
+    );
+  }
+  const text = runtime.readTextFile?.(file);
+  if (text === undefined) {
+    return invocationFailure(`the writes file ${file} is unreadable`);
+  }
+  const parsedYaml = runtime.parseYaml?.(text);
+  if (parsedYaml === undefined || !parsedYaml.ok) {
+    return changeFailure("change.schema.invalid", "the writes file does not parse");
+  }
+  const list = Array.isArray(parsedYaml.value)
+    ? parsedYaml.value
+    : isRecord(parsedYaml.value) && Array.isArray(parsedYaml.value.writes)
+      ? parsedYaml.value.writes
+      : undefined;
+  if (list === undefined || list.length === 0) {
+    return changeFailure(
+      "change.schema.invalid",
+      "the writes file carries a non-empty `writes` list",
+    );
+  }
+  const operations: StateApplyOperation[] = [];
+  for (const [index, entry] of list.entries()) {
+    if (!isRecord(entry)) {
+      return changeFailure("change.schema.invalid", `writes[${String(index)}] is a mapping`);
+    }
+    operations.push({ command: "contract add", role, fields: entry });
+  }
+  const outcome = await runtime.applyBatch?.({
+    changeRef: ref,
+    text: "",
+    operations,
+    messageKind: "contract.written",
+  });
+  if (outcome === undefined) {
+    return invocationFailure("the state apply runtime is not composed");
+  }
+  if (!outcome.ok) return changeFailure(outcome.code, outcome.detail);
+  return {
+    arm: "contract",
+    ref,
+    role,
+    operations: outcome.report.operations,
+    revision: outcome.report.contractRevision,
+    commitSha: outcome.report.commitSha,
+    nextCommand: contractNextCommand({ verb: "add", changeRef: ref }),
+  };
+};
+
+const VERBS = ["set", "add", "revise", "classify", "show", "ids", "add-batch"] as const;
 
 /** Build the `contract` command definition over the injected runtime. */
 export const createContractCommandDefinition = (
@@ -903,6 +978,7 @@ export const createContractCommandDefinition = (
     const verb = positionals[0];
     if (verb === "set") return setHandler(runtime, flags, positionals);
     if (verb === "add") return addHandler(runtime, flags, positionals);
+    if (verb === "add-batch") return addBatchHandler(runtime, flags, positionals);
     if (verb === "revise") return reviseHandler(runtime, flags, positionals);
     if (verb === "classify") return classifyHandler(runtime, flags, positionals);
     if (verb === "show") return showHandler(runtime, flags, positionals);

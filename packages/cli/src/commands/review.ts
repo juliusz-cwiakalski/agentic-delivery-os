@@ -15,6 +15,7 @@
 import {
   buildFindingRaise,
   buildFindingTransition,
+  buildMessageContext,
   buildReviewVerdict,
   buildVerdictClosures,
   definitionOfDoneOf,
@@ -24,8 +25,16 @@ import {
   isLargeChange,
   isReviewFindingId,
   isReviewReader,
+  messageMetaOf,
   REVIEW_READERS,
+  reviewFindingsRaisedPayload,
+  reviewFindingsTransitionedPayload,
+  reviewRoundAllowedPayload,
   reviewRoundsAllowed,
+  reviewVerdictPayload,
+  type StateApplyOperation,
+  type StateApplyOutcome,
+  type StateApplyRequest,
 } from "@delivery-os/core";
 import {
   type BrandIdentity,
@@ -33,6 +42,8 @@ import {
   type CapsuleEvent,
   type ContractDocument,
   FALLBACK_INVOCATION_CODE,
+  type MessageContext,
+  type MessageMeta,
   type ReviewFindingAcceptor,
   type ReviewFindingCategory,
   type ReviewFindingCheckableBy,
@@ -103,7 +114,7 @@ export type ReviewCommandRuntime = {
   readonly restore?: (snapshot: ReviewCapsuleSnapshot) => void;
   readonly commit: (
     files: readonly string[],
-    subject: string,
+    message: string | MessageContext,
     body?: string,
   ) => Promise<
     | { readonly ok: true; readonly sha: string }
@@ -111,6 +122,15 @@ export type ReviewCommandRuntime = {
   >;
   readonly nowIso: () => string;
   readonly runId: string;
+  /** The tool identity the context carries; absent reads the product default. */
+  readonly messageMeta?: () => MessageMeta;
+  /** `review finding add-batch`: the delivered `state apply` transaction over one round. */
+  readonly applyBatch?: (request: StateApplyRequest) => Promise<StateApplyOutcome>;
+  /** The findings file read the batch verb consumes. */
+  readonly readTextFile?: (path: string) => string | undefined;
+  readonly parseYaml?: (
+    text: string,
+  ) => { readonly ok: true; readonly value: unknown } | { readonly ok: false };
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -135,6 +155,19 @@ const kindOf = (code: string): "change" | "state" | "commit" =>
 
 const refusalOf = (code: string, summary: string) => ({
   error: { kind: kindOf(code), code, summary },
+});
+
+/** The tool identity: the composition's brand, else the product default. */
+const metaOf = (runtime: ReviewCommandRuntime): MessageMeta =>
+  runtime.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" });
+
+/** The change facts every review context carries. */
+const changeOf = (document: ContractDocument) => ({
+  ref: document.changeRef,
+  title: document.title,
+  changeType: document.changeType ?? "feat",
+  revision: document.revision,
+  ...(document.milestone === undefined ? {} : { milestone: document.milestone }),
 });
 
 const required = (
@@ -178,8 +211,7 @@ const land = async (
   runtime: ReviewCommandRuntime,
   changeRef: string,
   requests: readonly ReviewAppendRequest[],
-  subject: string,
-  body: string,
+  message: MessageContext,
 ): Promise<Landing> => {
   const before = runtime.events(changeRef);
   if (!before.ok) return { ok: false, code: before.code, detail: before.detail };
@@ -203,7 +235,7 @@ const land = async (
     rollback();
     return { ok: false, code: after.code, detail: after.detail };
   }
-  const committed = await runtime.commit([after.file], subject, body);
+  const committed = await runtime.commit([after.file], message);
   if (!committed.ok) {
     rollback();
     return { ok: false, code: committed.code, detail: committed.detail };
@@ -332,8 +364,34 @@ const addHandler = async (
     runtime,
     changeRef,
     [built.request],
-    `chore(${changeRef}): review finding add ${id}`,
-    `Finding: ${id}\nCategory: ${category}\nRaised by: ${raisedBy}`,
+    buildMessageContext({
+      change: changeOf(inputs.document),
+      operation: {
+        kind: "review.findings.raised",
+        actor: raisedBy,
+        domain: "review",
+        command: `review finding add ${changeRef} --summary ${summary}`,
+        at: runtime.nowIso(),
+      },
+      payload: reviewFindingsRaisedPayload({
+        reader: raisedBy,
+        round: round ?? 1,
+        findings: [
+          {
+            id,
+            category,
+            materiality: materiality ?? "useful",
+            summary,
+            ...(required(flags, "--path") === undefined
+              ? {}
+              : { path: required(flags, "--path") as string }),
+            ...(lines === undefined ? {} : { line: lines }),
+          },
+        ],
+      }),
+      references: { changeRef, findings: [id] },
+      meta: metaOf(runtime),
+    }),
   );
   if (!landing.ok) return refusalOf(landing.code, landing.detail);
   const readProcess = await readProcessSurfaces(
@@ -360,6 +418,83 @@ const addHandler = async (
       commitSha: landing.commitSha,
       nextCommand:
         escalation?.command ?? processFinding?.command ?? `review finding list ${changeRef}`,
+    },
+  };
+};
+
+const isRecordValue = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * `review finding add-batch <ref> --round <n> --reader <reader> --from-file K`
+ * (GH-521 PH-05, API-8; AC-16). One call, one `review.findings.raised` context
+ * carrying every finding, one commit; a failing operation applies none.
+ */
+const addBatchHandler = async (
+  runtime: ReviewCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  changeRef: string,
+): Promise<Record<string, unknown>> => {
+  const round = numberFlag(flags, "--round");
+  const reader = required(flags, "--reader");
+  const file = required(flags, "--from-file");
+  if (round === undefined || reader === undefined || file === undefined) {
+    return invocationFailure(
+      "review finding add-batch requires: add-batch <ref> --round <n> --reader <reader> --from-file <findings.yaml>",
+    );
+  }
+  if (!isReviewReader(reader)) {
+    return invocationFailure(`the reader is not one of ${REVIEW_READERS.join("|")}`);
+  }
+  const text = runtime.readTextFile?.(file);
+  if (text === undefined) {
+    return invocationFailure(`the findings file ${file} is unreadable`);
+  }
+  const parsedYaml = runtime.parseYaml?.(text);
+  if (parsedYaml === undefined || !parsedYaml.ok) {
+    return refusalOf("change.schema.invalid", "the findings file does not parse");
+  }
+  const list = Array.isArray(parsedYaml.value)
+    ? parsedYaml.value
+    : isRecordValue(parsedYaml.value) && Array.isArray(parsedYaml.value.findings)
+      ? parsedYaml.value.findings
+      : undefined;
+  if (list === undefined || list.length === 0) {
+    return refusalOf(
+      "change.schema.invalid",
+      "the findings file carries a non-empty `findings` list",
+    );
+  }
+  const operations: StateApplyOperation[] = [];
+  for (const [index, entry] of list.entries()) {
+    if (!isRecordValue(entry)) {
+      return refusalOf("change.schema.invalid", `findings[${String(index)}] is a mapping`);
+    }
+    operations.push({
+      command: "review finding add",
+      role: reader,
+      fields: { ...entry, round, raisedBy: reader },
+    });
+  }
+  const outcome = await runtime.applyBatch?.({
+    changeRef,
+    text: "",
+    operations,
+    messageKind: "review.findings.raised",
+  });
+  if (outcome === undefined) {
+    return invocationFailure("the state apply runtime is not composed");
+  }
+  if (!outcome.ok) return refusalOf(outcome.code, outcome.detail);
+  return {
+    data: {
+      arm: "review-finding-add-batch",
+      changeRef,
+      reader,
+      round,
+      operations: outcome.report.operations,
+      commitSha: outcome.report.commitSha,
+      nextCommand: `review finding list ${changeRef}`,
     },
   };
 };
@@ -413,8 +548,36 @@ const transitionHandler = async (
     runtime,
     changeRef,
     [built.request],
-    `chore(${changeRef}): review finding ${verb} ${id}`,
-    `Finding: ${id}\nBy: ${by}`,
+    buildMessageContext({
+      change: changeOf(inputs.document),
+      operation: {
+        kind: "review.findings.transitioned",
+        actor: by,
+        domain: "review",
+        command: `review finding ${verb} ${changeRef} ${id} --by ${by}`,
+        at: runtime.nowIso(),
+      },
+      payload: reviewFindingsTransitionedPayload({
+        verb,
+        by,
+        findings: [
+          {
+            id,
+            ...(required(flags, "--note") === undefined
+              ? {}
+              : { note: required(flags, "--note") as string }),
+          },
+        ],
+        ...(required(flags, "--reason") === undefined
+          ? {}
+          : { reason: required(flags, "--reason") as string }),
+        ...(required(flags, "--expires") === undefined
+          ? {}
+          : { expires: required(flags, "--expires") as string }),
+      }),
+      references: { changeRef, findings: [id] },
+      meta: metaOf(runtime),
+    }),
   );
   if (!landing.ok) return refusalOf(landing.code, landing.detail);
   return {
@@ -522,8 +685,19 @@ const roundsHandler = async (
     runtime,
     changeRef,
     [built.request],
-    `chore(${changeRef}): review round ${String(round)} allowed`,
-    `Reader: ${reader}\nRound: ${String(round)}\nReason: ${reason}`,
+    buildMessageContext({
+      change: changeOf(inputs.document),
+      operation: {
+        kind: "review.round.allowed",
+        actor: reader,
+        domain: "review",
+        command: `review rounds allowed ${changeRef} --reader ${reader} --round ${String(round)}`,
+        at: runtime.nowIso(),
+      },
+      payload: reviewRoundAllowedPayload({ reader, round, reason }),
+      references: { changeRef },
+      meta: metaOf(runtime),
+    }),
   );
   if (!landing.ok) return refusalOf(landing.code, landing.detail);
   return {
@@ -588,12 +762,42 @@ const verdictHandler = async (
   const built = buildReviewVerdict({ changeRef, reader, round, verdict });
   if (!built.ok) return refusalOf(built.code, built.detail);
   const closures = buildVerdictClosures(changeRef, inputs.events);
+  const roundFindings = findings.filter(
+    (finding) => finding.round === undefined || finding.round === round,
+  );
+  const countOf = (materiality: ReviewFindingMateriality): number =>
+    roundFindings.filter((finding) => finding.materiality === materiality).length;
+  const closedIds = closures.map((closure) => String(closure.payload.id ?? ""));
   const landing = await land(
     runtime,
     changeRef,
     [built.request, ...closures],
-    `chore(${changeRef}): review verdict ${String(round)} ${verdict}`,
-    `Reader: ${reader}\nRound: ${String(round)}\nVerdict: ${verdict}`,
+    buildMessageContext({
+      change: changeOf(inputs.document),
+      operation: {
+        kind: "review.verdict",
+        actor: reader,
+        domain: "review",
+        command: `review verdict ${changeRef} --reader ${reader} --round ${String(round)} --verdict ${verdict}`,
+        at: runtime.nowIso(),
+      },
+      payload: reviewVerdictPayload({
+        reader,
+        round,
+        verdict,
+        counts: {
+          total: roundFindings.length,
+          material: countOf("material"),
+          useful: countOf("useful"),
+          cosmetic: countOf("cosmetic"),
+        },
+      }),
+      references: {
+        changeRef,
+        ...(closedIds.length === 0 ? {} : { findings: closedIds }),
+      },
+      meta: metaOf(runtime),
+    }),
   );
   if (!landing.ok) return refusalOf(landing.code, landing.detail);
   return {
@@ -643,6 +847,7 @@ export const createReviewCommandDefinition = (
     "--verdict",
     "--allow",
     "--goal-changed",
+    "--from-file",
   ],
   requiresValue: [
     "--category",
@@ -663,6 +868,7 @@ export const createReviewCommandDefinition = (
     "--expires",
     "--reader",
     "--verdict",
+    "--from-file",
   ],
   positionals: { max: 4 },
   humanSuccess: true,
@@ -680,6 +886,7 @@ export const createReviewCommandDefinition = (
         return invocationFailure(`review finding ${String(action)} requires a change ref`);
       }
       if (action === "add") return addHandler(runtime, flags, changeRef);
+      if (action === "add-batch") return addBatchHandler(runtime, flags, changeRef);
       if (action === "list") return listHandler(runtime, changeRef);
       const id = positionals[3];
       if (id === undefined) {

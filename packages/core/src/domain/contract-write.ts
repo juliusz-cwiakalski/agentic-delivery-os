@@ -18,6 +18,7 @@
 import {
   type CapsuleEventKind,
   CHANGE_WRITER_ROLES,
+  COMMIT_TYPES,
   type ChangeLockPort,
   type ChangeRegisterGrammar,
   type ChangeRepositoryPort,
@@ -34,7 +35,16 @@ import {
   type ContractFileStore,
   type ContractMilestoneExpectation,
   type ContractSection,
+  type MessageMeta,
 } from "#contracts";
+import {
+  buildMessageContext,
+  composeMessage,
+  contractClassifiedPayload,
+  contractWrittenPayload,
+  messageMetaOf,
+  renderedCommitBody,
+} from "../messages/index.js";
 import { canonicalCapsuleJson, deriveCapsuleEventKey } from "./capsule.js";
 import {
   type ChangeIssue,
@@ -535,6 +545,10 @@ export type ContractWriteRuntime = {
   };
   readonly milestone?: ContractMilestoneExpectation;
   readonly evidence?: ContractClassifyEvidence;
+  /** The tool identity the write's message context carries; absent reads the product default. */
+  readonly messageMeta?: () => MessageMeta;
+  /** The operation timestamp the write's message context carries; absent leaves the timestamp unset. */
+  readonly nowIso?: () => string;
   /** The delivered secret scan over one persisted string; true means a hit. */
   readonly secretScan?: (value: string) => boolean;
   /**
@@ -1932,9 +1946,75 @@ export const runContractWrite = async (
     changeRefOf: (document) => document.changeRef,
   };
 
+  const storedTextForMessage = runtime.store.read(located.file);
+  const storedForMessage = (() => {
+    if (storedTextForMessage === undefined) return undefined;
+    const decoded = runtime.yaml.parse(storedTextForMessage);
+    if (!decoded.ok) return undefined;
+    const parsed = parseContractValue(decoded.value);
+    return parsed.ok ? parsed.document : undefined;
+  })();
+  const setSource = request.verb === "set" ? mergeSource(request) : undefined;
+  const sourceForMessage = isRecord(setSource) ? setSource : undefined;
+  const messageRevisions = storedForMessage === undefined ? 1 : storedForMessage.revision + 1;
+  const candidateChangeType =
+    storedForMessage?.changeType ??
+    (sourceForMessage === undefined ? undefined : line(sourceForMessage.changeType));
+  const messageChangeType = (COMMIT_TYPES as readonly string[]).includes(candidateChangeType ?? "")
+    ? (candidateChangeType as (typeof COMMIT_TYPES)[number])
+    : request.verb === "classify"
+      ? "chore"
+      : "docs";
+  const messageTitle =
+    storedForMessage?.title ??
+    (sourceForMessage === undefined ? undefined : line(sourceForMessage.title)) ??
+    request.changeRef;
+  const messageSections = [
+    ...(request.section === undefined ? [] : [request.section]),
+    ...(request.confirm ?? []),
+    ...(request.remove ?? []),
+  ];
+  const storedIds = request.itemId === undefined ? [] : [request.itemId];
+  const messageContext = buildMessageContext({
+    change: {
+      ref: request.changeRef,
+      title: messageTitle,
+      changeType: messageChangeType,
+      revision: messageRevisions,
+    },
+    operation: {
+      kind: request.verb === "classify" ? "contract.classified" : "contract.written",
+      actor: request.role,
+      domain: "contract",
+      command: `contract ${request.verb} ${request.changeRef}`,
+      at: runtime.nowIso?.() ?? "",
+    },
+    payload:
+      request.verb === "classify"
+        ? contractClassifiedPayload({
+            flagsActive: request.confirm ?? [],
+            flagsProposed: [],
+            roles: [request.role],
+          })
+        : contractWrittenPayload({
+            verb: request.verb,
+            sections: messageSections,
+            storedIds,
+            allocations: [],
+            ...(request.reason === undefined ? {} : { reason: request.reason }),
+            revision: messageRevisions,
+          }),
+    references: { changeRef: request.changeRef },
+    meta: runtime.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+  });
+  const rendered = composeMessage({ context: messageContext });
+  if (!rendered.ok) {
+    return refusal(rendered.code, rendered.summary, nextCommand);
+  }
+
   const outcome = await runTypedChangeWrite(
     {
-      clock: { nowIso: () => "" },
+      clock: { nowIso: runtime.nowIso ?? (() => "") },
       store: runtime.store,
       repository: runtime.repository,
       decode: hooks.decode,
@@ -1990,11 +2070,7 @@ export const runContractWrite = async (
         }
         return compacted.document;
       },
-      message: {
-        subject: `${request.verb === "classify" ? "chore" : "docs"}(${request.changeRef}): contract ${request.verb}`,
-        // The recorded role is the commit primitive's `Role:` trailer (AC-F11-1).
-        body: `Role: ${request.role}`,
-      },
+      message: { subject: rendered.subject, body: renderedCommitBody(rendered) },
       stateEvent,
       ...(request.expectedRevision === undefined
         ? {}

@@ -40,6 +40,8 @@ describe("TC-CONFIG-023 pure root API and unchanged composition declaration", ()
       // GH-435 DM-6: the command policy's per-repository allowlist.
       "commandPolicy",
       "metrics",
+      // GH-521 PH-03: the declarative message template override layers.
+      "message",
       // GH-437 DEC-01: the per-repository surface map.
       "surfaceMap",
       "lane",
@@ -127,6 +129,8 @@ describe("TC-BACKLOG-009 no configuration surface is added for the mapping or th
       // GH-435 DM-6: the command policy's per-repository allowlist.
       "commandPolicy",
       "metrics",
+      // GH-521 PH-03: the declarative message template override layers.
+      "message",
       // GH-437 DEC-01: the per-repository surface map.
       "surfaceMap",
       "lane",

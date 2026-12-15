@@ -20,7 +20,12 @@ const handEdited = readFileSync(join(ROOT, "tests/fixtures/open-items/hand-edite
 
 describe("TC-STATE-021 the repair commit shape", () => {
   test("the body carries both trailer lines intact and only the repaired file is staged", async () => {
-    const commits: { files: readonly string[]; subject: string; body?: string }[] = [];
+    const commits: {
+      files: readonly string[];
+      subject: string;
+      body?: string;
+      message?: { templateId: string; templateVersion: string; contextHash: string };
+    }[] = [];
     const runtime: StateCommandRuntime = {
       repairedBy: "pm",
       readFile: () => handEdited,
@@ -51,8 +56,13 @@ describe("TC-STATE-021 the repair commit shape", () => {
     expect(body).toContain("Repaired-By: pm");
     expect(body).toContain(`Repaired-File: ${FILE}`);
     expect(hasIntactRepairTrailers(body)).toBe(true);
+    expect(body).toContain("Refs: GH-434");
+    expect(body).toContain("Areas: change");
+    expect(body).toContain("Generated-by:");
+    expect(commits[0]?.message?.templateId).toBe("state.repair.v1");
+    expect(commits[0]?.message?.contextHash.length).toBeGreaterThan(0);
     expect(commits[0]?.files).toEqual([FILE]);
-    expect(commits[0]?.subject).toBe("fix(GH-434): repair the open-items file");
+    expect(commits[0]?.subject).toBe("fix(change): repair the open-items file");
   });
 
   test("a refused commit refuses the repair outcome", async () => {

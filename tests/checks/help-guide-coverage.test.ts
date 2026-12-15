@@ -105,6 +105,36 @@ describe("TC-ACTION-036 the retro family's M2 page row", () => {
   });
 });
 
+describe("GH-521 TC-22 the message family's M6 page row", () => {
+  test("the message family and its M6 page are in the coverage inventory", () => {
+    const inventory = JSON.parse(
+      readFileSync(join(process.cwd(), "tests/fixtures/help-guide/coverage.json"), "utf8"),
+    ) as { commands: string[]; referencePages: string[] };
+    expect(inventory.commands).toContain("message");
+    expect(inventory.referencePages).toContain(
+      "doc/planning/oss-tooling/milestones/m6/commands/message.md",
+    );
+    expect(runHelpGuideCoverage()).toEqual([]);
+  });
+
+  test("the M6 page documents every read-only verb with its help and version", () => {
+    const page = readFileSync(
+      join(process.cwd(), "doc/planning/oss-tooling/milestones/m6/commands/message.md"),
+      "utf8",
+    );
+    for (const verb of ["message render", "message show", "message lint", "message explain"]) {
+      expect(page).toContain(verb);
+    }
+    for (const flag of ["--context", "--channel", "--layers", "--effective", "--json"]) {
+      expect(page).toContain(flag);
+    }
+    expect(page).toContain("message pr");
+    expect(page).toContain("message landing");
+    expect(page).toContain("--help");
+    expect(page).toContain("--version");
+  });
+});
+
 describe("GH-478 TC-HELP-003 the declared target inventory", () => {
   test("the fixture declares exactly the seven targets on six families", () => {
     const inventory = JSON.parse(
