@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-528"
-revision: 36
+revision: 37
 generatedBy: "contract set@0.1.0"
 title: "Manage lane worktrees under a configurable external hierarchy and define scoped local state"
 kind: "feature"
@@ -146,8 +146,8 @@ proofs:
     - {id: "TC-03", path: "tests/behaviour/dispatch-production-worktree.test.ts", case: "AC-03 context scopes exposes distinct workstation, repositoryShared and changeLocal paths, a linked worktree resolves the same repositoryShared path, and a repositoryShared sentinel survives fresh worktree creation and closeout removal"}
     - {id: "TC-04", path: "tests/behaviour/commit-staging-scope.test.ts", case: "AC-04 per-change .local scratch is git-ignored, never staged by commit and excluded from the staging plan as a forbidden path"}
     - {id: "TC-05", path: "tests/behaviour/dispatch-production-worktree.test.ts", case: "AC-05 production closeout apply removes the per-change .local directory idempotently while preserving repository-shared files and refusal arms keep scratch intact"}
-    - {id: "TC-06", path: "tests/checks/engine-first-doc-reconciliation.test.ts", case: "AC-06 every declared current-truth page, guide, test spec, command registry, TDR-0089 amendment, AGENTS.md statement and context reference page reflects the managed worktree hierarchy, containment carve-out, three local-state scopes and changeset without stale claims"}
-    - {id: "TC-07", path: "tests/checks/harness-lane-containment.test.ts", case: "AC-08 own managed worktree read, grep and edit are allowed, sibling worktrees are denied as external_directory for every seat, state-store edit truthfulness holds per seat, and explicit external roots keep sibling denial"}
+    - {id: "TC-06", path: "tests/checks/engine-first-doc-reconciliation.test.ts", case: "AC-06 every declared current-truth page, guide, test spec, command registry, TDR-0089 amendment, AGENTS.md statement and context reference page reflects the managed worktree hierarchy, containment carve-out with repository-shared local-scope access and restored `.env` ask rules, three local-state scopes and changeset without stale claims"}
+    - {id: "TC-07", path: "tests/checks/harness-lane-containment.test.ts", case: "AC-08 own managed worktree read, grep and edit are allowed, sibling worktrees are denied as external_directory for every seat, repository-shared local scope is readable and editable, managed-worktree `.env` and `.env.*` reads resolve ask with `.env.example` allow, state-store edit truthfulness holds per seat, and explicit external roots keep sibling denial"}
     - {id: "TC-08", path: "tests/checks/seat-prompts-name-state.test.ts", case: "AC-09 every seat prompt, generated Claude agent mirror, lifecycle prompt and AGENTS.md name the three local-state scopes and context scopes command while preserving existing markers and no-outside-search rule"}
 work:
   phases:
