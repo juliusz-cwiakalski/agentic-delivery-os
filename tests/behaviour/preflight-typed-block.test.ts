@@ -24,6 +24,10 @@ describe("TC-PREFLIGHT-009 every check in a ticket's typed block requires an obl
       const outcome = await runPreflight(harness.runtime, CHANGE_REF);
       expect(outcome.ok).toBe(false);
       if (outcome.ok) throw new Error("the uncovered check passed");
+      expect([outcome.report.checks[6]?.id, outcome.report.checks[6]?.status]).toEqual([
+        "impact",
+        "skipped",
+      ]);
       const check = outcome.report.checks[7];
       expect([check?.id, check?.status, check?.checked]).toEqual(["typed-block", "miss", 3]);
       const miss = check?.misses[0];
@@ -53,6 +57,8 @@ describe("TC-PREFLIGHT-009 every check in a ticket's typed block requires an obl
     try {
       const outcome = await runPreflight(covered.runtime, CHANGE_REF);
       expect(outcome.ok).toBe(true);
+      expect(outcome.report.checks[6]?.id).toBe("impact");
+      expect(outcome.report.checks[6]?.status).toBe("skipped");
       expect(outcome.report.checks[7]?.status).toBe("pass");
       expect(outcome.report.checks[7]?.checked).toBe(2);
     } finally {
@@ -64,6 +70,8 @@ describe("TC-PREFLIGHT-009 every check in a ticket's typed block requires an obl
     try {
       const outcome = await runPreflight(absent.runtime, CHANGE_REF);
       expect(outcome.ok).toBe(true);
+      expect(outcome.report.checks[6]?.id).toBe("impact");
+      expect(outcome.report.checks[6]?.status).toBe("skipped");
       expect(outcome.report.checks[7]?.status).toBe("skipped");
       expect(outcome.report.checks[7]?.detail).toContain("no typed block");
       expect(outcome.report.checks[7]?.checked).toBe(0);
@@ -149,6 +157,10 @@ describe("TC-PREFLIGHT-009c an unreadable tracker is its own disclosed state (F-
     try {
       const outcome = await runPreflight(harness.runtime, CHANGE_REF);
       expect(outcome.ok).toBe(true);
+      expect([outcome.report.checks[6]?.id, outcome.report.checks[6]?.status]).toEqual([
+        "impact",
+        "skipped",
+      ]);
       const check = outcome.report.checks[7];
       expect(check?.status).toBe("skipped");
       expect(check?.subject).toBe("unreadable");

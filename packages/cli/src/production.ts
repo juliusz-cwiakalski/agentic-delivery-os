@@ -163,6 +163,7 @@ import type {
   HarnessBindingResolution,
   HarnessProfileView,
   HarnessSelectionView,
+  ImpactFacts,
   OwnerAddOnReport,
   QueueDeclaredScope,
 } from "@delivery-os/core";
@@ -4042,6 +4043,142 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
     });
 
+    /**
+     * The offline reverse-index facts the contract write, lint and preflight
+     * impact checks consult (GH-544 DEC-01): one bounded deterministic walk of
+     * the tests/** and doc/** corpus, read once per composition.
+     */
+    const IMPACT_CORPUS_FILE_CAP = 5000;
+    const IMPACT_CORPUS_BYTES_CAP = 256 * 1024;
+    const impactCorpusIncluded = (path: string): boolean => {
+      if (path.startsWith("tests/")) return true;
+      if (!path.startsWith("doc/")) return false;
+      if (
+        path.startsWith("doc/changes/") ||
+        path.startsWith("doc/decisions/") ||
+        path.startsWith("doc/inception/")
+      ) {
+        return false;
+      }
+      if (path.startsWith("doc/planning/")) return path.startsWith("doc/planning/oss-tooling/");
+      return true;
+    };
+    const impactCorpusPruned = (directory: string): boolean => {
+      const name = basename(directory);
+      if (name === "node_modules" || name === "dist" || name === ".git") return true;
+      if (
+        directory === "doc/changes" ||
+        directory.startsWith("doc/changes/") ||
+        directory === "doc/decisions" ||
+        directory.startsWith("doc/decisions/") ||
+        directory === "doc/inception" ||
+        directory.startsWith("doc/inception/")
+      ) {
+        return true;
+      }
+      return (
+        directory.startsWith("doc/planning/") &&
+        directory !== "doc/planning/oss-tooling" &&
+        !directory.startsWith("doc/planning/oss-tooling/")
+      );
+    };
+    const readImpactFile = (path: string): string | undefined => {
+      try {
+        const absolute = join(cwd, path);
+        const stats = statSync(absolute);
+        if (!stats.isFile() || stats.size > IMPACT_CORPUS_BYTES_CAP) return undefined;
+        return readFileSync(absolute, "utf8");
+      } catch {
+        return undefined;
+      }
+    };
+    type ImpactCorpusFile = { readonly path: string; readonly text: string };
+    let impactCorpusCache: readonly ImpactCorpusFile[] | undefined;
+    const impactCorpus = (): readonly ImpactCorpusFile[] => {
+      if (impactCorpusCache !== undefined) return impactCorpusCache;
+      const corpus: ImpactCorpusFile[] = [];
+      const pending: string[] = [];
+      for (const root of ["doc", "tests"]) {
+        if (existsSync(join(cwd, root))) pending.push(root);
+      }
+      let visited = 0;
+      let truncated = false;
+      while (pending.length > 0 && !truncated) {
+        pending.sort();
+        const relativeDir = pending.shift();
+        if (relativeDir === undefined) break;
+        if (impactCorpusPruned(relativeDir)) continue;
+        let entries: readonly {
+          readonly name: string;
+          isDirectory(): boolean;
+          isFile(): boolean;
+        }[];
+        try {
+          entries = readdirSync(join(cwd, relativeDir), { withFileTypes: true });
+        } catch {
+          continue;
+        }
+        const sorted = [...entries].sort((left, right) =>
+          left.name < right.name ? -1 : left.name > right.name ? 1 : 0,
+        );
+        for (const entry of sorted) {
+          const child = `${relativeDir}/${entry.name}`;
+          if (entry.isDirectory()) {
+            if (!impactCorpusPruned(child)) pending.push(child);
+            continue;
+          }
+          if (!entry.isFile() || !impactCorpusIncluded(child)) continue;
+          visited += 1;
+          if (visited > IMPACT_CORPUS_FILE_CAP) {
+            truncated = true;
+            break;
+          }
+          const text = readImpactFile(child);
+          if (text !== undefined) corpus.push({ path: child, text });
+        }
+      }
+      corpus.sort((left, right) =>
+        left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
+      );
+      impactCorpusCache = corpus;
+      return impactCorpusCache;
+    };
+    const IMPACT_IDENTIFIER_ESCAPE = /[.*+?^${}()|[\]\\]/gu;
+    const impactFacts: ImpactFacts = {
+      sourceText: (path) => readImpactFile(path),
+      referencesOf: (identifiers) => {
+        const unique = [...new Set(identifiers)].filter((identifier) => identifier.length > 0);
+        if (unique.length === 0) return [];
+        const byLength = [...unique].sort((left, right) =>
+          right.length !== left.length
+            ? right.length - left.length
+            : left < right
+              ? -1
+              : left > right
+                ? 1
+                : 0,
+        );
+        const alternation = byLength
+          .map((identifier) => identifier.replace(IMPACT_IDENTIFIER_ESCAPE, "\\$&"))
+          .join("|");
+        const pattern = new RegExp(
+          `(?<![A-Za-z0-9_$])(?:${alternation})(?![A-Za-z0-9_$])`,
+          "gu",
+        );
+        const known = new Set(unique);
+        const references: { readonly path: string; readonly identifier: string }[] = [];
+        for (const file of impactCorpus()) {
+          const matched = new Set<string>();
+          for (const match of file.text.matchAll(pattern)) {
+            if (known.has(match[0])) matched.add(match[0]);
+          }
+          for (const identifier of [...matched].sort()) {
+            references.push({ path: file.path, identifier });
+          }
+        }
+        return references;
+      },
+    };
     const lintRuntime = {
       readPmNotes: (changeRef: string) =>
         readPmNotesText({ changeRef, changesDirectory, fs: notesFs }),
@@ -4123,6 +4260,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           // N-14: an undefined expectation is the unknown source, not "no
           // milestone"; the lint applies no rule and discloses it.
           ...(milestone === undefined ? { milestoneUnreadable: true } : { milestone }),
+          impact: impactFacts,
         };
       },
       readHeadSha: () => commitRuntime.currentHead(),
@@ -4641,6 +4779,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       searchLiteral,
       gateNames: ciGateNames(),
       milestone: (changeRef: string) => resolveMilestoneExpectation(changeRef),
+      impact: impactFacts,
       typedBlock: async (changeRef: string) => {
         // F-22: the ticket's typed block is read through the tracker primitive's
         // comment set; a missing or malformed block degrades visibly and fails
@@ -10395,6 +10534,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 return false;
               }
             },
+            impact: impactFacts,
             lockPath: (ref) => changeLockFilePath(hostRoot, ref),
             lock: {
               port: changeLockPort,

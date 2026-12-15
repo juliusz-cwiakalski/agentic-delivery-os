@@ -24,6 +24,7 @@ import {
   type ContractWriteOutcome,
   type ContractWriteRequest,
   type ContractWriteRuntime,
+  type ImpactFacts,
   parseCapsuleEvents,
   parseContractDocument,
   runContractWrite,
@@ -155,6 +156,8 @@ export const createHarness = (
     readonly milestone?: ContractMilestoneExpectation;
     /** The injected directory fact (GH-526 API-4); absent skips only that check. */
     readonly pathIsDirectory?: (path: string) => boolean;
+    /** The injected offline impact facts (GH-544); absent skips the impact refusal. */
+    readonly impact?: ImpactFacts;
   } = {},
 ): Harness => {
   const root = mkdtempSync(join(tmpdir(), "gh435-contract-"));
@@ -274,6 +277,7 @@ export const createHarness = (
     secretScan: (value) => /-----BEGIN [A-Z ]*PRIVATE KEY-----/u.test(value),
     ...(options.milestone === undefined ? {} : { milestone: options.milestone }),
     ...(options.pathIsDirectory === undefined ? {} : { pathIsDirectory: options.pathIsDirectory }),
+    ...(options.impact === undefined ? {} : { impact: options.impact }),
   };
 
   const locate = (): { readonly folder: string; readonly file: string } => ({

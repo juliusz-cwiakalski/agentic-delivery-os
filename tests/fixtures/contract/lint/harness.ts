@@ -23,6 +23,7 @@ import {
   type ContractYamlPort,
   compactContract,
   emitContractDocument,
+  type ImpactFacts,
   type LintChangeRuntime,
   parseCapsuleEvents,
   parseContractValue,
@@ -192,6 +193,8 @@ export type HarnessOptions = {
     readonly wordsPerCriterionMax?: number;
     readonly noteWordsMax?: number;
   };
+  /** The injected offline impact facts (GH-544); absent skips only the impact check. */
+  readonly impact?: ImpactFacts;
 };
 
 export type LintHarness = {
@@ -252,6 +255,7 @@ export const createHarness = (options: HarnessOptions = {}): LintHarness => {
       ? {}
       : { deliveryMetadataDeclared: options.deliveryMetadataDeclared }),
     ...(options.measures === undefined ? {} : { measures: options.measures }),
+    ...(options.impact === undefined ? {} : { impact: options.impact }),
   };
 
   const command: LintCommandRuntime = {
