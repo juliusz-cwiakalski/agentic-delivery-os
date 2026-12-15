@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-529"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Centralize provider peak defaults with per-profile toggle and override"
 kind: "feature"
 changeType: "feat"
@@ -265,7 +265,7 @@ work:
         required: true
         nextInputs: ["spec-reconciliation complete across the six declared docs; minor changeset shipped; ts-aggregate is the quality-gates obligation"]
 flags:
-  active: []
+  active: ["contract", "thin-coverage"]
   removed: []
   risks: []
 notes:
