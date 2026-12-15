@@ -99,3 +99,25 @@ notes:
       turn.
     type: retro
     date: "2026-12-15"
+  - text: >-
+      Pre-code read round 1: NOT_READY/fail (verdict commit 7a40d1984,
+      findings commit de6f63c2b, record
+      readiness-review/readiness-iter-1.md). Findings grouped by root cause:
+      (a) contract semantics/vectors (material) — RFIND-01 mixed
+      central+legacy inheritance derives graceMax 0 and refuses profiles
+      (AC-01/API-03/DEC-03), RFIND-02 grammar-valid Mars/Olympus zone must fail
+      `provider.peak.zone-unknown`, not `provider.profile.invalid`
+      (AC-04/PROOF-04/TC-04); (b) plan path/doc omissions (material) — RFIND-03
+      PH-03 omits tests/checks/doc-conformance.test.ts GH-374
+      required-phrase pin, RFIND-04 PH-01 omits
+      tests/structure/provider-peak-days-contract.test.ts days length-2 pin,
+      RFIND-05 goal.docs/AC-06/PH-03 omit stale
+      doc/guides/engine-first-operations.md and feature-resident-daemon.md
+      while NG-05 forbids edits; (c) useful — RFIND-06 PH-02 omits
+      content-inventory allowance/fixture paths, RFIND-07 status failureCode
+      unspecified; cosmetic — RFIND-08 PROOF-01 wording. Reopened `contract`
+      with `workflow reopen GH-529 contract --reason RFIND-01`; remediation
+      delegated to @contract-author. Round 2 is allowed (material_findings=5,
+      ceiling=3) and will be a targeted re-read of the delta.
+    type: info
+    date: "2026-12-15"
