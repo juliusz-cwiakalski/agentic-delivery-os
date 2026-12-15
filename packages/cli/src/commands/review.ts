@@ -13,6 +13,7 @@
  */
 
 import {
+  buildCompactionTelemetryRecord,
   buildFindingRaise,
   buildFindingTransition,
   buildMessageContext,
@@ -20,12 +21,15 @@ import {
   buildVerdictClosures,
   definitionOfDoneOf,
   deriveCapsuleEventKey,
+  evaluateCompactionPolicy,
   findFinding,
   foldFindings,
+  isCompactionPolicyActive,
   isLargeChange,
   isReviewFindingId,
   isReviewReader,
   messageMetaOf,
+  normalizeCompactionUsageObservation,
   REVIEW_READERS,
   reviewFindingsRaisedPayload,
   reviewFindingsTransitionedPayload,
@@ -40,6 +44,17 @@ import {
   type BrandIdentity,
   type CapsuleAppendResult,
   type CapsuleEvent,
+  type CompactionBoundaryReason,
+  type CompactionBoundarySeam,
+  type CompactionDirective,
+  type CompactionPolicySettings,
+  type CompactionPort,
+  type CompactionPortInvocation,
+  type CompactionScope,
+  type CompactionTelemetryRecord,
+  type CompactionTelemetrySink,
+  type CompactionUsageInput,
+  type CompactionUsageObservation,
   type ContractDocument,
   FALLBACK_INVOCATION_CODE,
   type MessageContext,
@@ -131,6 +146,8 @@ export type ReviewCommandRuntime = {
   readonly parseYaml?: (
     text: string,
   ) => { readonly ok: true; readonly value: unknown } | { readonly ok: false };
+  /** The optional compaction boundary seam; absence preserves base behavior. */
+  readonly compaction?: CompactionBoundarySeam;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -737,6 +754,115 @@ const reviewRoundsAnswerOf = (
   });
 };
 
+const seamScopeOf = (
+  seam: CompactionBoundarySeam | undefined,
+): { readonly profile?: string; readonly model?: string } => ({
+  ...(seam?.scope?.profile === undefined ? {} : { profile: seam.scope.profile }),
+  ...(seam?.scope?.model === undefined ? {} : { model: seam.scope.model }),
+});
+
+const resolveCompactionPolicyFor = (
+  seam: CompactionBoundarySeam | undefined,
+  scope: CompactionScope,
+): { readonly ok: true; readonly policy?: CompactionPolicySettings } | { readonly ok: false; readonly code: string; readonly summary: string } => {
+  if (seam === undefined) return { ok: true };
+  try {
+    const resolved = seam.resolvePolicy(scope);
+    if (!resolved.ok) {
+      return {
+        ok: false,
+        code: resolved.error.code,
+        summary: resolved.error.key ?? "the compaction policy refused this scope",
+      };
+    }
+    return { ok: true, policy: resolved.value };
+  } catch {
+    return { ok: false, code: "config.value.invalid", summary: "the compaction policy resolver failed" };
+  }
+};
+
+const observeCompactionUsageFor = async (
+  seam: CompactionBoundarySeam,
+  input: CompactionUsageInput,
+): Promise<CompactionUsageObservation> => {
+  const observer = seam.observeUsage;
+  if (observer === undefined) return { observed: false };
+  try {
+    const raw = typeof observer === "function" ? await observer(input) : await observer.observe(input);
+    return normalizeCompactionUsageObservation(raw);
+  } catch {
+    return { observed: false };
+  }
+};
+
+const invokeCompactionPortFor = async (
+  port: CompactionPort,
+  invocation: CompactionPortInvocation,
+): Promise<void> => {
+  try {
+    if (typeof port === "function") await port(invocation);
+    else await port.invoke(invocation);
+  } catch {
+    // A port failure is non-gating: the boundary command outcome stands.
+  }
+};
+
+const emitCompactionTelemetryFor = async (
+  sink: CompactionTelemetrySink,
+  record: CompactionTelemetryRecord,
+): Promise<void> => {
+  try {
+    if (typeof sink === "function") await sink(record);
+    else await sink.append(record);
+  } catch {
+    // A telemetry append failure is non-gating: the command outcome stands.
+  }
+};
+
+const evaluateCompactionBoundaryFor = async (options: {
+  readonly seam: CompactionBoundarySeam | undefined;
+  readonly policy: CompactionPolicySettings | undefined;
+  readonly changeRef: string;
+  readonly boundary: CompactionBoundaryReason;
+  readonly scope: CompactionScope;
+  readonly nowIso: () => string;
+}): Promise<CompactionDirective | undefined> => {
+  const { seam, policy, changeRef, boundary, scope, nowIso } = options;
+  if (seam === undefined || policy === undefined) return undefined;
+  if (!isCompactionPolicyActive(policy, boundary)) return undefined;
+  const observation = await observeCompactionUsageFor(seam, {
+    changeRef,
+    boundary,
+    scope,
+    softLimitTokens: policy.softLimitTokens,
+  });
+  const decision = evaluateCompactionPolicy({
+    changeRef,
+    policy,
+    boundary,
+    scope,
+    observation,
+    portAttached: seam.port !== undefined,
+  });
+  if (!decision.triggered) return undefined;
+  if (decision.outcome === "port-invoked") {
+    if (seam.port !== undefined) await invokeCompactionPortFor(seam.port, decision.invocation);
+  }
+  if (seam.telemetry !== undefined) {
+    const record = buildCompactionTelemetryRecord({
+      changeRef,
+      reason: boundary,
+      outcome: decision.outcome,
+      currentTokens: decision.currentTokens,
+      softLimit: decision.softLimit,
+      scope,
+      occurredAt: nowIso(),
+    });
+    await emitCompactionTelemetryFor(seam.telemetry, record);
+  }
+  return decision.outcome === "directive" ? decision.directive : undefined;
+};
+
 const verdictHandler = async (
   runtime: ReviewCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
@@ -761,6 +887,12 @@ const verdictHandler = async (
   const answer = reviewRoundsAnswerOf(inputs.document, findings, changeRef, reader, round, flags);
   const built = buildReviewVerdict({ changeRef, reader, round, verdict });
   if (!built.ok) return refusalOf(built.code, built.detail);
+  const compactionSeam = runtime.compaction;
+  const compactionScope: CompactionScope = { role: reader, ...seamScopeOf(compactionSeam) };
+  const compactionResolved = resolveCompactionPolicyFor(compactionSeam, compactionScope);
+  if (!compactionResolved.ok) {
+    return refusalOf(compactionResolved.code, compactionResolved.summary);
+  }
   const closures = buildVerdictClosures(changeRef, inputs.events);
   const roundFindings = findings.filter(
     (finding) => finding.round === undefined || finding.round === round,
@@ -800,6 +932,14 @@ const verdictHandler = async (
     }),
   );
   if (!landing.ok) return refusalOf(landing.code, landing.detail);
+  const compactionDirective = await evaluateCompactionBoundaryFor({
+    seam: compactionSeam,
+    policy: compactionResolved.policy,
+    changeRef,
+    boundary: "review-boundary",
+    scope: compactionScope,
+    nowIso: runtime.nowIso,
+  });
   return {
     data: {
       arm: "review-verdict",
@@ -815,6 +955,7 @@ const verdictHandler = async (
       closed: closures.map((closure) => String(closure.payload.id ?? "")),
       appended: landing.appended,
       commitSha: landing.commitSha,
+      ...(compactionDirective === undefined ? {} : { compaction: compactionDirective }),
       nextCommand: `review finding list ${changeRef}`,
     },
   };
