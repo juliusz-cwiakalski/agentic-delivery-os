@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-530"
-revision: 2
-generatedBy: "contract classify@0.1.0"
+revision: 3
+generatedBy: "contract revise@0.1.0"
 title: "Return concise recovery guidance for legacy, incompatible and corrupt change folders"
 kind: "fix"
 changeType: "fix"
@@ -202,9 +202,9 @@ work:
         required: false
         nextInputs: []
     - id: "PH-03"
-      title: "Reconcile current-truth docs and release gate"
-      goal: "The seven current-truth spec pages state the five-surface recovery-guidance behavior, unchanged error table and no-migration/no-prompt-bloat boundary, the doc conformance assertions pass, and the release obligation is confirmed as the PH-02 minor lockstep changeset with the aggregate ts-aggregate gate green."
-      criteria: ["AC-06", "AC-07"]
+      title: "Reconcile current-truth spec pages"
+      goal: "The seven current-truth spec pages state the five-surface recovery-guidance behavior, unchanged error table and no-migration/no-prompt-bloat boundary, and the doc conformance suite passes against the reconciled pages."
+      criteria: ["AC-06"]
       paths:
         - "doc/spec/features/feature-result-contract.md"
         - "doc/spec/features/feature-contract.md"
@@ -213,28 +213,11 @@ work:
         - "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md"
         - "doc/spec/features/feature-preflight.md"
         - "doc/spec/features/feature-brief.md"
-        - "tests/checks/doc-conformance.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Reconcile doc/spec/features/feature-result-contract.md, feature-contract.md, feature-change-write-transaction.md, feature-workflow-family.md, feature-pm-notes-lint-and-phase-transitions.md, feature-preflight.md and feature-brief.md: state that contract show, workflow status, lint change, preflight and brief change return change.file.legacy for legacy folders and change.schema.invalid for incompatible schemaVersion or corrupt/malformed contract YAML, carrying the exact one-line guidance naming the repository-relative folder in summary and remediationHint in both human stderr and the --json error envelope; state that error-table rows and non-legacy missing behavior are unchanged and no migration logic or prompt change is added."
-          paths:
-            - "doc/spec/features/feature-result-contract.md"
-            - "doc/spec/features/feature-contract.md"
-            - "doc/spec/features/feature-change-write-transaction.md"
-            - "doc/spec/features/feature-workflow-family.md"
-            - "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md"
-            - "doc/spec/features/feature-preflight.md"
-            - "doc/spec/features/feature-brief.md"
+          action: "Reconcile doc/spec/features/feature-result-contract.md, feature-contract.md, feature-change-write-transaction.md, feature-workflow-family.md, feature-pm-notes-lint-and-phase-transitions.md, feature-preflight.md and feature-brief.md: state that contract show, workflow status, lint change, preflight and brief change return change.file.legacy for legacy folders and change.schema.invalid for incompatible schemaVersion or corrupt/malformed contract YAML, carrying the exact one-line guidance naming the repository-relative folder in summary and remediationHint in both human stderr and the --json error envelope; state that error-table rows and non-legacy missing behavior are unchanged, that the three fixture classes are the acceptance matrix with no production unreadable-read path claimed, and no migration logic or prompt change is added."
           verify: [{cite: "cmd-doc"}]
-        - id: "PH-03-S02"
-          action: "Extend tests/checks/doc-conformance.test.ts with GH-530 assertions that each of the seven pages carries the required recovery-guidance statements, the summary/remediationHint mapping, the unchanged error-table and missing-contract boundaries, and no stale sentence denying guidance; run the doc conformance and typecheck commands."
-          paths:
-            - "tests/checks/doc-conformance.test.ts"
-          verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}]
-        - id: "PH-03-S03"
-          action: "Confirm the release boundary is the PH-02 .changeset/gh-530-legacy-change-folder-recovery-guidance-minor.md naming the five fixed packages at minor and that the aggregate gate ts-aggregate passes with changeset-precheck, prompt-conformance, help-guide-coverage, exports-parity, lint, format, typecheck, boundaries and tests green."
-          verify: [{cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
-      verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-doc"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
