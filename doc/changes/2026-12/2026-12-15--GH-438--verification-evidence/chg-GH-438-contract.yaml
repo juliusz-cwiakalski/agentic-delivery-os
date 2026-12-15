@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 12
-generatedBy: "contract set@0.1.0"
+revision: 13
+generatedBy: "contract path-sync@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
 changeType: "feat"
@@ -292,6 +292,14 @@ work:
         - "packages/cli/src/edge.ts"
         - "packages/cli/src/commands/plan.ts"
         - {path: "tests/behaviour/acceptance-author-guard.test.ts", edit: "add"}
+        - {path: "tests/checks/contract-prompt-inventory.test.ts", access: "read"}
+        - {path: "tests/behaviour/contract-cli-entrypoint.test.ts", access: "read"}
+        - {path: "tests/behaviour/capsule-verify-producer.test.ts", access: "read"}
+        - {path: "tests/structure/capsule-contract.test.ts", access: "read"}
+        - {path: "tests/behaviour/definition-of-done-findings.test.ts", access: "read"}
+        - {path: "tests/behaviour/verify-gates-lifecycle.test.ts", access: "read"}
+        - {path: "tests/behaviour/obligation-mutate.test.ts", access: "read"}
+        - {path: "tests/behaviour/preflight-pass.test.ts", access: "read"}
       steps:
         - id: "PH-02-S04"
           action: "Record the thin-coverage characterization baseline before any coder source edit: run characterization-baseline over the eleven named existing suites and record their green assertions, confirming PH-01 changed only the acceptance file, its dedicated tsconfig and the root package.json typecheck wiring"
