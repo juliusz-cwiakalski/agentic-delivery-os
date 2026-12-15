@@ -52,7 +52,12 @@ export type ContractReadResult =
       readonly text: string;
       readonly document: ContractDocument;
     }
-  | { readonly ok: false; readonly code: string; readonly detail: string };
+  | {
+      readonly ok: false;
+      readonly code: string;
+      readonly detail: string;
+      readonly remediationHint?: string;
+    };
 
 /** One recorded contract write, read from the change's state store. */
 export type ContractRevisionRecord = {
@@ -126,8 +131,13 @@ const invocationFailure = (summary: string) => ({
   error: { kind: "fallback", code: FALLBACK_INVOCATION_CODE, summary },
 });
 
-const changeFailure = (code: string, summary: string) => ({
-  error: { kind: "change", code, summary },
+const changeFailure = (code: string, detail: string, remediationHint?: string) => ({
+  error: {
+    kind: "change",
+    code,
+    summary: remediationHint === undefined ? detail : `${detail} ${remediationHint}`,
+    ...(remediationHint === undefined ? {} : { remediationHint }),
+  },
 });
 
 const stringFlag = (
@@ -603,7 +613,7 @@ const proposeHandler = async (
       paths = declaredPathsOf(read.document);
       pathSource = "contract";
     } else {
-      return changeFailure(read.code, read.detail);
+      return changeFailure(read.code, read.detail, read.remediationHint);
     }
   }
   const mapRead: SurfaceMapRead =
@@ -721,7 +731,7 @@ const showHandler = (
   const ref = positionals[1];
   if (!isChangeRef(ref)) return invocationFailure("contract show requires: show <ref>");
   const read = runtime.read(ref);
-  if (!read.ok) return changeFailure(read.code, read.detail);
+  if (!read.ok) return changeFailure(read.code, read.detail, read.remediationHint);
   const since = numberFlag(flags, "--since-revision");
   const history = runtime.history(ref);
   const sinceBlock =
@@ -837,7 +847,7 @@ const idsHandler = (
   const ref = positionals[1];
   if (!isChangeRef(ref)) return invocationFailure("contract ids requires: ids <ref>");
   const read = runtime.read(ref);
-  if (!read.ok) return changeFailure(read.code, read.detail);
+  if (!read.ok) return changeFailure(read.code, read.detail, read.remediationHint);
   const document = read.document;
   const statusById = new Map<string, string>();
   for (const decision of document.decisions.taken) statusById.set(decision.id, decision.status);

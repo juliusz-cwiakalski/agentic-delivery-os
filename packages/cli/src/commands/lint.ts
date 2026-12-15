@@ -451,8 +451,12 @@ const changeTarget = async (
         code: outcome.code,
         summary: [
           outcome.detail,
+          ...(outcome.remediationHint === undefined ? [] : [outcome.remediationHint]),
           ...(outcome.finding === undefined ? [] : [`finding ${outcome.finding}`]),
         ].join("; "),
+        ...(outcome.remediationHint === undefined
+          ? {}
+          : { remediationHint: outcome.remediationHint }),
         detail: {
           ...(outcome.field === undefined ? {} : { field: outcome.field }),
           ...(outcome.finding === undefined ? {} : { finding: outcome.finding }),

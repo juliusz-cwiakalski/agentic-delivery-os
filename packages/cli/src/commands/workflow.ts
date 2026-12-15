@@ -58,7 +58,12 @@ import {
 /** One stored contract read; the same shape the contract and context families consume. */
 export type WorkflowContractRead =
   | { readonly ok: true; readonly ref: string; readonly document: ContractDocument }
-  | { readonly ok: false; readonly code: string; readonly detail: string };
+  | {
+      readonly ok: false;
+      readonly code: string;
+      readonly detail: string;
+      readonly remediationHint?: string;
+    };
 
 /** One capsule read plus the events file a reopen commits. */
 export type WorkflowEventsRead =
@@ -144,8 +149,13 @@ const invocationFailure = (summary: string) => ({
 const kindOf = (code: string): "change" | "state" | "commit" =>
   code.startsWith("state.") ? "state" : code.startsWith("commit.") ? "commit" : "change";
 
-const refusalOf = (code: string, summary: string) => ({
-  error: { kind: kindOf(code), code, summary },
+const refusalOf = (code: string, detail: string, remediationHint?: string) => ({
+  error: {
+    kind: kindOf(code),
+    code,
+    summary: remediationHint === undefined ? detail : `${detail} ${remediationHint}`,
+    ...(remediationHint === undefined ? {} : { remediationHint }),
+  },
 });
 
 /**
@@ -219,9 +229,21 @@ const foldInputs = (
       readonly value: Folded;
       readonly transitions: WorkflowTransitionMerge;
     }
-  | { readonly ok: false; readonly code: string; readonly detail: string } => {
+  | {
+      readonly ok: false;
+      readonly code: string;
+      readonly detail: string;
+      readonly remediationHint?: string;
+    } => {
   const read = runtime.read(changeRef);
-  if (!read.ok) return { ok: false, code: read.code, detail: read.detail };
+  if (!read.ok) {
+    return {
+      ok: false,
+      code: read.code,
+      detail: read.detail,
+      ...(read.remediationHint === undefined ? {} : { remediationHint: read.remediationHint }),
+    };
+  }
   const events = runtime.events(changeRef);
   if (!events.ok) return { ok: false, code: events.code, detail: events.detail };
   return {
@@ -239,7 +261,7 @@ const statusHandler = async (
   const changeRef = positionals[1];
   if (!isChangeRef(changeRef)) return invocationFailure("workflow status requires: status <ref>");
   const inputs = foldInputs(runtime, changeRef);
-  if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
+  if (!inputs.ok) return refusalOf(inputs.code, inputs.detail, inputs.remediationHint);
   const branch = await runtime.branch();
   const guardRead =
     runtime.guardFacts === undefined
@@ -275,7 +297,7 @@ const nextHandler = async (
     return invocationFailure("workflow next requires: next <ref>");
   }
   const inputs = foldInputs(runtime, changeRef);
-  if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
+  if (!inputs.ok) return refusalOf(inputs.code, inputs.detail, inputs.remediationHint);
   const document = inputs.value.read.document;
   const events = inputs.value.events.events;
   const fold = foldWorkflowState(deriveWorkflowShape(document), inputs.transitions.transitions);
@@ -492,7 +514,7 @@ const reopenHandler = async (
     );
   }
   const inputs = foldInputs(runtime, changeRef);
-  if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
+  if (!inputs.ok) return refusalOf(inputs.code, inputs.detail, inputs.remediationHint);
   const snapshot = runtime.snapshot?.(inputs.value.events.folder);
   const eventKey = `workflow-reopen:${changeRef}:${folded}:${reason}`;
   const landed = runtime.append({

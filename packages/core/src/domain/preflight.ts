@@ -35,6 +35,7 @@ import {
   citedCommands,
   commandReviewerBundle,
 } from "./command-policy.js";
+import { changeFolderRecoveryGuidance } from "./contract-compatibility.js";
 import {
   type ContractYamlPort,
   checkContractBytes,
@@ -162,6 +163,7 @@ export type PreflightReport = {
 /** The stored contract read the run starts from. */
 export type PreflightFileRead =
   | { readonly ok: true; readonly folder: string; readonly file: string; readonly bytes: string }
+  | { readonly ok: false; readonly reason: "legacy"; readonly folder: string }
   | { readonly ok: false; readonly reason: "missing" }
   | { readonly ok: false; readonly reason: "unreadable"; readonly detail: string };
 
@@ -267,6 +269,7 @@ export type PreflightOutcome =
       readonly field: string;
       readonly detail: string;
       readonly finding: string;
+      readonly remediationHint?: string;
       readonly writtenBytes: 0;
       readonly report: PreflightReport;
     };
@@ -474,6 +477,22 @@ const readRefusal = (read: PreflightFileRead): PreflightOutcome => {
     counts: { checked: 0, misses: 0, byCategory: {} },
   };
   if (read.ok) throw new Error("a successful read is not a refusal");
+  if (read.reason === "legacy") {
+    return {
+      ok: false,
+      code: "change.file.legacy",
+      field: "<file>",
+      detail: "the change folder is on the earlier shape; no contract is stored in it",
+      finding: mechanicalFinding({
+        check: "preflight:target",
+        subject: "contract",
+        section: "legacy",
+      }),
+      remediationHint: changeFolderRecoveryGuidance(read.folder),
+      writtenBytes: 0,
+      report,
+    };
+  }
   if (read.reason === "missing") {
     return {
       ok: false,
@@ -1037,6 +1056,9 @@ export const runPreflight = async (
       field: failure.field,
       detail: failure.detail,
       finding: missEntry.finding,
+      ...(failure.code === "change.schema.invalid"
+        ? { remediationHint: changeFolderRecoveryGuidance(read.folder) }
+        : {}),
       writtenBytes: 0,
       report,
     };

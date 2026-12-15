@@ -25,6 +25,7 @@ import {
 } from "#contracts";
 import { identifierViolations } from "./change-open-items.js";
 import { decideCommandPolicy } from "./command-policy.js";
+import { changeFolderRecoveryGuidance } from "./contract-compatibility.js";
 import { checkStepPaths, compactContract, effectiveStepPaths } from "./contract-compact-form.js";
 import {
   type ContractYamlPort,
@@ -170,6 +171,7 @@ export type LintChangeReport = {
 /** The one-file read the run starts from; `folder` is the change folder it lives in. */
 export type LintChangeFileRead =
   | { readonly ok: true; readonly folder: string; readonly file: string; readonly bytes: string }
+  | { readonly ok: false; readonly reason: "legacy"; readonly folder: string }
   | { readonly ok: false; readonly reason: "missing" }
   | { readonly ok: false; readonly reason: "unreadable"; readonly detail: string };
 
@@ -227,6 +229,7 @@ export type LintChangeOutcome =
       readonly field?: string;
       readonly detail: string;
       readonly finding?: string;
+      readonly remediationHint?: string;
       readonly writtenBytes: 0;
       readonly report?: LintChangeReport;
     };
@@ -536,6 +539,15 @@ const shapeOf = (document: ContractDocument): LintChangeReport["shape"] => {
 /** The bounded file-read refusal. */
 const readRefusal = (read: LintChangeFileRead): LintChangeOutcome => {
   if (read.ok) throw new Error("a successful read is not a refusal");
+  if (read.reason === "legacy") {
+    return {
+      ok: false,
+      code: "change.file.legacy",
+      detail: "the change folder is on the earlier shape; no contract is stored in it",
+      remediationHint: changeFolderRecoveryGuidance(read.folder),
+      writtenBytes: 0,
+    };
+  }
   if (read.reason === "missing") {
     return {
       ok: false,
@@ -1207,12 +1219,17 @@ export const lintChange = (runtime: LintChangeRuntime, changeRef: string): LintC
       document === undefined ? { phases: 0, activeFlags: [], escalations: [] } : shapeOf(document),
   };
   if (first === undefined) return { ok: true, report };
+  const remediationHint =
+    reachedStep === "parse-and-schema" && first.code === "change.schema.invalid"
+      ? changeFolderRecoveryGuidance(read.folder)
+      : undefined;
   return {
     ok: false,
     code: first.code,
     field: first.field,
     detail: `${read.file}: step ${reachedStep} raised ${first.code} at ${first.field}: ${first.detail}`,
     ...(finding === undefined ? {} : { finding }),
+    ...(remediationHint === undefined ? {} : { remediationHint }),
     writtenBytes: 0,
     report,
   };

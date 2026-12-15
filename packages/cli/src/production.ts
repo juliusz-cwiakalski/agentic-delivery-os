@@ -184,6 +184,7 @@ import {
   buildPrepWavePrompt,
   bundleReadReport,
   CHANGE_SECRET_PATTERNS,
+  changeFolderRecoveryGuidance,
   type ChangeRegisterGrammarValue,
   type ContextBundleTicket,
   type CoordinatorSettings,
@@ -248,6 +249,7 @@ import {
   harnessAgentIdentityViolation,
   isAsyncEffectIntent,
   isLargeChange,
+  isLegacyChangeFolder,
   isLeaseStale,
   isRunInFlight,
   joinFigures,
@@ -4066,10 +4068,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           read: (ref: string) => {
             const located = contractStore.resolve(ref);
             if (!located.ok) return { ok: false as const, reason: "missing" as const };
+            const folder = changeFolderLabel(located.folder);
             const text = contractStore.read(located.file);
-            return text === undefined
-              ? { ok: false as const, reason: "missing" as const }
-              : { ok: true as const, folder: located.folder, file: located.file, bytes: text };
+            if (text === undefined) {
+              return isLegacyChangeFolder(contractStore.listFolder(located.folder), ref)
+                ? { ok: false as const, reason: "legacy" as const, folder }
+                : { ok: false as const, reason: "missing" as const };
+            }
+            return { ok: true as const, folder, file: located.file, bytes: text };
           },
           yaml: { parse: (text: string) => contractYamlParse(text) },
           grammar: registerGrammarValue(cwd),
@@ -4480,10 +4486,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       read: (changeRef: string) => {
         const located = contractStore.resolve(changeRef);
         if (!located.ok) return { ok: false, reason: "missing" as const };
+        const folder = changeFolderLabel(located.folder);
         const text = contractStore.read(located.file);
-        return text === undefined
-          ? { ok: false, reason: "missing" as const }
-          : { ok: true, folder: located.folder, file: located.file, bytes: text };
+        if (text === undefined) {
+          return isLegacyChangeFolder(contractStore.listFolder(located.folder), changeRef)
+            ? { ok: false, reason: "legacy" as const, folder }
+            : { ok: false, reason: "missing" as const };
+        }
+        return { ok: true, folder, file: located.file, bytes: text };
       },
       yaml: { parse: (text: string) => contractYamlParse(text) },
       worktreeRoot: cwd,
@@ -9911,6 +9921,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       changesDirectory,
       committedBlob: readCommittedBlob,
     });
+    const changeFolderLabel = (folder: string): string =>
+      relativePath(cwd, folder).replace(/\\/gu, "/");
     const contractYamlParse = (
       text: string,
     ):
@@ -9942,8 +9954,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     ): import("./commands/contract.js").ContractReadResult => {
       const located = contractStore.resolve(changeRef);
       if (!located.ok) return { ok: false, code: located.code, detail: located.detail };
+      const folderLabel = changeFolderLabel(located.folder);
       const text = contractStore.read(located.file);
       if (text === undefined) {
+        if (isLegacyChangeFolder(contractStore.listFolder(located.folder), changeRef)) {
+          return {
+            ok: false,
+            code: "change.file.legacy",
+            detail: `the change folder is on the earlier shape; no contract is stored at ${located.file}`,
+            remediationHint: changeFolderRecoveryGuidance(folderLabel),
+          };
+        }
         return {
           ok: false,
           code: "change.schema.invalid",
@@ -9957,6 +9978,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ok: false,
           code: first?.code ?? "change.schema.invalid",
           detail: `${located.file}: ${first?.field ?? "document"} ${first?.detail ?? "is invalid"}`,
+          remediationHint: changeFolderRecoveryGuidance(folderLabel),
         };
       }
       return {
@@ -10509,7 +10531,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const read = contractRead(ref);
         return read.ok
           ? { ok: true, ref: read.ref, document: read.document }
-          : { ok: false, code: read.code, detail: read.detail };
+          : {
+              ok: false,
+              code: read.code,
+              detail: read.detail,
+              ...(read.remediationHint === undefined
+                ? {}
+                : { remediationHint: read.remediationHint }),
+            };
       },
       openItems: (ref) => {
         const located = contractStore.resolve(ref);
@@ -11405,7 +11434,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const read = contractRead(ref);
         return read.ok
           ? { ok: true, ref: read.ref, document: read.document }
-          : { ok: false, code: read.code, detail: read.detail };
+          : {
+              ok: false,
+              code: read.code,
+              detail: read.detail,
+              ...(read.remediationHint === undefined
+                ? {}
+                : { remediationHint: read.remediationHint }),
+            };
       },
       events: readChangeEvents,
       legacyTransitions: (ref) => {

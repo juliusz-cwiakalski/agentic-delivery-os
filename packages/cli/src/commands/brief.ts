@@ -32,7 +32,12 @@ export type BriefCommandRuntime = StatusCommandRuntime;
 /** One stored contract read; the same shape the contract and context families consume. */
 export type BriefChangeContractRead =
   | { readonly ok: true; readonly ref: string; readonly document: ContractDocument }
-  | { readonly ok: false; readonly code: string; readonly detail: string };
+  | {
+      readonly ok: false;
+      readonly code: string;
+      readonly detail: string;
+      readonly remediationHint?: string;
+    };
 
 /** One typed open-items read: the document, a verified absence, or a refusal. */
 export type BriefChangeOpenItemsRead =
@@ -72,8 +77,13 @@ const invocationFailure = (summary: string) => ({
   error: { kind: "fallback", code: FALLBACK_INVOCATION_CODE, summary },
 });
 
-const changeFailure = (code: string, summary: string) => ({
-  error: { kind: "change", code, summary },
+const changeFailure = (code: string, detail: string, remediationHint?: string) => ({
+  error: {
+    kind: "change",
+    code,
+    summary: remediationHint === undefined ? detail : `${detail} ${remediationHint}`,
+    ...(remediationHint === undefined ? {} : { remediationHint }),
+  },
 });
 
 /** The additive `change` verb: the PM brief as state plus typed open items (DEC-07). */
@@ -86,7 +96,7 @@ const changeHandler = async (
     return invocationFailure("brief change requires: change <ref>");
   }
   const read = runtime.read(ref);
-  if (!read.ok) return changeFailure(read.code, read.detail);
+  if (!read.ok) return changeFailure(read.code, read.detail, read.remediationHint);
   const openItems = runtime.openItems(ref);
   if (!openItems.ok) return changeFailure(openItems.code, openItems.detail);
   const handover = runtime.handover(ref);
