@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-549"
-revision: 8
+revision: 9
 generatedBy: "contract revise@0.1.0"
 title: "Admit a recorded-lane resume after the lane consumed its one sync iteration"
 kind: "fix"
@@ -148,7 +148,7 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Reconcile specs, pins and release changeset"
-      goal: "Reconcile the declared current-truth specs, guide, reference pages and test-spec list with the recorded-lane resume predicate, fresh-dispatch-only refusal, unchanged admission order and error identity/table; update the doc-conformance and lane-admission spec pins; ship the lockstep five-package minor changeset; prove doc-distribution-guard and ts-aggregate at quality gates."
+      goal: "Reconcile the declared current-truth specs, guide, reference pages, test-spec list and doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md with the recorded-lane resume predicate, fresh-dispatch-only refusal, unchanged admission order and error identity/table; amend TDR-0080 D2/D6 and record why its one-sync-iteration revisit trigger is not called; update the doc-conformance and lane-admission spec pins; ship the lockstep five-package minor changeset; prove doc-distribution-guard and ts-aggregate at quality gates."
       criteria: ["AC-04", "AC-05"]
       paths:
         - "doc/spec/features/feature-dispatch-engine.md"
@@ -162,12 +162,13 @@ work:
         - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
         - "doc/planning/oss-tooling/milestones/m2/commands/queue.md"
         - "doc/quality/test-specs/test-spec-dispatch-engine.md"
+        - "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md"
         - "tests/checks/doc-conformance.test.ts"
         - "tests/behaviour/lane-admission-spec-current-truth.test.ts"
         - {path: ".changeset/gh-549-dispatch-resume-after-consumed-sync-minor.md", edit: "add"}
       steps:
         - id: "PH-02-S01"
-          action: "Reconcile doc/spec/features/feature-dispatch-engine.md (summary, admission step 4, pre-session refusal list, admission refusal table, sync iteration section), feature-scheduling-engine.md, feature-result-contract.md, feature-queue-ready.md, feature-resident-daemon.md, nonfunctional.md, doc/guides/engine-first-operations.md, the M1 dispatch.md and queue.md reference pages, the M2 queue.md planning page and doc/quality/test-specs/test-spec-dispatch-engine.md: state that a claim carrying the recorded-lane resume predicate (--resume-prompt plus a recorded lane carrying a session identity) skips only the consumed-iteration refusal while fresh dispatch keeps queue.sync-budget-exhausted with detail `lane:<ref>; iteration:<n>`; keep admission order, unreadable-family fail-closed, per-ref budget scoping, unchanged error identity/table row and no help/grammar change explicit; remove any unconditional every-claim refusal sentence."
+          action: "Reconcile doc/spec/features/feature-dispatch-engine.md (summary, admission step 4, pre-session refusal list, admission refusal table, sync iteration section), feature-scheduling-engine.md, feature-result-contract.md, feature-queue-ready.md, feature-resident-daemon.md, nonfunctional.md, doc/guides/engine-first-operations.md, the M1 dispatch.md and queue.md reference pages, the M2 queue.md planning page and doc/quality/test-specs/test-spec-dispatch-engine.md: state that a claim carrying the recorded-lane resume predicate (--resume-prompt plus a recorded lane carrying a session identity) skips only the consumed-iteration refusal while fresh dispatch (including --resume-prompt with no recorded lane) keeps queue.sync-budget-exhausted with claim detail `lane:<ref>; iteration:<n>` projected into error.summary; keep admission order, unreadable-family fail-closed, per-ref budget scoping, unchanged error identity/table row and no help/grammar change explicit; remove any unconditional every-claim refusal sentence. Amend doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md under D2 and D6: D2 keeps single flight, cap/overlap, budget, sync iteration and claim order, with the sync-iteration step refusing fresh dispatch only and skipping the consumed refusal for the recorded-lane resume fact; D6 keeps the one-completed-merge lifetime bound and a resumed lane's sync-budget-exhausted when a merge would be needed; record under Evidence/Unknowns or Unresolved Questions that the one-sync-iteration-too-tight revisit trigger is not called because no operator evidence exists and the completed-merge bound remains one, leaving the trigger open for a later evidence-backed change."
           paths:
             - "doc/spec/features/feature-dispatch-engine.md"
             - "doc/spec/features/feature-scheduling-engine.md"
@@ -180,9 +181,10 @@ work:
             - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
             - "doc/planning/oss-tooling/milestones/m2/commands/queue.md"
             - "doc/quality/test-specs/test-spec-dispatch-engine.md"
+            - "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md"
           verify: [{gate: "doc-distribution-guard"}]
         - id: "PH-02-S02"
-          action: "Add the GH-549 case to tests/checks/doc-conformance.test.ts asserting the reconciled sentences, the absence of unconditional every-claim refusal and cross-ref overclaims, and the five-package minor changeset; update tests/behaviour/lane-admission-spec-current-truth.test.ts to pin the recorded-lane resume admission and fresh-dispatch-only refusal while keeping the per-ref budget, fail-closed and single-flight tokens."
+          action: "Add the GH-549 case to tests/checks/doc-conformance.test.ts asserting the reconciled sentences, the absence of unconditional every-claim refusal and cross-ref overclaims, the TDR-0080 D2/D6 amendment with unchanged one-completed-merge bound and revisit-trigger disposition, and the five-package minor changeset; update tests/behaviour/lane-admission-spec-current-truth.test.ts to pin the recorded-lane resume admission and fresh-dispatch-only refusal while keeping the per-ref budget, fail-closed and single-flight tokens."
           paths:
             - "tests/checks/doc-conformance.test.ts"
             - "tests/behaviour/lane-admission-spec-current-truth.test.ts"
@@ -196,7 +198,7 @@ work:
       dependsOn: ["PH-01"]
       handover:
         required: true
-        nextInputs: ["spec reconciliation complete across declared docs, reference pages and doc pins", "lockstep minor changeset shipped", "ts-aggregate is the quality-gates obligation"]
+        nextInputs: ["spec reconciliation complete across declared docs, reference pages, doc pins and TDR-0080", "lockstep minor changeset shipped", "ts-aggregate is the quality-gates obligation"]
   commands:
     - {name: "cmd-claim-admission", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-lane-sync-admission.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-resume-regression", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-resume-recovery.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
