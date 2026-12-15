@@ -284,12 +284,16 @@ are visible in review and to CI:
   providers section `peakPolicies[]` (`profile`, `mode`, `windowCount`, optional
   `graceSeconds`) and human `peak-policy <profile> <mode> windows=<n>` lines;
   entries are sorted by profile name, capped at `STATUS_MAX_PROFILE_PEAK_POLICIES`
-  (`8`) with omitted accounting, and omitted when no profiles are declared. A
-  malformed or semantically invalid `provider.profiles` branch (for example an
-  undeclared provider or tier) fails the provider configuration read closed with
-  reason `config-invalid` and `failureCode: "config.value.invalid"`. Status
-  derives the projection without effective-zone preflight and projects the
-  declared mode; the `provider.peak.zone-unknown` refusal applies only at the
+  (`8`) with omitted accounting, and omitted when the branch is absent or truly
+  empty (no profiles entries, `preferenceChain`, `pacing`, `watch`, or
+  `envRecord`). Whenever the branch declares any content the whole branch is
+  validated, and a malformed or semantically invalid `provider.profiles` branch
+  (for example an undeclared provider or tier, a `preferenceChain` base naming
+  no declared profile, or a `watch` target referencing an undeclared credential)
+  fails the provider configuration read closed with reason `config-invalid` and
+  `failureCode: "config.value.invalid"`, even with an empty `profiles` map.
+  Status derives the projection without effective-zone preflight and projects
+  the declared mode; the `provider.peak.zone-unknown` refusal applies only at the
   provider profile resolve/selection edge.
 - **No overlay required.** The committed configuration already carries the
   300-second grace and buffers, so no operator overlay is required to obtain the
