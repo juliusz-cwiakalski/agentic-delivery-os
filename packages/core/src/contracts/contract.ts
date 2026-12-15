@@ -412,10 +412,17 @@ export type ContractWorkStep = {
   readonly cites?: readonly string[];
 };
 
+/** One explicit not-affected answer for a pinning path (GH-544 DEC-02). */
+export type ContractImpactAnswer = {
+  readonly path: string;
+  readonly reason: string;
+};
+
 /** The work section (DM-2). */
 export type ContractWork = {
   readonly phases: readonly ContractWorkPhase[];
   readonly commands?: readonly ContractCommandDefinition[];
+  readonly impactAnswers?: readonly ContractImpactAnswer[];
 };
 
 /** One removed flag proposal with its reason (DM-2). */

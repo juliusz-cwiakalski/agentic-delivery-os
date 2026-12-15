@@ -930,6 +930,7 @@ export {
   type ContractFailure,
   type ContractFlag,
   type ContractGoal,
+  type ContractImpactAnswer,
   type ContractInterfaceItem,
   type ContractKind,
   type ContractLintStep,

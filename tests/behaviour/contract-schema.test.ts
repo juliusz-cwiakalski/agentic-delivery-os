@@ -10,6 +10,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseDocument, stringify } from "yaml";
+import { renderContractShowText } from "../../packages/cli/src/output/contract-text";
 import {
   CONTRACT_DEFAULT_EXECUTOR,
   CONTRACT_DELIVERY_TEXT_MAX,
@@ -18,6 +19,7 @@ import {
   CONTRACT_OPEN_ITEMS_MAX_BYTES,
   type ContractYamlPort,
 } from "../../packages/core/src/contracts/index";
+import { compactContract } from "../../packages/core/src/domain/contract-compact-form";
 import {
   effectiveExecutor,
   emitContractDocument,
@@ -433,5 +435,122 @@ describe("TC-CONTRACT-010 the optional executor", () => {
     });
     if (!result.ok) throw new Error("fixture is valid");
     expect(emitContractDocument(result.document)).not.toContain("executor:");
+  });
+});
+
+describe("TC-CONTRACT-011 work.impactAnswers is a closed optional typed answer (GH-544)", () => {
+  const answers = [
+    {
+      path: "tests/behaviour/contract-schema.test.ts",
+      reason: "the test quotes an older fixture unchanged",
+    },
+    {
+      path: "doc/spec/features/feature-contract.md",
+      reason: "the page names the field in prose only",
+    },
+  ];
+
+  const withAnswers = (value: unknown): string =>
+    withEdit((record) => {
+      const work = record.work as Record<string, unknown>;
+      work.impactAnswers = value;
+    });
+
+  test("a valid list round-trips canonically, survives compaction and renders in contract show", () => {
+    const result = parseContractDocument(withAnswers(answers), port, {
+      milestone: { required: false },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.document.work.impactAnswers).toEqual(answers);
+
+    const emitted = emitContractDocument(result.document);
+    expect(emitted).toContain("  impactAnswers:");
+    const reparsed = parseContractDocument(emitted, port, { milestone: { required: false } });
+    expect(reparsed.ok).toBe(true);
+    if (!reparsed.ok) return;
+    expect(reparsed.document.work.impactAnswers).toEqual(answers);
+    expect(emitContractDocument(reparsed.document)).toBe(emitted);
+
+    const compacted = compactContract(result.document, { gateNames: ["pnpm check"] });
+    expect(compacted.ok).toBe(true);
+    if (!compacted.ok) return;
+    expect(compacted.document.work.impactAnswers).toEqual(answers);
+    const compactEmitted = emitContractDocument(compacted.document);
+    expect(compactEmitted).toContain("impactAnswers:");
+    const compactReparsed = parseContractDocument(compactEmitted, port, {
+      milestone: { required: false },
+    });
+    expect(compactReparsed.ok).toBe(true);
+    if (!compactReparsed.ok) return;
+    expect(compactReparsed.document.work.impactAnswers).toEqual(answers);
+
+    const rendered = renderContractShowText({
+      arm: "contract",
+      ref: "GH-999",
+      revision: 1,
+      file: "doc/changes/2026-12/2026-12-15--GH-999--fixture/chg-GH-999-contract.yaml",
+      title: "Fixture contract",
+      kind: "fix",
+      sections: {
+        work: { phases: [], commands: [], impactAnswers: answers },
+      },
+    });
+    expect(rendered).toBeDefined();
+    for (const answer of answers) {
+      expect(rendered).toContain(answer.path);
+      expect(rendered).toContain(answer.reason);
+    }
+  });
+
+  test("an absent field leaves older contracts byte-identical on re-emission", () => {
+    const document = parsedOrThrow();
+    expect(document.work.impactAnswers).toBeUndefined();
+    const emitted = emitContractDocument(document);
+    expect(emitted).not.toContain("impactAnswers");
+    const reparsed = parseContractDocument(emitted, port, { milestone: { required: false } });
+    expect(reparsed.ok).toBe(true);
+    if (!reparsed.ok) return;
+    expect(reparsed.document.work.impactAnswers).toBeUndefined();
+    expect(emitContractDocument(reparsed.document)).toBe(emitted);
+  });
+
+  test("a closed-shape, non-array, empty-reason or multi-line entry is refused by field", () => {
+    const nonArray = parseContractDocument(withAnswers("not affected"), port, {
+      milestone: { required: false },
+    });
+    expect(nonArray.ok).toBe(false);
+    if (!nonArray.ok)
+      expect(nonArray.failures.map((failure) => failure.field)).toContain("work.impactAnswers");
+
+    const cases: readonly (readonly [unknown, string])[] = [
+      [
+        [{ path: "tests/x.test.ts", reason: "a reason", extra: "undeclared" }],
+        "work.impactAnswers[0].extra",
+      ],
+      [[{ reason: "a reason" }], "work.impactAnswers[0].path"],
+      [[{ path: "tests/x.test.ts" }], "work.impactAnswers[0].reason"],
+      [[{ path: "tests/x.test.ts", reason: "" }], "work.impactAnswers[0].reason"],
+      [[{ path: "tests/x.test.ts", reason: "line one\nline two" }], "work.impactAnswers[0].reason"],
+      [
+        [{ path: "tests/x.test.ts\nsecond line", reason: "a reason" }],
+        "work.impactAnswers[0].path",
+      ],
+      [["tests/x.test.ts"], "work.impactAnswers[0]"],
+    ];
+    for (const [value, field] of cases) {
+      const result = parseContractDocument(withAnswers(value), port, {
+        milestone: { required: false },
+      });
+      expect(result.ok, field).toBe(false);
+      if (result.ok) continue;
+      expect(
+        result.failures.map((failure) => failure.field),
+        field,
+      ).toContain(field);
+      expect(result.failures.find((failure) => failure.field === field)?.code, field).toBe(
+        "change.schema.invalid",
+      );
+    }
   });
 });

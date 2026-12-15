@@ -828,6 +828,16 @@ export {
   normalizeHarnessVersion,
 } from "./harness-version-window.js";
 export {
+  evaluateImpactPins,
+  type ImpactAnswer,
+  type ImpactDeclaredPath,
+  type ImpactFacts,
+  type ImpactPinsInput,
+  type ImpactReference,
+  type ImpactUndeclaredPin,
+  sourceIdentifiersOf,
+} from "./impact-scan.js";
+export {
   createLaneLaunchPlanner,
   type LaneLaunchPlanFacts,
   planLaneLaunch,

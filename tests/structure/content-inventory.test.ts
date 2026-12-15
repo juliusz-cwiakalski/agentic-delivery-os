@@ -2545,6 +2545,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "buildContextBundle",
     "readContextSection",
   ],
+  "core/src/domain/impact-scan.ts": ["evaluateImpactPins", "sourceIdentifiersOf"],
   "core/src/domain/contract-compact-form.ts": [
     "checkPathEntry",
     "checkStepPaths",
