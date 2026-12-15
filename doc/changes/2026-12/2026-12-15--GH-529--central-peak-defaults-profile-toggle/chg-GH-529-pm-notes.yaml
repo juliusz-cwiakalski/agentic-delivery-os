@@ -121,3 +121,23 @@ notes:
       ceiling=3) and will be a targeted re-read of the delta.
     type: info
     date: "2026-12-15"
+  - text: >-
+      Contract revision 8 by @contract-author addresses RFIND-01..08 (commits
+      8e4acb901..d14838b4b): central-derived grace max and mixed
+      central/legacy vector; `Europe/` syntax-invalid vs `Mars/Olympus`
+      zone-unknown split; PH-03 adds tests/checks/doc-conformance.test.ts
+      GH-374 pins; PH-01 adds tests/structure/provider-peak-days-contract.test.ts
+      days pin; goal.docs/AC-06/PROOF-06/PH-03 add engine-first-operations.md
+      and feature-resident-daemon.md (NG-05 covers eight pages); PH-02 adds
+      content-inventory and fixture paths; status malformed branch specified
+      as reason config-invalid / failureCode config.value.invalid; PROOF-01
+      wording tightened. All 8 findings marked resolved by contract-author;
+      `jaiship lint change GH-529` exit 0, `preflight` exit 0 (7 checks, 0
+      misses), `plan validate` exit 0 valid/readyForDevelopment=true.
+      `workflow next` moved contract complete but landed at delivery because
+      the earlier pre_code_read completion still stood after the contract
+      reopen; reopened `pre_code_read` with `workflow reopen GH-529
+      pre_code_read --reason RFIND-01` so the targeted round 2 re-read runs
+      before any coder phase.
+    type: info
+    date: "2026-12-15"
