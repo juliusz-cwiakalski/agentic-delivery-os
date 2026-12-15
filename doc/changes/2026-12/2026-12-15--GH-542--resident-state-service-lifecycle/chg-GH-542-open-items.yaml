@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-542"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-3f8282e73e429c2b38d2bc8d27f1d4e5"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Owner-run host verification of GH-542 after installing a new build: confirm jaiship state service status reports running=true and shards=migrated without manual start, restarting the daemon unit starts the service on the new build, and stopping the daemon (drain and immediate) stops the service cleanly while in-flight lanes keep running; record the observed output before merge."
+    owner: "owner"
+    askedAt: "2026-12-15T21:53:49.408Z"
+decisions: []
