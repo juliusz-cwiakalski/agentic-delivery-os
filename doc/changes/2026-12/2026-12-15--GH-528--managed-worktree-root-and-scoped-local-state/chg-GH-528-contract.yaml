@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-528"
-revision: 44
+revision: 45
 generatedBy: "contract revise@0.1.0"
 title: "Manage lane worktrees under a configurable external hierarchy and define scoped local state"
 kind: "feature"
@@ -216,7 +216,7 @@ work:
         - "tests/checks/seat-prompts-name-state.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Through delegated @toolsmith work update the state stanza in every .opencode/agents/*.md definition and buildLifecyclePrompt in packages/core/src/domain/dispatch-prompt.ts to name the change-folder typed stores, clone state root `~/.jaiship-state/**`, memory `.ai/memory/**`, and the three resolved local-state scopes (workstation `~/.jaiship-state/**`, repository-shared `~/.jaiship-state/projects/<cloneKey>/local`, per-change `<changeFolder>/.local` via `jaiship context scopes <ref>`) as locations for local state agents may read and write while keeping `.ai/local/**` as checkout-local scratch only, preserving every existing required marker and the verbatim no-outside-search sentence; update the memory section of root AGENTS.md to the same convention; regenerate `.ados-claude/agents/*.md` with scripts/build-claude-plugin.sh without hand-editing generated files; extend tests/checks/seat-prompts-name-state.test.ts to assert the new scope markers and the readable-and-writable scope presentation across .opencode/agents definitions, generated .ados-claude agents, the lifecycle prompt and AGENTS.md while keeping the existing marker and forbidden-search assertions; record that protected `.opencode/agents/**` requires the protected-path owner gate"
+          action: "Via delegated @toolsmith work, update state stanzas in `.opencode/agents/*.md`, `buildLifecyclePrompt` in dispatch-prompt.ts and root AGENTS.md to name the typed change stores, clone state root, memory and the three scopes (workstation, repository-shared `~/.jaiship-state/projects/<cloneKey>/local`, per-change `<changeFolder>/.local` via `jaiship context scopes <ref>`) as readable and writable local state while keeping `.ai/local/**` as checkout-local scratch only and preserving every required marker and the verbatim no-outside-search sentence; regenerate `.ados-claude/agents/*.md` with scripts/build-claude-plugin.sh; extend tests/checks/seat-prompts-name-state.test.ts for the new markers and presentation across agents, generated mirror, lifecycle prompt and AGENTS.md; record the protected-path owner gate for protected `.opencode/agents/**`."
           verify: [{cite: "cmd-prompt-tests"}]
       verify: [{cite: "cmd-prompt-tests"}]
       dependsOn: ["PH-02"]
