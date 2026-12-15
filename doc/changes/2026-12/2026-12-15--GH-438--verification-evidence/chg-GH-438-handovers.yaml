@@ -1,0 +1,17 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-438"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-01"
+    done:
+      - "Authored acceptance test for AC-01..AC-13."
+      - "Base expected-red run: 0 pass, 13 fail."
+      - "Added acceptance tsconfig and typecheck wiring."
+      - "pnpm typecheck exits 0."
+    deviations:
+      - "Base typecheck excluded tests/acceptance."
+    openRisks: []
+    nextInputs:
+      - "Acceptance test, tsconfig wiring, expected-red run"
+    evidence: []
