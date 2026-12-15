@@ -94,3 +94,6 @@ notes:
   - text: "PR opened: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/552 (PR #552) against main-tools, head d2ccad9ecf13a64b39b288deba152c824f4ea7d7, title 'feat(GH-532): lifecycle-aware soft context compaction at phase and milestone boundaries' and body verbatim from `jaiship message pr GH-532 --json`. Pre-PR `jaiship push GH-532` verdict=pushed, head d2ccad9ec, recorded=true. Tracker: GH-532 assigned to juliusz-cwiakalski, labels change/priority:medium/review, comment with PR link added. No merge performed; merge authority stays with the human owner."
     type: info
     date: "2026-12-15"
+  - text: "PR #552 CI follow-up: TS format check failed on tests/fixtures/ports/v1-contract-inventory.json (credentialPort array multi-line; TS aggregate likely short-circuited on the same early format error). @coder merged origin/main-tools de01db22 into the branch as merge commit 19193e0c88683904416e16f93bafe35d61c02492 (parents 28bf2bc2a, de01db22), resolving feature-state-layer.md related_changes preserving GH-532 and GH-540; and applied biome format to the fixture in commit 2abf2ce0edeb9268100bce7b69ce749ecf84284f. `pnpm format:check` exit 0 (3997 files, no fixes); no full aggregate battery rerun (CI authoritative)."
+    type: info
+    date: "2026-12-15"
