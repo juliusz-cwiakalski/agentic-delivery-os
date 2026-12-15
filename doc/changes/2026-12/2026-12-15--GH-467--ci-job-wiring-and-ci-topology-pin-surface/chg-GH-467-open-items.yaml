@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-467"
-revision: 5
+revision: 6
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-ac57a22d74e5e0831354363b093e5437"
+  key: "idem-2cfa1c4033a5a2db45a785979a74dd31"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 3
-    text: "Escalation for GH-467 pre_code_read: readiness round 3 returned NOT_READY with RFIND-10/11/12, all resolved by contract revision 24 (lint/plan/preflight green), but the pre-code-reader round ceiling of 3 is reached (round 4 allowed=no, escalation=yes). Also outstanding: owner gate ref 1 (.github/workflows/ci.yml decision-61 sign-off) and ref 2 (irreversible .changeset/** sign-off including rollback plan). Owner decision needed: sign both gates and allow readiness round 4 (or direct otherwise). This gate has no default and silence never clears it."
-    owner: "juliusz-cwiakalski"
-    askedAt: "2026-12-15T19:01:20.143Z"
+questions: []
 decisions: []
