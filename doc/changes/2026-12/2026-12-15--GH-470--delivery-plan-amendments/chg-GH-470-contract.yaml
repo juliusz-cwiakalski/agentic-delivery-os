@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-470"
-revision: 9
+revision: 10
 generatedBy: "contract add@0.1.0"
 title: "Record the 2026-12-07 delivery-plan amendments: prep waves by scope and prompt adoption"
 kind: "docs"
@@ -79,6 +79,22 @@ work:
       handover:
         required: false
         nextInputs: []
+    - id: "PH-02"
+      title: "Reconcile the current-truth documentation"
+      goal: "Reconcile the planning amendment against current-truth docs and record that no doc/spec edit is required."
+      criteria: ["AC-04"]
+      paths:
+        - {path: "doc/planning/oss-tooling/delivery-master-plan.md", access: "read"}
+      steps:
+        - id: "PH-02-S01"
+          action: "Read the change diff and doc/spec pages and record that this docs-only planning amendment requires no current-truth spec edit."
+          verify: [{cite: "cmd-01"}]
+      verify: [{cite: "cmd-01"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
   commands:
     - {name: "cmd-01", spec: {argv: ["git", "diff", "--name-only"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
