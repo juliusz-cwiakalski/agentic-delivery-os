@@ -23,6 +23,7 @@
         "ts-namespace-tree",
         "ts-pins",
         "ts-publish-guard",
+        "ts-retired-checks",
         "ts-test",
         "ts-typecheck",
         "ts-vuln",
@@ -59,7 +60,9 @@
       "GH-172 CI binding",
       "GH-181 secret-read invariant binding",
       "GH-441 identifier lint binding",
-      "GH-422 seat-binding invariant binding"
+      "GH-422 seat-binding invariant binding",
+      "CI job battery",
+      "retired-surface mutation battery"
     ],
     "tests/checks/conformance-workflow.test.ts": [
       "TC-CONF-026 scheduled workflow contract",

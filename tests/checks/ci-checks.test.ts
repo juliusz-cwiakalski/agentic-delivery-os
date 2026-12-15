@@ -7,10 +7,21 @@
  */
 import { describe, expect, test } from "bun:test";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { readCiWorkflowJobNames } from "../../packages/adapters/src/file/ci-workflow";
 import {
   scanText as scanBindingness,
   validate as validateBindingness,
@@ -32,6 +43,8 @@ import {
 import { runSyncCheck } from "../../scripts/checks/error-table-sync";
 import { validate as validateSeatBinding } from "../../scripts/checks/harness-seat-binding";
 import { validate as validatePins } from "../../scripts/checks/pin-equality";
+import { runRetiredConsumerInventory } from "../../scripts/checks/retired-consumer-inventory";
+import { runRetiredPhaseCallers } from "../../scripts/checks/retired-phase-callers";
 import { validate as validateScriptSurface } from "../../scripts/checks/script-surface";
 import {
   evaluateReport,
@@ -705,7 +718,7 @@ describe("GH-172 CI binding", () => {
     for (const check of NEW_CHECKS) expect(job).toContain(check);
   });
 
-  test("TS_JOBS is unchanged and no new job id appears", () => {
+  test("TS_JOBS lists eighteen jobs including ts-retired-checks", () => {
     expect(TS_JOBS).toEqual([
       "ts-fresh-clone",
       "ts-invariants",
@@ -724,6 +737,7 @@ describe("GH-172 CI binding", () => {
       "ts-commitlint",
       "ts-forbidden-literals",
       "ts-namespace-tree",
+      "ts-retired-checks",
     ]);
     const workflow = parseYaml(readFileSync(join(ROOT, CI_PATH), "utf8")) as {
       jobs?: Record<string, unknown>;
@@ -961,4 +975,411 @@ describe("GH-422 seat-binding invariant binding", () => {
       rmSync(directory, { recursive: true, force: true });
     }
   });
+});
+
+const RETIRED_CHECK_JOB = "ts-retired-checks";
+const RETIRED_CHECK_NAME = "TS retired-surface invariants";
+const RETIRED_PHASE_SCRIPT = "scripts/checks/retired-phase-callers.ts";
+const RETIRED_CONSUMER_SCRIPT = "scripts/checks/retired-consumer-inventory.ts";
+const RETIRED_PHASE_COMMAND = `bun run ${RETIRED_PHASE_SCRIPT}`;
+const RETIRED_CONSUMER_COMMAND = `bun run ${RETIRED_CONSUMER_SCRIPT}`;
+const RETIRED_PHASE_SUITE = "tests/checks/retired-phase-callers.test.ts";
+const RETIRED_CONSUMER_SUITE = "tests/checks/retired-consumer-inventory.test.ts";
+const PIN_FIXTURE = "tests/fixtures/pins/workflow-topology.json";
+const EXPECTED_CHECK_CHAIN =
+  "pnpm lint && pnpm format:check && pnpm typecheck && bun run scripts/checks/changeset-precheck.ts && pnpm test && pnpm check:boundaries && bun run scripts/checks/allowlist-tripwire.ts && pnpm check:memory && pnpm check:forbidden-literals && bun run scripts/checks/new-code-naming.ts && pnpm check:vocabulary-prose && pnpm check:namespace-tree && bun run scripts/checks/id-prefix-register.ts && bun run scripts/checks/harness-seat-binding.ts && bun run scripts/checks/prompt-conformance.ts && bun run scripts/checks/v1-frontmatter.ts && bun run scripts/checks/help-guide-coverage.ts && bun run scripts/checks/contract-schema-examples.ts && bun run scripts/checks/surface-map.ts && bun run scripts/checks/retired-phase-callers.ts && bun run scripts/checks/exports-parity.ts";
+
+type CiStep = {
+  readonly name?: string;
+  readonly uses?: string;
+  readonly run?: string;
+  readonly with?: Record<string, unknown>;
+};
+
+type CiJob = {
+  readonly name?: string;
+  readonly permissions?: Record<string, unknown>;
+  readonly "continue-on-error"?: unknown;
+  readonly if?: unknown;
+  readonly steps?: readonly CiStep[];
+};
+
+type WorkflowDocument = {
+  readonly jobs?: Readonly<Record<string, CiJob>>;
+};
+
+type WorkflowPinDocument = {
+  readonly workflows: Readonly<
+    Record<string, { readonly jobs: readonly string[]; readonly triggers: readonly string[] }>
+  >;
+  readonly checkNames: Readonly<Record<string, readonly string[]>>;
+};
+
+const parseCiWorkflow = (root: string): WorkflowDocument =>
+  parseYaml(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")) as WorkflowDocument;
+
+const workflowJobsOf = (root: string): readonly string[] =>
+  Object.keys(parseCiWorkflow(root).jobs ?? {}).sort();
+
+const pinDocumentOf = (root: string): WorkflowPinDocument =>
+  JSON.parse(readFileSync(join(root, PIN_FIXTURE), "utf8")) as WorkflowPinDocument;
+
+const pinCheckNamesOf = (root: string, file: string): readonly string[] => {
+  const source = readFileSync(join(root, file), "utf8");
+  return [...source.matchAll(/^(?:describe|test)\("([^"]+)"/gm)].map((match) => match[1] ?? "");
+};
+
+const manifestCheckOf = (root: string): string => {
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+    readonly scripts?: Readonly<Record<string, string>>;
+  };
+  return manifest.scripts?.check ?? "";
+};
+
+const runLinesOf = (job: CiJob): readonly string[] =>
+  (job.steps ?? []).flatMap((step) =>
+    (step.run ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0),
+  );
+
+describe("CI job battery", () => {
+  const CI_BATTERY: ReadonlyArray<{
+    readonly jobId: string;
+    readonly commands: readonly string[];
+  }> = [
+    { jobId: "ts-typecheck", commands: ["pnpm typecheck"] },
+    { jobId: "ts-test", commands: ["pnpm test"] },
+    { jobId: "ts-invariants", commands: ["bun run scripts/checks/ci-topology.ts"] },
+    { jobId: "ts-aggregate", commands: ["pnpm check"] },
+    {
+      jobId: RETIRED_CHECK_JOB,
+      commands: [RETIRED_PHASE_COMMAND, RETIRED_CONSUMER_COMMAND],
+    },
+  ];
+
+  test("the exact job battery is present once with its AC-03 run lines and no other job changed", () => {
+    const workflow = parseCiWorkflow(ROOT);
+    const jobs = workflow.jobs ?? {};
+    const ids = Object.keys(jobs);
+    for (const entry of CI_BATTERY) {
+      expect(
+        ids.filter((id) => id === entry.jobId),
+        entry.jobId,
+      ).toHaveLength(1);
+      const job = jobs[entry.jobId];
+      expect(job, entry.jobId).toBeDefined();
+      if (job === undefined) continue;
+      const runLines = runLinesOf(job);
+      for (const command of entry.commands) {
+        expect(runLines, `${entry.jobId}: ${command}`).toContain(command);
+      }
+    }
+    expect(TS_JOBS).toHaveLength(18);
+    expect(TS_JOBS).toContain(RETIRED_CHECK_JOB);
+    expect(BASH_JOBS).toHaveLength(7);
+    expect(ids).toHaveLength(25);
+    expect([...ids].sort()).toEqual([...TS_JOBS, ...BASH_JOBS].sort());
+    const retiredRun = (jobs[RETIRED_CHECK_JOB]?.steps ?? [])
+      .map((step) => step.run ?? "")
+      .find((run) => run.includes(RETIRED_PHASE_COMMAND) && run.includes(RETIRED_CONSUMER_COMMAND));
+    expect(retiredRun).toBeDefined();
+    if (retiredRun !== undefined) {
+      const direct = retiredRun.split("\n").map((line) => line.trim());
+      expect(direct).toContain(RETIRED_PHASE_COMMAND);
+      expect(direct).toContain(RETIRED_CONSUMER_COMMAND);
+    }
+  });
+
+  test("the new job keeps its pinned action shape, least privilege, direct run line and unique display name", () => {
+    const workflow = parseCiWorkflow(ROOT);
+    const jobs = workflow.jobs ?? {};
+    const job = jobs[RETIRED_CHECK_JOB];
+    expect(job).toBeDefined();
+    if (job === undefined) return;
+    expect(job.name).toBe(RETIRED_CHECK_NAME);
+    const displayNames = Object.values(jobs)
+      .map((entry) => entry.name)
+      .filter((name): name is string => typeof name === "string");
+    expect(displayNames.filter((name) => name === RETIRED_CHECK_NAME)).toHaveLength(1);
+    expect(job.permissions).toEqual({ contents: "read" });
+    expect(job["continue-on-error"]).toBeUndefined();
+    const steps = job.steps ?? [];
+    const checkout = steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+    expect(checkout?.uses).toBe("actions/checkout@11d5960a326750d5838078e36cf38b85af677262");
+    expect(String(checkout?.with?.["fetch-depth"])).toBe("0");
+    const setupBun = steps.find((step) => step.uses?.startsWith("oven-sh/setup-bun@"));
+    expect(setupBun?.uses).toBe("oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6");
+    expect(setupBun?.with?.["bun-version"]).toBe("${{ env.BUN_VERSION }}");
+    const setupPnpm = steps.find((step) => step.uses?.startsWith("pnpm/action-setup@"));
+    expect(setupPnpm?.uses).toBe("pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320");
+    expect(runLinesOf(job)).toContain("pnpm install --frozen-lockfile");
+    expect(runLinesOf(job)).toContain(RETIRED_PHASE_COMMAND);
+    expect(runLinesOf(job)).toContain(RETIRED_CONSUMER_COMMAND);
+    const text = readFileSync(join(ROOT, CI_PATH), "utf8");
+    const block = jobBlock(text, RETIRED_CHECK_JOB);
+    expect(block.length).toBeGreaterThan(0);
+    for (const bypass of ["continue-on-error", "|| true", "set +e", "if: always()", "exit 0"]) {
+      expect(block, bypass).not.toContain(bypass);
+    }
+    expect(scanBindingness(text)).toEqual([]);
+  });
+
+  test("the pin fixture, checkNames and preflight and verify-gates job names carry the twenty-five-job set", () => {
+    const pin = pinDocumentOf(ROOT);
+    const ciPin = pin.workflows["ci.yml"];
+    expect(ciPin).toBeDefined();
+    if (ciPin === undefined) return;
+    const liveJobs = workflowJobsOf(ROOT);
+    expect(liveJobs).toHaveLength(25);
+    expect([...ciPin.jobs].sort()).toEqual(liveJobs);
+    expect(ciPin.jobs).toContain(RETIRED_CHECK_JOB);
+    const pinnedCheckNames = pin.checkNames["tests/checks/ci-checks.test.ts"] ?? [];
+    expect(pinnedCheckNames).toHaveLength(13);
+    expect(pinCheckNamesOf(ROOT, "tests/checks/ci-checks.test.ts")).toEqual([...pinnedCheckNames]);
+    const workflow = parseCiWorkflow(ROOT);
+    const jobs = workflow.jobs ?? {};
+    const gateNames: string[] = [];
+    for (const [id, job] of Object.entries(jobs)) {
+      gateNames.push(id);
+      if (typeof job.name === "string") gateNames.push(job.name);
+    }
+    expect(gateNames).toContain(RETIRED_CHECK_JOB);
+    expect(gateNames).toContain(RETIRED_CHECK_NAME);
+    const expectedJobs = readCiWorkflowJobNames({
+      baseDirectory: ROOT,
+      fs: {
+        exists: (path) => existsSync(path),
+        readText: (path) => readFileSync(path, "utf8"),
+      },
+    });
+    expect(expectedJobs.outcome).toBe("read");
+    expect(expectedJobs.names).toHaveLength(25);
+    expect(expectedJobs.names).toContain(RETIRED_CHECK_NAME);
+    expect(expectedJobs.names).not.toContain(RETIRED_CHECK_JOB);
+  });
+});
+
+const RETIRED_MUTATION_CHECK_IDS = [
+  `scripts/checks/retired-phase-callers.ts`,
+  `scripts/checks/retired-consumer-inventory.ts`,
+  `tests/checks/retired-phase-callers.test.ts`,
+  `tests/checks/retired-consumer-inventory.test.ts`,
+  `scripts/checks/ci-topology.ts`,
+  "tests/checks/ci-checks.test.ts",
+  "tests/structure/ci-topology-pin.test.ts",
+  "tests/checks/merge-suite-discovery.test.ts",
+  "tests/checks/namespace-gate-binding.test.ts",
+  "tests/checks/privacy-ci-wiring.test.ts",
+  "tests/checks/license-ci-binding.test.ts",
+  "tests/checks/id-prefix-register-binding.test.ts",
+  "tests/checks/ci-wiring.test.ts",
+  "tests/gate/changeset-precheck-wiring.test.ts",
+  "tests/checks/milestone-workflow.test.ts",
+  "tests/checks/milestone-gate.test.ts",
+  "tests/gate/gate-wiring-invariants.test.ts",
+] as const;
+
+const mutationVerdicts = (root: string): Readonly<Record<string, boolean>> => {
+  const workflow = parseCiWorkflow(root);
+  const jobs = workflow.jobs ?? {};
+  const liveJobs = Object.keys(jobs).sort();
+  const expectedJobs = [...TS_JOBS, ...BASH_JOBS].sort();
+  const jobSetMismatch = JSON.stringify(liveJobs) !== JSON.stringify(expectedJobs);
+  const topologyRed = validateTopology(root).length > 0;
+  const chain = manifestCheckOf(root);
+  const chainMismatch = chain !== EXPECTED_CHECK_CHAIN;
+  const pin = pinDocumentOf(root);
+  const ciPin = pin.workflows["ci.yml"];
+  const pinJobs = ciPin === undefined ? [] : [...ciPin.jobs].sort();
+  const pinRed =
+    JSON.stringify(liveJobs) !== JSON.stringify(pinJobs) ||
+    (ciPin?.jobs.length ?? 0) !== 25 ||
+    Object.entries(pin.checkNames).some(
+      ([file, names]) => JSON.stringify(pinCheckNamesOf(root, file)) !== JSON.stringify([...names]),
+    );
+  const phaseRed = runRetiredPhaseCallers(root).length > 0;
+  const consumerRed = runRetiredConsumerInventory(root).length > 0;
+  const workflowJobs = Object.entries(jobs);
+  const ciWiringRed =
+    workflowJobs.length !== 25 ||
+    workflowJobs.some(
+      ([id, job]) => typeof job.name !== "string" || job.name.length === 0 || job.if !== undefined,
+    );
+  return {
+    "scripts/checks/retired-phase-callers.ts": phaseRed,
+    "scripts/checks/retired-consumer-inventory.ts": consumerRed,
+    "tests/checks/retired-phase-callers.test.ts": phaseRed,
+    "tests/checks/retired-consumer-inventory.test.ts": consumerRed,
+    "scripts/checks/ci-topology.ts": topologyRed,
+    "tests/checks/ci-checks.test.ts": jobSetMismatch || chainMismatch,
+    "tests/structure/ci-topology-pin.test.ts": pinRed,
+    "tests/checks/merge-suite-discovery.test.ts": pinRed,
+    "tests/checks/namespace-gate-binding.test.ts": jobSetMismatch || topologyRed,
+    "tests/checks/privacy-ci-wiring.test.ts": jobSetMismatch || chainMismatch,
+    "tests/checks/license-ci-binding.test.ts": jobSetMismatch || chainMismatch || topologyRed,
+    "tests/checks/id-prefix-register-binding.test.ts": jobSetMismatch || topologyRed,
+    "tests/checks/ci-wiring.test.ts": ciWiringRed,
+    "tests/gate/changeset-precheck-wiring.test.ts": jobSetMismatch || chainMismatch,
+    "tests/checks/milestone-workflow.test.ts": topologyRed,
+    "tests/checks/milestone-gate.test.ts": chainMismatch,
+    "tests/gate/gate-wiring-invariants.test.ts": chainMismatch,
+  };
+};
+
+const redChecksOf = (root: string): string[] =>
+  RETIRED_MUTATION_CHECK_IDS.filter((id) => mutationVerdicts(root)[id] === true).sort();
+
+const makeRetiredBatteryTree = (mutate: (root: string) => void): string => {
+  const root = mkdtempSync(join(ROOT, "tmp", "tmpdir", "retired-battery-"));
+  try {
+    symlinkSync(join(ROOT, ".git"), join(root, ".git"));
+    cpSync(join(ROOT, ".github/workflows"), join(root, ".github/workflows"), {
+      recursive: true,
+    });
+    cpSync(join(ROOT, "package.json"), join(root, "package.json"));
+    cpSync(join(ROOT, "tests"), join(root, "tests"), { recursive: true });
+    for (const fallback of [
+      "scripts/deliver-ticket.sh",
+      "scripts/batch-deliver.sh",
+      "scripts/pm-liveness.sh",
+      "scripts/ceo-loop.sh",
+    ]) {
+      mkdirSync(join(root, "scripts"), { recursive: true });
+      cpSync(join(ROOT, fallback), join(root, fallback));
+    }
+    symlinkSync(join(ROOT, "scripts/checks"), join(root, "scripts/checks"));
+    for (const source of [
+      "packages/adapters/src/file/capsule.ts",
+      "packages/core/src/domain/capsule.ts",
+    ]) {
+      mkdirSync(dirname(join(root, source)), { recursive: true });
+      cpSync(join(ROOT, source), join(root, source));
+    }
+    mutate(root);
+    return root;
+  } catch (error: unknown) {
+    rmSync(root, { recursive: true, force: true });
+    throw error;
+  }
+};
+
+const runFault = (
+  mutate: (root: string) => void,
+): { readonly red: readonly string[]; readonly root: string } => {
+  const root = makeRetiredBatteryTree(mutate);
+  try {
+    return { red: redChecksOf(root), root };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+};
+
+describe("retired-surface mutation battery", () => {
+  test("the unmutated temporary copy stays green for every named check", () => {
+    const root = makeRetiredBatteryTree(() => undefined);
+    try {
+      expect(redChecksOf(root)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test("fault 1 re-adds a live phase caller to a production-composed test fixture", () => {
+    const outcome = runFault((root) => {
+      const fixture = join(root, "tests/checks/live-phase-caller-fixture.ts");
+      const composer = "createProduction" + "Composer";
+      const call = 'run(["ph' + 'ase", "comp' + 'lete", "GH-436"])';
+      writeFileSync(
+        fixture,
+        `import { ${composer} } from "x";\nconst call = ${call};\nexport { call };\n`,
+      );
+    });
+    expect(outcome.red).toEqual(
+      [
+        "scripts/checks/retired-phase-callers.ts",
+        "tests/checks/retired-phase-callers.test.ts",
+      ].sort(),
+    );
+  }, 30_000);
+
+  test("fault 2 removes the ts-retired-checks job from the temporary workflow copy", () => {
+    const outcome = runFault((root) => {
+      const path = join(root, ".github/workflows/ci.yml");
+      const text = readFileSync(path, "utf8");
+      const removed = text.replace(jobBlock(text, RETIRED_CHECK_JOB), "");
+      expect(removed).not.toContain(`  ${RETIRED_CHECK_JOB}:`);
+      writeFileSync(path, removed);
+    });
+    expect(outcome.red).toEqual(
+      [
+        "scripts/checks/ci-topology.ts",
+        "tests/checks/ci-checks.test.ts",
+        "tests/structure/ci-topology-pin.test.ts",
+        "tests/checks/merge-suite-discovery.test.ts",
+        "tests/checks/namespace-gate-binding.test.ts",
+        "tests/checks/privacy-ci-wiring.test.ts",
+        "tests/checks/license-ci-binding.test.ts",
+        "tests/checks/id-prefix-register-binding.test.ts",
+        "tests/checks/ci-wiring.test.ts",
+        "tests/gate/changeset-precheck-wiring.test.ts",
+        "tests/checks/milestone-workflow.test.ts",
+      ].sort(),
+    );
+  }, 30_000);
+
+  test("fault 3 removes the retired-phase check from the package.json check chain", () => {
+    const outcome = runFault((root) => {
+      const path = join(root, "package.json");
+      const manifest = JSON.parse(readFileSync(path, "utf8")) as {
+        scripts?: Record<string, string>;
+      };
+      const chain = manifest.scripts?.check ?? "";
+      const mutated = chain.replace(` && ${RETIRED_PHASE_COMMAND}`, "");
+      expect(mutated).not.toBe(chain);
+      if (manifest.scripts !== undefined) manifest.scripts.check = mutated;
+      writeFileSync(path, JSON.stringify(manifest, null, 2));
+    });
+    expect(outcome.red).toEqual(
+      [
+        "tests/checks/ci-checks.test.ts",
+        "tests/checks/privacy-ci-wiring.test.ts",
+        "tests/checks/license-ci-binding.test.ts",
+        "tests/checks/milestone-gate.test.ts",
+        "tests/gate/gate-wiring-invariants.test.ts",
+        "tests/gate/changeset-precheck-wiring.test.ts",
+      ].sort(),
+    );
+  }, 30_000);
+
+  test("fault 4 removes the documented ceo-loop.sh fallback from the temporary tree copy", () => {
+    const outcome = runFault((root) => {
+      unlinkSync(join(root, "scripts/ceo-loop.sh"));
+    });
+    expect(outcome.red).toEqual(
+      [
+        "scripts/checks/retired-consumer-inventory.ts",
+        "scripts/checks/retired-phase-callers.ts",
+        "tests/checks/retired-consumer-inventory.test.ts",
+        "tests/checks/retired-phase-callers.test.ts",
+      ].sort(),
+    );
+  }, 30_000);
+
+  test("fault 5 regresses the v3 envelope writer to v2-only in the temporary copy", () => {
+    const outcome = runFault((root) => {
+      const path = join(root, "packages/adapters/src/file/capsule.ts");
+      const source = readFileSync(path, "utf8");
+      const mutated = source.replaceAll("CAPSULE_SCHEMA_ID", "CAPSULE_V2_SCHEMA_ID");
+      expect(mutated).not.toContain("CAPSULE_SCHEMA_ID");
+      writeFileSync(path, mutated);
+    });
+    expect(outcome.red).toEqual(
+      [
+        "scripts/checks/retired-consumer-inventory.ts",
+        "tests/checks/retired-consumer-inventory.test.ts",
+      ].sort(),
+    );
+  }, 30_000);
 });

@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-467"
-revision: 31
-generatedBy: "contract set@0.1.0"
+revision: 32
+generatedBy: "contract revise@0.1.0"
 title: "CI-job wiring and the declared CI topology pin surface"
 kind: "feature"
 changeType: "ci"
@@ -125,7 +125,7 @@ work:
   phases:
     - id: "PH-01"
       title: "Add the invariant-check CI job and update topology pins"
-      goal: "The new additions-only ts-retired-checks job uses SHA-pinned checkout, Bun setup and pnpm setup/install and runs both retired-surface checks directly, every CI topology pin fixture, exact literal, count and checkNames moves to the twenty-five-job set, the exact CI job battery and five-fault mutation battery are asserted statically in tests/checks/ci-checks.test.ts, and the mapped local job mirrors are exercised before handover."
+      goal: "The new additions-only ts-retired-checks job uses SHA-pinned checkout, Bun setup and pnpm setup/install and runs both retired-surface checks directly, every CI topology pin fixture, exact literal, count and checkNames moves to the twenty-five-job set, the exact CI job battery and five-fault mutation battery are asserted statically in tests/checks/ci-checks.test.ts, the five-package minor changeset exists before the local mirrors run, and the mapped local job mirrors are exercised before handover."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
       paths:
         - ".github/workflows/ci.yml"
@@ -135,15 +135,16 @@ work:
         - "tests/checks/id-prefix-register-binding.test.ts"
         - "tests/structure/ci-topology-pin.test.ts"
         - "tests/checks/ci-wiring.test.ts"
+        - {path: ".changeset/gh-467-ci-job-wiring-and-ci-topology-pin-surface-minor.md", edit: "add"}
       steps:
         - id: "PH-01-S01"
-          action: "Add the additions-only ts-retired-checks job (display name TS retired-surface invariants, SHA-pinned actions/checkout@11d5960a326750d5838078e36cf38b85af677262 fetch-depth: 0, oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 bun-version: ${{ env.BUN_VERSION }}, pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 and pnpm install --frozen-lockfile, permissions contents: read, no bypass construct, run line directly running bun run scripts/checks/retired-phase-callers.ts and bun run scripts/checks/retired-consumer-inventory.ts) to .github/workflows/ci.yml; add ts-retired-checks to TS_JOBS in scripts/checks/ci-topology.ts; add it to the ci.yml jobs array and updated checkNames (13 names for tests/checks/ci-checks.test.ts) in tests/fixtures/pins/workflow-topology.json; update the TS_JOBS literals in tests/checks/ci-checks.test.ts and tests/checks/id-prefix-register-binding.test.ts, the toHaveLength(24) counts in tests/structure/ci-topology-pin.test.ts and tests/checks/ci-wiring.test.ts (with its twenty-four to twenty-five test title), and the TS_JOBS test title."
+          action: "Add the additions-only ts-retired-checks job (display name TS retired-surface invariants; pinned checkout with fetch-depth: 0, setup-bun with env.BUN_VERSION, pnpm setup and frozen-lockfile install; contents: read; no bypass; direct run lines bun run scripts/checks/retired-phase-callers.ts and retired-consumer-inventory.ts) to .github/workflows/ci.yml; add ts-retired-checks to TS_JOBS in scripts/checks/ci-topology.ts; add it to the ci.yml jobs and checkNames (13 names) in tests/fixtures/pins/workflow-topology.json; update TS_JOBS literals, toHaveLength(24) counts and titles in tests/checks/ci-checks.test.ts, tests/checks/id-prefix-register-binding.test.ts, tests/structure/ci-topology-pin.test.ts and tests/checks/ci-wiring.test.ts."
           verify: [{cite: "cmd-topology-pins"}, {cite: "cmd-retired-checks"}]
         - id: "PH-01-S02"
-          action: "Extend tests/checks/ci-checks.test.ts with top-level describes CI job battery and retired-surface mutation battery (updating checkNames in tests/fixtures/pins/workflow-topology.json to the 13 names in the same step): assert the new job shape including pinned checkout, setup-bun and pnpm setup/install and direct run lines, the twenty-five-job pin surface, each of the five listed battery jobs once with its AC-03 run line and no other job added or removed, the new job id and display name as preflight gate names and the display name TS retired-surface invariants as the verify-gates expected job (id only as fallback), and the five faults applied to temporary copies with the exact red-check and non-red-check sets AC-04 names."
+          action: "Add .changeset/gh-467-ci-job-wiring-and-ci-topology-pin-surface-minor.md naming @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor for the release-affecting ci.yml change. Extend tests/checks/ci-checks.test.ts with top-level describes CI job battery and retired-surface mutation battery (updating checkNames in tests/fixtures/pins/workflow-topology.json to 13 names): assert the new job shape with pinned checkout, setup-bun, pnpm setup/install and direct run lines, the twenty-five-job pin surface, each of the five battery jobs once with its AC-03 run line and no other job added or removed, the new job id/display name as preflight gate names and display name as verify-gates expected job (id fallback), and the five faults on temporary copies with AC-04 red/non-red sets."
           verify: [{cite: "cmd-topology-pins"}]
         - id: "PH-01-S03"
-          action: "Run the five mapped local job mirrors locally (pnpm typecheck; pnpm test; bun run scripts/checks/ci-topology.ts; pnpm check; both direct retired-surface check scripts) before handover and stop and report if any mirror exits non-zero. AC-03/PROOF-03's testable obligation is the static run-line mapping asserted by TC-03 in tests/checks/ci-checks.test.ts."
+          action: "Run the five mapped local job mirrors locally (pnpm typecheck; pnpm test; bun run scripts/checks/ci-topology.ts; pnpm check; both direct retired-surface check scripts) after the changeset add, before handover, and stop and report if any mirror exits non-zero. AC-03/PROOF-03's testable obligation is the static run-line mapping asserted by TC-03 in tests/checks/ci-checks.test.ts."
           verify: [{cite: "cmd-topology-pins"}, {cite: "cmd-retired-checks"}]
       verify: [{cite: "cmd-topology-pins"}, {cite: "cmd-retired-checks"}]
       dependsOn: []
@@ -152,20 +153,19 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Reconcile current truth and publish the release"
-      goal: "The three current-truth pages state the twenty-five-job set, the enumerated eighteen-job ts-* list, the new job's direct check invocation and no stale job-set or Sixteen-list claim, the docs and changeset assertions run in tests/checks/doc-conformance.test.ts, the five-package minor changeset exists, the post-merge observation home is declared, the irreversible changeset owner gate and rollback plan plus the decision-61 workflow owner gate are answered and recorded under CEO-agent delegated authority with revision-less signature event seq 104, and the aggregate release gate is recorded green; this final phase owns the spec-reconciliation and release obligations."
+      goal: "The three current-truth pages state the twenty-five-job set, the enumerated eighteen-job ts-* list, the new job's direct check invocation and no stale job-set or Sixteen-list claim, the docs assertions run in tests/checks/doc-conformance.test.ts, the five-package minor changeset added in PH-01 is verified, the post-merge observation home is declared, the irreversible changeset owner gate and rollback plan plus the decision-61 workflow owner gate are answered and recorded under CEO-agent delegated authority with revision-less signature event seq 104, and the aggregate release gate is recorded green; this final phase owns the spec-reconciliation and release obligations."
       criteria: ["AC-05", "AC-06", "AC-07", "AC-08"]
       paths:
         - "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
         - "doc/spec/features/feature-verify-gates.md"
         - "doc/spec/features/feature-quality-gates-and-pr.md"
         - "tests/checks/doc-conformance.test.ts"
-        - {path: ".changeset/gh-467-ci-job-wiring-and-ci-topology-pin-surface-minor.md", edit: "add"}
       steps:
         - id: "PH-02-S01"
           action: "Reconcile doc/spec/features/feature-monorepo-scaffold-toolchain.md lines 208-211 (the enumerated ts-* list names all eighteen TypeScript jobs including ts-namespace-tree and ts-retired-checks, with no Sixteen statement) and lines 220-222 (job set is now twenty-five jobs, eighteen TypeScript and seven bash, ts-retired-checks and its display name added by #467, additions-only, both checks run directly), doc/spec/features/feature-verify-gates.md line 180 (twenty-five jobs), and doc/spec/features/feature-quality-gates-and-pr.md lines 67 and 71 (the new job runs both retired-surface checks; concurrency and trigger statement reconciled), and extend tests/checks/doc-conformance.test.ts with assertions over the three pages (including the full eighteen-job ts-* enumeration), the pin fixture and the changeset."
           verify: [{cite: "cmd-doc-tests"}]
         - id: "PH-02-S02"
-          action: "Add .changeset/gh-467-ci-job-wiring-and-ci-topology-pin-surface-minor.md naming @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor for the release-affecting ci.yml change; record the rollback plan for the added changeset (delete that changeset file or revert the change commit before release, with the ci.yml job and pin updates reverting together and no state migration); record the post-merge observation home as one pm-notes closeout notes entry appended after merge and gating nothing; and record the owner-gate answers already present under CEO-agent delegated authority in commits a4c1a1113 (question ref 1 decision-61 .github/workflows/ci.yml sign-off), 6ce154a46 (question ref 2 irreversible changeset sign-off including rollback plan, revision-less change.classified event seq 104) and 3f2048f1a (question ref 3 escalation proceed), with open-items revision 6 questions [] and no new owner-gate question fabricated."
+          action: "Verify the existing .changeset/gh-467-ci-job-wiring-and-ci-topology-pin-surface-minor.md from PH-01 names @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor; record the rollback plan (delete that file or revert the change commit before release; ci.yml and pin updates revert together; no state migration); record the post-merge observation home as one pm-notes closeout notes entry appended after merge and gating nothing; and record the owner-gate answers under CEO-agent delegated authority in commits a4c1a1113 (question 1 decision-61 ci.yml sign-off), 6ce154a46 (question 2 irreversible changeset sign-off including rollback plan, revision-less event seq 104) and 3f2048f1a (question 3 proceed), open-items revision 6 questions []."
           verify: [{cite: "cmd-doc-tests"}]
         - id: "PH-02-S03"
           action: "Run the aggregate release gate and record the spec-reconciliation and release verdicts; record DoD and PR owner-gate evidence from the recorded signed state: both question ref 1 and question ref 2 answers and the revision-less irreversible signature event seq 104 are present in the recorded commits and open-items revision 6 history (questions []; internal ownerGatesCleared guard fact true; brief change irreversible sign-off add-on met), and record both questions' answers explicitly rather than relying on ownerGatesCleared alone; append the post-merge observation once by the PM to the pm-notes closeout notes entry after merge; it is never a pre-merge gate."
