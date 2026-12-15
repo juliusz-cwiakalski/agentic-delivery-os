@@ -11,17 +11,9 @@
  */
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { type CliStreams, runCli } from "../../packages/cli/src/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
 import {
@@ -162,12 +154,16 @@ const makeRealRepoHarness = (label: string) => {
     DEFAULT_MODE_PROVIDER_PROFILES_CONFIG,
   );
   const home = mkdtempSync(join(root, "home"));
-  const stateDirectory = cloneScopeFor({
+  const hostRoot = join(home, brand.stateDirectoryName);
+  const scopeOutcome = cloneScopeFor({
     cwd: repo,
-    hostRoot: join(home, brand.stateDirectoryName),
+    hostRoot,
     home,
     brand,
-  }).scope.stateLocation;
+  });
+  const stateDirectory = scopeOutcome.scope.stateLocation;
+  const projectKey =
+    scopeOutcome.scope.kind === "project" ? scopeOutcome.scope.cloneKey : "unbound";
   const sessionSpawns: {
     readonly file: string;
     readonly cwd: string;
@@ -257,6 +253,8 @@ const makeRealRepoHarness = (label: string) => {
   };
   return {
     repo,
+    hostRoot,
+    projectKey,
     store,
     run,
     sessionSpawns,
@@ -271,9 +269,12 @@ describe("GH-495 TC-03 a worktree record recovers a dead CLI's lane and work", (
     try {
       const ref = "GH-495";
       const path = resolveLaneWorktreePlacement({
-        physicalCheckoutRoot: realpathSync(harness.repo),
+        hostRoot: harness.hostRoot,
+        projectKey: harness.projectKey,
         ref,
       }).worktreePath;
+      expect(path).toBe(join(harness.hostRoot, "worktrees", harness.projectKey, ref));
+      mkdirSync(dirname(path), { recursive: true });
       harness.git(harness.repo, ["worktree", "add", "--detach", path, "main-tools"]);
       const headBefore = harness.git(path, ["rev-parse", "HEAD"]);
       writeFileSync(join(path, "wip.txt"), "uncommitted work\n");

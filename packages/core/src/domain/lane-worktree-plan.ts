@@ -1,9 +1,10 @@
 /**
- * The lane worktree plan (GH-404 F-2, F-3, DM-3; DEC-6, NFR-7).
+ * The lane worktree plan (GH-404 F-2, F-3, DM-3; GH-528 DEC-01, DEC-02; DEC-6,
+ * NFR-7).
  *
- * Pure domain over injected, already-resolved PHYSICAL paths: the
- * deterministic worktree path scheme `<worktree-root>/<checkout-basename>-<ref>`,
- * the sibling-of-main-checkout default root, the ordered provisioning steps
+ * Pure domain over injected, already-resolved paths: the deterministic
+ * managed worktree path scheme `<worktree-root>/<project-key>/<ref>`, the
+ * default root `<host-root>/worktrees`, the ordered provisioning steps
  * executed strictly before the first lane phase, the lane-log sweep scope with
  * its declared byte cap (Decision 3: the lane's logs are the runner-log
  * directories; the gate temporary directory is ephemeral scratch, deleted
@@ -11,8 +12,7 @@
  * dependency binaries lead `PATH`, the gate temporary directory anchored
  * inside the worktree with the evidence literal `$PWD/tmp/tmpdir` unchanged
  * because the lane's working directory IS the worktree). No I/O, no spawn, no
- * clock, no configuration reads; symlinked aliases never enter — callers
- * resolve real paths before calling.
+ * clock, no configuration reads; callers resolve paths before calling.
  *
  * Branch model (review remediation, Decision 1): the lane worktree is
  * provisioned DETACHED at the base tip and NO lane branch is ever created.
@@ -91,33 +91,38 @@ export const checkoutBasenameOf = (path: string): string => {
 };
 
 /**
- * The default worktree root: the parent of the clone's PHYSICAL location, so
- * each lane worktree lands as a sibling of the main checkout (DM-3). The input
- * is the already-resolved real path — an alias resolved here would defeat
- * NFR-7, so none is ever taken.
+ * The default worktree root: `<host-root>/worktrees`, the managed hierarchy
+ * outside the checkout parent workspace (GH-528 DEC-01). The host root is the
+ * already-resolved state root.
  */
-export const defaultLaneWorktreeRoot = (input: { readonly physicalCheckoutRoot: string }): string =>
-  parentDirectory(input.physicalCheckoutRoot);
-
-/** The effective worktree root: the explicit `lane.worktree-root` setting wins; absent takes the sibling default (DM-3). */
-export const resolveLaneWorktreeRoot = (input: {
-  readonly configuredRoot?: string;
-  readonly physicalCheckoutRoot: string;
-}): string =>
-  input.configuredRoot === undefined
-    ? defaultLaneWorktreeRoot({ physicalCheckoutRoot: input.physicalCheckoutRoot })
-    : trimTrailingSeparators(input.configuredRoot);
+export const defaultLaneWorktreeRoot = (input: { readonly hostRoot: string }): string =>
+  `${trimTrailingSeparators(input.hostRoot)}/worktrees`;
 
 /**
- * The deterministic lane worktree path: `<worktree-root>/<checkout-basename>-<ref>`
- * (F-2). Both roots and the basename arrive already resolved to physical paths.
+ * The effective worktree root: the explicit `lane.worktree-root` setting wins;
+ * absent requires the resolved host root and takes the managed default
+ * (GH-528 DEC-01).
+ */
+export const resolveLaneWorktreeRoot = (
+  input:
+    | { readonly configuredRoot: string; readonly hostRoot?: string }
+    | { readonly configuredRoot?: undefined; readonly hostRoot: string },
+): string =>
+  input.configuredRoot !== undefined
+    ? trimTrailingSeparators(input.configuredRoot)
+    : defaultLaneWorktreeRoot({ hostRoot: input.hostRoot });
+
+/**
+ * The deterministic managed lane worktree path:
+ * `<worktree-root>/<project-key>/<ref>` (GH-528 DEC-01). The worktree root,
+ * the clone identity key (literal `unbound` outside project scope) and the
+ * ref arrive already resolved.
  */
 export const laneWorktreePath = (input: {
   readonly worktreeRoot: string;
-  readonly physicalCheckoutRoot: string;
+  readonly projectKey: string;
   readonly ref: string;
-}): string =>
-  `${trimTrailingSeparators(input.worktreeRoot)}/${checkoutBasenameOf(input.physicalCheckoutRoot)}-${input.ref}`;
+}): string => `${trimTrailingSeparators(input.worktreeRoot)}/${input.projectKey}/${input.ref}`;
 
 /** The derived lane environment for one worktree lane (F-3). */
 export type LaneWorktreeEnvironment = {

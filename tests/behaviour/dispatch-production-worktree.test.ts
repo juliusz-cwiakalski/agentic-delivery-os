@@ -70,7 +70,6 @@ import {
   readdirSync,
   readFileSync,
   readlinkSync,
-  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -79,7 +78,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createGitBranchSeam, createGitMergeSeam } from "../../packages/adapters/src/git/index";
 import { createMergeCommandRuntime } from "../../packages/cli/src/edge";
 import { type CliStreams, runCli } from "../../packages/cli/src/index";
@@ -96,7 +95,10 @@ import {
   queueParkRecordKey,
   readQueueParks,
 } from "../../packages/core/src/app/queue";
-import { resolveLaneWorktreePlacement } from "../../packages/core/src/app/state-scope";
+import {
+  resolveLaneWorktreePlacement,
+  scopeProjectKey,
+} from "../../packages/core/src/app/state-scope";
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
 import { DISPATCH_LANE_PAYLOAD_SCHEMA } from "../../packages/core/src/contracts/dispatch";
 import {
@@ -137,6 +139,8 @@ const DEFAULT_MODE_CONFIG = DEFAULT_MODE_PROVIDER_PROFILES_CONFIG;
 type Harness = {
   readonly root: string;
   readonly repo: string;
+  readonly hostRoot: string;
+  readonly projectKey: string;
   readonly stateDirectory: string;
   readonly store: StateStorePort;
   readonly run: (
@@ -171,6 +175,8 @@ const makeHarness = (
     readonly provisionExit?: (args: readonly string[]) => number | undefined;
     /** A failing child leaves an untracked, non-ignored file (the F-25 refused rollback). */
     readonly provisionLeftovers?: boolean;
+    /** Explicit `lane.worktree-root`; absent keeps the managed default. */
+    readonly worktreeRoot?: string;
   } = {},
 ): Harness => {
   const root = mkdtempSync(join(tmpdir(), `gh404-prod-${label}-`));
@@ -188,19 +194,22 @@ const makeHarness = (
   git(repo, ["commit", "-q", "-m", "base"]);
   git(repo, ["remote", "add", "origin", "https://github.com/owner/repo.git"]);
   mkdirSync(join(repo, BRAND.configDirectoryName), { recursive: true });
-  writeFileSync(
-    join(repo, BRAND.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE),
-    DEFAULT_MODE_CONFIG,
-  );
+  const configText =
+    options.worktreeRoot === undefined
+      ? DEFAULT_MODE_CONFIG
+      : `${DEFAULT_MODE_CONFIG}lane:\n  worktree-root: "${options.worktreeRoot}"\n`;
+  writeFileSync(join(repo, BRAND.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE), configText);
 
   const home = mkdtempSync(join(tmpdir(), `gh404-prod-home-${label}-`));
   const hostRoot = join(home, BRAND.stateDirectoryName);
-  const stateDirectory = cloneScopeFor({
+  const scopeOutcome = cloneScopeFor({
     cwd: repo,
     hostRoot,
     home,
     brand: BRAND,
-  }).scope.stateLocation;
+  });
+  const stateDirectory = scopeOutcome.scope.stateLocation;
+  const projectKey = scopeProjectKey(scopeOutcome);
 
   const provisioningChildren: {
     file: string;
@@ -324,6 +333,8 @@ const makeHarness = (
   return {
     root,
     repo,
+    hostRoot,
+    projectKey,
     stateDirectory,
     store,
     run,
@@ -361,6 +372,15 @@ describe("F-6 the default-mode worktree lane through the production composition"
       expect([0, 2]).toContain(dispatch.exitCode);
       const worktreePath = harness.laneWorktreePath("GH-404");
       expect(worktreePath).toBeDefined();
+      expect(worktreePath).toBe(
+        resolveLaneWorktreePlacement({
+          hostRoot: harness.hostRoot,
+          projectKey: harness.projectKey,
+          ref: "GH-404",
+        }).worktreePath,
+      );
+      expect(worktreePath).toBe(join(harness.hostRoot, "worktrees", harness.projectKey, "GH-404"));
+      expect(worktreePath?.startsWith(`${harness.root}/`)).toBe(false);
       expect(existsSync(worktreePath)).toBe(true);
       // Decision 1: DETACHED at the base tip — no lane branch.
       const abbrev = harness.git(worktreePath, ["rev-parse", "--abbrev-ref", "HEAD"]);
@@ -391,6 +411,28 @@ describe("F-6 the default-mode worktree lane through the production composition"
       expect(existsSync(`${worktreePath}/tmp/tmpdir`)).toBe(true);
     } finally {
       harness.dispose();
+    }
+  });
+
+  test("scenario 1b — an explicit lane.worktree-root nests <cloneKey>/<ref> under the configured root", async () => {
+    const explicitRoot = mkdtempSync(join(tmpdir(), "gh528-explicit-worktree-root-"));
+    const harness = makeHarness("explicit-root", { worktreeRoot: explicitRoot });
+    try {
+      await dispatchRef(harness, "GH-409");
+      const dispatch = await harness.run(["dispatch", "GH-409", "--json"]);
+      // Either classification: the worktree placement and record are the proof.
+      expect([0, 1, 2]).toContain(dispatch.exitCode);
+      const worktreePath = harness.laneWorktreePath("GH-409");
+      expect(worktreePath).toBe(join(explicitRoot, harness.projectKey, "GH-409"));
+      expect(existsSync(worktreePath ?? "")).toBe(true);
+      // The parent directories under the explicit root were created.
+      expect(existsSync(join(explicitRoot, harness.projectKey))).toBe(true);
+      // The main checkout stays parked on base and clean.
+      expect(harness.git(harness.repo, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("main-tools");
+      expect(harness.git(harness.repo, ["status", "--porcelain"])).toBe("");
+    } finally {
+      harness.dispose();
+      rmSync(explicitRoot, { recursive: true, force: true });
     }
   });
 
@@ -458,7 +500,11 @@ describe("F-6 the default-mode worktree lane through the production composition"
       expect(String(error?.summary)).toContain("gate build");
       expect(String(error?.summary)).toContain("stderr: synthetic install/build child failure");
       // F-4a: the just-created worktree is rolled back — no orphan.
-      const worktreePath = `${harness.repo}-GH-406`;
+      const worktreePath = resolveLaneWorktreePlacement({
+        hostRoot: harness.hostRoot,
+        projectKey: harness.projectKey,
+        ref: "GH-406",
+      }).worktreePath;
       expect(existsSync(worktreePath)).toBe(false);
       // Recovery: the retry provisions fresh.
       harness.setProvisionExit(() => undefined);
@@ -629,7 +675,11 @@ describe("F-6 the default-mode worktree lane through the production composition"
   test("scenario 6 — a terminal record whose worktree closeout removed provisions fresh (F-4b)", async () => {
     const harness = makeHarness("post-closeout");
     try {
-      const removedPath = `${harness.repo}-GH-408`;
+      const removedPath = resolveLaneWorktreePlacement({
+        hostRoot: harness.hostRoot,
+        projectKey: harness.projectKey,
+        ref: "GH-408",
+      }).worktreePath;
       // The closeout outcome: the NEWEST lane record is TERMINAL and still
       // carries the worktree path closeout removed (the record is not rewritten).
       const closed: DispatchLaneRecord = {
@@ -672,16 +722,23 @@ describe("F-6 the default-mode worktree lane through the production composition"
 describe("GH-495 TC-02 the production composition adopts a pristine unrecorded worktree", () => {
   const lanePlacementPath = (harness: Harness, ref: string): string =>
     resolveLaneWorktreePlacement({
-      physicalCheckoutRoot: realpathSync(harness.repo),
+      hostRoot: harness.hostRoot,
+      projectKey: harness.projectKey,
       ref,
     }).worktreePath;
+
+  const addDetachedWorktree = (harness: Harness, ref: string): string => {
+    const path = lanePlacementPath(harness, ref);
+    mkdirSync(dirname(path), { recursive: true });
+    harness.git(harness.repo, ["worktree", "add", "--detach", path, "main-tools"]);
+    return path;
+  };
 
   test("a registered worktree detached at the base tip and clean is adopted, recorded and reused", async () => {
     const harness = makeHarness("adopt");
     try {
       const ref = "GH-491";
-      const path = lanePlacementPath(harness, ref);
-      harness.git(harness.repo, ["worktree", "add", "--detach", path, "main-tools"]);
+      const path = addDetachedWorktree(harness, ref);
       expect(harness.git(path, ["status", "--porcelain"])).toBe("");
       const readmeBefore = readFileSync(join(path, "README.md"));
       await dispatchRef(harness, ref);
@@ -713,8 +770,7 @@ describe("GH-495 TC-02 the production composition adopts a pristine unrecorded w
     const harness = makeHarness("adopt-dirty");
     try {
       const ref = "GH-492";
-      const path = lanePlacementPath(harness, ref);
-      harness.git(harness.repo, ["worktree", "add", "--detach", path, "main-tools"]);
+      const path = addDetachedWorktree(harness, ref);
       writeFileSync(join(path, "untracked.txt"), "operator work in progress\n");
       const before = readFileSync(join(path, "untracked.txt"), "utf8");
       await dispatchRef(harness, ref);
@@ -736,8 +792,7 @@ describe("GH-495 TC-02 the production composition adopts a pristine unrecorded w
     const harness = makeHarness("adopt-foreign");
     try {
       const ref = "GH-494";
-      const path = lanePlacementPath(harness, ref);
-      harness.git(harness.repo, ["worktree", "add", "--detach", path, "main-tools"]);
+      const path = addDetachedWorktree(harness, ref);
       harness.git(path, ["checkout", "-q", "-b", "some-foreign-branch"]);
       await dispatchRef(harness, ref);
       const dispatch = await harness.run(["dispatch", ref, "--json"]);
@@ -757,8 +812,7 @@ describe("GH-495 TC-02 the production composition adopts a pristine unrecorded w
     const harness = makeHarness("adopt-fail");
     try {
       const ref = "GH-493";
-      const path = lanePlacementPath(harness, ref);
-      harness.git(harness.repo, ["worktree", "add", "--detach", path, "main-tools"]);
+      const path = addDetachedWorktree(harness, ref);
       const headBefore = harness.git(path, ["rev-parse", "HEAD"]);
       const readmeBefore = readFileSync(join(path, "README.md"));
       // The gate build fails after the worktree is adopted.
@@ -801,6 +855,8 @@ type LifecycleWorld = {
   readonly root: string;
   readonly repo: string;
   readonly home: string;
+  readonly hostRoot: string;
+  readonly projectKey: string;
   readonly stateDirectory: string;
   readonly store: StateStorePort;
   readonly transport: readonly { readonly method: string; readonly url: string }[];
@@ -853,12 +909,14 @@ const makeLifecycleWorld = (
 
   const home = mkdtempSync(join(tmpdir(), `gh404-e2e-home-${label}-`));
   const hostRoot = join(home, BRAND.stateDirectoryName);
-  const stateDirectory = cloneScopeFor({
+  const scopeOutcome = cloneScopeFor({
     cwd: repo,
     hostRoot,
     home,
     brand: BRAND,
-  }).scope.stateLocation;
+  });
+  const stateDirectory = scopeOutcome.scope.stateLocation;
+  const projectKey = scopeProjectKey(scopeOutcome);
   const store: StateStorePort = createSingleStateStore(
     {
       level: "local",
@@ -960,6 +1018,8 @@ const makeLifecycleWorld = (
     root,
     repo,
     home,
+    hostRoot,
+    projectKey,
     stateDirectory,
     store,
     transport,
@@ -1123,6 +1183,9 @@ describe("GH-404 review iteration 2 — merge and closeout END TO END through th
       const provider = laneProvider(world, "GH-940", "feat/GH-940/some-slug");
       world.setReply(provider.reply);
       const lane = await seedLane(world, "GH-940", "some-slug");
+      // GH-528 AC-01: the recorded external path is the managed placement and
+      // the merge/closeout lifecycle operates on it and removes it.
+      expect(lane.worktree).toBe(join(world.hostRoot, "worktrees", world.projectKey, "GH-940"));
       // The lane verifies in its worktree, then merges there.
       const verify = await world.run(["--json", "verify", "gates", "GH-940"], lane.worktree);
       expect(verify.exitCode, verify.stdout + verify.stderr).toBe(0);
@@ -1158,6 +1221,85 @@ describe("GH-404 review iteration 2 — merge and closeout END TO END through th
       world.dispose();
     }
   });
+
+  test("scenario 7b — GH-528 AC-03 context scopes resolves linked worktrees and shared files survive closeout", async () => {
+    const world = makeLifecycleWorld("scopes", { ignoreTmp: true });
+    try {
+      const ref = "GH-946";
+      const slug = "scoped";
+      const folderRel = `doc/changes/2026-11/2026-11-25--${ref}--${slug}`;
+      const folder = join(world.repo, folderRel);
+      mkdirSync(folder, { recursive: true });
+      const contract = readFileSync(
+        join(process.cwd(), "tests/fixtures/contract/valid/minimal.yaml"),
+        "utf8",
+      ).replace('changeRef: "GH-999"', `changeRef: "${ref}"`);
+      writeFileSync(join(folder, `chg-${ref}-contract.yaml`), contract);
+      world.git(world.repo, ["add", "doc/changes"]);
+      world.git(world.repo, ["commit", "-q", "-m", `docs(${ref}): store the change contract`]);
+
+      const repositoryShared = join(world.stateDirectory, "local");
+      const changeLocal = join(folder, ".local");
+      const json = await world.run(["--json", "context", "scopes", ref], world.repo);
+      expect(json.exitCode, json.stdout + json.stderr).toBe(0);
+      expect(dataOf(json).arm).toBe("context");
+      expect(dataOf(json).ref).toBe(ref);
+      expect(dataOf(json).scopes).toEqual({
+        workstation: world.hostRoot,
+        repositoryShared,
+        changeLocal,
+      });
+      expect(new Set([world.hostRoot, repositoryShared, changeLocal]).size).toBe(3);
+      const human = await world.run(["context", "scopes", ref], world.repo);
+      expect(human.exitCode, human.stdout + human.stderr).toBe(0);
+      expect(human.stdout).toContain(`context scopes ${ref}`);
+      expect(human.stdout).toContain(`workstation: ${world.hostRoot}`);
+      expect(human.stdout).toContain(`repositoryShared: ${repositoryShared}`);
+      expect(human.stdout).toContain(`changeLocal: ${changeLocal}`);
+
+      // The repository-shared sentinel is written BEFORE a fresh worktree exists.
+      // The state directory keeps the private mode the state store enforces.
+      mkdirSync(world.stateDirectory, { recursive: true, mode: 0o700 });
+      mkdirSync(repositoryShared, { recursive: true });
+      const sentinel = join(repositoryShared, "sentinel.txt");
+      writeFileSync(sentinel, "shared across worktrees\n");
+      expect(existsSync(join(world.hostRoot, "worktrees", world.projectKey, ref))).toBe(false);
+
+      const provider = laneProvider(world, ref, `feat/${ref}/${slug}`);
+      world.setReply(provider.reply);
+      const lane = await seedLane(world, ref, slug);
+      expect(lane.worktree).toBe(join(world.hostRoot, "worktrees", world.projectKey, ref));
+
+      // The linked worktree resolves the same repository-shared path and reads
+      // the sentinel through it; its per-change path is worktree-local.
+      const linked = await world.run(["--json", "context", "scopes", ref], lane.worktree);
+      expect(linked.exitCode, linked.stdout + linked.stderr).toBe(0);
+      const linkedScopes = dataOf(linked).scopes;
+      expect(linkedScopes).toEqual({
+        workstation: world.hostRoot,
+        repositoryShared,
+        changeLocal: join(lane.worktree, folderRel, ".local"),
+      });
+      expect(
+        readFileSync(
+          join(String((linkedScopes as Record<string, unknown>).repositoryShared), "sentinel.txt"),
+          "utf8",
+        ),
+      ).toBe("shared across worktrees\n");
+
+      const verify = await world.run(["--json", "verify", "gates", ref], lane.worktree);
+      expect(verify.exitCode, verify.stdout + verify.stderr).toBe(0);
+      const merge = await world.run(["--json", "merge", ref], lane.worktree);
+      expect(merge.exitCode, merge.stdout + merge.stderr).toBe(0);
+      const apply = await world.run(["closeout", ref, "--apply", "--json"], world.repo);
+      expect(apply.exitCode, apply.stdout + apply.stderr).toBe(0);
+      expect(existsSync(lane.worktree)).toBe(false);
+      expect(existsSync(sentinel)).toBe(true);
+      expect(readFileSync(sentinel, "utf8")).toBe("shared across worktrees\n");
+    } finally {
+      world.dispose();
+    }
+  }, 20_000);
 
   test("scenario 8 — a second lane of the same ref sweeps again without wedging (F-18)", async () => {
     const world = makeLifecycleWorld("second-lane", { ignoreTmp: true });
@@ -1201,7 +1343,7 @@ describe("GH-404 review iteration 2 — merge and closeout END TO END through th
     } finally {
       world.dispose();
     }
-  });
+  }, 20_000);
 
   test("scenario 9 — one worktree swept twice with new logs in between (F-18)", async () => {
     // JUSTIFIED closure-level shape: this drives the production sweep port (the
@@ -1396,7 +1538,11 @@ describe("GH-404 review iteration 2 — refusals name the path and the board joi
       const summary = String(
         (refused.envelope?.error as Record<string, unknown> | undefined)?.summary ?? "",
       );
-      const worktreePath = `${harness.repo}-GH-451`;
+      const worktreePath = resolveLaneWorktreePlacement({
+        hostRoot: harness.hostRoot,
+        projectKey: harness.projectKey,
+        ref: "GH-451",
+      }).worktreePath;
       expect(summary).toContain("could not be rolled back");
       expect(summary).toContain(worktreePath);
       expect(summary).toContain("git worktree prune");

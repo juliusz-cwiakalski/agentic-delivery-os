@@ -78,3 +78,15 @@ export const renderContextSectionText = (data: unknown): string | undefined => {
   ];
   return out.join("\n");
 };
+
+/** Render the three resolved local-state scopes for a person. */
+export const renderContextScopesText = (data: unknown): string | undefined => {
+  if (!isRecord(data) || data.arm !== "context" || !isRecord(data.scopes)) return undefined;
+  const scopes = data.scopes;
+  return [
+    `context scopes ${line(data.ref) ?? ""}`,
+    `workstation: ${line(scopes.workstation) ?? "?"}`,
+    `repositoryShared: ${line(scopes.repositoryShared) ?? "?"}`,
+    `changeLocal: ${line(scopes.changeLocal) ?? "?"}`,
+  ].join("\n");
+};

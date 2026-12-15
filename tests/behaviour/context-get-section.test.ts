@@ -11,6 +11,7 @@ import {
   type ContextCommandRuntime,
   createContextCommandDefinition,
 } from "../../packages/cli/src/commands/context";
+import { renderContextScopesText } from "../../packages/cli/src/output/context-text";
 
 const document: ContractDocument = {
   schemaVersion: "change.contract.v1",
@@ -54,6 +55,11 @@ const document: ContractDocument = {
 const records: ReadTelemetryRecord[] = [];
 const runtime: ContextCommandRuntime = {
   read: (ref) => ({ ok: true, ref, folder: "folder", file: "file", text: "", document }),
+  scopes: (_ref, changeFolder) => ({
+    workstation: "/host/.jaiship-state",
+    repositoryShared: "/host/.jaiship-state/projects/clone-key/local",
+    changeLocal: `${changeFolder}/.local`,
+  }),
   nowIso: () => "2026-12-07T00:00:00.000Z",
   appendRead: (record) => {
     records.push(record);
@@ -115,5 +121,49 @@ describe("TC-05 context get serves one section and records the fetch", () => {
     ]);
     expect(result.error).toBeDefined();
     expect(records).toHaveLength(0);
+  });
+});
+
+describe("GH-528 TC-03 context scopes serves the three resolved local-state scopes", () => {
+  test("the data arm carries arm, ref and the three scopes resolved from the change folder", async () => {
+    records.length = 0;
+    const result = await invoke({}, ["scopes", "GH-436"]);
+    expect(result.data).toEqual({
+      arm: "context",
+      ref: "GH-436",
+      scopes: {
+        workstation: "/host/.jaiship-state",
+        repositoryShared: "/host/.jaiship-state/projects/clone-key/local",
+        changeLocal: "folder/.local",
+      },
+    });
+    expect(records).toHaveLength(0);
+    expect(renderContextScopesText(result.data)).toBe(
+      [
+        "context scopes GH-436",
+        "workstation: /host/.jaiship-state",
+        "repositoryShared: /host/.jaiship-state/projects/clone-key/local",
+        "changeLocal: folder/.local",
+      ].join("\n"),
+    );
+  });
+
+  test("an invalid ref is the delivered invocation refusal and a missing scopes seam is refused", async () => {
+    const invalid = await invoke({}, ["scopes", "not-a-ref"]);
+    expect(invalid.error).toBeDefined();
+    const noSeamRuntime: ContextCommandRuntime = {
+      read: (ref) => ({ ok: true, ref, folder: "folder", file: "file", text: "", document }),
+      nowIso: () => "2026-12-07T00:00:00.000Z",
+    };
+    const definition = createContextCommandDefinition(noSeamRuntime);
+    const result = (await Promise.resolve(
+      definition.handler({
+        command: "context",
+        flags: {},
+        argv: [],
+        positionals: ["scopes", "GH-436"],
+      } as never),
+    )) as Record<string, unknown>;
+    expect(result.error).toBeDefined();
   });
 });

@@ -42,8 +42,10 @@ const CONFIG_PATH = join(ROOT, ".opencode", "opencode.jsonc");
 
 // Built from segments so the source carries no absolute user-path literal.
 const HOME = posix.join("/", "home", "acceptance");
-const WORKTREE = posix.join(HOME, "worktrees", "GH-427");
 const STATE_ROOT = posix.join(HOME, ".jaiship-state");
+const CLONE_KEY = "clone-a";
+const WORKTREE = posix.join(STATE_ROOT, "worktrees", CLONE_KEY, "GH-427");
+const REPOSITORY_SHARED = posix.join(STATE_ROOT, "projects", CLONE_KEY, "local");
 
 type Effect = "allow" | "deny" | "ask";
 
@@ -217,8 +219,9 @@ const canonical = (value: string): string => posix.normalize(expandHome(value));
 const isInside = (candidate: string, root: string): boolean =>
   candidate === root || candidate.startsWith(`${root}/`);
 
-/** A path is external when it is outside this worktree (the state root is too). */
-const isExternal = (candidate: string): boolean => !isInside(candidate, WORKTREE);
+/** A path is external when it is outside the active worktree location. */
+const isExternalTo = (candidate: string, location: string): boolean =>
+  !isInside(candidate, location);
 
 /** The file boundary a read or edit denial names: the containing directory. */
 const fileBoundary = (path: string): string => `${posix.dirname(path)}/*`;
@@ -245,12 +248,12 @@ type PathQuery =
  * - a grep is decided by the `grep` rule reached after the gate (the base
  *   policy allows it), so the committed gate is load-bearing.
  */
-const evaluatePath = (query: PathQuery, seat?: string): Verdict => {
+const evaluatePathAt = (location: string, query: PathQuery, seat?: string): Verdict => {
   const configured = configuredRulesForSeat(seat);
   const effective = effectiveRulesForSeat(seat);
   const target = query.action === "grep" ? query.searchPath : query.path;
   const canonicalTarget = canonical(target);
-  if (isExternal(canonicalTarget)) {
+  if (isExternalTo(canonicalTarget, location)) {
     const boundary =
       query.action === "grep" ? directoryBoundary(canonicalTarget) : fileBoundary(canonicalTarget);
     // The external gate precedes the base policy: only a configured rule grants it.
@@ -263,6 +266,9 @@ const evaluatePath = (query: PathQuery, seat?: string): Verdict => {
   if (query.action === "grep") return evaluateAction(effective, "grep", query.regex);
   return evaluateAction(effective, query.action, canonicalTarget);
 };
+
+const evaluatePath = (query: PathQuery, seat?: string): Verdict =>
+  evaluatePathAt(WORKTREE, query, seat);
 
 const expectDeniedExternal = (verdict: Verdict, directory: string): void => {
   expect(verdict.effect).toBe("deny");
@@ -313,7 +319,15 @@ describe("AC-01 an external read, grep and edit are denied naming the directory"
     expectDeniedExternal(verdict, "Documents");
   });
 
-  test("a sibling worktree that is not this lane's is external and denied", () => {
+  test("a sibling managed worktree that is not this lane's is external and denied", () => {
+    const verdict = evaluatePath({
+      action: "read",
+      path: posix.join(STATE_ROOT, "worktrees", "clone-b", "GH-999", "src", "app.ts"),
+    });
+    expectDeniedExternal(verdict, "clone-b");
+  });
+
+  test("a sibling worktree outside the state root is external and denied", () => {
     const verdict = evaluatePath({
       action: "read",
       path: posix.join(HOME, "worktrees", "GH-999", "src", "app.ts"),
@@ -572,5 +586,138 @@ describe("GH-519 AC-01 the resolved pm edit effect is the declared boundary", ()
     expect(state.effect).toBe("deny");
     expect(state.action).toBe("edit");
     expect(EDIT_ALLOW_SEATS.has("pm")).toBe(false);
+  });
+});
+
+/** Coder, pm, contract-author and the four edit-* seats (GH-528 AC-08). */
+const MANAGED_ACCESS_SEATS = ["coder", "pm", "contract-author", ...EDIT_ALLOW_SEATS] as const;
+
+describe("GH-528 AC-08 the managed worktree and repository-shared local carve-outs", () => {
+  test("read, grep and edit of an ordinary own-worktree path are allowed for the named seats", () => {
+    const ordinary = posix.join(WORKTREE, "src", "app.ts");
+    for (const seat of MANAGED_ACCESS_SEATS) {
+      expect(evaluatePath({ action: "read", path: ordinary }, seat).effect, `${seat} read`).toBe(
+        "allow",
+      );
+      expect(
+        evaluatePath(
+          { action: "grep", searchPath: posix.join(WORKTREE, "src"), regex: "export" },
+          seat,
+        ).effect,
+        `${seat} grep`,
+      ).toBe("allow");
+      expect(evaluatePath({ action: "edit", path: ordinary }, seat).effect, `${seat} edit`).toBe(
+        "allow",
+      );
+    }
+  });
+
+  test("sibling managed worktrees are external_directory-denied for every seat", () => {
+    const siblingDirectory = posix.join(STATE_ROOT, "worktrees", "clone-b", "GH-999");
+    const siblingFile = posix.join(siblingDirectory, "src", "app.ts");
+    for (const seat of SEATS) {
+      for (const query of [
+        { action: "read", path: siblingFile },
+        { action: "edit", path: siblingFile },
+      ] as const) {
+        const verdict = evaluatePath(query, seat);
+        expect(verdict.effect, `${seat} ${query.action}`).toBe("deny");
+        expect(verdict.action, `${seat} ${query.action}`).toBe("external_directory");
+      }
+      const grep = evaluatePath(
+        { action: "grep", searchPath: siblingDirectory, regex: "PRIVATE_KEY" },
+        seat,
+      );
+      expect(grep.effect, `${seat} grep`).toBe("deny");
+      expect(grep.action, `${seat} grep`).toBe("external_directory");
+    }
+  });
+
+  test("the repository-shared local scope is readable and editable without opening the state store", () => {
+    const localFile = posix.join(REPOSITORY_SHARED, "notes", "shared.md");
+    for (const seat of MANAGED_ACCESS_SEATS) {
+      expect(evaluatePath({ action: "read", path: localFile }, seat).effect, `${seat} read`).toBe(
+        "allow",
+      );
+      expect(evaluatePath({ action: "edit", path: localFile }, seat).effect, `${seat} edit`).toBe(
+        "allow",
+      );
+    }
+    const stateFile = posix.join(STATE_ROOT, "jaiship", "state.db");
+    for (const seat of ["coder", "pm", "contract-author"]) {
+      expect(evaluatePath({ action: "read", path: stateFile }, seat).effect, `${seat} read`).toBe(
+        "allow",
+      );
+      const edit = evaluatePath({ action: "edit", path: stateFile }, seat);
+      expect(edit.effect, `${seat} edit`).toBe("deny");
+      expect(edit.action, `${seat} edit`).toBe("edit");
+    }
+    for (const seat of EDIT_ALLOW_SEATS) {
+      expect(evaluatePath({ action: "edit", path: stateFile }, seat).effect, `${seat} edit`).toBe(
+        "allow",
+      );
+    }
+  });
+
+  test("managed-worktree .env and .env.* keep the ask default and .env.example stays allowed", () => {
+    for (const seat of ["coder", "pm", "contract-author"]) {
+      for (const name of [".env", ".env.local"]) {
+        const verdict = evaluatePath({ action: "read", path: posix.join(WORKTREE, name) }, seat);
+        expect(verdict.effect, `${seat} ${name}`).toBe("ask");
+      }
+      const example = evaluatePath(
+        { action: "read", path: posix.join(WORKTREE, ".env.example") },
+        seat,
+      );
+      expect(example.effect, `${seat} .env.example`).toBe("allow");
+    }
+    // A seat whose own read allow follows the restated base rules overrides ask.
+    expect(
+      evaluatePath({ action: "read", path: posix.join(WORKTREE, ".env") }, "readiness-reviewer")
+        .effect,
+    ).toBe("allow");
+  });
+
+  test("explicit worktree roots keep sibling denial and the custom state-root subtree limit", () => {
+    const explicitWorktree = posix.join(HOME, "workspace", "worktrees", CLONE_KEY, "GH-427");
+    const explicitSibling = posix.join(
+      HOME,
+      "workspace",
+      "worktrees",
+      CLONE_KEY,
+      "GH-999",
+      "src",
+      "app.ts",
+    );
+    for (const query of [
+      { action: "read", path: explicitSibling },
+      { action: "edit", path: explicitSibling },
+    ] as const) {
+      const verdict = evaluatePathAt(explicitWorktree, query);
+      expect(verdict.effect, query.action).toBe("deny");
+      expect(verdict.action, query.action).toBe("external_directory");
+      expect(verdict.resource, query.action).toContain("GH-999");
+    }
+
+    // An explicit root inside another state-root subtree outside worktrees:
+    // readable, edit-denied for coder/pm/contract-author, editable by edit-* seats.
+    const customWorktree = posix.join(STATE_ROOT, "custom-root", CLONE_KEY, "GH-427");
+    const customFile = posix.join(customWorktree, "src", "app.ts");
+    for (const seat of ["coder", "pm", "contract-author"]) {
+      expect(
+        evaluatePathAt(customWorktree, { action: "read", path: customFile }, seat).effect,
+        `${seat} read`,
+      ).toBe("allow");
+      expect(
+        evaluatePathAt(customWorktree, { action: "edit", path: customFile }, seat).effect,
+        `${seat} edit`,
+      ).toBe("deny");
+    }
+    for (const seat of EDIT_ALLOW_SEATS) {
+      expect(
+        evaluatePathAt(customWorktree, { action: "edit", path: customFile }, seat).effect,
+        `${seat} edit`,
+      ).toBe("allow");
+    }
   });
 });

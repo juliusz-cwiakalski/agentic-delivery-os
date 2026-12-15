@@ -354,6 +354,7 @@ import {
   resolveHarnessSettings,
   resolveLaneSettings,
   resolveLaneWorktreePlacement,
+  resolveLocalStateScopes,
   resolveOwnerHoldFact,
   resolveProjectGroupMember,
   resolveQueueSettings,
@@ -369,6 +370,7 @@ import {
   runObservationOf,
   runPreflight,
   runStateApply,
+  scopeProjectKey,
   type SeatBindingCoverage,
   type SpendJoinEvent,
   type SpendJoinRecord,
@@ -3196,6 +3198,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     }
     const hostRoot = roots.hostRoot;
     const stateDirectory = roots.projectRoot;
+    const projectKey = scopeProjectKey(scope.value);
     // The host temporary root through the injected environment, never an
     // ambient `node:os` read (TC-BIN-084): the absolute `TMPDIR` when the
     // composition was handed one, else a directory under the injected state
@@ -6813,6 +6816,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           // A run in flight, an unobservable source, and a row without the run
           // columns all keep the delivered refusal.
           if (observation.readable && !isRunInFlight(observation.run)) {
+            try {
+              mkdirSync(dirname(recordedPath), { recursive: true });
+            } catch {
+              return {
+                ok: false,
+                code: "worktree-provision-refused",
+                detail: `the parent directory of the recovered lane worktree ${recordedPath} could not be created`,
+              };
+            }
             const recovered = await gitBranches.addWorktree({
               path: recordedPath,
               baseRef: latest.baseRef ?? input.baseRef,
@@ -6845,18 +6857,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             "restore it or close the lane out — resume never re-provisions",
         };
       }
-      let physicalCheckoutRoot: string;
-      try {
-        physicalCheckoutRoot = realpathSync(cwd);
-      } catch {
-        return {
-          ok: false,
-          code: "worktree-provision-refused",
-          detail: `the checkout root ${cwd} cannot be resolved to its physical location`,
-        };
-      }
       const placement = resolveLaneWorktreePlacement({
-        physicalCheckoutRoot,
+        hostRoot,
+        projectKey,
         ...(input.configuredWorktreeRoot === undefined
           ? {}
           : { configuredWorktreeRoot: input.configuredWorktreeRoot }),
@@ -6913,6 +6916,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
       }
       if (!adopted) {
+        // GH-528 DEC-01: the managed placement nests `<root>/<cloneKey>/<ref>`,
+        // so the parent directories are created before `git worktree add`.
+        try {
+          mkdirSync(dirname(targetPath), { recursive: true });
+        } catch {
+          return {
+            ok: false,
+            code: "worktree-provision-refused",
+            detail: `the parent directory of the lane worktree ${targetPath} could not be created`,
+          };
+        }
         // The composer's ONE injected seam instance (the same child runner
         // every other git seam in this composition uses): provisioning never
         // spawns a second, un-injected runner. The worktree is created DETACHED
@@ -11270,6 +11284,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const store = readHandoverDocument(ref);
         return store.ok ? handoverEntryOf(store.document, previous) : undefined;
       },
+      scopes: (_ref, changeFolder) => resolveLocalStateScopes({ scope: scope.value, changeFolder }),
       nowIso,
       appendRead: (record: ReadTelemetryRecord, ref: string) => {
         // GH-490 PH-05 (AC-07, DEC-04, DEC-08): the read-telemetry effect goes
@@ -12169,7 +12184,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         newFenceToken,
         gitRoot: checkoutRoot,
         configurationDirectoryName: brand.configDirectoryName,
-        repositoryId: scope.value.scope.kind === "project" ? scope.value.scope.cloneKey : "unbound",
+        repositoryId: projectKey,
       },
       // The steer family is composed unconditionally over the delivered
       // adapters (GH-298 F-8, DEC-9): the invoking store, injected clock and
