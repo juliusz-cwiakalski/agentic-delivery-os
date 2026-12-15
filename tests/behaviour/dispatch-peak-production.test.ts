@@ -65,6 +65,37 @@ const absentSessionConfig = (): string =>
     )
     .concat("lane:\n  liveness-interval: 1000\n  restart-budget: 3\n  disable-worktrees: true\n");
 
+/**
+ * GH-527 AC-05 / TC-07: the production provider-profile config path declares
+ * a weekday window mon..fri 01:00-01:01Z with bufferBefore 60s and bufferAfter
+ * 300s, so the buffer-inclusive open is 00:59:00Z and the effective end is
+ * 01:06:00Z.
+ */
+const weekdayPeakConfig = (): string =>
+  `${DEFAULT_MODE_PROVIDER_PROFILES_CONFIG}`
+    .replace(
+      `      base:
+        tier: build`,
+      `      base:
+        tier: build
+        peakWindows:
+          graceSeconds: 20
+          windows:
+            - { timezone: UTC, startSecondsOfDay: 3600, endSecondsOfDay: 3660, multiplier: 2, bufferBeforeSeconds: 60, bufferAfterSeconds: 300, days: [mon, tue, wed, thu, fri] }`,
+    )
+    .concat("lane:\n  liveness-interval: 30000\n  restart-budget: 3\n  disable-worktrees: true\n");
+
+const movingClock = (startIso: string) => {
+  let nowMs = Date.parse(startIso);
+  return {
+    clock: { nowMs: () => nowMs, nowIso: () => new Date(nowMs).toISOString() },
+    runCadenceWait: (cadenceMs: number) => {
+      nowMs += cadenceMs;
+      return { promise: Promise.resolve(), cancel: () => {} };
+    },
+  };
+};
+
 const withComposition = async (
   label: string,
   config: string,
@@ -174,6 +205,48 @@ describe("TC-PEAK-019 an absent session parks in production and is not a failed 
         expect(data?.result ?? "").not.toBe("failed");
         expect(data?.lastMessage ?? "").not.toContain("could not be issued");
         expect(run.exitCode).not.toBe(2);
+      },
+      seams,
+    );
+  }, 30_000);
+});
+
+describe("GH-527 AC-05 production composition parses the weekday window and honors the day set", () => {
+  test("Monday 2026-12-14 parks once from 00:59:00Z with until 01:06:00Z", async () => {
+    const seams = movingClock("2026-12-14T00:59:00.000Z");
+    await withComposition(
+      "gh527-prod-weekday",
+      weekdayPeakConfig(),
+      async (harness) => {
+        expect((await harness.run(["queue", "add", "GH-413", "--json"])).exitCode).toBe(0);
+        await harness.run(["dispatch", "GH-413", "--json"]);
+        const parks = readQueueParks(harness.store);
+        expect(parks.ok).toBe(true);
+        if (!parks.ok) return;
+        const peakParks = parks.records.filter((park) => park.cause === "peak-window");
+        const parked = peakParks.filter((park) => park.recoveryState === "parked");
+        expect(parked).toHaveLength(1);
+        expect(Date.parse(parked[0]?.stoppedAt ?? "")).toBeGreaterThanOrEqual(
+          Date.parse("2026-12-14T00:59:00.000Z"),
+        );
+        expect(parked[0]?.until).toBe("2026-12-14T01:06:00.000Z");
+      },
+      seams,
+    );
+  }, 30_000);
+
+  test("Saturday 2026-12-19 appends zero peak-window parks under the same config", async () => {
+    const seams = movingClock("2026-12-19T01:00:00.000Z");
+    await withComposition(
+      "gh527-prod-saturday",
+      weekdayPeakConfig(),
+      async (harness) => {
+        expect((await harness.run(["queue", "add", "GH-413", "--json"])).exitCode).toBe(0);
+        await harness.run(["dispatch", "GH-413", "--json"]);
+        const parks = readQueueParks(harness.store);
+        expect(parks.ok).toBe(true);
+        if (!parks.ok) return;
+        expect(parks.records.filter((park) => park.cause === "peak-window")).toHaveLength(0);
       },
       seams,
     );

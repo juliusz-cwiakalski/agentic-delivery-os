@@ -1,0 +1,95 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-527
+branch: feat/GH-527/seat-event-compat-peak-park
+status: PASS
+summary: >-
+  Targeted re-review of the round-1 remediation delta on
+  main-tools@b31990a8e..HEAD. RFIND-06 is verified resolved: commit b144a9e8a
+  collapsed the two roster.json permission arrays to Biome's single-line form
+  with semantically identical JSON, and pnpm format:check now exits 0 (3911
+  files, no fixes applied), so AC-07/PROOF-09 pnpm check is unblocked. The cited
+  suites re-run green across all 11 files (215 pass / 0 fail), including
+  acceptance, capsule reader, workflow merge sources, the three peak-watch
+  suites and the check suites; pnpm typecheck/plan validate remain valid and
+  the working tree is clean. No regression was introduced by the formatting
+  commit. RFIND-07 is verified resolved (pm-notes PH-05 entry records step
+  commit 919208b9f, its test results and the skipped-no-pending-work phase
+  commit); RFIND-04 is accepted by pm as a pre-existing out-of-scope defect to
+  be filed as a ticket; RFIND-05 remains open as useful pending the owner
+  protected-path/irreversible gates blocked on blockers sync at dod (lint
+  change still reports change.map.protected with no owner sign-off), which is
+  due at pr and is not a material review blocker. No new findings.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    finding_ref: RFIND-06
+    severity: high
+    confidence: high
+    category: format
+    location: tests/fixtures/agent-permissions/roster.json:461
+    message: >-
+      Carried from round 1; verified resolved by commit b144a9e8a (roster
+      permission arrays Biome-formatted) and pnpm format:check exit 0.
+    suggestion: >-
+      None; closed by this round's verdict.
+    suppressed: true
+    published_url: null
+    published_at: null
+  - id: F-2
+    finding_ref: RFIND-05
+    severity: low
+    confidence: high
+    category: process
+    location: .opencode/agents/coder.md:8
+    message: >-
+      Carried from round 1; remains open as useful. jaiship lint change still
+      fails change.map.protected on the three seat definitions until the owner
+      answers the materialized protected-path/irreversible gates; due at pr,
+      pending PM blockers sync at dod.
+    suggestion: >-
+      PM runs jaiship blockers sync GH-527 at dod and the owner answers the
+      gate with blockers answer --flag protected-path,irreversible before the
+      pr state.
+    suppressed: true
+    published_url: null
+    published_at: null
+  - id: F-3
+    finding_ref: RFIND-04
+    severity: low
+    confidence: high
+    category: process
+    location: packages/core/src/domain/commit-message.ts:29
+    message: >-
+      Carried from round 1; accepted by pm (event sequence 80) as a pre-existing
+      out-of-scope stripInventedRefs defect to be filed as a follow-up ticket.
+    suggestion: >-
+      File the proposed follow-up ticket.
+    suppressed: true
+    published_url: null
+    published_at: null
+  - id: F-4
+    finding_ref: RFIND-07
+    severity: low
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-14--GH-527--seat-event-compat-peak-park/chg-GH-527-pm-notes.yaml:55
+    message: >-
+      Carried from round 1; verified resolved. The pm-notes PH-05 entry records
+      step commit 919208b9f, its test results and the phase commit skipped as
+      no pending work remained; pm resolved it at sequence 81.
+    suggestion: >-
+      None; closed by this round's verdict.
+    suppressed: true
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-14T20:55:00Z
+next_step: PROCEED

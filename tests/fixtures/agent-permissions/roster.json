@@ -456,10 +456,16 @@
     {
       "name": "coder",
       "mode": "all",
-      "declares": false,
+      "declares": true,
       "tools": [],
-      "permission": [],
-      "expectedRules": []
+      "permission": [["question", "*", "deny"]],
+      "expectedRules": [
+        {
+          "action": "question",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
     },
     {
       "name": "committer",
@@ -472,10 +478,16 @@
     {
       "name": "contract-author",
       "mode": "all",
-      "declares": false,
+      "declares": true,
       "tools": [],
-      "permission": [],
-      "expectedRules": []
+      "permission": [["question", "*", "deny"]],
+      "expectedRules": [
+        {
+          "action": "question",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
     },
     {
       "name": "decision-advisor",
@@ -741,7 +753,8 @@
         ["write", ".opencode/**", "deny"],
         ["write", "*/.opencode/**", "deny"],
         ["write", ".ados-claude/**", "deny"],
-        ["write", "*/.ados-claude/**", "deny"]
+        ["write", "*/.ados-claude/**", "deny"],
+        ["question", "*", "deny"]
       ],
       "expectedRules": [
         { "action": "github*", "resource": "*", "effect": "allow" },
@@ -821,7 +834,8 @@
         { "action": "edit", "resource": ".opencode/**", "effect": "deny" },
         { "action": "edit", "resource": "*/.opencode/**", "effect": "deny" },
         { "action": "edit", "resource": ".ados-claude/**", "effect": "deny" },
-        { "action": "edit", "resource": "*/.ados-claude/**", "effect": "deny" }
+        { "action": "edit", "resource": "*/.ados-claude/**", "effect": "deny" },
+        { "action": "question", "resource": "*", "effect": "deny" }
       ]
     },
     {

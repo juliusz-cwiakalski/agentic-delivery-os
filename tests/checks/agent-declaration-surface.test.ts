@@ -279,7 +279,7 @@ describe("TC-GH418-005 the file's permissions equal the golden's expectedRules",
     const golden = readGolden();
     expect(golden.capturedFrom).toBe("ece89cdad");
     const declaring = golden.agents.filter((agent) => agent.declares);
-    expect(declaring).toHaveLength(9);
+    expect(declaring).toHaveLength(11);
     for (const agent of declaring) {
       expect(agent.expectedRules.length, agent.name).toBeGreaterThan(0);
     }
@@ -291,9 +291,17 @@ describe("TC-GH418-005 the file's permissions equal the golden's expectedRules",
       expect(recompute(agent.tools, agent.permission), agent.name).toEqual(agent.expectedRules);
     }
     const declaring = golden.agents.filter((agent) => agent.declares);
-    expect(declaring).toHaveLength(9);
+    expect(declaring).toHaveLength(11);
+    const toolsEmptySeats = new Set(["coder", "contract-author"]);
     for (const agent of declaring) {
-      expect(agent.tools.length, agent.name).toBeGreaterThan(0);
+      if (toolsEmptySeats.has(agent.name)) {
+        expect(agent.tools, agent.name).toEqual([]);
+        expect(agent.expectedRules, agent.name).toEqual([
+          { action: "question", resource: "*", effect: "deny" },
+        ]);
+      } else {
+        expect(agent.tools.length, agent.name).toBeGreaterThan(0);
+      }
       expect(agent.expectedRules.length, agent.name).toBeGreaterThan(0);
     }
   });
@@ -412,11 +420,11 @@ describe("TC-GH418-008/009 a copied tree fails by name on each mutation", () => 
   test("a permissions list merged into a non-declaring agent fails naming the agent", () => {
     const root = withCopiedAgents();
     try {
-      const path = join(root, AGENT_ROOT, "coder.md");
+      const path = join(root, AGENT_ROOT, "fixer.md");
       const { frontmatter, body } = splitFrontmatter(readFileSync(path, "utf8"));
       const merged = `${frontmatter}\nbase: &base\n  permissions:\n    - action: read\n      resource: "*.env"\n      effect: allow\n<<: *base`;
       writeFileSync(path, `---\n${merged}\n---\n${body}`);
-      const findings = validate(root).filter((finding) => finding.agent === "coder");
+      const findings = validate(root).filter((finding) => finding.agent === "fixer");
       expect(findings.map((finding) => finding.detail).join("\n")).toContain(
         "a non-declaring agent carries permissions",
       );

@@ -158,6 +158,15 @@ const goldenPm = (): GoldenAgent => {
   return agent;
 };
 
+const goldenAgent = (name: string): GoldenAgent => {
+  const agent = golden().agents.find((entry) => entry.name === name);
+  if (agent === undefined) throw new Error(`the golden roster has no ${name} entry`);
+  return agent;
+};
+
+const seatRules = (seat: string): Rule[] =>
+  asRules(frontmatterOf(`.opencode/agents/${seat}.md`).permissions);
+
 const stripJsoncComments = (text: string): string => {
   let output = "";
   let inString = false;
@@ -437,13 +446,15 @@ describe("GH-481 AC-06 only the pm roster entry declares the new policy", () => 
     expect(pm.expectedRules.map(key)).toEqual(declaredRules().map(key));
   });
 
-  test("the declaring set is exactly the previous eight seats plus pm", () => {
+  test("the declaring set is the eleven seats including coder and contract-author", () => {
     const declaring = golden()
       .agents.filter((agent) => agent.declares)
       .map((agent) => agent.name)
       .sort();
     expect(declaring).toEqual([
       "ceo-assistant",
+      "coder",
+      "contract-author",
       "external-researcher",
       "image-generator",
       "pm",
@@ -495,22 +506,32 @@ const EDIT_ALLOWED_ROOTS = ["doc/changes", "tmp"] as const;
  * semantics this ticket's spec pins: whole-value `*`/`?` wildcards and the last
  * matching rule wins.
  */
-const shellVerdict = (command: string): string | undefined => {
-  const matches = (pattern: string): boolean => {
-    let source = "^";
-    for (const character of pattern) {
-      if (character === "*") source += ".*";
-      else if (character === "?") source += ".";
-      else source += character.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    }
-    return new RegExp(`${source}$`, "s").test(command);
-  };
+const matchesPattern = (pattern: string, value: string): boolean => {
+  let source = "^";
+  for (const character of pattern) {
+    if (character === "*") source += ".*";
+    else if (character === "?") source += ".";
+    else source += character.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`${source}$`, "s").test(value);
+};
+
+const resolvedEffect = (
+  rules: readonly Rule[],
+  action: string,
+  resource: string,
+): string | undefined => {
   let effect: string | undefined;
-  for (const rule of declaredShellRules()) {
-    if (matches(rule.resource)) effect = rule.effect;
+  for (const rule of rules) {
+    if (matchesPattern(rule.action, action) && matchesPattern(rule.resource, resource)) {
+      effect = rule.effect;
+    }
   }
   return effect;
 };
+
+const shellVerdict = (command: string): string | undefined =>
+  resolvedEffect(declaredShellRules(), "shell", command);
 
 describe("GH-519 AC-01/AC-02 the PM seat declares the edit boundary and the permitted range gate", () => {
   test("each of the five repository trees is denied an edit in both path forms", () => {
@@ -566,5 +587,83 @@ describe("GH-519 AC-01/AC-02 the PM seat declares the edit boundary and the perm
     expect(shellVerdict("./scripts/lint-commit-range.sh --base main-tools")).toBe("allow");
     expect(shellVerdict("./scripts/install.sh")).toBe("deny");
     expect(shellVerdict("scripts/lint-commit-range.sh --base main-tools")).toBe("deny");
+  });
+});
+
+/** The three unattended delivery seats that deny the question tool at the seat. */
+const UNATTENDED_SEATS = ["pm", "coder", "contract-author"] as const;
+
+describe("GH-527 AC-01 the unattended delivery seats deny the question tool", () => {
+  test("the question-deny matrix holds for pm, coder and contract-author", () => {
+    for (const seat of UNATTENDED_SEATS) {
+      const rules = seatRules(seat);
+      const entry = goldenAgent(seat);
+      expect(entry.declares, seat).toBe(true);
+      expect(rules.map(key), seat).toEqual(entry.expectedRules.map(key));
+      expect(
+        rules.filter(
+          (rule) => rule.action === "question" && rule.resource === "*" && rule.effect === "deny",
+        ),
+        seat,
+      ).toHaveLength(1);
+      expect(resolvedEffect(rules, "question", "*"), seat).toBe("deny");
+      expect(entry.expectedRules.map(key), seat).toContain("question|*|deny");
+    }
+  });
+
+  test("coder and contract-author declare only the single question deny with empty tools", () => {
+    for (const seat of ["coder", "contract-author"] as const) {
+      const entry = goldenAgent(seat);
+      expect(entry.tools, seat).toEqual([]);
+      expect(entry.permission, seat).toEqual([["question", "*", "deny"]]);
+      expect(entry.expectedRules, seat).toEqual([
+        { action: "question", resource: "*", effect: "deny" },
+      ]);
+      expect(seatRules(seat), seat).toEqual([
+        { action: "question", resource: "*", effect: "deny" },
+      ]);
+    }
+  });
+
+  test("pm preserves every delivered rule and appends the question deny last", () => {
+    const rules = declaredRules();
+    expect(rules).toHaveLength(79);
+    expect(rules.at(-1)).toEqual({ action: "question", resource: "*", effect: "deny" });
+    const base = rules.slice(0, -1);
+    expect(base).toHaveLength(78);
+    expect(base.some((rule) => rule.action === "question")).toBe(false);
+    expect(base.filter((rule) => rule.action === "shell")).toHaveLength(63);
+    expect(base.filter((rule) => rule.action === "edit")).toHaveLength(14);
+    expect(base.filter((rule) => rule.action === "github*")).toHaveLength(1);
+    const pm = goldenPm();
+    expect(pm.permission).toHaveLength(78);
+    expect(pm.permission.at(-1)).toEqual(["question", "*", "deny"]);
+    expect(pm.expectedRules).toHaveLength(79);
+    expect(pm.expectedRules.at(-1)).toEqual({ action: "question", resource: "*", effect: "deny" });
+    expect(rules.map(key)).toEqual(pm.expectedRules.map(key));
+  });
+
+  test("eleven seats declare and every non-declaring seat keeps empty expected rules", () => {
+    const declaring = golden()
+      .agents.filter((agent) => agent.declares)
+      .map((agent) => agent.name)
+      .sort();
+    expect(declaring).toEqual([
+      "ceo-assistant",
+      "coder",
+      "contract-author",
+      "external-researcher",
+      "image-generator",
+      "pm",
+      "pr-manager",
+      "readiness-reviewer",
+      "review-feedback-applier",
+      "reviewer",
+      "toolsmith",
+    ]);
+    for (const agent of golden().agents) {
+      if (agent.declares) continue;
+      expect(agent.expectedRules, agent.name).toEqual([]);
+    }
   });
 });

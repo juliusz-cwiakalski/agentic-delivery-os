@@ -100,6 +100,7 @@ permissions:
   - { action: edit, resource: "*/.opencode/**", effect: deny }
   - { action: edit, resource: ".ados-claude/**", effect: deny }
   - { action: edit, resource: "*/.ados-claude/**", effect: deny }
+  - { action: question, resource: "*", effect: deny }
 claude:
   model: opus
 ---

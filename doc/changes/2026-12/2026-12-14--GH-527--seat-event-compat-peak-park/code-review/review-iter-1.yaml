@@ -1,0 +1,115 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-527
+branch: feat/GH-527/seat-event-compat-peak-park
+status: FAIL
+summary: >-
+  Reviewed the branch range main-tools@b31990a8e..HEAD. The three functional
+  surfaces hold: pm/coder/contract-author declare the seat question deny with
+  the golden, declaration and harness matrices at eleven declaring seats and the
+  generated plugin byte-identical; parseCapsuleEvents tolerates and preserves
+  additive payload keys while strict append and every delivered refusal stay,
+  with production workflow status and brief change green; the weekday peak-park
+  guards cover daemon supervision, dispatch watch and production composition
+  with Saturday controls. The cited suites pass (24 acceptance/behaviour
+  capsule tests, 29 peak tests, the cited check suites), pnpm typecheck passes,
+  plan validate is valid, and boundaries, surface-map, prompt and help checks
+  are green. One material format finding fails the round: pnpm format:check
+  exits 1 on tests/fixtures/agent-permissions/roster.json, so AC-07/PROOF-09
+  pnpm check cannot pass. All 13 declared steps have step.done events; a useful
+  plan-evidence finding records that PH-05 has no derived phase commit (its
+  work landed in step commit 919208b9f and is disclosed in pm-notes). Owner
+  gates for protected-path and irreversible are due at pr and remain unmet with
+  no materialized open item; obligation mutate was unavailable because no
+  fault set is declared under .jaiship/mutation.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 3
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    finding_ref: RFIND-06
+    severity: high
+    confidence: high
+    category: format
+    location: tests/fixtures/agent-permissions/roster.json:461
+    message: >-
+      pnpm format:check exits 1: Biome would reformat the multi-line coder and
+      contract-author permission arrays at lines 461-463 and 485-487 to
+      single-line ["question", "*", "deny"] arrays. Because pnpm check includes
+      format:check, AC-07 / PROOF-09 (ts-aggregate) cannot pass as is.
+      Materiality material.
+    suggestion: >-
+      Run the repository formatter on tests/fixtures/agent-permissions/roster.json
+      (collapse both permission arrays to one line) and re-run pnpm format:check
+      and pnpm check.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    finding_ref: RFIND-05
+    severity: low
+    confidence: high
+    category: process
+    location: .opencode/agents/coder.md:8
+    message: >-
+      jaiship lint change GH-527 fails change.map.protected on
+      .opencode/agents/coder.md, contract-author.md and pm.md because the
+      active protected-path flag has no owner signature, and jaiship brief
+      change reports protected-path and irreversible unmet while blockers list
+      has no open item. The add-on table makes both owner gates due at pr, so
+      this is pending owner work before dod/pr, not a review blocker.
+      Materiality useful.
+    suggestion: >-
+      The PM runs jaiship blockers sync GH-527 at dod and the owner answers the
+      materialized gate with blockers answer --flag protected-path,irreversible
+      before the pr state; re-run lint change after the signature.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    finding_ref: RFIND-04
+    severity: low
+    confidence: high
+    category: process
+    location: packages/core/src/domain/commit-message.ts:29
+    message: >-
+      Pre-existing commit sanitizer stripInventedRefs removes tracker-ref-shaped
+      tokens not equal to the change ref, so every step.done commit on this
+      branch reads "step done -S01" with trailers "Step: -S01 / Phase: Role:
+      ..." instead of the PH-nn-Snn step id (e.g. 919208b9f, 83dfabb27). The
+      file was not changed by GH-527; outside this change's scope. Materiality
+      useful; a ticket must be filed.
+    suggestion: >-
+      File a follow-up ticket to keep step identifiers and structured trailers
+      out of the invented-reference stripper (or whitelist PH-nn-Snn) and add a
+      regression test over a production commit of a step.done event.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    finding_ref: RFIND-07
+    severity: low
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-14--GH-527--seat-event-compat-peak-park/chg-GH-527-pm-notes.yaml:55
+    message: >-
+      PH-05 has no derived commit --from-phase commit: its docs and
+      doc-conformance work landed in step commit 919208b9f and the pm-notes note
+      records that the phase commit was skipped as no pending work remained, so
+      the reviewer plan audit has EVIDENCE_MISSING for PH-05 even though all
+      step.done events and the test result are present. Materiality useful.
+    suggestion: >-
+      The PM records PH-05's evidence against commit 919208b9f (or an explicit
+      accepted no-pending phase-commit note) in the dod check; no source change
+      is required.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-14T20:50:34Z
+next_step: RETURN_TO_DELIVERY

@@ -71,6 +71,21 @@ export const payloadFieldViolations = (kind: CapsuleEventKind, payload: unknown)
   return violations;
 };
 
+/**
+ * Validate a payload on read: a known kind requires an object carrying its
+ * required keys. Unknown additive keys are preserved as read; the strict
+ * `payloadFieldViolations` stays the append-side contract.
+ */
+const payloadReadViolations = (kind: CapsuleEventKind, payload: unknown): string[] => {
+  if (!isRecord(payload)) return ["payload is not an object"];
+  const declared = CAPSULE_PAYLOAD_FIELDS[kind];
+  const violations: string[] = [];
+  for (const key of declared.required) {
+    if (!Object.hasOwn(payload, key)) violations.push(`missing required payload key ${key}`);
+  }
+  return violations;
+};
+
 /** Serialize one event as one LF-terminated JSON line (F-1, LF framing). */
 export const serializeCapsuleEvent = (event: CapsuleEvent): string => `${JSON.stringify(event)}\n`;
 
@@ -206,7 +221,7 @@ export const parseCapsuleEvents = (text: string): CapsuleReadResult => {
         line: lineNumber,
       };
     }
-    const payloadViolations = payloadFieldViolations(parsed.kind, parsed.payload);
+    const payloadViolations = payloadReadViolations(parsed.kind, parsed.payload);
     if (payloadViolations.length > 0) {
       return {
         ok: false,

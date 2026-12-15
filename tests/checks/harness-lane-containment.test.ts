@@ -417,9 +417,11 @@ describe("AC-01 a read and a grep under the default state root are allowed", () 
   });
 });
 
-/** The nine seats whose definition declares its own `permissions:` list. */
+/** The eleven seats whose definition declares its own `permissions:` list. */
 const SEATS = [
   "ceo-assistant",
+  "coder",
+  "contract-author",
   "external-researcher",
   "image-generator",
   "pm",

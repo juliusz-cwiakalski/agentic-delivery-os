@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The change capsule: the existing change folder as a self-contained memory episode, an append-only delivery.capsule.event.v3 events.jsonl stream (the v1 and v2 envelopes stay readable) with a closed fifteen-kind/seven-writer vocabulary, deterministic per-capsule sequences and event keys, per-capsule append locking, torn-tail refusal, the first-event `capsule.opened` rule, and a terminal capsule.closed; the phase, commit, verify, contract (including the bounded `contract path-sync` verb), step, and review producers with non-gating disclosure, the two declared `change.classified` producers, the creation `deliveryMetadata` key on `contract.written`, the ten-input fold set declared once, the state generation the typed change-folder write reads, and the five optional `gate.outcome` provenance keys with the identity-scoped event key; the one-file-per-candidate `<id>.yaml` candidates/ layout, the candidate schema, capture bar, five evidence-link shapes, deterministic dedup and contradiction predicate; the closed promotion routing table with exactly one decision per candidate, confined lessons/tacit home writes, and sanctioned handoffs; and closeout's read-only validation, pre-contract backfill, review-verdict ingestion, per-candidate promotion decisions, the nine-kind judgment residue that carries a withheld milestone closure, and terminal close."
 links:
-  related_changes: ["GH-240", "GH-300", "GH-301", "GH-349", "GH-434", "GH-435", "GH-436", "GH-437", "GH-496", "GH-520", "GH-526"]
+  related_changes: ["GH-240", "GH-300", "GH-301", "GH-349", "GH-434", "GH-435", "GH-436", "GH-437", "GH-496", "GH-520", "GH-526", "GH-527"]
   contracts:
     - "packages/core/src/contracts/capsule.ts"
     - "packages/core/src/contracts/memory-record.ts"
@@ -76,7 +76,7 @@ One capsule event line is exactly one JSON object with these nine keys and no ot
 | `kind` | One of the fifteen closed event kinds. |
 | `writer` | One of the seven closed writer identities. |
 | `occurredAt` | The injected-clock timestamp string supplied by the producer. |
-| `payload` | A bounded mapping whose key set is declared per kind. |
+| `payload` | A bounded mapping whose key set is declared per kind; on read an unknown additive payload key on a known event kind under the accepted schema ids is tolerated and preserved. |
 
 Lines are LF-terminated. CRLF framing is invalid. No line may follow `capsule.closed`. A file whose final line is not LF-terminated is a torn tail and is refused, never repaired or truncated. In every non-empty capsule the first event is `capsule.opened`; a first event of any other kind is invalid (`capsule.invalid-vocabulary`), and a pre-contract capsule is completed by appending `capsule.opened` before any later event. Event kinds and writers are closed:
 
@@ -84,7 +84,7 @@ Lines are LF-terminated. CRLF framing is invalid. No line may follow `capsule.cl
 
 **Writers (7):** `phase`, `commit`, `verify`, `closeout`, `contract`, `step`, `review`.
 
-Per-kind payload key sets are declared once. Missing required keys and undeclared keys are both invalid.
+Per-kind payload key sets are declared once. On read, the parser tolerates and preserves unknown additive payload keys on a known event kind under the accepted schema ids, while a missing required key or a non-object payload stays invalid. An append stays strict: it validates every declared payload key set, so an undeclared payload key is refused with zero bytes written and unchanged file bytes.
 
 | Kind | Required payload keys | Optional payload keys |
 |---|---|---|
@@ -250,7 +250,7 @@ The typed change-folder write carries a **state generation** beside the content 
 ### 3.3 Edge Cases & Error Handling
 
 - An absent capsule folder is a classified condition; resolution never creates it.
-- A torn tail, CRLF framing, malformed JSON, non-contiguous sequence, duplicate event key, invalid kind/writer/payload, an undeclared payload key, a payload over 4 KiB, a first event other than `capsule.opened`, or a line after `capsule.closed` refuses the read or append.
+- On read, a torn tail, CRLF framing, malformed JSON, non-contiguous sequence, duplicate event key, invalid envelope or kind or writer, a non-object payload, a missing required payload key, a payload over 4 KiB, a first event other than `capsule.opened`, or a line after `capsule.closed` refuses the read, while unknown additive payload keys on a known event kind under the accepted schema ids are tolerated and preserved. On append, an undeclared payload key is refused with zero bytes written beside the same delivered refusals.
 - A busy append lock is the retryable `state.lock.busy`; it is never reported as capsule damage.
 - A cap breach refuses with the cap and the refused/omitted count; the file is left unchanged.
 - A candidate file that is not named `<id>.yaml`, whose stem differs from its id, that does not parse, or that does not satisfy the schema makes the capsule invalid and performs no promotion write.
