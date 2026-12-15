@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-542"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-abf7c7486f8e98ef8e4ad0b8511a6869"
+  key: "idem-750b1446fb43a11846f3621b03708319"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "CEO-agent host verification before merge (delegated autonomous authority, PR gate): build/install the candidate artifact from the PR head at a quiet window, confirm jaiship state service status reports running=true and shards=migrated without manual start, restart the daemon unit on the new build and confirm the service runs on it, and stop the daemon (drain and immediate) with an in-flight lane confirming the service stops cleanly while the lane keeps running; record observed command output as PR/change evidence; restore the prior install and report on failure."
-    owner: "ceo"
-    askedAt: "2026-12-15T22:04:00.462Z"
+questions: []
 decisions: []
