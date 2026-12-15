@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-530"
-revision: 8
+revision: 9
 generatedBy: "contract revise@0.1.0"
 title: "Return concise recovery guidance for legacy, incompatible and corrupt change folders"
 kind: "fix"
