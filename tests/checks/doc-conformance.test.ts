@@ -4446,3 +4446,214 @@ describe("GH-526 TC-09 the current-truth surfaces state the write-time invariant
     expect(failures).toEqual([]);
   });
 });
+
+/**
+ * GH-530 TC-08 — the seven current-truth spec pages state the shared one-line
+ * recovery guidance for legacy, schema-incompatible and corrupt change folders,
+ * the summary/remediationHint field mapping, the unchanged error-table and
+ * non-legacy missing-contract boundaries, and the no-migration/no-prompt-bloat
+ * boundary, with no stale sentence denying guidance. A self-contained
+ * page-claim table in the GH-526 idiom.
+ */
+type Gh530Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH530_PAGES = [
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/features/feature-contract.md",
+  "doc/spec/features/feature-change-write-transaction.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md",
+  "doc/spec/features/feature-preflight.md",
+  "doc/spec/features/feature-brief.md",
+] as const;
+
+const GH530_SURFACES = [
+  "`contract show`, `workflow status`, `lint change`, `preflight` and `brief change`",
+  "return `change.file.legacy` for a legacy folder and `change.schema.invalid` for a contract whose `schemaVersion` is incompatible or whose YAML is corrupt or malformed, each at exit `1`",
+  'the exact one-line guidance "Read the existing artifacts in <folder>, then recreate the change through jaiship commands without hand-editing tool-owned state." with the inspected repository-relative folder path substituted',
+  "The failure sets `summary` to the existing detail followed by that sentence and sets `remediationHint` to that sentence",
+  "both human stderr (the summary line) and the `--json` error envelope (as both `summary` and `remediationHint`)",
+  "a legacy folder, an incompatible `schemaVersion` and corrupt or malformed contract YAML",
+  "no production unreadable-read path is claimed",
+  "an unreadable injected domain lint or preflight read keeps its existing refusal identity (`lint.document.unreadable` for `lint change` and `change.ref.unresolved` for `preflight`)",
+  "missing behavior keeps its existing codes and detail with the error-table remediation hint and no recovery guidance",
+  "`change.schema.invalid` with the no-contract-is-stored detail (`no contract is stored`) for `contract show`, `workflow status` and `brief change`, `lint.target.missing` for `lint change` and `change.ref.unresolved` for `preflight`",
+  "No migration logic, automatic repair, artifact write, created contract, compatibility-projection change or prompt change is added; the guidance is message-only",
+] as const;
+
+const GH530_ERROR_TABLE = [
+  "Error-table rows, codes, category, retryability, consequence and projection class stay unchanged",
+] as const;
+
+const GH530_DENIAL_STALE =
+  "No recovery guidance is provided for unreadable change folders" as const;
+
+const GH530_ROWS: readonly Gh530Row[] = [
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: [
+      ...GH530_SURFACES,
+      ...GH530_ERROR_TABLE,
+      "Read recovery guidance for unreadable change folders:** `contract show`",
+      "The three fixture classes (a legacy folder, an incompatible `schemaVersion` and corrupt or malformed contract YAML) are the acceptance matrix",
+      "non-legacy missing behavior keeps its existing codes and detail with the error-table remediation hint and no recovery guidance",
+    ],
+    stale: [GH530_DENIAL_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-contract.md",
+    required: [
+      ...GH530_SURFACES,
+      ...GH530_ERROR_TABLE,
+      "Read recovery guidance for unreadable change folders.** `contract show`",
+      "The three fixture classes (a legacy folder, an incompatible `schemaVersion` and corrupt or malformed contract YAML) are the acceptance matrix",
+      "non-legacy missing behavior keeps its existing codes and detail with the error-table remediation hint and no recovery guidance",
+      "changeFolderRecoveryGuidance(folder)",
+      "isLegacyChangeFolder(files, changeRef)",
+    ],
+    stale: [GH530_DENIAL_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-change-write-transaction.md",
+    required: [
+      ...GH530_SURFACES,
+      "The five read surfaces `contract show`",
+      "The three fixture classes — a legacy folder, an incompatible `schemaVersion` and corrupt or malformed contract YAML — are the acceptance matrix",
+      "The error-table rows stay unchanged in identity, category, retryability, consequence and projection class, and the table gains no row",
+      "Non-legacy missing behavior keeps its existing codes and detail",
+      "the read surfaces keep their delivered non-gating `gate.outcome` append behavior for `lint change` and `preflight`",
+    ],
+    stale: [GH530_DENIAL_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      ...GH530_SURFACES,
+      ...GH530_ERROR_TABLE,
+      "The read surfaces `contract show`",
+      "The three fixture classes (a legacy folder, an incompatible `schemaVersion` and corrupt or malformed contract YAML) are the acceptance matrix",
+      "non-legacy missing behavior keeps its existing codes and detail with the error-table remediation hint and no recovery guidance",
+    ],
+    stale: [GH530_DENIAL_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md",
+    required: [
+      ...GH530_SURFACES,
+      ...GH530_ERROR_TABLE,
+      "The five read surfaces `contract show`",
+      "The three fixture classes (a legacy folder, an incompatible `schemaVersion` and corrupt or malformed contract YAML) are the acceptance matrix",
+      "non-legacy missing behavior keeps its existing codes and detail with the error-table remediation hint and no recovery guidance",
+    ],
+    stale: [GH530_DENIAL_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-preflight.md",
+    required: [
+      ...GH530_SURFACES,
+      ...GH530_ERROR_TABLE,
+      "The five read surfaces `contract show`",
+      "The three fixture classes (a legacy folder, an incompatible `schemaVersion` and corrupt or malformed contract YAML) are the acceptance matrix",
+      "non-legacy missing behavior keeps its existing codes and detail with the error-table remediation hint and no recovery guidance",
+      "A legacy folder refuses `change.file.legacy` with the shared one-line recovery guidance naming the folder in `summary` and `remediationHint`",
+      "A contract whose `schemaVersion` is incompatible or whose YAML is corrupt or malformed refuses `change.schema.invalid` at the schema or parse field with the shared one-line recovery guidance naming the folder in `summary` and `remediationHint`",
+    ],
+    stale: [
+      GH530_DENIAL_STALE,
+      "A change on the earlier shape is read through the compatibility projection rather than preflighted",
+      "The run refuses `change.ref.unresolved` naming the file, or reports the parse failure on the citation check",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-brief.md",
+    required: [
+      ...GH530_SURFACES,
+      ...GH530_ERROR_TABLE,
+      "The read surfaces `contract show`",
+      "The three fixture classes (a legacy folder, an incompatible `schemaVersion` and corrupt or malformed contract YAML) are the acceptance matrix",
+      "non-legacy missing behavior keeps its existing codes and detail with the error-table remediation hint and no recovery guidance",
+    ],
+    stale: [GH530_DENIAL_STALE],
+  },
+];
+
+export const gh530Violations = (
+  rows: readonly Gh530Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH530_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-530 page set is not the declared seven");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    for (const phrase of row.stale) {
+      if (text.includes(phrase)) failures.push(`${row.page}: stale phrase present: ${phrase}`);
+    }
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`${row.page}: missing required phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-530 TC-08 the seven current-truth pages state the read recovery guidance", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the seven declared pages carry every required phrase and no denial", () => {
+    expect(gh530Violations(GH530_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every stale arm fails by name", () => {
+    expect(gh530Violations(GH530_ROWS.slice(0, 6), pageText).join("\n")).toContain(
+      "is not the declared seven",
+    );
+    const failures: string[] = [];
+    for (const row of GH530_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh530Violations(GH530_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every required arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH530_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? original.split(phrase).join("") : pageText(page);
+        const found = gh530Violations(GH530_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});
