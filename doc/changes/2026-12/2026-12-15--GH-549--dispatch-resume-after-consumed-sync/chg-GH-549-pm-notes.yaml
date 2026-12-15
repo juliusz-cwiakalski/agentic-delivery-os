@@ -55,3 +55,12 @@ notes:
   - text: "Review round 2 (reader reviewer, targeted re-review of RFIND-05/07 remediation + PH-03 delta): PASS verdict record 972568fa8; RFIND-05 closed (format; pnpm format:check exit 0), RFIND-07 closed (ERROR_TABLE unchanged, feature-result-contract row restored verbatim, pins adjusted per DEC-06; product source untouched in remediation), RFIND-06 accepted by PM with proposed follow-up ticket; no new findings; definition of done met. Verification: 271 pass / 0 fail across error-table/doc-conformance/lane-admission-spec-current-truth/dispatch-lane-sync-admission. State review; advancing to gates."
     type: info
     date: "2026-12-15"
+  - text: "Quality gates range lint verdict (state gates): PASS — ./scripts/lint-commit-range.sh --base main-tools at head 552ce79d7, base main-tools merge-base 5f766bfa5, 68 commits in range, 0 offending commits, 0 distinct rules hit, mode none, commitlint binary node_modules/.bin/commitlint origin repository-local ref refs/remotes/origin/main-tools."
+    type: info
+    date: "2026-12-15"
+  - text: "Quality gates first aggregate run FAILED: `jaiship verify gates GH-549 --quality-gates` exited 1 (verify.gates.failed); @runner confirmed pnpm check only failed pnpm test with 1/16347 case: tests/checks/cross-repository-hermetic.test.ts TC-XHERM-002 assertion `members.base.startsWith(dirname(ROOT))` received true because managed worktree layout makes dirname(ROOT) the shared worktrees root (nonCheckoutDirectory fallback). Pre-existing/environmental, unrelated to GH-549 source; @fixer changed the test to assert base is not ROOT nor inside ROOT/ (title-true), verified 15 pass/0 fail; contract path-sync added tests/checks/cross-repository-hermetic.test.ts to PH-03 (contract rev 19, commit db9dafba4). Re-running verify gates on new head; retro recorded."
+    type: info
+    date: "2026-12-15"
+  - text: "Retro — quality gates pnpm check failed on tests/checks/cross-repository-hermetic.test.ts TC-XHERM-002 (over-strict dirname(ROOT) assertion under GH-528 managed worktree layout). Why missed: the GH-528 worktree-layout change altered the test's environment assumption but this test was not run in that change's review/gate evidence surface until a full aggregate here. Prevent recurrence: the managed-worktree layout change/review should have updated environment-dependent test assertions in tests/checks/cross-repository-hermetic.test.ts."
+    type: retro
+    date: "2026-12-15"
