@@ -76,13 +76,12 @@ notes:
   - text: "Fixer diagnosis: all non-test checks pass individually; no code defect. Failures are host-environment: global commit.gpgsign=true makes temp-repo commits block on gpg-agent (TC-CHGSET-030/040..046 pass with GIT_CONFIG_GLOBAL=/dev/null), and 5s default test timeout flakes under shared-host load (TC-PRIVACY-008/020, TC-WIRE-002, TC-SPEND-011, TC-SYNCTAIL-004, TC-SUP-011 pass with BUN_OPTIONS=--timeout=15000); TC-BIN-084(b) passes on rerun; alias/naming fixed earlier. No paths changed. Re-running `jaiship verify gates GH-528 --quality-gates` with GIT_CONFIG_GLOBAL=/dev/null BUN_OPTIONS=--timeout=15000."
     type: info
     date: "2026-12-15"
-    type: retro
-    date: "2026-12-15"
-    type: info
-    date: "2026-12-15"
   - text: "PH-02 complete (coder): per-change `.local/` scratch is git-ignored (`doc/changes/**/.local/`), excluded from commit staging through COMMIT_FORBIDDEN_PATH_PATTERNS, and removed idempotently by a merged applied closeout through the cleanup hook wired with production change-folder resolution; plan and refusal arms preserve scratch and the repository-shared local scope stays untouched. Step PH-02-S01 recorded in commit a0df2e33946; this phase commit adds the evidence note. Verify: cmd-worktree-tests exit 0 (113 pass / 0 fail, 7 files), cmd-scratch-tests exit 0 (15 pass / 0 fail, 3 files). Handover not required."
     type: info
     date: "2026-12-15"
   - text: "PH-03 complete (coder): seat prompts, generated Claude agent mirror, built lifecycle prompt and root AGENTS.md reconcile the three local-state scopes exposed by `jaiship context scopes <ref>` as readable/writable, keep `.ai/local/**` as checkout-local scratch only, and preserve state markers and the no-outside-search sentence. Step PH-03-S01 recorded in commit 819205806e79; this phase commit adds the evidence note. Verify: cmd-prompt-tests exit 0 (9 pass / 0 fail, 1470 expects). Handover not required."
     type: info
+    date: "2026-12-15"
+  - text: "Second isolated verify gates run still failed; direct `GIT_CONFIG_GLOBAL=/dev/null BUN_OPTIONS=--timeout=15000 pnpm check` (40m29s) showed 16283 pass / 4 skip / 3 fail: real cause was pm-notes YAML malformed at orphan type/date entries after an edit (TC-LINT-007, 3 failures incl. GH-528 corpus; likely same cause in TC-BIN-084(b) guarded run) plus host-load p95 overshoot TC-SPEND-011 (3.2s > 2s). Fixed orphan entries; `jaiship lint GH-528` conforms; pm-notes-corpus 17 pass; spend test passes alone. Re-running gate."
+    type: retro
     date: "2026-12-15"
