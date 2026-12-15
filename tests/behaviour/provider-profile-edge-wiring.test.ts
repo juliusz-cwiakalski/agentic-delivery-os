@@ -13,6 +13,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { stringify } from "yaml";
 import type {
   CredentialPort,
   ProviderClock,
@@ -96,6 +97,56 @@ const CONFIG = `provider:
         credentialRef: zai
         floor: 5
 `;
+
+const ZONE_WINDOW = {
+  timezone: "Mars/Olympus",
+  startSecondsOfDay: 21600,
+  endSecondsOfDay: 36000,
+  multiplier: 1,
+  bufferBeforeSeconds: 300,
+  bufferAfterSeconds: 300,
+};
+
+const zoneProfileConfig = (mode: "override" | "inherited"): string =>
+  stringify({
+    provider: {
+      defaultChain: "default",
+      credentials: {},
+      entries: {
+        p0: { class: "subscription" },
+        p1: { class: "subscription" },
+      },
+      ...(mode === "inherited"
+        ? { peakDefaults: { p0: { graceSeconds: 60, windows: [ZONE_WINDOW] } } }
+        : {}),
+      chains: {
+        default: { entries: ["p1", "p0"], allowPaidFallback: false },
+      },
+      profiles: {
+        tiers: { primary: {}, secondary: {} },
+        profiles: {
+          base: {
+            tier: "primary",
+            providers: ["p0"],
+            seats: {
+              pm: { model: "p0-model", pacingClass: "judgment", capability: "text-only" },
+            },
+            ...(mode === "override"
+              ? { peakPolicy: { override: { graceSeconds: 60, windows: [ZONE_WINDOW] } } }
+              : {}),
+          },
+          fallback: {
+            tier: "secondary",
+            providers: ["p1"],
+            seats: {
+              pm: { model: "p1-model", pacingClass: "execution", capability: "text-only" },
+            },
+          },
+        },
+        preferenceChain: { base: "base", fallbacks: ["fallback"] },
+      },
+    },
+  });
 
 type Sink = { write: (chunk: string) => void; readonly value: string };
 const sink = (): Sink => {
@@ -363,6 +414,7 @@ describe("TC-PROFILE-044/024..028 profile resolve production wiring", () => {
       previousProfile: "base",
       newProfile: "fallback",
       reason: "switch",
+      providerName: "p0",
       revertCondition: "peak-window",
     });
 
@@ -402,6 +454,7 @@ describe("TC-PROFILE-044/024..028 profile resolve production wiring", () => {
       previousProfile: "fallback",
       newProfile: "base",
       reason: "revert",
+      providerName: "p0",
       revertCondition: "peak-window",
     });
 
@@ -420,6 +473,21 @@ describe("TC-PROFILE-044/024..028 profile resolve production wiring", () => {
     const stableEvents = stableEnvelope.events as readonly Record<string, unknown>[];
     expect(stableEvents.filter((event) => event.code === "profile.reverted")).toHaveLength(0);
   });
+});
+
+describe("GH-529 TC-04 profile resolve refuses unknown effective peak zones at the composition edge", () => {
+  for (const mode of ["override", "inherited"] as const) {
+    test(`${mode} effective window Mars/Olympus refuses provider.peak.zone-unknown before evaluation`, async () => {
+      const { run, setNow } = harness({ config: zoneProfileConfig(mode) });
+      setNow(PEAK_ACTIVE);
+      const result = await run(["profile", "resolve", "--json"]);
+      expect(result.exitCode).toBe(1);
+      const refused = error(result.stdout);
+      expect(refused.code).toBe("provider.peak.zone-unknown");
+      expect(String(refused.summary)).toContain("Mars/Olympus");
+      expect(result.stdout).not.toContain("peak-window");
+    });
+  }
 });
 
 describe("TC-PROFILE-045/046 `provider watch status --provider` production wiring", () => {

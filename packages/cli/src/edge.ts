@@ -470,6 +470,8 @@ import {
   createProviderEngine,
   createProviderWatchStatus,
   effectivePeakPolicyZoneNames,
+  effectivePeakRulesOf,
+  evaluateEffectivePeakWindow,
   evaluateProfileLifecycle,
   isWatchObservationStale,
   normaliseZoneName,
@@ -3585,6 +3587,41 @@ const zoneUnknownRefusal = (unknown: { readonly providerName: string; readonly z
     `needs none)`,
 });
 
+/**
+ * The nominated provider whose effective peak window is open at `nowMs`, for
+ * switch/revert evidence attribution (GH-529 RFIND-11). Inherited policies are
+ * attributed to the provider that contributes the open window; an overridden
+ * profile window is attributed to the profile's first nominated provider.
+ */
+const openEffectivePeakSource = (
+  profile: ProviderProfileConfiguration["profiles"][string] | undefined,
+  providers: Pick<ProviderConfiguration, "entries" | "peakDefaults">,
+  nowMs: number,
+  zoneFactsFor: (zone: string) => ProviderZoneFacts | undefined,
+): string | undefined => {
+  if (profile === undefined) return undefined;
+  const policy = profile.effectivePeakPolicy;
+  const rules = policy !== undefined ? effectivePeakRulesOf(policy) : profile.peakWindows;
+  if (rules === undefined) return undefined;
+  const isOpen = (window: Parameters<typeof evaluateEffectivePeakWindow>[0]): boolean => {
+    const facts = zoneFactsFor(normaliseZoneName(window.timezone));
+    return facts !== undefined && evaluateEffectivePeakWindow(window, nowMs, facts).open;
+  };
+  if (!rules.windows.some(isOpen)) return undefined;
+  if (policy?.mode === "inherited") {
+    for (const providerName of profile.providers) {
+      const single = resolveEffectivePeakPolicy(
+        { name: profile.name, providers: [providerName] },
+        providers,
+      );
+      if (!single.ok) continue;
+      const providerRules = effectivePeakRulesOf(single.policy);
+      if (providerRules !== undefined && providerRules.windows.some(isOpen)) return providerName;
+    }
+  }
+  return profile.providers[0];
+};
+
 const stepInstantMs = (step: {
   readonly finishedAt: string | null;
   readonly capturedAt: string;
@@ -6254,6 +6291,14 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
               break;
             }
           }
+          if (lifecycleProvider === undefined) {
+            lifecycleProvider = openEffectivePeakSource(
+              baseProfile,
+              providerParsed.config,
+              nowMs,
+              provider.zoneFactsFor ?? providerZoneFactsFor,
+            );
+          }
         }
         const persisted = readProfileTarget(provider.stateStore);
         if (!persisted.ok) {
@@ -6603,8 +6648,15 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
     if (!profileParsed.ok) {
       return { ok: false, reason: "config-invalid", failureCode: "config.value.invalid" };
     }
+    const validatedProfiles =
+      Object.keys(profileParsed.config.profiles).length === 0
+        ? profileParsed
+        : parseAndValidateProfileConfiguration(snapshot.value.config.values, parsed.config);
+    if (!validatedProfiles.ok) {
+      return { ok: false, reason: "config-invalid", failureCode: "config.value.invalid" };
+    }
     const peakPolicies: StatusProfilePeakPolicy[] = [];
-    for (const [name, profile] of Object.entries(profileParsed.config.profiles)) {
+    for (const [name, profile] of Object.entries(validatedProfiles.config.profiles)) {
       const resolution = resolveEffectivePeakPolicy(profile, parsed.config);
       if (!resolution.ok) {
         return { ok: false, reason: "config-invalid", failureCode: "config.value.invalid" };

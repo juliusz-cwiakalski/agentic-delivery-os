@@ -338,6 +338,62 @@ describe("GH-529 TC-05 status peakPolicies projection", () => {
     }
   });
 
+  test("a semantically invalid profile branch (undeclared provider or tier) fails closed as config-invalid with config.value.invalid", async () => {
+    const cases = [
+      ["undeclared-provider", baseDocument({ p: profile(["ghost"]) })],
+      ["undeclared-tier", baseDocument({ p: profile(["deepseek"], { tier: "ghost-tier" }) })],
+    ] as const;
+    for (const [label, document] of cases) {
+      const machine = await runStatusWithDocument(`invalid-${label}`, document);
+      try {
+        expect(machine.exitCode).toBe(0);
+        const section = providersSection(machine.stdout);
+        expect(section.state).toBe("unknown");
+        expect((section.evidence as { readonly reasons?: readonly string[] }).reasons).toContain(
+          "config-invalid",
+        );
+        const sources = (
+          section.evidence as { readonly sources?: readonly Record<string, unknown>[] }
+        ).sources;
+        expect(sources?.[0]).toMatchObject({
+          source: "provider-config",
+          failureCode: "config.value.invalid",
+        });
+        const text = JSON.stringify(section);
+        expect(text).not.toContain("provider.chain.invalid");
+        expect(text).not.toContain("provider.profile.invalid");
+        expect(text).not.toContain("ghost");
+      } finally {
+        machine.cleanup();
+      }
+    }
+  });
+
+  test("a grammar-valid unknown effective zone projects its declared mode with status exit 0 and no status zone preflight", async () => {
+    const unknownZoneOverride = {
+      ...OVERRIDE,
+      windows: OVERRIDE.windows.map((window) => ({ ...window, timezone: "Mars/Olympus" })),
+    };
+    const document = baseDocument({
+      "p-overridden": profile(["deepseek"], {
+        peakPolicy: { override: unknownZoneOverride },
+      }),
+    });
+    const machine = await runStatusWithDocument("unknown-zone", document);
+    try {
+      expect(machine.exitCode).toBe(0);
+      const section = providersSection(machine.stdout);
+      expect(section.peakPolicies).toEqual([
+        { profile: "p-overridden", mode: "overridden", windowCount: 1, graceSeconds: 60 },
+      ]);
+      const text = JSON.stringify(section);
+      expect(text).not.toContain("provider.peak.zone-unknown");
+      expect(text).not.toContain("config-invalid");
+    } finally {
+      machine.cleanup();
+    }
+  });
+
   test("the domain projection caps and counts peakPolicies beside entries and parks without mutating inputs", () => {
     const configRead: StatusProviderConfigRead = {
       ...providerConfigRead(providerConfig()),
