@@ -1,0 +1,36 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-540
+branch: fix/GH-540/client-transport-reply-flush
+status: PASS
+summary: >-
+  Seat 1 of 2 (security flag) local review round 1 against contract revision 7,
+  the four-phase work plan, PROOF-01..05 and the ticket requirement AC-01..05.
+  The transport fix waits for the full two-frame stdout reply to flush before
+  exit, preserves nonzero exits for missing socket, socket error, stdout error
+  and timeout, and keeps the 10,000 ms timeout, 32 MiB maxBuffer, splitFrames
+  and public port unchanged; the socket, fallback, acceptance and current-truth
+  suites (47 tests) pass, the new large-reply acceptance cases are expected-red
+  on base origin/main-tools with state.service.unavailable/incomplete-reply, and
+  lint, format:check, typecheck, changeset-precheck, exports-parity and the doc
+  distribution guard pass. Scope matches the declared phase paths, all step.done
+  events and per-phase pm-notes evidence exist, RFIND-01..06 stay closed, and
+  RFIND-07/RFIND-08 are verified addressed in contract revisions 6/7 with
+  PH-01-S01 recorded (no foreign tracker ref, action under the commit-body cap);
+  both remain resolved pending the single round verdict. No findings raised. A
+  mutation request was refused because no .jaiship/mutation fault set exists;
+  no proof requires mutation and no surviving mutant was observed. Round verdict
+  not recorded by seat 1; seat 2 records its findings before the PM issues the
+  one round verdict.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+reviewed_at: 2026-12-15T15:20:00Z
+next_step: PROCEED

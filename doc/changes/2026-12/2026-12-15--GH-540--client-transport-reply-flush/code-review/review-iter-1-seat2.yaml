@@ -1,0 +1,40 @@
+version: 1
+iteration: 1
+mode: local
+seat: 2
+work_item_ref: GH-540
+branch: fix/GH-540/client-transport-reply-flush
+base: origin/main-tools
+status: PASS
+summary: >-
+  Seat 2 of 2 (security flag, independent model class) local review round 1
+  against contract revision 7, four declared phases PH-01..04 and PROOF-01..05.
+  Audited the diff at merge-base origin/main-tools: CLIENT_EXCHANGE_SCRIPT now
+  clears its 10,000 ms timer, destroys the socket and ends stdout with the
+  concatenated two-frame reply, exiting only after the write flushes; stdout
+  error exits 2, socket error exits 3, timeout exits 4, missing socket exits 5,
+  and the parent maps any nonzero/error to state.service.unavailable
+  (socket-unreachable) with fixed literals only. Socket path confinement
+  (isInside at transport construction), 32 MiB maxBuffer, splitFrames
+  incomplete-reply refusal and the 10,000 ms default timeout are unchanged; no
+  new socket/file/secret surface; tests inject a synthetic canary and assert it
+  and the socket path never appear in thrown errors. Reproduced: the four
+  suites (socket, fallback, acceptance, current-truth) 47 pass / 0 fail;
+  content-inventory 13 pass; lint, format:check, typecheck,
+  changeset-precheck, exports-parity, check:boundaries and the doc distribution
+  guard all exit 0. Spec wording, five-package minor changeset and current-truth
+  assertion match AC-03; all declared paths match the diff and every declared
+  step has a step.done event. RFIND-01..06 closed; RFIND-07/08 resolved pending
+  the single round verdict. No findings raised by seat 2. Round verdict not
+  recorded by seat 2; PM coordinates the single verdict.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+reviewed_at: 2026-12-15T15:45:00Z
+next_step: PROCEED
