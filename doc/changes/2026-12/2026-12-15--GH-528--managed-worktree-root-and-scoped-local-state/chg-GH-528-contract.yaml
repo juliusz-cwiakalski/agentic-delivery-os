@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-528"
 revision: 11
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Manage lane worktrees under a configurable external hierarchy and define scoped local state"
 kind: "feature"
 changeType: "feat"
@@ -200,7 +200,7 @@ work:
     - {name: "cmd-scratch-tests", spec: {argv: ["bun", "test", "tests/behaviour/commit-staging-scope.test.ts", "tests/behaviour/closeout-worktree.test.ts", "tests/behaviour/closeout-worktree-idempotency.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-docs-tests", spec: {argv: ["bun", "test", "tests/checks/engine-first-doc-reconciliation.test.ts", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["thin-coverage", "contract", "irreversible"]
   removed: []
   risks: []
 notes:
