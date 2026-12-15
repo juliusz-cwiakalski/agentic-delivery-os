@@ -1,0 +1,24 @@
+change_id: GH-542
+title: "Resident state service lifecycle: start and stop with the daemon, survive an upgrade, and report in install status"
+branch: fix/GH-542/resident-state-service-lifecycle
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Intake. Ticket GH-542 is OPEN with labels bug/change/priority:high and milestone `M6: Efficient change delivery` (number 7) attached. State detection: no change folder existed for GH-542, no pull request was open, lane `lanes show GH-542` reports delivering; working tree is the managed worktree at detached main-tools tip b9a28c425 (equal to origin/main-tools after fetch). Branch `fix/GH-542/resident-state-service-lifecycle` created from that tip. Scope from ticket: (1) lifecycle owned by the daemon — the daemon unit starts the state service and stops it on drain, an upgrade restarts it on the new build; (2) visible state — `install status` and the doctor report whether the service is running and whether the store is migrated, doctor names the fix when down; (3) one-time migration — first start on a non-migrated store runs shard migration with backup and verify before the first sharded read. AC-01 arrival running true after install without manual start; AC-02 stopping daemon stops service cleanly without interrupting in-flight lanes; AC-03 install status/doctor report; AC-04 migrate once with verify before first sharded read; AC-05 pnpm check passes. Spec cross-check: feature-resident-daemon.md currently states the service and daemon share durable state not a lifecycle and `state service ensure` never starts the resident service, and feature-state-layer.md's Activation and status guidance repeats that `start --foreground` stays an explicit foreground act; feature-install-lifecycle.md `install status` reports identity/record/slot/PATH/definitions and no service or shard state; feature-doctor.md marks the production composer as supplying no DoctorComposition and doctor checks repo/tracker/provider/state/ci with a state check over store verdicts. This ticket intentionally changes those behaviours, so system_spec_update must reconcile the daemon lifecycle, state-layer activation/status, install-status report and doctor state-check conditions. No blocking requirement gap found: all five scope items have testable acceptance criteria; contract-author to record verified facts, decisions and proofs."
+    type: info
+    date: "2026-12-15"
+  - text: "Contract authored by @contract-author at revision 3 (commits f5aabcc, 0d50d74, 1bcab96): goal, AC-01..07, VFACT-01..17, DEC-01..04, OQ-01..04 with defaults, PROOF-01..08, TC-01..07, API-1..4, NG-01..04, six phases PH-01 acceptance-author (tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts) first, PH-02 coder daemon-owned service lifecycle, PH-03 coder first-start verified migration backup, PH-04 coder install status and doctor service/shard visibility, PH-05 doc-syncer four spec pages only, PH-06 coder current-truth pin and five-package minor changeset. Flags: contract, environment-bound, first-of-a-kind, thin-coverage confirmed by pm; security, data, irreversible, protected-path proposed then confirmed with owner role (commit cec49d03). Gates: lint change pass, preflight pass 7 checks 0 misses (19/19 commands exit 0, 7/7 criteria obligations), plan validate valid/full/readyForDevelopment. Fold progressed intake -> contract -> preflight via workflow next with tracker readable (GITHUB_TOKEN)."
+    type: info
+    date: "2026-12-15"
