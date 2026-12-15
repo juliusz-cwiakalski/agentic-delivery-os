@@ -37,3 +37,6 @@ notes:
   - text: "PH-01 complete (executor acceptance-author): steps PH-01-S01 and PH-01-S02 landed; authored tests/acceptance/verification-evidence.acceptance.test.ts covering AC-01..AC-13 public behavior (expected-red base observation 0 pass / 13 fail, exit 1), added tests/acceptance/tsconfig.verification-evidence.json and wired it into root package.json typecheck after tests/types (pnpm typecheck exit 0); base typecheck excluded tests/acceptance, dedicated project now compiles it before coder phases. Landed commits 2a1961cce (phase commit), e2e23e864 and 40ed5f59c; handover recorded in chg-GH-438-handovers.yaml with nextInputs (acceptance test, tsconfig wiring, expected-red run). Next: PH-02 coder (fold next step PH-02-S04)."
     type: info
     date: "2026-12-15"
+  - text: "PH-02-S06 contract flag consumer check: ran consumer-check (bun test tests/behaviour/contract-cli-entrypoint.test.ts tests/behaviour/capsule-verify-producer.test.ts tests/structure/content-inventory.test.ts tests/checks/contract-schema-examples.test.ts tests/checks/contract-prompt-inventory.test.ts) over the five live capsule, contract and CLI consumer suites: 30 pass, 0 fail, 231 expect() calls, exit 0. The green result is the contract flag's executed consumer check for PH-02."
+    type: info
+    date: "2026-12-15"

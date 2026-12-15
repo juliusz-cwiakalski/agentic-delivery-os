@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-438"
-revision: 1
+revision: 2
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -14,4 +14,17 @@ handovers:
     openRisks: []
     nextInputs:
       - "Acceptance test, tsconfig wiring, expected-red run"
+    evidence: []
+  - phase: "PH-02"
+    done:
+      - "PH-02-S04: baseline green (74 pass, 0 fail)."
+      - "PH-02-S01: statuses, red kinds, guard helpers."
+      - "PH-02-S02: guard at parse, write, lint, preflight."
+      - "PH-02-S03: schema, examples, inventories, tests."
+      - "PH-02-S05: acceptance phase-order guard wired."
+      - "PH-02-S06: consumer-check green (30 pass)."
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "Green baseline, obligation vocabulary and guard, acceptance guard, consumer check."
     evidence: []
