@@ -465,7 +465,10 @@ describe("GH-529 TC-04 override fail-closed validation matrix", () => {
       "profiles.p.peakPolicy.override.graceSeconds",
     );
     expectOverrideRefusal(
-      { graceSeconds: 301, windows: [window({ bufferBeforeSeconds: 300, bufferAfterSeconds: 300 })] },
+      {
+        graceSeconds: 301,
+        windows: [window({ bufferBeforeSeconds: 300, bufferAfterSeconds: 300 })],
+      },
       "profiles.p.peakPolicy.override.graceSeconds",
     );
     // A second window with the smallest 150 buffer bounds the derived max.

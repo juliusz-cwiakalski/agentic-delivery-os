@@ -58,8 +58,7 @@ describe("TC-PROV-003 shipped defaults", () => {
     // `provider.peakDefaults` carry their own day-scoped windows beside it.
     const dayOrigins = Object.keys(resolved.value.origins).filter(
       (path) =>
-        path.startsWith("provider.entries.") &&
-        (path.endsWith(".days") || path.includes(".days[")),
+        path.startsWith("provider.entries.") && (path.endsWith(".days") || path.includes(".days[")),
     );
     expect(dayOrigins).toEqual([]);
     const parsed = shipped();

@@ -2975,7 +2975,7 @@ const GH374_TRUTH_ROWS: readonly Gh374Row[] = [
       "This repository's committed configuration document still declares legacy profile `peakWindows` on both `delivery` and `paid`, so both profiles resolve `overridden`",
       "Admission closes and in-flight lanes park on those effective weekday windows",
       "`jaiship status` reports each profile's effective policy in the providers section `peakPolicies[]`",
-      "fails the provider configuration read closed with reason `config-invalid` and `failureCode: \"config.value.invalid\"`",
+      'fails the provider configuration read closed with reason `config-invalid` and `failureCode: "config.value.invalid"`',
       "evaluated on the declared zone's civil weekday",
       "trailing-day cost ceiling of 20 **parks**",
       "per-ticket cost ceiling of 30 **stops** the delivery with a classified refusal and cannot reopen",

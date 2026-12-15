@@ -146,7 +146,12 @@ const runStatusWithDocument = async (
       program: program.program,
     },
   );
-  return { exitCode, stdout, stderr, cleanup: () => rmSync(root, { recursive: true, force: true }) };
+  return {
+    exitCode,
+    stdout,
+    stderr,
+    cleanup: () => rmSync(root, { recursive: true, force: true }),
+  };
 };
 
 const runHumanWithDocument = async (
@@ -256,9 +261,7 @@ describe("GH-529 TC-05 status peakPolicies projection", () => {
 
     const human = await runHumanWithDocument("baseline", baselineDocument());
     expect(human.exitCode).toBe(0);
-    const lines = human.stdout
-      .split("\n")
-      .filter((line) => line.startsWith("peak-policy "));
+    const lines = human.stdout.split("\n").filter((line) => line.startsWith("peak-policy "));
     expect(lines).toEqual([
       "peak-policy p-disabled disabled windows=0",
       "peak-policy p-inherited inherited windows=2",
@@ -268,10 +271,7 @@ describe("GH-529 TC-05 status peakPolicies projection", () => {
 
   test("more than eight profiles truncate at eight with omitted accounting and source-truncated", async () => {
     const profiles = Object.fromEntries(
-      Array.from({ length: 10 }, (_, index) => [
-        `p-${String(index)}`,
-        profile(["deepseek"]),
-      ]),
+      Array.from({ length: 10 }, (_, index) => [`p-${String(index)}`, profile(["deepseek"])]),
     );
     const machine = await runStatusWithDocument("cap", baseDocument(profiles));
     try {
@@ -323,8 +323,9 @@ describe("GH-529 TC-05 status peakPolicies projection", () => {
       expect((section.evidence as { readonly reasons?: readonly string[] }).reasons).toContain(
         "config-invalid",
       );
-      const sources = (section.evidence as { readonly sources?: readonly Record<string, unknown>[] })
-        .sources;
+      const sources = (
+        section.evidence as { readonly sources?: readonly Record<string, unknown>[] }
+      ).sources;
       expect(sources?.[0]).toMatchObject({
         source: "provider-config",
         failureCode: "config.value.invalid",

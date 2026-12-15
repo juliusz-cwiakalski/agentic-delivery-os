@@ -215,13 +215,7 @@ describe("TC-WDAY-033 arm 4 the catalog and generated schema declare days with n
       "[]",
       "days",
     ]);
-    const peakDefaults = at(catalogRoot(), [
-      "peakDefaults",
-      "value",
-      "windows",
-      "[]",
-      "days",
-    ]);
+    const peakDefaults = at(catalogRoot(), ["peakDefaults", "value", "windows", "[]", "days"]);
     for (const [label, field] of [
       ["provider", provider],
       ["profile", profile],

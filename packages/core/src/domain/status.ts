@@ -1395,10 +1395,7 @@ const providersSection = (facts: StatusFacts): StatusSection => {
   const rankedParks = [...providerParks].sort(compareProviderParks);
   const renderedParks = capped(rankedParks, STATUS_MAX_PROVIDER_PARKS);
   const rankedPeakPolicies = [...(configRead.peakPolicies ?? [])].sort(comparePeakPolicies);
-  const renderedPeakPolicies = capped(
-    rankedPeakPolicies,
-    STATUS_MAX_PROFILE_PEAK_POLICIES,
-  );
+  const renderedPeakPolicies = capped(rankedPeakPolicies, STATUS_MAX_PROFILE_PEAK_POLICIES);
   const chainPark = activeParks.find(
     (park) => park.subjectKind === "chain" && park.subjectName === chainInfo.name,
   );
@@ -2101,7 +2098,9 @@ export const renderStatusHuman = (digest: StatusDigest, brand: BrandIdentity): s
       `providers  ${providers.state}  chain ${chain} | active parks ${parkCount} | ${entries} entries${truncationSuffix(providers)}${prerequisiteSuffix(providers)}${ownerHoldSuffix(providers)}`,
     );
     for (const policy of providers.peakPolicies ?? []) {
-      lines.push(`peak-policy ${policy.profile} ${policy.mode} windows=${String(policy.windowCount)}`);
+      lines.push(
+        `peak-policy ${policy.profile} ${policy.mode} windows=${String(policy.windowCount)}`,
+      );
     }
   }
 

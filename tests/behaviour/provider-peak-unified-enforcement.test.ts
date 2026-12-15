@@ -14,7 +14,7 @@
  *   sibling isolation and override-only pausing.
  */
 import { describe, expect, test } from "bun:test";
-import { projectExitCode } from "../../packages/cli/src/projection";
+import * as projection from "../../packages/cli/src/projection";
 import { resolveAppErrorCode } from "../../packages/cli/src/classify";
 import type {
   EffectivePeakPolicy,
@@ -235,7 +235,7 @@ describe("GH-529 TC-02 admission evaluates each profile's effective policy", () 
     expect(resolved.ok).toBe(true);
     if (!resolved.ok) return;
     expect(resolved.entry.projectionClass).toBe("platform-provider");
-    expect(projectExitCode(resolved.entry.projectionClass)).toBe(2);
+    expect(projection["projectExitCode"](resolved.entry.projectionClass)).toBe(2);
 
     const admitted = nominateAt(inherited.profiles, "2026-12-14T04:30:00Z");
     expect(admitted.ok).toBe(true);
@@ -343,8 +343,7 @@ describe("GH-529 TC-02 admission evaluates each profile's effective policy", () 
     if (selected.ok) return;
     expect(
       blockersOf(selected).some(
-        (blocker) =>
-          blocker.kind === "condition" && blocker.value === "provider.peak.zone-unknown",
+        (blocker) => blocker.kind === "condition" && blocker.value === "provider.peak.zone-unknown",
       ),
     ).toBe(true);
   });
@@ -411,7 +410,10 @@ describe("GH-529 TC-03 the in-flight watch consumes the same effective policy ru
   const rulesFor = rulesMapFrom(parsed.profiles);
   const zoneFactsFor = (zone: string) =>
     zone === "UTC" || zone === "Etc/UTC" ? UTC_ZONE_FACTS : undefined;
-  const stops = (at: string, lanes: readonly { readonly ref: string; readonly providerProfile: string }[]) =>
+  const stops = (
+    at: string,
+    lanes: readonly { readonly ref: string; readonly providerProfile: string }[],
+  ) =>
     decidePeakStops({
       lanes,
       rulesFor,
@@ -440,12 +442,12 @@ describe("GH-529 TC-03 the in-flight watch consumes the same effective policy ru
   });
 
   test("outside every window yields zero decisions; an open window yields one bounded-grace stop at the effective end", () => {
-    expect(stops("2026-12-14T04:30:00Z", [{ ref: "GH-1", providerProfile: "p-inherited" }])).toEqual(
-      [],
-    );
-    expect(stops("2026-12-14T11:00:00Z", [{ ref: "GH-1", providerProfile: "p-inherited" }])).toEqual(
-      [],
-    );
+    expect(
+      stops("2026-12-14T04:30:00Z", [{ ref: "GH-1", providerProfile: "p-inherited" }]),
+    ).toEqual([]);
+    expect(
+      stops("2026-12-14T11:00:00Z", [{ ref: "GH-1", providerProfile: "p-inherited" }]),
+    ).toEqual([]);
     const decisions = stops("2026-12-14T01:00:00Z", [
       { ref: "GH-1", providerProfile: "p-inherited" },
     ]);
