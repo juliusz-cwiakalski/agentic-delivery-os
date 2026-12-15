@@ -3198,7 +3198,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     }
     const hostRoot = roots.hostRoot;
     const stateDirectory = roots.projectRoot;
-    const projectKey = scopeProjectKey(scope.value);
+    const cloneKey = scopeProjectKey(scope.value);
     // The host temporary root through the injected environment, never an
     // ambient `node:os` read (TC-BIN-084): the absolute `TMPDIR` when the
     // composition was handed one, else a directory under the injected state
@@ -6866,7 +6866,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
       const placement = resolveLaneWorktreePlacement({
         hostRoot,
-        projectKey,
+        cloneKey,
         ...(input.configuredWorktreeRoot === undefined
           ? {}
           : { configuredWorktreeRoot: input.configuredWorktreeRoot }),
@@ -12191,7 +12191,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         newFenceToken,
         gitRoot: checkoutRoot,
         configurationDirectoryName: brand.configDirectoryName,
-        repositoryId: projectKey,
+        repositoryId: cloneKey,
       },
       // The steer family is composed unconditionally over the delivered
       // adapters (GH-298 F-8, DEC-9): the invoking store, injected clock and

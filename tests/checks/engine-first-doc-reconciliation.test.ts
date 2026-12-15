@@ -480,7 +480,7 @@ describe("TC-ENGINE-067 the managed worktree hierarchy and scoped local state ar
         "repository-shared scope",
         "per-change scope",
         "jaiship context scopes <ref>",
-        "data.arm: \"context\"",
+        'data.arm: "context"',
         "workstation",
         "repositoryShared",
         "changeLocal",
@@ -511,7 +511,7 @@ describe("TC-ENGINE-067 the managed worktree hierarchy and scoped local state ar
       "doc/spec/features/feature-context-bundle.md",
       [
         "jaiship context scopes <ref>",
-        "data.arm: \"context\"",
+        'data.arm: "context"',
         "workstation",
         "repositoryShared",
         "changeLocal",
@@ -547,11 +547,7 @@ describe("TC-ENGINE-067 the managed worktree hierarchy and scoped local state ar
     ],
     [
       "doc/spec/features/feature-commit-primitive.md",
-      [
-        "doc/changes/**/.local/",
-        "doc/changes/.+/\\.local/",
-        "COMMIT_FORBIDDEN_PATH_PATTERNS",
-      ],
+      ["doc/changes/**/.local/", "doc/changes/.+/\\.local/", "COMMIT_FORBIDDEN_PATH_PATTERNS"],
     ],
     [
       "doc/spec/features/feature-agents-and-commands.md",
@@ -610,7 +606,7 @@ describe("TC-ENGINE-067 the managed worktree hierarchy and scoped local state ar
         "scopes.workstation",
         "scopes.repositoryShared",
         "scopes.changeLocal",
-        "data.arm: \"context\"",
+        'data.arm: "context"',
         "appends no read-telemetry record",
       ],
     ],
@@ -662,14 +658,7 @@ describe("TC-ENGINE-067 the managed worktree hierarchy and scoped local state ar
         "three local-state scopes",
       ],
     ],
-    [
-      "doc/decisions/00-index.md",
-      [
-        "Amended by GH-528",
-        "GH-528",
-        "TDR-0089",
-      ],
-    ],
+    ["doc/decisions/00-index.md", ["Amended by GH-528", "GH-528", "TDR-0089"]],
   ];
 
   test("every declared current-truth document and the decision record carry the new statements", () => {

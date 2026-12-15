@@ -464,7 +464,7 @@ describe("TC-IDENT-001 the linked worktree resolves the shared identity and stat
   test("the managed lane worktree placement derives from host root and clone key only", () => {
     const placement = resolveLaneWorktreePlacement({
       hostRoot: "/home/u/.jaiship-state",
-      projectKey: "repo-abc123",
+      cloneKey: "repo-abc123",
       ref: "GH-404",
     });
     // GH-528 DEC-01: `<hostRoot>/worktrees/<cloneKey>/<ref>`; the placement is
@@ -476,7 +476,7 @@ describe("TC-IDENT-001 the linked worktree resolves the shared identity and stat
     // clone-key and ref segments under the configured root.
     const explicit = resolveLaneWorktreePlacement({
       hostRoot: "/home/u/.jaiship-state",
-      projectKey: "repo-abc123",
+      cloneKey: "repo-abc123",
       configuredWorktreeRoot: "/elsewhere",
       ref: "GH-404",
     });
@@ -485,7 +485,7 @@ describe("TC-IDENT-001 the linked worktree resolves the shared identity and stat
     // Outside project scope the literal `unbound` key names the segment.
     const unbound = resolveLaneWorktreePlacement({
       hostRoot: "/home/u/.jaiship-state",
-      projectKey: "unbound",
+      cloneKey: "unbound",
       ref: "GH-405",
     });
     expect(unbound.worktreePath).toBe("/home/u/.jaiship-state/worktrees/unbound/GH-405");

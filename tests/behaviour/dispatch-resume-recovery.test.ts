@@ -162,8 +162,7 @@ const makeRealRepoHarness = (label: string) => {
     brand,
   });
   const stateDirectory = scopeOutcome.scope.stateLocation;
-  const projectKey =
-    scopeOutcome.scope.kind === "project" ? scopeOutcome.scope.cloneKey : "unbound";
+  const cloneKey = scopeOutcome.scope.kind === "project" ? scopeOutcome.scope.cloneKey : "unbound";
   const sessionSpawns: {
     readonly file: string;
     readonly cwd: string;
@@ -254,7 +253,7 @@ const makeRealRepoHarness = (label: string) => {
   return {
     repo,
     hostRoot,
-    projectKey,
+    cloneKey,
     store,
     run,
     sessionSpawns,
@@ -270,10 +269,10 @@ describe("GH-495 TC-03 a worktree record recovers a dead CLI's lane and work", (
       const ref = "GH-495";
       const path = resolveLaneWorktreePlacement({
         hostRoot: harness.hostRoot,
-        projectKey: harness.projectKey,
+        cloneKey: harness.cloneKey,
         ref,
       }).worktreePath;
-      expect(path).toBe(join(harness.hostRoot, "worktrees", harness.projectKey, ref));
+      expect(path).toBe(join(harness.hostRoot, "worktrees", harness.cloneKey, ref));
       mkdirSync(dirname(path), { recursive: true });
       harness.git(harness.repo, ["worktree", "add", "--detach", path, "main-tools"]);
       const headBefore = harness.git(path, ["rev-parse", "HEAD"]);

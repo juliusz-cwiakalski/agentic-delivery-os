@@ -51,7 +51,7 @@ const makeBaseRepo = (): {
   readonly directory: string;
   readonly baseRef: string;
   readonly hostRoot: string;
-  readonly projectKey: string;
+  readonly cloneKey: string;
   readonly run: (args: readonly string[]) => string;
   readonly remove: () => void;
 } => {
@@ -72,7 +72,7 @@ const makeBaseRepo = (): {
     directory,
     baseRef: "main-tools",
     hostRoot: join(hostParent, "host-state"),
-    projectKey: "clone-key-gh404",
+    cloneKey: "clone-key-gh404",
     run,
     remove: () => {
       rmSync(parent, { recursive: true, force: true });
@@ -107,7 +107,7 @@ const makeProvisioner = (input: {
     if (input.mode === "in-checkout") return { ok: true, mode: "in-checkout" };
     const placement = resolveLaneWorktreePlacement({
       hostRoot: input.repo.hostRoot,
-      projectKey: input.repo.projectKey,
+      cloneKey: input.repo.cloneKey,
       ...(input.configuredRoot === undefined
         ? {}
         : { configuredWorktreeRoot: input.configuredRoot }),
@@ -187,7 +187,7 @@ const makeWorktreeRecordReuser = (input: {
     }
     const placement = resolveLaneWorktreePlacement({
       hostRoot: input.repo.hostRoot,
-      projectKey: input.repo.projectKey,
+      cloneKey: input.repo.cloneKey,
       ref,
     });
     mkdirSync(dirname(placement.worktreePath), { recursive: true });
@@ -285,7 +285,7 @@ describe("TC-WT-003 dispatch creates the worktree before the first phase, lease-
       // Decision 1: DETACHED at the base tip — no lane branch exists.
       expect(branchOf(worktreePath)).toBe("HEAD");
       // The worktree sits under the managed hierarchy at the base tip.
-      expect(worktreePath).toBe(join(repo.hostRoot, "worktrees", repo.projectKey, "GH-401"));
+      expect(worktreePath).toBe(join(repo.hostRoot, "worktrees", repo.cloneKey, "GH-401"));
       expect(worktreePath.startsWith(`${dirname(repo.directory)}/`)).toBe(false);
       expect(repo.run(["-C", worktreePath, "rev-parse", "HEAD"])).toBe(
         repo.run(["rev-parse", repo.baseRef]),
@@ -467,12 +467,12 @@ describe("TC-WT-004 the managed default and the explicit worktree-root setting",
     try {
       const placement = resolveLaneWorktreePlacement({
         hostRoot: repo.hostRoot,
-        projectKey: repo.projectKey,
+        cloneKey: repo.cloneKey,
         ref: "GH-404",
       });
       expect(placement.worktreeRoot).toBe(join(repo.hostRoot, "worktrees"));
       expect(placement.worktreePath).toBe(
-        join(repo.hostRoot, "worktrees", repo.projectKey, "GH-404"),
+        join(repo.hostRoot, "worktrees", repo.cloneKey, "GH-404"),
       );
       // Decision 1: detached — the placement declares no lane branch.
     } finally {
@@ -486,12 +486,12 @@ describe("TC-WT-004 the managed default and the explicit worktree-root setting",
     try {
       const placement = resolveLaneWorktreePlacement({
         hostRoot: repo.hostRoot,
-        projectKey: repo.projectKey,
+        cloneKey: repo.cloneKey,
         configuredWorktreeRoot: explicitRoot,
         ref: "GH-404",
       });
       expect(placement.worktreeRoot).toBe(explicitRoot);
-      expect(placement.worktreePath).toBe(join(explicitRoot, repo.projectKey, "GH-404"));
+      expect(placement.worktreePath).toBe(join(explicitRoot, repo.cloneKey, "GH-404"));
     } finally {
       rmSync(explicitRoot, { recursive: true, force: true });
       repo.remove();
@@ -508,11 +508,11 @@ describe("TC-WT-005 placement resolves from the host root and clone key", () => 
       expect(realpathSync(alias)).toBe(realpathSync(repo.directory));
       const placement = resolveLaneWorktreePlacement({
         hostRoot: repo.hostRoot,
-        projectKey: repo.projectKey,
+        cloneKey: repo.cloneKey,
         ref: "GH-405",
       });
       expect(placement.worktreePath).toBe(
-        join(repo.hostRoot, "worktrees", repo.projectKey, "GH-405"),
+        join(repo.hostRoot, "worktrees", repo.cloneKey, "GH-405"),
       );
       expect(placement.worktreePath.startsWith(alias)).toBe(false);
       expect(placement.worktreePath.startsWith(repo.directory)).toBe(false);
@@ -542,7 +542,7 @@ describe("TC-WT-005 placement resolves from the host root and clone key", () => 
       const hostRoot = join(home, ".jaiship-state");
       const placement = resolveLaneWorktreePlacement({
         hostRoot,
-        projectKey: "repo-key",
+        cloneKey: "repo-key",
         ref: "GH-528",
       });
       expect(placement.worktreeRoot).toBe(join(hostRoot, "worktrees"));

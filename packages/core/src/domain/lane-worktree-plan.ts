@@ -120,9 +120,9 @@ export const resolveLaneWorktreeRoot = (
  */
 export const laneWorktreePath = (input: {
   readonly worktreeRoot: string;
-  readonly projectKey: string;
+  readonly cloneKey: string;
   readonly ref: string;
-}): string => `${trimTrailingSeparators(input.worktreeRoot)}/${input.projectKey}/${input.ref}`;
+}): string => `${trimTrailingSeparators(input.worktreeRoot)}/${input.cloneKey}/${input.ref}`;
 
 /** The derived lane environment for one worktree lane (F-3). */
 export type LaneWorktreeEnvironment = {

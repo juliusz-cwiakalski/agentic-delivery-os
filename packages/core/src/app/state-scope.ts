@@ -430,7 +430,7 @@ export const resolveLaneWorktreePlacement = (input: {
   /** The resolved host state root, supplied by the composition tier. */
   readonly hostRoot: string;
   /** The clone identity key; literal `unbound` outside project scope. */
-  readonly projectKey: string;
+  readonly cloneKey: string;
   /** The resolved `lane.worktree-root` setting; absent takes the managed default. */
   readonly configuredWorktreeRoot?: string;
   readonly ref: string;
@@ -445,7 +445,7 @@ export const resolveLaneWorktreePlacement = (input: {
     worktreeRoot,
     worktreePath: laneWorktreePath({
       worktreeRoot,
-      projectKey: input.projectKey,
+      cloneKey: input.cloneKey,
       ref: input.ref,
     }),
   };

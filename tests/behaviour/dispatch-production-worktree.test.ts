@@ -140,7 +140,7 @@ type Harness = {
   readonly root: string;
   readonly repo: string;
   readonly hostRoot: string;
-  readonly projectKey: string;
+  readonly cloneKey: string;
   readonly stateDirectory: string;
   readonly store: StateStorePort;
   readonly run: (
@@ -209,7 +209,7 @@ const makeHarness = (
     brand: BRAND,
   });
   const stateDirectory = scopeOutcome.scope.stateLocation;
-  const projectKey = scopeProjectKey(scopeOutcome);
+  const cloneKey = scopeProjectKey(scopeOutcome);
 
   const provisioningChildren: {
     file: string;
@@ -334,7 +334,7 @@ const makeHarness = (
     root,
     repo,
     hostRoot,
-    projectKey,
+    cloneKey,
     stateDirectory,
     store,
     run,
@@ -375,11 +375,11 @@ describe("F-6 the default-mode worktree lane through the production composition"
       expect(worktreePath).toBe(
         resolveLaneWorktreePlacement({
           hostRoot: harness.hostRoot,
-          projectKey: harness.projectKey,
+          cloneKey: harness.cloneKey,
           ref: "GH-404",
         }).worktreePath,
       );
-      expect(worktreePath).toBe(join(harness.hostRoot, "worktrees", harness.projectKey, "GH-404"));
+      expect(worktreePath).toBe(join(harness.hostRoot, "worktrees", harness.cloneKey, "GH-404"));
       expect(worktreePath?.startsWith(`${harness.root}/`)).toBe(false);
       expect(existsSync(worktreePath)).toBe(true);
       // Decision 1: DETACHED at the base tip — no lane branch.
@@ -423,10 +423,10 @@ describe("F-6 the default-mode worktree lane through the production composition"
       // Either classification: the worktree placement and record are the proof.
       expect([0, 1, 2]).toContain(dispatch.exitCode);
       const worktreePath = harness.laneWorktreePath("GH-409");
-      expect(worktreePath).toBe(join(explicitRoot, harness.projectKey, "GH-409"));
+      expect(worktreePath).toBe(join(explicitRoot, harness.cloneKey, "GH-409"));
       expect(existsSync(worktreePath ?? "")).toBe(true);
       // The parent directories under the explicit root were created.
-      expect(existsSync(join(explicitRoot, harness.projectKey))).toBe(true);
+      expect(existsSync(join(explicitRoot, harness.cloneKey))).toBe(true);
       // The main checkout stays parked on base and clean.
       expect(harness.git(harness.repo, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("main-tools");
       expect(harness.git(harness.repo, ["status", "--porcelain"])).toBe("");
@@ -502,7 +502,7 @@ describe("F-6 the default-mode worktree lane through the production composition"
       // F-4a: the just-created worktree is rolled back — no orphan.
       const worktreePath = resolveLaneWorktreePlacement({
         hostRoot: harness.hostRoot,
-        projectKey: harness.projectKey,
+        cloneKey: harness.cloneKey,
         ref: "GH-406",
       }).worktreePath;
       expect(existsSync(worktreePath)).toBe(false);
@@ -677,7 +677,7 @@ describe("F-6 the default-mode worktree lane through the production composition"
     try {
       const removedPath = resolveLaneWorktreePlacement({
         hostRoot: harness.hostRoot,
-        projectKey: harness.projectKey,
+        cloneKey: harness.cloneKey,
         ref: "GH-408",
       }).worktreePath;
       // The closeout outcome: the NEWEST lane record is TERMINAL and still
@@ -723,7 +723,7 @@ describe("GH-495 TC-02 the production composition adopts a pristine unrecorded w
   const lanePlacementPath = (harness: Harness, ref: string): string =>
     resolveLaneWorktreePlacement({
       hostRoot: harness.hostRoot,
-      projectKey: harness.projectKey,
+      cloneKey: harness.cloneKey,
       ref,
     }).worktreePath;
 
@@ -856,7 +856,7 @@ type LifecycleWorld = {
   readonly repo: string;
   readonly home: string;
   readonly hostRoot: string;
-  readonly projectKey: string;
+  readonly cloneKey: string;
   readonly stateDirectory: string;
   readonly store: StateStorePort;
   readonly transport: readonly { readonly method: string; readonly url: string }[];
@@ -919,7 +919,7 @@ const makeLifecycleWorld = (
     brand: BRAND,
   });
   const stateDirectory = scopeOutcome.scope.stateLocation;
-  const projectKey = scopeProjectKey(scopeOutcome);
+  const cloneKey = scopeProjectKey(scopeOutcome);
   const store: StateStorePort = createSingleStateStore(
     {
       level: "local",
@@ -1022,7 +1022,7 @@ const makeLifecycleWorld = (
     repo,
     home,
     hostRoot,
-    projectKey,
+    cloneKey,
     stateDirectory,
     store,
     transport,
@@ -1188,7 +1188,7 @@ describe("GH-404 review iteration 2 — merge and closeout END TO END through th
       const lane = await seedLane(world, "GH-940", "some-slug");
       // GH-528 AC-01: the recorded external path is the managed placement and
       // the merge/closeout lifecycle operates on it and removes it.
-      expect(lane.worktree).toBe(join(world.hostRoot, "worktrees", world.projectKey, "GH-940"));
+      expect(lane.worktree).toBe(join(world.hostRoot, "worktrees", world.cloneKey, "GH-940"));
       // The lane verifies in its worktree, then merges there.
       const verify = await world.run(["--json", "verify", "gates", "GH-940"], lane.worktree);
       expect(verify.exitCode, verify.stdout + verify.stderr).toBe(0);
@@ -1269,12 +1269,12 @@ describe("GH-404 review iteration 2 — merge and closeout END TO END through th
       mkdirSync(repositoryShared, { recursive: true });
       const sentinel = join(repositoryShared, "sentinel.txt");
       writeFileSync(sentinel, "shared across worktrees\n");
-      expect(existsSync(join(world.hostRoot, "worktrees", world.projectKey, ref))).toBe(false);
+      expect(existsSync(join(world.hostRoot, "worktrees", world.cloneKey, ref))).toBe(false);
 
       const provider = laneProvider(world, ref, `feat/${ref}/${slug}`);
       world.setReply(provider.reply);
       const lane = await seedLane(world, ref, slug);
-      expect(lane.worktree).toBe(join(world.hostRoot, "worktrees", world.projectKey, ref));
+      expect(lane.worktree).toBe(join(world.hostRoot, "worktrees", world.cloneKey, ref));
 
       // The linked worktree resolves the same repository-shared path and reads
       // the sentinel through it; its per-change path is worktree-local.
@@ -1569,7 +1569,7 @@ describe("GH-404 review iteration 2 — refusals name the path and the board joi
       );
       const worktreePath = resolveLaneWorktreePlacement({
         hostRoot: harness.hostRoot,
-        projectKey: harness.projectKey,
+        cloneKey: harness.cloneKey,
         ref: "GH-451",
       }).worktreePath;
       expect(summary).toContain("could not be rolled back");
