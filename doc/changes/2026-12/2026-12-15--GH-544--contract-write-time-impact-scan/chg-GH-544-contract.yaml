@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-544"
-revision: 6
+revision: 7
 generatedBy: "contract revise@0.1.0"
 title: "Contract write-time impact scan names pinning tests and documents"
 kind: "feature"
@@ -99,9 +99,9 @@ decisions:
   - {id: "OQ-01", question: "Should contract add, add-batch and contract path-sync also run the write-time impact refusal instead of only set and revise?",
    default: "No; the ticket names set and revise, and lint change and preflight still catch any undeclared pin in a stored contract; a follow-up may extend the write-time check to those verbs."}
   - {id: "OQ-02", question: "Should the first-eight-lane readiness measurement be automated by a later tool metric or report?",
-   default: "No; this change records the baseline and first-eight-lane measurement in GH-544 pm-notes notes; a follow-up may add a derived report if the measurement recurs."}
-  - {id: "OQ-03", question: "Should the reverse index scan roots beyond tests/** and doc/** excluding doc/changes/**?",
-   default: "No; the two declared roots cover tests and current-truth documents; a changed root or extension takes a later decision and tests."}
+   default: "No; this change records the baseline and measurement method in GH-544 pm-notes, tracks the trigger in GH-544 open-items and records the result as a GH-544 tracker comment; a follow-up may add a derived report if the measurement recurs."}
+  - {id: "OQ-03", question: "Should the reverse index later scan roots beyond the current source roots packages/, schemas/ and .opencode/ (including shell or extensionless scripts/ and tools/ files) and doc roots beyond tests/** and doc/** excluding doc/changes/**, doc/decisions/**, doc/planning/** and doc/inception/**?",
+   default: "No; the narrowed roots cover parseable source files and current-truth documents and avoid vacuous shell or extensionless cases and unreconciled historical documents; a later decision and tests may extend the index."}
 proofs:
   obligations:
     - {id: "PROOF-01", criterion: "AC-01", establishes: "A contract set or revise with an undeclared and unanswered pin fails at write time with change.impact.undeclared and zero side effects; declaring or answering lets the write land.", observable: "Results of contract-write-refusals write cases over the injected write harness with sourceText and referencesOf facts and a contract whose work path declares an existing source file referenced by a test or doc.", predicate: "Set and revise both refuse change.impact.undeclared with field equal to the pinning path and detail containing the declared source path and linking identifier, leaving contract bytes, events and commits unchanged; adding the pinning path to a work path, proofs.tests or goal.docs or adding a work.impactAnswers entry with a non-empty reason lets the same write land; an empty-reason answer is refused change.schema.invalid.", method: "test", notProven: "A write through contract add, add-batch, classify, path-sync or state migrate, which by DEC-03 do not run the impact refusal.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
