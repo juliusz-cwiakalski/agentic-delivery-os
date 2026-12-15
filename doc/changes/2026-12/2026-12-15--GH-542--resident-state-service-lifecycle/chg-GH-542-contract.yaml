@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-542"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Own the resident state service lifecycle from the daemon, report it, and migrate with a verified backup on first start"
 kind: "fix"
 changeType: "fix"
@@ -263,7 +263,7 @@ work:
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/behaviour/state-service-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-inventory", spec: {argv: ["bun", "test", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["contract", "environment-bound", "first-of-a-kind", "thin-coverage"]
   removed: []
   risks: []
 notes:
