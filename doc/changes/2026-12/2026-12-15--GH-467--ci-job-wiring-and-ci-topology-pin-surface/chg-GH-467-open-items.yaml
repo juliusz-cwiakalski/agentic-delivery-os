@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-467"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-56b00885bbf261194d032e0a825ba647"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Sign off the .github/workflows/ci.yml edit for GH-467 (decision-61 owner gate): this change adds the new invariant-check CI job and updates the CI topology pins. A CI workflow on the watchlist of a proof obligation (AC-40, AC-41) is an owner gate with no default; silence never clears it."
+    owner: "juliusz-cwiakalski"
+    askedAt: "2026-12-15T17:34:35.536Z"
+decisions: []
