@@ -356,9 +356,11 @@ export {
   resolvePathRecord,
 } from "./contract-compact-form.js";
 export {
+  changeFolderRecoveryGuidance,
   type ChangeFolderShape,
   type ChangeReadModel,
   foldOpenLegacy,
+  isLegacyChangeFolder,
   LEGACY_ARTIFACT_SUFFIXES,
   type LegacyArtifactRead,
   type LegacyChangeReadModel,

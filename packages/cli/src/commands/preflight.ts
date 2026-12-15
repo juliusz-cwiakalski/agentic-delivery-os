@@ -128,11 +128,15 @@ const runTarget = async (
         code: outcome.code,
         summary: [
           outcome.detail,
+          ...(outcome.remediationHint === undefined ? [] : [outcome.remediationHint]),
           `finding ${outcome.finding}`,
           ...(disclosure === undefined || disclosure.appended
             ? []
             : [`gate.outcome: ${disclosure.code ?? "skipped"}`]),
         ].join("; "),
+        ...(outcome.remediationHint === undefined
+          ? {}
+          : { remediationHint: outcome.remediationHint }),
         detail: {
           field: outcome.field,
           finding: outcome.finding,

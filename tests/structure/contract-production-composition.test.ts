@@ -16,6 +16,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -25,6 +26,8 @@ import {
   type BrandIdentity,
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
   CONTRACT_MAX_BYTES,
+  ERROR_TABLE,
+  type ErrorTableEntry,
 } from "@delivery-os/core/contracts";
 import type { ProviderTransport } from "../../packages/adapters/src/io/provider-transport";
 import type { CommandProgram } from "../../packages/cli/src/index";
@@ -1305,5 +1308,259 @@ describe("TC-COMPOSE-435 a conversion past the capsule payload cap refuses throu
     expect(existsSync(join(composition.root, bigFolder, `chg-${EARLIER_REF}-contract.yaml`))).toBe(
       false,
     );
+  });
+});
+
+const GH530_REF = "GH-930";
+const GH530_FOLDER = `doc/changes/2026-12/2026-12-15--${GH530_REF}--recovery-probe`;
+const GH530_GUIDANCE = (folder: string): string =>
+  `Read the existing artifacts in ${folder}, then recreate the change through jaiship commands without hand-editing tool-owned state.`;
+
+type GH530FixtureKind = "legacy" | "schema-version" | "corrupt-yaml" | "missing-contract";
+
+type GH530Surface = { readonly name: string; readonly argv: readonly string[] };
+
+type GH530Error = {
+  readonly code?: unknown;
+  readonly category?: unknown;
+  readonly retryable?: unknown;
+  readonly consequence?: unknown;
+  readonly remediationHint?: unknown;
+  readonly summary?: unknown;
+};
+
+const gh530Surfaces = (ref: string): readonly GH530Surface[] => [
+  { name: "contract show", argv: ["contract", "show", ref] },
+  { name: "workflow status", argv: ["workflow", "status", ref] },
+  { name: "lint change", argv: ["lint", "change", ref] },
+  { name: "preflight", argv: ["preflight", ref] },
+  { name: "brief change", argv: ["brief", "change", ref] },
+];
+
+const gh530ContractForm = (schemaVersion: string): string =>
+  CONTRACT_FORM.replaceAll(REF, GH530_REF).replace(
+    'schemaVersion: "change.contract.v1"',
+    `schemaVersion: "${schemaVersion}"`,
+  );
+
+const seedGH530Folder = (composition: Composition, kind: GH530FixtureKind): string => {
+  const folder = GH530_FOLDER;
+  mkdirSync(join(composition.root, folder), { recursive: true });
+  if (kind === "legacy") {
+    writeFileSync(join(composition.root, folder, `chg-${GH530_REF}-spec.md`), EARLIER_SPEC, "utf8");
+    writeFileSync(
+      join(composition.root, folder, `chg-${GH530_REF}-plan.yaml`),
+      EARLIER_PLAN.replaceAll(EARLIER_REF, GH530_REF),
+      "utf8",
+    );
+    writeFileSync(
+      join(composition.root, folder, `chg-${GH530_REF}-test-plan.md`),
+      EARLIER_TEST_PLAN,
+      "utf8",
+    );
+    writeFileSync(
+      join(composition.root, folder, `chg-${GH530_REF}-pm-notes.yaml`),
+      EARLIER_NOTES,
+      "utf8",
+    );
+  } else if (kind === "schema-version") {
+    writeFileSync(
+      join(composition.root, folder, `chg-${GH530_REF}-contract.yaml`),
+      gh530ContractForm("change.contract.v2"),
+      "utf8",
+    );
+  } else if (kind === "corrupt-yaml") {
+    writeFileSync(
+      join(composition.root, folder, `chg-${GH530_REF}-contract.yaml`),
+      'schemaVersion: "change.contract.v1"\nchangeRef: [unclosed\n',
+      "utf8",
+    );
+  } else {
+    writeFileSync(
+      join(composition.root, folder, `chg-${GH530_REF}-pm-notes.yaml`),
+      EARLIER_NOTES,
+      "utf8",
+    );
+  }
+  git(composition.root, ["add", "-A"]);
+  git(composition.root, ["commit", "-m", `docs(${GH530_REF}): seed the ${kind} fixture`]);
+  return folder;
+};
+
+const nonEventFolderBytes = (root: string, folder: string): Record<string, string> => {
+  const bytes: Record<string, string> = {};
+  const names = readdirSync(join(root, folder), { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name !== "events.jsonl")
+    .map((entry) => entry.name)
+    .sort();
+  for (const name of names) {
+    bytes[name] = readFileSync(join(root, folder, name), "utf8");
+  }
+  return bytes;
+};
+
+const runHuman = async (
+  composition: Composition,
+  argv: readonly string[],
+): Promise<{ readonly exitCode: number; readonly stdout: string; readonly stderr: string }> => {
+  const stdout = bufferSink();
+  const stderr = bufferSink();
+  const exitCode = await runCli(
+    [...argv],
+    { stdout, stderr },
+    {
+      brand: composition.brand,
+      clock: { now: () => 1 },
+      newRunId: () => "run-contract-composition",
+      secrets: [],
+      program: composition.program,
+    },
+  );
+  return { exitCode, stdout: stdout.value, stderr: stderr.value };
+};
+
+const errorOfEnvelope = (envelope: Record<string, unknown> | undefined): GH530Error =>
+  (envelope?.error ?? {}) as GH530Error;
+
+const summaryLineOf = (stderr: string): string | undefined =>
+  stderr.split("\n").find((line) => line.startsWith("summary: "));
+
+const failureTextOf = (error: GH530Error, envelope: Record<string, unknown>): string =>
+  `${String(error.summary ?? "")}\n${JSON.stringify(envelope.detail ?? {})}`;
+
+const tableHintOf = (code: string): string =>
+  (ERROR_TABLE as readonly ErrorTableEntry[]).find((entry) => entry.code === code)
+    ?.remediationHint ?? "";
+
+const assertGuidanceSurface = async (
+  composition: Composition,
+  surface: GH530Surface,
+  guidance: string,
+  expectedCode: string,
+): Promise<{
+  readonly error: GH530Error;
+  readonly envelope: Record<string, unknown>;
+  readonly stderr: string;
+}> => {
+  const json = await run(composition, surface.argv);
+  expect(json.exitCode, `${surface.name} --json exit`).toBe(1);
+  const envelope = json.envelope ?? {};
+  const error = errorOfEnvelope(json.envelope);
+  expect(error.code, surface.name).toBe(expectedCode);
+  expect(error.category, surface.name).toBe("user");
+  expect(error.retryable, surface.name).toBe(false);
+  expect(error.consequence, surface.name).toBe("not_landed");
+  expect(error.remediationHint, surface.name).toBe(guidance);
+  const summary = String(error.summary ?? "");
+  expect(summary, surface.name).toContain(guidance);
+  expect(summary.indexOf(guidance), surface.name).toBeGreaterThan(0);
+
+  const human = await runHuman(composition, surface.argv);
+  expect(human.exitCode, `${surface.name} human exit`).toBe(1);
+  expect(human.stderr, surface.name).toContain(`example-product: ${expectedCode}`);
+  const summaryLine = summaryLineOf(human.stderr);
+  expect(summaryLine, surface.name).toBeDefined();
+  expect(summaryLine ?? "", surface.name).toContain(guidance);
+  expect((summaryLine ?? "").indexOf(guidance), surface.name).toBeGreaterThan(0);
+  return { error, envelope, stderr: human.stderr };
+};
+
+describe("GH-530 the five read surfaces carry recovery guidance for legacy, schema and corrupt folders", () => {
+  test("GH-530 legacy-folder matrix returns change.file.legacy with the shared guidance naming the folder and leaves legacy artifacts unchanged", async () => {
+    const composition = await buildComposition();
+    const folder = seedGH530Folder(composition, "legacy");
+    const guidance = GH530_GUIDANCE(folder);
+    const contractPath = join(composition.root, folder, `chg-${GH530_REF}-contract.yaml`);
+    const before = nonEventFolderBytes(composition.root, folder);
+
+    for (const surface of gh530Surfaces(GH530_REF)) {
+      await assertGuidanceSurface(composition, surface, guidance, "change.file.legacy");
+      expect(existsSync(contractPath), surface.name).toBe(false);
+    }
+
+    expect(nonEventFolderBytes(composition.root, folder)).toEqual(before);
+    expect(existsSync(contractPath)).toBe(false);
+  });
+
+  test("GH-530 incompatible schemaVersion matrix returns change.schema.invalid naming schemaVersion with the shared guidance and leaves contract bytes unchanged", async () => {
+    const composition = await buildComposition();
+    const folder = seedGH530Folder(composition, "schema-version");
+    const guidance = GH530_GUIDANCE(folder);
+    const before = nonEventFolderBytes(composition.root, folder);
+
+    for (const surface of gh530Surfaces(GH530_REF)) {
+      const { error, envelope } = await assertGuidanceSurface(
+        composition,
+        surface,
+        guidance,
+        "change.schema.invalid",
+      );
+      expect(failureTextOf(error, envelope), surface.name).toContain("schemaVersion");
+    }
+
+    expect(nonEventFolderBytes(composition.root, folder)).toEqual(before);
+  });
+
+  test("GH-530 corrupt contract YAML matrix returns change.schema.invalid at the document or parse field with the shared guidance and leaves contract bytes unchanged", async () => {
+    const composition = await buildComposition();
+    const folder = seedGH530Folder(composition, "corrupt-yaml");
+    const guidance = GH530_GUIDANCE(folder);
+    const before = nonEventFolderBytes(composition.root, folder);
+
+    for (const surface of gh530Surfaces(GH530_REF)) {
+      const { error, envelope, stderr } = await assertGuidanceSurface(
+        composition,
+        surface,
+        guidance,
+        "change.schema.invalid",
+      );
+      expect(failureTextOf(error, envelope), surface.name).toMatch(/document|parse/u);
+      expect(stderr, surface.name).toMatch(/document|parse/u);
+    }
+
+    expect(nonEventFolderBytes(composition.root, folder)).toEqual(before);
+  });
+
+  test("GH-530 non-legacy missing contracts keep their existing codes and messages and the read surfaces write no artifact byte", async () => {
+    const composition = await buildComposition();
+    const folder = seedGH530Folder(composition, "missing-contract");
+    const guidance = GH530_GUIDANCE(folder);
+    const contractPath = join(composition.root, folder, `chg-${GH530_REF}-contract.yaml`);
+    const before = nonEventFolderBytes(composition.root, folder);
+    const expectedCodes: Readonly<Record<string, string>> = {
+      "contract show": "change.schema.invalid",
+      "workflow status": "change.schema.invalid",
+      "brief change": "change.schema.invalid",
+      "lint change": "lint.target.missing",
+      preflight: "change.ref.unresolved",
+    };
+
+    for (const surface of gh530Surfaces(GH530_REF)) {
+      const expectedCode = expectedCodes[surface.name] ?? "";
+      const json = await run(composition, surface.argv);
+      expect(json.exitCode, `${surface.name} --json exit`).toBe(1);
+      const error = errorOfEnvelope(json.envelope);
+      expect(error.code, surface.name).toBe(expectedCode);
+      const summary = String(error.summary ?? "");
+      expect(summary, surface.name).not.toContain("Read the existing artifacts in");
+      if (expectedCode === "change.schema.invalid") {
+        expect(summary, surface.name).toContain("no contract is stored");
+      } else {
+        expect(summary, surface.name).toContain("holds no chg-<ref>-contract.yaml");
+      }
+      expect(error.remediationHint, surface.name).toBe(tableHintOf(expectedCode));
+      expect(error.remediationHint, surface.name).not.toBe(guidance);
+
+      const human = await runHuman(composition, surface.argv);
+      expect(human.exitCode, `${surface.name} human exit`).toBe(1);
+      expect(human.stderr, surface.name).toContain(`example-product: ${expectedCode}`);
+      expect(human.stderr, surface.name).not.toContain("Read the existing artifacts in");
+      const summaryLine = summaryLineOf(human.stderr);
+      expect(summaryLine, surface.name).toBeDefined();
+      expect(summaryLine ?? "", surface.name).not.toContain(guidance);
+    }
+
+    expect(nonEventFolderBytes(composition.root, folder)).toEqual(before);
+    expect(existsSync(contractPath)).toBe(false);
   });
 });

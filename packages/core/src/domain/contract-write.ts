@@ -70,7 +70,7 @@ import {
   refusedCitedCommand,
 } from "./command-policy.js";
 import { compactContract } from "./contract-compact-form.js";
-import { LEGACY_ARTIFACT_SUFFIXES } from "./contract-compatibility.js";
+import { isLegacyChangeFolder } from "./contract-compatibility.js";
 import { commitTypeForPhase } from "./commit-skeleton.js";
 import type { ContractYamlPort } from "./contract-document.js";
 import {
@@ -2125,6 +2125,10 @@ const recoverAllocations = (
   return allocations;
 };
 
+/** The write-side legacy check delegates to the shared compatibility detector. */
+const isLegacyFolder = (files: readonly string[], changeRef: string): boolean =>
+  isLegacyChangeFolder(files, changeRef);
+
 /** The secret-scan walk over every persisted string, naming the field only. */
 const scanDocument = (
   value: unknown,
@@ -2150,18 +2154,6 @@ const scanDocument = (
     }
   }
   return undefined;
-};
-
-const isLegacyFolder = (files: readonly string[], changeRef: string): boolean => {
-  const prefix = `chg-${changeRef}`;
-  const contract = `${prefix}-contract.yaml`;
-  if (files.includes(contract)) return false;
-  // The pm-notes file exists in both shapes (the new shape keeps it), so it is
-  // never evidence of the earlier shape; a first `contract set` in a folder that
-  // already carries pm-notes must land.
-  return LEGACY_ARTIFACT_SUFFIXES.some(
-    (suffix) => suffix !== "-pm-notes.yaml" && files.includes(`${prefix}${suffix}`),
-  );
 };
 
 /**

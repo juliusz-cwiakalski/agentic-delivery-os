@@ -2557,7 +2557,9 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/domain/contract-compatibility.ts": [
     "LEGACY_ARTIFACT_SUFFIXES",
+    "changeFolderRecoveryGuidance",
     "foldOpenLegacy",
+    "isLegacyChangeFolder",
     "mayRemoveCompatibilityReader",
     "mapLegacyChangeToReadModel",
     "removeCompatibilityReader",

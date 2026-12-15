@@ -20,7 +20,9 @@ import { join, join as joinPath } from "node:path";
 import { runContractWrite } from "@delivery-os/core";
 import { createContractFileStore } from "../../packages/adapters/src/file/contract";
 import {
+  changeFolderRecoveryGuidance,
   foldOpenLegacy,
+  isLegacyChangeFolder,
   LEGACY_ARTIFACT_SUFFIXES,
   mapLegacyChangeToReadModel,
   mayRemoveCompatibilityReader,
@@ -199,6 +201,55 @@ describe("TC-MIGRATE-005 this change's own folder reads through the compatibilit
         .update(readFileSync(join(folder, "chg-GH-435-spec.md"), "utf8"))
         .digest("hex"),
     ).toBe(specHash);
+  });
+});
+
+describe("GH-530 shared change-folder recovery guidance and legacy detector", () => {
+  test("changeFolderRecoveryGuidance returns the exact one-line sentence for the folder", () => {
+    const folder = "doc/changes/2026-12/2026-12-15--GH-777--probe";
+    expect(changeFolderRecoveryGuidance(folder)).toBe(
+      `Read the existing artifacts in ${folder}, then recreate the change through jaiship commands without hand-editing tool-owned state.`,
+    );
+  });
+
+  test("isLegacyChangeFolder is true only for earlier-shape artifacts without a contract", () => {
+    const ref = "GH-777";
+    for (const suffix of LEGACY_ARTIFACT_SUFFIXES) {
+      if (suffix === "-pm-notes.yaml") continue;
+      expect(isLegacyChangeFolder([`chg-${ref}${suffix}`], ref), suffix).toBe(true);
+    }
+    expect(isLegacyChangeFolder([`chg-${ref}-pm-notes.yaml`], ref)).toBe(false);
+    expect(isLegacyChangeFolder([], ref)).toBe(false);
+    expect(isLegacyChangeFolder(["chg-GH-778-spec.md"], ref)).toBe(false);
+    expect(isLegacyChangeFolder([`chg-${ref}-spec.md`, `chg-${ref}-contract.yaml`], ref)).toBe(
+      false,
+    );
+  });
+
+  test("the content inventory allowance lists both shared helper exports", () => {
+    const source = read("tests/structure/content-inventory.test.ts");
+    const marker = '"core/src/domain/contract-compatibility.ts": [';
+    const start = source.indexOf(marker);
+    expect(start).toBeGreaterThanOrEqual(0);
+    const end = source.indexOf("]", start);
+    const block = source.slice(start, end);
+    expect(block).toContain('"changeFolderRecoveryGuidance"');
+    expect(block).toContain('"isLegacyChangeFolder"');
+  });
+
+  test("the shared helpers leave projection, open-legacy fold and removal unchanged", () => {
+    const files = ["chg-GH-777-spec.md", "chg-GH-777-pm-notes.yaml"];
+    const before = [...files];
+    expect(isLegacyChangeFolder(files, "GH-777")).toBe(true);
+    expect(changeFolderRecoveryGuidance("doc/changes/2026-12/probe")).toContain(
+      "doc/changes/2026-12/probe",
+    );
+    expect(files).toEqual(before);
+    const report = foldOpenLegacy([{ changeRef: "GH-777", shape: "legacy" }]);
+    expect(report).toEqual({ count: 1, folders: ["GH-777"], contractFolders: 0 });
+    expect(mayRemoveCompatibilityReader(report)).toBe(false);
+    expect(removeCompatibilityReader(report).code).toBe("change.file.legacy");
+    expect(files.some((name) => name.endsWith("-contract.yaml"))).toBe(false);
   });
 });
 
