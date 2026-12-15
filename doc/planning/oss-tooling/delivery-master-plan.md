@@ -222,6 +222,37 @@ Append only. An amendment names what it changes, why, and who authorized it.
 
 - 2026-11-29: the plan is written by the CEO on the owner's answers of that day. CEO-agent
   authorized under user-delegated autonomous authority.
+- 2026-12-07: **prep waves and scoped delivery.** Prep-only lanes run in parallel (up to four),
+  taking tickets from clarify through DoR, stopping at READY, committing their artifacts, and
+  not delivering, syncing or opening a PR; delivery batches changes with disjoint declared
+  scopes (section 5), while line-A delivery stays serial. This amends the two-lane sentence of
+  section 1. The lane cap is the operator overlay's `lane.max-concurrent-lanes` (4 at adoption).
+  The owner owns the provider budget and tops it up; the 5 USD floor is not a lane limiter and
+  only a provider failure stops a lane. Weekday peak windows still apply. Why: the owner
+  instructed the CEO on 2026-12-07 to maximize parallel delivery where technically feasible;
+  the structured contract makes declared-scope batching possible. Authorized by the owner;
+  CEO-agent authorized under user-delegated autonomous authority (CEO-D-201).
+- 2026-12-07: **prompt adoption is part of command delivery.** Adopting a delivered command
+  into the prompts agents are expected to use is part of delivering it, not deferred cleanup.
+  For each affected command: identify agent and command-wrapper consumers; `@toolsmith` updates
+  the prompts against the actual candidate grammar, production wiring, output fields and error
+  behavior; add the prompt work, affected files and validation to the change contract; remove
+  contradictory instructions and retired command calls across all consumers; regenerate the
+  Claude plugin from the canonical `.opencode` sources; verify prompt conformance, help
+  coverage and the composed agent-to-command path; ship the compatible binary and definitions
+  together through the established merge and install process; and confirm installed-revision
+  parity before admitting subsequent work, never assuming a running session reloaded its
+  prompt. Apply incrementally to GH-436 (bundles, workflow and step state, handovers,
+  supported batch operations), GH-437 (classification and earned review rounds), GH-438
+  (obligation verification and evidence commands), GH-407 (preparation scheduling and
+  freshness behavior) and GH-351 (remaining broad native-engine orchestration). Guardrails: do
+  not require commands merely because they appear in the concept or help — verify production
+  wiring; preserve independent review, required gates, evidence and authority boundaries; keep
+  prompts concise and current-state-only; no prompt-only workaround for a runtime defect; no
+  efficiency claim from missing telemetry; do not hot-edit globally installed definitions
+  while lanes are running. Why: the owner's 2026-12-07 instruction after the toolsmith
+  handoff reviewed the prompt-adoption gap. Authorized by the owner; CEO-agent authorized
+  under user-delegated autonomous authority (CEO-D-203).
 
 ## 11. Kickoff and resume prompt
 
