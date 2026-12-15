@@ -3,18 +3,20 @@ ados_distribution: internal
 id: SPEC-FINDING-LIFECYCLE
 status: Current
 created: 2026-12-07
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 owners: ["engineering"]
 service: delivery-os
-summary: "The review finding life cycle: findings as `review.finding` events over a tool-allocated `RFIND-<nn>`, the five statuses and the transitions between them, the ten categories and their route by category, the three materialities and the non-material reason, the escalation a material finding in design, contract, security or data earns (its flag, that flag's add-ons and the `contract classify` command, never a severity word) and the process finding a material code finding on a missed surface is filed as, the earned-round rule with its two readers, ceilings and the reviewer's request for the answer before a further round, the acceptance rule of authority plus reason plus expiry, the `review verdict` that records the round decision and closes resolved findings, the `review finding add-batch` call that raises a whole round as one commit, and the definition-of-done rule that no finding stays open."
+summary: "The review finding life cycle: findings as `review.finding` events over a tool-allocated `RFIND-<nn>`, the five statuses and the transitions between them, the ten categories and their route by category, the three materialities and the non-material reason, the escalation a material finding in design, contract, security or data earns (its flag, that flag's add-ons and the `contract classify` command, never a severity word) and the process finding a material code finding on a missed surface is filed as, the earned-round rule with its two readers, ceilings and the reviewer's request for the answer before a further round, the acceptance rule of authority plus reason plus expiry, the `review verdict` that records the round decision and closes resolved findings, the `review finding add-batch` call that raises a whole round as one commit, the definition-of-done rule that no finding stays open, and the optional `review-boundary` compaction seam on `review verdict` that evaluates the typed compaction policy with the reader-role scope and returns a structured directive or invokes an attached compaction port with trigger-only host-local telemetry."
 links:
-  related_changes: ["GH-436", "GH-437", "GH-521"]
+  related_changes: ["GH-436", "GH-437", "GH-521", "GH-532"]
   contracts:
     - "packages/core/src/contracts/review.ts"
     - "packages/core/src/contracts/capsule.ts"
     - "packages/core/src/domain/finding-lifecycle.ts"
     - "packages/core/src/domain/review-rounds.ts"
     - "packages/core/src/domain/change-brief.ts"
+    - "packages/core/src/contracts/compaction.ts"
+    - "packages/core/src/domain/compaction.ts"
     - "packages/core/src/messages/registry.ts"
     - "packages/cli/src/commands/review.ts"
 ---
@@ -128,6 +130,8 @@ The answer carries the refusal in its reason and the reviewer's request — `rev
 
 `review verdict <ref> --reader <reader> --round <n> --verdict <pass|fail>` appends one `review.verdict` record and closes every resolved finding at the same time. A resolution is a claim; the verdict is the confirmation. The command reports the round's earned verdict, its reason, the request that answers the next round, the closed finding identifiers and the commit. The commit subject renders from the `review.verdict` context — `chore(review): record <verdict> review verdict` — and carries `Review-Round`, `Review-Verdict`, `Reviewed-By`, `Areas` and `Generated-by`. A transition and a ceiling raise render the same way, from their own operation kind.
 
+**Compaction boundary.** A successful `review verdict` is the qualifying `review-boundary` compaction evaluation. The runtime accepts an optional compaction boundary seam ([Harness Adapters](feature-harness-adapters.md)) carrying policy resolution, optional seam `profile`/`model`, a separate observation-only `CompactionUsageObserver`, an invocation-only `CompactionPort` and a telemetry sink. The policy is resolved through `resolveCompactionSettings(values, origins, scope)` over the typed `compaction` branch ([Configuration Layer](feature-config-layer.md)) with scope `{ role: reader, profile?, model? }`, and an invalid policy refusal fails closed with the configuration failure before the verdict event is appended. A disabled policy, `boundaries.review: false`, a scoped opt-out or unobserved/invalid usage triggers nothing and fabricates no token count. When observed `currentTokens` is at or above the resolved soft limit, no attached port returns `data.compaction` `{ recommended: true, reason: "review-boundary", currentTokens, softLimit }`, an attached port is invoked once with `{ changeRef, boundary: "review-boundary", currentTokens, softLimit, scope }` and no directive appears, and either trigger attempts one host-local telemetry record with outcome `directive` or `port-invoked`; append and port failures are non-gating. `review finding` (all verbs, including `add-batch`), `review finding list` and `review rounds` never evaluate compaction, invoke no observer or port and append no telemetry. The shipped production composition attaches no live usage observer and no port, so no token count is fabricated in production.
+
 ### 3.8 The definition of done
 
 `review finding list <ref>` carries `definitionOfDone`, a pure projection over the folded findings. A finding is settled only when it is `closed`, `withdrawn` or `accepted`. Any other status is open, `met` is false, and `openFindings` names every one. The dod state's guard reads the same rule: every finding must be settled before the state completes.
@@ -195,7 +199,7 @@ The machine payload is the authority. The human list prints each finding, its st
 
 ### 7.1 Configuration
 
-The family adds no configuration key of its own. The reader vocabulary and the ceilings are declared in the review contract. The messages it lands read the `message` branch of the [configuration layer](feature-config-layer.md) — `message.templates` and `message.trackerPrefixes` — through the message service ([Commit Primitive](feature-commit-primitive.md)).
+The family adds no configuration key of its own; the review boundary reads the typed `compaction` branch through the injected resolver ([Configuration Layer](feature-config-layer.md)). The reader vocabulary and the ceilings are declared in the review contract. The messages it lands read the `message` branch of the [configuration layer](feature-config-layer.md) — `message.templates` and `message.trackerPrefixes` — through the message service ([Commit Primitive](feature-commit-primitive.md)).
 
 ### 7.2 Observability
 

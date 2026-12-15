@@ -3,15 +3,17 @@ ados_distribution: internal
 id: SPEC-HARNESS-ADAPTERS
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-13
+last_updated: 2026-12-15
 owners: ["engineering"]
 service: delivery-os
-summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate with its server exclusion and group-content-conservative target rule); the additive streaming spawn starter beside the one-shot runner, with the benign child-stdin observer at both host seams; the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the optional configured supported-version window with its shipped default and origin, the probe grammar with the version refusals, the declared integration mode with its origin, the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability with its additive run-lifecycle `run` facts, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port; the committed lane permission block that confines a lane's read, grep and edit to the worktree, its temporary directory and the default `~/.jaiship-state` root, with its default-root-only allow and disclosed override limitation, beside the declared shell, glob and list residuals and the withdrawn tool-call bound's live-source residual, all tracked by #468."
+summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate with its server exclusion and group-content-conservative target rule); the additive streaming spawn starter beside the one-shot runner, with the benign child-stdin observer at both host seams; the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the optional configured supported-version window with its shipped default and origin, the probe grammar with the version refusals, the declared integration mode with its origin, the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability with its additive run-lifecycle `run` facts, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port; the committed lane permission block that confines a lane's read, grep and edit to the worktree, its temporary directory and the default `~/.jaiship-state` root, with its default-root-only allow and disclosed override limitation, beside the declared shell, glob and list residuals and the withdrawn tool-call bound's live-source residual, all tracked by #468; beside the harness port, the separate lifecycle compaction seams — an observation-only `CompactionUsageObserver` and an invocation-only `CompactionPort` — add no harness operation, lifecycle capability, gap reason, or session member and leave the harness vocabulary unchanged."
 links:
-  related_changes: ["GH-233", "GH-234", "GH-235", "GH-236", "GH-238", "GH-239", "GH-240", "GH-241", "GH-275", "GH-277", "GH-286", "GH-291", "GH-335", "GH-347", "GH-348", "GH-354", "GH-422", "GH-426", "GH-427", "GH-480", "GH-495"]
+  related_changes: ["GH-233", "GH-234", "GH-235", "GH-236", "GH-238", "GH-239", "GH-240", "GH-241", "GH-275", "GH-277", "GH-286", "GH-291", "GH-335", "GH-347", "GH-348", "GH-354", "GH-422", "GH-426", "GH-427", "GH-480", "GH-495", "GH-532"]
   related_decisions: ["ADR-0008", "TDR-0005", "TDR-0016", "TDR-0021", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0043", "TDR-0051", "TDR-0054", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0082", "TDR-0088", "TDR-0089", "TDR-0091"]
   contracts:
     - "packages/core/src/contracts/harness.ts"
+    - "packages/core/src/contracts/compaction.ts"
+    - "packages/core/src/domain/compaction.ts"
     - "packages/core/src/contracts/economics.ts"
     - "packages/core/src/contracts/harness-telemetry.ts"
     - "packages/core/src/contracts/error-table.ts"
@@ -280,6 +282,40 @@ carry an optional `sourcedSignals` array beside the delivered readings. The
 sourced vocabulary is `ECONOMICS_SOURCED_SIGNAL_KINDS` — `heartbeat-age` and
 `token-delta` — declared in the economics contract. `HARNESS_LIVENESS_KINDS`
 stays exactly three and is never widened.
+
+### Lifecycle compaction seam
+
+Lifecycle soft context compaction is not a harness operation and adds no harness
+surface. The observation and the invocation are two separate injected seams in
+`packages/core/src/contracts/compaction.ts`, with the pure fail-closed policy in
+`packages/core/src/domain/compaction.ts`:
+
+- **`CompactionUsageObserver` is observation-only.** It receives `{ changeRef,
+  boundary, scope, softLimitTokens }` and answers either `{ observed: true,
+  currentTokens }` with a finite non-negative integer or `{ observed: false,
+  reason? }` (`observer-absent`, `unsupported`, `unavailable` or `failed`).
+  Only that shape counts as observed; absent, invalid, throwing or rejecting
+  observers normalize to unobserved and never fabricate a token count.
+- **`CompactionPort` is invocation-only.** It receives `{ changeRef, boundary,
+  currentTokens, softLimit, scope }` and is the only seam that may compact. It
+  performs no usage observation, and an attached port is invoked once with no
+  `data.compaction` directive; a port failure is non-gating.
+- **`CompactionBoundarySeam`** bundles the optional lifecycle-only inputs each
+  command runtime accepts: `resolvePolicy(scope)`, optional seam `scope`
+  (`profile`, `model`), optional `observeUsage`, optional `port` and optional
+  `telemetry` sink. Absent seam preserves base behavior.
+
+The harness, session and closeout vocabularies are unchanged: `HARNESS_OPERATIONS`
+stays seven, `HARNESS_LIFECYCLE_CAPABILITIES` stays four, `HARNESS_GAP_REASONS`
+gains none, `HarnessSessionPort` keeps its required members, and the session and
+closeout contracts are untouched. Closeout's declared
+`harness-compaction-unavailable` capability gap remains as stated in
+[Closeout Transaction](feature-closeout.md): no adapter surface exists for
+context-compaction invocation and closeout invents no API. The separate seam
+proves boundary evaluation through injected fixtures only; the shipped production
+composition wires policy resolution and the host-local telemetry sink but attaches
+no live usage observer and no compaction port, so production observes no usage
+and fabricates no count.
 
 The one shared classifier is `packages/core/src/domain/harness-classify.ts`; it
 imports the delivery-result taxonomy and contains no harness-kind comparison or
