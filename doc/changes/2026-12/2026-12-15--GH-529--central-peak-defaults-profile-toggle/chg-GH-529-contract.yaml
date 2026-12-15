@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-529"
-revision: 14
+revision: 15
 generatedBy: "contract path-sync@0.1.0"
 title: "Centralize provider peak defaults with per-profile toggle and override"
 kind: "feature"
@@ -216,6 +216,8 @@ work:
         - "tests/behaviour/status-providers-parked.test.ts"
         - "tests/behaviour/dispatch-peak-production.test.ts"
         - "packages/core/src/contracts/status.ts"
+        - "tests/behaviour/provider-policy-adoption.test.ts"
+        - "tests/behaviour/provider-profile-edge-wiring.test.ts"
       steps:
         - id: "PH-02-S01"
           action: "Extend selectProfile/nominateProviderProfile to evaluate each candidate's effective policy at injected clock via optional injected zone facts (UTC default, unknown zone not UTC): open enabled window makes profile ineligible with condition blocker value peak-window, preserving provider.profile.unavailable refusal identity and exit projection; disabled profile skips peak evaluation; profiles without effectivePeakPolicy fall back to legacy peakWindows when declared else no peak gating, keeping fixture literals valid; wire resolved policy rules lookup so disabled profiles omitted and inherited/overridden profiles expose effective rules; profile-eligibility probe no longer evaluates provider entry peaks directly while provider-engine chain resolution keeps them; export any required helper, add optional effective-policy helper to selection fixture without breaking existing cases, update content-inventory allowances in PH-02-S03."
