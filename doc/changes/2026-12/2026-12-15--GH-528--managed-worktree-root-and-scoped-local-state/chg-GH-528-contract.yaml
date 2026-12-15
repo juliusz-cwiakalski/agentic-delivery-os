@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-528"
-revision: 22
-generatedBy: "contract add@0.1.0"
+revision: 23
+generatedBy: "contract set@0.1.0"
 title: "Manage lane worktrees under a configurable external hierarchy and define scoped local state"
 kind: "feature"
 changeType: "feat"
@@ -65,6 +65,8 @@ criteria:
   - {id: "AC-05", type: "example", statement: "Given a change folder carrying `.local/` files and repository-shared local files, when closeout apply runs for the merged change, then the per-change `.local` directory is removed idempotently and the repository-shared local files remain."}
   - {id: "AC-06", type: "example", statement: "Given the reconciled change, when the documentation reconciliation and conformance checks run, then every declared current-truth feature page, guide, test spec, command registry, decision-record amendment and context reference page states the managed worktree hierarchy, containment carve-out, three local-state scopes, context scopes exposure and per-change ignore/removal without sibling/old-path/context-bundle-only/forbidden-list contradiction, root AGENTS.md and seat documentation align, and one minor changeset names the five fixed-group packages."}
   - {id: "AC-07", type: "example", statement: "Given the completed change, when `pnpm check` runs through the `ts-aggregate` CI gate, then tests, lint, format, typecheck, boundaries, prompt and help conformance and export inventories all exit 0."}
+  - {id: "AC-08", type: "example", statement: "Given an active lane worktree at `~/.jaiship-state/worktrees/<cloneKey>/<ref>` and its committed permission block, when read, grep and edit are evaluated, then read, grep and edit of its own worktree succeed, sibling worktree paths under `~/.jaiship-state/worktrees/**` are denied as external_directory for every seat, state-store reads remain allowed while state-store edits stay denied for coder/pm/contract-author, and explicit worktree roots outside the state root keep sibling paths denied by external_directory `*`."}
+  - {id: "AC-09", type: "property", statement: "Given every seat definition, the generated Claude agent mirror, the built lifecycle prompt and root AGENTS.md, when checked, then each names the change-folder stores, clone state root, memory and the three local-state scopes exposed by `jaiship context scopes <ref>`, retains `.ai/local/**` only as checkout-local scratch, states that state is never searched for outside declared discovery paths and product roots, and carries no instruction to search outside those roots."}
 facts:
   - {id: "VFACT-01", statement: "The current default lane worktree root is the main checkout's parent directory and the deterministic path is `<worktree-root>/<checkout-basename>-<ref>`.",
      check: {kind: "read", target: ["packages/core/src/domain/lane-worktree-plan.ts#defaultLaneWorktreeRoot", "packages/core/src/domain/lane-worktree-plan.ts#resolveLaneWorktreeRoot", "packages/core/src/domain/lane-worktree-plan.ts#laneWorktreePath"], observed: "defaultLaneWorktreeRoot returns parentDirectory(physicalCheckoutRoot), resolveLaneWorktreeRoot falls back to it when configuredRoot is absent, and laneWorktreePath returns <root>/<checkout-basename>-<ref> (lane-worktree-plan.ts:99-121)."}}
