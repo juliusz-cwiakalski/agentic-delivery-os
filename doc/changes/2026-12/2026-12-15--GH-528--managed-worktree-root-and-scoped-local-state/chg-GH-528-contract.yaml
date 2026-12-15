@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-528"
-revision: 10
-generatedBy: "contract revise@0.1.0"
+revision: 11
+generatedBy: "contract set@0.1.0"
 title: "Manage lane worktrees under a configurable external hierarchy and define scoped local state"
 kind: "feature"
 changeType: "feat"
@@ -35,7 +35,7 @@ goal:
       - {id: "API-3", surface: "production worktree provisioning and closeout worktree resolution", impact: "modified", contract: "provisionLaneWorktree creates parent directories before gitBranches.addWorktree, provisions fresh worktrees at the placement path, preserves recorded-path reuse and recovery, adoption and rollback semantics, and keeps the in-checkout disable-worktrees exception unchanged; lanes, sync, merge and closeout resolve a recorded lane worktree path when present and closeout removes that recorded external path after a successful sweep."}
       - {id: "API-4", surface: "local-state scope resolver and context scopes command", impact: "added", contract: "A pure resolver returns workstation `<hostRoot>`, repositoryShared `<projectStateRoot>/local` and changeLocal `<changeFolder>/.local` from the resolved clone scope and change folder; `jaiship context scopes <ref>` returns a context data payload carrying those three resolved paths with an equivalent human render and rejects an invalid or unresolved ref with existing context/change identities."}
       - {id: "API-5", surface: "per-change scratch ignore, commit exclusion and closeout removal", impact: "modified", contract: ".gitignore adds `doc/changes/**/.local/`; COMMIT_FORBIDDEN_PATH_PATTERNS adds a regex matching files under `doc/changes/**/.local/`; closeout apply removes `<changeFolder>/.local` idempotently after confirming a merged closing apply while leaving `<projectStateRoot>/local` untouched, and refusal arms leave per-change scratch intact."}
-      - {id: "API-6", surface: "current-truth documentation and release changeset", impact: "modified", contract: "feature-config-layer.md, feature-dispatch-engine.md, feature-state-layer.md, feature-closeout.md, feature-context-bundle.md, engine-first-operations.md and change-lifecycle.md state the managed worktree hierarchy, three local-state scopes, context scopes exposure and per-change ignore/removal behavior; one new minor changeset names @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode."}
+      - {id: "API-6", surface: "current-truth documentation and release changeset", impact: "modified", contract: "feature-config-layer.md, feature-dispatch-engine.md, feature-state-layer.md, feature-closeout.md, feature-context-bundle.md, engine-first-operations.md, change-lifecycle.md and doc/planning/oss-tooling/milestones/m6/commands/context.md state the managed worktree hierarchy, three local-state scopes, context scopes exposure and per-change ignore/removal behavior; one new minor changeset names @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode."}
   nonGoals:
     - {id: "NG-01", statement: "No change to lane.disable-worktrees in-checkout behavior, other lane configuration keys, lane leases, admission, peak pausing, restart budget or sync semantics."}
     - {id: "NG-02", statement: "No migration, relocation or deletion of existing recorded worktree paths; a recorded path remains authoritative for resume, recovery, lanes, sync, merge and closeout."}
