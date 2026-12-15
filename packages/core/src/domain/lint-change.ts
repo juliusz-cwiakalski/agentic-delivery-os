@@ -25,8 +25,8 @@ import {
 } from "#contracts";
 import { identifierViolations } from "./change-open-items.js";
 import { decideCommandPolicy } from "./command-policy.js";
-import { changeFolderRecoveryGuidance } from "./contract-compatibility.js";
 import { checkStepPaths, compactContract, effectiveStepPaths } from "./contract-compact-form.js";
+import { changeFolderRecoveryGuidance } from "./contract-compatibility.js";
 import {
   type ContractYamlPort,
   checkContractBytes,
@@ -37,6 +37,7 @@ import {
 import { parseStepIdentifier } from "./contract-identifiers.js";
 import { contractScanStrings, mechanicalFinding } from "./contract-write.js";
 import { parseLandingHeader } from "./merge-landing-subject.js";
+import { obligationGuardIssues } from "./obligation-status.js";
 import { globToRegExp } from "./plan-paths.js";
 import {
   checkSurfaceMap,
@@ -289,7 +290,9 @@ export const joinProofs = (document: ContractDocument): readonly LintChangeFindi
   }
   for (const [index, obligation] of obligations.entries()) {
     const field = `proofs.obligations[${String(index)}]`;
+    const reported = new Set<string>();
     if (obligation.observable.trim().length === 0) {
+      reported.add(`${field}.observable`);
       findings.push({
         code: "change.obligation.unpinned",
         field: `${field}.observable`,
@@ -298,6 +301,7 @@ export const joinProofs = (document: ContractDocument): readonly LintChangeFindi
       });
     }
     if (obligation.predicate.trim().length === 0) {
+      reported.add(`${field}.predicate`);
       findings.push({
         code: "change.obligation.unpinned",
         field: `${field}.predicate`,
@@ -306,6 +310,7 @@ export const joinProofs = (document: ContractDocument): readonly LintChangeFindi
       });
     }
     if (obligation.method === "test" && obligation.test === undefined) {
+      reported.add(`${field}.test`);
       findings.push({
         code: "change.obligation.unpinned",
         field: `${field}.test`,
@@ -314,11 +319,21 @@ export const joinProofs = (document: ContractDocument): readonly LintChangeFindi
       });
     }
     if (obligation.method === "command" && obligation.command === undefined) {
+      reported.add(`${field}.command`);
       findings.push({
         code: "change.obligation.unpinned",
         field: `${field}.command`,
         identifier: obligation.id,
         detail: `the obligation ${obligation.id} resolves to no command`,
+      });
+    }
+    for (const issue of obligationGuardIssues(obligation, field)) {
+      if (reported.has(issue.field)) continue;
+      findings.push({
+        code: issue.code,
+        field: issue.field,
+        identifier: obligation.id,
+        detail: issue.detail,
       });
     }
   }

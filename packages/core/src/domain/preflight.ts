@@ -42,6 +42,7 @@ import {
   parseContractValue,
 } from "./contract-document.js";
 import { mechanicalFinding } from "./contract-write.js";
+import { obligationGuardIssues } from "./obligation-status.js";
 
 /** The one gate-set identity a `preflight` run records (EVT-GATE-OUTCOME). */
 export const PREFLIGHT_GATE_SET = "change.preflight.v1" as const;
@@ -818,6 +819,19 @@ const gateCheck = (runtime: PreflightRuntime, document: ContractDocument): Prefl
 /** The obligations check (AC-F5-6): every criterion has at least one proof. */
 const obligationCheck = (document: ContractDocument): PreflightCheckReport => {
   const misses: PreflightMiss[] = [];
+  for (const [index, obligation] of document.proofs.obligations.entries()) {
+    for (const issue of obligationGuardIssues(obligation, `proofs.obligations[${String(index)}]`)) {
+      misses.push(
+        miss({
+          category: "coverage",
+          check: "obligations",
+          field: issue.field,
+          subject: obligation.id,
+          detail: issue.detail,
+        }),
+      );
+    }
+  }
   for (const [index, criterion] of document.criteria.entries()) {
     const pinned = document.proofs.obligations.some(
       (obligation) => obligation.criterion === criterion.id,
