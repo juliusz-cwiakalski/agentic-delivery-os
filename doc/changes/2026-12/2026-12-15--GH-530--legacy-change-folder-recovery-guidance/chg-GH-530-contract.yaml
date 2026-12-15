@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-530"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Return concise recovery guidance for legacy, incompatible and corrupt change folders"
 kind: "fix"
 changeType: "fix"
@@ -233,8 +233,6 @@ work:
           verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}]
         - id: "PH-03-S03"
           action: "Confirm the release boundary is the PH-02 .changeset/gh-530-legacy-change-folder-recovery-guidance-minor.md naming the five fixed packages at minor and that the aggregate gate ts-aggregate passes with changeset-precheck, prompt-conformance, help-guide-coverage, exports-parity, lint, format, typecheck, boundaries and tests green."
-          paths:
-            - ".changeset/gh-530-legacy-change-folder-recovery-guidance-minor.md"
           verify: [{cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-02"]
