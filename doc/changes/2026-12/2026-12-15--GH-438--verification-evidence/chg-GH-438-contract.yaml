@@ -1,0 +1,667 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-438"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Verification evidence (structured change artifacts, T5)"
+kind: "feature"
+changeType: "feat"
+deliveryRequest:
+  title: "feat(GH-438): record obligation runs and store verification evidence"
+  description: "## Problem\nA test result is whatever an agent reports. A test can pass without the fix, a gate can report green while it ran nothing, and the definition of done reads notes, while evidence produced inside a worktree dies with the worktree.\n\n## What changes\n- Obligations must name observable, predicate, method, notProven, expectedOnBase and requiredForMerge; a test reference alone is refused at schema write, lint and preflight.\n- `obligation run` records a base leg (merge-base tree by digest with the change's test files added, once per change for acceptance obligations) and a candidate leg under the delivered command policy: status, selected/executed/passed/failed/skipped counts, candidate/tree, duration, environment fingerprint and evidence reference.\n- Closed statuses PASS, FAIL, ERROR, FLAKY, SKIPPED, NOT_APPLICABLE, STALE, WAIVED and red kinds where only a failed assertion is a red; more selected than executed is not green and retries keep earlier failures.\n- Waivers, obligation watchlists (test, imports, test config, CI workflow), owner gates for CI/test-config touches, mutation and removal checks through the delivered `obligation mutate`.\n- Definition of done reads obligation statuses for the merge candidate and shows an unattempted base leg; quality gates absorb #93 test-execution evidence; acceptance tests for security/data are authored first by acceptance-author and the coder may not edit them.\n- Host-level evidence vault under the configured project state root beside telemetry: stable repository identity, qualified change identity, attempt/run identity and content hash; branch/ref metadata only; `evidence put` tool-only plus `show`, `get`, `list`, `keep`; 90 days after closeout, 10 MB per body, 200 MB per change, `keep` pins, missing body reported and never green; producer, commit, tree, environment fingerprint and claimed/tool-observed/independently-verified trust level on every record; audit facts stay capsule events.\n\n## Acceptance\nAC-01 obligation guard; AC-02 two legs and recorded fields; AC-03 statuses/red kinds/retries; AC-04 audited waivers; AC-05 watchlist and owner gate; AC-06 mutation and removal checks; AC-07 definition of done statuses and base leg; AC-08 acceptance tests first and coder cannot edit; AC-09 command policy; AC-10 vault location/identity/commands; AC-11 retention and caps; AC-12 provenance and trust levels; AC-13 quality gates test-execution evidence (#93); AC-14 current truth, CLI family mount, prompts and generated plugin.\n\n## Out of scope\nT8 archive/unpack/export/video (#443), independent collector identity (T5 ships without it), cost measurement (T1 #434), no cloud product names and no absolute host paths in design or spec."
+squash:
+  commitTitle: "feat(GH-438): record obligation runs and store verification evidence"
+  commitMessage: "Record verification evidence as typed obligation runs: enforce the obligation grammar, run base and candidate legs under the command policy with closed statuses and red kinds, keep audited waivers and obligation watchlists, extend mutation with removal checks, make definition of done and quality gates read recorded statuses, and ship a host-level evidence vault with provenance, trust levels, retention and caps. Acceptance tests are authored first for security and data, current truth and the generated plugin are reconciled, and a five-package minor changeset carries the release."
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "Every criterion has a recorded, current verification run on the merge candidate and on the base leg where required, with obligations enforced, statuses and red kinds distinguished, waivers audited, watchlists reported, definition of done reading recorded statuses, and evidence bodies kept in a host-level vault with provenance, trust level, retention and caps."
+  docs:
+    - "doc/spec/features/feature-contract.md"
+    - "doc/spec/features/feature-preflight.md"
+    - "doc/spec/features/feature-command-policy.md"
+    - "doc/spec/features/feature-quality-gates-and-pr.md"
+    - "doc/spec/features/feature-verify-gates.md"
+    - "doc/spec/features/feature-verify-change-and-exit-taxonomy.md"
+    - "doc/spec/features/feature-workflow-family.md"
+    - "doc/spec/features/feature-brief.md"
+    - "doc/spec/features/feature-capsule.md"
+    - "doc/spec/features/feature-state-layer.md"
+    - "doc/spec/features/feature-delivery-lifecycle.md"
+    - "doc/spec/features/feature-agents-and-commands.md"
+    - "doc/spec/features/feature-cli-entrypoint.md"
+    - "doc/spec/features/feature-plan-schema.md"
+    - "doc/spec/features/feature-open-items-store.md"
+    - "doc/guides/change-lifecycle.md"
+    - "doc/guides/definition-of-ready.md"
+    - "doc/00-index.md"
+    - "doc/overview/glossary.md"
+    - "doc/planning/oss-tooling/cli-command-registry.md"
+  scope:
+    in:
+      - "Obligation grammar and guard: observable, predicate, method, notProven, expectedOnBase and requiredForMerge are required, a test reference alone is not a proof, and schema/contract write/lint/preflight refuse a malformed or unpinned obligation naming its field and identifier with zero bytes and no event."
+      - "Two-leg obligation runner: `obligation run <ref> --leg base|candidate [--id PROOF-<nn>] [--scope acceptance]`; base leg on the merge-base tree taken by digest with the change's test files added once per change for acceptance obligations, candidate leg on the merge candidate; records status, selected/executed/passed/failed/skipped counts, candidate/tree, command, duration, environment fingerprint and evidence reference under the delivered command policy."
+      - "Closed status vocabulary PASS, FAIL, ERROR, FLAKY, SKIPPED, NOT_APPLICABLE, STALE and WAIVED, closed red kinds where only a failed assertion is red; missing symbol, unresolved import and harness error are recorded with their kind and are not red; more selected than executed or zero executed is not green; retries keep earlier attempts and failures; staleness per leg (base when merge base moves, candidate when candidate, obligation, watchlist or environment changed)."
+      - "Waivers as audited events carrying reason, expiry and approver through an authorized answer surface, never rendered as PASS and shown open at the definition of done until expiry."
+      - "Obligation watchlist computed from the test, its relative imports, test configuration and CI workflow; a diff touching a watchlist file is reported to the reviewer with affected obligations; a CI workflow or test configuration touch on the watchlist opens an owner gate with no default until the owner signs and the signature is recorded as an event."
+      - "Mutation and removal check per obligation: reuse and extend `obligation mutate` with a `--removal` mode reverting the change's source changes in a copy to the merge base, run under the command policy, record the result and flag a survived mutation as a coverage finding."
+      - "Definition of done reads obligation statuses for the merge candidate and shows a base leg that could not be attempted with its reason; quality gates absorb #93 by requiring test-execution evidence counts and refusing green when zero or fewer executed than selected, evidence body missing/stale, or an obligation status not PASS."
+      - "Acceptance tests first by the acceptance author for security and data: an acceptance-author phase precedes coder phases, the coder may not edit declared acceptance test paths, and a coder write or commit touching one is refused."
+      - "Host-level evidence vault under the configured project state root beside telemetry, never inside a worktree: stable repository identity, qualified change identity, attempt/run identity and content hash; branch and ref as metadata only; survives rename, rebase and deleted worktree; commands `evidence put` (tool only), `show`, `get`, `list`, `keep`; 90 days after closeout default, 10 MB per body, 200 MB per change, `keep` pins; missing body reported and never green; producer, commit, tree, environment fingerprint and claimed/tool-observed/independently-verified trust level on every record; content hash proves integrity not truth; audit facts stay capsule events."
+      - "Capsule audit event `gate.run` with subject, leg, tree, command, status, counts, redKind, durationMs, environment, evidence reference and waiver, plus CLI family mount, prompt-required inventory, prompts, generated plugin and reconciled current truth."
+    interfaces:
+      - {id: "API-1", surface: "obligation run <ref> --leg base|candidate [--id PROOF-<nn>] [--scope acceptance]", impact: "added", contract: "Runs the named obligation or the acceptance/required set on the declared leg under the delivered command policy; base leg materializes the merge-base tree by digest plus the change's test files once per change for acceptance obligations, candidate leg runs on the merge candidate; records status, selected/executed/passed/failed/skipped counts, candidate and tree, command, duration, environment fingerprint and evidence reference."}
+      - {id: "API-2", surface: "obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] [--removal] --role reviewer", impact: "modified", contract: "Keeps the delivered in-copy fault-set mutation under the command policy and adds `--removal`, which reverts the change's changed source files in the copy to the merge base; records the result with leg mutant, evidence reference and gate.run audit event, flags a survived mutation as a coverage finding and leaves the source tree unchanged."}
+      - {id: "API-3", surface: "evidence put|show|get|list|keep", impact: "added", contract: "Host-level vault commands; `put` is tool-only and stores a body under its content hash with provenance, environment fingerprint and trust level; `show`/`get`/`list` read metadata or body and report a missing, expired or refused body as absent; `keep` pins a reference past its time to live for PM or CEO."}
+      - {id: "API-4", surface: "blockers answer <ref> <item-ref> --waiver --reason <text> --expires <date> --role <role>", impact: "modified", contract: "Records an authorized waiver for an obligation as an audited gate.run event carrying reason, expiry and approver; refuses missing reason, expiry or approver and an unauthorized role."}
+      - {id: "API-5", surface: "contract proof obligation schema, contract write guard, lint change and preflight", impact: "modified", contract: "Obligation requires non-empty observable, predicate, method, notProven, expectedOnBase and requiredForMerge with a method-matching test or command slot; command spec accepts optional `mirrors`; a test reference alone is refused at schema/write/lint/preflight naming field and identifier with zero bytes and no event."}
+      - {id: "API-6", surface: "capsule event envelope delivery.capsule.event.v4 and gate.run kind", impact: "added", contract: "Adds the gate.run capsule event kind (subject, leg base|candidate|mutant, tree, command, status, counts, redKind, durationMs, environment, evidence reference, waiver reason/expiresAt/approvedBy) under the verify writer while keeping prior envelope versions and gate.outcome readable; waiver is an audited gate.run event."}
+      - {id: "API-7", surface: "verify gates --quality-gates, quality evidence gate and definition-of-done view", impact: "modified", contract: "Definition of done reads gate.run obligation statuses for the merge candidate (and vault metadata) instead of notes, shows an unattempted base leg with reason, and marks criteriaProved only when required statuses are fresh PASS or an authorized unexpired WAIVED exception; quality gates absorb #93 and refuse green when selected > executed, zero executed, evidence body missing/stale, or obligation status not PASS."}
+      - {id: "API-8", surface: "obligation watchlist and acceptance-test path guard", impact: "added", contract: "Computes the watchlist from the test file, relative imports, test configuration and CI workflow; reports affected obligations on a touching diff to the reviewer; opens an owner gate with no default for CI workflow or test configuration touches; refuses a coder write or commit on declared acceptance test paths."}
+      - {id: "API-9", surface: "host evidence vault adapter under configured project state root", impact: "added", contract: "Stores bodies and metadata under `<project state root>/evidence/` beside telemetry, never inside a worktree; keyed by stable repository identity, qualified change identity, attempt/run identity and content hash; branch/ref metadata only; 90 days after closeout, 10 MB per body, 200 MB per change, keep pins; no absolute host path persisted."}
+      - {id: "API-10", surface: "prompt-required commands, help, reference pages, agents and generated plugin", impact: "modified", contract: "Mounts the evidence family and obligation run in production and help, appends evidence to the prompt-required command set, updates reference pages, registry, prompts for acceptance-author/coder/reviewer/pm/contract-author, regenerates `.ados-claude`, and reconciles current-truth specs."}
+  nonGoals:
+    - {id: "NG-01", statement: "No archive, unpack, export or video surface: T8 (#443) owns them."}
+    - {id: "NG-02", statement: "No independent collector identity for the vault: every record carries its trust level and T5 ships without the collector, which later reads the vault through `evidence get`; a content hash proves integrity of bytes, never truth of an observation."}
+    - {id: "NG-03", statement: "No cost measurement, token attribution or spend change: T1 (#434) owns cost."}
+    - {id: "NG-04", statement: "No cloud product names, no absolute host paths in design or spec, and no secret or credential in any record, test or document."}
+    - {id: "NG-05", statement: "No state-store record kind, state schema version, derived document or migration for the evidence vault: the vault is host-level beside telemetry and audit facts stay capsule events."}
+    - {id: "NG-06", statement: "No new CI job or workflow line: the test-execution gate lands in the delivered quality-gates and aggregate surfaces and the watchlist owner gate uses the delivered blockers channel."}
+    - {id: "NG-07", statement: "No new flag, no change to classification or earned-round policy, and no change to the delivered command policy allowlist; the PM owns flag classification."}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given an obligation with an absent or empty observable, predicate, method, notProven, expectedOnBase or requiredForMerge, or a bare test reference with no method-appropriate slot, when contract set/add/revise, lint change or preflight validates it, then the surface refuses with change.schema.invalid or change.obligation.unpinned naming the field and identifier and writes zero bytes and no event; a well-formed test or command obligation with its declared reference passes."}
+  - {id: "AC-02", type: "example", statement: "Given a change with an acceptance obligation, when `obligation run <ref> --leg base --scope acceptance` runs, then the tool materializes the merge-base tree by digest with the change's test files added, runs the acceptance obligations once per change under the command policy, and records status, selected/executed/passed/failed/skipped counts, candidate and tree, command, duration, environment fingerprint (digest of platform/arch and resolved Bun, pnpm and Node toolchain versions) and an evidence reference; `--leg candidate` runs the required obligations on the merge candidate; a moved merge base makes the base run STALE and a changed candidate, obligation, watchlist or environment makes the candidate run STALE."}
+  - id: "AC-03"
+    type: "table"
+    statement: "Given a recorded run, when its status and red kind are classified, then the closed status set is PASS, FAIL, ERROR, FLAKY, SKIPPED, NOT_APPLICABLE, STALE and WAIVED, only a failed assertion is a red, and a retry never erases an earlier failure."
+    vectors:
+      - {input: "selected 5, executed 4, passed 4, failed 0, exit 0", expected: "not PASS; status ERROR or FAIL with the unexecuted count disclosed, never green"}
+      - {input: "selected 0, executed 0, exit 0", expected: "not PASS; status ERROR or SKIPPED with the zero-execution reason disclosed"}
+      - {input: "missing symbol or unresolved import on the base leg", expected: "ERROR with redKind missing-symbol or unresolved-import; recorded with its kind and not a red"}
+      - {input: "harness, fixture or environment failure before an assertion", expected: "ERROR with redKind harness-error or environment; not a red and not a pass"}
+      - {input: "test ran and the assertion failed on the base leg", expected: "FAIL with redKind assertion-failure; the only red kind"}
+      - {input: "attempt 1 FAIL then attempt 2 PASS", expected: "attempt 1 failure retained in the record; the obligation is FLAKY or FAIL until an explicit policy resolves it, never silently PASS"}
+      - {input: "run recorded for another tree, obligation, watchlist or environment fingerprint", expected: "STALE; must be run again"}
+  - {id: "AC-04", type: "example", statement: "Given an obligation with a waiver requested with a reason, an expiry and an authorized approver, when the waiver is recorded through blockers answer --waiver, then an audited capsule event carries reason, expiresAt and approvedBy; the obligation is WAIVED and never printed as PASS, the definition of done shows it as an open exception with reason, expiry and approver until expiry; a request missing reason, expiry or approver or from an unauthorized role is refused with zero events; an expired waiver leaves the obligation unproven."}
+  - {id: "AC-05", type: "example", statement: "Given an obligation whose test, relative imports, test configuration or CI workflow form its computed watchlist, when a change diff touches any watchlist file, then the reviewer report names each affected obligation with the touched path; when the touch is the CI workflow or a test configuration file on the watchlist, an owner gate with no default is opened through the delivered blockers channel and blocks until the owner signs and the signature is recorded as an event."}
+  - {id: "AC-06", type: "example", statement: "Given an obligation PROOF-<nn>, when the reviewer runs `obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>]` or the removal check `--removal`, then the tool copies the tree, applies the declared fault set or reverts the change's source files in the copy to the merge base, runs the obligation under the command policy, records the result with leg mutant and an evidence reference plus a gate.run audit event, leaves the source tree unchanged, and reports a survived mutation as a material coverage finding."}
+  - {id: "AC-07", type: "example", statement: "Given recorded gate.run events and vault metadata for a change, when the definition of done and workflow dod guard are evaluated, then every required criterion carries an obligation whose merge-candidate status is fresh PASS or an authorized unexpired WAIVED exception on the current merge candidate, tree and environment, not notes; a FAIL, ERROR, FLAKY, SKIPPED, STALE, missing body or expired waiver leaves criteriaProved false with the obligation id and reason, and a base leg that could not be attempted is shown with its reason and never silently accepted."}
+  - {id: "AC-08", type: "example", statement: "Given security or data active, when a change is planned and delivered, then an acceptance-author phase with executor acceptance-author precedes every coder phase and authors the acceptance test file declared in proofs.tests first; a coder edit or commit touching a declared acceptance test path is refused naming the path with zero bytes committed, while the acceptance author's write is admitted."}
+  - {id: "AC-09", type: "example", statement: "Given an obligation command or mutation citation, when `obligation run` or `obligation mutate` runs it, then the argument vector is decided under the delivered T2 command policy read from the merge base with the confined runner (no shell, cwd inside the worktree or copy, credential-free environment, egress denied, allowlist prefix match); an off-allowlist vector is refused change.command.not-allowed with nothing run and the policy decision id recorded, and the reviewer sees the command, origin and bounded result."}
+  - {id: "AC-10", type: "example", statement: "Given a recorded evidence body, when it is stored and read through `evidence put`/`show`/`get`/`list`/`keep`, then the vault is a host-level directory under the configured project state root beside telemetry and never inside a worktree; the record is keyed by stable repository identity, qualified change identity, attempt/run identity and content hash with branch and ref as metadata only, so it survives a branch rename, a rebase and a deleted worktree; `put` is refused for any role other than the tool and `keep` is limited to PM or CEO; a missing or refused body is reported as absent, never as green."}
+  - id: "AC-11"
+    type: "table"
+    statement: "Given the evidence vault retention and caps, then a body is kept 90 days after closeout by default, at most 10 MB per body and 200 MB per change, `evidence keep` pins a reference past its time to live, and limits never fail silently."
+    vectors:
+      - {input: "body of 10 485 761 bytes", expected: "refused with the body size and the 10 485 760-byte per-body cap; no partial body stored"}
+      - {input: "storing a body would exceed 209 715 200 bytes for the change", expected: "refused with the change total and the 209 715 200-byte per-change cap; existing bodies intact"}
+      - {input: "body age exceeds 90 days after closeout and is not kept", expected: "reported as absent on show/get and the obligation is never shown green"}
+      - {input: "kept reference past 90 days after closeout", expected: "body remains readable until the keep pin is released or retention policy expires it"}
+      - {input: "obligation PASS whose evidence body is missing or expired", expected: "body unavailable is reported and the obligation is not green"}
+  - {id: "AC-12", type: "property", statement: "For every evidence record the vault holds, the record names its producer (role, command, tool version), commit, tree, environment fingerprint and a closed trust level of claimed, tool-observed or independently verified; the body is stored under and read by its content hash so tampering is detected as integrity failure but never promoted to truth; a claimed record never upgrades to tool-observed by having a body, and audit facts stay in the change's capsule gate.run events rather than only in vault metadata."}
+  - {id: "AC-13", type: "example", statement: "Given the delivered quality-gates surface, when `verify gates <ref> --quality-gates` absorbs #93 and evaluates the test-execution evidence gate, then it consumes a test-execution evidence record with selected, executed, passed, failed and skipped counts for the current candidate and tree; a gate whose runner executed zero tests, executed fewer than selected, references a missing or stale evidence body, or whose required obligation status is not PASS is not green, records the evidence reference in its outcome, and the merge gate does not accept it as green."}
+  - {id: "AC-14", type: "example", statement: "Given the shipped change, when the CLI, prompts, plugin, reference pages and current-truth pages are read, then the evidence family is mounted with its five verbs and obligation run is mounted, the prompt-required command set lists evidence after message, help and reference pages and registry match, the acceptance-author/coder/reviewer/pm/contract-author prompts state the boundaries, `.ados-claude` matches its `.opencode` source, and the named spec pages describe the obligation guard, statuses, legs, watchlist, waiver, definition of done, #93 gate and evidence vault with no contradiction."}
+facts:
+  - {id: "VFACT-01", statement: "The stored proof obligation already requires observable, predicate, method, notProven, expectedOnBase and requiredForMerge, with method test|command|manual, an optional single test reference and a command slot, and carries no status, leg, watchlist, waiver or trust field.",
+     check: {kind: "read", target: "packages/core/src/contracts/contract.ts#ContractProofObligation", observed: "type fields id, criterion, establishes, observable, predicate, method, notProven, test?, command?, expectedOnBase, requiredForMerge, addedBy?"}}
+  - {id: "VFACT-02", statement: "`lint change` proves every criterion has an obligation, an obligation names observable and predicate, and a test or command method carries its slot; it does not validate recorded statuses, legs, waivers or watchlists.",
+     check: {kind: "read", target: "packages/core/src/domain/lint-change.ts#joinProofs", observed: "change.coverage.missing for a criterion without an obligation and change.obligation.unpinned for empty observable/predicate or a missing test/command slot"}}
+  - {id: "VFACT-03", statement: "Preflight checks only that every criterion has at least one proofs entry; it does not read recorded runs or base-leg results.",
+     check: {kind: "read", target: "packages/core/src/domain/preflight.ts#obligationCheck", observed: "misses coverage when no obligation matches a criterion; no status, tree or evidence read"}}
+  - {id: "VFACT-04", statement: "The delivered obligation mutation contract declares host-local statuses killed, survived, error and refused, a JSONL result store under the configured state root, fault sets read only from `.jaiship/mutation`, and no vault body or gate.run event.",
+     check: {kind: "read", target: "packages/core/src/contracts/obligation.ts#OBLIGATION_MUTATION_STATUSES", observed: "OBLIGATION_MUTATION_STATUSES = [killed, survived, error, refused]; OBLIGATION_MUTATION_STORE_DIRECTORY, OBLIGATION_MUTATION_RESULT_FILE and OBLIGATION_FAULT_SET_DIRECTORY are declared"}}
+  - {id: "VFACT-05", statement: "`obligation mutate` copies the tree, applies a declared fault set, runs the obligation's command through the policy port and returns one host-local record, leaving the source tree, contract and capsule unchanged.",
+     check: {kind: "read", target: "packages/core/src/domain/obligation-mutate.ts#runObligationMutation", observed: "resolves the obligation and command, copies/apply/runs through injected tree and policy ports, returns one ObligationMutationRecord"}}
+  - {id: "VFACT-06", statement: "The obligation CLI family exposes only the mutate verb with --id, --fault-set and --role, and only reviewer may request a mutation.",
+     check: {kind: "read", target: "packages/cli/src/commands/obligation.ts#createObligationCommandDefinition", observed: "handler dispatches only verb mutate; role checked against OBLIGATION_MUTATION_ROLES = [reviewer]; flags --id, --fault-set, --role"}}
+  - {id: "VFACT-07", statement: "The repository command policy allowlist declares exactly six argument-vector prefixes read from the merge base.",
+     check: {kind: "read", target: ".jaiship/config.yaml#commandPolicy.allow", observed: "bun test; bun run scripts/checks; pnpm typecheck; pnpm test; pnpm check:boundaries; git diff"}}
+  - {id: "VFACT-08", statement: "The command policy collects every work command, phase and step verify slot and obligation command; a repository gate slot is not a policy vector and a denied command is refused change.command.not-allowed with a decision id.",
+     check: {kind: "read", target: "packages/core/src/domain/command-policy.ts#citedCommands", observed: "collects work.commands, phase/step verify cites and proofs.obligations[].command; gate slots resolve to undefined; COMMAND_POLICY_DENIAL_CODE is change.command.not-allowed"}}
+  - {id: "VFACT-09", statement: "The capsule currently uses envelope delivery.capsule.event.v3 with a closed fifteen-kind vocabulary that includes gate.outcome and not gate.run.",
+     check: {kind: "read", target: "packages/core/src/contracts/capsule.ts#CAPSULE_EVENT_KINDS", observed: "CAPSULE_SCHEMA_ID = delivery.capsule.event.v3; fifteen kinds end with step.done and review.finding; gate.run absent"}}
+  - {id: "VFACT-10", statement: "The current gate.outcome payload holds only gateSet, headSha and gates with optional tier and tree hashes; it has no leg, status, counts, redKind, durationMs, environment, evidence reference or waiver.",
+     check: {kind: "read", target: "packages/core/src/contracts/capsule.ts#CAPSULE_PAYLOAD_FIELDS", observed: "gate.outcome required gateSet/headSha/gates; optional tier/productTreeHash/baseTreeHash/toolchainHash/reusedFromSha"}}
+  - {id: "VFACT-11", statement: "The capsule fold reads gate-run through the delivered gate.outcome kind and names verify gates and the obligation commands as its producers.",
+     check: {kind: "read", target: "packages/core/src/contracts/capsule-fold.ts#CAPSULE_FOLD_INPUTS", observed: "gate-run input maps kind gate.outcome with producers verify gates and the obligation commands; round-decision maps review.verdict; cost.record is measurement-log"}}
+  - {id: "VFACT-12", statement: "The definition of done helper currently reads only finding statuses closed, withdrawn or accepted and has no obligation status or base-leg input.",
+     check: {kind: "read", target: "packages/core/src/domain/change-brief.ts#definitionOfDoneOf", observed: "definitionOfDoneOf accepts findings only; SETTLED_FINDING_STATUSES = closed, withdrawn, accepted; returns met and openFindings"}}
+  - {id: "VFACT-13", statement: "The workflow dod guard facts are booleans gatesGreen, criteriaProved, docsReconciled, findingsClosed and ownerGatesCleared, and the production criteriaProved check reads only whether every criterion has a proof obligation, not recorded statuses.",
+     check: {kind: "read", target: "packages/core/src/domain/workflow-state.ts#WORKFLOW_STATE_GUARD_FACTS", observed: "dod guard facts are gatesGreen, criteriaProved, docsReconciled, findingsClosed, ownerGatesCleared; facts are observed boolean values"}}
+  - {id: "VFACT-14", statement: "The lifecycle quality-gates recorder runs the declared aggregate `check` script once and appends the delivery.quality-gates.v1 outcome with one entry per declared local suite; it does not record test execution counts or reject zero-executed runs.",
+     check: {kind: "read", target: "packages/core/src/contracts/verify-gates.ts#QUALITY_GATES_GATE_SET", observed: "QUALITY_GATES_GATE_SET = delivery.quality-gates.v1; QUALITY_GATES_SCRIPT_NAME = check; timeout 3_600_000 ms and payload cap 1_048_576 bytes"}}
+  - {id: "VFACT-15", statement: "The existing quality-gates constants declare a single aggregate script run and one payload cap without selected/executed/passed/failed/skipped test-execution fields.",
+     check: {kind: "read", target: "packages/core/src/contracts/verify-gates.ts#QUALITY_GATES_SCRIPT_NAME", observed: "QUALITY_GATES_SCRIPT_NAME = check; no test count fields in verify-gates contract"}}
+  - {id: "VFACT-16", statement: "Host-local read telemetry lives under the configured project state root in `read-telemetry` beside harness telemetry and never inside a worktree.",
+     check: {kind: "read", target: "packages/adapters/src/host/read-telemetry-store.ts#READ_TELEMETRY_DIRECTORY", observed: "READ_TELEMETRY_DIRECTORY = read-telemetry; store resolves `<project state root>/read-telemetry` and writes one JSONL file"}}
+  - {id: "VFACT-17", statement: "Compaction telemetry is another host-local store under the project state root at `compaction-telemetry/<REF>/compaction-telemetry.jsonl` with 0700 directory and 0600 file modes.",
+     check: {kind: "read", target: "packages/adapters/src/host/compaction-telemetry-store.ts#compactionTelemetryDirectory", observed: "compactionTelemetryDirectory joins stateRoot and COMPACTION_TELEMETRY_DIRECTORY; file compaction-telemetry.jsonl; directory 0700, file 0600"}}
+  - {id: "VFACT-18", statement: "Only contract-author may write the proofs section; criteria may be written by contract-author and acceptance-author.",
+     check: {kind: "read", target: "packages/core/src/domain/contract-write.ts#CONTRACT_SECTION_ROLES", observed: "proofs: [contract-author]; criteria: [contract-author, acceptance-author]; goal/decisions/work include other roles"}}
+  - {id: "VFACT-19", statement: "The phase executor vocabulary is coder, doc-syncer and acceptance-author, and an absent executor reads coder.",
+     check: {kind: "read", target: "packages/core/src/contracts/contract.ts#CONTRACT_EXECUTORS", observed: "CONTRACT_EXECUTORS = [coder, doc-syncer, acceptance-author]; CONTRACT_DEFAULT_EXECUTOR = coder"}}
+  - {id: "VFACT-20", statement: "The prompt-required command set currently holds forty-one entries ending with message; evidence is absent and obligation is fortieth.",
+     check: {kind: "read", target: "packages/cli/src/help/prompt-required-commands.ts#PROMPT_REQUIRED_COMMANDS", observed: "forty-one names, obligation at index 39, message at index 40; no evidence member"}}
+  - {id: "VFACT-21", statement: "The changeset configuration fixes the five packages @delivery-os/core, adapters, cli, mcp and opencode in one fixed group and ignores testkit private versioning.",
+     check: {kind: "read", target: ".changeset/config.json#fixed", observed: "fixed holds one group with @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode"}}
+  - {id: "VFACT-22", statement: "The delivered obligation mutation host store writes obligation-mutations/<REF>/mutation-results.jsonl under the state root and returns a refusal when the root is missing.",
+     check: {kind: "read", target: "packages/adapters/src/host/mutation-runner.ts#mutationStorePath", observed: "mutationStorePath joins stateRoot, OBLIGATION_MUTATION_STORE_DIRECTORY and changeRef; createNodeMutationStore appends one JSONL record"}}
+  - {id: "VFACT-23", statement: "The change branch was created from the main-tools tip before any contract existed for GH-438.",
+     check: {kind: "read", target: "doc/changes/2026-12/2026-12-15--GH-438--verification-evidence/chg-GH-438-pm-notes.yaml#notes", observed: "pm-notes records the start at main-tools tip b9a28c425 with no change folder or branch existing before intake"}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "How is an obligation kept from degenerating into a bare test reference?", choice: "Keep the stored obligation fields and require non-empty observable, predicate, method, notProven, expectedOnBase and requiredForMerge with a method-matching test or command slot; add optional mirrors on a command spec; enforce at schema, contract write, lint change and preflight with a field-naming refusal and zero bytes/events.",
+   why: "The contract states what must be observed and what must hold, so a test file alone cannot stand in for a proof and every refusal surface names the same field.", consequences: ["Contract schema, document parser, write guard, lint and preflight move together", "Existing valid contracts remain valid; a malformed obligation is refused before any write commits"], status: "accepted"}
+  - {id: "DEC-02", question: "What status and red-kind vocabulary does a recorded run use?", choice: "Closed statuses PASS, FAIL, ERROR, FLAKY, SKIPPED, NOT_APPLICABLE, STALE and WAIVED; closed red kinds assertion-failure, missing-symbol, unresolved-import, harness-error, timeout and environment where only assertion-failure is red; more selected than executed or zero executed is not PASS; retries append attempts and keep earlier failures.",
+   why: "A green claim must be distinguishable from a broken harness, a skipped case, a stale run and a waived obligation, and a retry must not erase a failure.", consequences: ["A runner with zero or partial execution cannot produce PASS", "A missing symbol or harness error on the base leg is recorded with its kind and is never staged as a red"], status: "accepted"}
+  - {id: "DEC-03", question: "Where are obligation run and waiver facts audited, and how does the capsule change?", choice: "Add the gate.run capsule event kind under envelope delivery.capsule.event.v4 with writer verify and payload subject, leg base|candidate|mutant, tree, command, status, counts, redKind, durationMs, environment, evidence reference and waiver reason/expiresAt/approvedBy; keep prior envelope versions and gate.outcome readable; record a waiver as an audited gate.run event.",
+   why: "The audit facts stay with the change as events while the body lives in the vault, and a versioned envelope keeps old capsules readable.", consequences: ["Capsule contract, fold pins and event additivity tests move with the new kind", "A waiver with missing reason, expiry or approver is refused"], status: "accepted"}
+  - {id: "DEC-04", question: "How are the base and candidate legs run and made stale?", choice: "`obligation run --leg base --scope acceptance` materializes the merge-base tree by digest with the change's test files overlaid and runs acceptance obligations once per change; `--leg candidate` runs required obligations on the merge candidate; both run under the delivered command policy read from the merge base; records status, selected/executed/passed/failed/skipped counts, candidate/tree, command, duration, environment fingerprint over platform/arch and resolved Bun/pnpm/Node versions, and evidence reference; base is stale when merge base moves, candidate when candidate, obligation, watchlist or environment changes.",
+   why: "The base leg proves a new test is not green before the change and a candidate run applies only to the exact candidate and environment it observed.", consequences: ["The base leg runs once per change for the acceptance set, not once per obligation", "A moved base or toolchain upgrade marks earlier runs STALE instead of fresh"], status: "accepted"}
+  - {id: "DEC-05", question: "How are the mutation command and the removal check delivered per obligation?", choice: "Reuse the delivered obligation mutate in a copy under the command policy, keep fault-set mutation, add a --removal mode that reverts the change's changed source files in the copy to the merge base, run the obligation, record leg mutant with an evidence reference and gate.run event, leave the source tree unchanged, and turn a survived mutation into a material coverage finding.",
+   why: "The reviewer needs both a fault set and the direct removal check, and both must run in an isolated copy without editing the lane.", consequences: ["Only reviewer may request either mode", "A survived fault set or removal is recorded and becomes a coverage finding"], status: "accepted"}
+  - {id: "DEC-06", question: "What is an obligation's watchlist and how are touches handled?", choice: "Compute the watchlist from the test file, its relative imports, test configuration and CI workflow; report a diff touching any watchlist file to the reviewer with the affected obligations; a CI workflow or test configuration touch opens an owner gate with no default through the delivered blockers channel and blocks until the owner's signature event is recorded.",
+   why: "A test expectation can be weakened through its harness or CI wiring as easily as through its source file, and decision 61 makes those touches an owner gate.", consequences: ["The reviewer bundle and review report carry watchlist hits", "An owner gate with no default cannot be cleared by an agent's default"], status: "accepted"}
+  - {id: "DEC-07", question: "How is a waiver recorded and surfaced?", choice: "Extend blockers answer with --waiver --reason <text> --expires <date> for an authorized approver; it appends an audited gate.run WAIVED event carrying reason, expiry and approver; WAIVED is never rendered PASS, the definition of done shows it as open with its reason, expiry and approver until expiry, and an expired waiver leaves the obligation unproven.",
+   why: "An exception must be auditable and time-bounded, and must never look like a passing test.", consequences: ["Missing reason, expiry or approver and unauthorized roles are refused", "The definition of done distinguishes a waived exception from recorded PASS"], status: "accepted"}
+  - {id: "DEC-08", question: "How are acceptance tests authored first and protected from the coder?", choice: "For security and data, an acceptance-author phase with executor acceptance-author precedes every coder phase and authors the declared acceptance test file first; contract criteria remain writable by acceptance-author, and a coder edit or commit touching a declared acceptance test path is refused naming the path.",
+   why: "Independent expectations precede implementation, and the coder cannot change the test that judges its code.", consequences: ["The acceptance test file is declared under the acceptance-author phase and in proofs.tests", "The coder guard runs in the write/commit path and leaves zero bytes committed on refusal"], status: "accepted"}
+  - {id: "DEC-09", question: "How do the definition of done and quality gates read recorded evidence?", choice: "The definition of done and workflow dod guard read gate.run obligation statuses for the merge candidate plus vault metadata rather than notes; a required obligation is met only by fresh PASS on the current candidate, tree and environment or an authorized unexpired WAIVED exception, and an unattempted base leg is shown with its reason; quality gates absorb #93 by consuming a test-execution evidence record with selected/executed/passed/failed/skipped counts and refusing green on zero executed, fewer executed than selected, missing/stale body or non-PASS obligation.",
+   why: "The definition of done and the gates must judge recorded runs, not an agent's summary, and a gate that ran nothing cannot be green.", consequences: ["criteriaProved becomes false with obligation id and reason when status is not current PASS", "The quality-gates outcome cites its evidence record and cannot be reused as green when evidence is stale"], status: "accepted"}
+  - {id: "DEC-10", question: "Where does the evidence vault live, how is a record identified and what are its limits?", choice: "Host-level directory under the configured project state root beside telemetry, never inside a worktree; identity is stable repository identity plus qualified change identity plus attempt/run identity plus content hash with branch and ref as metadata only, surviving rename/rebase/deleted worktree; commands evidence put (tool only), show, get, list, keep (PM or CEO); retention 90 days after closeout by default, at most 10 MB per body and 200 MB per change, keep pins past time to live, over-cap refusal names size and cap, missing or expired body reported absent and never green.",
+   why: "Decisions 57, 67 and 68 require evidence to outlive a worktree, remain identifiable by provenance rather than branch, and never lose or fake a proof silently.", consequences: ["Vault is outside committed change folders and outside state record kinds", "A missing body is an explicit absence that blocks a green claim"], status: "accepted"}
+  - {id: "DEC-11", question: "What provenance and trust does every record carry?", choice: "Every record names producer (role, command, tool version), commit, tree and environment fingerprint plus a closed trust level claimed, tool-observed or independently verified; body integrity is checked by content hash; a claimed record never upgrades by having a body; evidence put is tool-only; audit facts stay capsule events; the independent collector stays deferred.",
+   why: "Decision 63 and 67 separate what the tool observed from what an agent claimed and what is independently true, while a hash proves bytes rather than correctness.", consequences: ["The collector is not built in T5 and reads through evidence get later", "A record with a broken hash is refused as integrity failure, not shown as verified"], status: "accepted"}
+  - {id: "DEC-12", question: "How do the new families, prompts and current truth ship?", choice: "Mount the evidence family with its five verbs and obligation run in production, help and reference pages; append evidence to the prompt-required command set after message; update the acceptance-author/coder/reviewer/pm/contract-author prompts through a @toolsmith dispatch before the coder regenerates `.ados-claude`; reconcile the named spec pages and guides; add the five-package minor changeset; add no new CI job.",
+   why: "The tool, its prompt surface and its current-truth spec must describe the same shipped behavior without stale contradictions.", consequences: ["Prompt-required inventory, coverage fixtures, alias baseline and registry move with the family", "The coder does not hand-edit `.ados-claude`; it regenerates it from `.opencode`"], status: "accepted"}
+  openQuestions: []
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "A malformed or bare-reference obligation is refused at every validation surface.", observable: "The schema/write/lint/preflight refusal envelope for a fixture contract with each malformed obligation field and a valid control.", predicate: "Each missing or empty observable, predicate, method, notProven, expectedOnBase or requiredForMerge and a test-only obligation without a slot is refused naming field and identifier with zero bytes and no event; the valid test and command controls pass.", method: "test", notProven: "That the author wrote a meaningful criterion statement.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "Base and candidate legs run on their trees and record the complete run fields.", observable: "The obligation run envelope, gate.run event, vault record and fixture repository trees for a base and a candidate run.", predicate: "The base leg runs on the merge-base tree by digest with the change's test files added once for the acceptance set and the candidate leg on the candidate, recording status, five counts, candidate and tree, command, duration, environment fingerprint and evidence reference, and a moved merge base or changed candidate/obligation/watchlist/environment makes the run STALE.", method: "test", notProven: "That an environment fingerprint covers an external image the tool cannot observe.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "The status table and red kinds hold and retries keep failures.", observable: "The classified run record for injected runner outcomes covering partial execution, zero execution, missing symbol, unresolved import, harness error, assertion failure and retry.", predicate: "Only assertion-failure is red; missing-symbol, unresolved-import, harness-error and environment are recorded with their kind and not red; selected > executed or zero executed is not PASS; a FAIL followed by a PASS retains the failure and yields FLAKY or FAIL rather than PASS; another tree/obligation/watchlist/environment is STALE.", method: "test", notProven: "That a real runner never misreports its own exit code.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "A waiver is an audited time-bounded exception never shown as PASS.", observable: "The capsule events, blockers answer refusal envelope and definition-of-done projection around a waiver request.", predicate: "An authorized request with reason, expiry and approver appends an audited WAIVED gate.run event; the DoD shows it open with reason, expiry and approver; missing reason, expiry or approver or an unauthorized role refused with zero events; expiry makes the obligation unproven and it is never printed PASS.", method: "test", notProven: "That an approver exercised sound judgment in granting the waiver.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "Watchlist touches are reported and CI/test-config touches open an owner gate.", observable: "The computed watchlist, reviewer report with affected obligations and the blockers owner gate for a fixture diff touching each watchlist class.", predicate: "The watchlist includes the test file, its relative imports, test configuration and CI workflow; a touching diff names the affected obligations and path; a CI workflow or test configuration touch opens an owner gate with no default that clears only after the owner signature event.", method: "test", notProven: "That a dynamic runtime import outside the static graph is captured.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "Mutation and removal run in a copy under the policy and record a result.", observable: "The obligation mutate envelope, gate.run mutant event, coverage finding and source/contract bytes after a fault-set and a removal run.", predicate: "Fault-set and --removal runs execute in a copy under the command policy, record leg mutant with an evidence reference and gate.run event, leave the source tree and contract byte-identical, and a survived mutation produces a material coverage finding while a killed mutation records evidence without a finding.", method: "test", notProven: "That a fault set catches every real defect.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "The definition of done reads merge-candidate obligation statuses and shows an unattempted base leg.", observable: "The definition-of-done view and workflow dod guard over fixture gate.run events and vault metadata for current PASS, stale PASS, FAIL/ERROR/FLAKY/SKIPPED, waived, missing body and unattempted base leg cases.", predicate: "Only fresh PASS on the current candidate/tree/environment or an authorized unexpired WAIVED exception satisfies a required obligation; other statuses, missing body, expired waiver and unattempted base leg leave criteriaProved false and disclose obligation id and reason with the base-leg reason shown, never silently accepted.", method: "test", notProven: "That every branch of a large suite was executed.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "Acceptance tests are authored first and the coder cannot edit them.", observable: "The contract work phase ordering and executor, the coder refusal on an acceptance test path, and the acceptance author's admitted write.", predicate: "For security or data an acceptance-author phase precedes every coder phase; a coder write or commit touching a declared acceptance test path is refused naming the path with zero bytes committed while an acceptance-author write succeeds; the declared acceptance file is authored in that first phase.", method: "test", notProven: "That the acceptance author picked the right expectation.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-09", establishes: "Obligation commands run only under the T2 command policy.", observable: "The policy decision, refusal envelope and reviewer command record for an allowed and a refused obligation command and mutation.", predicate: "Every obligation run/mutate vector goes through the merge-base allowlist and confined runner (no shell, confined cwd, credential-free environment, egress denied); an off-allowlist vector is refused change.command.not-allowed with nothing run and its policy decision id recorded; the reviewer sees command, origin and bounded result.", method: "test", notProven: "That an allowlisted test command itself is benign.", test: "TC-09", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-10", criterion: "AC-10", establishes: "The vault is host-level, provenance-keyed, survives worktree changes and has the five command roles.", observable: "The vault directory path, stored record metadata and evidence command envelopes after branch rename, rebase and deleted-worktree fixtures.", predicate: "The vault sits under the configured project state root beside telemetry and outside any worktree; identity uses repository id + qualified change id + attempt/run id + content hash with branch/ref metadata only; a record survives rename, rebase and deleted worktree; evidence put refuses non-tool roles, keep refuses non-PM/CEO, and a missing or refused body is reported absent rather than green.", method: "test", notProven: "That host storage is backed up or replicated.", test: "TC-10", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-11", criterion: "AC-11", establishes: "Retention and caps are enforced with explicit refusal or absence.", observable: "The evidence store refusal and read envelopes around boundary body sizes, change total, expiry and keep.", predicate: "A 10 485 761-byte body is refused naming size and 10 485 760-byte cap; exceeding 209 715 200 bytes for a change is refused with existing bodies intact; an unkept body past 90 days after closeout is absent; a kept reference stays readable; an obligation with an unavailable body is not green.", method: "test", notProven: "That wall-clock expiry is consistent across unsynchronised hosts.", test: "TC-11", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-12", criterion: "AC-12", establishes: "Every record carries provenance and trust, and hashes prove integrity only.", observable: "The stored metadata, content-hash verification result and capsule events for claimed, tool-observed and independently-verified fixture records.", predicate: "Every record names producer role/command/tool version, commit, tree, environment fingerprint and a closed trust level; a tampered body fails its content hash as integrity failure; a claimed record with a body stays claimed; audit facts appear in capsule gate.run events.", method: "test", notProven: "That a record's observation or a test's expectation is correct.", test: "TC-12", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-13", criterion: "AC-13", establishes: "The quality gates refuse green without executed test-execution evidence.", observable: "The verify gates --quality-gates outcome and recorded gate.evidence for fixtures with zero executed, selected > executed, missing/stale body and non-PASS obligation.", predicate: "The success outcome requires a current test-execution evidence record with selected and executed counts where executed > 0 and executed >= selected and required obligations PASS; each violation yields a non-green result naming the evidence reference and the merge gate does not accept it as green.", method: "test", notProven: "That a test suite's selected count reflects every hidden case.", test: "TC-13", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-14", criterion: "AC-14", establishes: "The CLI, prompts, plugin, reference pages and current truth describe the shipped surfaces.", observable: "The mounted help entries, prompt-required inventory, reference pages, registry, agent prompts, generated plugin tree and reconciled spec pages.", predicate: "evidence is mounted with five verbs and obligation run is mounted, evidence follows message in prompt-required commands, reference pages and registry match, prompts state the boundaries, the generated plugin matches source, and the named spec pages contain the new obligation/status/leg/watchlist/waiver/dod/#93/vault semantics without contradiction.", method: "test", notProven: "The readability of the documentation for an external adopter.", test: "TC-14", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-15", criterion: "AC-08", establishes: "The acceptance suite is authored first and passes after implementation.", observable: "The acceptance test file at tests/acceptance/verification-evidence.acceptance.test.ts and its execution result.", predicate: "The declared acceptance test file exists in the acceptance-author phase, compiles and exercises the obligation guard, legs, statuses/red kinds, waivers, watchlist, mutation/removal, dod, vault and quality gate, and passes after implementation while the coder path guard keeps it immutable.", method: "test", notProven: "That the acceptance suite covers every future change surface.", test: "TC-15", expectedOnBase: "red", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/checks/obligation-guard.test.ts", case: "malformed and bare-reference obligations are refused at every validation surface"}
+    - {id: "TC-02", path: "tests/behaviour/obligation-run-legs.test.ts", case: "base and candidate legs record complete fields and go stale"}
+    - {id: "TC-03", path: "tests/behaviour/obligation-statuses-red-kinds.test.ts", case: "statuses and red kinds distinguish assertions from harness errors and keep retries"}
+    - {id: "TC-04", path: "tests/behaviour/obligation-waiver.test.ts", case: "a waiver is audited with reason, expiry and approver and never printed as PASS"}
+    - {id: "TC-05", path: "tests/behaviour/obligation-watchlist.test.ts", case: "watchlist touches name affected obligations and CI or test config opens an owner gate"}
+    - {id: "TC-06", path: "tests/behaviour/obligation-mutate-removal.test.ts", case: "fault-set and removal checks run in a copy and record their result"}
+    - {id: "TC-07", path: "tests/behaviour/definition-of-done-obligations.test.ts", case: "definition of done reads merge-candidate obligation statuses and shows an unattempted base leg"}
+    - {id: "TC-08", path: "tests/behaviour/acceptance-author-guard.test.ts", case: "acceptance author authors first and the coder cannot edit acceptance test paths"}
+    - {id: "TC-09", path: "tests/behaviour/obligation-command-policy.test.ts", case: "obligation commands run only under the delivered command policy"}
+    - {id: "TC-10", path: "tests/behaviour/evidence-vault-identity.test.ts", case: "vault location, identity, survival and command roles"}
+    - {id: "TC-11", path: "tests/behaviour/evidence-vault-retention.test.ts", case: "retention, caps, keep and missing body behavior"}
+    - {id: "TC-12", path: "tests/behaviour/evidence-vault-provenance.test.ts", case: "provenance, trust levels, content hash integrity and capsule audit facts"}
+    - {id: "TC-13", path: "tests/behaviour/quality-gates-execution-evidence.test.ts", case: "quality gates refuse green without executed test-execution evidence"}
+    - {id: "TC-14", path: "tests/checks/t5-current-truth.test.ts", case: "current truth, CLI families, prompts and generated plugin describe the shipped surfaces"}
+    - {id: "TC-15", path: "tests/acceptance/verification-evidence.acceptance.test.ts", case: "verification evidence acceptance suite authored first passes after implementation"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Write verification evidence acceptance tests first"
+      goal: "Author the command-level acceptance suite for verification evidence before any coder phase, covering the obligation guard, two legs, statuses and red kinds, waivers, watchlist, mutation/removal, definition of done, evidence vault provenance/retention and the quality gate; coder phases may not edit this file."
+      criteria: ["AC-08"]
+      paths:
+        - {path: "tests/acceptance/verification-evidence.acceptance.test.ts", edit: "add"}
+      steps:
+        - id: "PH-01-S01"
+          action: "Author tests/acceptance/verification-evidence.acceptance.test.ts first for AC-01 through AC-13 public behavior, keeping it compiling on the base and expected red until implementation; do not edit implementation or source paths"
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{gate: "ts-typecheck"}]
+      dependsOn: []
+      handover:
+        required: true
+        nextInputs: ["The authored acceptance test file and its expected-red base observation"]
+      executor: "acceptance-author"
+    - id: "PH-02"
+      title: "Guard obligations and classify statuses and red kinds"
+      goal: "Extend the obligation vocabulary with the closed statuses PASS, FAIL, ERROR, FLAKY, SKIPPED, NOT_APPLICABLE, STALE, WAIVED and closed red kinds; require observable, predicate, method, notProven, expectedOnBase, requiredForMerge and a method-matching slot at schema, contract write, lint and preflight with field-naming refusals and zero bytes."
+      criteria: ["AC-01", "AC-03"]
+      paths:
+        - "packages/core/src/contracts/obligation.ts"
+        - "packages/core/src/contracts/contract.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/domain/contract-document.ts"
+        - "packages/core/src/domain/contract-write.ts"
+        - "packages/core/src/domain/lint-change.ts"
+        - "packages/core/src/domain/preflight.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/contracts/error-table.ts"
+        - "packages/core/src/index.ts"
+        - {path: "packages/core/src/domain/obligation-status.ts", edit: "add"}
+        - {path: "tests/checks/obligation-guard.test.ts", edit: "add"}
+        - {path: "tests/behaviour/obligation-statuses-red-kinds.test.ts", edit: "add"}
+        - "tests/checks/contract-schema-examples.test.ts"
+        - "tests/checks/contract-error-table.test.ts"
+        - "tests/checks/error-table-sync.test.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
+        - "schemas/contract.schema.json"
+      steps:
+        - id: "PH-02-S01"
+          action: "Declare the closed status and red-kind vocabularies and the obligation guard helpers in contracts and pure domain, with mirrors accepted on a command spec"
+          paths:
+            - "packages/core/src/contracts/obligation.ts"
+            - {path: "packages/core/src/domain/obligation-status.ts", edit: "add"}
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-02-S02"
+          action: "Enforce the obligation guard at parse, contract write, lint change and preflight naming the field and identifier and writing zero bytes and no event, and add the refusal codes to the error table"
+          paths:
+            - "packages/core/src/domain/contract-document.ts"
+            - "packages/core/src/domain/contract-write.ts"
+            - "packages/core/src/domain/lint-change.ts"
+            - "packages/core/src/domain/preflight.ts"
+            - "packages/core/src/contracts/error-table.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-02-S03"
+          action: "Update the contract schema, examples and pinned error/inventory suites and add the obligation guard and status/red-kind tests"
+          paths:
+            - "schemas/contract.schema.json"
+            - "tests/checks/contract-schema-examples.test.ts"
+            - "tests/checks/contract-error-table.test.ts"
+            - {path: "tests/checks/obligation-guard.test.ts", edit: "add"}
+            - {path: "tests/behaviour/obligation-statuses-red-kinds.test.ts", edit: "add"}
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{cite: "typecheck"}, {cite: "contract-tests"}]
+      dependsOn: []
+      handover:
+        required: true
+        nextInputs: ["The obligation status/red-kind vocabulary, guard helper and refusal codes"]
+    - id: "PH-03"
+      title: "Record evidence bodies in the host level vault"
+      goal: "Deliver the host-level evidence vault beside telemetry under the configured project state root, keyed by stable repository identity, qualified change identity, attempt/run identity and content hash with branch and ref metadata only, provenance, trust levels, retention, caps, keep pins and the evidence put/show/get/list/keep command handlers."
+      criteria: ["AC-10", "AC-11", "AC-12"]
+      paths:
+        - {path: "packages/core/src/contracts/evidence.ts", edit: "add"}
+        - {path: "packages/core/src/domain/evidence-vault.ts", edit: "add"}
+        - {path: "packages/adapters/src/host/evidence-vault.ts", edit: "add"}
+        - {path: "packages/cli/src/commands/evidence.ts", edit: "add"}
+        - {path: "packages/cli/src/output/evidence-text.ts", edit: "add"}
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/adapters/src/host/index.ts"
+        - {path: "tests/behaviour/evidence-vault-identity.test.ts", edit: "add"}
+        - {path: "tests/behaviour/evidence-vault-retention.test.ts", edit: "add"}
+        - {path: "tests/behaviour/evidence-vault-provenance.test.ts", edit: "add"}
+      steps:
+        - id: "PH-03-S01"
+          action: "Declare the evidence record contract with producer, commit, tree, environment fingerprint, trust level claimed|tool-observed|independently-verified, content hash, identity tuple, branch/ref metadata and the 90-day/10 MB/200 MB bounds"
+          paths:
+            - {path: "packages/core/src/contracts/evidence.ts", edit: "add"}
+            - "packages/core/src/contracts/index.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-03-S02"
+          action: "Implement the pure vault rules and host adapter under the configured project state root beside telemetry, never inside a worktree, with content-hash integrity, tool-only put, PM/CEO keep, retention and cap refusals, missing/expired reported absent, and branch/ref metadata only so a record survives rename, rebase and deleted worktree"
+          paths:
+            - {path: "packages/core/src/domain/evidence-vault.ts", edit: "add"}
+            - {path: "packages/adapters/src/host/evidence-vault.ts", edit: "add"}
+            - "packages/adapters/src/host/index.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-03-S03"
+          action: "Implement the evidence command handlers and output for put, show, get, list and keep with role enforcement and absent-body reporting, and add the identity, retention and provenance tests"
+          paths:
+            - {path: "packages/cli/src/commands/evidence.ts", edit: "add"}
+            - {path: "packages/cli/src/output/evidence-text.ts", edit: "add"}
+            - {path: "tests/behaviour/evidence-vault-identity.test.ts", edit: "add"}
+            - {path: "tests/behaviour/evidence-vault-retention.test.ts", edit: "add"}
+            - {path: "tests/behaviour/evidence-vault-provenance.test.ts", edit: "add"}
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{cite: "typecheck"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: true
+        nextInputs: ["The evidence vault contract, host store path and command runtime seam"]
+    - id: "PH-04"
+      title: "Run obligations on both legs and extend mutation"
+      goal: "Deliver obligation run for the base and candidate legs under the command policy, record statuses, counts, trees, duration, environment fingerprint and evidence reference, emit audited gate.run events, and extend obligation mutate with the removal check and gate.run/vault recording."
+      criteria: ["AC-02", "AC-06", "AC-09"]
+      paths:
+        - {path: "packages/core/src/domain/obligation-run.ts", edit: "add"}
+        - {path: "packages/adapters/src/host/obligation-runner.ts", edit: "add"}
+        - "packages/core/src/contracts/obligation.ts"
+        - "packages/core/src/contracts/capsule.ts"
+        - "packages/core/src/contracts/capsule-fold.ts"
+        - "packages/core/src/domain/capsule.ts"
+        - "packages/core/src/domain/obligation-mutate.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/adapters/src/host/mutation-runner.ts"
+        - "packages/adapters/src/host/index.ts"
+        - "packages/cli/src/commands/obligation.ts"
+        - "packages/cli/src/output/obligation-text.ts"
+        - {path: "tests/behaviour/obligation-run-legs.test.ts", edit: "add"}
+        - {path: "tests/behaviour/obligation-mutate-removal.test.ts", edit: "add"}
+        - {path: "tests/behaviour/obligation-command-policy.test.ts", edit: "add"}
+        - "tests/behaviour/obligation-mutate.test.ts"
+        - "tests/behaviour/preflight-pass.test.ts"
+        - "tests/behaviour/contract-events.test.ts"
+        - "tests/structure/capsule-contract.test.ts"
+        - "tests/structure/event-additivity-inventory.test.ts"
+      steps:
+        - id: "PH-04-S01"
+          action: "Implement the two-leg runner: materialize the merge-base tree by digest with the change's test files added once for the acceptance set, run on the candidate for the candidate leg, classify status/redKind and counts, compute the environment fingerprint, enforce staleness and run every command through the delivered command policy"
+          paths:
+            - {path: "packages/core/src/domain/obligation-run.ts", edit: "add"}
+            - {path: "packages/adapters/src/host/obligation-runner.ts", edit: "add"}
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-04-S02"
+          action: "Add the gate.run capsule event kind under envelope delivery.capsule.event.v4 with writer verify and the declared payload, keep prior envelopes and gate.outcome readable, and move the capsule contract, fold and event-additivity pins"
+          paths:
+            - "packages/core/src/contracts/capsule.ts"
+            - "packages/core/src/contracts/capsule-fold.ts"
+            - "packages/core/src/domain/capsule.ts"
+            - "tests/structure/capsule-contract.test.ts"
+            - "tests/structure/event-additivity-inventory.test.ts"
+            - "tests/behaviour/preflight-pass.test.ts"
+            - "tests/behaviour/contract-events.test.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-04-S03"
+          action: "Add obligation run to the obligation family, extend obligation mutate with --removal, record leg mutant with an evidence reference and gate.run event, turn a survived mutation into a material coverage finding, leave the source tree unchanged, and add the leg, removal and command-policy tests"
+          paths:
+            - "packages/cli/src/commands/obligation.ts"
+            - "packages/cli/src/output/obligation-text.ts"
+            - "packages/core/src/domain/obligation-mutate.ts"
+            - "packages/adapters/src/host/mutation-runner.ts"
+            - {path: "tests/behaviour/obligation-run-legs.test.ts", edit: "add"}
+            - {path: "tests/behaviour/obligation-mutate-removal.test.ts", edit: "add"}
+            - {path: "tests/behaviour/obligation-command-policy.test.ts", edit: "add"}
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{cite: "typecheck"}, {cite: "obligation-tests"}]
+      dependsOn: ["PH-02", "PH-03"]
+      handover:
+        required: true
+        nextInputs: ["The obligation run runtime seam, gate.run event payload and mutation/removal result shape"]
+    - id: "PH-05"
+      title: "Enforce waivers watchlists and acceptance immutability"
+      goal: "Record waivers as audited gate.run events with reason, expiry and approver; compute obligation watchlists and report touches to the reviewer with owner gates for CI workflow or test configuration touches; refuse coder edits or commits on declared acceptance test paths."
+      criteria: ["AC-04", "AC-05", "AC-08"]
+      paths:
+        - {path: "packages/core/src/domain/obligation-watchlist.ts", edit: "add"}
+        - {path: "packages/core/src/domain/acceptance-guard.ts", edit: "add"}
+        - "packages/core/src/domain/blockers.ts"
+        - "packages/core/src/domain/context-bundle.ts"
+        - "packages/core/src/contracts/context-bundle.ts"
+        - "packages/core/src/domain/commit-safety.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/cli/src/commands/blockers.ts"
+        - "packages/cli/src/commands/review.ts"
+        - "packages/cli/src/commands/commit.ts"
+        - {path: "tests/behaviour/obligation-waiver.test.ts", edit: "add"}
+        - {path: "tests/behaviour/obligation-watchlist.test.ts", edit: "add"}
+        - {path: "tests/behaviour/acceptance-author-guard.test.ts", edit: "add"}
+      steps:
+        - id: "PH-05-S01"
+          action: "Extend blockers answer with --waiver --reason --expires for an authorized approver, appending an audited gate.run WAIVED event and refusing missing reason, expiry, approver or unauthorized role"
+          paths:
+            - "packages/core/src/domain/blockers.ts"
+            - "packages/cli/src/commands/blockers.ts"
+            - {path: "tests/behaviour/obligation-waiver.test.ts", edit: "add"}
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-05-S02"
+          action: "Compute the obligation watchlist from the test, relative imports, test configuration and CI workflow, report a touching diff to the reviewer with affected obligations, and open an owner gate with no default for CI workflow or test configuration touches"
+          paths:
+            - {path: "packages/core/src/domain/obligation-watchlist.ts", edit: "add"}
+            - "packages/core/src/domain/context-bundle.ts"
+            - "packages/core/src/contracts/context-bundle.ts"
+            - "packages/cli/src/commands/review.ts"
+            - {path: "tests/behaviour/obligation-watchlist.test.ts", edit: "add"}
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-05-S03"
+          action: "Implement the acceptance-test path guard refusing a coder write or commit on a declared acceptance test path while admitting the acceptance author, and add the guard test"
+          paths:
+            - {path: "packages/core/src/domain/acceptance-guard.ts", edit: "add"}
+            - "packages/core/src/domain/commit-safety.ts"
+            - "packages/cli/src/commands/commit.ts"
+            - {path: "tests/behaviour/acceptance-author-guard.test.ts", edit: "add"}
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{gate: "ts-typecheck"}]
+      dependsOn: ["PH-02", "PH-04"]
+      handover:
+        required: true
+        nextInputs: ["The watchlist rule, waiver command surface and acceptance-test guard seam"]
+    - id: "PH-06"
+      title: "Read recorded evidence in gates and definition of done"
+      goal: "Make the definition of done, workflow dod guard and brief read obligation statuses for the merge candidate and show an unattempted base leg; absorb #93 by making quality gates consume test-execution evidence counts and refuse green when nothing or less than selected executed, evidence is missing or stale, or an obligation is not PASS."
+      criteria: ["AC-07", "AC-13"]
+      paths:
+        - "packages/core/src/domain/change-brief.ts"
+        - "packages/core/src/domain/workflow-state.ts"
+        - "packages/core/src/domain/verify-gates.ts"
+        - "packages/core/src/contracts/verify-gates.ts"
+        - "packages/core/src/app/gate-run.ts"
+        - "packages/cli/src/commands/verify-gates.ts"
+        - "packages/cli/src/commands/brief.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/core/src/domain/index.ts"
+        - {path: "tests/behaviour/definition-of-done-obligations.test.ts", edit: "add"}
+        - {path: "tests/behaviour/quality-gates-execution-evidence.test.ts", edit: "add"}
+        - "tests/behaviour/definition-of-done-findings.test.ts"
+        - "tests/behaviour/verify-gates-lifecycle.test.ts"
+      steps:
+        - id: "PH-06-S01"
+          action: "Extend definitionOfDoneOf and the workflow dod guard to read merge-candidate gate.run statuses and vault availability, showing an unattempted base leg with reason and marking criteriaProved only for fresh PASS or an authorized unexpired WAIVED exception"
+          paths:
+            - "packages/core/src/domain/change-brief.ts"
+            - "packages/core/src/domain/workflow-state.ts"
+            - "packages/cli/src/production.ts"
+            - {path: "tests/behaviour/definition-of-done-obligations.test.ts", edit: "add"}
+            - "tests/behaviour/definition-of-done-findings.test.ts"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-06-S02"
+          action: "Absorb #93 in the quality-gates surface: consume a test-execution evidence record with selected/executed/passed/failed/skipped counts, refuse green on zero executed, selected > executed, missing or stale body, or non-PASS obligation, cite the evidence reference in the outcome, and add the execution-evidence test"
+          paths:
+            - "packages/core/src/domain/verify-gates.ts"
+            - "packages/core/src/contracts/verify-gates.ts"
+            - "packages/core/src/app/gate-run.ts"
+            - "packages/cli/src/commands/verify-gates.ts"
+            - {path: "tests/behaviour/quality-gates-execution-evidence.test.ts", edit: "add"}
+            - "tests/behaviour/verify-gates-lifecycle.test.ts"
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{gate: "ts-typecheck"}]
+      dependsOn: ["PH-04", "PH-05"]
+      handover:
+        required: true
+        nextInputs: ["The definition-of-done status input and quality-gates execution-evidence check"]
+    - id: "PH-07"
+      title: "Mount the CLI families and regenerate the plugin"
+      goal: "Mount the evidence family and obligation run in production and help, update the prompt-required command set, reference pages, registry, coverage and alias pins, author the prompt boundaries through a @toolsmith dispatch, and regenerate `.ados-claude` from `.opencode`."
+      criteria: ["AC-02", "AC-10", "AC-14"]
+      paths:
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/help.ts"
+        - "packages/cli/src/help/prompt-required-commands.ts"
+        - ".opencode/agents/acceptance-author.md"
+        - ".opencode/agents/coder.md"
+        - ".opencode/agents/reviewer.md"
+        - ".opencode/agents/pm.md"
+        - ".opencode/agents/contract-author.md"
+        - ".opencode/commands/run-plan.md"
+        - ".opencode/commands/check.md"
+        - ".opencode/commands/check-fix.md"
+        - ".ados-claude/agents/acceptance-author.md"
+        - ".ados-claude/agents/coder.md"
+        - ".ados-claude/agents/reviewer.md"
+        - ".ados-claude/agents/pm.md"
+        - ".ados-claude/agents/contract-author.md"
+        - ".ados-claude/skills/run-plan/SKILL.md"
+        - ".ados-claude/skills/check/SKILL.md"
+        - ".ados-claude/skills/check-fix/SKILL.md"
+        - "doc/planning/oss-tooling/cli-command-registry.md"
+        - {path: "doc/planning/oss-tooling/milestones/m6/commands/evidence.md", edit: "add"}
+        - "doc/planning/oss-tooling/milestones/m6/commands/obligation.md"
+        - "scripts/checks/forbidden-literals.registry.json"
+        - "tests/fixtures/help-guide/coverage.json"
+        - "tests/fixtures/entrypoint/alias-baseline.json"
+        - "tests/checks/contract-prompt-inventory.test.ts"
+        - "tests/checks/help-guide-coverage.test.ts"
+        - "tests/checks/reference-page-parity.test.ts"
+        - "tests/checks/contract-plugin-current.test.ts"
+      steps:
+        - id: "PH-07-S01"
+          action: "Wire the evidence family and obligation run into the edge, production composition and help, append evidence after message in the prompt-required set, and add the reference page, registry row, coverage fixture and alias baseline pins"
+          paths:
+            - "packages/cli/src/edge.ts"
+            - "packages/cli/src/production.ts"
+            - "packages/cli/src/help.ts"
+            - "packages/cli/src/help/prompt-required-commands.ts"
+            - {path: "doc/planning/oss-tooling/milestones/m6/commands/evidence.md", edit: "add"}
+            - "doc/planning/oss-tooling/milestones/m6/commands/obligation.md"
+            - "doc/planning/oss-tooling/cli-command-registry.md"
+            - "scripts/checks/forbidden-literals.registry.json"
+            - "tests/fixtures/help-guide/coverage.json"
+            - "tests/fixtures/entrypoint/alias-baseline.json"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-07-S02"
+          action: "After the @toolsmith dispatch authors the prompt boundaries for acceptance-author, coder, reviewer, pm and contract-author and the run-plan/check/check-fix commands, regenerate `.ados-claude` from `.opencode` and never hand-edit the generated tree, then update the prompt inventory, reference parity and plugin-current pins"
+          paths:
+            - ".opencode/agents/acceptance-author.md"
+            - ".opencode/agents/coder.md"
+            - ".opencode/agents/reviewer.md"
+            - ".opencode/agents/pm.md"
+            - ".opencode/agents/contract-author.md"
+            - ".opencode/commands/run-plan.md"
+            - ".opencode/commands/check.md"
+            - ".opencode/commands/check-fix.md"
+            - ".ados-claude/agents/acceptance-author.md"
+            - ".ados-claude/agents/coder.md"
+            - ".ados-claude/agents/reviewer.md"
+            - ".ados-claude/agents/pm.md"
+            - ".ados-claude/agents/contract-author.md"
+            - ".ados-claude/skills/run-plan/SKILL.md"
+            - ".ados-claude/skills/check/SKILL.md"
+            - ".ados-claude/skills/check-fix/SKILL.md"
+            - "tests/checks/contract-prompt-inventory.test.ts"
+            - "tests/checks/help-guide-coverage.test.ts"
+            - "tests/checks/reference-page-parity.test.ts"
+            - "tests/checks/contract-plugin-current.test.ts"
+          verify: [{gate: "verify-claude-build"}]
+      verify: [{cite: "contract-tests"}, {gate: "ts-typecheck"}]
+      dependsOn: ["PH-04", "PH-05", "PH-06"]
+      handover:
+        required: true
+        nextInputs: ["The mounted CLI families, prompt-required inventory, reference pages and regenerated plugin"]
+    - id: "PH-08"
+      title: "Reconcile current truth for verification evidence"
+      goal: "Reconcile the named current-truth specification pages and guides so they state the obligation guard, two legs, statuses and red kinds, watchlist and owner gate, waiver, mutation/removal, definition of done, #93 quality gate, evidence vault and acceptance-author boundary with no contradiction."
+      criteria: ["AC-14"]
+      paths:
+        - "doc/spec/features/feature-contract.md"
+        - "doc/spec/features/feature-preflight.md"
+        - "doc/spec/features/feature-command-policy.md"
+        - "doc/spec/features/feature-quality-gates-and-pr.md"
+        - "doc/spec/features/feature-verify-gates.md"
+        - "doc/spec/features/feature-verify-change-and-exit-taxonomy.md"
+        - "doc/spec/features/feature-workflow-family.md"
+        - "doc/spec/features/feature-brief.md"
+        - "doc/spec/features/feature-capsule.md"
+        - "doc/spec/features/feature-state-layer.md"
+        - "doc/spec/features/feature-delivery-lifecycle.md"
+        - "doc/spec/features/feature-agents-and-commands.md"
+        - "doc/spec/features/feature-cli-entrypoint.md"
+        - "doc/spec/features/feature-plan-schema.md"
+        - "doc/spec/features/feature-open-items-store.md"
+        - "doc/guides/change-lifecycle.md"
+        - "doc/guides/definition-of-ready.md"
+        - "doc/00-index.md"
+        - "doc/overview/glossary.md"
+      steps:
+        - id: "PH-08-S01"
+          action: "Update the contract, preflight, command-policy, capsule, state-layer and plan-schema pages with the obligation grammar and mirrors, gate.run envelope v4, waiver event, watchlist and host-level vault beside telemetry"
+          paths:
+            - "doc/spec/features/feature-contract.md"
+            - "doc/spec/features/feature-preflight.md"
+            - "doc/spec/features/feature-command-policy.md"
+            - "doc/spec/features/feature-capsule.md"
+            - "doc/spec/features/feature-state-layer.md"
+            - "doc/spec/features/feature-plan-schema.md"
+          verify: [{gate: "doc-distribution-guard"}]
+        - id: "PH-08-S02"
+          action: "Update quality gates, verify gates, verify change, workflow family, brief and open-items pages with #93 test-execution evidence, dod status reads, unattempted base leg, waivers and owner gates"
+          paths:
+            - "doc/spec/features/feature-quality-gates-and-pr.md"
+            - "doc/spec/features/feature-verify-gates.md"
+            - "doc/spec/features/feature-verify-change-and-exit-taxonomy.md"
+            - "doc/spec/features/feature-workflow-family.md"
+            - "doc/spec/features/feature-brief.md"
+            - "doc/spec/features/feature-open-items-store.md"
+          verify: [{gate: "doc-distribution-guard"}]
+        - id: "PH-08-S03"
+          action: "Update the delivery lifecycle, agents and commands, CLI entrypoint, guides, index and glossary with the evidence family, obligation run, acceptance-author boundary and prompt-required set, keeping no stale contradiction"
+          paths:
+            - "doc/spec/features/feature-delivery-lifecycle.md"
+            - "doc/spec/features/feature-agents-and-commands.md"
+            - "doc/spec/features/feature-cli-entrypoint.md"
+            - "doc/guides/change-lifecycle.md"
+            - "doc/guides/definition-of-ready.md"
+            - "doc/00-index.md"
+            - "doc/overview/glossary.md"
+          verify: [{gate: "doc-distribution-guard"}]
+      verify: [{cite: "doc-conformance"}, {gate: "doc-distribution-guard"}]
+      dependsOn: ["PH-07"]
+      handover:
+        required: true
+        nextInputs: ["The reconciled current-truth pages and guides the release phase verifies"]
+      executor: "doc-syncer"
+    - id: "PH-09"
+      title: "Prove the surface and ship the release"
+      goal: "Prove the reconciled current truth and the shipped surfaces with the current-truth suite, run the aggregate and distribution gates, and add the five-package minor changeset; record the release and spec-reconciliation obligations as complete."
+      criteria: ["AC-14"]
+      paths:
+        - {path: "tests/checks/t5-current-truth.test.ts", edit: "add"}
+        - {path: ".changeset/gh-438-verification-evidence-minor.md", edit: "add"}
+        - "tests/checks/doc-conformance.test.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
+      steps:
+        - id: "PH-09-S01"
+          action: "Add tests/checks/t5-current-truth.test.ts pinning the obligation guard, statuses, legs, vault location/trust/retention, #93 gate, acceptance boundary, evidence family and prompt-required set against the reconciled pages, and update doc-conformance and content-inventory pins"
+          paths:
+            - {path: "tests/checks/t5-current-truth.test.ts", edit: "add"}
+            - "tests/checks/doc-conformance.test.ts"
+            - "tests/structure/content-inventory.test.ts"
+            - "tests/structure/inventory.json"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-09-S02"
+          action: "Add the five-package minor changeset at .changeset/gh-438-verification-evidence-minor.md declaring @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with testkit absent and a non-empty body"
+          paths:
+            - {path: ".changeset/gh-438-verification-evidence-minor.md", edit: "add"}
+          verify: [{gate: "ts-aggregate"}]
+        - id: "PH-09-S03"
+          action: "Run the aggregate gate and doc distribution guard, confirm the acceptance suite and the recorded runs pass and the spec-reconciliation phase is complete, and record the release obligation as complete"
+          paths:
+            - "tests/checks/t5-current-truth.test.ts"
+            - "tests/checks/doc-conformance.test.ts"
+          verify: [{gate: "ts-aggregate"}, {gate: "doc-distribution-guard"}]
+      verify: [{cite: "typecheck"}, {gate: "ts-aggregate"}, {gate: "doc-distribution-guard"}]
+      dependsOn: ["PH-01", "PH-02", "PH-03", "PH-04", "PH-05", "PH-06", "PH-07", "PH-08"]
+      handover:
+        required: false
+        nextInputs: []
+  commands:
+    - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "contract-tests", spec: {argv: ["bun", "test", "tests/checks/contract-schema-examples.test.ts", "tests/checks/contract-prompt-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "obligation-tests", spec: {argv: ["bun", "test", "tests/behaviour/obligation-mutate.test.ts", "tests/behaviour/preflight-obligations.test.ts", "tests/behaviour/command-policy-reviewer.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: []
+  removed: []
+  risks: []
+notes:
+  - {name: "declared-constants", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "Statuses are PASS, FAIL, ERROR, FLAKY, SKIPPED, NOT_APPLICABLE, STALE and WAIVED; red kinds are assertion-failure, missing-symbol, unresolved-import, harness-error, timeout and environment, and only assertion-failure is red. Retention is 90 days after closeout by default, 10 MB (10 485 760 bytes) per body and 200 MB (209 715 200 bytes) per change, with keep pins. The base leg runs on the merge-base tree by digest with the change's test files added once per change when --scope acceptance. The environment fingerprint is a digest over platform, architecture and resolved Bun, pnpm and Node versions. Do not invent another constant at implementation time without a revision."}
+  - {name: "definitions-dispatch", readBy: ["pm"], text: "PH-07 prompt authoring for acceptance-author, coder, reviewer, pm, contract-author and the run-plan/check/check-fix commands is dispatched to @toolsmith by the PM before the coder runs that phase; the coder's steps are the regeneration of .ados-claude and the inventory/reference pins only, never hand-editing generated files or authoring prompt text."}
+  - {name: "scope-boundaries", readBy: ["pm", "reviewer"], text: "The contract author does not confirm flags; the PM classifies them with contract classify. T5 ships without the independent collector identity, without cost measurement, without archive/export/video, with no cloud product names and no absolute host paths in design or spec. The evidence vault is host-level under the configured project state root beside telemetry and is not a state-store record kind."}
