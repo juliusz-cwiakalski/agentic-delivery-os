@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 13
+revision: 14
 generatedBy: "contract path-sync@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -723,6 +723,7 @@ work:
         - "tests/structure/content-inventory.test.ts"
         - "tests/structure/inventory.json"
         - {path: "tests/checks/t5-additive-rollback.test.ts", edit: "add"}
+        - {path: "tests/behaviour/blockers-owner-gate.test.ts", access: "read"}
       steps:
         - id: "PH-09-S01"
           action: "Add tests/checks/t5-current-truth.test.ts pinning the obligation guard, statuses, legs, vault location/trust/retention, #93 gate, acceptance boundary, evidence family and prompt-required set against the reconciled pages, and update doc-conformance and content-inventory pins"
