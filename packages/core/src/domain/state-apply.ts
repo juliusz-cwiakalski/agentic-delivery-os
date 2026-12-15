@@ -13,7 +13,20 @@
  * Pure by construction: every read, append and commit is an injected port, so
  * the ordering below is the only thing this module owns.
  */
-import type { CapsuleEvent, ContractDocument } from "#contracts";
+import {
+  COMMIT_TYPES,
+  type CapsuleEvent,
+  type ContractDocument,
+  type MessageMeta,
+} from "#contracts";
+import {
+  buildMessageContext,
+  composeMessage,
+  contractWrittenPayload,
+  messageMetaOf,
+  renderedCommitBody,
+  reviewFindingsRaisedPayload,
+} from "../messages/index.js";
 import { deriveChangeIdempotencyKey } from "./change-open-items.js";
 import type { ContractWriteRequest } from "./contract-write.js";
 import {
@@ -122,10 +135,62 @@ export type StateApplyMessageEntry = {
 export const deriveStateApplyMessage = (
   changeRef: string,
   entries: readonly StateApplyMessageEntry[],
-): { readonly subject: string; readonly body: string } => ({
-  subject: `docs(${changeRef}): apply ${String(entries.length)} operations`,
-  body: entries.map((entry) => `${entry.id}: ${entry.command} by ${entry.role}`).join("\n"),
-});
+  facts: {
+    readonly title?: string;
+    readonly changeType?: ContractDocument["changeType"];
+    readonly revision?: number;
+    readonly at?: string;
+    readonly meta?: MessageMeta;
+  } = {},
+): { readonly subject: string; readonly body: string } => {
+  const changeType =
+    facts.changeType !== undefined && (COMMIT_TYPES as readonly string[]).includes(facts.changeType)
+      ? facts.changeType
+      : "feat";
+  const revision = facts.revision ?? 0;
+  const message = buildMessageContext({
+    change: {
+      ref: changeRef,
+      title: facts.title ?? changeRef,
+      changeType,
+      ...(facts.revision === undefined ? {} : { revision: facts.revision }),
+    },
+    operation: { kind: "contract.written", actor: "pm", domain: "contract", at: facts.at ?? "" },
+    payload: contractWrittenPayload({
+      verb: "add",
+      sections: [],
+      storedIds: entries.map((entry) => entry.id),
+      allocations: [],
+      revision,
+    }),
+    references: { changeRef },
+    meta: facts.meta ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+  });
+  const rendered = composeMessage({ context: message });
+  return rendered.ok
+    ? { subject: rendered.subject, body: renderedCommitBody(rendered) }
+    : { subject: rendered.code, body: rendered.summary };
+};
+
+/** The reader a finding batch records: the operations' own raised-by, else the reviewer. */
+const findingReader = (operations: readonly StateApplyOperation[]): string => {
+  for (const operation of operations) {
+    if (operation.command !== "review finding add") continue;
+    const raisedBy = text(operation.fields.raisedBy) ?? text(operation.fields["raised-by"]);
+    if (raisedBy !== undefined) return raisedBy;
+  }
+  return "reviewer";
+};
+
+/** The round a finding batch records: the operations' own round, else the first round. */
+const findingRound = (operations: readonly StateApplyOperation[]): number => {
+  for (const operation of operations) {
+    if (operation.command !== "review finding add") continue;
+    const round = integer(operation.fields.round);
+    if (round !== undefined && round > 0) return round;
+  }
+  return 1;
+};
 
 /** The finding raise input one operation's fields carry, or the declared refusal. */
 const findingInputOf = (
@@ -345,12 +410,27 @@ export type StateApplyRuntime = {
     | { readonly ok: false; readonly code: string; readonly detail: string }
   >;
   readonly generatedBy: string;
+  /** The tool identity the apply message context carries; absent reads the product default. */
+  readonly messageMeta?: () => MessageMeta;
+  /** The operation timestamp the apply message context carries; absent leaves it unset. */
+  readonly nowIso?: () => string;
 };
 
 /** The request `state apply` hands the transaction. */
 export type StateApplyRequest = {
   readonly changeRef: string;
   readonly text: string;
+  /**
+   * A batch verb's already-parsed operations. Present skips the text parse; the
+   * same validation and the same one-commit transaction run.
+   */
+  readonly operations?: readonly StateApplyOperation[];
+  /**
+   * The batch verb's operation kind. Absent reads the operations: a list of
+   * findings only raises a finding round; any contract write records a contract
+   * write.
+   */
+  readonly messageKind?: "review.findings.raised" | "contract.written";
 };
 
 /** The applied report. */
@@ -393,10 +473,13 @@ export const runStateApply = async (
   request: StateApplyRequest,
 ): Promise<StateApplyOutcome> => {
   const parsedYaml = runtime.parseYaml(request.text);
-  if (!parsedYaml.ok) {
+  if (request.operations === undefined && !parsedYaml.ok) {
     return failure("change.schema.invalid", "the operations file does not parse");
   }
-  const parsed = parseStateApplyOperations(parsedYaml.value);
+  const parsed =
+    request.operations === undefined
+      ? parseStateApplyOperations(parsedYaml.ok ? parsedYaml.value : undefined)
+      : ({ ok: true, operations: request.operations } as const);
   if (!parsed.ok) return failure(parsed.code, parsed.detail);
   const events = runtime.readEvents(request.changeRef);
   if (!events.ok) return failure(events.code, events.detail);
@@ -505,14 +588,85 @@ export const runStateApply = async (
       return failure(appended.code, appended.detail, `operations[${String(append.index)}]`);
     }
   }
-  const message = deriveStateApplyMessage(
-    request.changeRef,
-    messageEntries.map((entry) => ({ id: entry.id, command: entry.command, role: entry.role })),
-  );
+  const messageKind =
+    request.messageKind ??
+    (parsed.operations.every((operation) => operation.command === "review finding add")
+      ? "review.findings.raised"
+      : "contract.written");
+  const resultingRevision = contractRevision ?? contract.document.revision;
+  const storedChangeType =
+    contract.document.changeType !== undefined &&
+    (COMMIT_TYPES as readonly string[]).includes(contract.document.changeType)
+      ? contract.document.changeType
+      : "feat";
+  const messageContext = buildMessageContext({
+    change: {
+      ref: request.changeRef,
+      title: contract.document.title,
+      changeType: storedChangeType,
+      ...(resultingRevision === undefined ? {} : { revision: resultingRevision }),
+    },
+    operation: {
+      kind: messageKind,
+      actor: parsed.operations[0]?.role ?? "pm",
+      domain: messageKind === "review.findings.raised" ? "review" : "contract",
+      command: `state apply ${request.changeRef}`,
+      at: runtime.nowIso?.() ?? "",
+    },
+    payload:
+      messageKind === "review.findings.raised"
+        ? reviewFindingsRaisedPayload({
+            reader: findingReader(parsed.operations),
+            round: findingRound(parsed.operations),
+            findings: messageEntries
+              .filter((entry) => entry.command === "review finding add")
+              .map((entry) => {
+                const fields = parsed.operations[entry.index]?.fields ?? {};
+                return {
+                  id: entry.id,
+                  category: String(fields.category ?? "code"),
+                  materiality: String(fields.materiality ?? "useful"),
+                  summary: String(fields.summary ?? entry.id),
+                  ...(typeof fields.path === "string" ? { path: fields.path } : {}),
+                  ...(typeof fields.line === "number" ? { line: fields.line } : {}),
+                };
+              }),
+          })
+        : contractWrittenPayload({
+            verb: "add",
+            sections: [
+              ...new Set(
+                parsed.operations
+                  .map((operation) => operation.fields.section)
+                  .filter((section): section is string => typeof section === "string"),
+              ),
+            ],
+            storedIds: messageEntries.map((entry) => entry.id),
+            allocations: allocations.map((allocation) => allocation.id),
+            revision: resultingRevision ?? 0,
+          }),
+    references: {
+      changeRef: request.changeRef,
+      ...(messageKind === "review.findings.raised"
+        ? { findings: messageEntries.map((entry) => entry.id) }
+        : {}),
+    },
+    meta: runtime.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),
+  });
+  const rendered = composeMessage({ context: messageContext });
+  if (!rendered.ok) {
+    runtime.restore(snapshot);
+    runtime.restoreContract(request.changeRef, priorBytes);
+    return failure(rendered.code, rendered.summary);
+  }
   const files = [...(contractFile === undefined ? [] : [contractFile]), events.file].filter(
     (entry, index, list) => list.indexOf(entry) === index,
   );
-  const committed = await runtime.commit({ files, subject: message.subject, body: message.body });
+  const committed = await runtime.commit({
+    files,
+    subject: rendered.subject,
+    body: renderedCommitBody(rendered),
+  });
   if (!committed.ok) {
     runtime.restore(snapshot);
     runtime.restoreContract(request.changeRef, priorBytes);

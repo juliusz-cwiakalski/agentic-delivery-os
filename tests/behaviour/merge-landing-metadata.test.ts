@@ -11,6 +11,7 @@ import { join } from "node:path";
 import lint from "@commitlint/lint";
 import load from "@commitlint/load";
 import { createMergeCommandDefinition } from "../../packages/cli/src/commands/merge";
+import { buildLandingText } from "../../packages/core/src/messages/delivery-text";
 import {
   baseRequest,
   createMergeHarness,
@@ -195,18 +196,37 @@ describe("TC-06/TC-11 the declared delivery metadata drives the landing pair", (
     description: "The declared request description.",
   };
 
-  test("declared squash values are transmitted verbatim", async () => {
+  test("declared squash values are transmitted as the rendered landing body", async () => {
+    const closedRequest = { ...deliveryRequest, closes: true };
+    const squash = {
+      commitTitle: "feat(GH-301): the declared landing title",
+      commitMessage: "The declared landing message.",
+    };
+    const rendered = buildLandingText({
+      changeRef: MERGE_REF,
+      deliveryRequest: closedRequest,
+      closes: true,
+      generatedBy: "jaiship/0.0.0+templates/1",
+      areas: ["core", "tests"],
+      coAuthors: ["agent <a@example.com>"],
+      evidence: ["cmd-test: pass"],
+      pullRequest: { number: 77, url: "https://example/77" },
+      squash,
+    });
+    if (!rendered.ok) throw new Error(rendered.code);
     const harness = createMergeHarness({
       request: baseRequest({ title: deliveryRequest.title }),
       contractAtHead: {
         kind: "declared",
         contract: {
           changeType: "feat",
-          deliveryRequest,
-          squash: {
-            commitTitle: "feat(GH-301): the declared landing title",
-            commitMessage: "The declared landing message.",
-          },
+          deliveryRequest: closedRequest,
+          squash,
+          generatedBy: "jaiship/0.0.0+templates/1",
+          areas: ["core", "tests"],
+          coAuthors: ["agent <a@example.com>"],
+          evidence: ["cmd-test: pass"],
+          pullRequest: { number: 77, url: "https://example/77" },
         },
       },
     });
@@ -214,27 +234,53 @@ describe("TC-06/TC-11 the declared delivery metadata drives the landing pair", (
       harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
       const run = await harness.run();
       expect(run.exitCode).toBe(0);
-      expect(harness.landings[0]?.commitTitle).toBe("feat(GH-301): the declared landing title");
-      expect(harness.landings[0]?.commitMessage).toBe("The declared landing message.");
+      expect(harness.landings[0]?.commitTitle).toBe(rendered.title);
+      expect(harness.landings[0]?.commitMessage).toBe(rendered.body);
+      expect(harness.landings[0]?.commitMessage).toContain("The declared landing message.");
+      expect(harness.landings[0]?.commitMessage).toContain("Evidence:\n\n- cmd-test: pass");
+      expect(harness.landings[0]?.commitMessage).toContain("Refs: GH-301");
+      expect(harness.landings[0]?.commitMessage).toContain("Areas: core, tests");
+      expect(harness.landings[0]?.commitMessage).toContain(
+        "Generated-by: jaiship/0.0.0+templates/1",
+      );
+      expect(harness.landings[0]?.commitMessage).toContain("Co-authored-by: agent <a@example.com>");
+      expect(harness.landings[0]?.commitMessage).toContain("Closes: #77");
     } finally {
       harness.cleanup();
     }
   });
 
-  test("the delivery-request values are transmitted when squash is absent", async () => {
+  test("the delivery-request values are transmitted as the rendered landing body when squash is absent", async () => {
+    const rendered = buildLandingText({
+      changeRef: MERGE_REF,
+      deliveryRequest,
+      closes: false,
+      generatedBy: "jaiship/0.0.0+templates/1",
+      areas: ["core"],
+      evidence: ["cmd-test: pass"],
+    });
+    if (!rendered.ok) throw new Error(rendered.code);
     const harness = createMergeHarness({
       request: baseRequest({ title: deliveryRequest.title }),
       contractAtHead: {
         kind: "declared",
-        contract: { changeType: "feat", deliveryRequest },
+        contract: {
+          changeType: "feat",
+          deliveryRequest,
+          generatedBy: "jaiship/0.0.0+templates/1",
+          areas: ["core"],
+          evidence: ["cmd-test: pass"],
+        },
       },
     });
     try {
       harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
       const run = await harness.run();
       expect(run.exitCode).toBe(0);
-      expect(harness.landings[0]?.commitTitle).toBe(deliveryRequest.title);
-      expect(harness.landings[0]?.commitMessage).toBe(deliveryRequest.description);
+      expect(harness.landings[0]?.commitTitle).toBe(rendered.title);
+      expect(harness.landings[0]?.commitMessage).toBe(rendered.body);
+      expect(harness.landings[0]?.commitMessage).not.toBe(deliveryRequest.description);
+      expect(harness.landings[0]?.commitMessage).toContain("Refs: GH-301");
     } finally {
       harness.cleanup();
     }

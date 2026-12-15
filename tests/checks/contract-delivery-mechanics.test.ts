@@ -15,6 +15,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { parseContractYaml } from "@delivery-os/adapters/file";
+import { emitContractDocument, parseContractDocument } from "@delivery-os/core";
 
 const coreRequire = createRequire(new URL("../../packages/core/package.json", import.meta.url));
 const Ajv2020 = coreRequire("ajv/dist/2020.js") as new (options: {
@@ -170,5 +172,61 @@ describe("TC-DOD-001 the change ships one contract, one author, two retired writ
       expect((entry.after as number) < (entry.before as number), example).toBe(true);
     }
     expect(existsSync(join(ROOT, LINE_COUNTS))).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GH-521 PH-06 — the additive closing declaration (AC-18).
+// ---------------------------------------------------------------------------
+
+const GH_521_CONTRACT =
+  "doc/changes/2026-12/2026-12-13--GH-521--message-composition-service/chg-GH-521-contract.yaml";
+
+const contractYamlPort = {
+  parse: (text: string) => {
+    const parsed = parseContractYaml(text, "repository-committed", GH_521_CONTRACT);
+    return parsed.ok
+      ? { ok: true as const, value: parsed.facts.values }
+      : { ok: false as const, reason: "parse" as const };
+  },
+};
+
+describe("TC-DOD-002 the additive deliveryRequest.closes declaration (GH-521 AC-18)", () => {
+  test("the schema declares closes as an optional boolean", () => {
+    const schema = JSON.parse(read(SCHEMA_PATH)) as Loose;
+    const definitions = schema.$defs as Loose;
+    const deliveryRequest = definitions.deliveryRequest as Loose;
+    expect(deliveryRequest.required).toEqual(["title", "description"]);
+    const properties = deliveryRequest.properties as Loose;
+    expect((properties.closes as Loose).type).toBe("boolean");
+  });
+
+  test("closes round-trips through the parser and the machine render, defaulting to absent", () => {
+    const text = read(GH_521_CONTRACT);
+    const parsed = parseContractDocument(text, contractYamlPort);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.document.deliveryRequest).toBeDefined();
+    if (parsed.document.deliveryRequest === undefined) return;
+    expect(parsed.document.deliveryRequest.closes).toBeUndefined();
+
+    const withCloses = {
+      ...parsed.document,
+      deliveryRequest: { ...parsed.document.deliveryRequest, closes: true },
+    };
+    const emitted = emitContractDocument(withCloses);
+    expect(emitted).toContain("  closes: true");
+    const reparsed = parseContractDocument(emitted, contractYamlPort);
+    expect(reparsed.ok).toBe(true);
+    if (!reparsed.ok) return;
+    expect(reparsed.document.deliveryRequest?.closes).toBe(true);
+
+    const refused = parseContractDocument(
+      emitted.replace("  closes: true", '  closes: "yes"'),
+      contractYamlPort,
+    );
+    expect(refused.ok).toBe(false);
+    if (refused.ok) return;
+    expect(refused.failures[0]?.field).toBe("deliveryRequest.closes");
   });
 });

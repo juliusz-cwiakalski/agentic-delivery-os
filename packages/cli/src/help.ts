@@ -1733,6 +1733,37 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> obligation mutate GH-437 --id PROOF-09 --role reviewer",
     ],
   ),
+  // GH-521: the read-only message family renders, shows, lints and explains the
+  // templates and prints the pull request and landing text.
+  m6PageEntry("message")(
+    ["message"],
+    "Render, inspect and lint the message templates, and print the pull request and landing text",
+    [
+      "<binary> message render <operation> --context <file|-> [--channel <commit|pr|squash>]",
+      "<binary> message show <operation> [--effective] [--layers]",
+      "<binary> message lint",
+      "<binary> message explain <sha>",
+      "<binary> message pr <ref>",
+      "<binary> message landing <ref>",
+    ],
+    [
+      [
+        "--context <file|->",
+        "The delivery.message.context.v1 JSON the renderer reads (render only)",
+      ],
+      ["--channel <commit|pr|squash>", "The template channel to render; commit when absent"],
+      ["--effective", "Print the effective template (show only)"],
+      ["--layers", "List every declaring layer and the diff it contributes (show only)"],
+    ],
+    [
+      "<binary> message render step.done --context context.json",
+      "<binary> message show step.done --effective --layers",
+      "<binary> message lint",
+      "<binary> message explain <sha>",
+      "<binary> message pr GH-521",
+      "<binary> message landing GH-521",
+    ],
+  ),
 ];
 
 const ALL_HELP: readonly HelpEntry[] = [ROOT_HELP, ...COMMAND_HELP];

@@ -1410,9 +1410,91 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "COMMIT_TEMPERATURE",
     "COMMIT_TOTAL_INPUT_BUDGET",
     "COMMIT_TRANSPORTS",
+    "COMMIT_TRACKER_PREFIXES",
     "COMMIT_TYPES",
     "isCommitRefusalCode",
   ],
+  "core/src/contracts/message.ts": [
+    "MESSAGE_AREA_NAMES",
+    "MESSAGE_CHANNELS",
+    "MESSAGE_CONTEXT_SCHEMA_NAME",
+    "MESSAGE_DEFAULT_TRACKER_PREFIXES",
+    "MESSAGE_GLOBAL_LIMITS",
+    "MESSAGE_OPERATION_DOMAINS",
+    "MESSAGE_TEMPLATE_LAYERS",
+    "MESSAGE_TRAILER_KEYS",
+    "MESSAGE_TRANSFORMS",
+    "MESSAGE_VALIDATION_CODES",
+  ],
+  "core/src/messages/areas.ts": [
+    "DEFAULT_MESSAGE_AREA_MAP",
+    "deriveMessageAreas",
+    "isMessageScope",
+    "matchesMessageAreaPattern",
+    "messageAreaForPath",
+  ],
+  "core/src/messages/config.ts": ["messageLayerSources", "parseMessageTemplateDocument"],
+  "core/src/messages/context.ts": [
+    "createMessageContext",
+    "messagePathCatalog",
+    "messagePathExists",
+  ],
+  "core/src/messages/index.ts": ["MESSAGE_OPERATION_KINDS"],
+  "core/src/messages/references.ts": [
+    "MESSAGE_TRAILER_SOURCES",
+    "foreignTrackerReferences",
+    "renderMessageTrailerLines",
+    "resolveMessagePath",
+    "trackerReferencePattern",
+    "trackerReferencesIn",
+  ],
+  "core/src/messages/delivery-text.ts": ["buildLandingText", "buildPullRequestText"],
+  "core/src/messages/layers.ts": [
+    "declaringLayersOf",
+    "effectiveTemplate",
+    "layerContribution",
+    "resolveMessageTemplates",
+  ],
+  "core/src/messages/operation-kinds.ts": ["MESSAGE_OPERATION_KINDS"],
+  "core/src/messages/registry.ts": [
+    "MESSAGE_OPERATION_CHANNELS",
+    "MESSAGE_TEMPLATES",
+    "shippedTemplate",
+  ],
+  "core/src/messages/render.ts": [
+    "COMPOSE_DEFAULT_TRACKER_PREFIXES",
+    "composeMessage",
+    "messageContextHash",
+    "renderedCommitBody",
+  ],
+  "core/src/messages/builders.ts": [
+    "blockersAnsweredPayload",
+    "blockersPublishedPayload",
+    "buildMessageContext",
+    "commitPhasePayload",
+    "commitStandalonePayload",
+    "contractClassifiedPayload",
+    "contractWrittenPayload",
+    "decisionRecordedPayload",
+    "messageMetaOf",
+    "reviewFindingsRaisedPayload",
+    "reviewFindingsTransitionedPayload",
+    "reviewRoundAllowedPayload",
+    "reviewVerdictPayload",
+    "stateRepairPayload",
+    "stepDonePayload",
+    "workflowTransitionPayload",
+  ],
+  "core/src/messages/transforms.ts": [
+    "applyMessageTransforms",
+    "lowerFirst",
+    "oneLine",
+    "stripArticles",
+    "trimColonTail",
+    "truncateAtWord",
+    "wrapMessageText",
+  ],
+  "core/src/messages/validate.ts": ["lintMessageTemplates", "validateRenderedMessage"],
   "core/src/contracts/dispatch.ts": [
     "ATTEMPTS_DEFAULT_LIMIT",
     "ATTEMPTS_HUMAN_ROW_BUDGET",
@@ -2078,11 +2160,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/domain/commit-safety.ts": ["classifyCommitSafety", "findingClasses"],
   "core/src/domain/commit-message.ts": [
     "appendTrailerLines",
+    "commitTrackerPattern",
     "hasIntactRepairTrailers",
+    "normalizeMessage",
     "repairTrailerLines",
     "renderCommitMessage",
     "sanitizeCommitMessage",
-    "stripInventedRefs",
     "templateCommitMessage",
     "templateSubject",
     "validateCommitMessage",
@@ -2400,6 +2483,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "PHASE_TITLE_VERBS",
     "joinProofs",
     "lintChange",
+    "phaseSubjectWarnings",
     "phaseTitleViolation",
   ],
   "core/src/domain/change-write-transaction.ts": ["runChangeWrite", "runTypedChangeWrite"],
@@ -2570,8 +2654,10 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/domain/phase-commit-message.ts": [
     "PHASE_COMMIT_BODY_MAX_COLUMNS",
     "PHASE_COMMIT_BODY_MAX_LINES",
+    "PHASE_COMMIT_SUBJECT_MAX",
     "derivePhaseCommitMessage",
     "phaseCommitBodyLines",
+    "truncatePhaseText",
   ],
   "core/src/domain/plan-diff.ts": ["computePlanDiff"],
   "core/src/domain/plan-overlap.ts": [
@@ -3322,6 +3408,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "cli/src/commands/verify-deploy.ts": ["createVerifyDeployHandler", "isDeployReport"],
   "cli/src/output/deploy-text.ts": ["renderDeployHuman"],
   "cli/src/commands/merge.ts": ["createMergeCommandDefinition", "isDryRunReport", "isMergeReport"],
+  "cli/src/commands/message.ts": ["createMessageCommandDefinition"],
   "cli/src/output/merge-text.ts": ["renderDryRunHuman", "renderMergeHuman", "renderMergeRefusal"],
   "core/src/app/queue.ts": [
     "addQueueDependency",
@@ -3942,6 +4029,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/contracts/config.ts": [
     "CONFIG_LAYERS",
+    "MESSAGE_TEMPLATES_CONFIG_KEY",
     "PRE_FREEZE_WORKING_NAME_ENVIRONMENT_VARIABLE",
     "PRIOR_IDENTITY_NOTICE_REASONS",
     "PRIOR_WORKING_NAME_ENVIRONMENT_VARIABLE",
@@ -4251,6 +4339,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/config/catalog.ts": [
     "BOOTSTRAP_DESCRIPTOR",
+    "MESSAGE_TEMPLATES_BRANCH",
     "configEnvironmentNames",
     "COORDINATOR_BRANCH",
     "DAEMON_BRANCH",
@@ -5170,6 +5259,27 @@ test("actual source file set equals the committed inventory", () => {
     }
   }
   expect(failures).toEqual([]);
+});
+
+test("TC-MESSAGE-001 the message module is inventoried with its executable allowances", () => {
+  const files = [
+    "core/src/contracts/message.ts",
+    "core/src/messages/areas.ts",
+    "core/src/messages/context.ts",
+    "core/src/messages/index.ts",
+    "core/src/messages/references.ts",
+  ];
+  for (const file of files) {
+    expect(inventory.core, file).toContain(file.replace(/^core\//u, ""));
+    expect(EXECUTABLE_ALLOWANCES[file], file).toBeDefined();
+  }
+  expect(EXECUTABLE_ALLOWANCES["core/src/messages/areas.ts"]).toContain("deriveMessageAreas");
+  expect(EXECUTABLE_ALLOWANCES["core/src/messages/references.ts"]).toContain(
+    "renderMessageTrailerLines",
+  );
+  expect(EXECUTABLE_ALLOWANCES["core/src/contracts/message.ts"]).toContain(
+    "MESSAGE_CONTEXT_SCHEMA_NAME",
+  );
 });
 
 test("executable content is limited to the per-file allowlist", () => {

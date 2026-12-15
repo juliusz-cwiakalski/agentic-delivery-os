@@ -107,7 +107,7 @@ export const CONTRACT_BASELINE: ContractBaseline = {
     "headless-mode-limitation",
   ],
   harnessKinds: ["opencode", "claude-code"],
-  errorRowCount: 209,
+  errorRowCount: 229,
   tokens: [
     ["merged", "success"],
     ["blocked", "success"],
@@ -154,6 +154,7 @@ export const CONTRACT_BASELINE: ContractBaseline = {
     "metrics",
     "install",
     "change",
+    "message",
   ],
   laneKeys: [...LANE_KEYS],
   attemptKeys: [...ATTEMPT_KEYS],
@@ -170,7 +171,7 @@ export const CONTRACT_BASELINE: ContractBaseline = {
   // `lane.resume-start-bound` leaf. GH-437 DM-1 adds the `surfaceMap` branch
   // and its eleven nodes (schemaVersion, flags, the seven pattern lists,
   // protected, thinCoverageBelow).
-  configurationKeyCount: 118,
+  configurationKeyCount: 123,
   opencode: {
     supportedOperations: [
       "spawn",

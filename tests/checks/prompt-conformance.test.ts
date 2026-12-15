@@ -4,7 +4,7 @@
  * state, and raw git writes in the foundation lifecycle prompts.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -80,6 +80,68 @@ describe("TC-PSCAN-005 determinism and non-vacuity", () => {
     const rules = findings.map((finding) => finding.rule);
     expect(rules).toContain("forbidden.literal");
     expect(rules).toContain("required.phrase");
+  });
+});
+
+describe("GH-521 TC-23 the definitions name the batch verbs and the rendered pull request text", () => {
+  const read = (relative: string): string => readFileSync(join(process.cwd(), relative), "utf8");
+
+  /** The batch-verb rule each coordination definition must state, source and generated copy. */
+  const BATCH_DEFINITIONS = [
+    { path: ".opencode/agents/reviewer.md", phrase: "jaiship review finding add-batch" },
+    { path: ".opencode/agents/readiness-reviewer.md", phrase: "jaiship review finding add-batch" },
+    { path: ".opencode/agents/contract-author.md", phrase: "jaiship contract add-batch" },
+    { path: ".opencode/agents/pm.md", phrase: "jaiship contract add-batch" },
+    { path: ".opencode/agents/pm.md", phrase: "jaiship review finding add-batch" },
+  ] as const;
+
+  /** The rendered-text rule each pull request definition must state. */
+  const MESSAGE_PR_DEFINITIONS = [
+    ".opencode/agents/coder.md",
+    ".opencode/agents/pr-manager.md",
+  ] as const;
+
+  test("the reviewer, the pre-code reader, the contract author and the pm name the batch verbs", () => {
+    const missing = BATCH_DEFINITIONS.filter(
+      ({ path, phrase }) => !read(path).includes(phrase),
+    ).map(({ path, phrase }) => `${path}: ${phrase}`);
+    expect(missing).toEqual([]);
+  });
+
+  test("the coder and the pr-manager read the pull request text from the message service", () => {
+    for (const path of MESSAGE_PR_DEFINITIONS) {
+      const text = read(path);
+      expect(text, path).toContain("jaiship message pr");
+      expect(text, path).not.toContain(
+        "copy `deliveryRequest.title` and `deliveryRequest.description`",
+      );
+    }
+  });
+
+  test("the generated plugin carries the same rules as its sources", () => {
+    const missing: string[] = [];
+    for (const { path, phrase } of BATCH_DEFINITIONS) {
+      const generated = `.ados-claude/agents/${path.split("/").at(-1) ?? ""}`;
+      if (!read(generated).includes(phrase)) missing.push(`${generated}: ${phrase}`);
+    }
+    for (const path of MESSAGE_PR_DEFINITIONS) {
+      const generated = `.ados-claude/agents/${path.split("/").at(-1) ?? ""}`;
+      if (!read(generated).includes("jaiship message pr")) missing.push(`${generated}: message pr`);
+    }
+    expect(missing).toEqual([]);
+  });
+
+  test("the pin is not vacuous: a stripped definition fails by name", () => {
+    const stripped = read(".opencode/agents/reviewer.md").replaceAll(
+      "jaiship review finding add-batch",
+      "",
+    );
+    const missing = BATCH_DEFINITIONS.filter(
+      ({ path, phrase }) =>
+        (path === ".opencode/agents/reviewer.md" ? stripped : read(path)).includes(phrase) ===
+        false,
+    ).map(({ path, phrase }) => `${path}: ${phrase}`);
+    expect(missing).toEqual([".opencode/agents/reviewer.md: jaiship review finding add-batch"]);
   });
 });
 

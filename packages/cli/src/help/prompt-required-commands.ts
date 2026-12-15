@@ -65,6 +65,9 @@ export const PROMPT_REQUIRED_COMMANDS = [
   // GH-437 appends the obligation mutation family as the fortieth and last,
   // after review (DEC-13).
   "obligation",
+  // GH-521 appends the message composition family as the forty-first, after
+  // obligation.
+  "message",
 ] as const;
 
 export type PromptRequiredCommand = (typeof PROMPT_REQUIRED_COMMANDS)[number];

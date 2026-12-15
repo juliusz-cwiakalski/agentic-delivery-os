@@ -89,6 +89,11 @@ export type ContractChangeType = CommitType;
 export type ContractDeliveryRequest = {
   readonly title: string;
   readonly description: string;
+  /**
+   * The additive closing declaration (GH-521 API-6): `Closes` is emitted only
+   * when this is `true`; the default is `false` and `Refs` is always present.
+   */
+  readonly closes?: boolean;
 };
 
 /** The squash landing title and message the contract declares once (GH-496). */

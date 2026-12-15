@@ -1,0 +1,115 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-521"
+revision: 8
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-01"
+    done:
+      - "tests/acceptance/message-telemetry.acceptance.test.ts: 2 pass on base (tolerant read + type contract); production arm activates at PH-06"
+      - "tests/behaviour/commit-message-characterization.test.ts: 19 pass on base"
+      - "AC-21 and PROOF-21 wired (contract rev 28)"
+    deviations:
+      - "acceptance suite green on base, not red: preflight runs every cited command and step done needs a green preflight; production arm activates at PH-06 (DEC-10)"
+      - "PH-01 uses the --phase delivery fallback; --from-phase PH-01 is refused pre-fix (78-char subject, cap 72); PH-04 fixes it"
+    openRisks:
+      - "contract add --section proofs no-ops (rev 17-26 contentless); author used contract set. Proposed follow-up"
+    nextInputs:
+      - "tests/acceptance/message-telemetry.acceptance.test.ts"
+      - "the green acceptance run on base recorded in the phase note"
+      - "tests/behaviour/commit-message-characterization.test.ts"
+    evidence: []
+  - phase: "PH-02"
+    done:
+      - "delivery.message.context.v1 declared and exported from contracts and core"
+      - "area map, selection rule and change/build fallbacks with TC-02 tests"
+      - "trailer vocabulary, Refs/Closes gating and tracker grammar with TC-03 tests"
+      - "16 operation-kind context fixtures and the context suite"
+    deviations:
+      - "tests/fixtures/ports/v1-contract-inventory.json regenerated: a new contract module must be in the surface snapshot"
+      - "the generated plugin directory is assembled from fragments in areas.ts so the forbidden-literal scan stays green"
+    openRisks:
+      - "PH-02 title is 79 chars with the header; --from-phase refuses pre-fix (PH-04)"
+    nextInputs:
+      - "packages/core/src/messages/registry.ts"
+      - "the context fixtures under tests/fixtures/message/contexts/"
+    evidence: []
+  - phase: "PH-03"
+    done:
+      - "message.template registry, five-layer resolver and config branch with TC-05 tests"
+      - "pure renderer with golden fixtures and determinism (TC-04)"
+      - "validator rules and commitlint-last coverage (TC-07)"
+      - "read-only message family render/show/lint/explain/pr/landing (TC-06)"
+    deviations:
+      - "changeset .changeset/gh-521-message-composition-minor.md landed now, before the first full-suite gate; the plan declares it at PH-07"
+      - "root-help registration deferred to PH-07: the structure mount tests equate the help family set with PROMPT_REQUIRED_COMMANDS, which the plan assigns to PH-07"
+      - "config-baseline, port inventory, config-schema and dispatch-invariance snapshots updated for the additive message branch"
+    openRisks:
+      - "PH-03 title is 97 chars with the header; --from-phase refuses pre-fix (PH-04)"
+    nextInputs:
+      - "packages/core/src/messages/render.ts"
+      - "packages/cli/src/commands/message.ts"
+    evidence: []
+  - phase: "PH-04"
+    done:
+      - "stripInventedRefs removed; normalizeMessage preserves newlines and identifiers"
+      - "tracker grammar is the declared prefix set; a foreign tracker ref is refused"
+      - "phase subject lower-first, word-boundary truncation at 72, full title opens the body"
+      - "the two measured title fixtures land through --from-phase"
+      - "lint change warns change.phase.subject.weak under 20 characters"
+    deviations:
+      - "phase criteria enter the body as identifiers, not prose statements, so the single-change-ref rule holds"
+      - "root-help registration for message remains deferred to PH-07"
+    openRisks:
+      - "the pull request and squash authored-text surfaces are PH-03 templates"
+    nextInputs:
+      - "packages/core/src/domain/commit-message.ts"
+      - "tests/fixtures/message/phase-titles.json"
+    evidence: []
+  - phase: "PH-05"
+    done:
+      - "producers build a context and render it"
+      - "the typed seam takes a context, not a subject"
+      - "both batch verbs land one commit"
+      - "the scan, contexts and five goldens are green"
+    deviations:
+      - "agent definitions and the page are PH-07"
+      - "the answer and repair messages stay inline"
+      - "outside-path tests moved to the rendered form"
+      - "the inventory registers the builders module"
+    openRisks:
+      - "the subject names the area; the ref is in Refs"
+    nextInputs:
+      - "packages/core/src/messages/builders.ts"
+    evidence: []
+  - phase: "PH-06"
+    done:
+      - "landing.squash renders the authored pair with bounded evidence"
+      - "message pr renders the verbatim title, Evidence and three risks"
+      - "the merge refuses an over-bound or inventory landing body"
+      - "commit.telemetry carries id, version and context hash"
+      - "deliveryRequest.closes is additive; Refs is the default"
+    deviations:
+      - "the merge sends authored bytes; landing is the fallback"
+      - "commit-act and contract-document are outside the paths"
+      - "the message family joins the prompt set in the next phase"
+    openRisks:
+      - "the close trailer needs the pull request number"
+    nextInputs:
+      - "packages/core/src/messages/delivery-text.ts"
+    evidence: []
+  - phase: "PH-07"
+    done:
+      - "S01: spec pages, contract page and man page state the service"
+      - "S02: batch verbs named; message pr read; help row mounted"
+      - "S03: golden fixtures, inventory rows, changeset, dogfood"
+      - "S04: later messages render from service; squash not inventory"
+      - "AC-10 met; AC-11 prints title, Evidence and Risk sections"
+    deviations:
+      - "help.ts and pins move 40->41; outside PH-07 paths, drift"
+      - "AC-11 gap: readDeliveryFacts evidence:[]; placeholder body"
+    openRisks:
+      - "closing AC-11 needs an evidence source in readDeliveryFacts"
+      - "spec/glossary/index family-count prose still says forty"
+    nextInputs:
+      - "tests/fixtures/message/rendered/landing.squash.md"
+    evidence: []

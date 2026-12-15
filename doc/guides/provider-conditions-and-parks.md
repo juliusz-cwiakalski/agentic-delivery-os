@@ -3,11 +3,11 @@ ados_distribution: redistributable
 id: GUIDE-PROVIDER-CONDITIONS-AND-PARKS
 status: Draft
 created: 2026-10-31
-last_updated: 2026-11-29
+last_updated: 2026-12-13
 owners: ["engineering"]
 summary: "Provider condition and park contract: the declared-zone basis, causes, resume times, budget ceilings, watch freshness, profile eligibility over recorded parks and freshness, fail-loud announcements, the configuration pointer, and this repository's adopted policy."
 links:
-  related_changes: ["GH-182", "GH-350", "GH-374", "GH-365", "GH-377", "GH-419"]
+  related_changes: ["GH-182", "GH-350", "GH-374", "GH-365", "GH-377", "GH-419", "GH-476"]
 ---
 # Provider Conditions and Parks
 
@@ -250,13 +250,27 @@ are visible in review and to CI:
 - **Chains.** The default chain `subscription-first` walks the subscription entry
   first and allows the declared paid fallback; `subscription-only` is the
   never-pay chain — the subscription entry alone, with paid fallback disallowed.
-- **Admission pause.** Each entry's declared peak is a weekday-only window that
-  closes admission on Monday through Friday from 06:00 to 10:00 UTC. Both
-  committed provider windows declare `days: [mon, tue, wed, thu, fri]` over the
-  `UTC` zone, and the day is evaluated on the declared zone's civil weekday; the
-  subscription's 7200-second buffer opens its pause at 04:00 on a weekday.
+- **Admission pause (entry level).** Each entry's declared peak is a weekday-only
+  window that closes admission on Monday through Friday from 06:00 to 10:00 UTC.
+  Both committed provider windows declare `days: [mon, tue, wed, thu, fri]` over
+  the `UTC` zone, and the day is evaluated on the declared zone's civil weekday;
+  the subscription's 7200-second buffer opens its pause at 04:00 on a weekday,
+  and the paid entry's 0-second buffer closes admission at 06:00. This layer is
+  unchanged by the lane-watch layer below.
   Weekends and the Chinese public holidays are **not** restricted: a Saturday or
   Sunday resolves and dispatches normally.
+- **Lane-watch peaks (profile level).** Each profile's `peakWindows` are daemon
+  lane-watch rule data and a separate layer from entry admission. The committed
+  late 06:00-10:00 UTC weekday window declares a 300-second before-buffer, so it
+  opens at 05:55 UTC, and its 600-second after-buffer keeps a parked lane until
+  10:10 UTC. The early 01:00-04:00 UTC window keeps its 1800-second before-buffer
+  and 300-second after-buffer, so its effective end is 04:05 UTC. An in-flight
+  lane therefore keeps running through the weekday 04:05-05:55 UTC interval, is
+  stopped once with a 300-second grace, and is parked until 10:10 UTC.
+- **No overlay required.** The committed configuration already carries the
+  300-second lane-watch margin, so no operator overlay is required to obtain the
+  04:05-05:55 UTC gap; an overlay that sets the buffers to 300 agrees with the
+  effective configuration.
 - **Ceilings.** A trailing-day cost ceiling of 20 **parks** every governed entry
   with a computed resume instant; a per-ticket cost ceiling of 30 **stops** the
   delivery with a classified refusal and cannot reopen.

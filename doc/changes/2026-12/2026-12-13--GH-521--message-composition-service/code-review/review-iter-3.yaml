@@ -1,0 +1,73 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-521
+branch: feat/GH-521/message-composition-service
+status: PASS
+summary: >-
+  Round 3 re-verified the PH-09 remediation. RFIND-20 is closed: renderLanding
+  returns the rendered landing body, the merge decision transmits exactly what
+  `jaiship message landing GH-521` prints (authored squash text intact inside
+  its bound, Evidence section, Refs/Areas/Generated-by trailers, no Closes since
+  deliveryRequest.closes is unset), and the merge-landing-metadata, divergent,
+  acceptance and production-composition suites assert transmitted bytes equal
+  the rendered body; over-bound and inventory bodies still refuse. RFIND-22 is
+  closed: every non-JSON message verb ends its stdout with exactly one newline.
+  Lint change exits 0, plan validate is valid, typecheck is green and the
+  targeted message/commit/merge plus structure/acceptance suites pass. One new
+  useful (non-material) code finding records duplicate and premature review
+  round lines in deliveryEvidence.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: low
+    confidence: high
+    category: code
+    location: packages/cli/src/production.ts:12312
+    message: >-
+      deliveryEvidence renders every review.verdict event as `review round
+      <iteration>: <verdict>`, so `jaiship message landing/pr GH-521` prints
+      each review round twice (readiness pre-code-reader and reviewer verdicts
+      share the kind with no reader in the payload), and the `review rounds
+      allowed --allow` ceiling-raise event (recorded as a review.verdict pass
+      with a `ceiling-raised:` artifact) prints `review round 3: pass` before
+      round 3 has concluded.
+    suggestion: >-
+      Skip review.verdict events whose payload carries a `ceiling-raised:`
+      artifact, distinguish or label the pre-code-reader rounds, and dedupe
+      identical round lines before rendering the Evidence section.
+    suppressed: false
+  - id: F-2
+    severity: high
+    confidence: high
+    category: code
+    location: packages/core/src/domain/merge-contract-metadata.ts:162
+    message: >-
+      RFIND-20 (round 2): renderLanding returned `message: authored` instead of
+      the rendered body. Verified fixed in PH-09-S01: the decision now returns
+      rendered.body and the production merge reader supplies generatedBy,
+      areas, coAuthors, evidence and pullRequest from readDeliveryFacts.
+    suggestion: >-
+      Closed in round 3; transmitted bytes equal `message landing GH-521`.
+    suppressed: false
+  - id: F-3
+    severity: info
+    confidence: high
+    category: code
+    location: packages/cli/src/commands/message.ts:309
+    message: >-
+      RFIND-22 (round 2): message humanText lacked a trailing newline. Verified
+      fixed in PH-09-S02: humanMessageText appends one newline and live output
+      for show, lint, pr and landing ends with `\n`.
+    suggestion: >-
+      Closed in round 3.
+    suppressed: false
+reviewed_at: 2026-12-14T18:04:51Z
+next_step: PROCEED

@@ -1,0 +1,36 @@
+{
+  "schema": "delivery.message.context.v1",
+  "change": {
+    "ref": "GH-521",
+    "title": "Compose messages",
+    "changeType": "feat",
+    "revision": 28,
+    "shape": "phased"
+  },
+  "meta": {
+    "tool": {
+      "name": "jaiship",
+      "version": "0.0.0"
+    },
+    "templateVersion": "1",
+    "generatedBy": "jaiship/0.0.0+templates/1"
+  },
+  "references": {
+    "changeRef": "GH-521"
+  },
+  "operation": {
+    "kind": "landing.squash",
+    "actor": "coder",
+    "domain": "landing",
+    "at": "2026-12-14T00:00:00Z"
+  },
+  "payload": {
+    "pullRequest": 77,
+    "headSha": "0000000000000000000000000000000000000000",
+    "closes": false,
+    "deliveryRequest": {
+      "title": "Compose messages",
+      "description": "The change."
+    }
+  }
+}

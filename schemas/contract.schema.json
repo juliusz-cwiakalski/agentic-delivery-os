@@ -101,6 +101,10 @@
           "minLength": 1,
           "maxLength": 16384,
           "pattern": "^[\\s\\S]{1,16384}$"
+        },
+        "closes": {
+          "type": "boolean",
+          "description": "Emit Closes only when true; Refs is always present and the default is false (GH-521)."
         }
       }
     },

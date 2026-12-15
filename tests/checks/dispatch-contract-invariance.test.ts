@@ -172,6 +172,7 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
       "harness",
       "lane",
       "merge",
+      "message",
       "poll",
       "provider",
       "queue",
