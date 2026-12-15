@@ -5,6 +5,12 @@
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import {
+  buildMessageContext,
+  commitStandalonePayload,
+  composeMessage,
+  messageMetaOf,
+} from "../../packages/core/src/messages/index";
 import { withCommitHarness } from "../fixtures/commit/harness";
 import { ledgerLines, ledgerPath } from "../fixtures/state/harness";
 import {
@@ -325,5 +331,59 @@ describe("TC-MSG-004 zero model calls on empty or fully-excluded staging sets", 
       },
       { seedFiles: SEED },
     );
+  });
+});
+
+describe("AC-09 the standalone subject is never a path and falls back in order", () => {
+  const base = {
+    change: { ref: COMMIT_REF, title: "Commit fixture", changeType: "feat" as const },
+    meta: messageMetaOf({ toolName: "jaiship", toolVersion: "0.0.0" }),
+    references: { changeRef: COMMIT_REF },
+  };
+  const subjectOf = (payload: Parameters<typeof buildMessageContext>[0]["payload"]) => {
+    const context = buildMessageContext({
+      ...base,
+      operation: { kind: "commit.standalone", actor: "coder", domain: "commit", at: "t" },
+      payload,
+    });
+    const output = composeMessage({ context });
+    expect(output.ok, output.ok ? "" : output.summary).toBe(true);
+    if (!output.ok) return "";
+    expect(output.trailerLines).toContain(`Refs: ${COMMIT_REF}`);
+    return output.subject;
+  };
+
+  test("step action, then phase title, then the area group", () => {
+    expect(
+      subjectOf(
+        commitStandalonePayload({ stagedPaths: ["src/new-file.ts"], stepAction: "add the seam" }),
+      ),
+    ).toBe("feat(commit): add the seam");
+    expect(
+      subjectOf(
+        commitStandalonePayload({
+          stagedPaths: ["src/new-file.ts"],
+          stepAction: "",
+          phaseTitle: "Delivery phase",
+        }),
+      ),
+    ).toBe("feat(commit): delivery phase");
+    expect(subjectOf(commitStandalonePayload({ stagedPaths: ["src/new-file.ts"] }))).toBe(
+      "feat(commit): update the change",
+    );
+  });
+
+  test("a path subject is refused, never landed", () => {
+    const context = buildMessageContext({
+      ...base,
+      operation: { kind: "commit.standalone", actor: "coder", domain: "commit", at: "t" },
+      payload: commitStandalonePayload({
+        stagedPaths: ["src/new-file.ts"],
+        stepAction: "src/new-file.ts",
+      }),
+    });
+    const output = composeMessage({ context });
+    expect(output.ok).toBe(false);
+    if (!output.ok) expect(output.code).toBe("message.subject.path");
   });
 });

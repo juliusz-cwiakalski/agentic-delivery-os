@@ -27,13 +27,14 @@ const APPENDED_FAMILIES = [
   "workflow",
   "review",
   "obligation",
+  "message",
 ] as const;
 
 describe("TC-INV-004 contract, preflight, context, step and workflow join the prompt-required set", () => {
   test("the five families join in the declared order and phase retires", () => {
     // 1. The final 39-family state, in the declared order (DEC-29: the last
     //    member after PH-09 is `review`; the retired phase family is absent).
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(40);
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(41);
     expect(PROMPT_REQUIRED_COMMANDS).not.toContain("phase");
     expect(PROMPT_REQUIRED_COMMANDS[32]).toBe("contract");
     expect(PROMPT_REQUIRED_COMMANDS[33]).toBe("preflight");
@@ -43,8 +44,10 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
     expect(PROMPT_REQUIRED_COMMANDS[37]).toBe("workflow");
     expect(PROMPT_REQUIRED_COMMANDS[38]).toBe("review");
     expect(PROMPT_REQUIRED_COMMANDS[39]).toBe("obligation");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("review");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("obligation");
+    expect(PROMPT_REQUIRED_COMMANDS[40]).toBe("message");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("review");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("obligation");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("message");
 
     // 2. The pre-change set is the base less `phase` and the six appended
     //    families, and it still ends with `sync`.
@@ -70,8 +73,9 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
       readonly commands: readonly string[];
       readonly referencePages: readonly string[];
     };
-    expect(inventory.commands).toHaveLength(40);
-    expect(inventory.commands.at(-1)).toBe("obligation");
+    expect(inventory.commands).toHaveLength(41);
+    expect(inventory.commands.at(-2)).toBe("obligation");
+    expect(inventory.commands.at(-1)).toBe("message");
     const baseline = JSON.parse(read("tests/fixtures/entrypoint/alias-baseline.json")) as {
       readonly captureProvenanceNote: string;
       readonly cells: { readonly help: { readonly stdout: string } };

@@ -1,0 +1,14 @@
+{
+  "GH-487": {
+    "title": "Deliver the typed message context with every payload and a deterministic area rule list",
+    "type": "chore",
+    "titleLength": 87,
+    "preFixSubjectLength": 102
+  },
+  "GH-497": {
+    "title": "Replace the sanitizer and fix the phase commit subject line",
+    "type": "chore",
+    "titleLength": 59,
+    "preFixSubjectLength": 74
+  }
+}

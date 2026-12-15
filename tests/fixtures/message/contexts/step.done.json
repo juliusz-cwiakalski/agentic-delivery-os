@@ -1,0 +1,39 @@
+{
+  "schema": "delivery.message.context.v1",
+  "change": {
+    "ref": "GH-521",
+    "title": "Compose messages",
+    "changeType": "feat",
+    "revision": 28,
+    "shape": "phased"
+  },
+  "meta": {
+    "tool": {
+      "name": "jaiship",
+      "version": "0.0.0"
+    },
+    "templateVersion": "1",
+    "generatedBy": "jaiship/0.0.0+templates/1"
+  },
+  "references": {
+    "changeRef": "GH-521"
+  },
+  "operation": {
+    "kind": "step.done",
+    "actor": "coder",
+    "domain": "commit",
+    "at": "2026-12-14T00:00:00Z"
+  },
+  "payload": {
+    "step": "PH-02-S03",
+    "phase": "PH-02",
+    "role": "coder",
+    "action": "Add the trailer vocabulary",
+    "verify": [
+      {
+        "gate": "cmd-structure",
+        "verdict": "pass"
+      }
+    ]
+  }
+}

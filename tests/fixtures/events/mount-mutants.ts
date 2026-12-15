@@ -186,6 +186,8 @@ export const DELIVERED_INLINE_NAMES = [
   "review",
   // GH-437 adds the obligation family, mounted inline in the composition.
   "obligation",
+  // GH-521 adds the message composition family, mounted inline in the composition.
+  "message",
 ] as const;
 
 /** Files under the packages tree, for the tree-vs-inventory direction. */

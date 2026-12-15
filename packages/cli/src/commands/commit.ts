@@ -257,7 +257,11 @@ const fromPhaseHandler = async (
   const derived = derivePhaseCommitMessage(facts, skeleton.type);
   if (!derived.ok) {
     return {
-      error: { kind: "change", code: derived.code, summary: derived.detail },
+      error: {
+        kind: derived.code.startsWith("message.") ? "message" : "change",
+        code: derived.code,
+        summary: derived.detail,
+      },
     };
   }
   // A plan phase's projected identifier is numeric (`1`); `--from-phase` also

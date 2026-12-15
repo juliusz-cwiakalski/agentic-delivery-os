@@ -63,6 +63,15 @@ const payloadFor = (record: CommitTelemetryRecord): StateJsonValue => ({
           reason: entry.reason,
         })),
       }),
+  ...(record.message === undefined
+    ? {}
+    : {
+        message: {
+          templateId: record.message.templateId,
+          templateVersion: record.message.templateVersion,
+          contextHash: record.message.contextHash,
+        },
+      }),
 });
 
 const recordFrom = (
@@ -125,6 +134,24 @@ const recordFrom = (
   ) {
     return torn(location);
   }
+  const rawMessage = value.message;
+  let message: CommitTelemetryRecord["message"];
+  if (rawMessage !== undefined) {
+    if (!isRecord(rawMessage)) return torn(location);
+    if (
+      !isNonEmptyString(rawMessage.templateId) ||
+      !isNonEmptyString(rawMessage.templateVersion) ||
+      typeof rawMessage.contextHash !== "string" ||
+      !/^[0-9a-f]{64}$/u.test(rawMessage.contextHash)
+    ) {
+      return torn(location);
+    }
+    message = {
+      templateId: rawMessage.templateId,
+      templateVersion: rawMessage.templateVersion,
+      contextHash: rawMessage.contextHash,
+    };
+  }
   return ok({
     schemaId: COMMIT_TELEMETRY_SCHEMA_ID,
     changeRef: value.changeRef,
@@ -139,6 +166,7 @@ const recordFrom = (
     landedAt: value.landedAt,
     ...(transitionId === undefined ? {} : { transitionId }),
     ...(failover === undefined ? {} : { failover }),
+    ...(message === undefined ? {} : { message }),
   });
 };
 

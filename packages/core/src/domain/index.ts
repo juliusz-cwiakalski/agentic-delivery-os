@@ -290,13 +290,14 @@ export {
 export { classifyCommitDelta } from "./commit-converge.js";
 export {
   appendTrailerLines,
+  commitTrackerPattern,
   type CommitMessageValidation,
   type CommitMessageValidationInput,
   hasIntactRepairTrailers,
+  normalizeMessage,
   renderCommitMessage,
   repairTrailerLines,
   sanitizeCommitMessage,
-  stripInventedRefs,
   templateCommitMessage,
   templateSubject,
   validateCommitMessage,
@@ -851,6 +852,7 @@ export {
   type LintChangeWarningKind,
   lintChange,
   PHASE_TITLE_VERBS,
+  phaseSubjectWarnings,
   phaseTitleViolation,
 } from "./lint-change.js";
 export {

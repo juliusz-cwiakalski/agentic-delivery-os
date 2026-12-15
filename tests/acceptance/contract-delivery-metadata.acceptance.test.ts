@@ -53,6 +53,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { payloadFieldViolations } from "@delivery-os/core";
+import { buildLandingText } from "../../packages/core/src/messages/delivery-text";
 import { createSingleStateStore } from "../../packages/core/src/state/index";
 import {
   CONTRACT_V1,
@@ -65,6 +66,7 @@ import {
   baseRequest,
   createMergeHarness,
   MERGE_CLOCK_MS,
+  MERGE_REF,
   verificationRecord,
 } from "../fixtures/merge/harness";
 import { createTestEdge, makeIdentity } from "../fixtures/state/harness";
@@ -251,16 +253,39 @@ const deliveryRequest = {
 } as const;
 
 describe("AC-04/AC-09 the landing pair is the declared squash text or refuses before any landing", () => {
-  test("a declared squash pair lands exactly those bytes through the fixture provider", async () => {
+  test("a declared squash pair lands the rendered landing body through the fixture provider", async () => {
     const squash = {
       commitTitle: "feat(GH-496): the declared squash subject",
       commitMessage: "The declared squash message.\nThe second declared line stays.",
     };
+    const closedRequest = { ...deliveryRequest, closes: true };
+    const landingFacts = {
+      changeRef: MERGE_REF,
+      deliveryRequest: closedRequest,
+      closes: true,
+      generatedBy: "jaiship/0.0.0+templates/1",
+      areas: ["core", "tests"],
+      coAuthors: ["agent <a@example.com>"],
+      evidence: ["cmd-acceptance: pass"],
+      pullRequest: { number: 77, url: "https://example/77" },
+      squash,
+    };
+    const rendered = buildLandingText(landingFacts);
+    if (!rendered.ok) throw new Error(rendered.code);
     const harness = createMergeHarness({
       request: baseRequest({ title: deliveryRequest.title }),
       contractAtHead: {
         kind: "declared",
-        contract: { changeType: "feat", deliveryRequest, squash },
+        contract: {
+          changeType: "feat",
+          deliveryRequest: closedRequest,
+          squash,
+          generatedBy: landingFacts.generatedBy,
+          areas: landingFacts.areas,
+          coAuthors: landingFacts.coAuthors,
+          evidence: landingFacts.evidence,
+          pullRequest: landingFacts.pullRequest,
+        },
       },
     });
     try {
@@ -268,12 +293,22 @@ describe("AC-04/AC-09 the landing pair is the declared squash text or refuses be
       const run = await harness.run();
       expect(run.exitCode).toBe(0);
       expect(harness.counts.landing).toBe(1);
-      // The declared squash pair wins over the delivery-request values it
-      // intentionally differs from, and is transmitted byte-identically.
+      // The declared squash title wins over the delivery-request title and the
+      // transmitted pair equals the rendered landing bytes.
+      expect(harness.landings[0]?.commitTitle).toBe(rendered.title);
+      expect(harness.landings[0]?.commitMessage).toBe(rendered.body);
       expect(harness.landings[0]?.commitTitle).toBe(squash.commitTitle);
-      expect(harness.landings[0]?.commitMessage).toBe(squash.commitMessage);
       expect(harness.landings[0]?.commitTitle).not.toBe(deliveryRequest.title);
       expect(harness.landings[0]?.commitMessage).not.toBe(deliveryRequest.description);
+      expect(harness.landings[0]?.commitMessage.startsWith(squash.commitMessage)).toBe(true);
+      expect(harness.landings[0]?.commitMessage).toContain("Evidence:\n\n- cmd-acceptance: pass");
+      expect(harness.landings[0]?.commitMessage).toContain("Refs: GH-301");
+      expect(harness.landings[0]?.commitMessage).toContain("Areas: core, tests");
+      expect(harness.landings[0]?.commitMessage).toContain(
+        "Generated-by: jaiship/0.0.0+templates/1",
+      );
+      expect(harness.landings[0]?.commitMessage).toContain("Co-authored-by: agent <a@example.com>");
+      expect(harness.landings[0]?.commitMessage).toContain("Closes: #77");
     } finally {
       harness.cleanup();
     }

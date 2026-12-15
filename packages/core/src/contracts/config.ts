@@ -225,3 +225,12 @@ export const renderPriorIdentityNotice = (notice: PriorIdentityNotice): string =
           `because ${notice.currentLocation} is absent; applied to ${notice.currentLocation}`;
   return `${PRIOR_IDENTITY_NOTICE_TOKEN}: ${notice.reason} ${detail} (${NO_MOVE_STATEMENT})`;
 };
+
+/** The declared configuration branch that carries template overrides. */
+export const MESSAGE_TEMPLATES_CONFIG_KEY = "message.templates" as const;
+
+/** The override document shape carried by one configuration layer. */
+export type MessageTemplatesConfigValue = {
+  readonly version?: number;
+  readonly templates?: Readonly<Record<string, ConfigValue>>;
+};
