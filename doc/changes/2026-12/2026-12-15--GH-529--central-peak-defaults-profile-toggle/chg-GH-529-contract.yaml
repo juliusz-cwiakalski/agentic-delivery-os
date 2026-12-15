@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-529"
-revision: 34
+revision: 35
 generatedBy: "contract revise@0.1.0"
 title: "Centralize provider peak defaults with per-profile toggle and override"
 kind: "feature"
@@ -181,12 +181,13 @@ work:
             - "packages/core/src/provider/index.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S03"
-          action: "Update test executable allowances and contract pins: cover every new exported symbol in tests/structure/content-inventory.test.ts for touched core files; update provider/profile/status contract tests for new shapes/vocabularies; update tests/structure/provider-peak-days-contract.test.ts so the generated-schema days pin moves from 2 to 4 schemas (provider.entries peak, profile peakWindows, profile peakPolicy.override.windows and new peakDefaults windows) and asserts the new schema shape; add tests/behaviour/provider-peak-policy-config.test.ts covering TC-01/TC-04 vectors (DeepSeek inheritance, mixed central+legacy inheritance with central-derived grace bound, legacy/override replacement, disabled, converted entry peak with zero grace bound, dual override, syntax-invalid timezone literal Europe/ as provider.profile.invalid, days/bounds/buffers/grace/duplicate validation, grammar-valid Mars/Olympus handled by unknown-zone helper); keep existing legacy peakWindows parsing tests green."
+          action: "Update test executable allowances and contract pins: cover every new exported symbol in tests/structure/content-inventory.test.ts for touched core files; update provider/profile/status contract tests for new shapes/vocabularies; update tests/structure/provider-peak-days-contract.test.ts so the generated-schema days pin moves from 2 to 4 schemas (provider.entries peak, profile peakWindows, profile peakPolicy.override.windows and new peakDefaults windows) and asserts the new schema shape; add tests/behaviour/provider-peak-policy-config.test.ts covering TC-01 and TC-04 parser vectors (DeepSeek inheritance, mixed central+legacy inheritance with central-derived grace bound, legacy/override replacement, disabled, converted entry peak with zero grace bound, dual override, syntax-invalid timezone literal Europe/ as provider.profile.invalid, days/bounds/buffers/grace/duplicate validation, grammar-valid Mars/Olympus parsed and enumerated by unknown-zone helper); add composition-edge refusal tests for override and inherited Mars/Olympus effective windows in tests/behaviour/provider-profile-edge-wiring.test.ts covering TC-06 (profile resolve exits 1 with provider.peak.zone-unknown before evaluation); keep existing legacy peakWindows parsing tests green."
           paths:
             - "tests/structure/content-inventory.test.ts"
             - "tests/structure/status-contract.test.ts"
             - "tests/structure/provider-peak-days-contract.test.ts"
             - {path: "tests/behaviour/provider-peak-policy-config.test.ts", edit: "add"}
+            - "tests/behaviour/provider-profile-edge-wiring.test.ts"
           verify: [{gate: "ts-test"}, {gate: "ts-typecheck"}]
       verify: [{gate: "ts-typecheck"}, {gate: "ts-test"}]
       dependsOn: []
