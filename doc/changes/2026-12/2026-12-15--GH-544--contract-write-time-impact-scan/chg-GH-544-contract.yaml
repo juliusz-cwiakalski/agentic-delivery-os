@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-544"
-revision: 8
+revision: 9
 generatedBy: "contract revise@0.1.0"
 title: "Contract write-time impact scan names pinning tests and documents"
 kind: "feature"
@@ -125,7 +125,7 @@ proofs:
     - {id: "TC-04", path: "tests/behaviour/preflight-pass.test.ts", case: "GH-544 preflight runs impact as the eighth check, reports change.impact.undeclared with category impact, field and subject pin path and source plus identifier detail, and records the verdict in gate.outcome"}
     - {id: "TC-05", path: "tests/behaviour/contract-schema.test.ts", case: "GH-544 work.impactAnswers parses, survives compactContract, re-emits canonically, renders in contract show, refuses closed-shape or empty-reason defects by field and leaves older contracts byte-identical"}
     - {id: "TC-06", path: "tests/checks/contract-error-table.test.ts", case: "GH-544 the change.impact.undeclared row has the declared fields and producer summary and the table holds 230 identities and 27 change rows with a matching documented row"}
-    - {id: "TC-07", path: "tests/checks/doc-conformance.test.ts", case: "GH-544 the declared current-truth spec, reference and guide pages state impact scan, work.impactAnswers, the eighth preflight check, the lint code and the moved error-table counts without contradicting GH-526 or GH-530"}
+    - {id: "TC-07", path: "tests/checks/doc-conformance.test.ts", case: "GH-544 the declared current-truth spec, reference, index and guide pages including doc/00-index.md and doc/planning/oss-tooling/milestones/m1/commands/lint.md state impact scan, work.impactAnswers, the eighth preflight check, the lint code and the moved error-table counts without contradicting GH-526 or GH-530"}
     - {id: "TC-08", path: "tests/structure/content-inventory.test.ts", case: "GH-544 the impact-scan executable exports are listed in the content-inventory allowance and the core indexes export the module"}
     - {id: "TC-09", path: "tests/structure/error-table.test.ts", case: "GH-544 every structural error-table count pin reads 230 entries, 229 delivered rows and 27 change rows with no stale 229 total"}
     - {id: "TC-10", path: "tests/checks/error-table-sync.test.ts", case: "GH-544 the error-table sync suite reports 230 entries and 230 documented rows, 229 delivered rows, 79 allowlist and BASELINE_ROWS.length + 196"}
