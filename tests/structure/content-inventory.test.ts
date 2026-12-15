@@ -1873,7 +1873,18 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "readHarnessCaptureOutcomes",
     "readHarnessTelemetry",
   ],
-  "adapters/src/host/index.ts": ["createHostSpawnRunner", "createHostSpawnStarter"],
+  "adapters/src/host/index.ts": [
+    "createHostSpawnRunner",
+    "createHostSpawnStarter",
+    "compactionTelemetryDirectory",
+    "compactionTelemetryFilePath",
+    "createNodeCompactionTelemetryStore",
+  ],
+  "adapters/src/host/compaction-telemetry-store.ts": [
+    "compactionTelemetryDirectory",
+    "compactionTelemetryFilePath",
+    "createNodeCompactionTelemetryStore",
+  ],
   "adapters/src/host/read-telemetry-store.ts": [
     "READ_TELEMETRY_DIRECTORY",
     "createNodeReadTelemetryStore",
