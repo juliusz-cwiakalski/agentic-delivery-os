@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-529"
-revision: 16
-generatedBy: "contract path-sync@0.1.0"
+revision: 17
+generatedBy: "contract revise@0.1.0"
 title: "Centralize provider peak defaults with per-profile toggle and override"
 kind: "feature"
 changeType: "feat"
@@ -234,7 +234,7 @@ work:
             - "packages/core/src/domain/status.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S03"
-          action: "Update executable allowances+contract pins: tests/structure/content-inventory.test.ts covers new exports in PH-02 (profile.ts, engine.ts, domain/status helper); extend tests/fixtures/provider/profile/selection/fixtures.ts with optional effective-policy builder; keep fixtures valid; add tests/behaviour/provider-peak-unified-enforcement.test.ts: TC-02 admission (inherit/override bounds, gap eligibility, disabled bypass, sibling isolation), TC-03 in-flight watch (open stop: bounded grace+effective windowEnd, window-end resume route, disabled skip, sibling isolation, override-only windows); add tests/behaviour/status-peak-policy.test.ts: TC-05 (sorted mode/count/grace, cap-8 truncation, human peak-policy line, empty-profile omit, invalid profile reason config-invalid/failureCode config.value.invalid); update nomination/policy-adoption-reference/status-providers-parked/dispatch-peak-production pins for effective-policy resolution+probe."
+          action: "Update executable allowances+contract pins: tests/structure/content-inventory.test.ts covers new exports in PH-02 (profile.ts, engine.ts, domain/status helper); extend tests/fixtures/provider/profile/selection/fixtures.ts with optional effective-policy builder; keep fixtures valid; add tests/behaviour/provider-peak-unified-enforcement.test.ts: TC-02 admission (inherit/override bounds, gap eligibility, disabled bypass, sibling isolation), TC-03 in-flight watch (open stop: bounded grace+effective windowEnd, window-end resume route, disabled skip, sibling isolation, override-only windows); add tests/behaviour/status-peak-policy.test.ts: TC-05 (sorted mode/count/grace, cap-8 truncation, human peak-policy line, empty-profile omit, invalid profile reason config-invalid/failureCode config.value.invalid); update nomination, policy-adoption-reference, status-providers-parked and dispatch-peak-production pins for effective-policy resolution+probe."
           paths:
             - {path: "tests/behaviour/provider-peak-unified-enforcement.test.ts", edit: "add"}
             - {path: "tests/behaviour/status-peak-policy.test.ts", edit: "add"}
