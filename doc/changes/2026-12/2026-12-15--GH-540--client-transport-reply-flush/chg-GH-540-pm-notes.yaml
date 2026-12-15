@@ -85,6 +85,12 @@ notes:
   - text: "PR-tail sync: `jaiship sync GH-540` answered outcome=conflicted, behind=true, baseRef=main-tools, baseHead=5f766bfa5dec5869cacdb19bc03657c5ff8c4cf2, headBefore=834ff5720192dfd16d6910c6b1fae867f0338f8b, conflict path doc/spec/features/feature-state-layer.md, consumed=false, recorded=true; merge aborted clean. main-tools advanced past 1b719bdcd with GH-528 (5f766bfa5), GH-529 (ef7b35b41) and GH-470 (32628e288); GH-528/529 modified feature-state-layer.md. Branch must be brought up to date resolving the doc conflict before PR creation; delegated conflict resolution to @coder, then re-sync."
     type: info
     date: "2026-12-15"
+  - text: "Conflict resolved by @coder: rebased branch onto origin/main-tools 5f766bfa5 (new HEAD 7630e7779; final head 171cd5967 after pm-notes commit), resolving feature-state-layer.md related_changes union preserving GH-528 and GH-540; checks green (lint change exit 0, typecheck, acceptance+socket+fallback+current-truth 47 pass, doc-distribution 96 docs). Re-run `jaiship sync GH-540`: outcome=up-to-date, behind=false, baseRef=main-tools, baseHead=5f766bfa5dec5869cacdb19bc03657c5ff8c4cf2, headBefore=171cd5967b6fbdfbd4c11881c2315c7b39c19170, consumed=false, recorded=true; by the consumed rule the post-sync trio (range lint, synced-head push, CI read) was skipped and the PR was opened."
+    type: info
+    date: "2026-12-15"
+  - text: "PR opened: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/551 (#551) against main-tools, head fix/GH-540/client-transport-reply-flush, title `fix(GH-540): flush state service client transport replies before exit` and body verbatim from `jaiship message pr GH-540 --json`, left OPEN for human owner review and merge. Owner gate question #1 (irreversible: sign-off) remains open for the owner; merge authority stays with the owner. Fold remains at dod (ownerGatesCleared false)."
+    type: info
+    date: "2026-12-15"
   - text: "Retro: the contract's PH-01-S01 action text embedded a literal foreign tracker ref GH-901 (a sample queue ref), which the step.done commit-message renderer put into the commit body; message.refs.foreign refused the step record and forced a contract reopen plus revision mid-delivery. Prevent recurrence: contract-author authoring should avoid tracker-ref-shaped literals (e.g. GH-901) in step actions — use neutral placeholders without digits or the current ref."
     type: retro
     date: "2026-12-15"
