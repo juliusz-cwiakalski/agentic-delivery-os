@@ -202,6 +202,8 @@ import {
   createDispatchLogSink,
   createOutboxConsumer,
   createStateServiceClient,
+  decodeStateServiceFrame,
+  encodeStateServiceFrame,
   createStateSupervisionReadPort,
   createStateSupervisionWritePort,
   createUnavailableStateStore,
@@ -551,6 +553,7 @@ import {
   type SeatBindingProjectionRead,
   type SeatBindingSet,
   type SpendChangeOutboxGap,
+  STATE_PROTOCOL_VERSION,
   STATE_SERVICE_AUDIT_PREFIX,
   STATE_SERVICE_LOCK_NAME,
   STATE_SERVICE_MIGRATION_PREFIX,
@@ -3505,16 +3508,43 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           environment: facts.environment,
           timeoutMs: 1_000,
         });
-        const client = createStateServiceClient({
-          identity: storeIdentity,
-          transport,
-          client: {
-            pid: facts.processId ?? process.pid,
-            processStartMs: nowMs(),
-            buildId: serviceBuildId,
-          },
+        const clientIdentity = {
+          pid: facts.processId ?? process.pid,
+          processStartMs: nowMs(),
+          buildId: serviceBuildId,
+        };
+        const hello = encodeStateServiceFrame({
+          frame: "hello",
+          requestId: 1,
+          minVersion: STATE_PROTOCOL_VERSION,
+          maxVersion: STATE_PROTOCOL_VERSION,
+          client: clientIdentity,
         });
-        return client.probe() !== undefined;
+        if (!hello.ok) return false;
+        const request = encodeStateServiceFrame({
+          frame: "request",
+          requestId: 2,
+          operation: "status",
+        } as never);
+        if (!request.ok) return false;
+        const replies = transport.exchange({ hello: hello.value, request: request.value });
+        if (replies.length < 2) return false;
+        const helloReply = decodeStateServiceFrame(replies[0] as Uint8Array);
+        if (
+          !helloReply.ok ||
+          helloReply.value.frame !== "hello-reply" ||
+          helloReply.value.requestId !== 1 ||
+          helloReply.value.reply.buildId !== serviceBuildId ||
+          helloReply.value.reply.version !== STATE_PROTOCOL_VERSION
+        ) {
+          return false;
+        }
+        const response = decodeStateServiceFrame(replies[1] as Uint8Array);
+        return (
+          response.ok &&
+          response.value.frame === "response" &&
+          response.value.requestId === 2
+        );
       } catch {
         return false;
       }
