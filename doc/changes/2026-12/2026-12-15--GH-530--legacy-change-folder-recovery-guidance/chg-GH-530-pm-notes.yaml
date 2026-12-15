@@ -55,3 +55,9 @@ notes:
   - text: "Range lint gate: verdict PASS — 56 commits in range (base main-tools merge-base 1b719bdcd7abe687a12b8145521d3534cbd02409, head fc5670cf72293f28abc8d866a10429ca78a89f6c), 0 offending commits, 0 distinct rules hit, mode none, commitlint binary node_modules/.bin/commitlint origin repository-local ref refs/remotes/origin/main-tools."
     type: info
     date: "2026-12-15"
+  - text: "Quality gates: FAILED — `jaiship verify gates GH-530 --quality-gates` exited 1 `verify.gates.failed` ('the aggregate quality command exited 1') after ~32m51s at head ad7f89dcb with local host accommodation BUN_OPTIONS=--timeout=15000 and GIT_CONFIG_GLOBAL=/dev/null; gate.outcome appended at events.jsonl sequence 69 (occurredAt 2026-12-15T17:41:28.535Z, headSha ad7f89dcb, gateSet delivery.quality-gates.v1:tests,lint,format,typecheck,boundaries,prompt-conformance,help-guide-coverage,exports-parity) with all 8 gates verdict fail reason aggregate-check-failed. CLI buffered child output so the failing check is not named in log tmp/run-logs-runner/2026-12-15/180832-verify-gates-gh530-quality-gates.log. Delegating reproduction to @fixer before re-running the gate."
+    type: info
+    date: "2026-12-15"
+  - text: "Retro — the quality-gates recorder spent ~33 minutes running the full aggregate and exited verify.gates.failed without forwarding the aggregate child output, so the failing check is unknown and a second full run is required. Why missed: PH-04 had run pnpm check green earlier, but the verifying run used the same 5s-timeout-sensitive suites under shared-host load with no per-suite visibility. Prevent recurrence: reproduce with the aggregate child output captured (or run the declared sub-suites separately) to name the failing check before re-running the recorder."
+    type: retro
+    date: "2026-12-15"
