@@ -48,7 +48,16 @@ phase's effective scope, the mirrored and missing CI jobs, and the surface-map
 read verified-empty until T4, so `change.map.protected` and
 `change.map.narrowed` are declared and unreachable in this version. The lint
 never runs a cited command; executing one is the preflight's job and the command
-policy's.
+policy's. Step 4 also consults the bounded offline reverse index over `tests/**`
+and `doc/**` excluding `doc/changes/**`, `doc/decisions/**`, `doc/inception/**`
+and `doc/planning/**` except `doc/planning/oss-tooling/**` (5000 files, 256 KiB
+per file) for declared source paths under `packages/`, `scripts/`, `schemas/` or
+`.opencode/`: an undeclared and unanswered pin fails step 4 with
+`change.impact.undeclared`, field the pinning file path, identifier the linking
+identifier and detail naming the declared source path; a path declared in
+effective work paths, `proofs.tests` or `goal.docs` or answered in the closed
+`work.impactAnswers` `{ path, reason }` field clears the finding. The nine steps
+and the warning vocabulary are unchanged.
 
 ### open-items target
 
@@ -124,8 +133,8 @@ The change target raises only the `change` kind's closed rows:
 `change.obligation.unpinned`, `change.phase.title.invalid`,
 `change.paths.out-of-scope`, `change.paths.unmodified`, `change.map.protected`,
 `change.map.narrowed`, `change.command.not-allowed`,
-`change.secret.detected`, `change.canonical.diverges` and
-`change.provenance.missing`. It mints no row of its own; a warning uses one of
+`change.secret.detected`, `change.canonical.diverges`,
+`change.provenance.missing` and `change.impact.undeclared`. It mints no row of its own; a warning uses one of
 the six kinds `change.paths.undeclared`, `change.paths.not-started`,
 `change.paths.capped`, `ci-mirror-missing`, `flag-escalation` and `measure`,
 and is never a gate. `change.paths.unmodified` applies only once delivery has

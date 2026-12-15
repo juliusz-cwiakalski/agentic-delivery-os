@@ -151,7 +151,43 @@ One pure validator runs inside the write transaction before commit for
   and checked with `validatePlanValue`).
 
 Every refusal writes zero bytes, appends no event and creates no commit. The
-gate reuses declared `change.*` codes and adds no schema field or error code.
+gate reuses declared `change.*` codes and adds no schema field or error code of
+its own.
+
+## Impact scan and typed answers
+
+For `contract set` and `contract revise` only, a second write-time hook after the
+invariant gate evaluates declared source paths against the bounded offline
+reverse index:
+
+- A declared source path is an existing declared work path under `packages/`,
+  `scripts/`, `schemas/` or `.opencode/` with a source-like extension (`.ts`,
+  `.tsx`, `.js`, `.mjs`, `.cjs`, `.json`, `.yaml`, `.yml`, `.md`); absent or
+  `edit: add` paths, shell or extensionless files and paths under `tests/` or
+  `doc/` are skipped.
+- `sourceIdentifiersOf` extracts exported and declared symbols, code string
+  literals and dotted code literals, JSON/YAML keys and values, and backticked
+  markdown identifiers, excluding generic language and prose stop words and
+  tokens shorter than four characters.
+- Whole-token references are collected from `tests/**` and `doc/**` excluding
+  `doc/changes/**`, `doc/decisions/**`, `doc/inception/**` and
+  `doc/planning/**` except `doc/planning/oss-tooling/**`, bounded at 5000 files
+  and 256 KiB per file and skipping `node_modules`, `dist` and `.git`; pins sort
+  deterministically and collapse to one per source path and referring file named
+  by the lexicographically first linking identifier.
+- A pin is declared when its path appears in any effective phase or step work
+  path, any `proofs.tests` path or (for documents) `goal.docs`, and answered by
+  the optional closed `work.impactAnswers` array of `{ path, reason }` entries,
+  each a one-line path and a non-empty one-line reason (canonical emission emits
+  it after `work.phases` and `work.commands`, and `contract show` renders each
+  path and reason; an absent field leaves older contracts byte-identical and a
+  malformed entry is refused `change.schema.invalid` at its field).
+- An undeclared and unanswered pin refuses `change.impact.undeclared` with field
+  the pinning path and detail naming the declared source path and linking
+  identifier, writing zero bytes, appending no event and creating no commit.
+  `contract add`, `add-batch`, `classify`, `path-sync` and `state migrate` do not
+  run this refusal, lint change and preflight still check every stored contract,
+  and an absent impact fact skips only this check.
 
 ## Owner gates
 

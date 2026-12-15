@@ -6,8 +6,8 @@ ados_distribution: redistributable
 `preflight <ref>` is the tool step that runs before any reader meets a change and
 again at admission to delivery, because the base may have moved while the change
 waited. It checks the citations a lint cannot, searches the literals the change
-moved, and fails closed on the first miss with one deterministic mechanical
-identifier.
+moved, scans declared source paths for undeclared test or document pins, and
+fails closed on the first miss with one deterministic mechanical identifier.
 
 It writes no artifact byte on a pass. The one thing a run records is the
 non-gating `gate.outcome` capsule event under the `verify` writer.
@@ -36,8 +36,16 @@ the ordered checks.
   paths and the diff. It has no contract field: the closed schema refuses one.
 - The version resolver — the one local source a cited version is resolved
   against. No registry is invented and no network is read.
+- The impact facts — the bounded offline reverse index over `tests/**` and
+  `doc/**` excluding `doc/changes/**`, `doc/decisions/**`, `doc/inception/**`
+  and `doc/planning/**` except `doc/planning/oss-tooling/**` (5000 files and
+  256 KiB per file), and the declared source paths under `packages/`,
+  `scripts/`, `schemas/` or `.opencode/`. No network or model call is made, and
+  absent impact facts make the impact check report `skipped` visibly.
 
 ## The ordered checks
+
+Eight checks run in this declared order:
 
 | # | Check | A miss is |
 |---|---|---|
@@ -47,7 +55,8 @@ the ordered checks.
 | 4 | Every changed literal is searched across the repository, its tests, its CI and its documentation | every occurrence reported with its path and surface |
 | 5 | Every named gate exists in the CI configuration | a mechanical `RFIND-`, exit 1 |
 | 6 | Every criterion has a `proofs` entry | a mechanical `RFIND-` of category `coverage`, exit 1 |
-| 7 | Every check of the ticket's typed block has an obligation | a mechanical `RFIND-`; an absent or malformed block is skipped visibly |
+| 7 | Every declared source path's identifiers and exported symbols are matched against the bounded offline reverse index over `tests/**` and `doc/**`; each pinning path must be declared in effective work paths, `proofs.tests` or `goal.docs` or answered in closed `work.impactAnswers` `{ path, reason }` | a miss of category `impact`, code `change.impact.undeclared`, field and subject the pinning path with the declared source path and linking identifier in detail; exit 1 |
+| 8 | Every check of the ticket's typed block has an obligation | a mechanical `RFIND-`; an absent or malformed block is skipped visibly |
 
 ## Behaviour
 
@@ -82,9 +91,11 @@ authoritative.
 
 ## Exit projection
 
-A pass is success data (the seven check reports, every command, every literal
+A pass is success data (the eight check reports, every command, every literal
 occurrence and the proposals). A miss exits 1 with its declared `change.*` code,
-the field, and the deterministic mechanical `RFIND-` the author addresses.
+the field, and the deterministic mechanical `RFIND-` the author addresses; the
+eighth ordered check reports the impact category and the `change.impact.undeclared`
+code between `obligations` and `typed-block`.
 
 ## Related
 

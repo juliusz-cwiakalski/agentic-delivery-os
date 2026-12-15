@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-544"
-revision: 19
-generatedBy: "contract path-sync@0.1.0"
+revision: 20
+generatedBy: "contract revise@0.1.0"
 title: "Contract write-time impact scan names pinning tests and documents"
 kind: "feature"
 changeType: "feat"
@@ -261,7 +261,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Reconcile impact scan current-truth docs"
-      goal: "The current-truth spec pages including doc/00-index.md and doc/planning/oss-tooling/milestones/m1/commands/lint.md, the m6 contract and preflight reference pages, the CLI command registry and the change lifecycle guide state the impact-scan contract, work.impactAnswers, the set/revise refusal, lint step 4 code, eighth preflight check and moved error-table counts without contradicting GH-526 or GH-530."
+      goal: "The current-truth spec pages including doc/00-index.md and doc/planning/oss-tooling/milestones/m1/commands/lint.md, the m6 contract and preflight reference pages, the CLI command registry and the change lifecycle guide state the impact-scan contract, work.impactAnswers, the set/revise refusal, lint step 4 code, eighth preflight check and moved error-table counts without contradicting the prior required statements and count claims."
       criteria: ["AC-05"]
       paths:
         - "doc/spec/features/feature-contract.md"
@@ -281,7 +281,7 @@ work:
         - "doc/planning/oss-tooling/milestones/m1/commands/lint.md"
       steps:
         - id: "PH-03-S01"
-          action: "Reconcile the named pages: state work.impactAnswers and its closed shape, set/revise refusal change.impact.undeclared with zero bytes/no event/no commit, lint step 4 change.impact.undeclared with pinning file and linking identifier, the eighth preflight impact check and impact category, and the bounded offline reverse index over tests/** and doc/** excluding doc/changes/**, doc/decisions/**, doc/inception/** and doc/planning/** except doc/planning/oss-tooling/**; update doc/00-index.md to eight ordered checks and the M1 lint page with change.impact.undeclared in the closed change rows; keep GH-526 and GH-530 required statements and the 230/27/229 error table consistent, preserving the count phrases landed in PH-02-S01."
+          action: "Reconcile the named pages: state work.impactAnswers and its closed shape, set/revise refusal change.impact.undeclared with zero bytes/no event/no commit, lint step 4 change.impact.undeclared with pinning file and linking identifier, the eighth preflight impact check and impact category, and the bounded offline reverse index over tests/** and doc/** excluding doc/changes/**, doc/decisions/**, doc/inception/** and doc/planning/** except doc/planning/oss-tooling/**; update doc/00-index.md to eight ordered checks and the M1 lint page with change.impact.undeclared in the closed change rows; keep the prior required statements and count claims, including the 230/27/229 error table, consistent and preserve the count phrases landed in PH-02-S01."
           verify: [{cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-typecheck"}]
       dependsOn: ["PH-02"]
@@ -291,14 +291,14 @@ work:
       executor: "doc-syncer"
     - id: "PH-04"
       title: "Update count pins and confirm release gate"
-      goal: "GH-544 doc-conformance assertions pass with the reconciled docs and preserved GH-526 and GH-530 statements; the minor lockstep changeset exists; the aggregate ts-aggregate gate is green."
+      goal: "GH-544 doc-conformance assertions pass with the reconciled docs and preserved prior required statements and count claims; the minor lockstep changeset exists; the aggregate ts-aggregate gate is green."
       criteria: ["AC-04", "AC-05", "AC-06"]
       paths:
         - "tests/checks/doc-conformance.test.ts"
         - {path: ".changeset/gh-544-contract-write-time-impact-scan-minor.md", edit: "add"}
       steps:
         - id: "PH-04-S01"
-          action: "Add the GH-544 page-claim assertions to tests/checks/doc-conformance.test.ts and refresh any unchanged-row assertions while keeping the GH-526 and GH-530 claims intact; confirm the error-table, doc-conformance and count-pin commands remain green after doc reconciliation."
+          action: "Add the GH-544 page-claim assertions to tests/checks/doc-conformance.test.ts and refresh any unchanged-row assertions while keeping the prior required statements and count claims intact; confirm the error-table, doc-conformance and count-pin commands remain green after doc reconciliation."
           paths:
             - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-error-table"}, {cite: "cmd-structure-error-table"}, {cite: "cmd-error-table-sync"}, {cite: "cmd-count-pins"}, {cite: "cmd-doc"}]
