@@ -7,7 +7,7 @@ last_updated: 2026-12-15
 owners: ["engineering"]
 summary: "Provider condition and park contract: the declared-zone basis, causes, resume times, budget ceilings, watch freshness, profile eligibility over recorded parks and freshness, fail-loud announcements, the configuration pointer, and this repository's adopted policy."
 links:
-  related_changes: ["GH-182", "GH-350", "GH-374", "GH-365", "GH-377", "GH-419", "GH-476"]
+  related_changes: ["GH-182", "GH-350", "GH-374", "GH-365", "GH-377", "GH-419", "GH-476", "GH-529"]
 ---
 # Provider Conditions and Parks
 
@@ -285,8 +285,12 @@ are visible in review and to CI:
   `graceSeconds`) and human `peak-policy <profile> <mode> windows=<n>` lines;
   entries are sorted by profile name, capped at `STATUS_MAX_PROFILE_PEAK_POLICIES`
   (`8`) with omitted accounting, and omitted when no profiles are declared. A
-  malformed `provider.profiles` branch fails the provider configuration read
-  closed with reason `config-invalid` and `failureCode: "config.value.invalid"`.
+  malformed or semantically invalid `provider.profiles` branch (for example an
+  undeclared provider or tier) fails the provider configuration read closed with
+  reason `config-invalid` and `failureCode: "config.value.invalid"`. Status
+  derives the projection without effective-zone preflight and projects the
+  declared mode; the `provider.peak.zone-unknown` refusal applies only at the
+  provider profile resolve/selection edge.
 - **No overlay required.** The committed configuration already carries the
   300-second grace and buffers, so no operator overlay is required to obtain the
   04:05-05:55 UTC gap; an overlay that sets the buffers to 300 agrees with the
