@@ -188,245 +188,276 @@ const writeGuarded = <T>(write: () => T): T => {
   }
 };
 
+/**
+ * Optional non-port test seam on the factory: observes a store path right
+ * after its OS create step and before the post-create `ensureMode`. Kept
+ * non-exported so the runtime edge's exported surface is unchanged.
+ */
+type NodeStateEdgeOptions = {
+  readonly onFileCreated?: (path: string) => void;
+};
+
 /** The production edge: real filesystem, real clock, real SQLite binding. */
-export const createNodeStateEdge = (): StateRuntimeEdge => ({
-  platform,
-  now: () => Date.now(),
-  exists: (path) => existsSync(path),
-  readText: (path) => readFileSync(path, "utf8"),
-  readTail: (path, maxBytes) => {
-    if (maxBytes <= 0 || !existsSync(path)) return "";
-    const size = statSync(path).size;
-    if (size <= maxBytes) return readFileSync(path, "utf8");
-    const descriptor = openSync(path, "r");
-    try {
-      const buffer = Buffer.alloc(maxBytes);
-      let offset = 0;
-      while (offset < maxBytes) {
-        const read = readSync(
-          descriptor,
-          buffer,
-          offset,
-          maxBytes - offset,
-          size - maxBytes + offset,
-        );
-        if (read <= 0) break;
-        offset += read;
+export const createNodeStateEdge = (options: NodeStateEdgeOptions = {}): StateRuntimeEdge => {
+  const onFileCreated = options.onFileCreated;
+  const notifyCreated = (path: string): void => {
+    if (onFileCreated !== undefined) onFileCreated(path);
+  };
+  return {
+    platform,
+    now: () => Date.now(),
+    exists: (path) => existsSync(path),
+    readText: (path) => readFileSync(path, "utf8"),
+    readTail: (path, maxBytes) => {
+      if (maxBytes <= 0 || !existsSync(path)) return "";
+      const size = statSync(path).size;
+      if (size <= maxBytes) return readFileSync(path, "utf8");
+      const descriptor = openSync(path, "r");
+      try {
+        const buffer = Buffer.alloc(maxBytes);
+        let offset = 0;
+        while (offset < maxBytes) {
+          const read = readSync(
+            descriptor,
+            buffer,
+            offset,
+            maxBytes - offset,
+            size - maxBytes + offset,
+          );
+          if (read <= 0) break;
+          offset += read;
+        }
+        return buffer.subarray(0, offset).toString("utf8");
+      } finally {
+        closeSync(descriptor);
       }
-      return buffer.subarray(0, offset).toString("utf8");
-    } finally {
-      closeSync(descriptor);
-    }
-  },
-  byteSize: (path) => (existsSync(path) ? statSync(path).size : 0),
-  sleep: (milliseconds) => {
-    if (milliseconds <= 0) return;
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
-  },
-  writeFile: (path, text) => {
-    writeGuarded(() => writeFileSync(path, text));
-    ensureMode(path, "file");
-  },
-  appendFile: (path, text) => {
-    writeGuarded(() => {
-      const descriptor = openSync(path, "a");
+    },
+    byteSize: (path) => (existsSync(path) ? statSync(path).size : 0),
+    sleep: (milliseconds) => {
+      if (milliseconds <= 0) return;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+    },
+    writeFile: (path, text) => {
+      const created = !existsSync(path);
+      writeGuarded(() => writeFileSync(path, text, { mode: 0o600 }));
+      if (created) notifyCreated(path);
+      ensureMode(path, "file");
+    },
+    appendFile: (path, text) => {
+      const created = !existsSync(path);
+      writeGuarded(() => {
+        const descriptor = openSync(path, "a", 0o600);
+        try {
+          writeSync(descriptor, text);
+          fsyncSync(descriptor);
+        } finally {
+          closeSync(descriptor);
+        }
+      });
+      if (created) notifyCreated(path);
+      ensureMode(path, "file");
+    },
+    createExclusiveFile: (path, text) => {
+      let descriptor: number;
+      try {
+        descriptor = openSync(path, "wx", 0o600);
+      } catch (error) {
+        if ((error as { code?: string }).code === "EEXIST") return false;
+        throw error;
+      }
       try {
         writeSync(descriptor, text);
         fsyncSync(descriptor);
       } finally {
         closeSync(descriptor);
       }
-    });
-    ensureMode(path, "file");
-  },
-  createExclusiveFile: (path, text) => {
-    let descriptor: number;
-    try {
-      descriptor = openSync(path, "wx", 0o600);
-    } catch (error) {
-      if ((error as { code?: string }).code === "EEXIST") return false;
-      throw error;
-    }
-    try {
-      writeSync(descriptor, text);
-      fsyncSync(descriptor);
-    } finally {
-      closeSync(descriptor);
-    }
-    ensureMode(path, "file");
-    return true;
-  },
-  removeFile: (path) => rmSync(path, { force: true }),
-  truncateFile: (path, length) => writeGuarded(() => truncateSync(path, length)),
-  ensureDirectory: (path) => {
-    mkdirSync(path, { recursive: true, mode: 0o700 });
-    ensureMode(path, "directory");
-  },
-  removeDirectory: (path) => rmSync(path, { recursive: true, force: true }),
-  listDirectory: (path) => (existsSync(path) ? readdirSync(path) : []),
-  applyPermissions: (path, kind) => ensureMode(path, kind),
-  verifyPermissions: (path, kind) => verifyMode(path, kind),
-  writeTemporaryFile: (path, content) =>
-    writeGuarded(() => {
-      writeFileSync(path, content, { mode: 0o600 });
+      notifyCreated(path);
       ensureMode(path, "file");
-      const descriptor = openSync(path, "r");
-      try {
-        fsyncSync(descriptor);
-      } finally {
-        closeSync(descriptor);
-      }
-    }),
-  renameFile: (from, to) =>
-    writeGuarded(() => {
-      renameSync(from, to);
-      ensureMode(to, "file");
-    }),
-  raiseFault: (_point: StateEdgeFaultPoint) => {
-    // Production never injects faults.
-  },
-  randomHex: (bytes) => randomBytes(bytes).toString("hex"),
-  digestSha256: (text) => createHash("sha256").update(text, "utf8").digest("hex"),
-  indexAvailable: () => sqlite !== undefined,
-  indexRead: (path) => {
-    if (!existsSync(path)) return undefined;
-    const database = openDatabase(path);
-    if (database === undefined) return undefined;
-    try {
-      const rows = database.prepare(`${INDEX_SELECT} ORDER BY sequence`).all();
-      return toIndexRows(rows);
-    } catch {
-      return undefined;
-    } finally {
-      database.close();
-    }
-  },
-  indexMetadataRead: (path) => {
-    if (!existsSync(path)) return undefined;
-    const database = openDatabase(path);
-    if (database === undefined) return undefined;
-    try {
-      const rows = database
-        .prepare("SELECT ledger_bytes, schema_version, record_count FROM index_meta WHERE id = 0")
-        .all();
-      const first = rows[0];
-      if (first === undefined) return undefined;
-      const candidate = first as Partial<{
-        ledger_bytes: unknown;
-        schema_version: unknown;
-        record_count: unknown;
-      }>;
-      return {
-        ledgerBytes: Number(candidate.ledger_bytes),
-        schemaVersion: String(candidate.schema_version),
-        recordCount: Number(candidate.record_count),
-      };
-    } catch {
-      return undefined;
-    } finally {
-      database.close();
-    }
-  },
-  indexReadKeys: (path, keys) => {
-    if (keys.length === 0) return [];
-    if (!existsSync(path)) return undefined;
-    const database = openDatabase(path);
-    if (database === undefined) return undefined;
-    try {
-      const placeholders = keys.map(() => "?").join(", ");
-      const rows = database
-        .prepare(`${INDEX_SELECT} WHERE key IN (${placeholders}) ORDER BY sequence`)
-        .all(...keys);
-      return toIndexRows(rows);
-    } catch {
-      return undefined;
-    } finally {
-      database.close();
-    }
-  },
-  indexReadPrefix: (path, prefix) => {
-    if (!existsSync(path)) return undefined;
-    const database = openDatabase(path);
-    if (database === undefined) return undefined;
-    try {
-      const bound = prefixUpperBound(prefix);
-      const rows =
-        bound === undefined
-          ? database.prepare(`${INDEX_SELECT} WHERE key >= ? ORDER BY sequence`).all(prefix)
-          : database
-              .prepare(`${INDEX_SELECT} WHERE key >= ? AND key < ? ORDER BY sequence`)
-              .all(prefix, bound);
-      return toIndexRows(rows);
-    } catch {
-      return undefined;
-    } finally {
-      database.close();
-    }
-  },
-  indexWrite: (path, rows, metadata) =>
-    writeGuarded(() => {
-      const temporary = `${path}.tmp`;
-      rmSync(temporary, { force: true });
-      const database = openDatabase(temporary);
-      if (database === undefined) throw new Error("no sqlite binding");
-      try {
-        database.exec(INDEX_TABLE);
-        database.exec(INDEX_META_TABLE);
-        database.exec(INDEX_KEY_INDEX);
-        database.exec("BEGIN");
-        database
-          .prepare(
-            "INSERT INTO index_meta (id, ledger_bytes, schema_version, record_count) VALUES (0, ?, ?, ?)",
-          )
-          .run(metadata.ledgerBytes, metadata.schemaVersion, metadata.recordCount);
-        const insert = database.prepare(
-          "INSERT INTO records (sequence, key, kind, checksum, payload) VALUES (?, ?, ?, ?, ?)",
-        );
-        for (const row of rows) {
-          insert.run(row.sequence, row.key, row.kind, row.checksum, row.payload);
-        }
-        database.exec("COMMIT");
-      } finally {
-        database.close();
-      }
-      ensureMode(temporary, "file");
-      renameSync(temporary, path);
-      ensureMode(path, "file");
-    }),
-  indexAppend: (path, row, metadata) =>
-    writeGuarded(() => {
-      const database = openDatabase(path);
-      if (database === undefined) throw new Error("no sqlite binding");
-      try {
-        database.exec(INDEX_TABLE);
-        database.exec(INDEX_META_TABLE);
-        database.exec(INDEX_KEY_INDEX);
-        database.exec("BEGIN");
-        database
-          .prepare(
-            "INSERT OR REPLACE INTO records (sequence, key, kind, checksum, payload) VALUES (?, ?, ?, ?, ?)",
-          )
-          .run(row.sequence, row.key, row.kind, row.checksum, row.payload);
-        database
-          .prepare(
-            "INSERT OR REPLACE INTO index_meta (id, ledger_bytes, schema_version, record_count) VALUES (0, ?, ?, ?)",
-          )
-          .run(metadata.ledgerBytes, metadata.schemaVersion, metadata.recordCount);
-        database.exec("COMMIT");
-      } catch (error) {
+      return true;
+    },
+    removeFile: (path) => rmSync(path, { force: true }),
+    truncateFile: (path, length) => writeGuarded(() => truncateSync(path, length)),
+    ensureDirectory: (path) => {
+      mkdirSync(path, { recursive: true, mode: 0o700 });
+      ensureMode(path, "directory");
+    },
+    removeDirectory: (path) => rmSync(path, { recursive: true, force: true }),
+    listDirectory: (path) => (existsSync(path) ? readdirSync(path) : []),
+    applyPermissions: (path, kind) => ensureMode(path, kind),
+    verifyPermissions: (path, kind) => verifyMode(path, kind),
+    writeTemporaryFile: (path, content) => {
+      const created = !existsSync(path);
+      writeGuarded(() => {
+        writeFileSync(path, content, { mode: 0o600 });
+        if (created) notifyCreated(path);
+        ensureMode(path, "file");
+        const descriptor = openSync(path, "r");
         try {
-          database.exec("ROLLBACK");
-        } catch {
-          // Best effort: a failed rollback leaves the index stale, never truth.
+          fsyncSync(descriptor);
+        } finally {
+          closeSync(descriptor);
         }
-        throw error;
+      });
+    },
+    renameFile: (from, to) =>
+      writeGuarded(() => {
+        renameSync(from, to);
+        notifyCreated(to);
+        ensureMode(to, "file");
+      }),
+    raiseFault: (_point: StateEdgeFaultPoint) => {
+      // Production never injects faults.
+    },
+    randomHex: (bytes) => randomBytes(bytes).toString("hex"),
+    digestSha256: (text) => createHash("sha256").update(text, "utf8").digest("hex"),
+    indexAvailable: () => sqlite !== undefined,
+    indexRead: (path) => {
+      if (!existsSync(path)) return undefined;
+      const database = openDatabase(path);
+      if (database === undefined) return undefined;
+      try {
+        const rows = database.prepare(`${INDEX_SELECT} ORDER BY sequence`).all();
+        return toIndexRows(rows);
+      } catch {
+        return undefined;
       } finally {
         database.close();
       }
-      ensureMode(path, "file");
-    }),
-  indexRemove: (path) => rmSync(path, { force: true }),
-});
+    },
+    indexMetadataRead: (path) => {
+      if (!existsSync(path)) return undefined;
+      const database = openDatabase(path);
+      if (database === undefined) return undefined;
+      try {
+        const rows = database
+          .prepare("SELECT ledger_bytes, schema_version, record_count FROM index_meta WHERE id = 0")
+          .all();
+        const first = rows[0];
+        if (first === undefined) return undefined;
+        const candidate = first as Partial<{
+          ledger_bytes: unknown;
+          schema_version: unknown;
+          record_count: unknown;
+        }>;
+        return {
+          ledgerBytes: Number(candidate.ledger_bytes),
+          schemaVersion: String(candidate.schema_version),
+          recordCount: Number(candidate.record_count),
+        };
+      } catch {
+        return undefined;
+      } finally {
+        database.close();
+      }
+    },
+    indexReadKeys: (path, keys) => {
+      if (keys.length === 0) return [];
+      if (!existsSync(path)) return undefined;
+      const database = openDatabase(path);
+      if (database === undefined) return undefined;
+      try {
+        const placeholders = keys.map(() => "?").join(", ");
+        const rows = database
+          .prepare(`${INDEX_SELECT} WHERE key IN (${placeholders}) ORDER BY sequence`)
+          .all(...keys);
+        return toIndexRows(rows);
+      } catch {
+        return undefined;
+      } finally {
+        database.close();
+      }
+    },
+    indexReadPrefix: (path, prefix) => {
+      if (!existsSync(path)) return undefined;
+      const database = openDatabase(path);
+      if (database === undefined) return undefined;
+      try {
+        const bound = prefixUpperBound(prefix);
+        const rows =
+          bound === undefined
+            ? database.prepare(`${INDEX_SELECT} WHERE key >= ? ORDER BY sequence`).all(prefix)
+            : database
+                .prepare(`${INDEX_SELECT} WHERE key >= ? AND key < ? ORDER BY sequence`)
+                .all(prefix, bound);
+        return toIndexRows(rows);
+      } catch {
+        return undefined;
+      } finally {
+        database.close();
+      }
+    },
+    indexWrite: (path, rows, metadata) =>
+      writeGuarded(() => {
+        const temporary = `${path}.tmp`;
+        rmSync(temporary, { force: true });
+        writeFileSync(temporary, "", { mode: 0o600 });
+        notifyCreated(temporary);
+        const database = openDatabase(temporary);
+        if (database === undefined) throw new Error("no sqlite binding");
+        try {
+          database.exec(INDEX_TABLE);
+          database.exec(INDEX_META_TABLE);
+          database.exec(INDEX_KEY_INDEX);
+          database.exec("BEGIN");
+          database
+            .prepare(
+              "INSERT INTO index_meta (id, ledger_bytes, schema_version, record_count) VALUES (0, ?, ?, ?)",
+            )
+            .run(metadata.ledgerBytes, metadata.schemaVersion, metadata.recordCount);
+          const insert = database.prepare(
+            "INSERT INTO records (sequence, key, kind, checksum, payload) VALUES (?, ?, ?, ?, ?)",
+          );
+          for (const row of rows) {
+            insert.run(row.sequence, row.key, row.kind, row.checksum, row.payload);
+          }
+          database.exec("COMMIT");
+        } finally {
+          database.close();
+        }
+        ensureMode(temporary, "file");
+        renameSync(temporary, path);
+        notifyCreated(path);
+        ensureMode(path, "file");
+      }),
+    indexAppend: (path, row, metadata) =>
+      writeGuarded(() => {
+        if (!existsSync(path)) {
+          writeFileSync(path, "", { mode: 0o600 });
+          notifyCreated(path);
+        }
+        const database = openDatabase(path);
+        if (database === undefined) throw new Error("no sqlite binding");
+        try {
+          database.exec(INDEX_TABLE);
+          database.exec(INDEX_META_TABLE);
+          database.exec(INDEX_KEY_INDEX);
+          database.exec("BEGIN");
+          database
+            .prepare(
+              "INSERT OR REPLACE INTO records (sequence, key, kind, checksum, payload) VALUES (?, ?, ?, ?, ?)",
+            )
+            .run(row.sequence, row.key, row.kind, row.checksum, row.payload);
+          database
+            .prepare(
+              "INSERT OR REPLACE INTO index_meta (id, ledger_bytes, schema_version, record_count) VALUES (0, ?, ?, ?)",
+            )
+            .run(metadata.ledgerBytes, metadata.schemaVersion, metadata.recordCount);
+          database.exec("COMMIT");
+        } catch (error) {
+          try {
+            database.exec("ROLLBACK");
+          } catch {
+            // Best effort: a failed rollback leaves the index stale, never truth.
+          }
+          throw error;
+        } finally {
+          database.close();
+        }
+        ensureMode(path, "file");
+      }),
+    indexRemove: (path) => rmSync(path, { force: true }),
+  };
+};
 
 /**
  * The retro sidecar's runtime edge (GH-232 PIN-1..PIN-3, TDR-0009 C-7).
