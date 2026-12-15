@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-467"
-revision: 2
+revision: 3
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-8babb4d6d8c9f230c7279cedfb9f6e1b"
+  key: "idem-ac99f8aedd3284c1b425f5c9dc1590c6"
   outcome: "applied"
 blockers: []
 questions:
@@ -15,4 +15,8 @@ questions:
     text: "Sign off the irreversible flag for GH-467: the change adds .changeset/gh-467-ci-job-wiring-and-ci-topology-pin-surface-minor.md, which matches the surface-map irreversible pattern .changeset/** and needs the owner's irreversible sign-off including the rollback plan (the changeset is additive; rollback is deleting that changeset file or reverting the change commit before release). This gate has no default and silence never clears it."
     owner: "juliusz-cwiakalski"
     askedAt: "2026-12-15T18:25:04.573Z"
+  - ref: 3
+    text: "Escalation for GH-467 pre_code_read: readiness round 3 returned NOT_READY with RFIND-10/11/12, all resolved by contract revision 24 (lint/plan/preflight green), but the pre-code-reader round ceiling of 3 is reached (round 4 allowed=no, escalation=yes). Also outstanding: owner gate ref 1 (.github/workflows/ci.yml decision-61 sign-off) and ref 2 (irreversible .changeset/** sign-off including rollback plan). Owner decision needed: sign both gates and allow readiness round 4 (or direct otherwise). This gate has no default and silence never clears it."
+    owner: "juliusz-cwiakalski"
+    askedAt: "2026-12-15T19:01:20.143Z"
 decisions: []
