@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-438"
-revision: 2
+revision: 3
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -28,3 +28,19 @@ handovers:
     nextInputs:
       - "Green baseline, obligation vocabulary and guard, acceptance guard, consumer check."
     evidence: []
+  - phase: "PH-03"
+    done:
+      - "PH-03-S01: evidence record contract and bounds."
+      - "PH-03-S02: pure vault rules and host store."
+      - "PH-03-S03: evidence handlers, output and tests."
+    deviations:
+      - "Path-sync added inventory files to PH-03."
+    openRisks: []
+    nextInputs:
+      - "The evidence vault contract, host store path and command runtime seam"
+    evidence:
+      - kind: "run"
+        digest: "b26f4d892c3e14fb51709ebdb220fe9717e686b5ae00ad08df1b5eb784805452"
+        bytes: 105
+        runId: "step-write"
+        summary: "2 step event(s) recorded in PH-03"
