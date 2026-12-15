@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-529"
-revision: 38
+revision: 39
 generatedBy: "contract revise@0.1.0"
 title: "Centralize provider peak defaults with per-profile toggle and override"
 kind: "feature"
@@ -189,7 +189,6 @@ work:
             - "tests/structure/status-contract.test.ts"
             - "tests/structure/provider-peak-days-contract.test.ts"
             - {path: "tests/behaviour/provider-peak-policy-config.test.ts", edit: "add"}
-            - "tests/behaviour/provider-profile-edge-wiring.test.ts"
           verify: [{gate: "ts-test"}, {gate: "ts-typecheck"}]
       verify: [{gate: "ts-typecheck"}, {gate: "ts-test"}]
       dependsOn: []
