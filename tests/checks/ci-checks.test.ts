@@ -1155,90 +1155,38 @@ type NamedMutationCheck = {
   readonly filter?: string;
 };
 
-type RedMutationCheck = NamedMutationCheck & { readonly diagnostic: string };
+type MutationFault = {
+  readonly name: string;
+  readonly mutate: (root: string) => void;
+  readonly expectedRed: Readonly<Record<string, string>>;
+};
 
 const MUTATION_NESTED_GUARD = "GH467_MUTATION_BATTERY";
 
 const nestedMutationBattery = (): boolean => process.env[MUTATION_NESTED_GUARD] === "1";
-
-const OVERLAY_COPY_FILES = [
-  "packages/adapters/src/file/capsule.ts",
-  "packages/core/src/domain/capsule.ts",
-] as const;
-
-const MUTABLE_SCRIPTS = [
-  "deliver-ticket.sh",
-  "batch-deliver.sh",
-  "pm-liveness.sh",
-  "ceo-loop.sh",
-] as const;
-
-const materializeOverlay = (
-  root: string,
-  directory: string,
-  copyFiles: ReadonlySet<string>,
-  extraRealDirectories: readonly string[] = [],
-): void => {
-  const directories = new Set<string>(extraRealDirectories);
-  for (const file of copyFiles) {
-    let current = dirname(file);
-    while (current !== "." && current.length > 0) {
-      directories.add(current);
-      current = dirname(current);
-    }
-  }
-  const walk = (relativeDirectory: string): void => {
-    const targetDirectory = join(root, relativeDirectory);
-    mkdirSync(targetDirectory, { recursive: true });
-    for (const entry of readdirSync(join(ROOT, relativeDirectory))) {
-      const relative = `${relativeDirectory}/${entry}`;
-      if (copyFiles.has(relative)) {
-        cpSync(join(ROOT, relative), join(root, relative));
-      } else if (directories.has(relative)) {
-        walk(relative);
-      } else {
-        symlinkSync(join(ROOT, relative), join(root, relative));
-      }
-    }
-  };
-  walk(directory);
-};
 
 const makeRetiredBatteryTree = (mutate: (root: string) => void): string => {
   const scratch = join(ROOT, "tmp", "tmpdir");
   mkdirSync(scratch, { recursive: true });
   const root = mkdtempSync(join(scratch, "retired-battery-"));
   try {
-    const handled = new Set([".github", "package.json", "packages", "scripts", "tests", "tmp"]);
+    const symlinked = new Set(["doc", "node_modules", ".git"]);
     for (const entry of readdirSync(ROOT)) {
-      if (handled.has(entry)) continue;
-      symlinkSync(join(ROOT, entry), join(root, entry));
-    }
-    mkdirSync(join(root, "tmp", "tmpdir"), { recursive: true });
-    cpSync(join(ROOT, ".github"), join(root, ".github"), { recursive: true });
-    cpSync(join(ROOT, "package.json"), join(root, "package.json"));
-    materializeOverlay(
-      root,
-      "scripts",
-      new Set(MUTABLE_SCRIPTS.map((script) => `scripts/${script}`)),
-    );
-    const testsTarget = join(root, "tests");
-    mkdirSync(testsTarget, { recursive: true });
-    for (const entry of readdirSync(join(ROOT, "tests"))) {
-      if (entry === "checks") {
-        cpSync(join(ROOT, "tests", "checks"), join(testsTarget, "checks"), { recursive: true });
+      if (entry === "tmp") continue;
+      const source = join(ROOT, entry);
+      const target = join(root, entry);
+      if (symlinked.has(entry)) {
+        symlinkSync(source, target);
+      } else if (entry === "packages") {
+        cpSync(source, target, {
+          recursive: true,
+          filter: (path) => !path.includes("/dist"),
+        });
       } else {
-        symlinkSync(join(ROOT, "tests", entry), join(testsTarget, entry));
+        cpSync(source, target, { recursive: true });
       }
     }
-    materializeOverlay(
-      root,
-      "packages",
-      new Set(OVERLAY_COPY_FILES),
-      readdirSync(join(ROOT, "packages"), { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => `packages/${entry.name}`),
-    );
+    mkdirSync(join(root, "tmp", "tmpdir"), { recursive: true });
     mutate(root);
     return root;
   } catch (error: unknown) {
@@ -1265,12 +1213,6 @@ const runNamedMutationCheck = (
     status: result.status,
     output: `${result.stdout ?? ""}${result.stderr ?? ""}${error}`,
   };
-};
-
-const assertMutationRed = (root: string, check: RedMutationCheck): void => {
-  const result = runNamedMutationCheck(root, check);
-  expect(result.status, `${check.id} must fail with its diagnostic`).not.toBe(0);
-  expect(result.output, `${check.id} diagnostic`).toContain(check.diagnostic);
 };
 
 const assertMutationGreen = (root: string, check: NamedMutationCheck): void => {
@@ -1323,314 +1265,170 @@ const mutateFault5 = (root: string): void => {
   writeFileSync(path, mutated);
 };
 
-const exerciseFault = (
-  mutate: (root: string) => void,
-  red: readonly RedMutationCheck[],
-  green: readonly NamedMutationCheck[],
-): void => {
-  const root = makeRetiredBatteryTree(mutate);
-  try {
-    for (const check of red) assertMutationRed(root, check);
-    for (const check of green) assertMutationGreen(root, check);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-};
-
-const UNMUTATED_NAMED_CHECKS: readonly NamedMutationCheck[] = [
+const NAMED_MUTATION_CHECKS: readonly NamedMutationCheck[] = [
   { id: RETIRED_PHASE_SCRIPT, kind: "script" },
   { id: RETIRED_CONSUMER_SCRIPT, kind: "script" },
   { id: "scripts/checks/ci-topology.ts", kind: "script" },
   { id: "tests/checks/retired-phase-callers.test.ts", kind: "suite" },
   { id: "tests/checks/retired-consumer-inventory.test.ts", kind: "suite" },
-  { id: "tests/checks/ci-checks.test.ts", kind: "suite", filter: "CI job battery" },
-  {
-    id: "tests/structure/ci-topology-pin.test.ts",
-    kind: "suite",
-    filter: "the workflow file set, per-file job sets and trigger sets equal the pins",
-  },
-  {
-    id: "tests/checks/merge-suite-discovery.test.ts",
-    kind: "suite",
-    filter: "the workflow file set, per-file jobs and per-file triggers equal the pin",
-  },
+  { id: "tests/checks/ci-checks.test.ts", kind: "suite" },
+  { id: "tests/structure/ci-topology-pin.test.ts", kind: "suite" },
+  { id: "tests/checks/merge-suite-discovery.test.ts", kind: "suite" },
   {
     id: "tests/checks/namespace-gate-binding.test.ts",
     kind: "suite",
-    filter: "the live topology declares both arms as non-advisory jobs",
+    filter: "^(?!.*both arms exit green).*",
   },
   {
     id: "tests/checks/privacy-ci-wiring.test.ts",
     kind: "suite",
-    filter: "the live workflow invokes the guard by name with no bypass and no new job",
-  },
-  {
-    id: "tests/checks/license-ci-binding.test.ts",
-    kind: "suite",
-    filter: "TC-LICREG-021",
-  },
-  {
-    id: "tests/checks/id-prefix-register-binding.test.ts",
-    kind: "suite",
-    filter: "no job, check or identifier is removed or reordered by the addition",
-  },
-  {
-    id: "tests/checks/ci-wiring.test.ts",
-    kind: "suite",
-    filter: "the triggers and the twenty-five jobs keep their posture",
-  },
-  {
-    id: "tests/gate/changeset-precheck-wiring.test.ts",
-    kind: "suite",
     filter:
-      "exactly one pre-check step sits immediately before the test step and the invariants survive",
+      "the live workflow invokes the guard by name|the aggregate check string is byte-unchanged",
   },
-  {
-    id: "tests/checks/milestone-workflow.test.ts",
-    kind: "suite",
-    filter: "the existing invariant scanners stay unchanged and green",
-  },
-  {
-    id: "tests/checks/milestone-gate.test.ts",
-    kind: "suite",
-    filter:
-      "the five named checks, the tripwire and memory members, the three scan members, and the three trailing scans stay ordered",
-  },
-  {
-    id: "tests/gate/gate-wiring-invariants.test.ts",
-    kind: "suite",
-    filter: "the aggregate chain keeps its twenty-one declared argv vectors in order",
-  },
-  {
-    id: "tests/checks/doc-conformance.test.ts",
-    kind: "suite",
-    filter: "the pin fixture matches the live workflow and the five-package minor changeset exists",
-  },
+  { id: "tests/checks/license-ci-binding.test.ts", kind: "suite" },
+  { id: "tests/checks/id-prefix-register-binding.test.ts", kind: "suite" },
+  { id: "tests/checks/ci-wiring.test.ts", kind: "suite" },
+  { id: "tests/gate/changeset-precheck-wiring.test.ts", kind: "suite" },
+  { id: "tests/checks/milestone-workflow.test.ts", kind: "suite" },
+  { id: "tests/checks/milestone-gate.test.ts", kind: "suite" },
+  { id: "tests/gate/gate-wiring-invariants.test.ts", kind: "suite" },
+  { id: "tests/checks/doc-conformance.test.ts", kind: "suite" },
 ];
 
-const RETIRED_SURFACE_GREEN: readonly NamedMutationCheck[] = [
-  { id: RETIRED_PHASE_SCRIPT, kind: "script" },
-  { id: "tests/checks/retired-phase-callers.test.ts", kind: "suite" },
-  { id: RETIRED_CONSUMER_SCRIPT, kind: "script" },
-  { id: "tests/checks/retired-consumer-inventory.test.ts", kind: "suite" },
-];
+const exerciseFault = (fault: MutationFault): void => {
+  const root = makeRetiredBatteryTree(fault.mutate);
+  try {
+    const outcomes = NAMED_MUTATION_CHECKS.map((check) => ({
+      check,
+      ...runNamedMutationCheck(root, check),
+    }));
+    const expectedRedIds = Object.keys(fault.expectedRed).sort();
+    const actualRedIds = outcomes
+      .filter((outcome) => outcome.status !== 0)
+      .map((outcome) => outcome.check.id)
+      .sort();
+    const unexpectedRed = actualRedIds.filter((id) => !expectedRedIds.includes(id));
+    const missingRed = expectedRedIds.filter((id) => !actualRedIds.includes(id));
+    expect(unexpectedRed, `${fault.name}: unexpected red checks`).toEqual([]);
+    expect(missingRed, `${fault.name}: expected red checks`).toEqual([]);
+    expect(actualRedIds, `${fault.name}: exact red set`).toEqual(expectedRedIds);
+    for (const id of expectedRedIds) {
+      const outcome = outcomes.find((entry) => entry.check.id === id);
+      expect(outcome, `${fault.name}: missing outcome for ${id}`).toBeDefined();
+      if (outcome === undefined) continue;
+      expect(outcome.status, `${fault.name}: ${id} must fail with its diagnostic`).not.toBe(0);
+      expect(outcome.output, `${fault.name}: ${id} diagnostic`).toContain(
+        fault.expectedRed[id] ?? "",
+      );
+    }
+    for (const outcome of outcomes) {
+      if (expectedRedIds.includes(outcome.check.id)) continue;
+      expect(
+        outcome.status,
+        `${fault.name}: ${outcome.check.id} must stay green: ${outcome.output}`,
+      ).toBe(0);
+      if (outcome.check.kind === "suite") {
+        expect(outcome.output, `${fault.name}: ${outcome.check.id}`).toContain("pass");
+      }
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+};
+
+const RETIRED_PHASE_SUITE_ID = "tests/checks/retired-phase-callers.test.ts";
+const RETIRED_CONSUMER_SUITE_ID = "tests/checks/retired-consumer-inventory.test.ts";
 
 describe("retired-surface mutation battery", () => {
   test("the unmutated temporary copy stays green for every named check", () => {
     if (nestedMutationBattery()) return;
     const root = makeRetiredBatteryTree(() => undefined);
     try {
-      for (const check of UNMUTATED_NAMED_CHECKS) assertMutationGreen(root, check);
+      for (const check of NAMED_MUTATION_CHECKS) assertMutationGreen(root, check);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  }, 180_000);
+  }, 240_000);
 
   test("fault 1 re-adds a live phase caller to a production-composed test fixture", () => {
     if (nestedMutationBattery()) return;
-    exerciseFault(
-      mutateFault1,
-      [
-        {
-          id: RETIRED_PHASE_SCRIPT,
-          kind: "script",
-          diagnostic:
-            "tests/checks/live-phase-caller-fixture.ts: the production-composed test invokes the retired phase family",
-        },
-        {
-          id: "tests/checks/retired-phase-callers.test.ts",
-          kind: "suite",
-          diagnostic: "live-phase-caller-fixture.ts",
-        },
-      ],
-      [
-        { id: RETIRED_CONSUMER_SCRIPT, kind: "script" },
-        { id: "tests/checks/retired-consumer-inventory.test.ts", kind: "suite" },
-      ],
-    );
-  }, 120_000);
+    exerciseFault({
+      name: "fault 1",
+      mutate: mutateFault1,
+      expectedRed: {
+        [RETIRED_PHASE_SCRIPT]:
+          "tests/checks/live-phase-caller-fixture.ts: the production-composed test invokes the retired phase family",
+        [RETIRED_PHASE_SUITE_ID]: "live-phase-caller-fixture.ts",
+      },
+    });
+  }, 240_000);
 
   test("fault 2 removes the ts-retired-checks job from the temporary workflow copy", () => {
     if (nestedMutationBattery()) return;
-    exerciseFault(
-      mutateFault2,
-      [
-        {
-          id: "scripts/checks/ci-topology.ts",
-          kind: "script",
-          diagnostic: "required TypeScript job ts-retired-checks is missing",
-        },
-        {
-          id: "tests/checks/ci-checks.test.ts",
-          kind: "suite",
-          filter: "CI job battery",
-          diagnostic: "ts-retired-checks",
-        },
-        {
-          id: "tests/structure/ci-topology-pin.test.ts",
-          kind: "suite",
-          diagnostic: "ci.yml: job ts-retired-checks is missing",
-        },
-        {
-          id: "tests/checks/merge-suite-discovery.test.ts",
-          kind: "suite",
-          diagnostic: "ts-retired-checks",
-        },
-        {
-          id: "tests/checks/namespace-gate-binding.test.ts",
-          kind: "suite",
-          filter: "the live topology declares both arms as non-advisory jobs",
-          diagnostic: "required TypeScript job ts-retired-checks is missing",
-        },
-        {
-          id: "tests/checks/privacy-ci-wiring.test.ts",
-          kind: "suite",
-          filter: "the live workflow invokes the guard by name with no bypass and no new job",
-          diagnostic: "job set changed",
-        },
-        {
-          id: "tests/checks/license-ci-binding.test.ts",
-          kind: "suite",
-          filter: "TC-LICREG-021",
-          diagnostic: "required TypeScript job ts-retired-checks is missing",
-        },
-        {
-          id: "tests/checks/id-prefix-register-binding.test.ts",
-          kind: "suite",
-          filter: "no job, check or identifier is removed or reordered by the addition",
-          diagnostic: "required TypeScript job ts-retired-checks is missing",
-        },
-        {
-          id: "tests/checks/ci-wiring.test.ts",
-          kind: "suite",
-          filter: "the triggers and the twenty-five jobs keep their posture",
-          diagnostic: "Expected length: 25",
-        },
-        {
-          id: "tests/gate/changeset-precheck-wiring.test.ts",
-          kind: "suite",
-          filter: "the job set is unchanged and both pre-check jobs fetch the base",
-          diagnostic: "ts-retired-checks",
-        },
-        {
-          id: "tests/checks/milestone-workflow.test.ts",
-          kind: "suite",
-          filter: "the existing invariant scanners stay unchanged and green",
-          diagnostic: "required TypeScript job ts-retired-checks is missing",
-        },
-        {
-          id: "tests/checks/doc-conformance.test.ts",
-          kind: "suite",
-          filter:
-            "the pin fixture matches the live workflow and the five-package minor changeset exists",
-          diagnostic: "the ci.yml job set is not twenty-five jobs",
-        },
-      ],
-      RETIRED_SURFACE_GREEN,
-    );
-  }, 180_000);
+    exerciseFault({
+      name: "fault 2",
+      mutate: mutateFault2,
+      expectedRed: {
+        "scripts/checks/ci-topology.ts": "required TypeScript job ts-retired-checks is missing",
+        "tests/checks/ci-checks.test.ts": "ts-retired-checks",
+        "tests/structure/ci-topology-pin.test.ts": "ci.yml: job ts-retired-checks is missing",
+        "tests/checks/merge-suite-discovery.test.ts": "ts-retired-checks",
+        "tests/checks/namespace-gate-binding.test.ts":
+          "required TypeScript job ts-retired-checks is missing",
+        "tests/checks/privacy-ci-wiring.test.ts": "job set changed",
+        "tests/checks/license-ci-binding.test.ts":
+          "required TypeScript job ts-retired-checks is missing",
+        "tests/checks/id-prefix-register-binding.test.ts":
+          "required TypeScript job ts-retired-checks is missing",
+        "tests/checks/ci-wiring.test.ts": "Expected length: 25",
+        "tests/gate/changeset-precheck-wiring.test.ts": "ts-retired-checks",
+        "tests/checks/milestone-workflow.test.ts":
+          "required TypeScript job ts-retired-checks is missing",
+        "tests/checks/doc-conformance.test.ts": "the ci.yml job set is not twenty-five jobs",
+      },
+    });
+  }, 240_000);
 
   test("fault 3 removes the retired-phase check from the package.json check chain", () => {
     if (nestedMutationBattery()) return;
-    exerciseFault(
-      mutateFault3,
-      [
-        {
-          id: "tests/checks/ci-checks.test.ts",
-          kind: "suite",
-          filter:
-            "the aggregate chain keeps the GH-172 checks out and ends with the exports parity gate",
-          diagnostic: "retired-phase-callers.ts",
-        },
-        {
-          id: "tests/checks/privacy-ci-wiring.test.ts",
-          kind: "suite",
-          filter: "the aggregate check string is byte-unchanged and does not chain the guard",
-          diagnostic: "retired-phase-callers.ts",
-        },
-        {
-          id: "tests/checks/license-ci-binding.test.ts",
-          kind: "suite",
-          filter: "TC-LICREG-020",
-          diagnostic: "retired-phase-callers.ts",
-        },
-        {
-          id: "tests/checks/milestone-gate.test.ts",
-          kind: "suite",
-          filter:
-            "the five named checks, the tripwire and memory members, the three scan members, and the three trailing scans stay ordered",
-          diagnostic: "Expected: true",
-        },
-        {
-          id: "tests/gate/gate-wiring-invariants.test.ts",
-          kind: "suite",
-          filter: "the aggregate chain keeps its twenty-one declared argv vectors in order",
-          diagnostic: "retired-phase-callers.ts",
-        },
-        {
-          id: "tests/gate/changeset-precheck-wiring.test.ts",
-          kind: "suite",
-          filter:
-            "exactly one pre-check step sits immediately before the test step and the invariants survive",
-          diagnostic: "Expected: 21",
-        },
-      ],
-      [{ id: "scripts/checks/ci-topology.ts", kind: "script" }, ...RETIRED_SURFACE_GREEN],
-    );
-  }, 180_000);
+    exerciseFault({
+      name: "fault 3",
+      mutate: mutateFault3,
+      expectedRed: {
+        "tests/checks/ci-checks.test.ts": "retired-phase-callers.ts",
+        "tests/checks/privacy-ci-wiring.test.ts": "retired-phase-callers.ts",
+        "tests/checks/license-ci-binding.test.ts": "retired-phase-callers.ts",
+        "tests/checks/milestone-gate.test.ts": "Expected: true",
+        "tests/gate/gate-wiring-invariants.test.ts": "retired-phase-callers.ts",
+        "tests/gate/changeset-precheck-wiring.test.ts": "Expected: 21",
+      },
+    });
+  }, 240_000);
 
   test("fault 4 removes the documented ceo-loop.sh fallback from the temporary tree copy", () => {
     if (nestedMutationBattery()) return;
-    exerciseFault(
-      mutateFault4,
-      [
-        {
-          id: RETIRED_CONSUMER_SCRIPT,
-          kind: "script",
-          diagnostic: "scripts/ceo-loop.sh: the documented fallback is missing",
-        },
-        {
-          id: RETIRED_PHASE_SCRIPT,
-          kind: "script",
-          diagnostic: "scripts/ceo-loop.sh: the documented fallback is missing",
-        },
-        {
-          id: "tests/checks/retired-consumer-inventory.test.ts",
-          kind: "suite",
-          diagnostic: "scripts/ceo-loop.sh",
-        },
-        {
-          id: "tests/checks/retired-phase-callers.test.ts",
-          kind: "suite",
-          diagnostic: "scripts/ceo-loop.sh",
-        },
-      ],
-      [{ id: "scripts/checks/ci-topology.ts", kind: "script" }],
-    );
-  }, 120_000);
+    exerciseFault({
+      name: "fault 4",
+      mutate: mutateFault4,
+      expectedRed: {
+        [RETIRED_CONSUMER_SCRIPT]: "scripts/ceo-loop.sh: the documented fallback is missing",
+        [RETIRED_PHASE_SCRIPT]: "scripts/ceo-loop.sh: the documented fallback is missing",
+        [RETIRED_CONSUMER_SUITE_ID]: "scripts/ceo-loop.sh",
+        [RETIRED_PHASE_SUITE_ID]: "scripts/ceo-loop.sh",
+      },
+    });
+  }, 240_000);
 
   test("fault 5 regresses the v3 envelope writer to v2-only in the temporary copy", () => {
     if (nestedMutationBattery()) return;
-    exerciseFault(
-      mutateFault5,
-      [
-        {
-          id: RETIRED_CONSUMER_SCRIPT,
-          kind: "script",
-          diagnostic:
-            "packages/adapters/src/file/capsule.ts: the envelope writer no longer declares the v3 schema id",
-        },
-        {
-          id: "tests/checks/retired-consumer-inventory.test.ts",
-          kind: "suite",
-          filter: "the real tree is clean: four fallbacks exist and both envelope consumers agree",
-          diagnostic: "the envelope writer no longer declares the v3 schema id",
-        },
-      ],
-      [
-        { id: RETIRED_PHASE_SCRIPT, kind: "script" },
-        { id: "tests/checks/retired-phase-callers.test.ts", kind: "suite" },
-      ],
-    );
-  }, 120_000);
+    exerciseFault({
+      name: "fault 5",
+      mutate: mutateFault5,
+      expectedRed: {
+        [RETIRED_CONSUMER_SCRIPT]:
+          "packages/adapters/src/file/capsule.ts: the envelope writer no longer declares the v3 schema id",
+        [RETIRED_CONSUMER_SUITE_ID]: "the envelope writer no longer declares the v3 schema id",
+      },
+    });
+  }, 240_000);
 });
