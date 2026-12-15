@@ -1,0 +1,180 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-529
+branch: feat/GH-529/central-peak-defaults-profile-toggle
+status: FAIL
+summary: >-
+  Review round 1 on range main-tools...HEAD. The effective-policy resolver,
+  selection admission, watch rule lookup, status projection and eight current
+  truth pages are present and the targeted 15-file behaviour/check/structure
+  suite passes (354 pass / 0 fail, exit 0); lint change, lint plan, lint and
+  plan validate exit 0, and verify change exits 1 with verify.ledger.incomplete
+  (known capsule-era condition). Four material findings fail the round:
+  contract DEC-08/PH-01-S03 state the generated-schema days pin expects 3
+  schemas while the built schema and delivered test have 4 sites (RFIND-09);
+  status resolveProviderConfig skips full profile validation, so an invalid
+  profile branch referencing an undeclared provider exits 0 observed with a
+  synthetic inherited policy instead of failing closed config-invalid /
+  config.value.invalid (RFIND-10); production peak-window switch/revert events
+  lost providerName and the edge-wiring test assertions were weakened
+  (RFIND-11); and TC-04/PROOF-04 never tests the composition-edge unknown-zone
+  refusal for effective profile windows (RFIND-12). Two useful findings record
+  missing pm-notes phase completion evidence (RFIND-13) and a status spec
+  overclaim about unknown-zone refusal at the configuration edge (RFIND-14).
+  A full background pnpm check did not complete green: it was terminated after
+  30 minutes under shared-host load and git commit.gpgsign, with 11
+  environment/timeout failures already in the log (not a code finding; exit
+  143; log /tmp/pnpm-check.log; the sampled failing range-gate test passes 3/3
+  with GIT_CONFIG_GLOBAL=/dev/null). Obligation mutate refused because no fault
+  set is declared under .jaiship/mutation.
+severity_breakdown:
+  critical: 0
+  high: 4
+  medium: 1
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    finding_ref: RFIND-09
+    severity: high
+    confidence: high
+    category: contract
+    location: doc/changes/2026-12/2026-12-15--GH-529--central-peak-defaults-profile-toggle/chg-GH-529-contract.yaml:182
+    message: >-
+      DEC-08 (line 111) and PH-01-S03 (line 182) state the generated-schema
+      days pin in tests/structure/provider-peak-days-contract.test.ts expects 3
+      schemas (provider.entries peak, profile peakWindows, peakDefaults
+      windows), but the built schema has 4 days sites including
+      profile peakPolicy.override.windows and the delivered test asserts
+      toHaveLength(4) at line 235; a direct schema walk reports 4 paths. The
+      contract rests on a false count. Materiality material.
+    suggestion: >-
+      Revise DEC-08 and PH-01-S03 to name all 4 schema sites (provider entry
+      peak, profile peakWindows, peakPolicy.override windows, peakDefaults
+      windows) and the 2 -> 4 pin update; the delivered test and implementation
+      are already correct.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    finding_ref: RFIND-10
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/edge.ts:6602
+    message: >-
+      Status resolveProviderConfig calls parseProfileConfiguration plus
+      resolveEffectivePeakPolicy only and never validateProfileConfiguration or
+      parseAndValidateProfileConfiguration. Reproduced with a scratch status
+      harness whose profile references undeclared provider "ghost" and has no
+      peakPolicy: status exited 0 with providers.state observed and peakPolicies
+      [{profile: p, mode: inherited, windowCount: 0, graceSeconds: 0}] instead
+      of failing closed with reason config-invalid and failureCode
+      config.value.invalid as AC-05/PROOF-05/TC-05 require (never
+      provider.profile.invalid). Materiality material.
+    suggestion: >-
+      Use parseAndValidateProfileConfiguration(snapshot.value.config.values,
+      parsed.config) or call validateProfileConfiguration and map its refusal
+      to reason config-invalid / failureCode config.value.invalid; add a
+      semantically invalid profile-branch test (undeclared provider or tier)
+      beside the malformed peakPolicy case.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    finding_ref: RFIND-11
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/edge.ts:6249
+    message: >-
+      lifecycleProvider is set only when probe.probe(name).available is false,
+      but createResolvedProviderProbe now leaves entry-peak evaluation to the
+      effective profile policy (DEC-04). A base profile made ineligible by an
+      inherited/converted peak window therefore switches and reverts without
+      providerName; the production wiring test removed providerName "p0" from
+      the profile.switched and profile.reverted evidence expectations
+      (tests/behaviour/provider-profile-edge-wiring.test.ts:362-367,401-406,
+      where the revert assertion now checks revertCondition instead). Spec
+      feature-provider-profiles.md:68 says the switch event carries the
+      unavailable provider and :70 says revert names the recovering provider,
+      and NG-04 forbids changing event evidence semantics beyond switching the
+      rule source. Materiality material.
+    suggestion: >-
+      Preserve provider attribution for peak-window switch and revert evidence
+      (derive the lifecycle provider from the refused profile's effective peak
+      window source instead of only probe unavailability) and restore the
+      providerName assertions.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    finding_ref: RFIND-12
+    severity: high
+    confidence: high
+    category: coverage
+    location: tests/behaviour/provider-peak-policy-config.test.ts:520
+    message: >-
+      PROOF-04/TC-04 require proving that grammar-valid Mars/Olympus is refused
+      provider.peak.zone-unknown at the composition edge, but the new TC-04
+      test only parses the override and asserts effectivePeakPolicyZoneNames
+      equals ["Mars/Olympus"]. No test calls unknownProviderPeakZone with a
+      profile effective window (grep finds only the content-inventory
+      allowance), and the pre-existing provider-entrypoint-reachability profile
+      test uses an entry peak only, so the PH-02-S02 profiles branch at
+      edge.ts:3562-3574 and its production call sites are unproven and a
+      requiredForMerge proof predicate is not established. Materiality
+      material.
+    suggestion: >-
+      Add a composition-edge test driving provider profile resolve (or the
+      unknown-zone preflight helper) with an override and an inherited
+      effective-window configuration carrying Mars/Olympus, asserting
+      provider.peak.zone-unknown before evaluation and never UTC.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    finding_ref: RFIND-13
+    severity: low
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-15--GH-529--central-peak-defaults-profile-toggle/chg-GH-529-pm-notes.yaml:1
+    message: >-
+      Plan completion evidence is missing: pm-notes has no notes entries for
+      PH-01, PH-02 or PH-03 naming the phase id, derived phase commit and test
+      result, though all 9 step.done events exist (events.jsonl sequences
+      59-78). Plan audit gap EVIDENCE_MISSING. Materiality useful.
+    suggestion: >-
+      Record one pm-notes notes entry per completed phase naming the phase id,
+      phase commit and test result; per GH-527/GH-519 precedent this is a
+      useful process gap, not a round blocker.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    finding_ref: RFIND-14
+    severity: medium
+    confidence: high
+    category: contract
+    location: doc/spec/features/feature-status-digest.md:241
+    message: >-
+      The page says an effective-policy zone the composition cannot resolve
+      still refuses provider.peak.zone-unknown at the configuration edge, but
+      status resolveProviderConfig has no zone preflight: a scratch status
+      harness with an override timezone Mars/Olympus exited 0 and projected
+      providers.state observed with peakPolicies [{profile: p, mode:
+      overridden, windowCount: 1, graceSeconds: 60}]. The provider
+      resolve/selection edges do preflight, so this is a scoped wording/behavior
+      overclaim in one spec page. Materiality useful.
+    suggestion: >-
+      Either add effective-zone preflight to the status provider config read
+      with its refusal mapping, or narrow the sentence to the provider profile
+      resolve/selection edge, and add a test pinning the chosen behavior.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-15T12:38:55Z
+next_step: RETURN_TO_DELIVERY

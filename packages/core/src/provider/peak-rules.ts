@@ -25,10 +25,24 @@
 import {
   PROVIDER_DEFAULT_ZONE,
   PROVIDER_PEAK_DAYS,
+  type EffectivePeakPolicy,
+  type ProfilePeakPolicy,
+  type ProfilePeakPolicyOverride,
+  type ProviderConfiguration,
   type ProviderProfilePeakRules,
   type ProviderProfilePeakWindow,
+  type ProviderZoneFacts,
 } from "#contracts";
-import { isZoneNameGrammar, normaliseZoneName, parsePeakDays } from "./peak.js";
+import {
+  isZoneNameGrammar,
+  localSecondsOfDay,
+  normaliseZoneName,
+  parsePeakDays,
+  peakDayGoverns,
+  peakWindowEndInstantMs,
+  peakWindowEndSeconds,
+  peakWindowOpenSeconds,
+} from "./peak.js";
 
 /** The classified configuration identity the rule validation reuses. */
 export const PEAK_RULES_ERROR_CODE = "provider.profile.invalid" as const;
@@ -195,4 +209,227 @@ export const parseProfilePeakWindows = (value: unknown, field = "peakWindows"): 
     );
   }
   return { ok: true, rules: { windows, graceSecondsDefault, graceSecondsMax } };
+};
+
+/** The parse outcome for one profile's declared `peakPolicy` branch (GH-529). */
+export type ProfilePeakPolicyParseResult =
+  | { readonly ok: true; readonly policy: ProfilePeakPolicy }
+  | { readonly ok: false; readonly failure: PeakRulesFailure };
+
+const policyFailure = (field: string, detail: string): ProfilePeakPolicyParseResult => ({
+  ok: false,
+  failure: { code: PEAK_RULES_ERROR_CODE, detail, field },
+});
+
+/**
+ * Parse one profile's declared `peakPolicy` branch (GH-529, DEC-02): exact keys
+ * `enabled` (boolean) and `override` (same shape and validation as legacy
+ * `peakWindows`). `override` replaces inherited defaults fail-closed; dual
+ * override with legacy `peakWindows` is refused by the profile parser.
+ */
+export const parseProfilePeakPolicy = (
+  value: unknown,
+  field: string,
+): ProfilePeakPolicyParseResult => {
+  if (!isRecord(value)) return policyFailure(field, `${field} must be an object`);
+  for (const key of Object.keys(value)) {
+    if (key !== "enabled" && key !== "override") {
+      return policyFailure(`${field}.${key}`, `${field}.${key} is not declared`);
+    }
+  }
+  let enabled: boolean | undefined;
+  if (value.enabled !== undefined) {
+    if (typeof value.enabled !== "boolean") {
+      return policyFailure(`${field}.enabled`, `${field}.enabled must be a boolean`);
+    }
+    enabled = value.enabled;
+  }
+  let override: ProfilePeakPolicyOverride | undefined;
+  if (value.override !== undefined) {
+    const parsed = parseProfilePeakWindows(value.override, `${field}.override`);
+    if (!parsed.ok) return { ok: false, failure: parsed.failure };
+    override = { graceSeconds: parsed.rules.graceSecondsDefault, windows: parsed.rules.windows };
+  }
+  return {
+    ok: true,
+    policy: {
+      ...(enabled === undefined ? {} : { enabled }),
+      ...(override === undefined ? {} : { override }),
+    },
+  };
+};
+
+/** The input shape effective policy resolution needs from one profile. */
+export type EffectivePeakPolicyInput = {
+  readonly name: string;
+  readonly providers: readonly string[];
+  readonly peakWindows?: ProviderProfilePeakRules;
+  readonly peakPolicy?: ProfilePeakPolicy;
+};
+
+/** The effective policy resolution outcome (GH-529). */
+export type EffectivePeakPolicyResult =
+  | { readonly ok: true; readonly policy: EffectivePeakPolicy }
+  | { readonly ok: false; readonly failure: PeakRulesFailure };
+
+const effectiveFailure = (field: string, detail: string): EffectivePeakPolicyResult => ({
+  ok: false,
+  failure: { code: PEAK_RULES_ERROR_CODE, detail, field },
+});
+
+/** Convert one legacy provider entry peak into the profile window grammar. */
+const convertLegacyEntryPeak = (peak: {
+  readonly timezone: string;
+  readonly startSecondsOfDay: number;
+  readonly endSecondsOfDay: number;
+  readonly bufferSeconds: number;
+  readonly days?: readonly (typeof PROVIDER_PEAK_DAYS)[number][];
+}): ProviderProfilePeakWindow => ({
+  timezone: peak.timezone,
+  startSecondsOfDay: peak.startSecondsOfDay,
+  endSecondsOfDay: peak.endSecondsOfDay,
+  multiplier: 1,
+  bufferBeforeSeconds: peak.bufferSeconds,
+  bufferAfterSeconds: 0,
+  ...(peak.days === undefined ? {} : { days: [...peak.days] }),
+});
+
+/**
+ * Resolve one profile's effective peak policy (GH-529, DEC-03, DEC-04).
+ *
+ * Precedence: disabled (`peakPolicy.enabled === false`) is highest; then an
+ * explicit override (legacy `peakWindows` or `peakPolicy.override`) replaces
+ * inherited defaults completely; else inherited unions the nominated
+ * providers' central `peakDefaults` entries in profile order, converting a
+ * legacy entry peak when no central entry exists. Duplicate span+days across
+ * contributing providers and a grace above the derived maximum refuse
+ * fail-closed. Conversion only contributes windows and never lowers the
+ * central-derived grace bound.
+ */
+export const resolveEffectivePeakPolicy = (
+  input: EffectivePeakPolicyInput,
+  providers: Pick<ProviderConfiguration, "entries" | "peakDefaults">,
+): EffectivePeakPolicyResult => {
+  const prefix = `profiles.${input.name}`;
+  if (input.peakPolicy?.enabled === false) {
+    return { ok: true, policy: { mode: "disabled", enabled: false } };
+  }
+  if (input.peakPolicy?.override !== undefined) {
+    const parsed = parseProfilePeakWindows(
+      input.peakPolicy.override,
+      `${prefix}.peakPolicy.override`,
+    );
+    if (!parsed.ok) return { ok: false, failure: parsed.failure };
+    return {
+      ok: true,
+      policy: { mode: "overridden", enabled: true, rules: parsed.rules },
+    };
+  }
+  if (input.peakWindows !== undefined) {
+    return {
+      ok: true,
+      policy: { mode: "overridden", enabled: true, rules: input.peakWindows },
+    };
+  }
+  const windows: ProviderProfilePeakWindow[] = [];
+  const centralWindows: ProviderProfilePeakWindow[] = [];
+  const centralGrace: number[] = [];
+  const seen = new Set<string>();
+  for (const providerName of input.providers) {
+    const defaults = providers.peakDefaults?.[providerName];
+    const entry = providers.entries[providerName];
+    const contributed: ProviderProfilePeakWindow[] =
+      defaults !== undefined
+        ? [...defaults.windows]
+        : entry?.peak === undefined
+          ? []
+          : [convertLegacyEntryPeak(entry.peak)];
+    if (defaults !== undefined) centralGrace.push(defaults.graceSeconds);
+    for (const window of contributed) {
+      const span = `${window.startSecondsOfDay}:${window.endSecondsOfDay}`;
+      const normalisedDays = (window.days ?? PROVIDER_PEAK_DAYS).join(",");
+      const identity = `${span}|${normalisedDays}`;
+      if (seen.has(identity)) {
+        return effectiveFailure(
+          `${prefix}.providers`,
+          `${prefix}.providers inherits duplicate peak window span (${span}) from multiple providers`,
+        );
+      }
+      seen.add(identity);
+      windows.push(window);
+      if (defaults !== undefined) centralWindows.push(window);
+    }
+  }
+  const hasCentral = centralGrace.length > 0;
+  const graceSecondsDefault = hasCentral ? Math.min(...centralGrace) : 0;
+  const graceSecondsMax = hasCentral ? deriveGraceSecondsMax(centralWindows) : 0;
+  if (graceSecondsDefault > graceSecondsMax) {
+    return effectiveFailure(
+      `${prefix}.providers`,
+      `${prefix} inherited graceSeconds ${graceSecondsDefault} exceeds the derived maximum ${graceSecondsMax}`,
+    );
+  }
+  return {
+    ok: true,
+    policy: {
+      mode: "inherited",
+      enabled: true,
+      rules: { windows, graceSecondsDefault, graceSecondsMax },
+    },
+  };
+};
+
+/** The rules an effective policy contributes, or undefined when disabled/absent. */
+export const effectivePeakRulesOf = (
+  policy: EffectivePeakPolicy | undefined,
+): ProviderProfilePeakRules | undefined =>
+  policy === undefined || !policy.enabled ? undefined : policy.rules;
+
+/** Distinct declared zone names across an effective policy's enabled windows. */
+export const effectivePeakPolicyZoneNames = (
+  policy: EffectivePeakPolicy | undefined,
+): readonly string[] => {
+  const rules = effectivePeakRulesOf(policy);
+  if (rules === undefined) return [];
+  const zones: string[] = [];
+  for (const window of rules.windows) {
+    if (!zones.includes(window.timezone)) zones.push(window.timezone);
+  }
+  return zones;
+};
+
+/** The buffer-inclusive open state and end instant of one effective window. */
+export type EffectivePeakWindowDecision = {
+  readonly open: boolean;
+  readonly windowEndMs: number;
+};
+
+/**
+ * Evaluate one profile-grammar window at an instant through bound zone facts
+ * (GH-529): the same buffer-inclusive open/end arithmetic as the in-flight
+ * watch, shared by selection admission and edge zone preflight consumers.
+ */
+export const evaluateEffectivePeakWindow = (
+  window: ProviderProfilePeakWindow,
+  nowMs: number,
+  zoneFacts: ProviderZoneFacts,
+): EffectivePeakWindowDecision => {
+  const windowEndMs = peakWindowEndInstantMs(nowMs, zoneFacts, {
+    endSecondsOfDay: window.endSecondsOfDay,
+    bufferAfterSeconds: window.bufferAfterSeconds,
+  });
+  if (!peakDayGoverns(window, nowMs, zoneFacts)) return { open: false, windowEndMs };
+  const second = localSecondsOfDay(
+    nowMs,
+    zoneFacts.offsetSecondsAt(Math.floor(nowMs / 1_000) * 1_000),
+  );
+  const open = peakWindowOpenSeconds({
+    startSecondsOfDay: window.startSecondsOfDay,
+    bufferBeforeSeconds: window.bufferBeforeSeconds,
+  });
+  const end = peakWindowEndSeconds({
+    endSecondsOfDay: window.endSecondsOfDay,
+    bufferAfterSeconds: window.bufferAfterSeconds,
+  });
+  return { open: second >= open && second < end, windowEndMs };
 };

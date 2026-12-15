@@ -217,6 +217,14 @@ const PROVIDER_PROFILE_PEAK_WINDOWS = {
   },
 } as const satisfies CatalogField;
 
+const PROVIDER_PROFILE_PEAK_POLICY = {
+  type: "object",
+  fields: {
+    enabled: { type: "boolean", default: true },
+    override: PROVIDER_PROFILE_PEAK_WINDOWS,
+  },
+} as const satisfies CatalogField;
+
 const PROVIDER_PROFILE_VALUE = {
   type: "object",
   required: true,
@@ -226,6 +234,7 @@ const PROVIDER_PROFILE_VALUE = {
     seats: { type: "record", value: PROVIDER_PROFILE_SEAT, required: true },
     agentOverrides: { type: "record", value: { type: "string" } },
     peakWindows: PROVIDER_PROFILE_PEAK_WINDOWS,
+    peakPolicy: PROVIDER_PROFILE_PEAK_POLICY,
   },
 } as const satisfies CatalogField;
 
@@ -802,6 +811,9 @@ export const PRODUCTION_CATALOG = {
       entries: { type: "record", value: PROVIDER_ENTRY_VALUE },
       chains: { type: "record", value: PROVIDER_CHAIN_VALUE },
       profiles: PROVIDER_PROFILES,
+      // GH-529 DEC-01: central per-provider peak defaults, dynamic by provider
+      // name, using the same declared window shape as profile peakWindows.
+      peakDefaults: { type: "record", value: PROVIDER_PROFILE_PEAK_WINDOWS },
       budgets: { type: "record", value: PROVIDER_BUDGET_VALUE },
     },
   },

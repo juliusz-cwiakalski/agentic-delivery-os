@@ -5568,7 +5568,15 @@
       "retroEvidenceArtifactName",
       "retroEvidenceLockPath",
       "retroEvidencePath",
-      "validateTaxonomy"
+      "validateTaxonomy",
+      "EffectivePeakPolicy",
+      "PROFILE_PEAK_POLICY_MODES",
+      "ProfilePeakPolicy",
+      "ProfilePeakPolicyMode",
+      "ProfilePeakPolicyOverride",
+      "ProviderPeakDefaults",
+      "STATUS_MAX_PROFILE_PEAK_POLICIES",
+      "StatusProfilePeakPolicy"
     ],
     "install.ts": [
       "INSTALL_DEFINITIONS_CONDITIONS",
@@ -6506,7 +6514,12 @@
       "ProviderWatchMappingPort",
       "ProviderWatchNormalization",
       "ProviderWatchSnapshot",
-      "ProviderWatchTarget"
+      "ProviderWatchTarget",
+      "EffectivePeakPolicy",
+      "PROFILE_PEAK_POLICY_MODES",
+      "ProfilePeakPolicy",
+      "ProfilePeakPolicyMode",
+      "ProfilePeakPolicyOverride"
     ],
     "provider.ts": [
       "ANNOUNCEMENT_CODES",
@@ -6592,7 +6605,8 @@
       "QuotaSnapshot",
       "QuotaTransport",
       "QuotaTransportRequest",
-      "QuotaTransportResult"
+      "QuotaTransportResult",
+      "ProviderPeakDefaults"
     ],
     "queue-ready.ts": [
       "QUEUE_READY_ASSOCIATED_COUNT_RANGE",
@@ -7410,7 +7424,9 @@
       "StatusTrackerFamilyState",
       "StatusTrackerItem",
       "StatusTypedQuestionItem",
-      "StatusWorkItemRead"
+      "StatusWorkItemRead",
+      "STATUS_MAX_PROFILE_PEAK_POLICIES",
+      "StatusProfilePeakPolicy"
     ],
     "steer.ts": [
       "STEER_COMPLETION_PAYLOAD_SCHEMA",

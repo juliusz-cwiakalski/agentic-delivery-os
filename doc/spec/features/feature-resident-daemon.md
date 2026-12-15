@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-RESIDENT-DAEMON
 status: Current
 created: 2026-11-08
-last_updated: 2026-12-13
+last_updated: 2026-12-15
 owners: ["engineering"]
 service: delivery-os
 summary: "The resident dispatch daemon: the start/stop/status/install family, composed unconditionally and mounted at the production entrypoint, with a signal-owned foreground lifetime, the composing pid recorded, a brand-derived install identity, and queue/lanes degradation derived from durable state, fence-style single-instance ownership, durable instance/heartbeat/lane/reconciliation/preemption records, control protocol v1 over stdio and unix with the published six-topic event taxonomy v2 (two snapshot topics, four event topics with every declared kind emitted including `queue.graph/remove` and the peak-pause kinds `stop`/`parked`/`resumed`/`park-edge`, the eight-field envelope, per-lane sequence, overflow-to-repoll carriage, and the unknown-topic refusal), state-mediated truth and the daemon-down one-shot surface, startup reconciliation, lane supervision through the composed lane-launch planner and lane executor seam with the conditional owner-hold and per-ref single-flight claim guarantees, the supervision-supplied profile-window watch with bounded-grace in-flight peak parking, classification-routed window-end resume, and the composition-fact peak-enforcement read, the external-effect protocol with message-independent commit crash safety, safe-boundary preemption, bounded live watch, per-platform polling, the optional systemd user unit, the daemon-path dispatch attempt record, and the resident state service's async outbox drain with its per-loaded-shard loop, bounded in-flight, durable attempt count and backoff, dead-letter bound, per-shard lag and `state outbox` inspection and replay, and the state service's composed archive-and-active migration, idempotent `ensure` and status guidance that names the fixing command."
 links:
-  related_changes: ["GH-238", "GH-239", "GH-241", "GH-280", "GH-284", "GH-286", "GH-288", "GH-290", "GH-292", "GH-294", "GH-295", "GH-293", "GH-347", "GH-348", "GH-350", "GH-404", "GH-412", "GH-413", "GH-436", "GH-487", "GH-489", "GH-490", "GH-518"]
+  related_changes: ["GH-238", "GH-239", "GH-241", "GH-280", "GH-284", "GH-286", "GH-288", "GH-290", "GH-292", "GH-294", "GH-295", "GH-293", "GH-347", "GH-348", "GH-350", "GH-404", "GH-412", "GH-413", "GH-436", "GH-487", "GH-489", "GH-490", "GH-518", "GH-529"]
   related_decisions: ["TDR-0025", "TDR-0029", "TDR-0030", "TDR-0049", "ADR-0013", "TDR-0056", "TDR-0057", "TDR-0090", "TDR-0092", "TDR-0093"]
   contracts:
     - "packages/core/src/contracts/daemon.ts"
@@ -403,7 +403,12 @@ The supervision cycle runs the profile-window watch once per cycle, before
 action handling, when the composition supplies the peak-pause ports; a
 composition without them keeps the delivered cycle unchanged. The watch reads
 each in-flight lane's recorded provider profile nomination and only that
-profile's declared `peakWindows` rules ([Provider Peak Pausing](feature-peak-pausing.md)):
+profile's effective resolved peak-policy rules — inherited from nominated
+providers' central `provider.peakDefaults` (with a legacy provider entry peak
+converted only when that provider has no central default), overridden by
+`peakPolicy.override` or legacy `peakWindows`, or disabled by
+`peakPolicy.enabled: false`
+([Provider Peak Pausing](feature-peak-pausing.md)):
 a window whose day set does not govern the instant's declared-zone civil weekday is
 skipped and the scan continues to the next declared window, and when a governing
 window is open on its declared zone's clock (buffer included), every
@@ -411,7 +416,8 @@ in-flight lane nominated to it receives a bounded-grace stop — the deadline is
 recorded and can never outlast the window buffer — and the lane lands parked
 with cause `peak-window`, the profile named, and `until` at the effective
 window end, as one `queue.park` record appended under one fence, exactly once
-per episode. The park carries the closed preservation classification
+per episode. A disabled profile contributes no rules and produces no stop while
+a sibling enabled profile still parks at the same instant. The park carries the closed preservation classification
 `preserved | session-state-not-preserved`; a preservation failure never
 refuses the park and never extends the grace. Lanes on other providers are
 untouched: the decision reads the nomination and that profile's window state
