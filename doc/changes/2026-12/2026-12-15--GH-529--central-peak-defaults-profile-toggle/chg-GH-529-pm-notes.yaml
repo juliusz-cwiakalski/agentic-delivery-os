@@ -157,3 +157,77 @@ notes:
       valid/readyForDevelopment=true.
     type: info
     date: "2026-12-15"
+  - text: >-
+      PH-01 complete (coder): steps PH-01-S01 (9319c5ad8), PH-01-S02
+      (728b98d8b), PH-01-S03 (99e61fc80); phase commit b2b136a2e. Added
+      provider.peakDefaults catalog and DeepSeek defaults, profile peakPolicy
+      shape, typed contracts and effective-policy resolver; updated contract
+      pins, fixtures and new policy-config suite. Test result: pnpm
+      typecheck exit 0; PH-01 policy/config suites green (targeted gates log
+      gh529-targeted-gates.log); full pnpm test on host-hit gpgsign/timeout
+      failures only (log gh529-ph01-test.log). Handover not required.
+    type: info
+    date: "2026-12-15"
+  - text: >-
+      PH-02 complete (coder): steps PH-02-S01 (36d32d260), PH-02-S02
+      (fcd6f36d8), PH-02-S03 (7991efc2b); phase commit 179f388a6. Wired
+      effective policy into profile selection admission, daemon/dispatch
+      watch and status peakPolicies projection; added unified-enforcement
+      and status-peak-policy suites and updated pins; path-synced
+      tests/checks/provider-zone-refusal.test.ts. Test result: targeted
+      gates 195 pass / 0 fail across 8 files (gh529-targeted-gates.log);
+      typecheck/lint/format exit 0. Handover not required.
+    type: info
+    date: "2026-12-15"
+  - text: >-
+      PH-03 complete (doc-syncer + coder): steps PH-03-S01 (457e37969,
+      reopened 5c247bfe9 and re-landed as doc-syncer 6607504a1), PH-03-S02
+      (1528977c3); phase commit 5f25d0b78; handover confirmed in
+      chg-GH-529-handovers.yaml (delivery complete 1a0bdddea; post-delivery
+      fixes b22bad0f1, 4ebfc5b3f). Reconciled eight current-truth docs and
+      doc-conformance pins, added lockstep five-package minor changeset.
+      Test result: targeted gates 195 pass / 0 fail across 8 files; doc
+      reconciliation suites 105 pass; doc-distribution guard pass
+      (gh529-targeted-gates.log).
+    type: info
+    date: "2026-12-15"
+  - text: >-
+      Review round 1: FAIL (record code-review/review-iter-1.yaml; verdict
+      commit 5c97a3dcd; range main-tools..HEAD). Four material findings
+      grouped by root cause: (a) contract count drift RFIND-09 contract/material
+      — DEC-08/PH-01-S03 claim the generated-schema days pin expects 3
+      schemas while the schema and delivered test have 4 (incl
+      peakPolicy.override); (b) status edge validation and peak attribution
+      RFIND-10 code/material — status resolveProviderConfig skips
+      validateProfileConfiguration so an invalid profile branch (undeclared
+      provider ghost) exits 0 observed instead of config-invalid /
+      config.value.invalid; RFIND-11 code/material — peak-window
+      switch/revert lost providerName and edge-wiring assertions were
+      weakened; (c) coverage RFIND-12 coverage/material — TC-04 only tests
+      zone enumeration, no composition-edge unknownProviderPeakZone test for
+      profile effective windows (PROOF-04 unproven); useful findings
+      RFIND-13 process (pm-notes lacked PH-01..PH-03 phase evidence; fixed in
+      the three entries above) and RFIND-14 contract (feature-status-digest.md:241
+      overclaims unknown-zone refusal at the status configuration edge).
+      Reopened `delivery` with `workflow reopen GH-529 delivery --reason
+      RFIND-10`; remediation delegated to @contract-author (RFIND-09/14
+      contract wording/decision) and @coder (RFIND-10/11/12/14 code, tests,
+      docs). Targeted suites on reviewed head: 15 files 354 pass / 0 fail;
+      lint change/plan/plan validate exit 0; verify change exit 1
+      verify.ledger.incomplete (capsule-era known).
+    type: info
+    date: "2026-12-15"
+  - text: >-
+      Retro on review round 1: the status edge's new profile projection path
+      validated only parse+resolve, not full profile validation, and lost
+      provider attribution when the entry-peak probe stopped evaluating
+      peaks; the new unknown-zone edge branch was not exercised by a
+      composition-edge test; the contract's schema-count claim drifted from
+      the generated schema; and phase completion evidence was not recorded
+      immediately after PH-01..PH-03. Preventive rule: when a probe or rule
+      source changes, re-check every finding that referenced its old
+      semantics (switch/revert evidence) and add an edge-level test for each
+      new refusal branch; record phase pm-notes evidence at the phase
+      boundary, not at review.
+    type: retro
+    date: "2026-12-15"
