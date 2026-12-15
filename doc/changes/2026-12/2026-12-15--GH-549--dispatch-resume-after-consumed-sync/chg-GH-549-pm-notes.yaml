@@ -1,0 +1,24 @@
+change_id: GH-549
+title: "dispatch resume refuses queue.sync-budget-exhausted after the lane consumed its one sync"
+branch: fix/GH-549/dispatch-resume-after-consumed-sync
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Intake 2026-12-15. Ticket GH-549 is OPEN, labels `bug`, `change`, `priority:high`, milestone `M6: Efficient change delivery` attached. No change folder existed and the checkout was a detached HEAD at main-tools tip 5f766bfa5; branch `fix/GH-549/dispatch-resume-after-consumed-sync` created from that tip. Scope from the ticket: `jaiship dispatch <ref> --resume-prompt ...` fails at the lease claim with `queue.sync-budget-exhausted` (detail `lane:<ref>; iteration:1`) for any lane whose `dispatch.lane-sync` family already carries a consumed `iteration`, so a lane cannot be resumed after its pre-PR sync. Expected: a resume of an already-existing lane (same ref, same worktree/attempt family) must not be blocked by the consumed merge budget — the budget bounds completed merges, not resumptions; either admit resume through claimLease despite consumed sync while keeping the fresh-dispatch refusal, or add an explicit typed recovery path. Regression test: dispatch a lane, run a sync that consumes iteration 1, then resume via `dispatch <ref> --resume-prompt` and assert admission (or an actionable recoverable refusal). Cross-check against `doc/spec/**`: feature-dispatch-engine.md (admission order step 4, refusal table, lane lease and admission section) and feature-scheduling-engine.md state a requesting ref whose own lane-sync family carries a consumed iteration is refused `queue.sync-budget-exhausted` on every claim, and feature-result-contract.md documents the row; the ticket changes that contract for a resume of an existing lane, so these current-truth pages and the dispatch production composition need reconciliation. No blocking human question identified; the contract author records the design decision."
+    type: info
+    date: "2026-12-15"
+  - text: "Intake completed and contract authored by @contract-author through the `contract` family to revision 2 (commits cc7bab8b5 set, 27a9de6db add): 5 criteria, 11 verified facts, 4 decisions + 3 open questions with defaults, 6 proofs / 5 tests, 2 phases / 6 steps (PH-01 claim resume fact + CLI/production threading + regression tests; PH-02 spec/pin reconciliation + five-package minor changeset). Flags confirmed: thin-coverage (packages/**/src/**) and irreversible (.changeset/** rollback plan: revert single commit; owner sign-off still owed); shape flagged. `workflow next` recorded intake completion after reading the tracker ticket; state now contract."
+    type: info
+    date: "2026-12-15"
