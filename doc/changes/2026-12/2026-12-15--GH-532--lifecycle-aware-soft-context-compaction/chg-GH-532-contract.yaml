@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-532"
-revision: 9
-generatedBy: "contract add@0.1.0"
+revision: 10
+generatedBy: "contract revise@0.1.0"
 title: "Lifecycle-aware soft context compaction at phase and milestone boundaries"
 kind: "feature"
 changeType: "feat"
@@ -158,7 +158,7 @@ work:
         - {path: "tests/acceptance/compaction-boundary.acceptance.test.ts", edit: "add"}
       steps:
         - id: "PH-01-S01"
-          action: "Author tests/acceptance/compaction-boundary.acceptance.test.ts for the active security and data acceptance scope of AC-05: compaction config defaults, schema resolveConfig code-only type and unknown-key refusals, resolveCompactionSettings key-named positive-integer refusals, scope selector precedence and opt-out; separated usage observer and invocation port with final-step step done, workflow next and review verdict scope construction, no-port directive or attached port invocation; below-threshold, disabled, opted-out, unobserved and invalid usage producing no fabricated token count, directive, port call or telemetry; mid-phase, already-done and read-verb silence; and trigger-only host-local telemetry path, schema, 0700/0600 permissions, 4096-byte cap, aggregate-only fields and non-gating append failure. Keep the file compiling against the base using existing public surfaces and fixtures while leaving the behavior assertions red until the coder phases, and verify with ts-typecheck because the file is added by this phase."
+          action: "Author tests/acceptance/compaction-boundary.acceptance.test.ts for AC-05 before coder phases: config defaults and schema-vs-resolver refusal split, scope precedence and opt-out, separated usage observer and port, boundary directives and silence, no fabricated tokens, trigger-only telemetry permissions, bounds and non-gating failure. Keep it compiling on base; behavior stays red until implementation. Verify with ts-typecheck."
           verify: [{gate: "ts-typecheck"}]
       verify: [{gate: "ts-typecheck"}]
       dependsOn: []
