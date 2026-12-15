@@ -76,6 +76,24 @@ export type DaemonRuntimePorts = {
   readonly foreground?: boolean;
   /** Auto-run the wake loop when a wake source is injected; tests may disable it. */
   readonly autoRun?: boolean;
+  /** The daemon build identity passed to the state-service lifecycle ensure. */
+  readonly buildId?: string;
+  /**
+   * The optional resident state-service lifecycle seam (TDR-0095 D-1): ensure
+   * on the daemon build after a successful start, and stop on either stop mode.
+   * An opaque port; a runtime composed without it behaves as delivered.
+   */
+  readonly stateService?: {
+    readonly ensure: (buildId: string) => Promise<
+      | { readonly ok: true }
+      | {
+          readonly ok: false;
+          readonly code?: string;
+          readonly detail?: string;
+        }
+    >;
+    readonly stop: () => Promise<unknown>;
+  };
 };
 
 export type DaemonRuntimeFailure = {
@@ -407,6 +425,26 @@ export const createDaemonRuntime = (ports: DaemonRuntimePorts): DaemonRuntime =>
         socketReachable: server !== undefined,
         mode,
       };
+      if (ports.stateService !== undefined) {
+        let ensured:
+          | { readonly ok: true }
+          | { readonly ok: false; readonly code?: string; readonly detail?: string };
+        try {
+          ensured = await ports.stateService.ensure(ports.buildId ?? "");
+        } catch {
+          ensured = { ok: false, code: "daemon.state-recovery-failed" };
+        }
+        if (!ensured.ok) {
+          await server?.stop();
+          server = undefined;
+          releaseFailedStart(instance);
+          return {
+            ok: false,
+            code: ensured.code ?? "daemon.state-recovery-failed",
+            ...(ensured.detail === undefined ? {} : { detail: ensured.detail }),
+          };
+        }
+      }
       const startedAtMs = Date.parse(at);
       lastHeartbeatAtMs = startedAtMs;
       lastSupervisionAtMs = startedAtMs;
@@ -453,7 +491,14 @@ export const createDaemonRuntime = (ports: DaemonRuntimePorts): DaemonRuntime =>
       if (!appended.ok) return { ok: false, code: appended.code, detail: appended.path };
       await server?.stop();
       server = undefined;
-      ports.lock.remove(lockToken);
+      if (ports.stateService !== undefined) {
+        try {
+          await ports.stateService.stop();
+        } catch {
+          // The daemon stop still completes; no escalation past the port exists.
+        }
+      }
+      if (lockToken !== undefined) ports.lock.remove(lockToken);
       lockToken = undefined;
       state = undefined;
       return { ok: true, result: mode === "drain" ? "draining" : "stopped", detachedLanes };

@@ -12,6 +12,7 @@ import {
   createNodeProcessPort,
   createSupervisorAdapter,
 } from "@delivery-os/adapters/daemon";
+import { createNodeServiceEdge } from "@delivery-os/adapters/service";
 import {
   createControlServer,
   createDaemonRuntime,
@@ -28,6 +29,7 @@ import {
   readDaemonLanes,
   readDaemonStatus,
   readQueueEntries,
+  readStateServiceLock,
   recordDaemonDispatchResult,
   recordResumeIntent,
   resolveDaemonSettings,
@@ -76,7 +78,9 @@ import {
   LOCAL_CALLER_PRINCIPAL,
   QUEUE_MAX_ENTRIES,
   type Result,
+  STATE_SERVICE_LOCK_NAME,
   type StateRecord,
+  type StateServiceLockRecord,
   type StateStorePort,
   type SupervisorPort,
 } from "@delivery-os/core/contracts";
@@ -119,6 +123,12 @@ export const resolveProjectDaemonSettings = (
   });
 
 import type { DaemonCommandRuntime as CommandRuntime } from "./commands/daemon.js";
+import type { StateServiceCommandRuntime } from "./commands/state-service.js";
+
+/** TDR-0095 D-1.2 readiness and stop bounds, in milliseconds. */
+const SERVICE_START_TIMEOUT_MS = 5_000;
+const SERVICE_STOP_TIMEOUT_MS = 5_000;
+const SERVICE_POLL_MS = 50;
 
 export type DaemonComposition = {
   readonly store: StateStorePort;
@@ -213,6 +223,19 @@ export type DaemonComposition = {
   };
   /** The lane-liveness cadence; defaults to the heartbeat interval. */
   readonly livenessIntervalMs?: number;
+  /** The daemon build identity carried to the state-service lifecycle ensure. */
+  readonly buildId?: string;
+  /**
+   * The resident state-service runtime the lifecycle adapter reads the one
+   * status verdict and start-failure diagnosis from; absent keeps the delivered
+   * daemon without a state-service lifecycle.
+   */
+  readonly stateServiceRuntime?: Pick<StateServiceCommandRuntime, "status" | "migrate">;
+  /**
+   * The socket status probe the lifecycle adapter polls for readiness; present
+   * only beside `stateServiceRuntime` and `buildId`.
+   */
+  readonly stateServiceSocketProbe?: () => Promise<boolean>;
   /**
    * The dispatch lane composition (GH-239 F-10): the harness session port, the
    * execution-environment descriptor, and the declared environment names. When
@@ -535,6 +558,213 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
   // The unit's working directory: a project-scoped state root is derived from the
   // checkout, so the unit must run where the checkout identity resolves.
   const workingDirectory = composition.workingDirectory;
+  const stateServiceEdge = createNodeServiceEdge();
+  const stateServiceLockPath = `${stateDirectoryBinding}/${STATE_SERVICE_LOCK_NAME}`;
+  const readLiveServiceLock = (): StateServiceLockRecord | undefined => {
+    const record = readStateServiceLock(stateServiceEdge, stateServiceLockPath);
+    if (record === undefined) return undefined;
+    return processPort.isAlive(record.pid) ? record : undefined;
+  };
+  const probeStateServiceSocket = async (): Promise<boolean> => {
+    const probe = composition.stateServiceSocketProbe;
+    if (probe === undefined) return false;
+    try {
+      return await probe();
+    } catch {
+      return false;
+    }
+  };
+  const readStateServiceShard = async (): Promise<
+    | { readonly ok: true; readonly shard: "migrated" | "not-migrated" }
+    | { readonly ok: false; readonly code: string; readonly detail: string }
+  > => {
+    const runtime = composition.stateServiceRuntime;
+    if (runtime === undefined) {
+      return { ok: false, code: "state.service.unavailable", detail: "state-service-runtime-absent" };
+    }
+    try {
+      const read = await runtime.status();
+      if ("error" in read) {
+        return {
+          ok: false,
+          code: read.error.code,
+          detail: read.error.summary ?? read.error.code,
+        };
+      }
+      return {
+        ok: true,
+        shard: read.data.shard.state === "migrated" ? "migrated" : "not-migrated",
+      };
+    } catch {
+      return { ok: false, code: "state.service.unavailable", detail: "state-service-status-failed" };
+    }
+  };
+  const diagnoseStateServiceStart = async (): Promise<{
+    readonly code: string;
+    readonly detail: string;
+  }> => {
+    const runtime = composition.stateServiceRuntime;
+    if (runtime !== undefined) {
+      try {
+        const migrated = await runtime.migrate({ dryRun: true });
+        if ("error" in migrated) {
+          return {
+            code: migrated.error.code,
+            detail: migrated.error.summary ?? migrated.error.code,
+          };
+        }
+      } catch {
+        // Fall through to the generic named remedy.
+      }
+    }
+    return {
+      code: "state.service.unavailable",
+      detail:
+        "the state service exited before it became ready; run state service migrate once the cause " +
+        "is removed (move a corrupt or foreign backup aside first), or state verify and state salvage",
+    };
+  };
+  const waitStateServiceLockRelease = async (
+    token: string,
+    timeoutMs: number,
+  ): Promise<boolean> => {
+    const deadline = clock.nowMs() + timeoutMs;
+    while (clock.nowMs() < deadline) {
+      const current = readLiveServiceLock();
+      if (current === undefined || current.token !== token) return true;
+      await clock.sleep(SERVICE_POLL_MS);
+    }
+    const current = readLiveServiceLock();
+    return current === undefined || current.token !== token;
+  };
+  const stopStateServiceLock = async (
+    lock: StateServiceLockRecord,
+  ): Promise<{ readonly ok: true } | { readonly ok: false; readonly code: string; readonly detail: string }> => {
+    const signalled = processPort.signal(lock.pid, "SIGTERM");
+    if (!signalled.ok) {
+      return {
+        ok: false,
+        code: "state.service.unavailable",
+        detail: `the state service lock holder pid ${lock.pid} could not be signalled; run state service stop then retry`,
+      };
+    }
+    const released = await waitStateServiceLockRelease(lock.token, SERVICE_STOP_TIMEOUT_MS);
+    if (!released) {
+      return {
+        ok: false,
+        code: "state.lock.busy",
+        detail: `the state service lock held by pid ${lock.pid} did not release after SIGTERM; run state service stop then retry`,
+      };
+    }
+    return { ok: true };
+  };
+  const stateServiceLifecycle =
+    composition.stateServiceRuntime !== undefined &&
+    composition.stateServiceSocketProbe !== undefined &&
+    composition.buildId !== undefined
+      ? {
+          ensure: async (
+            buildId: string,
+          ): Promise<
+            | { readonly ok: true }
+            | { readonly ok: false; readonly code: string; readonly detail: string }
+          > => {
+            const existing = readLiveServiceLock();
+            if (existing !== undefined && existing.buildId === buildId) {
+              const deadline = clock.nowMs() + SERVICE_START_TIMEOUT_MS;
+              for (;;) {
+                if (await probeStateServiceSocket()) return { ok: true };
+                if (clock.nowMs() >= deadline) {
+                  return {
+                    ok: false,
+                    code: "state.service.unavailable",
+                    detail:
+                      `the state service (pid ${existing.pid}, build ${buildId}) holds a live lock ` +
+                      "but does not answer; run state service stop then retry",
+                  };
+                }
+                await clock.sleep(SERVICE_POLL_MS);
+              }
+            }
+            if (existing !== undefined) {
+              const stopped = await stopStateServiceLock(existing);
+              if (!stopped.ok) return stopped;
+              const lingering = readLiveServiceLock();
+              if (lingering !== undefined) {
+                return {
+                  ok: false,
+                  code: "state.lock.busy",
+                  detail: `a live state service lock remains (pid ${lingering.pid}); run state service stop then retry`,
+                };
+              }
+            }
+            // The one pre-spawn status verdict read decides whether the first
+            // start may be migrating unboundedly; empty-or-migrated readiness
+            // polls below read only the lock record and the socket probe.
+            const preSpawn = await readStateServiceShard();
+            const notMigrated = preSpawn.ok && preSpawn.shard === "not-migrated";
+            const spawnEnvironment =
+              composition.reentryEnvironment === undefined
+                ? { [composition.environmentName]: stateDirectoryBinding }
+                : {
+                    ...composition.reentryEnvironment,
+                    [composition.environmentName]: stateDirectoryBinding,
+                  };
+            const serviceEntry = composition.daemonEntry ?? composition.binary;
+            const spawned = processPort.spawnDetached({
+              entry: serviceEntry,
+              args: ["state", "service", "start", "--foreground"],
+              environment: spawnEnvironment,
+              ...(workingDirectory === undefined ? {} : { cwd: workingDirectory }),
+            });
+            if (spawned.pid === undefined) {
+              const diagnosis = await diagnoseStateServiceStart();
+              return { ok: false, code: diagnosis.code, detail: diagnosis.detail };
+            }
+            const spawnedPid = spawned.pid;
+            const boundedDeadline = notMigrated
+              ? undefined
+              : clock.nowMs() + SERVICE_START_TIMEOUT_MS;
+            let sawLiveLock = false;
+            for (;;) {
+              const current = readLiveServiceLock();
+              if (current !== undefined) sawLiveLock = true;
+              if (!processPort.isAlive(spawnedPid)) {
+                const diagnosis = await diagnoseStateServiceStart();
+                return { ok: false, code: diagnosis.code, detail: diagnosis.detail };
+              }
+              if (current === undefined && sawLiveLock) {
+                const diagnosis = await diagnoseStateServiceStart();
+                return { ok: false, code: diagnosis.code, detail: diagnosis.detail };
+              }
+              if (current !== undefined && current.buildId === buildId) {
+                if (await probeStateServiceSocket()) {
+                  if (!notMigrated) return { ok: true };
+                  const verdict = await readStateServiceShard();
+                  if (verdict.ok && verdict.shard === "migrated") return { ok: true };
+                }
+              }
+              if (boundedDeadline !== undefined && clock.nowMs() >= boundedDeadline) {
+                return {
+                  ok: false,
+                  code: "state.service.unavailable",
+                  detail:
+                    `the state service did not become ready within ${SERVICE_START_TIMEOUT_MS} ms; ` +
+                    "run state service stop then retry",
+                };
+              }
+              await clock.sleep(SERVICE_POLL_MS);
+            }
+          },
+          stop: async (): Promise<void> => {
+            const lock = readLiveServiceLock();
+            if (lock === undefined) return;
+            const signalled = processPort.signal(lock.pid, "SIGTERM");
+            if (!signalled.ok) return;
+            await waitStateServiceLockRelease(lock.token, SERVICE_STOP_TIMEOUT_MS);
+          },
+        }
+      : undefined;
   /**
    * The composed platform supervisor. The user configuration root is resolved
    * ONCE by the composing layer (`production.ts`): an absolute non-empty
@@ -699,6 +929,8 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
                 detectDaemonEffects({ ...composition.effects!, nowIso: nowIso() }),
             }
         : { detectEffects: composition.detectEffects }),
+      ...(composition.buildId === undefined ? {} : { buildId: composition.buildId }),
+      ...(stateServiceLifecycle === undefined ? {} : { stateService: stateServiceLifecycle }),
       openServer: async () => {
         if (composition.transport === undefined) {
           throw new Error("transport-not-composed");
@@ -880,11 +1112,18 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
             );
           }
         }
+        if (stateServiceLifecycle !== undefined) {
+          const ensured = await stateServiceLifecycle.ensure(composition.buildId ?? "");
+          if (!ensured.ok) {
+            return failure(ensured.code, ensured.detail);
+          }
+        }
         const spawnMs = clock.nowMs();
         const spawned = processPort.spawnDetached({
           entry: composition.daemonEntry,
           args: ["daemon", "start", "--foreground"],
           environment: spawnEnvironment,
+          ...(workingDirectory === undefined ? {} : { cwd: workingDirectory }),
         });
         if (spawned.pid === undefined) return failure("daemon.state-recovery-failed");
         const previousInstanceId = previous?.instanceId;

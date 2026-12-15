@@ -3447,6 +3447,78 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const store = trackStateStore(facts.stateStoreWrap?.(openedStore) ?? openedStore, () => {
       stateStoreUsed = true;
     });
+    const serviceBuildId = buildTokenOf(injectedBuildIdentity());
+    // GH-489 PH-02: the resident state-service runtime, composed once so the
+    // state family, the daemon lifecycle adapter and the visibility readers
+    // share the one status verdict composition.
+    const stateServiceRuntime = createStateServiceRuntime({
+      buildId: serviceBuildId,
+      primaryRoot: stateDirectory,
+      workspaceId,
+      hostRoot,
+      socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
+      lockPath: `${hostRoot}/${STATE_SERVICE_LOCK_NAME}`,
+      snapshotPath: `${stateDirectory}/${STATE_SERVICE_SNAPSHOT_PREFIX}${encodeURIComponent(workspaceId)}.json`,
+      ledgerPath: `${stateDirectory}/ledger.${encodeURIComponent(workspaceId)}.jsonl`,
+      migrationPath: `${stateDirectory}/${STATE_SERVICE_MIGRATION_PREFIX}${encodeURIComponent(workspaceId)}.json`,
+      telemetryPath: `${stateDirectory}/${STATE_SERVICE_TELEMETRY_PREFIX}${encodeURIComponent(workspaceId)}.jsonl`,
+      auditPath: `${stateDirectory}/${STATE_SERVICE_AUDIT_PREFIX}${encodeURIComponent(workspaceId)}.jsonl`,
+      edge: createNodeServiceEdge(),
+      transport: createNodeServiceTransport({
+        root: hostRoot,
+        socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
+      }),
+      store,
+      unit: `${brand.binaryName}-state.service`,
+      binaryName: brand.binaryName,
+      newToken: () => globalThis.crypto.randomUUID(),
+      // GH-490 RFIND-20: the production drainer's concrete consumer. The
+      // drain hands it the loaded shard's own append surface, so an applied
+      // effect writes the delivered row into that shard; the host-local
+      // read record is written idempotently by its own delivered store.
+      outboxConsumerFactory: (ports) =>
+        createOutboxConsumer({
+          append: ports.append,
+          records: ports.records,
+          readTelemetry: (record, ref) => {
+            const read = createNodeReadTelemetryStore(stateDirectory, ref).read();
+            if (
+              read.ok &&
+              read.records.some(
+                (existing) =>
+                  existing.kind === record.kind &&
+                  existing.role === record.role &&
+                  existing.occurredAt === record.occurredAt,
+              )
+            ) {
+              return false;
+            }
+            return createNodeReadTelemetryStore(stateDirectory, ref).append(record).ok;
+          },
+        }),
+    });
+    const stateServiceSocketProbe = async (): Promise<boolean> => {
+      try {
+        const transport = createNodeServiceClientTransport({
+          root: hostRoot,
+          socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
+          environment: facts.environment,
+          timeoutMs: 1_000,
+        });
+        const client = createStateServiceClient({
+          identity: storeIdentity,
+          transport,
+          client: {
+            pid: facts.processId ?? process.pid,
+            processStartMs: nowMs(),
+            buildId: serviceBuildId,
+          },
+        });
+        return client.probe() !== undefined;
+      } catch {
+        return false;
+      }
+    };
 
     // The artifact-family filesystem edge (GH-354 DM-2): the runtime filesystem
     // lives in the adapter tier, and the family root sits beside the ledger.
@@ -3546,6 +3618,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         unit: `${brand.binaryName}-daemon.service`,
         binary: facts.daemonEntry ?? "",
         environmentName: stateScopeEnvironmentName(brand.environmentPrefix),
+        buildId: serviceBuildId,
+        stateServiceRuntime,
+        stateServiceSocketProbe,
         ...(supervisorConfigDirectory === undefined ? {} : { supervisorConfigDirectory }),
         ...(facts.processId === undefined ? {} : { pid: facts.processId }),
         ...(facts.signalHost === undefined ? {} : { signalHost: facts.signalHost }),
@@ -11988,52 +12063,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // GH-489 PH-02: the resident state-service command family. The lock and
         // socket live in the verified host root; the snapshot, telemetry and
         // audit artifacts and the ledger live in the project state root.
-        service: createStateServiceRuntime({
-          buildId: buildTokenOf(injectedBuildIdentity()),
-          primaryRoot: stateDirectory,
-          workspaceId,
-          hostRoot,
-          socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
-          lockPath: `${hostRoot}/${STATE_SERVICE_LOCK_NAME}`,
-          snapshotPath: `${stateDirectory}/${STATE_SERVICE_SNAPSHOT_PREFIX}${encodeURIComponent(workspaceId)}.json`,
-          ledgerPath: `${stateDirectory}/ledger.${encodeURIComponent(workspaceId)}.jsonl`,
-          migrationPath: `${stateDirectory}/${STATE_SERVICE_MIGRATION_PREFIX}${encodeURIComponent(workspaceId)}.json`,
-          telemetryPath: `${stateDirectory}/${STATE_SERVICE_TELEMETRY_PREFIX}${encodeURIComponent(workspaceId)}.jsonl`,
-          auditPath: `${stateDirectory}/${STATE_SERVICE_AUDIT_PREFIX}${encodeURIComponent(workspaceId)}.jsonl`,
-          edge: createNodeServiceEdge(),
-          transport: createNodeServiceTransport({
-            root: hostRoot,
-            socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
-          }),
-          store,
-          unit: `${brand.binaryName}-state.service`,
-          binaryName: brand.binaryName,
-          newToken: () => globalThis.crypto.randomUUID(),
-          // GH-490 RFIND-20: the production drainer's concrete consumer. The
-          // drain hands it the loaded shard's own append surface, so an applied
-          // effect writes the delivered row into that shard; the host-local
-          // read record is written idempotently by its own delivered store.
-          outboxConsumerFactory: (ports) =>
-            createOutboxConsumer({
-              append: ports.append,
-              records: ports.records,
-              readTelemetry: (record, ref) => {
-                const read = createNodeReadTelemetryStore(stateDirectory, ref).read();
-                if (
-                  read.ok &&
-                  read.records.some(
-                    (existing) =>
-                      existing.kind === record.kind &&
-                      existing.role === record.role &&
-                      existing.occurredAt === record.occurredAt,
-                  )
-                ) {
-                  return false;
-                }
-                return createNodeReadTelemetryStore(stateDirectory, ref).append(record).ok;
-              },
-            }),
-        }),
+        service: stateServiceRuntime,
         repairedBy: "pm",
         messageMeta,
         nowIso,
