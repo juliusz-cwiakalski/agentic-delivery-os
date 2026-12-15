@@ -3,11 +3,11 @@ ados_distribution: redistributable
 id: GUIDE-ENGINE-FIRST-OPERATIONS
 status: Current
 created: 2026-11-18
-last_updated: 2026-12-06
+last_updated: 2026-12-15
 owners: ["engineering"]
-summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the state locations and the default-root-only lane containment, and the declared residuals."
+summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
-  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427"]
+  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528"]
   related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089"]
 ---
 
@@ -55,42 +55,65 @@ daemon, a scheduler tick, or a background watcher.
 
 Each dispatch runs the work item's whole lifecycle in its own linked worktree,
 provisioned detached at the base tip after the lane lease is claimed and
-before the first phase. By default the worktree is a sibling of the main checkout
-named `<checkout-basename>-<ref>`; `lane.worktree-root` declares another root. No
-lane branch is created: the lane's own intake creates the delivery branch
-`<type>/<ref>/<slug>` inside the worktree. Dependencies and the workspace gate
-build are provisioned in the worktree before the first phase, so the lane's gates
-run there and the main checkout stays on the base branch and clean while you keep
-working. An active lane resumes in the worktree it recorded — detached at the base
-branch's head or on its delivery branch — and never provisions a second one; `dispatch status
-<ref>` shows where it is. An environment that cannot create worktrees sets
-`lane.disable-worktrees: true` and runs every lane in the invoking checkout,
-byte-for-byte the behaviour of a composition without worktrees. Closeout preserves
-the lane's runner logs (`tmp/run-logs-runner/**`, newest-first under a declared
-byte cap with any truncation disclosed) at
-`<state root>/closeout-lane-logs/<ref>`, discards the `tmp/tmpdir` gate scratch,
-and removes the worktree and its branch only once the merge is confirmed — the
-merge step defers that branch deletion to closeout while the branch is checked out
-in the lane's worktree — so a stalled lane keeps its worktree until it is resumed
-or closed out.
+before the first phase. The managed placement is `<worktree-root>/<cloneKey>/<ref>`:
+`lane.worktree-root` declares the root when set, and the default root is
+`<hostRoot>/worktrees` (so a default worktree lives under
+`~/.jaiship-state/worktrees/<cloneKey>/<ref>`, outside the checkout parent
+workspace). Parent directories are created before git creates the worktree, and a
+recorded worktree path remains authoritative for resume, recovery, lanes, sync,
+merge and closeout. No lane branch is created: the lane's own intake creates the
+delivery branch `<type>/<ref>/<slug>` inside the worktree. Dependencies and the
+workspace gate build are provisioned in the worktree before the first phase, so
+the lane's gates run there and the main checkout stays on the base branch and
+clean while you keep working. An active lane resumes in the worktree it recorded —
+detached at the base branch's head or on its delivery branch — and never
+provisions a second one; `dispatch status <ref>` shows where it is. An environment
+that cannot create worktrees sets `lane.disable-worktrees: true` and runs every
+lane in the invoking checkout, byte-for-byte the behaviour of a composition
+without worktrees. Closeout preserves the lane's runner logs
+(`tmp/run-logs-runner/**`, newest-first under a declared byte cap with any
+truncation disclosed) at `<state root>/closeout-lane-logs/<ref>`, discards the
+`tmp/tmpdir` gate scratch, and removes the recorded worktree and its branch only
+once the merge is confirmed — the merge step defers that branch deletion to
+closeout while the branch is checked out in the lane's worktree — so a stalled
+lane keeps its worktree until it is resumed or closed out.
 
 **Where a lane's state lives.** The change folder under `doc/changes/**` carries
 the typed stores (`chg-<workItemRef>-pm-notes.yaml`,
 `chg-<workItemRef>-open-items.yaml`, `events.jsonl`, `candidates/`); the clone
 state root is `~/.jaiship-state/**` and is opened only through the typed command
-that owns it; memory lives under `.ai/memory/**` and scratch under `.ai/local/**`.
-State is never searched for outside the change folder's declared discovery path
-and these product roots. The committed `.opencode/opencode.jsonc` permission block
-confines a lane's read, grep and edit tools to the worktree, its `tmp` and the
+that owns it; memory lives under `.ai/memory/**`. Local state lives in three
+scopes `jaiship context scopes <ref>` resolves as locations agents may read and
+write: the workstation scope `~/.jaiship-state/**`, the repository-shared scope
+`~/.jaiship-state/projects/<cloneKey>/local` (shared by linked worktrees and
+surviving worktree removal, writable through the repository-shared local-scope
+carve-out) and the per-change scope `<changeFolder>/.local` (git-ignored,
+forbidden in `commit` staging, and removed idempotently by a merged applied
+closeout without touching the repository-shared scope). `.ai/local/**` is
+checkout-local scratch only. State is never searched for outside the change
+folder's declared discovery path and these product roots. The committed
+`.opencode/opencode.jsonc` permission block confines a lane's read, grep and edit
+tools to the active worktree, its `tmp`, the repository-shared local scope and the
 default state root; a denial carries the `external_directory` permission class
 with the tool's failure header naming the target path, and the permission message
-prints no literal directory string. It allows the
+prints no literal directory string. Ordered carve-outs keep sibling managed
+worktrees under `~/.jaiship-state/worktrees/**` external-denied for every seat,
+allow external/read/edit access to `~/.jaiship-state/projects/*/local/**`,
+restate `read *.env` ask, `read *.env.*` ask and `read *.env.example` allow after
+the state-root read allow so managed-worktree env files keep the harness secret
+ask, and allow edit on the worktrees and repository-shared local subtrees while
+the rest of the state store stays edit-denied for coder/pm/contract-author (the
+four edit-* seats keep their own `edit *` override). It allows the
 default `~/.jaiship-state/**` only: a host root resolved through an absolute
 `<PREFIX>_STATE_DIR` override, a repository-local default, or the prior identity's
 root is denied to lane tools, and the remedy is to extend the committed block in a
-later change or to run the lane without the override (section 6). Shell, glob and
-list are not contained and the withdrawn tool-call bound's live source is absent on
-the installed `2.3.2` store; each is a residual tracked by #468 (section 6).
+later change or to run the lane without the override (section 6). An explicit
+`lane.worktree-root` inside another state-root subtree outside `worktrees` stays
+readable but edit-denied for coder/pm/contract-author, and an explicit root
+outside the state root keeps the `external_directory` `*` sibling denial. Shell,
+glob and list are not contained and the withdrawn tool-call bound's live source is
+absent on the installed `2.3.2` store; each is a residual tracked by #468 (section
+6).
 
 The bash entry points (`deliver-ticket.sh`, `batch-deliver.sh`, `ceo-loop.sh`,
 `pm-liveness.sh`) stay executable throughout. In `dual-run` they behave exactly as
@@ -603,15 +626,25 @@ exist:
   `pm`'s per-spawn `--model` belt as differing. It is detected, never prevented;
   admission compares the profile to the roster and never the block to a resolved
   prefix.
-- **The lane containment allows the default state root only.** The committed
-  permission block allows `~/.jaiship-state/**` and denies every other external
-  directory, so a lane whose host root resolves through an absolute
+- **The lane containment allows the default state root with worktree and local-scope carve-outs.**
+  The committed permission block allows `~/.jaiship-state/**` and denies every
+  other external directory, with ordered carve-outs that keep sibling managed
+  worktrees under `~/.jaiship-state/worktrees/**` external-denied, allow the
+  repository-shared local scope `~/.jaiship-state/projects/*/local/**` for
+  external/read/edit, restore the base `*.env` ask and `*.env.*` ask with
+  `*.env.example` allow after the state-root read allow, and allow edit on the
+  worktrees and repository-shared local subtrees while the rest of the state
+  store stays edit-denied for coder/pm/contract-author (the four edit-* seats
+  keep their override). A lane whose host root resolves through an absolute
   `<PREFIX>_STATE_DIR` override, a repository-local default, or the prior
   identity's root has that root denied to its read, grep and edit tools. The typed
   commands still open the resolved root; the confinement is the harness tool
   surface. Extend the committed `.opencode/opencode.jsonc` block with the resolved
   root in a later change, or run the lane without the override after migrating the
-  prior root with `install migrate`.
+  prior root with `install migrate`. An explicit `lane.worktree-root` inside
+  another state-root subtree outside `worktrees` stays readable but edit-denied
+  for coder/pm/contract-author; an explicit root outside the state root keeps the
+  `external_directory` `*` sibling denial.
 - **Shell, glob, list and the bound's live source are not contained (#468).** The
   reference-host check on harness `2.3.2` refuted each: `bash: find / -maxdepth 2
   -name passwd` succeeded and returned `/etc/passwd`; an external `glob /etc/*.conf`

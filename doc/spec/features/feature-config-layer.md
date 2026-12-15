@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-CONFIG-LAYER
 status: Current
 created: 2026-10-30
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 owners: ["engineering"]
 service: delivery-os
 ados_distribution: internal
 summary: "The implemented seven-layer configuration system: ordered defaults, platform and repository sources, environment and CLI facts, a trusted draft-07 partial/final schema, the typed provider catalog branch with dynamic-name record maps (including the spend-ceiling budgets branch) and shipped overridable defaults, declarable credential source keys over the closed four-style vocabulary (literal, environment-prefixed, command, harness-store) with load-time slot-grammar validation and the declarable tracker credential reference (github.credential, shipped default literal GITHUB_TOKEN), per-repository provider policy over the five layers that can declare a provider value, the typed commit branch with the phase-commit disable key, the typed merge branch (freshness bound, declared gate set, deploy expectations), the typed verify branch (the declared suite-to-job map, the two declared gate tiers and the evidence-path list), the typed metrics branch (the burn-rate threshold declaration), the typed surface-map branch (the per-flag pattern lists, the protected list, and the coverage threshold), the typed message branch (the message-template override document and the tracker prefix set the single-change-ref rule reads), the typed harness branch (selected kind, declared integration mode with its origin, the optional declared supported-version window with its shipped default and origin, execution kind, store locations reconciled with the harness data directory and its store override, deny-by-default environment allowlist with the variable-only optional and record-only markers and their mutual-exclusion refusal), the typed lane branch (liveness interval, restart budget, the lane worktree root, the disable-worktrees and disable-peak-pausing exceptions, the per-repository lane cap that decides admission only for a claim composed without a live-scope reader, the declared budget floor and paid balance, the sync CI bound, and the resume-start bound), the typed queue branch (lease TTL and per-condition-type park recheck), the typed daemon branch (eleven cadence, transport, and socket keys), the typed coordinator branch (six supervision policy keys), and the typed poll branch (per-platform base, maximum, and minimum spacing), source restrictions, reset and warning semantics, real origin evidence, the config inspection command in human and machine modes, the per-layer prior-identity read fallback for the two repository-owned layers, and nine classified config errors."
 links:
-  related_changes: ["GH-173", "GH-181", "GH-182", "GH-175", "GH-176", "GH-227", "GH-224", "GH-225", "GH-251", "GH-233", "GH-234", "GH-235", "GH-237", "GH-238", "GH-241", "GH-277", "GH-280", "GH-286", "GH-288", "GH-300", "GH-320", "GH-299", "GH-335", "GH-347", "GH-348", "GH-350", "GH-365", "GH-394", "GH-404", "GH-412", "GH-413", "GH-419", "GH-422", "GH-426", "GH-464", "GH-436", "GH-427", "GH-437", "GH-472", "GH-480", "GH-482", "GH-520", "GH-521"]
+  related_changes: ["GH-173", "GH-181", "GH-182", "GH-175", "GH-176", "GH-227", "GH-224", "GH-225", "GH-251", "GH-233", "GH-234", "GH-235", "GH-237", "GH-238", "GH-241", "GH-277", "GH-280", "GH-286", "GH-288", "GH-300", "GH-320", "GH-299", "GH-335", "GH-347", "GH-348", "GH-350", "GH-365", "GH-394", "GH-404", "GH-412", "GH-413", "GH-419", "GH-422", "GH-426", "GH-464", "GH-436", "GH-427", "GH-437", "GH-472", "GH-480", "GH-482", "GH-520", "GH-521", "GH-528"]
   related_decisions: ["ADR-0003", "ADR-0008", "TDR-0003", "TDR-0021", "TDR-0042", "TDR-0050", "TDR-0051", "PDR-0006", "TDR-0056", "TDR-0057", "TDR-0059", "TDR-0082", "TDR-0089", "TDR-0091", "TDR-0094"]
 ---
 
@@ -415,7 +415,22 @@ instead of defaulting. See [Harness Adapters](feature-harness-adapters.md).
 The lane's read, grep and edit containment adds no configuration key: it is the
 top-level `permissions` block in the committed `.opencode/opencode.jsonc`, loaded
 by the harness from the lane's worktree, not a product configuration key in this
-catalog (TDR-0089 C-1). Shell, glob, list and the withdrawn `lane.tool-call-bound`
+catalog (TDR-0089 C-1, amended by GH-528 DEC-06). The ordered block keeps the
+`external_directory` deny on `*` and the default state-root allows, denies
+external access to `~/.jaiship-state/worktrees/*` and `~/.jaiship-state/worktrees/**`
+so sibling managed worktrees are external-denied for every seat, allows
+external, read and edit access to the repository-shared local scope
+`~/.jaiship-state/projects/*/local/*` and `~/.jaiship-state/projects/*/local/**`,
+restates `read *.env` ask, `read *.env.*` ask and `read *.env.example` allow
+after the state-root read allow so managed worktrees keep the harness secret
+ask, and allows edit on the worktree and repository-shared local subtrees after
+the state-root edit deny while the rest of the state store stays edit-denied for
+coder/pm/contract-author and truthfully overridable by the four edit-* seats
+(`readiness-reviewer`, `review-feedback-applier`, `reviewer`, `toolsmith`). The
+three local-state scopes — workstation `<hostRoot>`, repository-shared
+`<projectStateRoot>/local` and per-change `<changeFolder>/.local` — are derived
+from the resolved clone scope and change folder and add no configuration key;
+`jaiship context scopes <ref>` exposes them. Shell, glob, list and the withdrawn `lane.tool-call-bound`
 running-part read are #468 residuals, not configuration: no such key is declared,
 defaulted, or read. The reference-host check on harness `2.3.2` refuted each: a
 live `bash: find / -maxdepth 2 -name passwd` succeeded and returned `/etc/passwd`;
@@ -459,7 +474,7 @@ resume-start bound as policy data. All ten keys are policy-as-data.
 |---|---|---|---|
 | `lane.liveness-interval` | integer milliseconds | `30000` | The lane liveness evaluation cadence. The value must be an integer greater than `0`; a non-integer, zero, or negative value is `config.value.invalid` naming the key. |
 | `lane.restart-budget` | integer restarts per delivery | `3` | The per-delivery restart bound. The value must be an integer greater than or equal to `0`; `0` is the valid admit-no-restarts policy. A non-integer or negative value is `config.value.invalid` naming the key. |
-| `lane.worktree-root` | path string | unset | The root under which lane worktrees are created. Unset means the sibling-of-main-checkout default, derived at dispatch time from the clone's physical location. An empty, blank, or non-string value is `config.value.invalid` naming the key. |
+| `lane.worktree-root` | path string | unset | The root under which managed lane worktrees are created as `<worktree-root>/<cloneKey>/<ref>`. Unset means the managed default `<hostRoot>/worktrees`, derived at dispatch time from the resolved host state root; an explicit absolute value also nests under `<root>/<cloneKey>/<ref>` where `cloneKey` is the clone identity key (literal `unbound` outside project scope). An empty, blank, or non-string value is `config.value.invalid` naming the key. |
 | `lane.disable-worktrees` | boolean | unset | The worktree-lane exception. Unset or `false` keeps worktree lanes on; `true` runs every lane in the invoking checkout byte-for-byte as a composition without worktrees. A non-boolean value is `config.value.invalid` naming the key. A cap above `1` with this key `true` is the worktree guard below. |
 | `lane.disable-peak-pausing` | boolean | unset | The automatic-pausing exception. Unset or `false` keeps peak pausing on; `true` composes no in-flight profile-window watch, so behavior is admission gating only, with no stop, park, or episode, and the `lanes` `peakEnforcement.mode` reads `iteration-start-gating`. The watch is composed only for a harness that declares the terminate operation, so a terminate-less harness reads `iteration-start-gating` even with the key unset or `false`. Its effective value is resolved per admitted change; it never rewrites a lane already parked and never disables `dispatch stop`. A non-boolean value is `config.value.invalid` naming the key. |
 | `lane.max-concurrent-lanes` | positive integer | `1` | The per-repository lane cap: the resource bound for overlapping admission and the refusal bound for a claim composed without a live-scope reader. A declared-path overlap decision admits a disjoint lane independent of this cap, so the cap alone never serializes disjoint lanes; a live `repo-exclusive` lease still fills every slot. A non-integer, zero, or negative value is `config.value.invalid` naming the key. Raising it remains an operator act. |
@@ -470,7 +485,7 @@ resume-start bound as policy data. All ten keys are policy-as-data.
 
 An absent `lane` branch resolves the shipped defaults with `defaults`
 origins. The three exception keys declare no shipped default: their effective
-defaults — the sibling root, worktree lanes on, and peak pausing on — are derived
+defaults — the managed worktree root `<hostRoot>/worktrees`, worktree lanes on, and peak pausing on — are derived
 at the consumption seam, so `lane.worktree-root`, `lane.disable-worktrees`, and
 `lane.disable-peak-pausing` stay absent until an operator declares them. The cap
 and the CI bound ship as declared defaults (`1` and `1800000`), as does the
