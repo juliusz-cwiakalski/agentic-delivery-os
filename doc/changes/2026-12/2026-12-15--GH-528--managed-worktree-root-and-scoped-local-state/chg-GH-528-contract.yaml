@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-528"
-revision: 2
-generatedBy: "contract set@0.1.0"
+revision: 3
+generatedBy: "contract revise@0.1.0"
 title: "Manage lane worktrees under a configurable external hierarchy and define scoped local state"
 kind: "feature"
 changeType: "feat"
@@ -49,7 +49,7 @@ criteria:
   - {id: "AC-03", type: "example", statement: "Given a project scope and a change ref, when `jaiship context scopes <ref>` runs, then it reports distinct workstation `<hostRoot>`, repository-shared `<projectRoot>/local` and per-change `<changeFolder>/.local` paths; a linked worktree resolves the same repository-shared path; a file there written before a fresh worktree exists is readable from that worktree and survives closeout worktree removal."}
   - {id: "AC-04", type: "example", statement: "Given a change folder carrying `.local/` files, when `git status` and `jaiship commit` run, then the per-change `.local/` path is git-ignored, never staged, and excluded from the commit staging plan as a forbidden path."}
   - {id: "AC-05", type: "example", statement: "Given a change folder carrying `.local/` files and repository-shared local files, when closeout apply runs for the merged change, then the per-change `.local` directory is removed idempotently and the repository-shared local files remain."}
-  - {id: "AC-06", type: "example", statement: "Given the reconciled change, when the documentation checks run, then the current-truth feature pages and guides state the managed worktree hierarchy and three local-state scopes without a sibling-default contradiction, and one minor changeset names the five fixed-group packages."}
+  - {id: "AC-06", type: "example", statement: "Given the reconciled change, when the documentation checks run, then the current-truth feature pages, guides and context reference page state the managed worktree hierarchy and three local-state scopes without a sibling-default contradiction, and one minor changeset names the five fixed-group packages."}
   - {id: "AC-07", type: "example", statement: "Given the completed change, when `pnpm check` runs through the `ts-aggregate` CI gate, then tests, lint, format, typecheck, boundaries, prompt and help conformance and export inventories all exit 0."}
 facts:
   - {id: "VFACT-01", statement: "The current default lane worktree root is the main checkout's parent directory and the deterministic path is `<worktree-root>/<checkout-basename>-<ref>`.",
