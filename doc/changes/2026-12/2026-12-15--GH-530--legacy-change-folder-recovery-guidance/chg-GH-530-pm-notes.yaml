@@ -70,3 +70,6 @@ notes:
   - text: "Retro — `jaiship verify gates GH-530 --quality-gates` again exited 2 fallback.internal after appending the passing delivery.quality-gates.v1 outcome (same known post-append renderer defect recorded on GH-526/GH-527/GH-533). No rerun needed because the outcome is recorded; out-of-scope product defect, not remediated in this change; follow-up ticket proposal carried in the earlier retro note."
     type: retro
     date: "2026-12-15"
+  - text: "DoD check at state dod: gatesGreen true (delivery.quality-gates.v1 outcome seq 70 at 4a6dd85c all 8 gates pass), criteriaProved true (7 criteria each with proof obligations), docsReconciled true (7 declared pages reconciled by PH-03 doc-syncer), findingsClosed true (RFIND-01..04 closed; RFIND-05..08 accepted by PM expiring 2027-01-15), plan validate valid/full/readyForDevelopment=true, all four phase pm-notes evidence entries recorded. ownerGatesCleared false: open owner gate questions#1 `irreversible` requires owner sign-off (`jaiship blockers answer GH-530 1 --flag irreversible --text <sign-off>`); PM does not self-sign an owner gate. Fold remains at dod pending the owner signature; continuing with sync and the PR tail per the lane instruction, without claiming dod/pr state completion or merging."
+    type: info
+    date: "2026-12-15"
