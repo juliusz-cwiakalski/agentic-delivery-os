@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-467"
 revision: 5
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "CI-job wiring and the declared CI topology pin surface"
 kind: "feature"
 changeType: "ci"
@@ -173,7 +173,7 @@ work:
     - {name: "cmd-retired-checks", spec: {argv: ["bun", "test", "tests/checks/retired-phase-callers.test.ts", "tests/checks/retired-consumer-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-doc-tests", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["environment-bound"]
+  active: ["environment-bound", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The CI topology pin surface spans many suites; adding one job without updating every exact literal, count, pin fixture and checkNames leaves the unmutated tree red.", mitigation: "PH-01 updates every declared pin file in one step and verifies with cmd-topology-pins and cmd-retired-checks."}
