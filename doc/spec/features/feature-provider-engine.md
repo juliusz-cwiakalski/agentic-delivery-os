@@ -3,7 +3,7 @@ ados_distribution: internal
 id: SPEC-PROVIDER-ENGINE
 status: Current
 created: 2026-10-31
-last_updated: 2026-12-10
+last_updated: 2026-12-15
 owners: ["engineering"]
 service: delivery-os
 summary: "The provider v1 engine: the typed provider configuration branch and shipped defaults, deterministic subscription-first chain resolution with nine skip reasons, zone-aware peak and subscription-quota evaluation combined by MAX, the typed spend-ceiling budget gate over one ref-scoped totals read, named self-expiring parks persisted as provider.park ledger records and folded into provider-parks.json, fail-loud announcements, credential-port-only quota authorization over the closed four-style source vocabulary with the classified credential-failure projection riding the rendered refusal and the log line, offline simulation and legacy policy migration, the seven-member `provider` CLI family mounted as the twenty-ninth prompt-required one, after `loop` (the 40-family mount), the five provider-engine error identities, and the pure-core / provider-quota / time-zone adapter boundaries."

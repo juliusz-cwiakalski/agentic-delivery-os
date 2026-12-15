@@ -3,7 +3,7 @@ ados_distribution: redistributable
 id: GUIDE-PROVIDER-CONDITIONS-AND-PARKS
 status: Draft
 created: 2026-10-31
-last_updated: 2026-12-13
+last_updated: 2026-12-15
 owners: ["engineering"]
 summary: "Provider condition and park contract: the declared-zone basis, causes, resume times, budget ceilings, watch freshness, profile eligibility over recorded parks and freshness, fail-loud announcements, the configuration pointer, and this repository's adopted policy."
 links:

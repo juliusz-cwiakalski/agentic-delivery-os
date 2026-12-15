@@ -3,7 +3,7 @@ ados_distribution: internal
 id: SPEC-PROVIDER-PROFILES
 status: Current
 created: 2026-11-07
-last_updated: 2026-12-01
+last_updated: 2026-12-15
 owners: ["engineering"]
 service: delivery-os
 summary: "Model-profile selection and provider watching: the typed provider.profiles branch (tiers, profiles, seats with a typed pacingClass, preference chain, pacing rungs, watch targets, per-profile peakPolicy enabled/override with legacy peakWindows compatibility and central provider peakDefaults inheritance, and the one effective peak policy shared by admission and lane watch), the pure selection engine (declarative heuristics, hard capability gate, lazy memoized eligibility probes over declaration, enablement, effective peak policy, recorded parks, and watch freshness, with seat-level substitution and a named refusal), profile park/switch/revert with a persisted target record, the coding-plan/DeepSeek/OpenAI watch mappings, the provider profile resolve and provider watch status CLI surfaces, resolve-before-spawn with a hardened data-v1 env-record contract, and the per-lane seat binding that carries a nominated profile's seat models to the harness over the three-source roster."

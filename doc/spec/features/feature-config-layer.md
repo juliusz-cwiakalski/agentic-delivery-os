@@ -3,7 +3,7 @@ ados_distribution: internal
 id: SPEC-CONFIG-LAYER
 status: Current
 created: 2026-10-30
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 owners: ["engineering"]
 service: delivery-os
 ados_distribution: internal
