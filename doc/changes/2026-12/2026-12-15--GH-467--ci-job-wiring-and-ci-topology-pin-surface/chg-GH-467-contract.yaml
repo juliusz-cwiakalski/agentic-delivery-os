@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-467"
-revision: 4
-generatedBy: "contract set@0.1.0"
+revision: 5
+generatedBy: "contract revise@0.1.0"
 title: "CI-job wiring and the declared CI topology pin surface"
 kind: "feature"
 changeType: "ci"
@@ -117,7 +117,7 @@ work:
   phases:
     - id: "PH-01"
       title: "Add the invariant-check CI job and update topology pins"
-      goal: "The new additions-only ts-retired-checks job uses SHA-pinned checkout, Bun setup and pnpm setup/install and runs both retired-surface checks directly, every CI topology pin fixture, exact literal, count and checkNames moves to the twenty-five-job set, the exact CI job battery and five-fault mutation battery are asserted statically in tests/checks/ci-checks.test.ts, and the mapped local job mirrors are run in the phase step evidence."
+      goal: "The new additions-only ts-retired-checks job uses SHA-pinned checkout, Bun setup and pnpm setup/install and runs both retired-surface checks directly, every CI topology pin fixture, exact literal, count and checkNames moves to the twenty-five-job set, the exact CI job battery and five-fault mutation battery are asserted statically in tests/checks/ci-checks.test.ts, and the mapped local job mirrors are exercised before handover."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
       paths:
         - ".github/workflows/ci.yml"
@@ -135,7 +135,7 @@ work:
           action: "Extend tests/checks/ci-checks.test.ts with top-level describes CI job battery and retired-surface mutation battery (updating checkNames in tests/fixtures/pins/workflow-topology.json to the 13 names in the same step): assert the new job shape including pinned checkout, setup-bun and pnpm setup/install and direct run lines, the twenty-five-job pin surface, each of the five listed battery jobs once with its AC-03 run line and no other job added or removed, the new job id and display name as preflight gate names and the display name TS retired-surface invariants as the verify-gates expected job (id only as fallback), and the five faults applied to temporary copies with the exact red-check and non-red-check sets AC-04 names."
           verify: [{cite: "cmd-topology-pins"}]
         - id: "PH-01-S03"
-          action: "Run the five mapped local job mirrors locally (pnpm typecheck; pnpm test; bun run scripts/checks/ci-topology.ts; pnpm check; both direct retired-surface check scripts) and record each exit code in PH-01 step evidence; stop and report if any mirror exits non-zero. The static AC-03/PROOF-03 obligation is verified by tests/checks/ci-checks.test.ts; this step records the procedural mirror evidence."
+          action: "Run the five mapped local job mirrors locally (pnpm typecheck; pnpm test; bun run scripts/checks/ci-topology.ts; pnpm check; both direct retired-surface check scripts) before handover and stop and report if any mirror exits non-zero. AC-03/PROOF-03's testable obligation is the static run-line mapping asserted by TC-03 in tests/checks/ci-checks.test.ts."
           verify: [{cite: "cmd-topology-pins"}, {cite: "cmd-retired-checks"}]
       verify: [{cite: "cmd-topology-pins"}, {cite: "cmd-retired-checks"}]
       dependsOn: []
