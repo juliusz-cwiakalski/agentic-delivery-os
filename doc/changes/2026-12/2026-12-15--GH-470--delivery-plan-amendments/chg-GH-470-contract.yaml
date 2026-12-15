@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-470"
-revision: 6
+revision: 7
 generatedBy: "contract revise@0.1.0"
 title: "Record the 2026-12-07 delivery-plan amendments: prep waves by scope and prompt adoption"
 kind: "docs"
@@ -61,16 +61,16 @@ work:
   phases:
     - id: "PH-01"
       title: "Record the dated delivery-plan amendments"
-      goal: "Section 10 of doc/planning/oss-tooling/delivery-master-plan.md carries the two dated 2026-12-07 amendment entries (a) and (b) with what each changes, why, and who authorized it, while no other plan section and no code path changes."
+      goal: "Section 10 of the delivery master plan carries the two dated 2026-12-07 amendment entries and no other plan section changes."
       criteria: ["AC-01", "AC-02", "AC-03"]
       paths:
         - "doc/planning/oss-tooling/delivery-master-plan.md"
       steps:
         - id: "PH-01-S01"
-          action: "Append two dated 2026-12-07 bullets under `## 10. Amendments` after the existing 2026-11-29 bullet, preserving the append-only sentence and every other section: entry (a) prep waves and scoped delivery amending section 1's two-lane sentence, with prep-only lanes stop at READY, disjoint-scope delivery batching with serial line A, lane.max-concurrent-lanes cap 4 at adoption, owner provider budget and 5 USD floor not a limiter, weekday peak windows, the owner's 2026-12-07 rationale and CEO-D-201; entry (b) prompt adoption as part of command delivery with consumer identification, toolsmith prompt updates against actual candidate grammar/wiring/output/error behavior, contract scope, contradictory and retired command removal, Claude plugin regeneration from canonical `.opencode`, prompt-conformance/help-coverage/composed-path verification, compatible binary and definitions shipped together, installed parity confirmed, incremental application to the five follow-up tickets named in the ticket's incremental-application list (bundles, workflow/step state, handovers and supported batch operations; classification and earned review rounds; obligation verification and evidence commands; preparation scheduling and freshness behavior; remaining broad native-engine orchestration), guardrails, the owner's 2026-12-07 rationale and CEO-D-203."
+          action: "Append the two dated 2026-12-07 amendment entries (a) and (b) under section 10 after the 2026-11-29 bullet, preserving the append-only sentence and every other section."
           verify: [{cite: "cmd-01"}]
         - id: "PH-01-S02"
-          action: "Verify against the base that the diff touches only section 10 of doc/planning/oss-tooling/delivery-master-plan.md and the change folder, that section 1's two-lane sentence and every other plan section are unchanged, that both entries name what they change, why and who authorized it, and that no code or runtime path changed."
+          action: "Verify against the base that only section 10 carries added lines and both entries name what each changes, why, and who authorized it."
           verify: [{cite: "cmd-01"}]
       verify: [{cite: "cmd-01"}]
       dependsOn: []
