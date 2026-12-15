@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-544"
-revision: 20
+revision: 21
 generatedBy: "contract revise@0.1.0"
 title: "Contract write-time impact scan names pinning tests and documents"
 kind: "feature"
@@ -295,17 +295,12 @@ work:
       criteria: ["AC-04", "AC-05", "AC-06"]
       paths:
         - "tests/checks/doc-conformance.test.ts"
-        - {path: ".changeset/gh-544-contract-write-time-impact-scan-minor.md", edit: "add"}
       steps:
         - id: "PH-04-S01"
           action: "Add the GH-544 page-claim assertions to tests/checks/doc-conformance.test.ts and refresh any unchanged-row assertions while keeping the prior required statements and count claims intact; confirm the error-table, doc-conformance and count-pin commands remain green after doc reconciliation."
-          paths:
-            - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-error-table"}, {cite: "cmd-structure-error-table"}, {cite: "cmd-error-table-sync"}, {cite: "cmd-count-pins"}, {cite: "cmd-doc"}]
         - id: "PH-04-S02"
-          action: "Add .changeset/gh-544-contract-write-time-impact-scan-minor.md with minor bumps for @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode and a concise summary; run typecheck and confirm the aggregate ts-aggregate gate passes; record the AC-04 baseline and measurement method in GH-544 pm-notes and post a dated GH-544 tracker checklist comment naming the after-eight-post-landing-lane trigger for the tracker-comment measurement."
-          paths:
-            - {path: ".changeset/gh-544-contract-write-time-impact-scan-minor.md", edit: "add"}
+          action: "First declare the changeset path with contract path-sync, then add .changeset/gh-544-contract-write-time-impact-scan-minor.md with minor bumps for @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode and a concise summary; run typecheck and confirm the aggregate ts-aggregate gate passes; record the AC-04 baseline and measurement method in GH-544 pm-notes and post a dated GH-544 tracker checklist comment naming the after-eight-post-landing-lane trigger for the tracker-comment measurement."
           verify: [{cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-doc"}, {cite: "cmd-error-table"}, {cite: "cmd-structure-error-table"}, {cite: "cmd-error-table-sync"}, {cite: "cmd-count-pins"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-03"]
