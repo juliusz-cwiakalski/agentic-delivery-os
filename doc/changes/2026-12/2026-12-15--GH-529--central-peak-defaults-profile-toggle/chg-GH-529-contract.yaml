@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-529"
-revision: 19
+revision: 20
 generatedBy: "contract path-sync@0.1.0"
 title: "Centralize provider peak defaults with per-profile toggle and override"
 kind: "feature"
@@ -205,9 +205,7 @@ work:
         - {path: "tests/behaviour/status-peak-policy.test.ts", edit: "add"}
         - "tests/structure/content-inventory.test.ts"
         - "tests/fixtures/provider/profile/selection/fixtures.ts"
-        - "tests/behaviour/provider-nomination-admission.test.ts"
         - "tests/structure/provider-policy-adoption-reference.test.ts"
-        - "tests/behaviour/status-providers-parked.test.ts"
         - "tests/behaviour/dispatch-peak-production.test.ts"
         - "packages/core/src/contracts/status.ts"
         - "tests/behaviour/provider-policy-adoption.test.ts"
@@ -234,9 +232,7 @@ work:
             - {path: "tests/behaviour/status-peak-policy.test.ts", edit: "add"}
             - "tests/structure/content-inventory.test.ts"
             - "tests/fixtures/provider/profile/selection/fixtures.ts"
-            - "tests/behaviour/provider-nomination-admission.test.ts"
             - "tests/structure/provider-policy-adoption-reference.test.ts"
-            - "tests/behaviour/status-providers-parked.test.ts"
             - "tests/behaviour/dispatch-peak-production.test.ts"
           verify: [{gate: "ts-test"}, {gate: "ts-typecheck"}]
       verify: [{gate: "ts-typecheck"}, {gate: "ts-test"}]
