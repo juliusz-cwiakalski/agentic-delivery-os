@@ -52,10 +52,14 @@ describe("TC-PROV-003 shipped defaults", () => {
   test("TC-WDAY-017 the shipped default stays day-less and parks on all seven civil weekdays", () => {
     const resolved = resolveConfig();
     if (!resolved.ok) throw new Error(`defaults failed: ${JSON.stringify(resolved.error)}`);
-    // No defaults-layer origin exists for a `days` path: the shipped window is
-    // day-less and the defaults layer never rewrites an absent declaration.
+    // No defaults-layer origin exists for a `days` path under the shipped
+    // provider entries: the shipped entry peak is day-less and the defaults
+    // layer never rewrites an absent declaration. GH-529 central
+    // `provider.peakDefaults` carry their own day-scoped windows beside it.
     const dayOrigins = Object.keys(resolved.value.origins).filter(
-      (path) => path.endsWith(".days") || path.includes(".days["),
+      (path) =>
+        path.startsWith("provider.entries.") &&
+        (path.endsWith(".days") || path.includes(".days[")),
     );
     expect(dayOrigins).toEqual([]);
     const parsed = shipped();

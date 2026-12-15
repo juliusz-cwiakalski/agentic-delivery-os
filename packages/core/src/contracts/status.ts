@@ -14,6 +14,7 @@ import type { OwnerGateSlaState, OwnerGateUnknownAgeReason } from "./owner-gate-
 import type { OwnerHoldFact, OwnerHoldSource } from "./owner-hold.js";
 import type { DeliveryRequest, PipelineRun, WorkItem } from "./ports.js";
 import type { ProviderConfiguration, ProviderParkView } from "./provider.js";
+import type { ProfilePeakPolicyMode } from "./provider-profile.js";
 import type { SpendDigestSection } from "./spend.js";
 
 /** The nine section ids in their fixed order (DM-3, DEC-1; DEC-6 of GH-230). */
@@ -383,6 +384,8 @@ export const STATUS_MAX_REASONS = 6 as const;
 export const STATUS_MAX_PROVIDER_ENTRIES = 8 as const;
 /** Active park cap (Appendix C). */
 export const STATUS_MAX_PROVIDER_PARKS = 8 as const;
+/** Per-profile peak policy cap (GH-529, DEC-06). */
+export const STATUS_MAX_PROFILE_PEAK_POLICIES = 8 as const;
 /** CI run cap (Appendix C). */
 export const STATUS_MAX_PIPELINE_RUNS = 8 as const;
 /** Open pull-request cap (Appendix C). */
@@ -730,6 +733,14 @@ export type StatusProviderEntry = {
   readonly peakDeclared: boolean;
 };
 
+/** One profile's effective peak policy projected into the providers section (GH-529, DEC-06). */
+export type StatusProfilePeakPolicy = {
+  readonly profile: string;
+  readonly mode: ProfilePeakPolicyMode;
+  readonly windowCount: number;
+  readonly graceSeconds?: number;
+};
+
 /** One active provider park (DM-9). */
 export type StatusProviderPark = {
   readonly name: string;
@@ -814,6 +825,8 @@ export type StatusSection = {
   readonly chain?: StatusProviderChain;
   readonly entries?: readonly StatusProviderEntry[];
   readonly parks?: readonly StatusProviderPark[];
+  /** Per-profile effective peak policies (GH-529, DEC-06); omitted when none are declared. */
+  readonly peakPolicies?: readonly StatusProfilePeakPolicy[];
   readonly source?: StatusParkedWorkSource;
   readonly items?: readonly StatusSectionItem[];
   readonly findings?: readonly StatusFinding[];

@@ -125,6 +125,36 @@ export type ProviderProfileSeat = {
   readonly envName?: string;
 };
 
+/**
+ * The closed effective peak-policy mode vocabulary (GH-529, DEC-02, DEC-03):
+ * inherited central defaults, an explicit profile override (including legacy
+ * `peakWindows`), or the clean per-profile disable toggle.
+ */
+export const PROFILE_PEAK_POLICY_MODES = ["inherited", "overridden", "disabled"] as const;
+export type ProfilePeakPolicyMode = (typeof PROFILE_PEAK_POLICY_MODES)[number];
+
+/** A profile's declared peak-policy override (GH-529): a full replacement. */
+export type ProfilePeakPolicyOverride = {
+  readonly graceSeconds: number;
+  readonly windows: readonly ProviderProfilePeakWindow[];
+};
+
+/** The declared per-profile peak policy (GH-529, DEC-02). */
+export type ProfilePeakPolicy = {
+  /** Absent defaults to true; false disables admission gating and in-flight pausing. */
+  readonly enabled?: boolean;
+  /** Full replacement for inherited central defaults; never merged. */
+  readonly override?: ProfilePeakPolicyOverride;
+};
+
+/** One profile's resolved effective peak policy (GH-529, DEC-03, DEC-04). */
+export type EffectivePeakPolicy = {
+  readonly mode: ProfilePeakPolicyMode;
+  readonly enabled: boolean;
+  /** Present when enabled: the single rule source for admission and the watch. */
+  readonly rules?: ProviderProfilePeakRules;
+};
+
 /** A named model-per-tier assignment (DM-2). */
 export type ProviderProfile = {
   readonly name: string;
@@ -132,8 +162,12 @@ export type ProviderProfile = {
   readonly seats: Readonly<Record<string, ProviderProfileSeat>>;
   readonly agentOverrides: Readonly<Record<string, string>>;
   readonly providers: readonly string[];
-  /** Declared peak-window rules (GH-294 DM-3); absent means no peak enforcement. */
+  /** Declared peak-window rules (GH-294 DM-3); absent means no declared legacy override. */
   readonly peakWindows?: ProviderProfilePeakRules;
+  /** Declared peak policy (GH-529); absent means inheritance by default. */
+  readonly peakPolicy?: ProfilePeakPolicy;
+  /** Resolved effective policy attached by the validated profile loader (GH-529). */
+  readonly effectivePeakPolicy?: EffectivePeakPolicy;
 };
 
 /** The declared preference chain (DM-4). `order` is base-first, then fallbacks. */
