@@ -658,7 +658,7 @@ work:
     - {name: "obligation-tests", spec: {argv: ["bun", "test", "tests/behaviour/obligation-mutate.test.ts", "tests/behaviour/preflight-obligations.test.ts", "tests/behaviour/command-policy-reviewer.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["contract", "thin-coverage", "first-of-a-kind"]
+  active: ["contract", "thin-coverage", "first-of-a-kind", "data", "irreversible", "protected-path"]
   removed: []
   risks: []
 notes:
