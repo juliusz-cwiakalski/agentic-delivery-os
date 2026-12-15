@@ -6648,10 +6648,15 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
     if (!profileParsed.ok) {
       return { ok: false, reason: "config-invalid", failureCode: "config.value.invalid" };
     }
-    const validatedProfiles =
-      Object.keys(profileParsed.config.profiles).length === 0
-        ? profileParsed
-        : parseAndValidateProfileConfiguration(snapshot.value.config.values, parsed.config);
+    const hasProfileBranchContent =
+      Object.keys(profileParsed.config.profiles).length > 0 ||
+      profileParsed.config.preferenceChain !== undefined ||
+      profileParsed.config.pacing !== undefined ||
+      profileParsed.config.watch !== undefined ||
+      profileParsed.config.envRecord !== undefined;
+    const validatedProfiles = hasProfileBranchContent
+      ? parseAndValidateProfileConfiguration(snapshot.value.config.values, parsed.config)
+      : profileParsed;
     if (!validatedProfiles.ok) {
       return { ok: false, reason: "config-invalid", failureCode: "config.value.invalid" };
     }

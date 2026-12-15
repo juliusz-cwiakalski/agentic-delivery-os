@@ -77,11 +77,19 @@ const baseDocument = (profiles: Record<string, unknown> | undefined): Record<str
           profiles: {
             tiers: { build: {} },
             profiles,
-            preferenceChain: { base: Object.keys(profiles)[0], fallbacks: [] },
+            ...(Object.keys(profiles).length === 0
+              ? {}
+              : { preferenceChain: { base: Object.keys(profiles)[0], fallbacks: [] } }),
           },
         }),
   },
 });
+
+const withProfilesBranch = (branch: Record<string, unknown>): Record<string, unknown> => {
+  const document = baseDocument(undefined) as { provider: Record<string, unknown> };
+  document.provider.profiles = branch;
+  return document;
+};
 
 type StatusProgramRun = {
   readonly exitCode: number;
@@ -295,14 +303,18 @@ describe("GH-529 TC-05 status peakPolicies projection", () => {
     const absent = await runStatusWithDocument("absent", baseDocument(undefined));
     try {
       expect(absent.exitCode).toBe(0);
-      expect(providersSection(absent.stdout)).not.toHaveProperty("peakPolicies");
+      const section = providersSection(absent.stdout);
+      expect(section.state).toBe("observed");
+      expect(section).not.toHaveProperty("peakPolicies");
     } finally {
       absent.cleanup();
     }
     const empty = await runStatusWithDocument("empty", baseDocument({}));
     try {
       expect(empty.exitCode).toBe(0);
-      expect(providersSection(empty.stdout)).not.toHaveProperty("peakPolicies");
+      const section = providersSection(empty.stdout);
+      expect(section.state).toBe("observed");
+      expect(section).not.toHaveProperty("peakPolicies");
     } finally {
       empty.cleanup();
     }
@@ -363,6 +375,56 @@ describe("GH-529 TC-05 status peakPolicies projection", () => {
         expect(text).not.toContain("provider.chain.invalid");
         expect(text).not.toContain("provider.profile.invalid");
         expect(text).not.toContain("ghost");
+      } finally {
+        machine.cleanup();
+      }
+    }
+  });
+
+  test("an empty profiles map with an invalid preferenceChain or watch credentialRef fails closed as config-invalid with config.value.invalid", async () => {
+    const cases = [
+      [
+        "empty-invalid-chain",
+        withProfilesBranch({
+          tiers: { build: {} },
+          profiles: {},
+          preferenceChain: { base: "ghost", fallbacks: [] },
+        }),
+      ],
+      [
+        "empty-invalid-watch",
+        withProfilesBranch({
+          tiers: { build: {} },
+          profiles: {},
+          watch: {
+            deepseek: {
+              mapping: "deepseek-balance",
+              endpoint: "https://api.example/balance",
+              credentialRef: "missing-cred",
+            },
+          },
+        }),
+      ],
+    ] as const;
+    for (const [label, document] of cases) {
+      const machine = await runStatusWithDocument(label, document);
+      try {
+        expect(machine.exitCode).toBe(0);
+        const section = providersSection(machine.stdout);
+        expect(section.state).toBe("unknown");
+        expect((section.evidence as { readonly reasons?: readonly string[] }).reasons).toContain(
+          "config-invalid",
+        );
+        const sources = (
+          section.evidence as { readonly sources?: readonly Record<string, unknown>[] }
+        ).sources;
+        expect(sources?.[0]).toMatchObject({
+          source: "provider-config",
+          failureCode: "config.value.invalid",
+        });
+        const text = JSON.stringify(section);
+        expect(text).not.toContain("provider.chain.invalid");
+        expect(text).not.toContain("provider.profile.invalid");
       } finally {
         machine.cleanup();
       }
