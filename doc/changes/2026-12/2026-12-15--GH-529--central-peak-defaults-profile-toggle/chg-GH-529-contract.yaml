@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-529"
-revision: 8
-generatedBy: "contract set@0.1.0"
+revision: 9
+generatedBy: "contract path-sync@0.1.0"
 title: "Centralize provider peak defaults with per-profile toggle and override"
 kind: "feature"
 changeType: "feat"
@@ -156,6 +156,8 @@ work:
         - "tests/structure/provider-peak-days-contract.test.ts"
         - "tests/behaviour/provider-profile-config.test.ts"
         - {path: "tests/behaviour/provider-peak-policy-config.test.ts", edit: "add"}
+        - "tests/behaviour/provider-chain-resolution.test.ts"
+        - "tests/behaviour/provider-config-precedence.test.ts"
       steps:
         - id: "PH-01-S01"
           action: "Add `peakDefaults` to the provider config catalog as a dynamic-name record whose entries declare required `graceSeconds` and non-empty `windows[]` in the existing profile window shape; add `peakPolicy` to the profile config shape with `enabled` boolean default true and optional `override` using the profile peakWindows shape; ship `PRODUCTION_DEFAULTS.provider.peakDefaults.deepseek` with graceSeconds 300 and the two Mon-Fri UTC windows 3600-14400 (multiplier 2, buffers 1800/300) and 21600-36000 (multiplier 2, buffers 300/600), leaving provider.profiles shipped empty; add the typed ProviderPeakDefaults/ProfilePeakPolicy/EffectivePeakPolicy contracts, the closed mode vocabulary inherited|overridden|disabled, STATUS_MAX_PROFILE_PEAK_POLICIES=8 and the status peakPolicies type in contracts/status.ts, exporting through contracts/index.ts."
