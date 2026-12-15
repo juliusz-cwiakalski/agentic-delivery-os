@@ -40,3 +40,6 @@ notes:
   - text: "PH-01 plan phase completed: steps PH-01-S01, PH-01-S02 and PH-01-S03 landed (commits 8af4e7875, 8959826ac, 29f9bc1ac). Verification: bun test tests/behaviour/dispatch-lane-sync-admission.test.ts 15 pass / 0 fail; bun test tests/behaviour/dispatch-resume-recovery.test.ts 6 pass / 0 fail; pnpm typecheck exit 0. Phase commit follows on PH-01."
     type: info
     date: "2026-12-15"
+  - text: "PH-02 plan phase completed: steps PH-02-S01, PH-02-S02 and PH-02-S03 landed (commits ead2779dd, a0a240df0, bb802555e). Verification: bun test tests/checks/doc-conformance.test.ts 92 pass / 0 fail; bun test tests/behaviour/lane-admission-spec-current-truth.test.ts 14 pass / 0 fail; bun test both files together 106 pass / 0 fail; bash scripts/.tests/test-doc-distribution.sh exit 0 (96 in-scope docs, no drift); pnpm typecheck exit 0. Release metadata: lockstep five-package minor changeset .changeset/gh-549-dispatch-resume-after-consumed-sync-minor.md added; ts-aggregate remains the quality-gates obligation. Phase commit follows on PH-02."
+    type: info
+    date: "2026-12-15"
