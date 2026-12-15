@@ -79,3 +79,6 @@ notes:
   - text: "Review round 1 (reader reviewer, both seats: seat 1 deepseek/deepseek-flash and security second seat deepseek/deepseek-v4-pro; same round 1): PASS recorded via `review verdict GH-532 --reader reviewer --round 1 --verdict pass`. No new findings; RFIND-01..06 remain withdrawn/settled, none reopened, no escalation flags. Evidence: bundle rev 17, full diff vs main-tools 1b719bdcd, all plan paths touched, suites green (acceptance+config+step/workflow/review 91 pass; structure/config/inventory/additivity/shard/closeout/invariance/doc-conformance 153 pass; second-seat security repro 94 pass); telemetry path validation, 0700/0600 perms, key whitelist, 4096-byte cap, fail-closed policy resolution and non-gating failures verified; OQ-01 default (no production observer/port, no fabricated tokens) confirmed. No reopened state."
     type: info
     date: "2026-12-15"
+  - text: "Range lint gate: `./scripts/lint-commit-range.sh --base main-tools` VERDICT PASS — 70 commits in range, 0 offending commits, 0 distinct rules hit, mode none; binary node_modules/.bin/commitlint (origin=repository-local, ref=refs/remotes/origin/main-tools); merge-base 1b719bdcd, head cced6bb6a."
+    type: info
+    date: "2026-12-15"
