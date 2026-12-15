@@ -61,6 +61,15 @@ notes:
   - text: "Review round 1: PASS (single verdict `review verdict --reader reviewer --round 1 --verdict pass`, commit 694605450; records code-review/review-iter-1.yaml and review-iter-1-seat2.yaml). Two seats reviewed because security flag was active: seat 1 (default delivery profile) raised no finding, seat 2 (deepseek/deepseek-flash) raised no finding; both reproduced focused suites 47 pass / 0 fail, base expected-red 3 pass / 2 fail, and all gates (lint, format, typecheck, changeset-precheck, exports-parity, content-inventory, doc-distribution, boundaries) green; mutation PROOF-01 refused no fault set. No new findings; RFIND-07/08 closed; all 8 findings settled, definition of done met. Next: gates state."
     type: info
     date: "2026-12-15"
+  - text: "Quality gates state — range lint verdict: PASS — base=main-tools (merge-base 1b719bdcd7abe687a12b8145521d3534cbd02409), head=582f9191a19dcf6c87d32b732630037aa36aa949, 56 commits in range, 0 offending commits, 0 rules hit, mode none, binary node_modules/.bin/commitlint origin repository-local ref refs/remotes/origin/main-tools. Review artifacts and pm-notes landed in commit 582f9191a via `jaiship commit GH-540 --phase delivery`. Quality-gates battery delegated to @runner (`jaiship verify gates GH-540 --quality-gates`)."
+    type: info
+    date: "2026-12-15"
+  - text: "Quality gates run FAILED: `jaiship verify gates GH-540 --quality-gates` (GIT_CONFIG_GLOBAL=/dev/null TMPDIR=$PWD/tmp/tmpdir, resident service used) ran 35m47s and recorded `delivery.quality-gates.v1` at headSha 582f9191a19dcf6c87d32b732630037aa36aa949 with all 8 gates fail/aggregate-check-failed (tests, lint, format, typecheck, boundaries, prompt-conformance, help-guide-coverage, exports-parity) and exited 1 verify.gates.failed; log lacks the underlying pnpm check sub-check name (child output suppressed). Log tmp/tmpdir/opencode/gh-540-quality-gates.log. Delegating failure diagnosis/repair to @fixer."
+    type: info
+    date: "2026-12-15"
+  - text: "Retro: quality-gates battery failed aggregate-check-failed without naming the failing sub-check (child output suppressed in the captured log), costing a full 35m47s run before diagnosis. Prevent recurrence: capture the aggregate command's own stdout/stderr or run the candidate aggregate directly enough to identify the failing sub-check before recording a gate outcome; fix the failure and re-run quality gates."
+    type: retro
+    date: "2026-12-15"
   - text: "Retro: the contract's PH-01-S01 action text embedded a literal foreign tracker ref GH-901 (a sample queue ref), which the step.done commit-message renderer put into the commit body; message.refs.foreign refused the step record and forced a contract reopen plus revision mid-delivery. Prevent recurrence: contract-author authoring should avoid tracker-ref-shaped literals (e.g. GH-901) in step actions — use neutral placeholders without digits or the current ref."
     type: retro
     date: "2026-12-15"
