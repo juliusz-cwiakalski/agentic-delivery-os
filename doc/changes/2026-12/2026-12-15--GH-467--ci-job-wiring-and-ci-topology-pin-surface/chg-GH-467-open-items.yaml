@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-467"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-56b00885bbf261194d032e0a825ba647"
+  key: "idem-8babb4d6d8c9f230c7279cedfb9f6e1b"
   outcome: "applied"
 blockers: []
 questions:
@@ -11,4 +11,8 @@ questions:
     text: "Sign off the .github/workflows/ci.yml edit for GH-467 (decision-61 owner gate): this change adds the new invariant-check CI job and updates the CI topology pins. A CI workflow on the watchlist of a proof obligation (AC-40, AC-41) is an owner gate with no default; silence never clears it."
     owner: "juliusz-cwiakalski"
     askedAt: "2026-12-15T17:34:35.536Z"
+  - ref: 2
+    text: "Sign off the irreversible flag for GH-467: the change adds .changeset/gh-467-ci-job-wiring-and-ci-topology-pin-surface-minor.md, which matches the surface-map irreversible pattern .changeset/** and needs the owner's irreversible sign-off including the rollback plan (the changeset is additive; rollback is deleting that changeset file or reverting the change commit before release). This gate has no default and silence never clears it."
+    owner: "juliusz-cwiakalski"
+    askedAt: "2026-12-15T18:25:04.573Z"
 decisions: []
