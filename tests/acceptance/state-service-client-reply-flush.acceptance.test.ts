@@ -56,7 +56,9 @@ const LARGE_REPLY_FRAME_BYTES = 600_000;
 const LEAK_CANARY = "GH540-INJECTED-LEAK_CANARY-5f4d2c";
 const LARGE_RECORD_COUNT = 90;
 const LARGE_RECORD_PAYLOAD = "x".repeat(8_000);
-const QUEUE_REPOSITORY_BULK = "r".repeat(620_000);
+const QUEUE_SEEDED_ENTRY_COUNT = 420;
+const QUEUE_ENTRY_REPOSITORY_BYTES = 1_500;
+const QUEUE_FILLER_PRIORITY = 200;
 const CLIENT_IDENTITY = { pid: 4242, processStartMs: 1, buildId: "test-client" } as const;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -151,7 +153,17 @@ if (config.mode === "hang") {
   const { buildRecord } = await import(${JSON.stringify(fileUrl("packages/core/src/state/ledger.ts"))});
   const { buildServiceBackend, createMemoryEdge } = await import(${JSON.stringify(fileUrl("tests/fixtures/state/service-harness.ts"))});
   const records = config.recordsKind === "queue"
-    ? [buildRecord("queue.entry", "queue.entries:GH-320", 1, { schema: "delivery.queue.entry.v1", ref: "GH-320", repository: "github.com/acme/" + "r".repeat(${QUEUE_REPOSITORY_BULK.length}), repositoryRoot: "/tmp/acme-repo", priority: 5, recordedAt: "2026-11-07T10:00:00Z" })]
+    ? Array.from({ length: ${QUEUE_SEEDED_ENTRY_COUNT} }, (_value, index) => {
+        const ref = index === 0 ? "GH-320" : "GH-" + String(9100 + index);
+        return buildRecord("queue.entry", "queue.entries:" + ref, index + 1, {
+          schema: "delivery.queue.entry.v1",
+          ref,
+          repository: "github.com/acme/" + "r".repeat(${QUEUE_ENTRY_REPOSITORY_BYTES}),
+          repositoryRoot: "/tmp/acme-repo",
+          priority: index === 0 ? 1 : ${QUEUE_FILLER_PRIORITY},
+          recordedAt: "2026-11-07T10:00:00Z",
+        });
+      })
     : Array.from({ length: ${LARGE_RECORD_COUNT} }, (_value, index) => buildRecord("park", "shard:" + String(index + 1), index + 1, { chunk: "x".repeat(${LARGE_RECORD_PAYLOAD.length}) }));
   const edge = createMemoryEdge();
   const baseBackend = buildServiceBackend({ edge, root: config.stateRoot, records });

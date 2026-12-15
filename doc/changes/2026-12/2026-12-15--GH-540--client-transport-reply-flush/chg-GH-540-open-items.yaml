@@ -1,15 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-540"
-revision: 1
+revision: 2
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-324330f6a8770ba78e79e263d401e075"
+  key: "idem-b3ae53be286ee4d95873fcbf087b989e"
   outcome: "applied"
-blockers:
-  - ref: 1
-    text: "PH-01 acceptance test fixture defect blocks PH-02-S04: tests/acceptance/state-service-client-reply-flush.acceptance.test.ts queue case seeds one queue.entry whose repository payload is ~620,000 bytes; queue list --json bounds output at QUEUE_MAX_MACHINE_BYTES=65,536 and drops the entry, so relisted data.entries is [] and the GH-320/GH-901 ref assertions fail even though both commands exit 0 with no state.service.unavailable and the captured queue read reply frame is 620,401 bytes intact. Fix the fixture to many small queue entries totaling >600,000 bytes (keeping GH-320 and GH-901 within the retained entries) or route a contract/queue-cap decision; coder must not edit PH-01-owned acceptance file or out-of-scope queue code."
-    owner: "@acceptance-author"
-    due: "PH-01"
-    raisedAt: "2026-12-15T12:35:25.840Z"
+blockers: []
 questions: []
 decisions: []
