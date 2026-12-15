@@ -1,12 +1,13 @@
 ---
 ados_distribution: redistributable
 ---
-# `context` — the role bundle and on-demand section read
+# `context` — the role bundle, on-demand section read and local-state scopes
 
-`context` serves one role the sections it must read for its phase, and serves one
-section on demand. Both verbs read the committed scope only: no event, no commit
-and no dirty worktree is written. A bundle is a projection of the one change
-contract, not a second copy of it.
+`context` serves one role the sections it must read for its phase, serves one
+section on demand, and resolves the three local-state scopes for a change. The
+verbs read committed scope only: no event, no commit and no dirty worktree is
+written. A bundle is a projection of the one change contract, not a second copy
+of it.
 
 ## Help and version
 
@@ -19,13 +20,15 @@ jaiship --version
 
 ```text
 jaiship context bundle <ref> --for <role> [--phase <PH-nn>] [--ref <ref>]
-jaiship context get <ref> --section <id> --role <role> [--phase <PH-nn>] [--reason <text>]
+jaiship context get <ref> --section <id> --role <role> [--phase <PH-nn>] [--reason <text>] [--ref <ref>]
+jaiship context scopes <ref> [--ref <ref>]
 ```
 
-Two verbs. `bundle` builds the role's whole mandatory set; `get` returns one named
-section. `--for` and `--role` are the same role selector; `--ref` reads a change
-from outside a lane, which is how a reviewer receives its bundle. The global
-`--json`, `--verbose` and `--pretty` flags are accepted.
+Three verbs. `bundle` builds the role's whole mandatory set; `get` returns one named
+section; `scopes` returns the three resolved local-state scopes for the change.
+`--for` and `--role` are the same role selector; `--ref` reads a change from
+outside a lane, which is how a reviewer receives its bundle or resolves scopes.
+The global `--json`, `--verbose` and `--pretty` flags are accepted.
 
 ## Inputs
 
@@ -36,6 +39,28 @@ from outside a lane, which is how a reviewer receives its bundle. The global
 - `--ref <ref>` — read the named change from outside a lane (reviewer path).
 - `--section <id>` — the one section `get` serves.
 - `--reason <text>` — why the section was fetched on demand.
+
+## Local-state scopes
+
+`jaiship context scopes <ref>` resolves the three local-state scopes from the
+resolved clone scope and the change folder (GH-528 DEC-02):
+
+| Scope | Machine key | Resolved path |
+|---|---|---|
+| Workstation | `scopes.workstation` | `<hostRoot>` (`~/.jaiship-state/**` by default) |
+| Repository-shared | `scopes.repositoryShared` | `<projectStateRoot>/local` (`~/.jaiship-state/projects/<cloneKey>/local`) |
+| Per-change | `scopes.changeLocal` | `<changeFolder>/.local` |
+
+The machine payload carries `data.arm: "context"`, `data.ref` and the `scopes`
+object with those three keys. The human render prints the same paths with
+`workstation:`, `repositoryShared:` and `changeLocal:` labels. The verb is
+read-only and appends no read-telemetry record; an invalid or unresolved ref is
+refused with the existing context/change identities.
+
+The repository-shared scope is shared by every linked worktree of one clone and
+survives worktree removal; its files are uncommitted local state. The per-change
+scope is git-ignored at `doc/changes/**/.local/`, excluded from commit staging,
+and removed by closeout apply when the change closes.
 
 ## What a bundle carries
 
@@ -82,4 +107,5 @@ bundle is served whole even when it is over its line. A usage error exits 1 with
 ## Related
 
 - [Change lifecycle](../../../../../guides/change-lifecycle.md)
+- [State Layer](../../../../../spec/features/feature-state-layer.md) — the three local-state scopes and their containment carve-outs
 - [`contract`](contract.md), [`preflight`](preflight.md)

@@ -436,34 +436,97 @@ describe("TC-ACTION-034 the action-registry prefixes are a declared sibling scop
  * worktree placement from the clone's PHYSICAL location only, and its other
  * resolutions are untouched.
  */
-import { resolveLaneWorktreePlacement } from "../../packages/core/src/app/state-scope";
+import {
+  type CloneScopeOutcome,
+  resolveLaneWorktreePlacement,
+  resolveLocalStateScopes,
+  scopeProjectKey,
+} from "../../packages/core/src/app/state-scope";
+
+const scopeOutcomeOf = (
+  scope:
+    | Extract<CloneScopeOutcome["scope"], { readonly kind: "project" }>
+    | Extract<CloneScopeOutcome["scope"], { readonly kind: "unbound" }>,
+  outcome: CloneScopeOutcome["outcome"],
+): CloneScopeOutcome => ({
+  outcome,
+  hostRootSelection: {
+    root: scope.hostRoot,
+    kind: "current",
+    currentDefaultRoot: scope.hostRoot,
+    currentDefaultRootExists: true,
+    priorDefaultRootExists: false,
+  },
+  scope,
+});
 
 describe("TC-IDENT-001 the linked worktree resolves the shared identity and state root", () => {
-  test("the lane worktree placement derives from the physical checkout root only", () => {
+  test("the managed lane worktree placement derives from host root and clone key only", () => {
     const placement = resolveLaneWorktreePlacement({
-      physicalCheckoutRoot: "/repos/checkout",
+      hostRoot: "/home/u/.jaiship-state",
+      cloneKey: "repo-abc123",
       ref: "GH-404",
     });
-    // The sibling default and the deterministic worktree path. The placement
-    // is DETACHED (AC-F2-1, Decision 1): no lane branch member exists.
-    expect(placement.worktreeRoot).toBe("/repos");
-    expect(placement.worktreePath).toBe("/repos/checkout-GH-404");
+    // GH-528 DEC-01: `<hostRoot>/worktrees/<cloneKey>/<ref>`; the placement is
+    // DETACHED (AC-F2-1, Decision 1): no lane branch member exists.
+    expect(placement.worktreeRoot).toBe("/home/u/.jaiship-state/worktrees");
+    expect(placement.worktreePath).toBe("/home/u/.jaiship-state/worktrees/repo-abc123/GH-404");
     expect(Object.hasOwn(placement, "branch")).toBe(false);
-    // The explicit setting wins over the sibling default.
+    // The explicit setting wins over the managed default and nests the same
+    // clone-key and ref segments under the configured root.
     const explicit = resolveLaneWorktreePlacement({
-      physicalCheckoutRoot: "/repos/checkout",
+      hostRoot: "/home/u/.jaiship-state",
+      cloneKey: "repo-abc123",
       configuredWorktreeRoot: "/elsewhere",
       ref: "GH-404",
     });
     expect(explicit.worktreeRoot).toBe("/elsewhere");
-    expect(explicit.worktreePath).toBe("/elsewhere/checkout-GH-404");
-    // The physical location is the ONLY location input: an alias resolved
-    // here would defeat NFR-7, so the placement is a pure function of the
-    // injected real path.
-    const aliased = resolveLaneWorktreePlacement({
-      physicalCheckoutRoot: "/repos/physical",
-      ref: "GH-404",
+    expect(explicit.worktreePath).toBe("/elsewhere/repo-abc123/GH-404");
+    // Outside project scope the literal `unbound` key names the segment.
+    const unbound = resolveLaneWorktreePlacement({
+      hostRoot: "/home/u/.jaiship-state",
+      cloneKey: "unbound",
+      ref: "GH-405",
     });
-    expect(aliased.worktreePath).toBe("/repos/physical-GH-404");
+    expect(unbound.worktreePath).toBe("/home/u/.jaiship-state/worktrees/unbound/GH-405");
+  });
+
+  test("the three local-state scopes resolve distinctly and the project key preserves unbound", () => {
+    const project = scopeOutcomeOf(
+      {
+        kind: "project",
+        hostRoot: "/home/u/.jaiship-state",
+        cloneKey: "repo-abc123",
+        projectIdentifier: "0123456789abcdef0123456789abcdef",
+        checkoutRoot: "/repos/repo",
+        stateLocation: "/home/u/.jaiship-state/projects/repo-abc123",
+      },
+      "existing",
+    );
+    const scopes = resolveLocalStateScopes({
+      scope: project,
+      changeFolder: "/repos/repo/doc/changes/2026-12/2026-12-15--GH-528--scoped",
+    });
+    expect(scopes).toEqual({
+      workstation: "/home/u/.jaiship-state",
+      repositoryShared: "/home/u/.jaiship-state/projects/repo-abc123/local",
+      changeLocal: "/repos/repo/doc/changes/2026-12/2026-12-15--GH-528--scoped/.local",
+    });
+    expect(new Set(Object.values(scopes)).size).toBe(3);
+    expect(scopeProjectKey(project)).toBe("repo-abc123");
+
+    const unbound = scopeOutcomeOf(
+      {
+        kind: "unbound",
+        hostRoot: "/home/u/.jaiship-state",
+        stateLocation: "/home/u/.jaiship-state/unbound",
+      },
+      "unbound",
+    );
+    expect(scopeProjectKey(unbound)).toBe("unbound");
+    expect(
+      resolveLocalStateScopes({ scope: unbound, changeFolder: "/repos/none/folder" })
+        .repositoryShared,
+    ).toBe("/home/u/.jaiship-state/unbound/local");
   });
 });

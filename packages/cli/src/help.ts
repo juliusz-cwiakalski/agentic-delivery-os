@@ -1612,10 +1612,11 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   // GH-436: the context-bundle family documents itself in the M6 root, after sync.
   m6PageEntry("context")(
     ["context"],
-    "Serve a role its mandatory bundle, or one section on demand, with a host-local read record",
+    "Serve a role its mandatory bundle, one section on demand, or the three resolved local-state scopes",
     [
       "<binary> context bundle <ref> --for <role> [--phase <PH-nn>] [--ref <ref>]",
-      "<binary> context get <ref> --section <id> --role <role> [--phase <PH-nn>] [--reason <text>]",
+      "<binary> context get <ref> --section <id> --role <role> [--phase <PH-nn>] [--reason <text>] [--ref <ref>]",
+      "<binary> context scopes <ref> [--ref <ref>]",
     ],
     [
       ["--for <role>", "The role the bundle is built for (bundle only)"],
@@ -1628,6 +1629,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     [
       "<binary> context bundle GH-436 --for coder --phase PH-02",
       "<binary> context get GH-436 --section contract.goal --role reviewer --ref GH-436",
+      "<binary> context scopes GH-436",
     ],
   ),
   // GH-436: the step family records progress as an event over the step id.

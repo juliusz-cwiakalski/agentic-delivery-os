@@ -19,6 +19,7 @@ import type {
   ContractDocument,
   ContractYamlPort,
 } from "../../packages/core/src/contracts/index";
+import { resolveCompactionSettings } from "../../packages/core/src/config/index";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { composeMessage } from "../../packages/core/src/messages/index";
 import type { MessageContext } from "../../packages/core/src/contracts/index";
@@ -212,5 +213,135 @@ describe("TC-08 a step done appends one event and leaves the contract byte-ident
     const error = result.error as { code?: string } | undefined;
     expect(error?.code).toBe("change.schema.invalid");
     expect(h.events).toHaveLength(0);
+  });
+});
+
+describe("GH-532 compaction boundary seam on final step done", () => {
+  const values = (overrides: Record<string, unknown> = {}) => ({
+    compaction: {
+      enabled: true,
+      "soft-limit-tokens": 1000,
+      boundaries: { phase: true, workflow: true, review: true },
+      roles: { coder: { "soft-limit-tokens": 900, ...overrides } },
+      profiles: {},
+      models: {},
+    },
+  });
+  const observer = (respond: () => unknown) => {
+    let calls = 0;
+    const fn = () => {
+      calls += 1;
+      return respond();
+    };
+    return { fn, calls: () => calls };
+  };
+  const sink = (behavior?: () => unknown) => {
+    const records: unknown[] = [];
+    return {
+      fn: { append: (record: unknown) => (records.push(record), behavior?.() ?? { ok: true }) },
+      records,
+    };
+  };
+
+  test("a triggered final step returns the directive with recorded-role scope and one telemetry record", async () => {
+    const h = harness();
+    await run(h, "done", {}, "PH-01-S01");
+    const scopes: unknown[] = [];
+    const seen = observer(() => ({ observed: true, currentTokens: 1200 }));
+    const telemetry = sink();
+    Object.assign(h.runtime, {
+      compaction: {
+        resolvePolicy: (scope: unknown) => {
+          scopes.push(scope);
+          return resolveCompactionSettings(values(), {}, scope as never);
+        },
+        scope: { profile: "fast", model: "m1" },
+        observeUsage: seen.fn,
+        telemetry: telemetry.fn,
+      },
+    });
+    const result = await run(h, "done", { "--role": "coder" }, "PH-01-S02");
+    expect(result.error).toBeUndefined();
+    expect(scopes).toEqual([{ role: "coder", profile: "fast", model: "m1" }]);
+    expect((result.data as Record<string, unknown>).compaction).toEqual({
+      recommended: true,
+      reason: "phase-boundary",
+      currentTokens: 1200,
+      softLimit: 900,
+    });
+    expect(seen.calls()).toBe(1);
+    expect(telemetry.records).toHaveLength(1);
+    expect((telemetry.records[0] as Record<string, unknown>).outcome).toBe("directive");
+  });
+
+  test("an attached port is invoked once with no directive and a telemetry failure is non-gating", async () => {
+    const h = harness();
+    await run(h, "done", {}, "PH-01-S01");
+    const calls: unknown[] = [];
+    const port = { invoke: (input: unknown) => (calls.push(input), { ok: true }) };
+    Object.assign(h.runtime, {
+      compaction: {
+        resolvePolicy: (scope: unknown) => resolveCompactionSettings(values(), {}, scope as never),
+        observeUsage: observer(() => ({ observed: true, currentTokens: 1200 })).fn,
+        port,
+        telemetry: sink(() => {
+          throw new Error("disk full");
+        }).fn,
+      },
+    });
+    const result = await run(h, "done", {}, "PH-01-S02");
+    expect(result.error).toBeUndefined();
+    expect((result.data as Record<string, unknown>).compaction).toBeUndefined();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      changeRef: "GH-999",
+      boundary: "phase-boundary",
+      currentTokens: 1200,
+      softLimit: 900,
+    });
+    expect(h.events.filter((event) => event.kind === "step.done")).toHaveLength(2);
+  });
+
+  test("mid-phase, unobserved, disabled and policy-refusal cases stay silent or fail closed", async () => {
+    const h = harness();
+    await run(h, "done", {}, "PH-01-S01");
+    const scopes: unknown[] = [];
+    const seen = observer(() => ({ observed: true, currentTokens: 1200 }));
+    const telemetry = sink();
+    Object.assign(h.runtime, {
+      compaction: {
+        resolvePolicy: (scope: unknown) => {
+          scopes.push(scope);
+          return resolveCompactionSettings(
+            { compaction: { ...values().compaction, enabled: false } },
+            {},
+            scope as never,
+          );
+        },
+        observeUsage: seen.fn,
+        telemetry: telemetry.fn,
+      },
+    });
+    const disabled = await run(h, "done", {}, "PH-01-S02");
+    expect(disabled.error).toBeUndefined();
+    expect(scopes).toHaveLength(1);
+    expect(seen.calls()).toBe(0);
+    expect(telemetry.records).toHaveLength(0);
+
+    const refused = harness();
+    await run(refused, "done", {}, "PH-01-S01");
+    Object.assign(refused.runtime, {
+      compaction: {
+        resolvePolicy: () => ({
+          ok: false,
+          error: { kind: "config", code: "config.value.invalid", key: "compaction.enabled" },
+        }),
+        observeUsage: seen.fn,
+      },
+    });
+    const result = await run(refused, "done", {}, "PH-01-S02");
+    expect((result.error as { code?: string } | undefined)?.code).toBe("config.value.invalid");
+    expect(refused.events).toHaveLength(1);
+    expect(seen.calls()).toBe(0);
   });
 });

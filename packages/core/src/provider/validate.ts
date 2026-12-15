@@ -31,6 +31,7 @@ import {
   type ProviderErrorCode,
   type ProviderPacingConfiguration,
   type ProviderPacingRung,
+  type ProviderPeakDefaults,
   type ProviderPeakWindow,
   type ProviderPreferenceChain,
   type ProviderProfile,
@@ -42,7 +43,11 @@ import {
   type ProviderWatchTarget,
 } from "#contracts";
 import { isZoneNameGrammar, normaliseZoneName, parsePeakDays } from "./peak.js";
-import { parseProfilePeakWindows } from "./peak-rules.js";
+import {
+  parseProfilePeakPolicy,
+  parseProfilePeakWindows,
+  resolveEffectivePeakPolicy,
+} from "./peak-rules.js";
 
 export type ProviderValidationError = {
   readonly code: Extract<ProviderErrorCode, "provider.chain.invalid" | "provider.chain.empty">;
@@ -531,6 +536,20 @@ export const parseProviderConfiguration = (values: unknown): ProviderConfigResul
     if (typeof parsedBudgets === "string") return invalid(parsedBudgets);
     budgets = parsedBudgets;
   }
+  let peakDefaults: Record<string, ProviderPeakDefaults> | undefined;
+  if (provider.peakDefaults !== undefined) {
+    if (!isRecord(provider.peakDefaults)) return invalid("provider.peakDefaults");
+    peakDefaults = {};
+    for (const [name, value] of Object.entries(provider.peakDefaults)) {
+      if (name.length === 0) return invalid("peakDefaults");
+      const parsed = parseProfilePeakWindows(value, `peakDefaults.${name}`);
+      if (!parsed.ok) return invalid(parsed.failure.field);
+      peakDefaults[name] = {
+        graceSeconds: parsed.rules.graceSecondsDefault,
+        windows: parsed.rules.windows,
+      };
+    }
+  }
   return {
     ok: true,
     config: {
@@ -539,6 +558,7 @@ export const parseProviderConfiguration = (values: unknown): ProviderConfigResul
       entries,
       chains,
       ...(budgets === undefined ? {} : { budgets }),
+      ...(peakDefaults === undefined ? {} : { peakDefaults }),
     },
   };
 };
@@ -847,7 +867,7 @@ const parseProfile = (name: string, value: unknown): ProviderProfile | ProfileCo
   if (!isRecord(value)) return profileInvalid(`profiles.${name} must be an object`, name);
   const extra = exactKeys(
     value,
-    ["tier", "providers", "seats", "agentOverrides", "peakWindows"],
+    ["tier", "providers", "seats", "agentOverrides", "peakWindows", "peakPolicy"],
     `profiles.${name}`,
   );
   if (extra !== undefined) return extra;
@@ -897,6 +917,23 @@ const parseProfile = (name: string, value: unknown): ProviderProfile | ProfileCo
       agentOverrides[agent] = seatName;
     }
   }
+  // GH-529 DEC-02: the declared profile peak policy parses fail-closed; an
+  // override is a full replacement for inherited defaults, while legacy
+  // `peakWindows` stays accepted and refused alongside an override.
+  const peakPolicyParsed =
+    value.peakPolicy === undefined
+      ? undefined
+      : parseProfilePeakPolicy(value.peakPolicy, `profiles.${name}.peakPolicy`);
+  if (peakPolicyParsed !== undefined && !peakPolicyParsed.ok) {
+    return profileInvalid(peakPolicyParsed.failure.detail, peakPolicyParsed.failure.field);
+  }
+  const peakPolicy = peakPolicyParsed?.ok === true ? peakPolicyParsed.policy : undefined;
+  if (peakPolicy?.override !== undefined && value.peakWindows !== undefined) {
+    return profileInvalid(
+      `profiles.${name}.peakPolicy cannot declare both override and peakWindows`,
+      `profiles.${name}.peakPolicy`,
+    );
+  }
   // GH-294 F-2/DM-3: declared peak-window rules parse and validate fail-closed
   // here, so an invalid rule set can never reach the window watcher; a profile
   // without the branch keeps the delivered shape (no peak enforcement).
@@ -913,6 +950,7 @@ const parseProfile = (name: string, value: unknown): ProviderProfile | ProfileCo
     seats,
     agentOverrides,
     ...(rules === undefined ? {} : { peakWindows: rules }),
+    ...(peakPolicy === undefined ? {} : { peakPolicy }),
   };
 };
 
@@ -1226,6 +1264,14 @@ export const validateProfileConfiguration = (
         };
       }
     }
+    const resolution = resolveEffectivePeakPolicy(profile, providers);
+    if (!resolution.ok) {
+      return {
+        code: resolution.failure.code,
+        detail: resolution.failure.detail,
+        field: resolution.failure.field,
+      };
+    }
   }
   const chain = config.preferenceChain;
   if (chain === undefined) {
@@ -1282,7 +1328,26 @@ export const parseAndValidateProfileConfiguration = (
   const parsed = parseProfileConfiguration(values);
   if (!parsed.ok) return parsed;
   const failure = validateProfileConfiguration(parsed.config, providers);
-  return failure === undefined ? parsed : { ok: false, error: failure };
+  if (failure !== undefined) return { ok: false, error: failure };
+  const resolvedProfiles: Record<string, ProviderProfile> = {};
+  for (const [name, profile] of Object.entries(parsed.config.profiles)) {
+    const resolution = resolveEffectivePeakPolicy(profile, providers);
+    if (!resolution.ok) {
+      return {
+        ok: false,
+        error: {
+          code: resolution.failure.code,
+          detail: resolution.failure.detail,
+          field: resolution.failure.field,
+        },
+      };
+    }
+    resolvedProfiles[name] = { ...profile, effectivePeakPolicy: resolution.policy };
+  }
+  return {
+    ok: true,
+    config: { ...parsed.config, profiles: resolvedProfiles },
+  };
 };
 
 /** Classify the shipped-empty profile branch (DEC-9) without inventing a model. */

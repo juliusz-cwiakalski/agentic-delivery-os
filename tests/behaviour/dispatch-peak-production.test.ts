@@ -96,6 +96,24 @@ const movingClock = (startIso: string) => {
   };
 };
 
+/**
+ * GH-529: admission evaluates the effective profile policy, so a production
+ * run that must observe an in-flight window starts admission just before the
+ * buffer-inclusive open (admitted) while the watch observations read the open
+ * instant. The watch half keeps the GH-495 moving clock.
+ */
+const admissionBeforeWindowClock = (admissionIso: string, watchStartIso: string) => {
+  const admissionMs = Date.parse(admissionIso);
+  let watchMs = Date.parse(watchStartIso);
+  return {
+    clock: { nowMs: () => admissionMs, nowIso: () => new Date(watchMs).toISOString() },
+    runCadenceWait: (cadenceMs: number) => {
+      watchMs += cadenceMs;
+      return { promise: Promise.resolve(), cancel: () => {} };
+    },
+  };
+};
+
 const withComposition = async (
   label: string,
   config: string,
@@ -156,18 +174,14 @@ describe("TC-PEAK-005 a terminate-less harness composes no watch and reads itera
 
 describe("TC-PEAK-019 an absent session parks in production and is not a failed attempt", () => {
   test("an opencode session with no matching live identity appends one not-preserved park", async () => {
-    // GH-495 AC-05: the fixture's run and the composition read one moving clock,
-    // and the cadence wait advances it, so the park's resume reaches the
-    // window end deterministically instead of holding the real timer.
-    const startMs = Date.parse("2026-11-08T10:00:00.000Z");
-    let nowMs = startMs;
-    const seams = {
-      clock: { nowMs: () => nowMs, nowIso: () => new Date(nowMs).toISOString() },
-      runCadenceWait: (cadenceMs: number) => {
-        nowMs += cadenceMs;
-        return { promise: Promise.resolve(), cancel: () => {} };
-      },
-    };
+    // GH-495 AC-05: the fixture's run and the composition read one moving watch
+    // clock, and the cadence wait advances it, so the park's resume reaches the
+    // window end deterministically instead of holding the real timer. GH-529:
+    // admission evaluates the effective policy just before the window opens.
+    const seams = admissionBeforeWindowClock(
+      "2026-11-08T05:59:50.000Z",
+      "2026-11-08T10:00:00.000Z",
+    );
     await withComposition(
       "gh413-prod-absent",
       absentSessionConfig(),
@@ -213,7 +227,10 @@ describe("TC-PEAK-019 an absent session parks in production and is not a failed 
 
 describe("GH-527 AC-05 production composition parses the weekday window and honors the day set", () => {
   test("Monday 2026-12-14 parks once from 00:59:00Z with until 01:06:00Z", async () => {
-    const seams = movingClock("2026-12-14T00:59:00.000Z");
+    const seams = admissionBeforeWindowClock(
+      "2026-12-14T00:58:00.000Z",
+      "2026-12-14T00:59:00.000Z",
+    );
     await withComposition(
       "gh527-prod-weekday",
       weekdayPeakConfig(),

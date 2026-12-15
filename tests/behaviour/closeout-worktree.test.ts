@@ -112,6 +112,8 @@ const runOrderedCloseout = async (input: {
   readonly safeVerdict?: boolean;
   readonly laneLogsPresent: boolean;
   readonly sweep: "ok" | "fails" | "unbound";
+  readonly apply?: boolean;
+  readonly cleanupChangeLocal?: CloseoutRunInput["cleanupChangeLocal"];
 }): Promise<{
   readonly order: readonly string[];
   readonly result: Awaited<ReturnType<typeof runCloseout>>;
@@ -178,9 +180,12 @@ const runOrderedCloseout = async (input: {
     state: state.runtime,
     timestamp: "2026-11-07T00:00:00.000Z",
     fenceToken: "fence-ordered",
-    apply: true,
+    apply: input.apply ?? true,
     sweepLaneLogs: sweepLaneLogs as CloseoutRunInput["sweepLaneLogs"],
     worktreeOrdering: facts.worktreeOrdering,
+    ...(input.cleanupChangeLocal === undefined
+      ? {}
+      : { cleanupChangeLocal: input.cleanupChangeLocal }),
   });
   return { order, result };
 };
@@ -308,5 +313,50 @@ describe("TC-CLOSEOUT-002 the apply ordering: sweep strictly before removal", ()
     });
     expect(verdict.remove).toBe(false);
     if (!verdict.remove) expect(verdict.reason).toBe("merge-unconfirmed");
+  });
+});
+
+describe("GH-528 AC-05 per-change local cleanup hook", () => {
+  test("plan and refused arms never call the cleanup hook; a merged applied closeout calls it once", async () => {
+    const worktree = makeWorktreeWithLogs();
+    try {
+      const calls: string[] = [];
+      const cleanupChangeLocal: CloseoutRunInput["cleanupChangeLocal"] = (input) => {
+        calls.push(input.workItemRef);
+      };
+      const plan = await runOrderedCloseout({
+        worktreePath: worktree.path,
+        mergeConfirmed: true,
+        laneLogsPresent: true,
+        sweep: "ok",
+        apply: false,
+        cleanupChangeLocal,
+      });
+      expect(plan.result.ok).toBe(true);
+      expect(calls).toEqual([]);
+
+      const refused = await runOrderedCloseout({
+        worktreePath: worktree.path,
+        mergeConfirmed: false,
+        safeVerdict: true,
+        laneLogsPresent: true,
+        sweep: "ok",
+        cleanupChangeLocal,
+      });
+      expect(refused.result.ok).toBe(false);
+      expect(calls).toEqual([]);
+
+      const applied = await runOrderedCloseout({
+        worktreePath: worktree.path,
+        mergeConfirmed: true,
+        laneLogsPresent: true,
+        sweep: "ok",
+        cleanupChangeLocal,
+      });
+      expect(applied.result.ok).toBe(true);
+      expect(calls).toEqual(["GH-183"]);
+    } finally {
+      worktree.remove();
+    }
   });
 });

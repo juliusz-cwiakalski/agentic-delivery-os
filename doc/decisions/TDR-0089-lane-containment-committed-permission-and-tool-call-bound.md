@@ -4,8 +4,8 @@ decision_type: tdr
 status: Proposed
 created: 2026-12-06
 decision_date: null
-last_updated: 2026-12-08
-summary: "GH-427 DEC-01, DEC-02, DEC-04 and DEC-05, narrowed by the owner's answer CEO-D-197 (2026-12-08): a lane's containment is a top-level ordered `permissions` rule list in the committed `.opencode/opencode.jsonc`, loaded with the lane's worktree: `external_directory` denies `*` before any tool rule and then allows the default state root `~/.jaiship-state/**`, so an external read, grep or edit is denied for every seat, and the refusal carries the `external_directory` permission class while the tool's failure header names the target path; no agent-level list declares an `external_directory` action, and agent lists are appended after the global rules, so the boundary survives every seat. The state root stays readable; the state-root edit deny is stated truthfully as holding for seats whose own list does not allow `edit *` (four of eight lists do), and a state root resolved outside the default root (an absolute `<PREFIX>_STATE_DIR` override or the prior identity's root) is an accepted, disclosed limitation whose operator remedy is to extend the committed block in a later change or migrate to the default root, an override-aware mechanism being out of scope. Four mechanisms are explicit residuals tracked by #468 and are not delivered by GH-427: shell containment (a live `find /` succeeded and returned an external password file), glob (a live `glob` external search returned zero matches with no refusal and no directory named), list (the installed 2.3.2 exposes no `list` tool) and the tool-call bound (the installed 2.3.2 `session_part` holds zero rows and its live data is in `session_message`, so the persisted-running-part design needs a redesign). The state-location prompt stanza (the ticket's required behaviour 2) is not a containment mechanism, was not refuted, and stays in the delivered scope. The record is `Proposed`; the owner accepts it at the GH-427 pull-request review."
+last_updated: 2026-12-15
+summary: "GH-427 DEC-01, DEC-02, DEC-04 and DEC-05, narrowed by the owner's answer CEO-D-197 (2026-12-08) and amended by GH-528 DEC-06/DEC-07 (2026-12-15): a lane's containment is a top-level ordered `permissions` rule list in the committed `.opencode/opencode.jsonc`, loaded with the lane's worktree: `external_directory` denies `*` before any tool rule and then allows the default state root `~/.jaiship-state/**`, so an external read, grep or edit is denied for every seat, and the refusal carries the `external_directory` permission class while the tool's failure header names the target path; no agent-level list declares an `external_directory` action, and agent lists are appended after the global rules, so the boundary survives every seat. The state root stays readable; the state-root edit deny is stated truthfully as holding for seats whose own list does not allow `edit *` (four of eight lists do), and a state root resolved outside the default root (an absolute `<PREFIX>_STATE_DIR` override or the prior identity's root) is an accepted, disclosed limitation whose operator remedy is to extend the committed block in a later change or migrate to the default root, an override-aware mechanism being out of scope. GH-528 amends the block with ordered carve-outs for managed worktrees and the three local-state scopes: `external_directory` denies `~/.jaiship-state/worktrees/*` and `/**` so sibling worktrees stay external-denied for every seat, `external_directory`/`read`/`edit` allow `~/.jaiship-state/projects/*/local/*` and `/**` for the repository-shared local scope, `read *.env` ask, `read *.env.*` ask and `read *.env.example` allow are restated after the state-root read allow so managed-worktree env files keep the harness secret ask, and `edit` allows the worktrees and repository-shared local subtrees after the state-root edit deny so the active worktree and shared local scope are editable while the rest of the state store stays edit-denied for coder/pm/contract-author (the four edit-* seats keep their override); an explicit `lane.worktree-root` inside another state-root subtree outside `worktrees` stays readable but edit-denied for coder/pm/contract-author, a declared limit, and an explicit root outside the state root keeps the `*` sibling denial. The three local-state scopes — workstation `<hostRoot>`, repository-shared `<projectStateRoot>/local` and per-change `<changeFolder>/.local` — are resolved and exposed by `jaiship context scopes <ref>` and named in every seat prompt, the built lifecycle prompt and root `AGENTS.md`, with `.ai/local/**` as checkout-local scratch only. Four mechanisms are explicit residuals tracked by #468 and are not delivered by GH-427: shell containment (a live `find /` succeeded and returned an external password file), glob (a live `glob` external search returned zero matches with no refusal and no directory named), list (the installed 2.3.2 exposes no `list` tool) and the tool-call bound (the installed 2.3.2 `session_part` holds zero rows and its live data is in `session_message`, so the persisted-running-part design needs a redesign). The state-location prompt stanza (the ticket's required behaviour 2) is not a containment mechanism, was not refuted, and stays in the delivered scope. The record is `Proposed`; the owner accepts it at the GH-427 pull-request review."
 owners: ["Juliusz Ćwiąkalski"]
 service: "delivery-os: the committed lane harness permission boundary, narrowed to external read, grep and edit"
 decision_scope: repo
@@ -66,13 +66,14 @@ links:
   # ends at TDR-0088, and the sibling local worktree for GH-436 carries no
   # TDR-0089. A sibling lane that lands its own TDR-0089 first renumbers the
   # record that lands second.
-  related_changes: ["GH-427"]
+  related_changes: ["GH-427", "GH-528"]
   supersedes: []
   superseded_by: []
   spec:
     - "doc/changes/2026-12/2026-12-06--GH-427--lane-containment-and-tool-call-bound/chg-GH-427-contract.yaml"
     - "doc/changes/2026-12/2026-12-06--GH-427--lane-containment-and-tool-call-bound/chg-GH-427-pm-notes.yaml"
     - "doc/changes/2026-12/2026-12-06--GH-427--lane-containment-and-tool-call-bound/readiness-review/readiness-iter-1.md"
+    - "doc/changes/2026-12/2026-12-15--GH-528--managed-worktree-root-and-scoped-local-state/chg-GH-528-contract.yaml"
     - "doc/spec/features/feature-harness-adapters.md"
     - "doc/spec/features/feature-dispatch-engine.md"
     - "doc/spec/features/feature-state-layer.md"
@@ -390,6 +391,43 @@ Network egress (`webfetch`, `websearch`) keeps the base policy and is a separate
 ### D6: Reversibility and blast radius
 
 The block is committed configuration: it is reversed by a later change that edits the file, with no data migration, no persistent state and no external artefact to unwind. The state-location stanza is prompt text and is reversed the same way. The blast radius is **team**: the block governs every checkout of this repository that loads the committed configuration, every lane and every seat, including future lanes. The residuals add no delivered behaviour and no adopter-facing default; they are tracked by #468. No customer data, no store content and no credential are moved or rewritten by this mechanism.
+
+### D7: Managed-worktree and local-scope amendment (GH-528, 2026-12-15)
+
+GH-528 DEC-06 amends the ordered rule list without changing the carrier or the
+read/grep/edit external deny. The committed `.opencode/opencode.jsonc` keeps the
+`external_directory *` deny and the state-root allows, then adds:
+
+- `external_directory` denies on `~/.jaiship-state/worktrees/*` and
+  `~/.jaiship-state/worktrees/**`, so sibling managed worktrees under the default
+  `<hostRoot>/worktrees/<cloneKey>/<ref>` hierarchy stay external-denied for
+  every seat, including the four edit-* seats;
+- `external_directory` allows on `~/.jaiship-state/projects/*/local/*` and
+  `~/.jaiship-state/projects/*/local/**` for the repository-shared local scope;
+- after the state-root read allows, `read *.env` ask, `read *.env.*` ask and
+  `read *.env.example` allow, restating the base secret rules so a managed
+  worktree under the state root does not inherit an unconditional env read
+  allow;
+- after the state-root edit denies, `edit` allows on
+  `~/.jaiship-state/worktrees/*`, `~/.jaiship-state/worktrees/**`,
+  `~/.jaiship-state/projects/*/local/*` and
+  `~/.jaiship-state/projects/*/local/**`, so the active worktree and the
+  repository-shared local scope are editable while the rest of the state store
+  remains edit-denied for coder/pm/contract-author.
+
+The state-store read allow and the four edit-* seats' own `edit *` override stay
+unchanged. An explicit `lane.worktree-root` outside the state root keeps the
+`external_directory *` sibling denial; an explicit root inside another state-root
+subtree outside `worktrees` stays readable but edit-denied for
+coder/pm/contract-author and is a declared limit. GH-528 DEC-07 updates every
+seat prompt, the generated `.ados-claude/agents/*.md` mirror, the built
+lifecycle prompt and root `AGENTS.md` to name the three local-state scopes
+(workstation `<hostRoot>`, repository-shared `<projectStateRoot>/local` and
+per-change `<changeFolder>/.local`) and `jaiship context scopes <ref>` as
+locations agents may read and write, preserving the existing markers, the
+no-outside-search sentence and `.ai/local/**` as checkout-local scratch only.
+The record stays `Proposed` and is amended in place; the owner reviews the
+amendment at the GH-528 pull request.
 
 ### Constraint Compliance Attestation
 

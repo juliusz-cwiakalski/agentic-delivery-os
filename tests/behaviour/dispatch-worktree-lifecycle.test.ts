@@ -12,13 +12,14 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
-  renameSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createGitBranchSeam } from "@delivery-os/adapters/git";
 import type { DispatchWorktreeProvisioning } from "../../packages/core/src/app/dispatch";
 import { runDispatch } from "../../packages/core/src/app/dispatch";
@@ -49,10 +50,18 @@ import type { StateStorePort } from "../../packages/core/src/contracts/index";
 const makeBaseRepo = (): {
   readonly directory: string;
   readonly baseRef: string;
+  readonly hostRoot: string;
+  readonly cloneKey: string;
   readonly run: (args: readonly string[]) => string;
   readonly remove: () => void;
 } => {
-  const directory = mkdtempSync(join(tmpdir(), "gh404-lane-repo-"));
+  const parent = mkdtempSync(join(tmpdir(), "gh404-lane-repo-"));
+  // GH-528 DEC-01: the host state root lives outside the checkout parent, as
+  // the production default does; the managed worktree is therefore not under
+  // the checkout parent directory.
+  const hostParent = mkdtempSync(join(tmpdir(), "gh404-lane-host-"));
+  const directory = join(parent, "repo");
+  mkdirSync(directory, { recursive: true });
   const run = (args: readonly string[]): string =>
     execFileSync("git", [...args], { cwd: directory, encoding: "utf8" }).trim();
   run(["init", "-q", "-b", "main-tools"]);
@@ -62,8 +71,13 @@ const makeBaseRepo = (): {
   return {
     directory,
     baseRef: "main-tools",
+    hostRoot: join(hostParent, "host-state"),
+    cloneKey: "clone-key-gh404",
     run,
-    remove: () => rmSync(directory, { recursive: true, force: true }),
+    remove: () => {
+      rmSync(parent, { recursive: true, force: true });
+      rmSync(hostParent, { recursive: true, force: true });
+    },
   };
 };
 
@@ -83,7 +97,6 @@ const branchOf = (repoDirectory: string): string =>
 const makeProvisioner = (input: {
   readonly repo: ReturnType<typeof makeBaseRepo>;
   readonly configuredRoot?: string;
-  readonly placementRoot?: string;
   readonly steps: string[];
   readonly mode: "worktree" | "in-checkout";
 }) => {
@@ -93,10 +106,14 @@ const makeProvisioner = (input: {
   return async (ref: string): Promise<DispatchWorktreeProvisioning> => {
     if (input.mode === "in-checkout") return { ok: true, mode: "in-checkout" };
     const placement = resolveLaneWorktreePlacement({
-      physicalCheckoutRoot: input.placementRoot ?? input.repo.directory,
-      ...(input.configuredRoot === undefined ? {} : { configuredRoot: input.configuredRoot }),
+      hostRoot: input.repo.hostRoot,
+      cloneKey: input.repo.cloneKey,
+      ...(input.configuredRoot === undefined
+        ? {}
+        : { configuredWorktreeRoot: input.configuredRoot }),
       ref,
     });
+    mkdirSync(dirname(placement.worktreePath), { recursive: true });
     const derived = deriveLaneWorktreeEnvironment({ worktreePath: placement.worktreePath });
     environment.current = derived;
     // JUSTIFIED (review F-6 re-work): this suite is the ENGINE-seam fixture —
@@ -169,9 +186,11 @@ const makeWorktreeRecordReuser = (input: {
       return { ok: true, mode: "worktree", worktreePath: newest.worktreePath };
     }
     const placement = resolveLaneWorktreePlacement({
-      physicalCheckoutRoot: input.repo.directory,
+      hostRoot: input.repo.hostRoot,
+      cloneKey: input.repo.cloneKey,
       ref,
     });
+    mkdirSync(dirname(placement.worktreePath), { recursive: true });
     const created = await createGitBranchSeam({
       cwd: input.repo.directory,
       timeoutMs: 10_000,
@@ -265,8 +284,9 @@ describe("TC-WT-003 dispatch creates the worktree before the first phase, lease-
       expect(existsSync(worktreePath)).toBe(true);
       // Decision 1: DETACHED at the base tip — no lane branch exists.
       expect(branchOf(worktreePath)).toBe("HEAD");
-      // The worktree is a sibling of the main checkout at the base tip.
-      expect(worktreePath.startsWith(`${repo.directory}-`)).toBe(true);
+      // The worktree sits under the managed hierarchy at the base tip.
+      expect(worktreePath).toBe(join(repo.hostRoot, "worktrees", repo.cloneKey, "GH-401"));
+      expect(worktreePath.startsWith(`${dirname(repo.directory)}/`)).toBe(false);
       expect(repo.run(["-C", worktreePath, "rev-parse", "HEAD"])).toBe(
         repo.run(["rev-parse", repo.baseRef]),
       );
@@ -441,35 +461,37 @@ describe("TC-01 a refused state write after provisioning leaves a reusable workt
   });
 });
 
-describe("TC-WT-004 the sibling default and the explicit worktree-root setting", () => {
-  test("unset worktree-root places the worktree as a sibling of the main checkout", () => {
+describe("TC-WT-004 the managed default and the explicit worktree-root setting", () => {
+  test("unset worktree-root places the worktree under <hostRoot>/worktrees/<cloneKey>/<ref>", () => {
     const repo = makeBaseRepo();
     try {
-      const basename = repo.directory.slice(repo.directory.lastIndexOf("/") + 1);
       const placement = resolveLaneWorktreePlacement({
-        physicalCheckoutRoot: repo.directory,
+        hostRoot: repo.hostRoot,
+        cloneKey: repo.cloneKey,
         ref: "GH-404",
       });
-      expect(placement.worktreeRoot).toBe(repo.directory.slice(0, repo.directory.lastIndexOf("/")));
-      expect(placement.worktreePath).toBe(`${placement.worktreeRoot}/${basename}-GH-404`);
+      expect(placement.worktreeRoot).toBe(join(repo.hostRoot, "worktrees"));
+      expect(placement.worktreePath).toBe(
+        join(repo.hostRoot, "worktrees", repo.cloneKey, "GH-404"),
+      );
       // Decision 1: detached — the placement declares no lane branch.
     } finally {
       repo.remove();
     }
   });
 
-  test("an explicit worktree-root wins over the sibling default", () => {
+  test("an explicit worktree-root wins over the managed default and nests the clone key", () => {
     const repo = makeBaseRepo();
     const explicitRoot = mkdtempSync(join(tmpdir(), "gh404-explicit-root-"));
     try {
-      const basename = repo.directory.slice(repo.directory.lastIndexOf("/") + 1);
       const placement = resolveLaneWorktreePlacement({
-        physicalCheckoutRoot: repo.directory,
+        hostRoot: repo.hostRoot,
+        cloneKey: repo.cloneKey,
         configuredWorktreeRoot: explicitRoot,
         ref: "GH-404",
       });
       expect(placement.worktreeRoot).toBe(explicitRoot);
-      expect(placement.worktreePath).toBe(join(explicitRoot, `${basename}-GH-404`));
+      expect(placement.worktreePath).toBe(join(explicitRoot, repo.cloneKey, "GH-404"));
     } finally {
       rmSync(explicitRoot, { recursive: true, force: true });
       repo.remove();
@@ -477,28 +499,78 @@ describe("TC-WT-004 the sibling default and the explicit worktree-root setting",
   });
 });
 
-describe("TC-WT-005 paths resolve from the clone's physical location", () => {
-  test("a symlinked alias never participates in the placement", () => {
+describe("TC-WT-005 placement resolves from the host root and clone key", () => {
+  test("a symlinked alias of the checkout never participates in the placement", () => {
     const repo = makeBaseRepo();
-    const parent = mkdtempSync(join(tmpdir(), "gh404-physical-"));
+    const alias = `${repo.directory}-alias`;
     try {
-      // Move the clone to a physical location and reach it through an alias.
-      const physical = join(parent, "physical-repo");
-      renameSync(repo.directory, physical);
-      const alias = join(parent, "alias-repo");
-      symlinkSync(physical, alias);
-      expect(realpathSync(alias)).toBe(physical);
-      // The composition resolves the PHYSICAL location once (realpathSync) and
-      // the placement derives from it — the sibling lands beside the physical
-      // clone, never beside the alias.
+      symlinkSync(repo.directory, alias);
+      expect(realpathSync(alias)).toBe(realpathSync(repo.directory));
       const placement = resolveLaneWorktreePlacement({
-        physicalCheckoutRoot: realpathSync(alias),
+        hostRoot: repo.hostRoot,
+        cloneKey: repo.cloneKey,
         ref: "GH-405",
       });
-      expect(placement.worktreePath).toBe(join(parent, "physical-repo-GH-405"));
+      expect(placement.worktreePath).toBe(
+        join(repo.hostRoot, "worktrees", repo.cloneKey, "GH-405"),
+      );
       expect(placement.worktreePath.startsWith(alias)).toBe(false);
+      expect(placement.worktreePath.startsWith(repo.directory)).toBe(false);
     } finally {
-      rmSync(parent, { recursive: true, force: true });
+      rmSync(alias, { force: true });
+      repo.remove();
+    }
+  });
+
+  test("GH-528 AC-02 the managed worktree is isolated from an outer workspace AGENTS.md", () => {
+    const workspace = mkdtempSync(join(tmpdir(), "gh528-outer-workspace-"));
+    const home = mkdtempSync(join(tmpdir(), "gh528-outer-home-"));
+    try {
+      writeFileSync(join(workspace, "AGENTS.md"), "outer workspace instructions\n");
+      const repo = join(workspace, "repo");
+      mkdirSync(repo, { recursive: true });
+      const git = (args: readonly string[]): string =>
+        execFileSync("git", [...args], { cwd: repo, encoding: "utf8" }).trim();
+      git(["init", "-q", "-b", "main-tools"]);
+      git(["config", "user.email", "gh528@example.invalid"]);
+      git(["config", "user.name", "GH-528 Fixture"]);
+      git(["config", "commit.gpgsign", "false"]);
+      writeFileSync(join(repo, "AGENTS.md"), "repository instructions\n");
+      git(["add", "AGENTS.md"]);
+      git(["commit", "-q", "-m", "base"]);
+
+      const hostRoot = join(home, ".jaiship-state");
+      const placement = resolveLaneWorktreePlacement({
+        hostRoot,
+        cloneKey: "repo-key",
+        ref: "GH-528",
+      });
+      expect(placement.worktreeRoot).toBe(join(hostRoot, "worktrees"));
+      expect(placement.worktreePath.startsWith(`${workspace}/`)).toBe(false);
+      mkdirSync(dirname(placement.worktreePath), { recursive: true });
+      git(["worktree", "add", "--detach", placement.worktreePath, "main-tools"]);
+
+      // No ancestor between the worktree and the host state root carries the
+      // outer workspace AGENTS.md copied in.
+      let current = placement.worktreePath;
+      while (current !== hostRoot) {
+        expect(existsSync(join(current, "AGENTS.md")) && current !== placement.worktreePath).toBe(
+          false,
+        );
+        const parent = dirname(current);
+        if (parent === current) break;
+        current = parent;
+      }
+      // The worktree carries only the repository's own AGENTS.md, unchanged.
+      expect(readFileSync(join(placement.worktreePath, "AGENTS.md"), "utf8")).toBe(
+        "repository instructions\n",
+      );
+      expect(readFileSync(join(placement.worktreePath, "AGENTS.md"), "utf8")).not.toContain(
+        "outer workspace instructions",
+      );
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
     }
   });
 });

@@ -23,8 +23,12 @@ import {
   type ProviderEnvRecordPolicy,
   type ProviderProfile,
   type ProviderProfileConfiguration,
+  type ProviderProfilePeakRules,
   type ProviderProfileSeat,
+  type ProviderZoneFacts,
 } from "#contracts";
+import { normaliseZoneName, UTC_ZONE_FACTS } from "./peak.js";
+import { effectivePeakRulesOf, evaluateEffectivePeakWindow } from "./peak-rules.js";
 import { formatUtcIso } from "./parks.js";
 import { buildProfileEnvRecord } from "./profile-env-record.js";
 
@@ -34,7 +38,22 @@ export type ProfileSelectionInput = {
   readonly nowMs: number;
   readonly agent?: string;
   readonly requireVision?: boolean;
+  /** Optional injected zone facts; UTC is the default and an unknown zone is never UTC. */
+  readonly zoneFacts?: (zone: string) => ProviderZoneFacts | undefined;
 };
+
+const utcOnlyZoneFacts = (zone: string): ProviderZoneFacts | undefined =>
+  normaliseZoneName(zone) === "UTC" ? UTC_ZONE_FACTS : undefined;
+
+/**
+ * The effective peak rules a profile contributes: the attached resolved policy
+ * when present (disabled -> none), else the legacy `peakWindows` fallback for
+ * programmatically constructed profiles, else no peak gating (GH-529 DEC-04).
+ */
+const effectivePeakRulesFor = (profile: ProviderProfile): ProviderProfilePeakRules | undefined =>
+  profile.effectivePeakPolicy !== undefined
+    ? effectivePeakRulesOf(profile.effectivePeakPolicy)
+    : profile.peakWindows;
 
 /**
  * Declarative heuristic policy (F-2, DEC-7). Weights and rules are supplied as
@@ -380,6 +399,31 @@ export const selectProfile = (
       if (!verdict.available) {
         if (verdict.blockers.length > 0) blockers.push(...verdict.blockers);
         else blockers.push(conditionBlocker(providerName, verdict));
+      }
+    }
+    const peakRules = effectivePeakRulesFor(profile);
+    if (peakRules !== undefined) {
+      const zoneFactsFor = input.zoneFacts ?? utcOnlyZoneFacts;
+      for (const window of peakRules.windows) {
+        const facts = zoneFactsFor(normaliseZoneName(window.timezone));
+        if (facts === undefined) {
+          blockers.push({
+            kind: "condition",
+            value: "provider.peak.zone-unknown",
+            detail:
+              `profile ${profileName}: peak zone ${window.timezone} cannot be ` +
+              `resolved by this composition`,
+          });
+          break;
+        }
+        if (evaluateEffectivePeakWindow(window, input.nowMs, facts).open) {
+          blockers.push({
+            kind: "condition",
+            value: "peak-window",
+            detail: `profile ${profileName}: effective peak window active`,
+          });
+          break;
+        }
       }
     }
     if (blockers.length === 0) {

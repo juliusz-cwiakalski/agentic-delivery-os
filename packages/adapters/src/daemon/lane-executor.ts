@@ -52,7 +52,8 @@ export const createLaneExecutor = (options: LaneExecutorAdapterOptions): LaneExe
       if (
         !available().available ||
         options.session === undefined ||
-        options.planner === undefined
+        options.planner === undefined ||
+        options.descriptor === undefined
       ) {
         return undefined;
       }
@@ -62,7 +63,7 @@ export const createLaneExecutor = (options: LaneExecutorAdapterOptions): LaneExe
         workItemRef: request.ref,
         prompt: plan.prompt,
         descriptor: {
-          ...options.descriptor!,
+          ...options.descriptor,
           environment: Object.keys(plan.environment).map((name) => ({
             kind: "variable" as const,
             name,

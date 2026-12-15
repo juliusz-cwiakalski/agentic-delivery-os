@@ -134,6 +134,7 @@ import {
   createHostSpawnRunner,
   createHostSpawnStarter,
   createMutationPolicyRunner,
+  createNodeCompactionTelemetryStore,
   createNodeMutationStore,
   createNodeMutationTree,
   createNodeReadTelemetryStore,
@@ -348,6 +349,7 @@ import {
   reposListDataOf,
   resolveBinding,
   resolveCloneScope,
+  resolveCompactionSettings,
   resolveConfig,
   resolveCoordinatorSettings,
   resolveDispatchIdentity,
@@ -356,6 +358,7 @@ import {
   resolveHarnessSettings,
   resolveLaneSettings,
   resolveLaneWorktreePlacement,
+  resolveLocalStateScopes,
   resolveOwnerHoldFact,
   resolveProjectGroupMember,
   resolveQueueSettings,
@@ -371,6 +374,7 @@ import {
   runObservationOf,
   runPreflight,
   runStateApply,
+  scopeProjectKey,
   type SeatBindingCoverage,
   type SpendJoinEvent,
   type SpendJoinRecord,
@@ -431,11 +435,13 @@ import {
   CLOSEOUT_OPERATION_TIMEOUT_MS,
   type CloseoutMilestoneFacts,
   COMMIT_TYPES,
+  type CompactionBoundarySeam,
   CONTRACT_FILE_PATTERN,
   CONTRACT_MILESTONE_NONE,
   CONTRACT_SCHEMA_ID,
   type CommandFailureHarnessDetail,
   type ConfigErrorCode,
+  type ConfigFailure,
   type ConfigNodeOrigins,
   type ConfigPriorOutcome,
   type ConfigValue,
@@ -568,6 +574,7 @@ import {
 } from "@delivery-os/core/contracts";
 import {
   bindZoneFacts,
+  effectivePeakRulesOf,
   nominateProviderProfile,
   normaliseZoneName,
   parseAndValidateProfileConfiguration,
@@ -2455,6 +2462,15 @@ export const resolveHarnessAdmissionBinding = (request: {
  */
 export type ProfileContextAvailability = Pick<ProviderAvailabilityFacts, "store" | "observations">;
 
+const productionZoneFactsFor = (): ((zone: string) => ProviderZoneFacts | undefined) => {
+  const zonePort = createIntlZonePort();
+  return (zone: string): ProviderZoneFacts | undefined => {
+    const normalised = normaliseZoneName(zone);
+    if (normalised === "UTC") return UTC_ZONE_FACTS;
+    return zonePort.isKnownZone(normalised) ? bindZoneFacts(normalised, zonePort) : undefined;
+  };
+};
+
 export const resolveProfileContextFrom = (
   values: Readonly<Record<string, ConfigValue>>,
   nowMs: number,
@@ -2464,17 +2480,20 @@ export const resolveProfileContextFrom = (
   if (!providerParsed.ok) return undefined;
   const profileParsed = parseAndValidateProfileConfiguration(values, providerParsed.config);
   if (!profileParsed.ok) return undefined;
+  const zoneFactsFor = productionZoneFactsFor();
   // An unresolvable declared zone is a fail-closed absence, never a UTC read:
   // the status and dispatch-context surfaces carry no profile context rather
   // than a selection computed against the wrong clock.
   const unknownZone = unknownProviderPeakZone(
     providerParsed.config.entries,
     Object.keys(providerParsed.config.entries),
+    zoneFactsFor,
+    profileParsed.config.profiles,
   );
   if (unknownZone !== undefined) return undefined;
   const selection = selectProfile({
     profiles: profileParsed.config,
-    probe: createResolvedProviderProbe(providerParsed.config.entries, nowMs, undefined, {
+    probe: createResolvedProviderProbe(providerParsed.config.entries, nowMs, zoneFactsFor, {
       ...(availability.store === undefined ? {} : { store: availability.store }),
       ...(profileParsed.config.watch === undefined ? {} : { watch: profileParsed.config.watch }),
       ...(availability.observations === undefined
@@ -2482,6 +2501,7 @@ export const resolveProfileContextFrom = (
         : { observations: availability.observations }),
     }),
     nowMs,
+    zoneFacts: zoneFactsFor,
   });
   if (!selection.ok) return undefined;
   const profile = profileParsed.config.profiles[selection.decision.profile];
@@ -3198,6 +3218,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     }
     const hostRoot = roots.hostRoot;
     const stateDirectory = roots.projectRoot;
+    const cloneKey = scopeProjectKey(scope.value);
     // The host temporary root through the injected environment, never an
     // ambient `node:os` read (TC-BIN-084): the absolute `TMPDIR` when the
     // composition was handed one, else a directory under the injected state
@@ -5506,6 +5527,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       git: gitBranches,
       store,
+      // GH-528 AC-05: resolve the change folder so merged applied closeout
+      // removes only the per-change `.local` scratch.
+      changeFolderOf: (workItemRef) => {
+        const folder = readChangeFolder(workItemRef);
+        if (folder === undefined) return undefined;
+        return isAbsolute(folder) ? folder : join(cwd, folder);
+      },
       nowIso,
       nowMs,
       newFenceToken,
@@ -6455,15 +6483,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           : "provider.profile.invalid";
         return { ok: false, refusal: { code, summary: profileParsed.error.detail } };
       }
+      const zoneFactsFor = productionZoneFactsFor();
       return nominateProviderProfile({
         profiles: profileParsed.config,
-        probe: createResolvedProviderProbe(providerParsed.config.entries, nowMs(), undefined, {
+        probe: createResolvedProviderProbe(providerParsed.config.entries, nowMs(), zoneFactsFor, {
           store,
           ...(profileParsed.config.watch === undefined
             ? {}
             : { watch: profileParsed.config.watch }),
         }),
         nowMs: nowMs(),
+        zoneFacts: zoneFactsFor,
       });
     };
 
@@ -6823,6 +6853,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           // A run in flight, an unobservable source, and a row without the run
           // columns all keep the delivered refusal.
           if (observation.readable && !isRunInFlight(observation.run)) {
+            try {
+              mkdirSync(dirname(recordedPath), { recursive: true });
+            } catch {
+              return {
+                ok: false,
+                code: "worktree-provision-refused",
+                detail: `the parent directory of the recovered lane worktree ${recordedPath} could not be created`,
+              };
+            }
             const recovered = await gitBranches.addWorktree({
               path: recordedPath,
               baseRef: latest.baseRef ?? input.baseRef,
@@ -6855,18 +6894,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             "restore it or close the lane out — resume never re-provisions",
         };
       }
-      let physicalCheckoutRoot: string;
-      try {
-        physicalCheckoutRoot = realpathSync(cwd);
-      } catch {
-        return {
-          ok: false,
-          code: "worktree-provision-refused",
-          detail: `the checkout root ${cwd} cannot be resolved to its physical location`,
-        };
-      }
       const placement = resolveLaneWorktreePlacement({
-        physicalCheckoutRoot,
+        hostRoot,
+        cloneKey,
         ...(input.configuredWorktreeRoot === undefined
           ? {}
           : { configuredWorktreeRoot: input.configuredWorktreeRoot }),
@@ -6923,6 +6953,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
       }
       if (!adopted) {
+        // GH-528 DEC-01: the managed placement nests `<root>/<cloneKey>/<ref>`,
+        // so the parent directories are created before `git worktree add`.
+        try {
+          mkdirSync(dirname(targetPath), { recursive: true });
+        } catch {
+          return {
+            ok: false,
+            code: "worktree-provision-refused",
+            detail: `the parent directory of the lane worktree ${targetPath} could not be created`,
+          };
+        }
         // The composer's ONE injected seam instance (the same child runner
         // every other git seam in this composition uses): provisioning never
         // spawns a second, un-injected runner. The worktree is created DETACHED
@@ -7054,7 +7095,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             );
             if (profileParsed.ok) {
               for (const [name, fact] of Object.entries(profileParsed.config.profiles)) {
-                if (fact.peakWindows !== undefined) rules.set(name, fact.peakWindows);
+                const effective =
+                  fact.effectivePeakPolicy !== undefined
+                    ? effectivePeakRulesOf(fact.effectivePeakPolicy)
+                    : fact.peakWindows;
+                if (effective !== undefined) rules.set(name, effective);
               }
             }
           }
@@ -11299,6 +11344,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const store = readHandoverDocument(ref);
         return store.ok ? handoverEntryOf(store.document, previous) : undefined;
       },
+      scopes: (_ref, changeFolder) => resolveLocalStateScopes({ scope: scope.value, changeFolder }),
       nowIso,
       appendRead: (record: ReadTelemetryRecord, ref: string) => {
         // GH-490 PH-05 (AC-07, DEC-04, DEC-08): the read-telemetry effect goes
@@ -11366,6 +11412,48 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ...(outcome.finding === undefined ? {} : { finding: outcome.finding }),
           };
     };
+    // GH-532 PH-03-S02 (API-4, OQ-01): resolve the compaction branch per
+    // boundary scope and supply the host-local telemetry sink while leaving the
+    // usage observer and compaction port absent, so production observes no
+    // usage and fabricates no token count.
+    type CompactionConfigurationRead =
+      | {
+          readonly ok: true;
+          readonly values: Readonly<Record<string, ConfigValue>>;
+          readonly origins: ConfigNodeOrigins;
+        }
+      | { readonly ok: false; readonly error: ConfigFailure };
+    let compactionConfigurationCache: CompactionConfigurationRead | undefined;
+    const compactionConfiguration = (): CompactionConfigurationRead => {
+      if (compactionConfigurationCache !== undefined) return compactionConfigurationCache;
+      const acquired = acquireProjectConfiguration(gitRootForConfig());
+      if (!acquired.ok) {
+        compactionConfigurationCache = { ok: false, error: acquired.error };
+        return compactionConfigurationCache;
+      }
+      const resolved = resolveConfig({ sources: acquired.sources });
+      if (!resolved.ok) {
+        compactionConfigurationCache = { ok: false, error: resolved.error };
+        return compactionConfigurationCache;
+      }
+      compactionConfigurationCache = {
+        ok: true,
+        values: resolved.value.values,
+        origins: resolved.value.origins,
+      };
+      return compactionConfigurationCache;
+    };
+    const compactionBoundarySeam: CompactionBoundarySeam = {
+      resolvePolicy: (scope) => {
+        const configuration = compactionConfiguration();
+        if (!configuration.ok) return { ok: false, error: configuration.error };
+        return resolveCompactionSettings(configuration.values, configuration.origins, scope);
+      },
+      telemetry: {
+        append: (record) =>
+          createNodeCompactionTelemetryStore(stateDirectory, record.changeRef).append(record),
+      },
+    };
     const stepRuntime: import("./commands/step.js").StepCommandRuntime = {
       admission,
       read: (ref) => {
@@ -11427,6 +11515,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       messageMeta,
       nowIso,
       runId: "step-write",
+      compaction: compactionBoundarySeam,
     };
     const workflowRuntime: import("./commands/workflow.js").WorkflowCommandRuntime = {
       guardFacts: workflowGuardFacts,
@@ -11464,6 +11553,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       messageMeta,
       nowIso,
       runId: "workflow-write",
+      compaction: compactionBoundarySeam,
     };
     const reviewRuntime: import("./commands/review.js").ReviewCommandRuntime = {
       read: (ref) => {
@@ -11520,6 +11610,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       nowIso,
       runId: "review-write",
+      compaction: compactionBoundarySeam,
     };
     // GH-437 F-06 (AC-09, DEC-09, OQ-04): the reviewer's mutation in a copy of
     // the tree. The fault set is read only from `.jaiship/mutation/`, the run
@@ -12205,7 +12296,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         newFenceToken,
         gitRoot: checkoutRoot,
         configurationDirectoryName: brand.configDirectoryName,
-        repositoryId: scope.value.scope.kind === "project" ? scope.value.scope.cloneKey : "unbound",
+        repositoryId: cloneKey,
       },
       // The steer family is composed unconditionally over the delivered
       // adapters (GH-298 F-8, DEC-9): the invoking store, injected clock and

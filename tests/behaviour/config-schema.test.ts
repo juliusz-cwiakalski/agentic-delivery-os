@@ -16,6 +16,7 @@ import {
   LANE_BRANCH,
   PRODUCTION_CATALOG,
   PRODUCTION_SCHEMA,
+  resolveCompactionSettings,
   resolveConfig,
   resolveLaneSettings,
 } from "../../packages/core/src/index";
@@ -51,6 +52,7 @@ describe("TC-CONFIG-008/009/011 canonical schema, partial and final", () => {
       "daemon",
       "coordinator",
       "poll",
+      "compaction",
     ]);
     expect(PRODUCTION_SCHEMA).toEqual(generateConfigSchema(PRODUCTION_CATALOG));
     const result = resolveConfig();
@@ -520,6 +522,60 @@ describe("TC-MERGE-003 merge config branch origin and classified validation", ()
       });
       expect(resolved.ok).toBe(false);
       if (!resolved.ok) expect(resolved.error.code).toBe("config.value.invalid");
+    }
+  });
+});
+
+describe("GH-532 compaction branch schema split", () => {
+  test("shipped defaults resolve the compaction branch after poll", () => {
+    const resolved = resolveConfig();
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.value.values.compaction).toEqual({
+      enabled: true,
+      "soft-limit-tokens": 120000,
+      boundaries: { phase: true, workflow: true, review: true },
+      roles: {},
+      profiles: {},
+      models: {},
+    });
+    expect(resolved.value.origins.compaction?.layer).toBe("defaults");
+  });
+
+  test("resolveConfig refuses wrong types and unknown keys by code with no key name", () => {
+    const wrong = resolveConfig({
+      sources: [fileFacts("system", { compaction: { "soft-limit-tokens": "120000" } }, 3)],
+    });
+    expect(wrong.ok).toBe(false);
+    if (!wrong.ok) {
+      expect(wrong.error.code).toBe("config.value.invalid");
+      expect(wrong.error.layer).toBe("system");
+      expect(wrong.error).not.toHaveProperty("key");
+    }
+    const unknown = resolveConfig({
+      sources: [fileFacts("system", { compaction: { boundaries: { extra: true } } }, 4)],
+    });
+    expect(unknown.ok).toBe(false);
+    if (!unknown.ok) {
+      expect(unknown.error.code).toBe("config.key.unknown");
+      expect(unknown.error.layer).toBe("system");
+      expect(unknown.error).not.toHaveProperty("key");
+    }
+  });
+
+  test("resolveConfig accepts numeric limits and resolveCompactionSettings enforces the domain", () => {
+    for (const limit of [0, -1, 1.5]) {
+      const resolved = resolveConfig({
+        sources: [fileFacts("system", { compaction: { "soft-limit-tokens": limit } }, 5)],
+      });
+      expect(resolved.ok).toBe(true);
+      if (!resolved.ok) continue;
+      const settings = resolveCompactionSettings(resolved.value.values, resolved.value.origins);
+      expect(settings.ok).toBe(false);
+      if (!settings.ok) {
+        expect(settings.error.code).toBe("config.value.invalid");
+        expect(settings.error.key).toBe("compaction.soft-limit-tokens");
+      }
     }
   });
 });

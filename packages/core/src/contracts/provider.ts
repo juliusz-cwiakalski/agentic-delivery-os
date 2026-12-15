@@ -8,6 +8,7 @@
  * here.
  */
 import type { CredentialSourceKey, SecretMaterial } from "./credentials.js";
+import type { ProviderProfilePeakWindow } from "./provider-profile.js";
 
 /** The closed cost classes (DM-2). */
 export const PROVIDER_COST_CLASSES = ["subscription", "pay-per-token"] as const;
@@ -218,6 +219,16 @@ export type ProviderPeakWindow = {
   readonly days?: readonly (typeof PROVIDER_PEAK_DAYS)[number][];
 };
 
+/**
+ * One provider's central peak-hour defaults (GH-529, DEC-01): the declared
+ * grace default and the non-empty window list in the profile window grammar.
+ * Resolution reuses the profile rule parser; the catalog is layered data.
+ */
+export type ProviderPeakDefaults = {
+  readonly graceSeconds: number;
+  readonly windows: readonly ProviderProfilePeakWindow[];
+};
+
 /** A subscription quota policy (DM-4). */
 export type ProviderQuotaPolicy = {
   readonly enabled: boolean;
@@ -265,6 +276,8 @@ export type ProviderConfiguration = {
   readonly chains: Readonly<Record<string, ProviderChain>>;
   /** GH-350: the declared spend ceilings; absent means no gate and no read. */
   readonly budgets?: Readonly<Record<string, ProviderBudgetDeclaration>>;
+  /** GH-529: central per-provider peak defaults; absent means none declared. */
+  readonly peakDefaults?: Readonly<Record<string, ProviderPeakDefaults>>;
 };
 
 /** One provider condition result; failures carry a classified identity (DM-8). */
