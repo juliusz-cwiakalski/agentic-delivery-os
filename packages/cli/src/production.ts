@@ -4086,6 +4086,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             "contract set",
             "contract add",
             "contract revise",
+            "contract path-sync",
             "contract classify",
             "state migrate",
           ],
@@ -10320,6 +10321,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               gateNames: ciGateNames(),
               existingPath: (path) => existsSync(join(cwd, path)),
             },
+            pathIsDirectory: (path) => {
+              try {
+                return statSync(join(cwd, path)).isDirectory();
+              } catch {
+                return false;
+              }
+            },
             lockPath: (ref) => changeLockFilePath(hostRoot, ref),
             lock: {
               port: changeLockPort,
@@ -11552,6 +11560,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               worktreeRoot: cwd,
               gateNames: ciGateNames(),
               existingPath: (path) => existsSync(join(cwd, path)),
+            },
+            pathIsDirectory: (path) => {
+              try {
+                return statSync(join(cwd, path)).isDirectory();
+              } catch {
+                return false;
+              }
             },
             lockPath: (ref) => changeLockFilePath(hostRoot, ref),
             lock: {

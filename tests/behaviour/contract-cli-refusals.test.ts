@@ -15,7 +15,9 @@ import {
   criterionItem,
   type Harness,
   invoke,
+  write,
   writeForm,
+  yaml,
 } from "../fixtures/contract/write/harness";
 
 const ROOT = process.cwd();
@@ -175,6 +177,41 @@ describe("TC-CLI-007 every contract write reports state and the next allowed com
     for (const token of ["readline", "process.stdin", "createInterface", "prompt("]) {
       expect(source).not.toContain(token);
     }
+  });
+});
+
+describe("TC-CLI-007 write-time projected plan validation (TC-05)", () => {
+  test("a projected plan error is refused at the plan field and a valid set lands revision 1", async () => {
+    const target = createHarness();
+    harness = target;
+    const invalidParsed = yaml.parse(
+      CONTRACT_V1.replace('paths: ["packages/core/src/index.ts"]', "paths: []"),
+    );
+    if (!invalidParsed.ok) throw new Error("the empty-scope fixture did not parse");
+    const invalid = await write(target, {
+      verb: "set",
+      idempotencyKey: "idem-05050505050505050505050505050505",
+      form: { document: invalidParsed.value },
+    });
+    expect(invalid.ok).toBe(false);
+    if (!invalid.ok) {
+      expect(invalid.code).toBe("change.schema.invalid");
+      expect(invalid.field).toBe("plan.scope.files");
+      expect(invalid.detail).toContain("scope.files");
+      expect(invalid.writtenBytes).toBe(0);
+    }
+    expect(target.readContractFile()).toBeUndefined();
+    expect(target.events()).toHaveLength(0);
+    expect(target.commits).toHaveLength(0);
+
+    const form = writeForm(target, "valid-set.yaml", CONTRACT_V1);
+    const written = await invoke(target, ["set", CHANGE_REF, "--from-file", form], {
+      "--from-file": form,
+      "--role": "contract-author",
+    });
+    expect(written.arm).toBe("contract");
+    expect(written.revision).toBe(1);
+    expect(written.sections).toEqual(["goal", "criteria", "facts", "decisions", "proofs", "work"]);
   });
 });
 

@@ -363,12 +363,14 @@ export {
   type ContractParseOptions,
   type ContractYamlParse,
   type ContractYamlPort,
+  PHASE_TITLE_VERBS,
   checkContractBytes,
   effectiveExecutor,
   emitContractDocument,
   parseContractDocument,
   parseContractValue,
   pathOf,
+  phaseTitleViolation,
 } from "./contract-document.js";
 export {
   allocateIdentifiers,
@@ -851,9 +853,7 @@ export {
   type LintChangeWarning,
   type LintChangeWarningKind,
   lintChange,
-  PHASE_TITLE_VERBS,
   phaseSubjectWarnings,
-  phaseTitleViolation,
 } from "./lint-change.js";
 export {
   type MeasurementMigrationResult,

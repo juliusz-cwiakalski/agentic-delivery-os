@@ -15,7 +15,7 @@
  * refuses every second lane at the numeric cap.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { nodePmNotesFileSystemFacts } from "../../packages/adapters/src/file/index";
 import { readLiveDeclaredScope } from "../../packages/cli/src/edge";
@@ -28,6 +28,12 @@ import {
   readQueueLeases,
 } from "../../packages/core/src/app/index";
 import { computePlanOverlap } from "../../packages/core/src/domain/plan-overlap";
+import {
+  CHANGE_REF,
+  CONTRACT_V1,
+  createHarness as createWriteHarness,
+  invoke as invokeWrite,
+} from "../fixtures/contract/write/harness";
 import { makeAuditStore, makeTempRoot, removeRoot } from "../fixtures/state/harness";
 
 const NOW_ISO = "2026-11-28T10:00:00Z";
@@ -397,6 +403,73 @@ describe("AC-03 the typed scope keeps folder and glob coverage (RFIND-20)", () =
     });
     expect(globVsFile.verdict).toBe("run-in-sequence");
     expect(globVsFile.overlappingPaths).toContain("packages/core/src/index.ts");
+  });
+});
+
+describe("TC-07 a path added through path-sync participates in dispatch lane admission", () => {
+  test("a live lane whose contract received a path-sync addition conflicts on the added path", async () => {
+    const SOLO = "packages/core/src/solo.ts";
+    const SHARED = "packages/core/src/shared.ts";
+    const target = createWriteHarness({
+      contract: CONTRACT_V1.replace(
+        'paths: ["packages/core/src/index.ts"]',
+        `paths: [${JSON.stringify(SOLO)}]`,
+      ),
+    });
+    const fixture = makeAuditStore("gh526-path-sync-admission");
+    try {
+      const formPath = join(target.root, "path-sync-admission.yaml");
+      writeFileSync(formPath, `phase: "PH-01"\nadd:\n  - ${SHARED}\n`, "utf8");
+      const synced = await invokeWrite(target, ["path-sync", CHANGE_REF, "--from-file", formPath], {
+        "--from-file": formPath,
+        "--role": "coder",
+      });
+      expect(synced.arm).toBe("contract");
+
+      const liveScope = readLiveDeclaredScope({
+        ref: CHANGE_REF,
+        lane: { worktreePath: target.root },
+        checkoutRoot: target.root,
+        fs: nodePmNotesFileSystemFacts(),
+      });
+      expect(liveScope.status).toBe("resolved");
+      if (liveScope.status === "resolved") {
+        expect(liveScope.scope.files).toContain(SHARED);
+      }
+
+      seed(fixture.store, CHANGE_REF);
+      seed(fixture.store, "GH-902");
+      seed(fixture.store, "GH-903");
+      expect(claim(fixture.store, CHANGE_REF, { cap: 2 }).ok).toBe(true);
+
+      const refused = claim(fixture.store, "GH-902", {
+        cap: 2,
+        offsetMs: 1_000,
+        declaredScope: {
+          requestedScope: { files: [SHARED] },
+          live: [liveScope],
+        },
+      });
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) {
+        expect(refused.code).toBe("queue.lease-conflict");
+        expect(refused.detail).toContain(CHANGE_REF);
+        expect(refused.detail).toContain(SHARED);
+      }
+
+      const admitted = claim(fixture.store, "GH-903", {
+        cap: 2,
+        offsetMs: 2_000,
+        declaredScope: {
+          requestedScope: { files: ["packages/core/src/disjoint.ts"] },
+          live: [liveScope],
+        },
+      });
+      expect(admitted.ok).toBe(true);
+    } finally {
+      target.dispose();
+      removeRoot(fixture.root);
+    }
   });
 });
 

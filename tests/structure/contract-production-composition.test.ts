@@ -461,6 +461,77 @@ describe("TC-COMPOSE-435 the contract family runs over the production compositio
   });
 });
 
+describe("TC-10 production lint recognizes a path-synced contract's generatedBy", () => {
+  test("production contract path-sync write emits generatedBy contract path-sync@0.1.0 and production lint provenance passes", async () => {
+    const composition = await buildComposition();
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const setForm = join(composition.root, "tmp/forms/form.yaml");
+    writeFileSync(setForm, CONTRACT_FORM, "utf8");
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      setForm,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode).toBe(0);
+
+    // A new existing file becomes the phase's declared path through path-sync.
+    const extraPath = "packages/core/src/domain/probe-extra.ts";
+    writeFileSync(join(composition.root, extraPath), "export const probeExtra = 1;\n", "utf8");
+    git(composition.root, ["add", extraPath]);
+    git(composition.root, ["commit", "-m", `feat(${REF}): add the path-sync probe file`]);
+
+    const syncForm = join(composition.root, "tmp/forms/path-sync.yaml");
+    writeFileSync(
+      syncForm,
+      [
+        'phase: "PH-01"',
+        "add:",
+        `  - ${extraPath}`,
+        "remove:",
+        "  - packages/core/src/domain/probe.ts",
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+    const synced = await run(composition, [
+      "contract",
+      "path-sync",
+      REF,
+      "--from-file",
+      syncForm,
+      "--role",
+      "coder",
+    ]);
+    expect(synced.exitCode).toBe(0);
+    const syncedData = dataOf(synced);
+    expect(syncedData.arm).toBe("contract");
+    expect(syncedData.revision).toBe(2);
+    const contractText = readFileSync(
+      join(composition.root, FOLDER, `chg-${REF}-contract.yaml`),
+      "utf8",
+    );
+    expect(contractText).toContain('generatedBy: "contract path-sync@0.1.0"');
+    expect(contractText).toContain(extraPath);
+    expect(contractText).not.toContain("packages/core/src/domain/probe.ts");
+
+    const lint = await run(composition, ["lint", "change", REF]);
+    expect(lint.exitCode).toBe(0);
+    const lintData = dataOf(lint);
+    expect(lintData.verdict).toBe("pass");
+    const steps = lintData.steps as readonly {
+      readonly id: string;
+      readonly status: string;
+    }[];
+    expect(steps.find((step) => step.id === "provenance")?.status).toBe("pass");
+    const findings = (lintData.findings ?? []) as readonly { readonly code?: string }[];
+    expect(findings.some((finding) => finding.code === "change.provenance.missing")).toBe(false);
+  });
+});
+
 describe("TC-COMPOSE-435 the composed tracker read, a refused commit and the owner-answer gate (R-8, N-17)", () => {
   test("a present typed block is read through the composed tracker over an injected transport (R-8)", async () => {
     const requests: string[] = [];

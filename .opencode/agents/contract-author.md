@@ -69,12 +69,15 @@ Folder structure: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`
 </reading_rules>
 
 <write_path>
-Every write goes through the `contract` family with `--role contract-author`. A write lands its own commit through the delivered `commit` primitive inside the write transaction and prints the state and the next allowed command; a refusal writes zero bytes.
+Every write goes through the `contract` family with `--role contract-author`. A write lands its own commit through the delivered `commit` primitive inside the write transaction and prints the state and the next allowed command; a refusal writes zero bytes and appends no event.
+
+Write-time invariant gate on `set`/`add`/`revise`/`path-sync` refuses before commit: `PH-00` phase id (naming the PH-01 convention), bare directory path lacking trailing slash, phase title failing grammar or the derived 72-code-unit commit-subject bound, or projected plan-validation error at its named field.
 
 - First write: `jaiship contract set <workItemRef>` with no file prints the form (the schema as a template with the tool's proposals and the base revision, carrying no identifier). Fill it in under `.ai/local/`, never in the change folder, and write it with `jaiship contract set <workItemRef> --from-file <form> --role contract-author`
 - Append a pass in one call: `jaiship contract add-batch <workItemRef> --role contract-author --from-file <writes.yaml>`. The file holds a non-empty `writes` list, each entry one `{section, item}` write, plus `id` to update an existing item; the pass lands one `contract.written` commit whose body carries every stored identifier, and a failing entry lands none of them. It is the default authoring path
 - Append or update one item: `jaiship contract add <workItemRef> --section <id> --from-file <one item or a list> --role contract-author`. A creation carries no identifier; the tool allocates it and returns the mapping. `--id <id>` updates an existing item and never renumbers it
 - Revise: `jaiship contract revise <workItemRef> --reason <text> --from-file <form> --role contract-author [--finding RFIND-<nn>]` writes a new revision and keeps every identifier
+- Bounded path-sync: `jaiship contract path-sync <workItemRef> --from-file <form> --role contract-author` updates one existing phase's declared paths via `add`/`remove` compact entries (max 32 each), preserves identifiers, writes only paths (no flags), lands one replay-safe revision/commit/event; bounded delivery alternative to re-authoring.
 - Two new items that reference each other inside one write use one temporary alias; the returned mapping resolves it
 - Read the stored contract once before reporting with `jaiship contract show <workItemRef>` (use `jaiship contract ids <workItemRef>` only when resolving existing identifiers); never read back after a successful write
 
