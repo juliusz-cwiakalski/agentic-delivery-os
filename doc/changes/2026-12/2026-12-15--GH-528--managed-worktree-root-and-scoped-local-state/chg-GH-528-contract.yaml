@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-528"
-revision: 6
-generatedBy: "contract revise@0.1.0"
+revision: 7
+generatedBy: "contract set@0.1.0"
 title: "Manage lane worktrees under a configurable external hierarchy and define scoped local state"
 kind: "feature"
 changeType: "feat"
@@ -115,8 +115,8 @@ proofs:
     - {id: "TC-02", path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", case: "AC-02 default managed worktree placement is outside the checkout parent, its ancestor chain carries no outer workspace AGENTS.md, and the worktree contains the repository AGENTS.md"}
     - {id: "TC-03", path: "tests/behaviour/dispatch-production-worktree.test.ts", case: "AC-03 context scopes exposes distinct workstation, repositoryShared and changeLocal paths, a linked worktree resolves the same repositoryShared path, and a repositoryShared sentinel survives fresh worktree creation and closeout removal"}
     - {id: "TC-04", path: "tests/behaviour/commit-staging-scope.test.ts", case: "AC-04 per-change .local scratch is git-ignored, never staged by commit and excluded from the staging plan as a forbidden path"}
-    - {id: "TC-05", path: "tests/behaviour/closeout-worktree.test.ts", case: "AC-05 closeout apply removes the per-change .local directory idempotently while preserving repository-shared files and refusal arms keep scratch intact"}
-    - {id: "TC-06", path: "tests/checks/engine-first-doc-reconciliation.test.ts", case: "AC-06 the reconciled feature pages and guides state the managed worktree hierarchy and three local-state scopes without sibling-default claims and the five-package minor changeset exists"}
+    - {id: "TC-05", path: "tests/behaviour/dispatch-production-worktree.test.ts", case: "AC-05 production closeout apply removes the per-change .local directory idempotently while preserving repository-shared files and refusal arms keep scratch intact"}
+    - {id: "TC-06", path: "tests/checks/engine-first-doc-reconciliation.test.ts", case: "AC-06 the reconciled feature pages, guides and context command reference page state the managed worktree hierarchy and three local-state scopes without sibling-default claims and the five-package minor changeset exists"}
 work:
   phases:
     - id: "PH-01"
