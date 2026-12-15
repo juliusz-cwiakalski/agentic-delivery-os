@@ -8,6 +8,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import {
   compactContract,
   emitContractDocument,
+  type ImpactFacts,
   LINT_CHANGE_FAILURE_CODES,
   LINT_CHANGE_GATE_SET,
   type LintChangeOutcome,
@@ -216,6 +217,128 @@ describe("TC-LINT-005 canonical, budget, duplicate, reference and provenance cod
     const cleanOutcome = lintChange(clean.runtime, CHANGE_REF);
     clean.dispose();
     expect(cleanOutcome.ok).toBe(true);
+  });
+});
+
+const IMPACT_SOURCE = "packages/core/src/domain/impact-scan.ts";
+const IMPACT_PIN = "tests/behaviour/contract-write-refusals.test.ts";
+const IMPACT_IDENTIFIER = "impactLintSymbol";
+
+const lintImpactFacts = (): ImpactFacts => ({
+  sourceText: (path) =>
+    path === IMPACT_SOURCE ? `export const ${IMPACT_IDENTIFIER} = 1;\n` : undefined,
+  referencesOf: (identifiers) =>
+    identifiers.includes(IMPACT_IDENTIFIER)
+      ? [{ path: IMPACT_PIN, identifier: IMPACT_IDENTIFIER }]
+      : [],
+});
+
+const impactContract = (
+  mutate: (value: Record<string, unknown>) => void = () => undefined,
+): string => {
+  const value = baseValue();
+  const work = value.work as { phases: Record<string, unknown>[] };
+  const phase = work.phases[0];
+  if (phase === undefined) throw new Error("the lint fixture declares no phase");
+  phase.paths = [IMPACT_SOURCE];
+  mutate(value);
+  return canonical(value);
+};
+
+describe("TC-03 GH-544 lint change step 4 reports undeclared pins and clears declared or answered ones", () => {
+  test("an undeclared pin fails step 4 with the pinning file and linking identifier", async () => {
+    const target = createHarness({
+      contract: impactContract(),
+      diff: [IMPACT_SOURCE],
+      impact: lintImpactFacts(),
+    });
+    harness = target;
+    const bytesBefore = target.contractBytes();
+    const outcome = lintChange(target.runtime, CHANGE_REF);
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) throw new Error("the undeclared impact pin passed");
+    expect(outcome.code).toBe("change.impact.undeclared");
+    expect(outcome.field).toBe(IMPACT_PIN);
+    expect(outcome.detail).toContain(IMPACT_SOURCE);
+    expect(outcome.detail).toContain(IMPACT_IDENTIFIER);
+    const report = outcome.report;
+    if (report === undefined) throw new Error("the refusal carries no report");
+    expect(report.reachedStep).toBe("paths");
+    expect(report.steps.map((step) => step.id)).toEqual([...CONTRACT_LINT_STEP_IDS]);
+    expect(report.findings).toEqual([
+      {
+        code: "change.impact.undeclared",
+        field: IMPACT_PIN,
+        identifier: IMPACT_IDENTIFIER,
+        detail: `the declared source path ${IMPACT_SOURCE} is referenced by ${IMPACT_PIN} through identifier ${IMPACT_IDENTIFIER}`,
+      },
+    ]);
+    expect(report.counts).toEqual({ "change.impact.undeclared": 1 });
+    expect(LINT_CHANGE_FAILURE_CODES).toContain("change.impact.undeclared");
+
+    const run = await target.run(["change", CHANGE_REF]);
+    expect(run.exitCode).toBe(1);
+    expect((run.envelope?.error as { readonly code?: unknown } | undefined)?.code).toBe(
+      "change.impact.undeclared",
+    );
+    expect(target.contractBytes()).toBe(bytesBefore);
+  });
+
+  test("declaring the pin in work, proofs.tests or goal.docs or answering it clears the finding", () => {
+    const variants: readonly [
+      string,
+      (value: Record<string, unknown>) => void,
+      readonly string[],
+    ][] = [
+      [
+        "work path",
+        (value) => {
+          const work = value.work as { phases: Record<string, unknown>[] };
+          work.phases[0] = { ...work.phases[0], paths: [IMPACT_SOURCE, IMPACT_PIN] };
+        },
+        [IMPACT_SOURCE, IMPACT_PIN],
+      ],
+      [
+        "proofs.tests",
+        (value) => {
+          const proofs = value.proofs as { tests: Record<string, unknown>[] };
+          proofs.tests[0] = { ...proofs.tests[0], path: IMPACT_PIN };
+        },
+        [IMPACT_SOURCE],
+      ],
+      [
+        "goal.docs",
+        (value) => {
+          (value.goal as Record<string, unknown>).docs = [IMPACT_PIN];
+        },
+        [IMPACT_SOURCE],
+      ],
+      [
+        "impactAnswers",
+        (value) => {
+          (value.work as Record<string, unknown>).impactAnswers = [
+            { path: IMPACT_PIN, reason: "the pinning test only asserts the existing symbol" },
+          ];
+        },
+        [IMPACT_SOURCE],
+      ],
+    ];
+    for (const [name, mutate, diff] of variants) {
+      const target = createHarness({
+        contract: impactContract(mutate),
+        diff,
+        impact: lintImpactFacts(),
+      });
+      try {
+        const outcome = lintChange(target.runtime, CHANGE_REF);
+        expect(outcome.ok, name).toBe(true);
+        if (outcome.ok) {
+          expect(outcome.report.steps[3]?.status, name).toBe("pass");
+        }
+      } finally {
+        target.dispose();
+      }
+    }
   });
 });
 

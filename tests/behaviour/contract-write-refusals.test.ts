@@ -5,11 +5,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
+import { evaluateImpactPins, type ImpactFacts, sourceIdentifiersOf } from "@delivery-os/core";
 import {
   CHANGE_REF,
   CONTRACT_V1,
   createHarness,
   type Harness,
+  storedContract,
   write,
   yaml,
 } from "../fixtures/contract/write/harness";
@@ -208,5 +210,332 @@ describe("TC-WRITE-002 a refused contract write leaves zero bytes and reports th
     expect(target.treeHash()).toBe(treeHash);
     expect(target.events()).toHaveLength(eventCount);
     expect(target.commits).toHaveLength(commits);
+  });
+});
+
+const IMPACT_SOURCE = "packages/core/src/domain/impact-scan.ts";
+const IMPACT_PIN = "tests/behaviour/impact-pin.test.ts";
+const IMPACT_IDENTIFIER = "impactProbeSymbol";
+
+const withImpactSource = (paths: readonly string[] = [IMPACT_SOURCE]): string =>
+  CONTRACT_V1.replace(
+    'paths: ["packages/core/src/index.ts"]',
+    `paths: [${paths.map((path) => `"${path}"`).join(", ")}]`,
+  );
+
+const impactFacts = (identifier = IMPACT_IDENTIFIER): ImpactFacts => ({
+  sourceText: (path) => (path === IMPACT_SOURCE ? `export const ${identifier} = 1;\n` : undefined),
+  referencesOf: (identifiers) =>
+    identifiers.includes(identifier) ? [{ path: IMPACT_PIN, identifier }] : [],
+});
+
+const setDocument = (source: string): Record<string, unknown> => {
+  const parsed = yaml.parse(source);
+  if (!parsed.ok) throw new Error("the impact set fixture did not parse");
+  return JSON.parse(JSON.stringify(parsed.value)) as Record<string, unknown>;
+};
+
+describe("TC-01 GH-544 contract set and revise refuse an undeclared pin and land once declared or answered", () => {
+  test("set refuses change.impact.undeclared with zero side effects and the same write lands after an answer", async () => {
+    const target = createHarness({ impact: impactFacts() });
+    harness = target;
+    const document = setDocument(withImpactSource());
+    const refused = await write(target, {
+      verb: "set",
+      idempotencyKey: "idem-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      form: { document },
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(refused.code).toBe("change.impact.undeclared");
+      expect(refused.field).toBe(IMPACT_PIN);
+      expect(refused.detail).toContain(IMPACT_SOURCE);
+      expect(refused.detail).toContain(IMPACT_IDENTIFIER);
+      expect(refused.writtenBytes).toBe(0);
+    }
+    expect(target.readContractFile()).toBeUndefined();
+    expect(target.events()).toHaveLength(0);
+    expect(target.commits).toHaveLength(0);
+
+    const answered = setDocument(withImpactSource());
+    (answered.work as Record<string, unknown>).impactAnswers = [
+      { path: IMPACT_PIN, reason: "the pinning test only asserts the existing symbol" },
+    ];
+    const landed = await write(target, {
+      verb: "set",
+      idempotencyKey: "idem-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      form: { document: answered },
+    });
+    expect(landed.ok).toBe(true);
+    if (landed.ok) expect(landed.report.revisionAfter).toBe(1);
+    expect(target.readContractFile()).toContain("impactAnswers:");
+    expect(target.events().filter((event) => event.kind === "contract.written")).toHaveLength(1);
+    expect(target.commits).toHaveLength(1);
+  });
+
+  test("declaring the pinning path in work, proofs.tests or goal.docs also lands the set", async () => {
+    const variants: readonly [string, (value: Record<string, unknown>) => void][] = [
+      [
+        "work path",
+        (value) => {
+          const work = value.work as { phases: Record<string, unknown>[] };
+          work.phases[0] = { ...work.phases[0], paths: [IMPACT_SOURCE, IMPACT_PIN] };
+        },
+      ],
+      [
+        "proofs.tests",
+        (value) => {
+          (value.proofs as Record<string, unknown>).tests = [
+            { id: "TC-01", path: IMPACT_PIN, case: "the pinning test" },
+          ];
+        },
+      ],
+      [
+        "goal.docs",
+        (value) => {
+          (value.goal as Record<string, unknown>).docs = [IMPACT_PIN];
+        },
+      ],
+    ];
+    for (const [name, mutate] of variants) {
+      const target = createHarness({ impact: impactFacts() });
+      try {
+        const document = setDocument(withImpactSource());
+        mutate(document);
+        const outcome = await write(target, {
+          verb: "set",
+          idempotencyKey: `idem-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb${String(variants.findIndex((variant) => variant[0] === name))}`,
+          form: { document },
+        });
+        expect(outcome.ok, name).toBe(true);
+        expect(target.commits, name).toHaveLength(1);
+      } finally {
+        target.dispose();
+      }
+    }
+  });
+
+  test("an empty-reason answer is refused change.schema.invalid at the named field", async () => {
+    const target = createHarness({ impact: impactFacts() });
+    harness = target;
+    const document = setDocument(withImpactSource());
+    (document.work as Record<string, unknown>).impactAnswers = [{ path: IMPACT_PIN, reason: "" }];
+    const outcome = await write(target, {
+      verb: "set",
+      idempotencyKey: "idem-cccccccccccccccccccccccccccccccc",
+      form: { document },
+    });
+    expect(outcome.ok).toBe(false);
+    if (!outcome.ok) {
+      expect(outcome.code).toBe("change.schema.invalid");
+      expect(outcome.field).toBe("work.impactAnswers[0].reason");
+    }
+    expect(target.readContractFile()).toBeUndefined();
+  });
+
+  test("revise refuses an undeclared pin with zero side effects and lands after declaring the path", async () => {
+    const target = createHarness({ contract: withImpactSource(), impact: impactFacts() });
+    harness = target;
+    const fileHash = target.hash(`${target.folder}/chg-GH-901-contract.yaml`);
+    const treeHash = target.treeHash();
+    const eventCount = target.events().length;
+    const commits = target.commits.length;
+
+    const refused = await write(target, {
+      verb: "revise",
+      section: "criteria",
+      itemId: "AC-01",
+      reason: "tighten the first criterion",
+      idempotencyKey: "idem-dddddddddddddddddddddddddddddddd",
+      form: { item: { type: "example", statement: "the revised first criterion" } },
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(refused.code).toBe("change.impact.undeclared");
+      expect(refused.field).toBe(IMPACT_PIN);
+      expect(refused.detail).toContain(IMPACT_SOURCE);
+      expect(refused.detail).toContain(IMPACT_IDENTIFIER);
+      expect(refused.writtenBytes).toBe(0);
+    }
+    expect(target.hash(`${target.folder}/chg-GH-901-contract.yaml`)).toBe(fileHash);
+    expect(target.treeHash()).toBe(treeHash);
+    expect(target.events()).toHaveLength(eventCount);
+    expect(target.commits).toHaveLength(commits);
+
+    const revised = await write(target, {
+      verb: "revise",
+      section: "work",
+      itemId: "PH-01",
+      reason: "declare the pinning test path",
+      idempotencyKey: "idem-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      form: {
+        item: {
+          id: "PH-01",
+          title: "Deliver the probe",
+          goal: "the probe lands",
+          criteria: ["AC-01"],
+          paths: [IMPACT_SOURCE, IMPACT_PIN],
+          dependsOn: [],
+          verify: [],
+          steps: [],
+          handover: { required: false, nextInputs: [] },
+        },
+      },
+    });
+    expect(revised.ok).toBe(true);
+    if (revised.ok) expect(revised.report.revisionAfter).toBe(2);
+    expect(storedContract(target).work.phases[0]?.paths.map((entry) => entry.path)).toEqual([
+      IMPACT_SOURCE,
+      IMPACT_PIN,
+    ]);
+    expect(CHANGE_REF).toBe("GH-901");
+  });
+});
+
+describe("TC-01 GH-544 sourceIdentifiersOf and evaluateImpactPins follow DEC-01", () => {
+  test("sourceIdentifiersOf extracts declared symbols, literals and backticked identifiers, skipping short and generic tokens", () => {
+    const code = [
+      'export const impactProbeSymbol = "behaviour.probe.literal";',
+      "export function handleProbeEvent() { return 1; }",
+      "const xy = 1;",
+      "",
+    ].join("\n");
+    const fromCode = sourceIdentifiersOf("packages/core/src/domain/probe.ts", code);
+    expect(fromCode).toContain("impactProbeSymbol");
+    expect(fromCode).toContain("behaviour.probe.literal");
+    expect(fromCode).toContain("handleProbeEvent");
+    expect(fromCode).not.toContain("xy");
+    expect(fromCode).not.toContain("const");
+
+    const fromMarkdown = sourceIdentifiersOf(
+      "doc/guides/guide.md",
+      "The `impactProbeSymbol` and `behaviour.probe.literal` appear in prose.\n",
+    );
+    expect(fromMarkdown).toContain("impactProbeSymbol");
+    expect(fromMarkdown).toContain("behaviour.probe.literal");
+
+    expect(sourceIdentifiersOf("schemas/probe.yaml", "impactKey: impactValue\n")).toContain(
+      "impactValue",
+    );
+    expect(sourceIdentifiersOf("schemas/probe.json", '{"impactKey":"impactValue"}')).toContain(
+      "impactKey",
+    );
+  });
+
+  test("evaluateImpactPins collapses to one pin per source and referring file and skips undeclared roots", () => {
+    const source = "export const alphaProbe = 1;\nexport const betaProbe = 1;\n";
+    const facts: ImpactFacts = {
+      sourceText: (path) =>
+        path === "packages/core/src/domain/impact-scan.ts"
+          ? source
+          : path === "scripts/tool.sh"
+            ? "export const shellProbe = 1;\n"
+            : undefined,
+      referencesOf: (identifiers) =>
+        [
+          { path: "tests/z.test.ts", identifier: "betaProbe" },
+          { path: "tests/a.test.ts", identifier: "betaProbe" },
+          { path: "tests/a.test.ts", identifier: "alphaProbe" },
+          { path: "doc/changes/2026-12/x.md", identifier: "alphaProbe" },
+          { path: "doc/guides/guide.md", identifier: "alphaProbe" },
+        ].filter((reference) => identifiers.includes(reference.identifier)),
+    };
+    const pins = evaluateImpactPins({
+      workPaths: [
+        { path: "packages/core/src/domain/impact-scan.ts" },
+        { path: "packages/core/src/domain/impact-scan.ts" },
+        { path: "packages/core/src/domain/new-file.ts", edit: "add" },
+        { path: "packages/core/src/domain/missing.ts" },
+        { path: "scripts/tool.sh" },
+        { path: "tests/behaviour/probe.test.ts" },
+        { path: "doc/spec/feature.md" },
+      ],
+      declaredPaths: ["tests/z.test.ts"],
+      answers: [{ path: "doc/guides/guide.md", reason: "not affected by this change" }],
+      facts,
+    });
+    expect(pins).toEqual([
+      {
+        sourcePath: "packages/core/src/domain/impact-scan.ts",
+        path: "tests/a.test.ts",
+        identifier: "alphaProbe",
+      },
+    ]);
+  });
+
+  test("evaluateImpactPins scans only the declared source roots and included corpus paths", () => {
+    const sourceTexts: Readonly<Record<string, string>> = {
+      "packages/core/src/domain/scope-probe.ts": "export const packageScopeSymbol = 1;\n",
+      "scripts/scope-probe.ts": "export const scriptScopeSymbol = 1;\n",
+      "schemas/scope-probe.yaml": "schemaScopeSymbol: present\n",
+      ".opencode/skills/scope/SKILL.md": "The skill quotes `skillScopeSymbol`.\n",
+      "tools/scope-probe": "export const toolsScopeSymbol = 1;\n",
+      "README.md": "The root quotes `readmeScopeSymbol`.\n",
+      "packages/core/src/domain/scope-probe.css": "export const cssScopeSymbol = 1;\n",
+      "tests/behaviour/scope-probe.test.ts": "export const testScopeSymbol = 1;\n",
+      "doc/guides/scope-probe.md": "The doc quotes `docScopeSymbol`.\n",
+      "node_modules/pkg/scope.ts": "export const workspaceModuleSymbol = 1;\n",
+      "packages/core/src/dist/scope.ts": "export const builtScopeSymbol = 1;\n",
+    };
+    const references = [
+      { path: "tests/behaviour/a.test.ts", identifier: "packageScopeSymbol" },
+      { path: "doc/spec/scope.md", identifier: "packageScopeSymbol" },
+      { path: "doc/planning/oss-tooling/scope.md", identifier: "packageScopeSymbol" },
+      { path: "doc/planning/private/scope.md", identifier: "packageScopeSymbol" },
+      { path: "doc/decisions/TDR-9999-scope.md", identifier: "packageScopeSymbol" },
+      { path: "doc/inception/scope.md", identifier: "packageScopeSymbol" },
+      { path: "tests/node_modules/pkg/scope.test.ts", identifier: "packageScopeSymbol" },
+      { path: "tests/behaviour/a.test.ts", identifier: "scriptScopeSymbol" },
+      { path: "tests/behaviour/a.test.ts", identifier: "schemaScopeSymbol" },
+      { path: "tests/behaviour/a.test.ts", identifier: "skillScopeSymbol" },
+      { path: "tests/behaviour/a.test.ts", identifier: "toolsScopeSymbol" },
+      { path: "tests/behaviour/a.test.ts", identifier: "readmeScopeSymbol" },
+      { path: "tests/behaviour/a.test.ts", identifier: "cssScopeSymbol" },
+      { path: "tests/behaviour/a.test.ts", identifier: "testScopeSymbol" },
+      { path: "tests/behaviour/a.test.ts", identifier: "docScopeSymbol" },
+      { path: "tests/behaviour/a.test.ts", identifier: "workspaceModuleSymbol" },
+      { path: "tests/behaviour/a.test.ts", identifier: "builtScopeSymbol" },
+    ];
+    const facts: ImpactFacts = {
+      sourceText: (path) => sourceTexts[path],
+      referencesOf: (identifiers) =>
+        references.filter((reference) => identifiers.includes(reference.identifier)),
+    };
+    const pins = evaluateImpactPins({
+      workPaths: Object.keys(sourceTexts).map((path) => ({ path })),
+      facts,
+    });
+    expect(pins).toEqual([
+      {
+        sourcePath: ".opencode/skills/scope/SKILL.md",
+        path: "tests/behaviour/a.test.ts",
+        identifier: "skillScopeSymbol",
+      },
+      {
+        sourcePath: "packages/core/src/domain/scope-probe.ts",
+        path: "doc/planning/oss-tooling/scope.md",
+        identifier: "packageScopeSymbol",
+      },
+      {
+        sourcePath: "packages/core/src/domain/scope-probe.ts",
+        path: "doc/spec/scope.md",
+        identifier: "packageScopeSymbol",
+      },
+      {
+        sourcePath: "packages/core/src/domain/scope-probe.ts",
+        path: "tests/behaviour/a.test.ts",
+        identifier: "packageScopeSymbol",
+      },
+      {
+        sourcePath: "schemas/scope-probe.yaml",
+        path: "tests/behaviour/a.test.ts",
+        identifier: "schemaScopeSymbol",
+      },
+      {
+        sourcePath: "scripts/scope-probe.ts",
+        path: "tests/behaviour/a.test.ts",
+        identifier: "scriptScopeSymbol",
+      },
+    ]);
   });
 });
