@@ -82,3 +82,6 @@ notes:
   - text: "Range lint gate: `./scripts/lint-commit-range.sh --base main-tools` VERDICT PASS — 70 commits in range, 0 offending commits, 0 distinct rules hit, mode none; binary node_modules/.bin/commitlint (origin=repository-local, ref=refs/remotes/origin/main-tools); merge-base 1b719bdcd, head cced6bb6a."
     type: info
     date: "2026-12-15"
+  - text: "Quality gates outcome: `BUN_OPTIONS=--timeout=15000 GIT_CONFIG_GLOBAL=/dev/null jaiship verify gates GH-532 --quality-gates` recorded gate.outcome headSha 6ee834d9153726292c5b7702023d1cdcae88fb58 (events seq 74, committed 147445257) with all 8 gates pass (tests, lint, format, typecheck, boundaries, prompt-conformance, help-guide-coverage, exports-parity). Note: the CLI printed `jaiship: fallback.internal` and exited 2 after appending the outcome while the resident state service is stopped; offline state path then advanced gates -> dod cleanly."
+    type: info
+    date: "2026-12-15"
