@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-528"
-revision: 7
-generatedBy: "contract set@0.1.0"
+revision: 8
+generatedBy: "contract revise@0.1.0"
 title: "Manage lane worktrees under a configurable external hierarchy and define scoped local state"
 kind: "feature"
 changeType: "feat"
@@ -132,6 +132,7 @@ work:
         - "packages/cli/src/production.ts"
         - "packages/cli/src/commands/context.ts"
         - "packages/cli/src/output/context-text.ts"
+        - "packages/cli/src/help.ts"
         - "tests/structure/state-scope.test.ts"
         - "tests/behaviour/dispatch-worktree-lifecycle.test.ts"
         - "tests/behaviour/dispatch-resume-recovery.test.ts"
@@ -140,7 +141,7 @@ work:
         - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Implement the managed placement and local-scope resolver: change lane-worktree-plan and state-scope placement inputs to derive `<root>/<cloneKey>/<ref>` where the unset root is `<hostRoot>/worktrees` and an explicit lane.worktree-root is preserved as the root; update state-scope exports and the config catalog comments; pass hostRoot and cloneKey from production, create the target parent directory before gitBranches.addWorktree while keeping recorded-path reuse, recovery, adoption and rollback and the disable-worktrees exception unchanged; add the pure local-state scopes resolver returning workstation `<hostRoot>`, repositoryShared `<projectStateRoot>/local` and changeLocal `<changeFolder>/.local`; add the `scopes` verb and runtime seam to context plus its human renderer and production wiring; extend the existing state-scope, lifecycle, capacity/resume, production-worktree, context-get-section and content-inventory suites for the new placement, outer-AGENTS isolation, context scopes output, shared-scope survival across fresh worktree and closeout, and exports; update the legacy placement assertions rather than adding new test files"
+          action: "Implement the managed placement and local-scope resolver: change lane-worktree-plan and state-scope placement inputs to derive `<root>/<cloneKey>/<ref>` where the unset root is `<hostRoot>/worktrees` and an explicit lane.worktree-root is preserved as the root; update state-scope exports and the config catalog comments; pass hostRoot and cloneKey from production, create the target parent directory before gitBranches.addWorktree while keeping recorded-path reuse, recovery, adoption and rollback and the disable-worktrees exception unchanged; add the pure local-state scopes resolver returning workstation `<hostRoot>`, repositoryShared `<projectStateRoot>/local` and changeLocal `<changeFolder>/.local`; add the `scopes` verb and runtime seam to context plus its human renderer, production wiring and the context help grammar/options/example in packages/cli/src/help.ts; extend the existing state-scope, lifecycle, capacity/resume, production-worktree, context-get-section and content-inventory suites for the new placement, outer-AGENTS isolation, context scopes output, shared-scope survival across fresh worktree and closeout, and core/CLI export inventory updates; update the legacy placement assertions rather than adding new test files"
           verify: [{cite: "cmd-worktree-tests"}]
       verify: [{cite: "cmd-worktree-tests"}]
       dependsOn: []
