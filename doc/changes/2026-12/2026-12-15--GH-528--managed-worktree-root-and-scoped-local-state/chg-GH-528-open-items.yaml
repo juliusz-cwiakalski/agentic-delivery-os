@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-528"
+revision: 1
+generatedBy: "blockers sync@0.1.0"
+receipt:
+  key: "idem-195454f8c67fcd221eb05c0ccbe6ffd9"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "owner gate: irreversible requires sign-off"
+    owner: "owner"
+    askedAt: "2026-12-15T05:09:54.698Z"
+decisions: []
