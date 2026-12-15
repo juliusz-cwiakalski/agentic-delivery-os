@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-549"
-revision: 7
+revision: 8
 generatedBy: "contract revise@0.1.0"
 title: "Admit a recorded-lane resume after the lane consumed its one sync iteration"
 kind: "fix"
@@ -115,7 +115,7 @@ work:
   phases:
     - id: "PH-01"
       title: "Allow recorded-lane resumes past consumed sync"
-      goal: "Add the optional resume fact to the dispatch lane claim input and thread it from the CLI composition predicate (--resume-prompt plus a resolved recorded lane carrying a session identity), skip only the consumed-iteration refusal for a resume while preserving order and fail-closed unreadable-family handling, and prove the fresh refusal and resume admission in the existing claim and production-resume suites."
+      goal: "Add the optional resume fact to the dispatch lane claim input and thread it from the CLI composition predicate (--resume-prompt plus a resolved recorded lane carrying a session identity), skip only the consumed-iteration refusal for a resume while preserving order (single flight, declared-path overlap/cap, declared budget) and fail-closed unreadable-family handling, and prove the fresh refusal (including an explicit --resume-prompt with no recorded lane), the declared-path overlap/cap and budget order, claim-level resume admission and production resume in the existing claim and production-resume suites."
       criteria: ["AC-01", "AC-02", "AC-03"]
       paths:
         - "packages/core/src/app/queue.ts"
@@ -125,7 +125,7 @@ work:
         - "tests/behaviour/dispatch-resume-recovery.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "In claimQueueLease and claimDispatchLease add optional `resume?: boolean` to the lane input (default false). In claimQueueLease step 4 keep the single bounded readDispatchLaneSyncs read and the unreadable-family state.* fail-closed refusal; return queue.sync-budget-exhausted with the unchanged detail `lane:<ref>; iteration:<n>` only when the ref has a consumed record AND lane.resume !== true. Keep single-flight, overlap/cap and budget steps before step 4 unchanged and keep refusals appending nothing."
+          action: "In claimQueueLease and claimDispatchLease add optional `resume?: boolean` to the lane input (default false). In claimQueueLease step 4 keep the single bounded readDispatchLaneSyncs read and the unreadable-family state.* fail-closed refusal; return queue.sync-budget-exhausted with the unchanged claim detail `lane:<ref>; iteration:<n>` (projected into dispatch error.summary) only when the ref has a consumed record AND lane.resume !== true. Keep single-flight, declared-path overlap/cap and budget steps before step 4 unchanged for fresh and resumed claims and keep refusals appending nothing."
           paths:
             - "packages/core/src/app/queue.ts"
           verify: [{cite: "cmd-typecheck"}]
@@ -136,7 +136,7 @@ work:
             - "packages/cli/src/production.ts"
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-01-S03"
-          action: "Extend tests/behaviour/dispatch-lane-sync-admission.test.ts with TC-02 and TC-03 (resume true admits after release, default/false refuses naming lane:<ref>, later up-to-date stays consumed, other ref unaffected, unreadable family fails closed even with resume, single-flight and budget order preserved, refusals append nothing, claimDispatchLease forwards resume). Extend tests/behaviour/dispatch-resume-recovery.test.ts with TC-01: dispatch a lane, append the delivered synced lane-sync record carrying iteration 1, assert a fresh dispatch refuses queue.sync-budget-exhausted with no session spawned and dispatch --resume-prompt is admitted and resumes the recorded session with a recorded attempt. Keep every delivered case green."
+          action: "Extend tests/behaviour/dispatch-lane-sync-admission.test.ts with TC-02 and TC-03 (resume true admits after release; default/false refuses queue.sync-budget-exhausted naming lane:<ref>; later up-to-date stays consumed; other ref unaffected; unreadable family fails closed even with resume; single-flight, declared-path overlap/cap queue.lease-conflict and budget order preserved; refusals append nothing; claimDispatchLease forwards resume). Extend tests/behaviour/dispatch-resume-recovery.test.ts with TC-01: dispatch a lane, append the delivered synced lane-sync record carrying iteration 1, assert a fresh dispatch without --resume-prompt refuses queue.sync-budget-exhausted with error.summary naming lane:<ref> and iteration:1 and no session spawned, assert an explicit --resume-prompt with no recorded lane still refuses queue.sync-budget-exhausted with error.summary naming lane:<ref> and no session spawned, and assert dispatch --resume-prompt over the recorded lane is admitted and resumes the recorded session with a recorded attempt. Keep every delivered case green."
           paths:
             - "tests/behaviour/dispatch-lane-sync-admission.test.ts"
             - "tests/behaviour/dispatch-resume-recovery.test.ts"
