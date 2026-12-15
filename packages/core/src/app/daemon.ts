@@ -124,7 +124,7 @@ const readLedger = <T>(
 ): DaemonLedgerRead<T> => {
   const read =
     view === undefined
-      ? store.readRecords()
+      ? store.readRecords(spec.keyPrefix)
       : {
           ok: true as const,
           value: {
@@ -168,7 +168,7 @@ const appendLedger = <T>(
   recordKey: string,
   payload: T,
 ): DaemonAppendResult<T> => {
-  const before = store.readRecords();
+  const before = store.readRecords(spec.keyPrefix);
   if (!before.ok) return { ok: false, code: before.error.code, path: before.error.location.path };
   const previous = [...before.value.records]
     .reverse()
@@ -193,7 +193,7 @@ const appendLedger = <T>(
   }
   if (!released.ok)
     return { ok: false, code: released.error.code, path: released.error.location.path };
-  const after = store.readRecords();
+  const after = store.readRecords(spec.keyPrefix);
   if (!after.ok) return { ok: false, code: after.error.code, path: after.error.location.path };
   const found = after.value.records.some(
     (entry) =>

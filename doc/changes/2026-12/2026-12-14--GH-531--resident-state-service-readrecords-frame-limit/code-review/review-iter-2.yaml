@@ -1,0 +1,53 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-531
+branch: fix/GH-531/resident-state-service-readrecords-frame-limit
+seat:
+  index: 1
+  role: reviewer
+  note: >-
+    Single-seat round 2 (the security second seat joins round 1 only). Round 2
+    was earned by the round 1 material finding RFIND-05; ceiling 3.
+status: PASS
+summary: >-
+  Round 2 on head 35a094655 verifies the grouped remediation for RFIND-05
+  (rename of the new `projectRoot` identifier and LiveServiceCli field to
+  `stateRoot` in tests/behaviour/state-service-fallback.test.ts, 10 lines,
+  no behavioral change). The remediation delta since round 1 is limited to
+  the rename plus the step reopen/done and finding resolve events.
+  `bun run scripts/checks/new-code-naming.ts` now exits 0 with 0 violations,
+  `bun test tests/checks/new-code-naming.test.ts` passes 25/25, the four
+  unfiltered state-service suites pass 35/35, `jaiship lint change GH-531`
+  passes, and `pnpm typecheck` exits 0. AC-08..AC-13 acceptance case bodies
+  were not edited (only the renamed live-service helper property reference).
+  No new material or non-material finding was raised; RFIND-05 closes on this
+  verdict.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+verification:
+  - finding: RFIND-05
+    status: verified_fixed
+    evidence:
+      - "git show 0e2a99823 -- tests/behaviour/state-service-fallback.test.ts: projectRoot -> stateRoot rename only (property, local const, buildServiceBackend root, server primaryRoot/servedRoots, document path, returned object, three identityForLiveRoot call sites); no other lines changed"
+      - "git diff b31990a8e...HEAD on tests/behaviour/state-service-fallback.test.ts: AC-10/AC-11/AC-13 describe blocks unchanged except the live.stateRoot property reference; no acceptance-case logic or assertions edited"
+      - "git diff 2048befac...HEAD: only events.jsonl events and the fallback test rename; no source or AC changes after round 1"
+reproduced:
+  - "bun run scripts/checks/new-code-naming.ts: exit 0, 3112 governed files scanned, 0 violations, 61 baseline entries"
+  - "bun test tests/checks/new-code-naming.test.ts: exit 0, 25 pass, 0 fail"
+  - "bun test tests/behaviour/state-service-{fallback,protocol,routing,socket}.test.ts: exit 0, 35 pass, 0 fail, 1258 expect"
+  - "jaiship lint change GH-531: exit 0, verdict pass (warnings only: ci-mirror-missing on bespoke verify commands, measure notices)"
+  - "pnpm typecheck: exit 0 (6 workspace packages + tests types)"
+  - "jaiship review finding list GH-531: RFIND-01..04 withdrawn/settled; RFIND-05 resolved (open until this verdict)"
+limitations:
+  - "Host limitation carried from round 1: four pre-existing fixture git-commit timeouts under the host global commit.gpgsign=true (changeset-release-verdict TC-CHGSET-044/045, closeout-branch TC-CLOSE-045, dispatch-sync-real-git TC-SYNCTAIL-009); outside the GH-531 diff and not reproduced as part of this round's targeted battery."
+  - "No fault set exists under .jaiship/mutation so obligation mutate was not re-attempted; mutation is not counted as a pass."
+reviewed_at: 2026-12-14T21:41:00Z
+next_step: PROCEED

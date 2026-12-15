@@ -246,7 +246,7 @@ const isHandoverRecord = (value: unknown): value is DispatchHandoverRecord =>
   isBoundedRefs(value.evidenceRefs);
 
 const readLedger = <T>(store: StateStorePort, spec: RecordSpec<T>): DispatchLedgerRead<T> => {
-  const read = store.readRecords();
+  const read = store.readRecords(spec.keyPrefix);
   if (!read.ok) return { ok: false, code: read.error.code, path: read.error.location.path };
   const records: T[] = [];
   for (const ledgerRecord of read.value.records) {
@@ -271,11 +271,12 @@ const appendLedger = <T>(
   store: StateStorePort,
   fenceToken: string,
   kind: string,
+  keyPrefix: string,
   recordKey: string,
   payload: T,
   immutable: boolean,
 ): DispatchAppendResult<T> => {
-  const before = store.readRecords();
+  const before = store.readRecords(keyPrefix);
   if (!before.ok) return { ok: false, code: before.error.code, path: before.error.location.path };
   const previous = [...before.value.records]
     .reverse()
@@ -311,7 +312,7 @@ const appendLedger = <T>(
   if (appended === undefined) {
     return { ok: false, code: appendCode ?? "state.write.failed", path: recordKey };
   }
-  const after = store.readRecords();
+  const after = store.readRecords(keyPrefix);
   if (!after.ok) return { ok: false, code: after.error.code, path: after.error.location.path };
   const found = after.value.records.some(
     (entry) =>
@@ -355,7 +356,15 @@ export const appendDispatchAttempt = (
   if (!isEvidenceClass(record.evidenceClass) || !isAttemptRecord(record)) {
     return { ok: false, code: "state.write.failed", path: recordKey };
   }
-  return appendLedger(store, fenceToken, DISPATCH_ATTEMPT_RECORD_KIND, recordKey, record, true);
+  return appendLedger(
+    store,
+    fenceToken,
+    DISPATCH_ATTEMPT_RECORD_KIND,
+    DISPATCH_ATTEMPT_KEY_PREFIX,
+    recordKey,
+    record,
+    true,
+  );
 };
 
 /** Read every divergence record in append order. */
@@ -389,7 +398,15 @@ export const appendDispatchDivergence = (
   if (!isDivergenceRecord(record)) {
     return { ok: false, code: "state.write.failed", path: recordKey };
   }
-  return appendLedger(store, fenceToken, DISPATCH_DIVERGENCE_RECORD_KIND, recordKey, record, false);
+  return appendLedger(
+    store,
+    fenceToken,
+    DISPATCH_DIVERGENCE_RECORD_KIND,
+    DISPATCH_DIVERGENCE_KEY_PREFIX,
+    recordKey,
+    record,
+    false,
+  );
 };
 
 /**
@@ -461,7 +478,15 @@ export const appendDispatchHandover = (
       existing.recordedAt === record.recordedAt,
   );
   if (identical !== undefined) return { ok: true, appended: false, record: identical };
-  return appendLedger(store, fenceToken, DISPATCH_HANDOVER_RECORD_KIND, recordKey, record, false);
+  return appendLedger(
+    store,
+    fenceToken,
+    DISPATCH_HANDOVER_RECORD_KIND,
+    DISPATCH_HANDOVER_KEY_PREFIX,
+    recordKey,
+    record,
+    false,
+  );
 };
 
 /** Replace the derived authority view atomically from the folded truth. */
@@ -630,7 +655,15 @@ export const appendDispatchLane = (
   if (!isDispatchLaneRecord(record)) {
     return { ok: false, code: "state.write.failed", path: recordKey };
   }
-  return appendLedger(store, fenceToken, DISPATCH_LANE_RECORD_KIND, recordKey, record, false);
+  return appendLedger(
+    store,
+    fenceToken,
+    DISPATCH_LANE_RECORD_KIND,
+    DISPATCH_LANE_KEY_PREFIX,
+    recordKey,
+    record,
+    false,
+  );
 };
 
 /** The lane: the latest record for the ref, or `undefined` when none exists. */
@@ -722,7 +755,15 @@ export const appendDispatchLanePush = (
   if (!isDispatchLanePushRecord(record)) {
     return { ok: false, code: "state.write.failed", path: recordKey };
   }
-  return appendLedger(store, fenceToken, DISPATCH_LANE_PUSH_RECORD_KIND, recordKey, record, false);
+  return appendLedger(
+    store,
+    fenceToken,
+    DISPATCH_LANE_PUSH_RECORD_KIND,
+    DISPATCH_LANE_PUSH_KEY_PREFIX,
+    recordKey,
+    record,
+    false,
+  );
 };
 
 /* ------------------------------------------------------------------------- */
@@ -858,7 +899,15 @@ export const appendDispatchLaneSync = (
   if (!isDispatchLaneSyncRecord(record)) {
     return { ok: false, code: "state.write.failed", path: recordKey };
   }
-  return appendLedger(store, fenceToken, DISPATCH_LANE_SYNC_RECORD_KIND, recordKey, record, false);
+  return appendLedger(
+    store,
+    fenceToken,
+    DISPATCH_LANE_SYNC_RECORD_KIND,
+    DISPATCH_LANE_SYNC_KEY_PREFIX,
+    recordKey,
+    record,
+    false,
+  );
 };
 
 /* ------------------------------------------------------------------------- */
@@ -940,6 +989,7 @@ export const appendDispatchLaneWorktree = (
     store,
     fenceToken,
     DISPATCH_LANE_WORKTREE_RECORD_KIND,
+    DISPATCH_LANE_WORKTREE_KEY_PREFIX,
     recordKey,
     record,
     false,
@@ -1158,6 +1208,7 @@ export const appendDispatchSeatBinding = (
     store,
     fenceToken,
     DISPATCH_SEAT_BINDING_RECORD_KIND,
+    DISPATCH_SEAT_BINDING_KEY_PREFIX,
     recordKey,
     payload,
     false,

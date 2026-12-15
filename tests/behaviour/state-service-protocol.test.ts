@@ -9,6 +9,8 @@ import {
   STATE_PROTOCOL_VERSION,
   STATE_SERVICE_LENGTH_PREFIX_BYTES,
   STATE_SERVICE_MAX_FRAME_BYTES,
+  STATE_SERVICE_READ_RECORDS_PAGE_MAX_BYTES,
+  STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS,
   type StateServiceFrame,
   type StateServiceHelloFrame,
   type StateServiceRefusalFrame,
@@ -17,12 +19,22 @@ import {
 } from "../../packages/core/src/contracts/index";
 import {
   completeStateServiceHello,
+  createStateServiceEngine,
   decodeStateServiceFrame,
   encodeStateServiceFrame,
   isMonotoneStateServiceRequestId,
   negotiateStateServiceVersion,
   nextStateServiceRequestId,
 } from "../../packages/core/src/state/service/index";
+import { buildRecord } from "../../packages/core/src/state/ledger";
+import {
+  buildServiceBackend,
+  buildShardRecords,
+  createMemoryEdge,
+  openServiceClient,
+  responseBody,
+  SHARD_KEY_PREFIX,
+} from "../fixtures/state/service-harness";
 
 const wire = (frame: StateServiceFrame): Uint8Array => {
   const encoded = encodeStateServiceFrame(frame);
@@ -40,6 +52,29 @@ const read = (bytes: Uint8Array): StateServiceFrame => {
 
 const payloadOf = (bytes: Uint8Array): unknown =>
   JSON.parse(new TextDecoder().decode(bytes.subarray(STATE_SERVICE_LENGTH_PREFIX_BYTES)));
+
+const rawFrame = (value: unknown): Uint8Array => {
+  const payload = new TextEncoder().encode(JSON.stringify(value));
+  const bytes = new Uint8Array(STATE_SERVICE_LENGTH_PREFIX_BYTES + payload.length);
+  new DataView(bytes.buffer, bytes.byteOffset, STATE_SERVICE_LENGTH_PREFIX_BYTES).setUint32(
+    0,
+    payload.length,
+    false,
+  );
+  bytes.set(payload, STATE_SERVICE_LENGTH_PREFIX_BYTES);
+  return bytes;
+};
+
+const pinnedRecordsRequest = (field: "cursor" | "limit", value: unknown): unknown => ({
+  frame: "request",
+  requestId: 2,
+  operation: "readRecords",
+  readRecords: {
+    atSeq: 2,
+    keyPrefix: SHARD_KEY_PREFIX,
+    [field]: value,
+  },
+});
 
 const helloFrame = (): StateServiceHelloFrame => ({
   frame: "hello",
@@ -233,6 +268,221 @@ describe("TC-08 hello negotiation", () => {
     // No credential, token, key or path field can ride the handshake.
     for (const forbidden of ["token", "secret", "credential", "apiKey", "password"]) {
       expect(Object.hasOwn(client, forbidden)).toBe(false);
+    }
+  });
+});
+
+describe("TC-02 paginated readRecords bounds and refusals", () => {
+  test("TC-02 pages stay within the byte and record bounds, carry nextCursor until the end, honor defaults and cursor above atSeq", () => {
+    const records = buildShardRecords(STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS + 5);
+    const engine = createStateServiceEngine({ records });
+    const total = records.length;
+
+    const first = engine.readRecordsAt(total, SHARD_KEY_PREFIX, { limit: 5 });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.value.records.map((record) => record.sequence)).toEqual([1, 2, 3, 4, 5]);
+    expect(first.value.nextCursor).toBe("5");
+
+    const limitOnly = engine.readRecordsAt(total, SHARD_KEY_PREFIX, { limit: 5 });
+    expect(limitOnly.ok).toBe(true);
+    const continued = engine.readRecordsAt(total, SHARD_KEY_PREFIX, {
+      cursor: "5",
+      limit: 5,
+    });
+    expect(continued.ok).toBe(true);
+    if (continued.ok) {
+      expect(continued.value.records.map((record) => record.sequence)).toEqual([6, 7, 8, 9, 10]);
+      expect(continued.value.nextCursor).toBe("10");
+    }
+
+    // Cursor-only uses the default 1,000-record limit.
+    const cursorOnly = engine.readRecordsAt(total, SHARD_KEY_PREFIX, { cursor: "2" });
+    expect(cursorOnly.ok).toBe(true);
+    if (cursorOnly.ok) {
+      expect(cursorOnly.value.records.length).toBe(STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS);
+      expect(cursorOnly.value.nextCursor).toBe(
+        String(2 + STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS),
+      );
+    }
+
+    // A limit above the declared record bound is capped at 1,000.
+    const capped = engine.readRecordsAt(total, SHARD_KEY_PREFIX, { limit: 5_000 });
+    expect(capped.ok).toBe(true);
+    if (capped.ok) {
+      expect(capped.value.records.length).toBe(STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS);
+      expect(capped.value.nextCursor).toBe(String(STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS));
+    }
+
+    // A cursor above atSeq yields an empty page with no nextCursor.
+    const above = engine.readRecordsAt(total, SHARD_KEY_PREFIX, { cursor: String(total + 10) });
+    expect(above.ok).toBe(true);
+    if (above.ok) {
+      expect(above.value.records).toEqual([]);
+      expect("nextCursor" in above.value).toBe(false);
+    }
+
+    // A pinned atSeq excludes newer records and continuation yields each once.
+    const pinned = engine.readRecordsAt(3, SHARD_KEY_PREFIX, { limit: 2 });
+    expect(pinned.ok).toBe(true);
+    if (pinned.ok) {
+      expect(pinned.value.records.map((record) => record.sequence)).toEqual([1, 2]);
+      expect(pinned.value.nextCursor).toBe("2");
+      const tail = engine.readRecordsAt(3, SHARD_KEY_PREFIX, { cursor: "2", limit: 2 });
+      expect(tail.ok).toBe(true);
+      if (tail.ok) {
+        expect(tail.value.records.map((record) => record.sequence)).toEqual([3]);
+        expect("nextCursor" in tail.value).toBe(false);
+      }
+    }
+
+    // The server route forwards cursor and limit and returns nextCursor.
+    const backend = buildServiceBackend({
+      edge: createMemoryEdge(),
+      root: "/virtual/state/tc02",
+      records: buildShardRecords(5),
+    });
+    const client = openServiceClient(backend.server);
+    client.hello(1);
+    client.request(2, {
+      operation: "readRecords",
+      readRecords: { atSeq: 5, keyPrefix: SHARD_KEY_PREFIX, limit: 2 },
+    });
+    const pageOne = responseBody(client.reply(2));
+    expect(pageOne?.records).toHaveLength(2);
+    expect(pageOne?.nextCursor).toBe("2");
+    client.request(3, {
+      operation: "readRecords",
+      readRecords: { atSeq: 5, keyPrefix: SHARD_KEY_PREFIX, cursor: "2", limit: 2 },
+    });
+    const pageTwo = responseBody(client.reply(3));
+    expect(pageTwo?.records).toHaveLength(2);
+    expect(pageTwo?.nextCursor).toBe("4");
+  });
+
+  test("TC-02 the byte bound splits pages, unpaginated keeps the full list, malformed input and a single oversized record are refused", () => {
+    const chunk = "x".repeat(1_000_000);
+    const list = Array.from({ length: 10 }, (_, index) =>
+      buildRecord("park", `bulk:${index + 1}`, index + 1, { chunk }),
+    );
+    const engine = createStateServiceEngine({ records: list });
+    let cursor: string | undefined;
+    const seen: number[] = [];
+    for (;;) {
+      const page = engine.readRecordsAt(10, "bulk:", {
+        limit: STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS,
+        ...(cursor === undefined ? {} : { cursor }),
+      });
+      expect(page.ok).toBe(true);
+      if (!page.ok) break;
+      expect(page.value.records.length).toBeLessThan(list.length);
+      const payloadBytes = new TextEncoder().encode(JSON.stringify(page.value.records)).length;
+      expect(payloadBytes).toBeLessThanOrEqual(STATE_SERVICE_READ_RECORDS_PAGE_MAX_BYTES);
+      seen.push(...page.value.records.map((record) => record.sequence));
+      if (page.value.nextCursor === undefined) break;
+      cursor = page.value.nextCursor;
+    }
+    expect(seen).toEqual(list.map((record) => record.sequence));
+
+    const small = createStateServiceEngine({ records: buildShardRecords(3) });
+    const unpaginated = small.readRecordsAt(3, SHARD_KEY_PREFIX);
+    expect(unpaginated.ok).toBe(true);
+    if (unpaginated.ok) {
+      expect(unpaginated.value.records).toHaveLength(3);
+      expect("nextCursor" in unpaginated.value).toBe(false);
+    }
+
+    for (const badCursor of ["", "0", "01", "-1", "1.5", "abc", " 1"]) {
+      const refused = small.readRecordsAt(3, SHARD_KEY_PREFIX, { cursor: badCursor });
+      expect(refused.ok, badCursor).toBe(false);
+      if (!refused.ok) {
+        expect(refused.error.reason).toBe("frame-malformed");
+        expect(refused.error.detail.toLowerCase()).toContain("cursor");
+      }
+    }
+    for (const badLimit of [0, -1, 1.5]) {
+      const refused = small.readRecordsAt(3, SHARD_KEY_PREFIX, { limit: badLimit });
+      expect(refused.ok, String(badLimit)).toBe(false);
+      if (!refused.ok) {
+        expect(refused.error.reason).toBe("frame-malformed");
+        expect(refused.error.detail.toLowerCase()).toContain("limit");
+      }
+    }
+
+    const oversized = createStateServiceEngine({
+      records: [buildRecord("park", "big:1", 1, { chunk: "y".repeat(9_000_000) })],
+    });
+    const refused = oversized.readRecordsAt(1, "big:", {
+      limit: STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS,
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(refused.error.reason).toBe("frame-oversize");
+      expect(refused.error.detail).toContain(String(STATE_SERVICE_READ_RECORDS_PAGE_MAX_BYTES));
+    }
+  });
+});
+
+describe("AC-09 malformed pagination input is refused frame-malformed without records", () => {
+  const MALFORMED_CURSORS: readonly unknown[] = [
+    "",
+    "0",
+    "01",
+    "-1",
+    "1.5",
+    "1e3",
+    " 1",
+    "abc",
+    1,
+    null,
+  ];
+  const MALFORMED_LIMITS: readonly unknown[] = [0, -1, 1.5, "10", null];
+
+  const expectRefused = (field: "cursor" | "limit", value: unknown): void => {
+    const frame = rawFrame(pinnedRecordsRequest(field, value));
+    const decoded = decodeStateServiceFrame(frame);
+    expect(decoded.ok, `${field}=${JSON.stringify(value)} decoded`).toBe(false);
+    if (!decoded.ok) {
+      expect(decoded.error.reason).toBe("frame-malformed");
+      expect(decoded.error.detail.toLowerCase()).toContain(field);
+    }
+
+    const backend = buildServiceBackend({
+      edge: createMemoryEdge(),
+      root: "/virtual/state/ac09",
+    });
+    const client = openServiceClient(backend.server);
+    client.hello(1);
+    client.raw(frame);
+    const reply = client.reply(2);
+    expect(reply?.frame, `${field}=${JSON.stringify(value)} reply`).toBe("refusal");
+    if (reply?.frame === "refusal") {
+      expect(reply.refusal.reason).toBe("frame-malformed");
+      expect(reply.refusal.detail.toLowerCase()).toContain(field);
+    }
+    // The malformed request never yields a response frame with records.
+    expect(client.frames().some((candidate) => candidate.frame === "response")).toBe(false);
+  };
+
+  test("non-canonical or non-numeric cursors are refused frame-malformed", () => {
+    for (const cursor of MALFORMED_CURSORS) expectRefused("cursor", cursor);
+  });
+
+  test("non-positive or non-integer limits are refused frame-malformed", () => {
+    for (const limit of MALFORMED_LIMITS) expectRefused("limit", limit);
+  });
+
+  test("valid canonical cursor and positive integer limit still decode", () => {
+    for (const valid of [{ cursor: "1" }, { limit: 1 }, { cursor: "10", limit: 1000 }]) {
+      const decoded = decodeStateServiceFrame(
+        rawFrame({
+          frame: "request",
+          requestId: 2,
+          operation: "readRecords",
+          readRecords: { atSeq: 2, keyPrefix: SHARD_KEY_PREFIX, ...valid },
+        }),
+      );
+      expect(decoded.ok).toBe(true);
     }
   });
 });
