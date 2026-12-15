@@ -8,6 +8,35 @@ export const PRODUCTION_DEFAULTS = {
         sourceKey: { style: "literal", name: "ZAI_API_KEY" },
       },
     },
+    // GH-529 DEC-01: the shipped central peak defaults. DeepSeek is the
+    // ticket's named provider; other providers are declarable/overridable
+    // through the config layers, and the legacy entry peak stays for
+    // provider-engine chain resolution.
+    peakDefaults: {
+      deepseek: {
+        graceSeconds: 300,
+        windows: [
+          {
+            timezone: "UTC",
+            startSecondsOfDay: 3600,
+            endSecondsOfDay: 14400,
+            multiplier: 2,
+            bufferBeforeSeconds: 1800,
+            bufferAfterSeconds: 300,
+            days: ["mon", "tue", "wed", "thu", "fri"],
+          },
+          {
+            timezone: "UTC",
+            startSecondsOfDay: 21600,
+            endSecondsOfDay: 36000,
+            multiplier: 2,
+            bufferBeforeSeconds: 300,
+            bufferAfterSeconds: 600,
+            days: ["mon", "tue", "wed", "thu", "fri"],
+          },
+        ],
+      },
+    },
     entries: {
       "zai-coding-plan": {
         class: "subscription",

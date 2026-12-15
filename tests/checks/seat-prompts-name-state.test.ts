@@ -14,6 +14,8 @@ import { join } from "node:path";
 import { buildLifecyclePrompt } from "../../packages/core/src/domain/dispatch-prompt";
 
 const AGENT_ROOT = join(process.cwd(), ".opencode", "agents");
+const GENERATED_AGENT_ROOT = join(process.cwd(), ".ados-claude", "agents");
+const AGENTS_MD = join(process.cwd(), "AGENTS.md");
 
 /** The exact facts the state stanza must name (AC-03, DEC-04, TDR-0089). */
 const STANZA_MARKERS = [
@@ -25,6 +27,23 @@ const STANZA_MARKERS = [
   ".ai/memory/**",
   ".ai/local/**",
 ] as const;
+
+/** The three resolved local-state scopes and the command that resolves them (AC-09, DEC-07). */
+const SCOPE_MARKERS = [
+  "jaiship context scopes <ref>",
+  "workstation",
+  "~/.jaiship-state/projects/<cloneKey>/local",
+  "repository-shared",
+  "<changeFolder>/.local",
+  "per-change",
+] as const;
+
+/** The repository-shared and per-change scopes are readable and writable local state. */
+const READABLE_WRITABLE_SCOPES =
+  "The repository-shared and per-change scopes are readable and writable local-state locations";
+
+/** `.ai/local/**` is checkout-local scratch only, never a local-state scope. */
+const CHECKOUT_LOCAL_SCRATCH = "`.ai/local/**` is checkout-local scratch only";
 
 /** The change-folder discovery instruction is inside the checkout and stays. */
 const CHANGE_FOLDER_DISCOVERY = "doc/changes/**";
@@ -45,12 +64,33 @@ const FORBIDDEN_OUTSIDE_SEARCH = [
 /** Collapse whitespace so a wrapped stanza matches its one-line sentence. */
 const normalize = (text: string): string => text.replace(/\s+/g, " ").trim();
 
-const agentFiles = (): readonly string[] =>
-  readdirSync(AGENT_ROOT)
+const agentFiles = (root: string = AGENT_ROOT): readonly string[] =>
+  readdirSync(root)
     .filter((entry) => entry.endsWith(".md"))
     .sort();
 
-const readAgent = (file: string): string => readFileSync(join(AGENT_ROOT, file), "utf8");
+const readAgent = (file: string, root: string = AGENT_ROOT): string =>
+  readFileSync(join(root, file), "utf8");
+
+/** Assert every required fact of the state stanza on one normalized carrier. */
+const expectStateStanza = (normalized: string): void => {
+  for (const marker of STANZA_MARKERS) {
+    expect({ marker, present: normalized.includes(marker) }).toEqual({ marker, present: true });
+  }
+  for (const marker of SCOPE_MARKERS) {
+    expect({ marker, present: normalized.includes(marker) }).toEqual({ marker, present: true });
+  }
+  expect(normalized.includes(CHANGE_FOLDER_DISCOVERY)).toBe(true);
+  expect(normalized.includes(NO_OUTSIDE_SEARCH)).toBe(true);
+  expect(normalized.includes(READABLE_WRITABLE_SCOPES)).toBe(true);
+  expect(normalized.includes(CHECKOUT_LOCAL_SCRATCH)).toBe(true);
+  for (const forbidden of FORBIDDEN_OUTSIDE_SEARCH) {
+    expect({ forbidden, present: normalized.includes(forbidden) }).toEqual({
+      forbidden,
+      present: false,
+    });
+  }
+};
 
 describe("TC-03 every seat prompt carries the state stanza", () => {
   test("the definitions directory is non-empty and every file names the state stores", () => {
@@ -76,6 +116,12 @@ describe("TC-03 every seat prompt carries the state stanza", () => {
     }
   });
 
+  test("every seat definition names the three local-state scopes as readable and writable", () => {
+    for (const file of agentFiles()) {
+      expectStateStanza(normalize(readAgent(file)));
+    }
+  });
+
   test("no seat prompt instructs a search for state outside the declared roots", () => {
     for (const file of agentFiles()) {
       const text = normalize(readAgent(file));
@@ -86,6 +132,18 @@ describe("TC-03 every seat prompt carries the state stanza", () => {
           present: false,
         });
       }
+    }
+  });
+});
+
+describe("TC-03 the generated Claude agent mirror carries the state stanza", () => {
+  test("every generated agent mirrors its source seat definition", () => {
+    const sourceFiles = agentFiles();
+    expect(agentFiles(GENERATED_AGENT_ROOT)).toEqual(sourceFiles);
+    for (const file of sourceFiles) {
+      const text = normalize(readAgent(file, GENERATED_AGENT_ROOT));
+      expectStateStanza(text);
+      expect({ file, memory: text.includes(".ai/memory/**") }).toEqual({ file, memory: true });
     }
   });
 });
@@ -109,7 +167,34 @@ describe("TC-03 the built lifecycle prompt carries the state stanza", () => {
     expect(normalized.includes(NO_OUTSIDE_SEARCH)).toBe(true);
   });
 
+  test("the prompt names the three local-state scopes as readable and writable", () => {
+    expectStateStanza(normalized);
+  });
+
   test("the prompt instructs no outside search", () => {
+    for (const forbidden of FORBIDDEN_OUTSIDE_SEARCH) {
+      expect({ forbidden, present: normalized.includes(forbidden) }).toEqual({
+        forbidden,
+        present: false,
+      });
+    }
+  });
+});
+
+describe("TC-03 root AGENTS.md carries the state stanza", () => {
+  const normalized = normalize(readFileSync(AGENTS_MD, "utf8"));
+
+  test("AGENTS.md names the three local-state scopes and keeps checkout-local scratch only", () => {
+    for (const marker of SCOPE_MARKERS) {
+      expect({ marker, present: normalized.includes(marker) }).toEqual({
+        marker,
+        present: true,
+      });
+    }
+    expect(normalized.includes(".ai/memory/**")).toBe(true);
+    expect(normalized.includes(".ai/local/**")).toBe(true);
+    expect(normalized.includes(READABLE_WRITABLE_SCOPES)).toBe(true);
+    expect(normalized.includes(CHECKOUT_LOCAL_SCRATCH)).toBe(true);
     for (const forbidden of FORBIDDEN_OUTSIDE_SEARCH) {
       expect({ forbidden, present: normalized.includes(forbidden) }).toEqual({
         forbidden,

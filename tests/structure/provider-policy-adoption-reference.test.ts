@@ -1098,14 +1098,19 @@ describe("GH-374 TC-POL-CFG-009 entry peaks are the admission truth, weekday-onl
     }
   });
 
-  test("the resolved probe reads descriptor.peak and no peakWindows", () => {
-    const source = readFileSync(join(ROOT, "packages/cli/src/edge.ts"), "utf8");
-    const start = source.indexOf("createResolvedProviderProbe");
-    const end = source.indexOf("\nexport const", start + 1);
+  test("the resolved probe leaves entry peak evaluation to the effective profile policy", () => {
+    const edge = readFileSync(join(ROOT, "packages/cli/src/edge.ts"), "utf8");
+    const start = edge.indexOf("createResolvedProviderProbe");
+    const end = edge.indexOf("\nexport const", start + 1);
     expect(start).toBeGreaterThanOrEqual(0);
-    const body = source.slice(start, end < 0 ? undefined : end);
-    expect(body).toContain("descriptor.peak");
+    const body = edge.slice(start, end < 0 ? undefined : end);
+    expect(body).not.toContain("descriptor.peak");
     expect(body).not.toContain("peakWindows");
+    const profile = readFileSync(join(ROOT, "packages/core/src/provider/profile.ts"), "utf8");
+    expect(profile).toContain("effectivePeakPolicy");
+    expect(profile).toContain("evaluateEffectivePeakWindow");
+    const production = readFileSync(join(ROOT, "packages/cli/src/production.ts"), "utf8");
+    expect(production).toContain("effectivePeakRulesOf");
   });
 });
 

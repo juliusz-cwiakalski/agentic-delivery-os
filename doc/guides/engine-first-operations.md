@@ -3,11 +3,11 @@ ados_distribution: redistributable
 id: GUIDE-ENGINE-FIRST-OPERATIONS
 status: Current
 created: 2026-11-18
-last_updated: 2026-12-06
+last_updated: 2026-12-15
 owners: ["engineering"]
-summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the state locations and the default-root-only lane containment, and the declared residuals."
+summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
-  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427"]
+related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529"]
   related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089"]
 ---
 
@@ -55,42 +55,65 @@ daemon, a scheduler tick, or a background watcher.
 
 Each dispatch runs the work item's whole lifecycle in its own linked worktree,
 provisioned detached at the base tip after the lane lease is claimed and
-before the first phase. By default the worktree is a sibling of the main checkout
-named `<checkout-basename>-<ref>`; `lane.worktree-root` declares another root. No
-lane branch is created: the lane's own intake creates the delivery branch
-`<type>/<ref>/<slug>` inside the worktree. Dependencies and the workspace gate
-build are provisioned in the worktree before the first phase, so the lane's gates
-run there and the main checkout stays on the base branch and clean while you keep
-working. An active lane resumes in the worktree it recorded — detached at the base
-branch's head or on its delivery branch — and never provisions a second one; `dispatch status
-<ref>` shows where it is. An environment that cannot create worktrees sets
-`lane.disable-worktrees: true` and runs every lane in the invoking checkout,
-byte-for-byte the behaviour of a composition without worktrees. Closeout preserves
-the lane's runner logs (`tmp/run-logs-runner/**`, newest-first under a declared
-byte cap with any truncation disclosed) at
-`<state root>/closeout-lane-logs/<ref>`, discards the `tmp/tmpdir` gate scratch,
-and removes the worktree and its branch only once the merge is confirmed — the
-merge step defers that branch deletion to closeout while the branch is checked out
-in the lane's worktree — so a stalled lane keeps its worktree until it is resumed
-or closed out.
+before the first phase. The managed placement is `<worktree-root>/<cloneKey>/<ref>`:
+`lane.worktree-root` declares the root when set, and the default root is
+`<hostRoot>/worktrees` (so a default worktree lives under
+`~/.jaiship-state/worktrees/<cloneKey>/<ref>`, outside the checkout parent
+workspace). Parent directories are created before git creates the worktree, and a
+recorded worktree path remains authoritative for resume, recovery, lanes, sync,
+merge and closeout. No lane branch is created: the lane's own intake creates the
+delivery branch `<type>/<ref>/<slug>` inside the worktree. Dependencies and the
+workspace gate build are provisioned in the worktree before the first phase, so
+the lane's gates run there and the main checkout stays on the base branch and
+clean while you keep working. An active lane resumes in the worktree it recorded —
+detached at the base branch's head or on its delivery branch — and never
+provisions a second one; `dispatch status <ref>` shows where it is. An environment
+that cannot create worktrees sets `lane.disable-worktrees: true` and runs every
+lane in the invoking checkout, byte-for-byte the behaviour of a composition
+without worktrees. Closeout preserves the lane's runner logs
+(`tmp/run-logs-runner/**`, newest-first under a declared byte cap with any
+truncation disclosed) at `<state root>/closeout-lane-logs/<ref>`, discards the
+`tmp/tmpdir` gate scratch, and removes the recorded worktree and its branch only
+once the merge is confirmed — the merge step defers that branch deletion to
+closeout while the branch is checked out in the lane's worktree — so a stalled
+lane keeps its worktree until it is resumed or closed out.
 
 **Where a lane's state lives.** The change folder under `doc/changes/**` carries
 the typed stores (`chg-<workItemRef>-pm-notes.yaml`,
 `chg-<workItemRef>-open-items.yaml`, `events.jsonl`, `candidates/`); the clone
 state root is `~/.jaiship-state/**` and is opened only through the typed command
-that owns it; memory lives under `.ai/memory/**` and scratch under `.ai/local/**`.
-State is never searched for outside the change folder's declared discovery path
-and these product roots. The committed `.opencode/opencode.jsonc` permission block
-confines a lane's read, grep and edit tools to the worktree, its `tmp` and the
+that owns it; memory lives under `.ai/memory/**`. Local state lives in three
+scopes `jaiship context scopes <ref>` resolves as locations agents may read and
+write: the workstation scope `~/.jaiship-state/**`, the repository-shared scope
+`~/.jaiship-state/projects/<cloneKey>/local` (shared by linked worktrees and
+surviving worktree removal, writable through the repository-shared local-scope
+carve-out) and the per-change scope `<changeFolder>/.local` (git-ignored,
+forbidden in `commit` staging, and removed idempotently by a merged applied
+closeout without touching the repository-shared scope). `.ai/local/**` is
+checkout-local scratch only. State is never searched for outside the change
+folder's declared discovery path and these product roots. The committed
+`.opencode/opencode.jsonc` permission block confines a lane's read, grep and edit
+tools to the active worktree, its `tmp`, the repository-shared local scope and the
 default state root; a denial carries the `external_directory` permission class
 with the tool's failure header naming the target path, and the permission message
-prints no literal directory string. It allows the
+prints no literal directory string. Ordered carve-outs keep sibling managed
+worktrees under `~/.jaiship-state/worktrees/**` external-denied for every seat,
+allow external/read/edit access to `~/.jaiship-state/projects/*/local/**`,
+restate `read *.env` ask, `read *.env.*` ask and `read *.env.example` allow after
+the state-root read allow so managed-worktree env files keep the harness secret
+ask, and allow edit on the worktrees and repository-shared local subtrees while
+the rest of the state store stays edit-denied for coder/pm/contract-author (the
+four edit-* seats keep their own `edit *` override). It allows the
 default `~/.jaiship-state/**` only: a host root resolved through an absolute
 `<PREFIX>_STATE_DIR` override, a repository-local default, or the prior identity's
 root is denied to lane tools, and the remedy is to extend the committed block in a
-later change or to run the lane without the override (section 6). Shell, glob and
-list are not contained and the withdrawn tool-call bound's live source is absent on
-the installed `2.3.2` store; each is a residual tracked by #468 (section 6).
+later change or to run the lane without the override (section 6). An explicit
+`lane.worktree-root` inside another state-root subtree outside `worktrees` stays
+readable but edit-denied for coder/pm/contract-author, and an explicit root
+outside the state root keeps the `external_directory` `*` sibling denial. Shell,
+glob and list are not contained and the withdrawn tool-call bound's live source is
+absent on the installed `2.3.2` store; each is a residual tracked by #468 (section
+6).
 
 The bash entry points (`deliver-ticket.sh`, `batch-deliver.sh`, `ceo-loop.sh`,
 `pm-liveness.sh`) stay executable throughout. In `dual-run` they behave exactly as
@@ -155,8 +178,14 @@ so a window that opens mid-lane is respected without a resident daemon. The watc
 is composed only for a harness that declares the terminate operation, because the
 stop it issues is that operation: a terminate-less harness, the Claude Code
 adapter, composes no watch, so its lanes run through a window and `lanes` reports
-`iteration-start-gating` for it even with pausing enabled. When the
-nominated profile's `peakWindows` rule data declares an open window, the lane is
+`iteration-start-gating` for it even with pausing enabled. The nominated profile's
+effective resolved peak policy (inherited from central `provider.peakDefaults`,
+overridden by `peakPolicy.override` or legacy `peakWindows`, or disabled by
+`peakPolicy.enabled: false`) is also the admission gate: an open enabled window
+makes the profile ineligible with condition blocker `peak-window` and nomination
+refuses `provider.profile.unavailable` at exit `2`, while a disabled profile skips
+both gates and the watch for that profile alone. When the nominated profile's
+effective policy declares an open window, the lane is
 stopped with one bounded-grace stop, parked with cause `peak-window` and the
 window's end, and resumed in the same invocation once the end is observed — the
 same session, branch, and worktree, and exactly one `stop`, one `parked`, and, on
@@ -195,12 +224,18 @@ Run it as follows:
   the same shape must be relaxed or must exclude a parked lane before a lane is
   dispatched into a window; otherwise the probe kills the waiting invocation and
   orphans the park.
-- **Only a profile that declares windows, on a harness that declares `terminate`, is
-  pausable.** The shipped
-  `provider.profiles` branch is empty, so a host that declares no `peakWindows`
-  gets no lane pausing. Declare the windows on the profile your lanes are
-  nominated to, and run them on a harness that declares the terminate operation;
-  a terminate-less harness never pauses.
+- **A non-disabled profile with an effective window, on a harness that declares
+  `terminate`, is pausable.** A profile with no explicit windows inherits the
+  nominated providers' central `provider.peakDefaults` entries (DeepSeek ships
+  Mon-Fri UTC 01:00-04:00 and 06:00-10:00); an explicit `peakPolicy.override` or
+  legacy `peakWindows` replaces the inherited defaults, and
+  `peakPolicy.enabled: false` disables both admission gating and lane pausing for
+  that profile alone. The shipped `provider.profiles` branch is still empty, so a
+  host that declares no profile runs no lane, while the shipped central defaults
+  apply as soon as a profile nominates a provider that carries them. Declare
+  windows on the profile your lanes are nominated to, or rely on the central
+  defaults, and run on a harness that declares the terminate operation; a
+  terminate-less harness never pauses.
 - **Request the pause yourself with `dispatch stop`.** `dispatch stop <ref>
   --cause peak-window --until <iso>` sends the same bounded-grace stop to a running
   lane and parks it at the declared end. It admits the `peak-window` cause only and
@@ -233,8 +268,10 @@ Run it as follows:
   admission-gating-only behaviour, composes no watch, and makes `lanes --json`
   report `peakEnforcement.mode: "iteration-start-gating"`; a harness that declares
   no terminate operation reads the same value with pausing enabled, because no
-  watch is composed for a harness that cannot stop its session. `dispatch stop`
-  keeps working either way.
+  watch is composed for a harness that cannot stop its session. A profile's
+  `peakPolicy.enabled: false` independently disables both admission gating and
+  lane pausing for that profile alone without changing sibling profiles.
+  `dispatch stop` keeps working either way.
 
 ## 2. Inspecting one delivery
 
@@ -567,22 +604,28 @@ exist:
 
 - **`verify deploy` target resolution** is a declared residual: the command's
   delivered behaviour is unchanged and deploy confidence is not engine-verified.
-- **A declared peak window has no read surface** of its own: the engine exposes the
-  park it causes (`dispatch status`'s park fact, `status.laneParks`, the board
-  `PARKED` section, the `peak-window` park record), never a window listing.
+- **An effective peak policy has a summary read surface, not a window listing.**
+  The engine exposes the park it causes (`dispatch status`'s park fact,
+  `status.laneParks`, the board `PARKED` section, the `peak-window` park record),
+  the admission refusal, and `jaiship status`'s bounded `peakPolicies[]` summary
+  (`profile`, `mode`, `windowCount`, optional `graceSeconds`) with one
+  `peak-policy <profile> <mode> windows=<n>` human line per rendered profile; the
+  raw window intervals have no read surface and are never listed or polled.
 - **The `lanes` read is profile-blind**: `QueueLane` carries no `providerProfile`
   and the lanes projection shows none, so a `lanes list` reader cannot attribute a
   running lane to a provider profile. The surfaces that do carry the nomination are
   the attempt history, the daemon and dispatch lane records, the `dispatch status`
   park fact, `status.laneParks`, the board's `PARKED` section, and the
   window-scoped spend evidence.
-- **A lane admitted inside an already-open window bills briefly before it parks.**
-  Profile `peakWindows` do not gate admission, so such a lane spawns and is parked
-  at the first observation: one observation cadence (`lane.liveness-interval`,
-  30 000 ms default) plus the applied grace (`coordinator.kill-grace`, 20 000 ms
-  default) at most, and no billable call after the park instant. There is no
-  pre-session park; an unexpected peak charge is read against that bound before
-  anything else is suspected.
+- **A lane whose effective window opens after admission bills briefly before it
+  parks.** Admission refuses when the profile's effective window is already open
+  (`provider.profile.unavailable` with condition blocker `peak-window`), so an
+  admitted lane enters outside effective windows; if a window governs a later
+  instant, the watch stops it at the next observation: one observation cadence
+  (`lane.liveness-interval`, 30 000 ms default) plus the applied grace
+  (`coordinator.kill-grace`, 20 000 ms default) at most, and no billable call
+  after the park instant. There is no pre-session park; an unexpected peak charge
+  is read against that bound before anything else is suspected.
 - **A machine-wide harness configuration can still outrank the repository's own.**
   The committed binding block binds every roster agent, and the store pivot is what
   catches a machine-wide or managed configuration that wins anyway: the divergence
@@ -603,15 +646,25 @@ exist:
   `pm`'s per-spawn `--model` belt as differing. It is detected, never prevented;
   admission compares the profile to the roster and never the block to a resolved
   prefix.
-- **The lane containment allows the default state root only.** The committed
-  permission block allows `~/.jaiship-state/**` and denies every other external
-  directory, so a lane whose host root resolves through an absolute
+- **The lane containment allows the default state root with worktree and local-scope carve-outs.**
+  The committed permission block allows `~/.jaiship-state/**` and denies every
+  other external directory, with ordered carve-outs that keep sibling managed
+  worktrees under `~/.jaiship-state/worktrees/**` external-denied, allow the
+  repository-shared local scope `~/.jaiship-state/projects/*/local/**` for
+  external/read/edit, restore the base `*.env` ask and `*.env.*` ask with
+  `*.env.example` allow after the state-root read allow, and allow edit on the
+  worktrees and repository-shared local subtrees while the rest of the state
+  store stays edit-denied for coder/pm/contract-author (the four edit-* seats
+  keep their override). A lane whose host root resolves through an absolute
   `<PREFIX>_STATE_DIR` override, a repository-local default, or the prior
   identity's root has that root denied to its read, grep and edit tools. The typed
   commands still open the resolved root; the confinement is the harness tool
   surface. Extend the committed `.opencode/opencode.jsonc` block with the resolved
   root in a later change, or run the lane without the override after migrating the
-  prior root with `install migrate`.
+  prior root with `install migrate`. An explicit `lane.worktree-root` inside
+  another state-root subtree outside `worktrees` stays readable but edit-denied
+  for coder/pm/contract-author; an explicit root outside the state root keeps the
+  `external_directory` `*` sibling denial.
 - **Shell, glob, list and the bound's live source are not contained (#468).** The
   reference-host check on harness `2.3.2` refuted each: `bash: find / -maxdepth 2
   -name passwd` succeeded and returned `/etc/passwd`; an external `glob /etc/*.conf`

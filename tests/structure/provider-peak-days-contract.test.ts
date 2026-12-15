@@ -204,7 +204,7 @@ const collectDaysSchemas = (
 };
 
 describe("TC-WDAY-033 arm 4 the catalog and generated schema declare days with no default", () => {
-  test("both shapes declare an optional array of string with no default and no required entry", () => {
+  test("all three shapes declare an optional array of string with no default and no required entry", () => {
     const provider = at(catalogRoot(), ["entries", "value", "peak", "days"]);
     const profile = at(catalogRoot(), [
       "profiles",
@@ -215,9 +215,11 @@ describe("TC-WDAY-033 arm 4 the catalog and generated schema declare days with n
       "[]",
       "days",
     ]);
+    const peakDefaults = at(catalogRoot(), ["peakDefaults", "value", "windows", "[]", "days"]);
     for (const [label, field] of [
       ["provider", provider],
       ["profile", profile],
+      ["peakDefaults", peakDefaults],
     ] as const) {
       expect([label, field.type]).toEqual([label, "array"]);
       expect([label, field.items?.type]).toEqual([label, "string"]);
@@ -226,9 +228,11 @@ describe("TC-WDAY-033 arm 4 the catalog and generated schema declare days with n
     }
   });
 
-  test("the freshly built schema carries the same shape on both windows", () => {
+  test("the freshly built schema carries the same shape on every window grammar site", () => {
+    // Four sites: provider entry peak, profile peakWindows, peakPolicy.override
+    // windows (same profile grammar) and the central peakDefaults windows.
     const days = collectDaysSchemas(generatedSchema());
-    expect(days).toHaveLength(2);
+    expect(days).toHaveLength(4);
     for (const schema of days) {
       expect(schema.type).toBe("array");
       expect(schema.items).toEqual({ type: "string" });

@@ -6,7 +6,10 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
-import type { StatusProviderEntry } from "../../packages/core/src/contracts/index";
+import type {
+  StatusProfilePeakPolicy,
+  StatusProviderEntry,
+} from "../../packages/core/src/contracts/index";
 import {
   STATUS_CI_RESULTS,
   STATUS_DEPENDENCY_STATES,
@@ -33,6 +36,7 @@ import {
   STATUS_MAX_OPEN_PULL_REQUESTS,
   STATUS_MAX_PARKED_CHANGES,
   STATUS_MAX_PIPELINE_RUNS,
+  STATUS_MAX_PROFILE_PEAK_POLICIES,
   STATUS_MAX_PROVIDER_ENTRIES,
   STATUS_MAX_PROVIDER_PARKS,
   STATUS_MAX_READY_ITEMS,
@@ -124,6 +128,7 @@ export const liveSnapshot = (): ConstantSnapshot => ({
     STATUS_MAX_TRACKER_FAMILY_ITEMS,
     STATUS_MAX_EVIDENCE_SOURCES,
     STATUS_MAX_REASONS,
+    STATUS_MAX_PROFILE_PEAK_POLICIES,
     STATUS_MAX_PROVIDER_ENTRIES,
     STATUS_MAX_PROVIDER_PARKS,
     STATUS_MAX_PIPELINE_RUNS,
@@ -151,6 +156,7 @@ const EXPECTED_CAPS: Readonly<Record<string, number>> = {
   STATUS_MAX_TRACKER_FAMILY_ITEMS: 4,
   STATUS_MAX_EVIDENCE_SOURCES: 6,
   STATUS_MAX_REASONS: 6,
+  STATUS_MAX_PROFILE_PEAK_POLICIES: 8,
   STATUS_MAX_PROVIDER_ENTRIES: 8,
   STATUS_MAX_PROVIDER_PARKS: 8,
   STATUS_MAX_PIPELINE_RUNS: 8,
@@ -350,6 +356,22 @@ describe("TC-STATUS-008 declared constants bind Appendix C", () => {
       ["availability", "class", "enabled", "name", "peakDeclared", "quotaDeclared"].sort(),
     );
     expect(typeof entry.peakDeclared).toBe("boolean");
+  });
+
+  test("StatusProfilePeakPolicy binds the projected mode, count and optional grace", () => {
+    const policy: StatusProfilePeakPolicy = {
+      profile: "paid",
+      mode: "inherited",
+      windowCount: 2,
+      graceSeconds: 300,
+    };
+    expect(policy).toEqual({
+      profile: "paid",
+      mode: "inherited",
+      windowCount: 2,
+      graceSeconds: 300,
+    });
+    expect(STATUS_MAX_PROFILE_PEAK_POLICIES).toBe(8);
   });
 
   test("the contracts module is data-only", () => {

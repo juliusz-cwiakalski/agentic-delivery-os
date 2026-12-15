@@ -2971,7 +2971,16 @@ const GH374_TRUTH_ROWS: readonly Gh374Row[] = [
       "mixed base profile `delivery` serves both providers",
       "`subscription-first` walks the subscription entry first and allows the declared paid fallback",
       "`subscription-only` is the never-pay chain",
-      "closes admission on Monday through Friday from 06:00 to 10:00 UTC",
+      "A profile's effective resolved peak policy is the single rule source for both dispatch admission and in-flight lane watch",
+      "This repository's committed configuration document still declares legacy profile `peakWindows` on both `delivery` and `paid`, so both profiles resolve `overridden`",
+      "Admission closes and in-flight lanes park on those effective weekday windows",
+      "`jaiship status` reports each profile's effective policy in the providers section `peakPolicies[]`",
+      'fails the provider configuration read closed with reason `config-invalid` and `failureCode: "config.value.invalid"`',
+      "malformed or semantically invalid `provider.profiles` branch",
+      "no profiles entries, `preferenceChain`, `pacing`, `watch`, or `envRecord`",
+      "a `preferenceChain` base naming no declared profile, or a `watch` target referencing an undeclared credential",
+      "even with an empty `profiles` map",
+      "Status derives the projection without effective-zone preflight",
       "evaluated on the declared zone's civil weekday",
       "trailing-day cost ceiling of 20 **parks**",
       "per-ticket cost ceiling of 30 **stops** the delivery with a classified refusal and cannot reopen",
@@ -2989,6 +2998,9 @@ const GH374_TRUTH_ROWS: readonly Gh374Row[] = [
       "the subscription's buffered peak `[04:00, 10:00)` plus the paid rail's `01:00–10:00` union window",
       "only newly closed **time-of-day interval** is exactly 04:00–06:00 UTC",
       "Because the window model is daily, weekends and the Chinese public holidays are paused as well.",
+      "Each entry's declared peak is a weekday-only window that closes admission on Monday through Friday from 06:00 to 10:00 UTC",
+      "Each profile's `peakWindows` are daemon lane-watch rule data and a separate layer from entry admission",
+      "This layer is unchanged by the lane-watch layer below",
     ],
   },
   {
@@ -3027,11 +3039,20 @@ const GH374_TRUTH_ROWS: readonly Gh374Row[] = [
   {
     page: "doc/spec/features/feature-provider-profiles.md",
     required: [
-      "Profile `peakWindows` are daemon lane-watch rule data: they drive the in-flight lane watch and do not participate in profile eligibility or admission; admission is gated by each provider entry's declared peak",
+      "This one effective policy is the single rule source for both profile eligibility/admission and the in-flight daemon and dispatch lane watch",
+      "`peakPolicy.enabled: false` selects `disabled` with zero windows and no gating",
+      "otherwise inheritance unions the nominated providers' central `provider.peakDefaults` entries in declared provider order",
+      "converting a legacy `provider.entries.<name>.peak` into a window (multiplier `1`, `bufferBeforeSeconds` from the entry buffer, `bufferAfterSeconds` `0`, days copied) only when that provider has no central default",
+      "an open enabled window makes the profile ineligible with condition blocker value `peak-window`",
+      "for a peak-window switch, the provider attributed by the open effective window",
+      "the same peak-window attribution when the revert follows an effective peak window",
+      "A grammar-valid zone the composition cannot resolve refuses `provider.peak.zone-unknown` at the provider profile resolve/selection edge and is never read as `UTC`",
     ],
     stale: [
+      "Profile `peakWindows` are daemon lane-watch rule data: they drive the in-flight lane watch and do not participate in profile eligibility or admission; admission is gated by each provider entry's declared peak",
+      "with no branch declared, the profile has no peak enforcement",
+      "the shipped defaults declare none, so a host that declares no window rule set gets no lane pausing until it declares one",
       "These rules drive both the admission gating below and the daemon's lane-level peak pausing",
-      "profile peakWindows drive the admission gating",
     ],
   },
 ];
@@ -3056,7 +3077,7 @@ const GH374_RETIRED_CLAIMS = [
   "the pre-iteration hook decides",
   "a ticket ceiling parks",
   "the ticket ceiling parks",
-  "profile peakWindows drive the admission gating",
+  "do not participate in profile eligibility or admission",
   "a model literal belongs in an agent prompt",
   "model choice is only an OpenCode-config concern",
   "pauses only 04:00–10:00",
@@ -3199,7 +3220,7 @@ describe("GH-374 documentation truth: this repository's adopted policy", () => {
     expect(guide.required).not.toContain("closes admission **every day** from 01:00 to 10:00 UTC");
     expect(guide.required.join("\n")).not.toContain("01:00–10:00` union window");
     expect(guide.required).toContain(
-      "closes admission on Monday through Friday from 06:00 to 10:00 UTC",
+      "A profile's effective resolved peak policy is the single rule source for both dispatch admission and in-flight lane watch",
     );
     expect(guide.required).toContain("evaluated on the declared zone's civil weekday");
     expect(guide.required).toContain(
@@ -3228,7 +3249,7 @@ describe("GH-374 documentation truth: this repository's adopted policy", () => {
       "the pre-iteration hook decides",
       "a ticket ceiling parks",
       "the ticket ceiling parks",
-      "profile peakWindows drive the admission gating",
+      "do not participate in profile eligibility or admission",
       "a model literal belongs in an agent prompt",
       "model choice is only an OpenCode-config concern",
       "pauses only 04:00–10:00",
@@ -3241,7 +3262,7 @@ describe("GH-374 documentation truth: this repository's adopted policy", () => {
     }
     for (const claim of [
       "provider policy is undeclared",
-      "profile peakWindows drive the admission gating",
+      "do not participate in profile eligibility or admission",
       "the hook decides when delivery waits",
     ]) {
       expect(GH374_RETIRED_CLAIMS).toContain(claim);

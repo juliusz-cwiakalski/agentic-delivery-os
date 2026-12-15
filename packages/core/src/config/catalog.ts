@@ -217,6 +217,14 @@ const PROVIDER_PROFILE_PEAK_WINDOWS = {
   },
 } as const satisfies CatalogField;
 
+const PROVIDER_PROFILE_PEAK_POLICY = {
+  type: "object",
+  fields: {
+    enabled: { type: "boolean", default: true },
+    override: PROVIDER_PROFILE_PEAK_WINDOWS,
+  },
+} as const satisfies CatalogField;
+
 const PROVIDER_PROFILE_VALUE = {
   type: "object",
   required: true,
@@ -226,6 +234,7 @@ const PROVIDER_PROFILE_VALUE = {
     seats: { type: "record", value: PROVIDER_PROFILE_SEAT, required: true },
     agentOverrides: { type: "record", value: { type: "string" } },
     peakWindows: PROVIDER_PROFILE_PEAK_WINDOWS,
+    peakPolicy: PROVIDER_PROFILE_PEAK_POLICY,
   },
 } as const satisfies CatalogField;
 
@@ -570,9 +579,10 @@ const HARNESS_BRANCH = {
  * `lane.liveness-interval` is the lane liveness evaluation cadence in
  * milliseconds (integer > 0). `lane.restart-budget` is the per-delivery restart
  * bound (integer >= 0; zero is a valid admit-no-restarts policy).
- * `lane.worktree-root` is the root under which lane worktrees are created (a
- * path string; unset means the sibling-of-main-checkout default derived at
- * dispatch time). `lane.disable-worktrees` is the worktree-lane exception
+ * `lane.worktree-root` is the root under which managed lane worktrees are
+ * created as `<worktree-root>/<cloneKey>/<ref>` (a path string; unset means the
+ * managed `<hostRoot>/worktrees` default derived at dispatch time, GH-528
+ * DEC-01). `lane.disable-worktrees` is the worktree-lane exception
  * (boolean; unset or false keeps worktree lanes on). `lane.disable-peak-pausing`
  * is the automatic peak-pausing exception (boolean; unset or false keeps
  * pausing on, true supplies no in-flight watch). `lane.max-concurrent-lanes`
@@ -837,6 +847,9 @@ export const PRODUCTION_CATALOG = {
       entries: { type: "record", value: PROVIDER_ENTRY_VALUE },
       chains: { type: "record", value: PROVIDER_CHAIN_VALUE },
       profiles: PROVIDER_PROFILES,
+      // GH-529 DEC-01: central per-provider peak defaults, dynamic by provider
+      // name, using the same declared window shape as profile peakWindows.
+      peakDefaults: { type: "record", value: PROVIDER_PROFILE_PEAK_WINDOWS },
       budgets: { type: "record", value: PROVIDER_BUDGET_VALUE },
     },
   },
@@ -896,9 +909,10 @@ export type LaneSettings = {
   /** Restarts per delivery; zero admits no restarts. */
   readonly restartBudget: number;
   /**
-   * The lane worktree root (GH-404 DM-3); absent means the
-   * sibling-of-main-checkout default derived from the clone's physical
-   * location at dispatch time.
+   * The managed lane worktree root (GH-404 DM-3; GH-528 DEC-01); absent means
+   * `<hostRoot>/worktrees` derived from the resolved host state root at
+   * dispatch time, and every placement nests under
+   * `<worktree-root>/<cloneKey>/<ref>`.
    */
   readonly worktreeRoot?: string;
   /**

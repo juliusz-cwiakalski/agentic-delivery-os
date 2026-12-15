@@ -1,0 +1,20 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-529"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-03"
+    done:
+      - "PH-03-S01: eight docs and doc-conformance pins reconciled"
+      - "PH-03-S02: five-package minor changeset shipped"
+    deviations:
+      - "PH-02-S03 and PH-03-S01 actions revised for message rules"
+    openRisks: []
+    nextInputs:
+      - "spec-reconciliation complete across the eight declared docs plus doc-conformance pins; minor changeset shipped; ts-aggregate is the quality-gates obligation"
+    evidence:
+      - kind: "run"
+        digest: "c8f2f5972c8ddea14947b305cc0c1927974d54cb38a6e9d580adc1ded9f4b2cf"
+        bytes: 53
+        runId: "step-write"
+        summary: "1 step event(s) recorded in PH-03"

@@ -6,9 +6,9 @@ created: 2026-11-06
 last_updated: 2026-12-15
 owners: ["engineering"]
 service: delivery-os
-summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate with its server exclusion and group-content-conservative target rule); the additive streaming spawn starter beside the one-shot runner, with the benign child-stdin observer at both host seams; the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the optional configured supported-version window with its shipped default and origin, the probe grammar with the version refusals, the declared integration mode with its origin, the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability with its additive run-lifecycle `run` facts, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port; the committed lane permission block that confines a lane's read, grep and edit to the worktree, its temporary directory and the default `~/.jaiship-state` root, with its default-root-only allow and disclosed override limitation, beside the declared shell, glob and list residuals and the withdrawn tool-call bound's live-source residual, all tracked by #468; beside the harness port, the separate lifecycle compaction seams — an observation-only `CompactionUsageObserver` and an invocation-only `CompactionPort` — add no harness operation, lifecycle capability, gap reason, or session member and leave the harness vocabulary unchanged."
+summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate with its server exclusion and group-content-conservative target rule); the additive streaming spawn starter beside the one-shot runner, with the benign child-stdin observer at both host seams; the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the optional configured supported-version window with its shipped default and origin, the probe grammar with the version refusals, the declared integration mode with its origin, the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability with its additive run-lifecycle `run` facts, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port; the committed lane permission block that confines a lane's read, grep and edit to the active worktree, its temporary directory, the repository-shared local scope and the default `~/.jaiship-state` root, with the managed-worktree sibling external deny, the repository-shared local external/read/edit carve-outs, the restated `.env`/`.env.*` ask with `.env.example` allow after the state-root read allow, the worktree and local-scope edit allows after the state-root edit deny (the rest of the state store stays edit-denied for coder/pm/contract-author and the four edit-* seats keep their override), its default-root-only allow and disclosed override and explicit-root limits, beside the declared shell, glob and list residuals and the withdrawn tool-call bound's live-source residual, all tracked by #468."
 links:
-  related_changes: ["GH-233", "GH-234", "GH-235", "GH-236", "GH-238", "GH-239", "GH-240", "GH-241", "GH-275", "GH-277", "GH-286", "GH-291", "GH-335", "GH-347", "GH-348", "GH-354", "GH-422", "GH-426", "GH-427", "GH-480", "GH-495", "GH-532"]
+  related_changes: ["GH-233", "GH-234", "GH-235", "GH-236", "GH-238", "GH-239", "GH-240", "GH-241", "GH-275", "GH-277", "GH-286", "GH-291", "GH-335", "GH-347", "GH-348", "GH-354", "GH-422", "GH-426", "GH-427", "GH-480", "GH-495", "GH-528", "GH-532"]
   related_decisions: ["ADR-0008", "TDR-0005", "TDR-0016", "TDR-0021", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0043", "TDR-0051", "TDR-0054", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0082", "TDR-0088", "TDR-0089", "TDR-0091"]
   contracts:
     - "packages/core/src/contracts/harness.ts"
@@ -72,25 +72,40 @@ termination evidence and adds no failure identity for the capability.
 
 The lane's resolved harness configuration is the committed `.opencode/opencode.jsonc`,
 loaded from the lane's worktree; no per-lane document is generated. Its top-level
-`permissions` block denies the `external_directory` boundary first, then allows the
-product's default state root `~/.jaiship-state/*` and `/**`, beside the matching
-`read` allows and `edit` denies (TDR-0089 C-1). Rules are ordered and the last match
-wins. The delivered containment covers a lane's `read`, `grep` and `edit` of an
-external path: `external_directory` is checked before the tool's own action, and a
-denial reads `Permission denied: external_directory`, the tool's failure header
-naming the target path while the permission message itself prints no literal
-directory string. The worktree and its
-`tmp` are inside the location, so they need no rule; the state root is outside the
-worktree, so only the committed allow reaches it. A state root resolved outside
-the default — an absolute `<PREFIX>_STATE_DIR` override, a repository-local
-default, or the prior identity's root — is denied to lane tools; the operator
-remedy is to extend the committed block in a later change or run the lane without
-the override (TDR-0089 C-2/D2). The state-root edit deny holds for a seat whose own
-list declares no `edit *` and is overridden for `readiness-reviewer`,
-`review-feedback-applier`, `reviewer` and `toolsmith`, a declared limitation; the
-product writes state through its CLI outside the harness permission model. The
-containment is opencode's own permission surface: the Claude Code adapter's
-one-shot invocation is outside it (TDR-0089 D5).
+ordered `permissions` block denies the `external_directory` boundary on `*` first,
+allows the product's default state root `~/.jaiship-state/*` and `/**`, then
+denies `external_directory` on `~/.jaiship-state/worktrees/*` and
+`~/.jaiship-state/worktrees/**` so sibling managed worktrees are external-denied
+for every seat, and allows `external_directory` on
+`~/.jaiship-state/projects/*/local/*` and
+`~/.jaiship-state/projects/*/local/**` for the repository-shared local scope
+(TDR-0089 C-1, amended by GH-528 DEC-06). After the state-root read allows it
+restates `read *.env` ask, `read *.env.*` ask and `read *.env.example` allow so
+managed-worktree env files keep the harness secret ask instead of inheriting an
+unconditional state-root read allow. After the state-root `edit` denies it allows
+`edit` on the worktrees and repository-shared local subtrees, so the active
+managed worktree and shared local scope are editable while the rest of the state
+store remains edit-denied for coder/pm/contract-author. Rules are ordered and the
+last match wins. The delivered containment covers a lane's `read`, `grep` and
+`edit` of an external path: `external_directory` is checked before the tool's
+own action, and a denial reads `Permission denied: external_directory`, the
+tool's failure header naming the target path while the permission message itself
+prints no literal directory string. The active worktree and its `tmp` are inside
+the location; the repository-shared local scope is outside it and reaches its
+ordered external/read/edit allow; sibling worktrees stay external-denied. A state
+root resolved outside the default — an absolute `<PREFIX>_STATE_DIR` override, a
+repository-local default, or the prior identity's root — is denied to lane tools;
+the operator remedy is to extend the committed block in a later change or run the
+lane without the override (TDR-0089 C-2/D2). An explicit `lane.worktree-root`
+inside another state-root subtree outside `worktrees` stays readable but
+edit-denied for coder/pm/contract-author, a documented limit; an explicit root
+outside the state root keeps the `external_directory` `*` sibling denial. The
+state-root edit deny holds for a seat whose own list declares no `edit *` and is
+overridden for `readiness-reviewer`, `review-feedback-applier`, `reviewer` and
+`toolsmith`, a declared limitation; the product writes state through its CLI
+outside the harness permission model. The containment is opencode's own
+permission surface: the Claude Code adapter's one-shot invocation is outside it
+(TDR-0089 D5).
 
 **Declared residuals (#468).** Shell, glob and list are not contained, and the
 withdrawn tool-call bound's live source does not exist on the installed harness.

@@ -113,11 +113,20 @@ export {
 } from "./peak.js";
 export {
   deriveGraceSecondsMax,
+  type EffectivePeakPolicyInput,
+  type EffectivePeakPolicyResult,
+  type EffectivePeakWindowDecision,
+  effectivePeakPolicyZoneNames,
+  effectivePeakRulesOf,
+  evaluateEffectivePeakWindow,
   PEAK_RULES_ERROR_CODE,
   type PeakRulesFailure,
   type PeakRulesResult,
+  parseProfilePeakPolicy,
+  type ProfilePeakPolicyParseResult,
   parseProfilePeakWindow,
   parseProfilePeakWindows,
+  resolveEffectivePeakPolicy,
 } from "./peak-rules.js";
 export {
   createProfileEvent,

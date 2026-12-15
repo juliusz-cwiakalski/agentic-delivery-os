@@ -1820,6 +1820,12 @@ export type CloseoutRunInput = {
     readonly laneLogsPresent: boolean;
     readonly safety: WorktreeSafetyInput;
   };
+  /**
+   * The per-change local scratch cleanup hook (GH-528 AC-05): invoked once on a
+   * merged, successfully applied closeout. Absent leaves the delivered
+   * behaviour; plan mode and every refusal arm never call it.
+   */
+  readonly cleanupChangeLocal?: (input: { readonly workItemRef: string }) => Promise<void> | void;
 };
 
 /**
@@ -3250,6 +3256,9 @@ export const runCloseout = async (input: CloseoutRunInput): Promise<CloseoutRunR
         summary: `${refused.stepId} refused${evidence.length === 0 ? "" : `: ${evidence}`}`,
       },
     };
+  }
+  if (input.plan.deliveryRequest !== undefined && input.cleanupChangeLocal !== undefined) {
+    await input.cleanupChangeLocal({ workItemRef: input.plan.workItemRef });
   }
   return { ok: true, data: boundCloseoutData(data) };
 };
