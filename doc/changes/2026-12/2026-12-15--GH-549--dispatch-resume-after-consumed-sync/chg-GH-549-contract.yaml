@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-549"
-revision: 18
-generatedBy: "contract revise@0.1.0"
+revision: 19
+generatedBy: "contract path-sync@0.1.0"
 title: "Admit a recorded-lane resume after the lane consumed its one sync iteration"
 kind: "fix"
 changeType: "fix"
@@ -211,6 +211,7 @@ work:
         - "tests/checks/doc-conformance.test.ts"
         - "tests/behaviour/lane-admission-spec-current-truth.test.ts"
         - "doc/spec/features/feature-result-contract.md"
+        - "tests/checks/cross-repository-hermetic.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "Biome-format only tests/behaviour/dispatch-lane-sync-admission.test.ts and tests/checks/doc-conformance.test.ts so pnpm format:check and the ts-aggregate gate pass, without changing behavior or assertions beyond formatting. Keep bun test tests/behaviour/dispatch-lane-sync-admission.test.ts, bun test tests/checks/doc-conformance.test.ts and pnpm typecheck green."
