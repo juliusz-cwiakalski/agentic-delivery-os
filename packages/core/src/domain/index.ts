@@ -1801,6 +1801,20 @@ export {
   resolveMutationObligation,
   runObligationMutation,
 } from "./obligation-mutate.js";
+// The obligation status, red-kind and guard rules (GH-438 PH-02; AC-01, AC-03).
+export {
+  classifyObligationRun,
+  isGreenObligationStatus,
+  isRedObligationKind,
+  obligationExpectedOnBaseOf,
+  obligationGuardIssues,
+  obligationMethodOf,
+  type ObligationAttemptResult,
+  type ObligationClassification,
+  type ObligationGuardIssue,
+  type ObligationRunFacts,
+} from "./obligation-status.js";
+
 /**
  * The derived phase commit message (GH-436 F-8, AC-12, AC-13): the verb-phrase
  * title lint and the subject/body derivation with no model call.

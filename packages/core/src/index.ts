@@ -2223,6 +2223,20 @@ export {
   resolveMutationObligation,
   runObligationMutation,
 } from "./domain/obligation-mutate.js";
+// The obligation status, red-kind and guard rules (GH-438 PH-02; AC-01, AC-03).
+export {
+  classifyObligationRun,
+  isGreenObligationStatus,
+  isRedObligationKind,
+  obligationExpectedOnBaseOf,
+  obligationGuardIssues,
+  obligationMethodOf,
+  type ObligationAttemptResult,
+  type ObligationClassification,
+  type ObligationGuardIssue,
+  type ObligationRunFacts,
+} from "./domain/obligation-status.js";
+
 // The pure async-outbox decisions (GH-490 API-1..API-5).
 export {
   type AsyncApplyOutcome,

@@ -139,3 +139,66 @@ export type ObligationPolicyResult = {
 export type ObligationPolicyPort = {
   readonly run: (invocation: ObligationPolicyInvocation) => Promise<ObligationPolicyResult>;
 };
+
+/**
+ * The closed obligation run status vocabulary (GH-438 AC-03, DEC-02).
+ *
+ * Every recorded run maps deterministically to one of these statuses. A
+ * green run is `PASS`; `WAIVED`, `STALE` and `NOT_APPLICABLE` are explicit
+ * states never rendered as `PASS`. Only a failed assertion is a red.
+ */
+export const OBLIGATION_STATUSES = [
+  "PASS",
+  "FAIL",
+  "ERROR",
+  "FLAKY",
+  "SKIPPED",
+  "NOT_APPLICABLE",
+  "STALE",
+  "WAIVED",
+] as const;
+
+/** One closed obligation status. */
+export type ObligationStatus = (typeof OBLIGATION_STATUSES)[number];
+
+/**
+ * The closed red-kind vocabulary (GH-438 AC-03, DEC-02).
+ *
+ * Missing symbols, unresolved imports, harness errors and environment failures
+ * are recorded with their kind and are not reds; only `assertion-failure` is.
+ */
+export const OBLIGATION_RED_KINDS = [
+  "assertion-failure",
+  "missing-symbol",
+  "unresolved-import",
+  "harness-error",
+  "environment",
+] as const;
+
+/** One closed obligation red or non-red failure kind. */
+export type ObligationRedKind = (typeof OBLIGATION_RED_KINDS)[number];
+
+/** The declared obligation methods the guard accepts on a proof obligation. */
+export const OBLIGATION_METHODS = ["test", "command", "manual"] as const;
+
+/** One declared obligation method. */
+export type ObligationMethod = (typeof OBLIGATION_METHODS)[number];
+
+/** The declared values of an obligation's `expectedOnBase` field. */
+export const OBLIGATION_EXPECTED_ON_BASE = ["red", "green", "unknown"] as const;
+
+/** One declared `expectedOnBase` value. */
+export type ObligationExpectedOnBase = (typeof OBLIGATION_EXPECTED_ON_BASE)[number];
+
+/** The obligation fields the guard requires non-empty on every obligation (AC-01). */
+export const OBLIGATION_GUARD_REQUIRED_FIELDS = [
+  "observable",
+  "predicate",
+  "method",
+  "notProven",
+  "expectedOnBase",
+  "requiredForMerge",
+] as const;
+
+/** One guard-required obligation field. */
+export type ObligationGuardRequiredField = (typeof OBLIGATION_GUARD_REQUIRED_FIELDS)[number];

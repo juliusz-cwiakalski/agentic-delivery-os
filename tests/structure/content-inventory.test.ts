@@ -47,6 +47,14 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "resolveMutationObligation",
     "runObligationMutation",
   ],
+  "core/src/domain/obligation-status.ts": [
+    "classifyObligationRun",
+    "isGreenObligationStatus",
+    "isRedObligationKind",
+    "obligationExpectedOnBaseOf",
+    "obligationGuardIssues",
+    "obligationMethodOf",
+  ],
   "core/src/app/daemon-supervisor.ts": ["installSupervisor", "uninstallSupervisor"],
   "core/src/contracts/outbox.ts": [
     "OUTBOX_ASYNC_BACKOFF_CAP_MS",
@@ -195,10 +203,13 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/domain/seat-binding-env.ts": ["declaredBindingEntries", "seatBindingRecordValues"],
   "core/src/domain/seat-binding-coverage.ts": ["evaluateSeatBindingCoverage"],
   "core/src/contracts/obligation.ts": [
+    "OBLIGATION_EXPECTED_ON_BASE",
     "OBLIGATION_FAULT_SET_DEFAULT",
     "OBLIGATION_FAULT_SET_DIRECTORY",
     "OBLIGATION_FAULT_SET_EXTENSIONS",
     "OBLIGATION_FAULT_SET_REFUSAL_CODE",
+    "OBLIGATION_GUARD_REQUIRED_FIELDS",
+    "OBLIGATION_METHODS",
     "OBLIGATION_MUTATION_RESULT_FILE",
     "OBLIGATION_MUTATION_ROLES",
     "OBLIGATION_MUTATION_SCHEMA_ID",
@@ -206,6 +217,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "OBLIGATION_MUTATION_SCHEMA_VERSION",
     "OBLIGATION_MUTATION_STATUSES",
     "OBLIGATION_MUTATION_STORE_DIRECTORY",
+    "OBLIGATION_RED_KINDS",
+    "OBLIGATION_STATUSES",
   ],
   "core/src/contracts/metrics.ts": [
     "ALARM_EVALUATION_STATUSES",
