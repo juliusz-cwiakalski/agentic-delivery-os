@@ -1,0 +1,85 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-531
+branch: fix/GH-531/resident-state-service-readrecords-frame-limit
+seat:
+  index: 1
+  role: reviewer
+  model_class: zai-coding-plan/glm-5.4
+  note: >-
+    First reviewer seat; closes the single round 1 after reviewing the second
+    seat record review-iter-1-seat2.yaml (security flag requires two seats on
+    distinct model classes).
+status: FAIL
+summary: >-
+  First reviewer seat for GH-531 round 1 on head c71908fb3 (later review-finding
+  commit 2884ce317). Independent code read and local reproduction confirm the
+  paginated readRecords protocol, engine page bounds and cursor/limit
+  validation, client reassembly across fresh exchanges, prompt non-empty
+  refusal frames, narrow queue/dispatch/daemon ledger reads, reconciled feature
+  pages, five-package minor changeset and an unchanged committed acceptance
+  suite (AC-08..AC-13); 35/35 state-service suite tests and 90/90 supporting
+  queue/lanes/inventory/current-truth tests pass, as do pnpm typecheck,
+  check:boundaries and the script checks. The change fails AC-06/PROOF-06
+  because `bun run scripts/checks/new-code-naming.ts` exits 1 on nine new
+  `projectRoot` identifiers in tests/behaviour/state-service-fallback.test.ts
+  (RFIND-05 from seat 2, independently confirmed, material code finding). No
+  new security, data, correctness or coverage finding was found by this seat.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: RFIND-05
+    severity: high
+    confidence: high
+    category: code
+    materiality: material
+    location: tests/behaviour/state-service-fallback.test.ts:437
+    message: >-
+      The aggregate gate fails at new-code-naming: `bun run
+      scripts/checks/new-code-naming.ts` exits 1 with nine retired-noun segment
+      violations on the new identifier `projectRoot` in
+      tests/behaviour/state-service-fallback.test.ts (lines 437, 457, 466, 472,
+      473, 554, 615, 717, 765; the file is absent at pinned base 51923fbf and
+      has no baseline entry). AC-06/PROOF-06 require the aggregate check to
+      exit 0, so that criterion is not met. Raised by seat 2 and independently
+      reproduced by seat 1; not re-raised.
+    suggestion: >-
+      Rename the new `projectRoot` identifier and the `LiveServiceCli.projectRoot`
+      field to a non-retired name such as `stateRoot`/`storeRoot` in
+      tests/behaviour/state-service-fallback.test.ts (do not add a baseline
+      entry for new code), then re-run `bun run scripts/checks/new-code-naming.ts`
+      and the aggregate gate; the fix returns to delivery through the PM.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+reproduced:
+  - "bun test tests/behaviour/state-service-protocol.test.ts state-service-routing.test.ts state-service-fallback.test.ts state-service-socket.test.ts: 35 pass, 0 fail, 1258 expect"
+  - "bun test queue-cli/lanes/queue-lane-lease-read-cost/content-inventory/port-contract-inventory/state-service-spec-current-truth: 90 pass, 0 fail, 552 expect"
+  - "bun run scripts/checks/new-code-naming.ts: exit 1, nine FAIL lines on projectRoot in tests/behaviour/state-service-fallback.test.ts"
+  - "bun test state-shard-composition/state-shard-service-guarantees/state-service-spec-current-truth/new-code-naming: 48 pass, 1 fail (the same 9 projectRoot violations at tests/checks/new-code-naming.test.ts:55)"
+  - "pnpm typecheck: exit 0 (6 workspace packages + tests types)"
+  - "pnpm check:boundaries: exit 0 (651 modules, no violations; ambient-globals/workspace-entrypoints/secret-read-boundary clean)"
+  - "bun run scripts/checks/{exports-parity,prompt-conformance,help-guide-coverage,changeset-precheck,v1-frontmatter,allowlist-tripwire,memory-lint,forbidden-literals,vocabulary-prose,namespace-tree,id-prefix-register,harness-seat-binding,contract-schema-examples,surface-map,retired-phase-callers}.ts: exit 0"
+  - "git diff ac5ae4278..HEAD -- tests/behaviour/state-service-{protocol,routing,fallback,socket}.test.ts: only added lines; committed AC-08..AC-13 acceptance cases unchanged"
+  - "git grep readRecords() in queue.ts/dispatch-ledger.ts/daemon.ts: no unfiltered reads remain; all queue/dispatch/daemon helpers use a declared prefix"
+  - "jaiship obligation mutate GH-531 --id PROOF-02 --role reviewer: refused (change.ref.unresolved: no fault set default declared under .jaiship/mutation)"
+  - "pnpm test (full battery, completed): exit 1 with 5 failures: tests/checks/new-code-naming.test.ts (RFIND-05) plus four git-commit fixture timeouts (TC-CHGSET-044/045 in tests/checks/changeset-release-verdict.test.ts via tests/checks/changeset-support.ts, TC-CLOSE-045 in tests/behaviour/closeout-branch.test.ts via tests/fixtures/closeout/temp-git.ts, TC-SYNCTAIL-009 in tests/behaviour/dispatch-sync-real-git.test.ts via tests/fixtures/lint/commitlint-repo.ts); closeout-branch and dispatch-sync-real-git pass individually"
+mutation:
+  status: refused
+  command: "jaiship obligation mutate GH-531 --id PROOF-02 --role reviewer"
+  reason: "no fault set default is declared under .jaiship/mutation (yaml, yml, json); no mutation ran and none is counted as a pass"
+limitations:
+  - "No fault set exists under .jaiship/mutation, so obligation mutate refused; mutation was not run and is not counted as a pass."
+  - "The full `pnpm test` battery completed exit 1 with RFIND-05 plus four pre-existing fixture git-commit timeouts caused by the host global `commit.gpgsign=true` (TC-CHGSET-044/045 still time out individually on fixture `git commit`; closeout-branch and dispatch-sync-real-git pass individually); those fixture failures are outside the GH-531 diff and not attributed to the change, but a separate ticket should cover test fixtures disabling/isolating git signing."
+  - "jaiship verify change GH-531 reports verify.ledger.incomplete (result=partial; all 11 phase verifications missing); not treated as a pass."
+reviewed_at: 2026-12-14T21:15:00Z
+next_step: RETURN_TO_DELIVERY

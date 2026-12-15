@@ -15,6 +15,8 @@ import {
   QUEUE_PARK_RECORD_KIND,
   QUEUE_REMOVAL_RECORD_KIND,
   STATE_SCHEMA_VERSION,
+  STATE_SERVICE_READ_RECORDS_PAGE_MAX_BYTES,
+  STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS,
   type PhaseStateProjection,
   type PhaseTransitionRecord,
   type QueueLeaseRecord,
@@ -218,7 +220,11 @@ export type StateServiceEngine = {
   recordCount(): number;
   retainedFromSeq(): number;
   readAt(atSeq: number, keys: readonly string[]): StateServiceResult<StateServiceReadOutcome>;
-  readRecordsAt(atSeq: number, keyPrefix?: string): StateServiceResult<StateServiceRecordsOutcome>;
+  readRecordsAt(
+    atSeq: number,
+    keyPrefix?: string,
+    options?: { readonly cursor?: string; readonly limit?: number },
+  ): StateServiceResult<StateServiceRecordsOutcome>;
   applyAppend(request: StateAppendRequest): StateServiceAppendOutcome;
   applyBatch(requests: readonly StateAppendRequest[]): readonly StateServiceAppendOutcome[];
   foldValues(): Readonly<Record<string, StateJsonValue>>;
@@ -236,6 +242,22 @@ const refusalAtSeqTooOld = (atSeq: number, retainedFromSeq: number): StateServic
 const refusalAtSeqTooNew = (atSeq: number, currentSeq: number): StateServiceRefusal => ({
   reason: "at-seq-too-new",
   detail: `the pinned sequence ${atSeq} is above the last applied sequence ${currentSeq}`,
+});
+
+const CANONICAL_CURSOR_PATTERN = /^[1-9][0-9]*$/u;
+
+const readCursorSequence = (cursor: unknown): number | undefined => {
+  if (typeof cursor !== "string" || !CANONICAL_CURSOR_PATTERN.test(cursor)) return undefined;
+  const parsed = Number(cursor);
+  return Number.isSafeInteger(parsed) ? parsed : undefined;
+};
+
+const isPositiveReadLimit = (limit: unknown): limit is number =>
+  typeof limit === "number" && Number.isSafeInteger(limit) && limit > 0;
+
+const malformedReadRecords = (detail: string): StateServiceResult<never> => ({
+  ok: false,
+  error: { reason: "frame-malformed", detail },
 });
 
 /** The last entry at or before `atSeq`; entries are ascending by sequence. */
@@ -466,16 +488,79 @@ export const createStateServiceEngine = (
   const readRecordsAt = (
     atSeq: number,
     keyPrefix?: string,
+    options?: { readonly cursor?: string; readonly limit?: number },
   ): StateServiceResult<StateServiceRecordsOutcome> => {
     const denied = checkPinnedSeq(atSeq);
     if (denied !== undefined) return { ok: false, error: denied };
+    const paginated =
+      options !== undefined && (options.cursor !== undefined || options.limit !== undefined);
+    if (!paginated) {
+      const matched: StateRecord[] = [];
+      for (const record of records) {
+        if (record.sequence > atSeq) break;
+        if (keyPrefix !== undefined && !record.key.startsWith(keyPrefix)) continue;
+        matched.push(record);
+      }
+      return { ok: true, value: { seq: atSeq, records: matched } };
+    }
+    let cursorSequence = 0;
+    if (options.cursor !== undefined) {
+      const parsed = readCursorSequence(options.cursor);
+      if (parsed === undefined) {
+        return malformedReadRecords(
+          "the readRecords cursor is not a canonical positive decimal integer string",
+        );
+      }
+      cursorSequence = parsed;
+    }
+    let effectiveLimit: number = STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS;
+    if (options.limit !== undefined) {
+      if (!isPositiveReadLimit(options.limit)) {
+        return malformedReadRecords("the readRecords limit is not a positive integer");
+      }
+      effectiveLimit = Math.min(options.limit, STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS);
+    }
     const matched: StateRecord[] = [];
     for (const record of records) {
       if (record.sequence > atSeq) break;
+      if (record.sequence <= cursorSequence) continue;
       if (keyPrefix !== undefined && !record.key.startsWith(keyPrefix)) continue;
       matched.push(record);
     }
-    return { ok: true, value: { seq: atSeq, records: matched } };
+    if (matched.length === 0) {
+      return { ok: true, value: { seq: atSeq, records: [] } };
+    }
+    const page: StateRecord[] = [];
+    let pageBytes = 2;
+    for (const record of matched) {
+      if (page.length >= effectiveLimit) break;
+      const recordBytes = utf8Length(JSON.stringify(record));
+      const nextBytes = pageBytes + (page.length === 0 ? 0 : 1) + recordBytes;
+      if (nextBytes > STATE_SERVICE_READ_RECORDS_PAGE_MAX_BYTES) {
+        if (page.length === 0) {
+          return {
+            ok: false,
+            error: {
+              reason: "frame-oversize",
+              detail: `the readRecords record payload exceeds the ${STATE_SERVICE_READ_RECORDS_PAGE_MAX_BYTES}-byte page bound`,
+            },
+          };
+        }
+        break;
+      }
+      page.push(record);
+      pageBytes = nextBytes;
+    }
+    const last = page[page.length - 1];
+    const more = matched.length > page.length;
+    return {
+      ok: true,
+      value: {
+        seq: atSeq,
+        records: page,
+        ...(more && last !== undefined ? { nextCursor: String(last.sequence) } : {}),
+      },
+    };
   };
 
   const applyAppend = (request: StateAppendRequest): StateServiceAppendOutcome => {

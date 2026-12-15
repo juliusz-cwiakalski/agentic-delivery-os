@@ -30,6 +30,8 @@ const TDR_0092 = "doc/decisions/TDR-0092-state-sharding-and-retention.md";
 const TDR_0093 = "doc/decisions/TDR-0093-async-outbox-routing-scope.md";
 const DECISION_INDEX = "doc/decisions/00-index.md";
 const CHANGESET = ".changeset/gh-490-async-outbox-minor.md";
+const SCHEDULING_ENGINE = "doc/spec/features/feature-scheduling-engine.md";
+const CHANGESET_GH_531 = ".changeset/gh-531-state-service-readrecords-frame-minor.md";
 
 const read = (relative: string): string => {
   const path = join(ROOT, relative);
@@ -354,5 +356,66 @@ describe("PH-06 the current truth states the async outbox", () => {
         expect(text, `${page}: ${pattern}`).not.toMatch(pattern);
       }
     }
+  });
+});
+
+describe("PH-03 the current truth states paged resident state service reads and prompt refusals", () => {
+  test("the state-layer page states paged readRecords fields, bounds, reassembly and prompt refusal", () => {
+    const text = read(STATE_LAYER);
+    expectTokens(STATE_LAYER, text, [
+      "Paged record reads.",
+      "optional `cursor`",
+      "optional `nextCursor`",
+      "canonical positive decimal integer string",
+      "1,000 records and 8,388,608 bytes",
+      "omitted `limit` defaults to 1,000",
+      "non-canonical or non-numeric `cursor`",
+      "non-positive or non-integer `limit`",
+      "refused `frame-malformed`",
+      "ascending sequence order",
+      "first matching record that alone exceeds the 8,388,608-byte page bound is refused `frame-oversize`",
+      "transparently reassembles the pages across fresh hello-and-request exchanges",
+      "preserving `keyPrefix`, ascending order and no loss or duplicate",
+      "returns no partial records or evidence",
+      "status snapshot",
+      "assembled returned count",
+      "encoded non-empty refusal frame",
+      "decoded request's echoed request id",
+      "lastRequestId + 1",
+      "rather than a zero-length or truncated frame",
+      "instead of leaving the socket open until the client's 10,000 ms timeout",
+    ]);
+  });
+
+  test("the scheduling-engine page states the narrow live-service read scope", () => {
+    const text = read(SCHEDULING_ENGINE);
+    expectTokens(SCHEDULING_ENGINE, text, [
+      "Over the live resident state service, `queue list`, `queue add` and `lanes list` read only the `queue.`, `dispatch.*` and `daemon.*` family prefixes",
+      "every `readRecords` request carries a `queue.` prefix, a dispatch family prefix or a daemon ledger prefix",
+      "no unrelated record crosses the wire",
+      "payloads, envelopes, scheduling semantics, the offline O(1) file path and exit behavior are unchanged",
+    ]);
+  });
+
+  test("the GH-531 changeset names all five fixed-group packages at minor", () => {
+    const changeset = read(CHANGESET_GH_531);
+    for (const packageName of [
+      "@delivery-os/core",
+      "@delivery-os/adapters",
+      "@delivery-os/cli",
+      "@delivery-os/mcp",
+      "@delivery-os/opencode",
+    ]) {
+      expect(changeset).toContain(`"${packageName}": minor`);
+    }
+    expectTokens(CHANGESET_GH_531, changeset, [
+      "resident state service",
+      "8,388,608-byte and 1,000-record page bounds",
+      "nextCursor",
+      "fresh exchanges",
+      "frame-oversize",
+      "`queue.`, `dispatch.*` and `daemon.*` family prefixes",
+      "unchanged payloads and exit behavior",
+    ]);
   });
 });
