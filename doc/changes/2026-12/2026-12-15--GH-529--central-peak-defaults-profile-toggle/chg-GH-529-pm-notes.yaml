@@ -312,3 +312,18 @@ notes:
       accommodation is for the local host rerun only and is recorded here.
     type: info
     date: "2026-12-15"
+  - text: >-
+      Gates rerun on head 1c1f945e7 with the disclosed host accommodation
+      (BUN_OPTIONS=--timeout=15000, GIT_CONFIG_GLOBAL=/dev/null):
+      `jaiship verify gates GH-529 --quality-gates` appended
+      delivery.quality-gates.v1:tests,lint,format,typecheck,boundaries,prompt-conformance,help-guide-coverage,exports-parity
+      with all eight gates verdict pass / reason aggregate-check-passed at
+      gate.outcome sequence 156 (occurredAt 2026-12-15T14:52:51.847Z), duration
+      36m55s. The CLI exited 2 with `fallback.internal` after the passing run
+      (known post-run outcome classifier expects {data}/{error} while the
+      handler returns {ok,data}); the pass outcome landed. Range lint PASS:
+      112 commits, 0 offending, commitlint node_modules/.bin/commitlint origin
+      repository-local ref refs/remotes/origin/main-tools. Advancing
+      `workflow next` gates -> dod.
+    type: info
+    date: "2026-12-15"
