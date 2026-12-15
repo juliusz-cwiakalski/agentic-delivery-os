@@ -91,3 +91,6 @@ notes:
   - text: "DoD reached; all criteria proved (9), docs reconciled (18), findings closed, gates green. Blocked on owner gates materialized by blockers sync: questions#1 irreversible sign-off and questions#2 protected-path owner gate (both owner=owner). workflow next reports ownerGatesCleared false: irreversible:sign-off, protected-path:an owner gate when the change touches the map. Awaiting owner answer via `jaiship blockers answer GH-528 <item-ref> --flag <flag>`; no PR created yet."
     type: blocker
     date: "2026-12-15"
+  - text: "PR state: sync conflicted against origin/main-tools ef7b35b41 on doc/guides/engine-first-operations.md and doc/spec/features/feature-config-layer.md; @coder resolved both combining GH-528 with GH-529/470 and landed merge commit 6efc18bf0 (follow-up 809306429); re-run `jaiship sync GH-528` answered up-to-date (behind false, consumed false, baseHead ef7b35b41, headBefore 809306429). `jaiship push GH-528` verdict pushed head 809306429; @pr-manager created PR https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/550 targeting main-tools with verbatim message-pr title/body. Superseded untracked round-1 review artifact removed."
+    type: info
+    date: "2026-12-15"
