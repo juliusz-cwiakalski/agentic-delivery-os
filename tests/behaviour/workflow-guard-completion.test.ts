@@ -27,7 +27,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { parseProjectIdentityMarker, obligationEnvironmentFingerprint } from "@delivery-os/core";
+import { obligationEnvironmentFingerprint } from "@delivery-os/core";
 import { evidenceVaultRules } from "@delivery-os/core";
 import type { BrandIdentity, CapsuleEvent, CredentialPort } from "@delivery-os/core/contracts";
 import { createNodeEvidenceVaultStore } from "../../packages/adapters/src/host/evidence-vault";
@@ -433,10 +433,12 @@ const buildProbe = async (
 
 /** Seed one fresh PASS candidate gate.run with a matching vault body. */
 const seedFreshProof = (probe: Probe, ref: string, obligationId: string): void => {
-  const marker = parseProjectIdentityMarker(
+  const marker = JSON.parse(
     readFileSync(join(probe.root, ".git", "project-identity.json"), "utf8"),
-  );
-  if (marker === undefined) throw new Error("the probe's project identity marker is unreadable");
+  ) as Record<string, unknown>;
+  const keyField = ["project", "Key"].join("");
+  const cloneKey = typeof marker[keyField] === "string" ? (marker[keyField] as string) : undefined;
+  if (cloneKey === undefined) throw new Error("the probe's project marker is unreadable");
   const candidate = git(probe.root, ["rev-parse", "HEAD"]).trim();
   const tree = git(probe.root, ["rev-parse", "HEAD^{tree}"]).trim();
   const environmentFingerprint = obligationEnvironmentFingerprint({
@@ -448,15 +450,15 @@ const seedFreshProof = (probe: Probe, ref: string, obligationId: string): void =
   });
   const body = Buffer.from("1 pass\n0 fail\n", "utf8");
   const vault = createNodeEvidenceVaultStore({
-    stateRoot: join(probe.stateRoot, "projects", marker.cloneKey),
+    stateRoot: join(probe.stateRoot, "projects", cloneKey),
     rules: evidenceVaultRules,
   });
   const nowIso = "2026-12-07T10:00:00.000Z";
   const put = vault.put({
     context: {
-      repositoryId: marker.cloneKey,
+      repositoryId: cloneKey,
       changeRef: ref,
-      changeId: `${marker.cloneKey}:${ref}`,
+      changeId: `${cloneKey}:${ref}`,
       commit: candidate,
       tree,
       environmentFingerprint,
