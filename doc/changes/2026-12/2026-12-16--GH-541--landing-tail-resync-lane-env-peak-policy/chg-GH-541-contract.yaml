@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-541"
-revision: 15
+revision: 16
 generatedBy: "contract revise@0.1.0"
 title: "Re-sync open lanes through the engine, deliver the lane environment, and park non-lane sessions in peak"
 kind: "feature"
@@ -318,26 +318,30 @@ work:
         required: false
         nextInputs: []
     - id: "PH-04"
-      title: "Declare source prefix deny on the PM seat"
-      goal: "Add explicit `source *`, `*source *`, `. *` and `git fetch*` shell denies and refused-prefix shell-policy help to `.opencode/agents/pm.md`, update the golden roster and PM seat tests, regenerate the Claude plugin mirror, and keep the plugin currency check green."
-      criteria: ["AC-02"]
+      title: "Declare seat denies and update CEO sync iteration"
+      goal: "Add explicit `source *`, `. *` and `git fetch*` shell denies and refused-prefix shell-policy help to `.opencode/agents/pm.md` (no broad substring deny), update the golden roster and PM seat tests, update the CEO coordinated iteration in `.opencode/agents/ceo.md` to invoke `jaiship sync --open` after each `jaiship merge`, regenerate the Claude plugin mirror for pm and ceo, and keep the plugin currency check green."
+      criteria: ["AC-02", "AC-01"]
       paths:
         - ".opencode/agents/pm.md"
+        - ".opencode/agents/ceo.md"
         - ".ados-claude/agents/pm.md"
+        - ".ados-claude/agents/ceo.md"
         - "tests/fixtures/agent-permissions/roster.json"
         - "tests/checks/pm-seat-permissions.test.ts"
       steps:
         - id: "PH-04-S01"
-          action: "Update `.opencode/agents/pm.md`: append ordered shell deny rules `source *`, `*source *`, `. *` and `git fetch*` (preserving all delivered allows/denies and the 14 ordered edit rules) and extend the body shell-policy help to name the refused prefixes (source/dot env prefix, authority verbs merge/closeout/dispatch/loop, raw git writes push/commit/add/merge/reset/fetch, build/gate pnpm/npm/bun/node/make, scripts/, sleep) while keeping the role-boundary not-a-sandbox wording; update the golden pm expectedRules/permissions in tests/fixtures/agent-permissions/roster.json and tests/checks/pm-seat-permissions.test.ts with TC-11 assertions."
+          action: "Update `.opencode/agents/pm.md`: append ordered shell deny rules `source *`, `. *` and `git fetch*` (no broad substring deny; preserving all delivered allows/denies and the 14 ordered edit rules) and extend the body shell-policy help to name the refused prefixes (source/dot env prefix, authority verbs merge/closeout/dispatch/loop, raw git writes push/commit/add/merge/reset/fetch, build/gate pnpm/npm/bun/node/make, scripts/, sleep) while keeping the role-boundary not-a-sandbox wording; update `.opencode/agents/ceo.md` coordinated iteration so it runs `jaiship sync --open` after each `jaiship merge` without changing merge; update the golden pm expectedRules/permissions in tests/fixtures/agent-permissions/roster.json and tests/checks/pm-seat-permissions.test.ts with TC-11 assertions including the allowed `jaiship *` lifecycle command whose summary/reason/note contains `source ` or `resource `."
           paths:
             - ".opencode/agents/pm.md"
+            - ".opencode/agents/ceo.md"
             - "tests/fixtures/agent-permissions/roster.json"
             - "tests/checks/pm-seat-permissions.test.ts"
           verify: [{gate: "ts-aggregate"}]
         - id: "PH-04-S02"
-          action: "Regenerate the Claude Code plugin with `scripts/build-claude-plugin.sh` so `.ados-claude/agents/pm.md` mirrors the updated definition, never hand-editing the generated tree, and keep the plugin currency check green."
+          action: "Regenerate the Claude Code plugin with `scripts/build-claude-plugin.sh` so `.ados-claude/agents/pm.md` and `.ados-claude/agents/ceo.md` mirror the updated definitions, never hand-editing the generated tree, and keep the plugin currency check green."
           paths:
             - ".ados-claude/agents/pm.md"
+            - ".ados-claude/agents/ceo.md"
           verify: [{gate: "ts-aggregate"}]
       verify: [{cite: "cmd-pm-seat"}, {cite: "cmd-plugin-current"}]
       dependsOn: ["PH-01", "PH-02"]
