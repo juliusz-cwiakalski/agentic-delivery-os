@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-VERIFY-GATES
 status: Current
 created: 2026-10-31
-last_updated: 2026-12-13
+last_updated: 2026-12-15
 owners: ["engineering"]
 service: delivery-os
 summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the additive non-head `--quality-gates` lifecycle recorder that runs `package.json` `scripts.check` once and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-493", "GH-517", "GH-520"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-467", "GH-493", "GH-517", "GH-520"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032", "TDR-0094"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -177,8 +177,9 @@ never assumed: only `mergeableState: "mergeable"` passes; `conflicting`,
 The expected job set is read from `.github/workflows/ci.yml` at the edge,
 using each job's display `name` and falling back to the job id; an absent,
 unreadable, empty, duplicate, or over-cap set is `ci-expected-jobs-invalid`,
-never green. The repository declares 23 jobs across the bash and TypeScript
-pipelines. The same single workflow read also corroborates the declared mirror
+never green. The repository declares twenty-five jobs across the bash and
+TypeScript pipelines — eighteen TypeScript jobs including `ts-retired-checks`
+with display name `TS retired-surface invariants`, and seven bash jobs. The same single workflow read also corroborates the declared mirror
 job's presence for the suite-breadth citation: a resolved mirror that the read
 job-name set does not contain, by exact string match, is a `config.value.invalid`
 refusal. The declared suite map adds no expected job and no CI-gate condition,

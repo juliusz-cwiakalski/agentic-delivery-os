@@ -7,6 +7,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parse as parseYaml } from "yaml";
 
 const ROOT = process.cwd();
 const SPEC = "doc/changes/2026-11/2026-11-07--GH-242--agent-integration/chg-GH-242-spec.md";
@@ -4925,6 +4926,291 @@ describe("GH-530 TC-08 the seven current-truth pages state the read recovery gui
       }
     }
     expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-467 TC-05 — the three current-truth pages state the twenty-five-job set,
+ * the full eighteen-job ts-* enumeration including ts-namespace-tree and
+ * ts-retired-checks, and the new job's direct check invocation, with no stale
+ * job-set or Sixteen-list claim; the pin fixture matches the live workflow; and
+ * the five-package minor changeset exists.
+ */
+type Gh467Row = {
+  readonly page: string;
+  readonly stale: readonly string[];
+  readonly required: readonly string[];
+};
+
+const GH467_PAGES = [
+  "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+] as const;
+
+const GH467_TS_JOBS = [
+  "ts-fresh-clone",
+  "ts-invariants",
+  "ts-typecheck",
+  "ts-lint",
+  "ts-format",
+  "ts-test",
+  "ts-boundaries",
+  "ts-build",
+  "ts-exports",
+  "ts-pins",
+  "ts-publish-guard",
+  "ts-license-audit",
+  "ts-vuln",
+  "ts-namespace-tree",
+  "ts-aggregate",
+  "ts-commitlint",
+  "ts-forbidden-literals",
+  "ts-retired-checks",
+] as const;
+
+const GH467_CHANGESET = ".changeset/gh-467-ci-job-wiring-and-ci-topology-pin-surface-minor.md";
+
+const GH467_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH467_ROWS: readonly Gh467Row[] = [
+  {
+    page: "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
+    stale: [
+      "Sixteen additive `ts-*` jobs",
+      "the job set itself is unchanged",
+      "no new job is needed for a check",
+      "the seventeen TypeScript jobs, the seven bash jobs and their display names are unchanged",
+    ],
+    required: [
+      "Eighteen additive `ts-*` jobs run beside the seven bash jobs as binding gates, twenty-five CI jobs in total:",
+      "The `ts-retired-checks` job (display name `TS retired-surface invariants`) runs both retired-surface checks directly — `bun run scripts/checks/retired-phase-callers.ts` and `bun run scripts/checks/retired-consumer-inventory.ts`.",
+      "The job set is twenty-five jobs — eighteen TypeScript jobs and seven bash jobs — with the additions-only `ts-retired-checks` job (display name `TS retired-surface invariants`) added by #467",
+      "the eighteenth TypeScript job beside the seven bash jobs",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    stale: ["declares 23 jobs", "declares 24 jobs"],
+    required: [
+      "The repository declares twenty-five jobs across the bash and",
+      "eighteen TypeScript jobs including `ts-retired-checks`",
+      "with display name `TS retired-surface invariants`, and seven bash jobs.",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    stale: [
+      "no job is added, removed, renamed, or reordered",
+      "no job, display name, or `pull_request` execution changes",
+    ],
+    required: [
+      "the additions-only `ts-retired-checks` job (display name `TS retired-surface invariants`) runs both retired-surface checks directly (`bun run scripts/checks/retired-phase-callers.ts` and `bun run scripts/checks/retired-consumer-inventory.ts`)",
+      "the repository's CI job set is twenty-five jobs (eighteen TypeScript jobs including `ts-retired-checks`, seven bash jobs)",
+    ],
+  },
+];
+
+export const gh467Violations = (
+  rows: readonly Gh467Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH467_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-467 page set is not the declared three");
+  }
+  for (const row of rows) {
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    for (const phrase of row.stale) {
+      if (text.includes(phrase)) failures.push(`${row.page}: stale phrase present: ${phrase}`);
+    }
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`${row.page}: missing required phrase: ${phrase}`);
+    }
+  }
+  const monorepo = pageText("doc/spec/features/feature-monorepo-scaffold-toolchain.md");
+  if (monorepo !== undefined) {
+    const start = monorepo.indexOf("Eighteen additive `ts-*` jobs");
+    const segment = start < 0 ? "" : monorepo.slice(start);
+    const listLine = segment.split("\n").find((line) => line.startsWith("`ts-fresh-clone`")) ?? "";
+    const listed = [...listLine.matchAll(/`(ts-[a-z-]+)`/g)].map((match) => match[1]);
+    if (JSON.stringify(listed) !== JSON.stringify([...GH467_TS_JOBS])) {
+      failures.push(
+        "feature-monorepo-scaffold-toolchain.md: the eighteen-job ts-* enumeration is incomplete or out of order",
+      );
+    }
+  }
+  return failures;
+};
+
+export const gh467FixtureViolations = (fixtureText: string, workflowText: string): string[] => {
+  const failures: string[] = [];
+  const fixture = JSON.parse(fixtureText) as {
+    readonly workflows: {
+      readonly "ci.yml": {
+        readonly jobs: readonly string[];
+      };
+    };
+    readonly checkNames: Record<string, readonly string[]>;
+  };
+  const workflow = parseYaml(workflowText) as { readonly jobs: Record<string, unknown> };
+  const workflowJobs = Object.keys(workflow.jobs).sort();
+  const fixtureJobs = fixture.workflows["ci.yml"].jobs;
+  if (fixtureJobs.length !== 25 || workflowJobs.length !== 25) {
+    failures.push("the ci.yml job set is not twenty-five jobs");
+  }
+  if (JSON.stringify([...fixtureJobs].sort()) !== JSON.stringify(workflowJobs)) {
+    failures.push("the topology pin fixture does not match the live ci.yml job set");
+  }
+  if (!fixtureJobs.includes("ts-retired-checks")) {
+    failures.push("the topology pin fixture is missing ts-retired-checks");
+  }
+  if (!fixtureJobs.includes("ts-namespace-tree")) {
+    failures.push("the topology pin fixture is missing ts-namespace-tree");
+  }
+  if (fixtureJobs.filter((job) => job.startsWith("ts-")).length !== 18) {
+    failures.push("the topology pin fixture does not hold eighteen ts-* jobs");
+  }
+  if (fixtureJobs.filter((job) => !job.startsWith("ts-")).length !== 7) {
+    failures.push("the topology pin fixture does not hold seven bash jobs");
+  }
+  const checkNames = fixture.checkNames["tests/checks/ci-checks.test.ts"] ?? [];
+  if (checkNames.length !== 13) {
+    failures.push("checkNames for tests/checks/ci-checks.test.ts is not thirteen names");
+  }
+  if (
+    !checkNames.includes("CI job battery") ||
+    !checkNames.includes("retired-surface mutation battery")
+  ) {
+    failures.push("checkNames for tests/checks/ci-checks.test.ts is missing the new describes");
+  }
+  return failures;
+};
+
+export const gh467ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH467_CHANGESET}`];
+  const parts = changesetText.split(/^---$/m);
+  const frontmatter = parts[1] ?? "";
+  const parsed = parseYaml(frontmatter) as Record<string, unknown>;
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH467_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH467_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  return failures;
+};
+
+describe("GH-467 TC-05 the current-truth pages state the twenty-five-job CI set", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the three declared pages are reconciled in both directions", () => {
+    expect(gh467Violations(GH467_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the pin fixture matches the live workflow and the five-package minor changeset exists", () => {
+    expect(
+      gh467FixtureViolations(
+        read("tests/fixtures/pins/workflow-topology.json"),
+        read(".github/workflows/ci.yml"),
+      ),
+    ).toEqual([]);
+    const changeset = existsSync(join(ROOT, GH467_CHANGESET)) ? read(GH467_CHANGESET) : undefined;
+    expect(gh467ChangesetViolations(changeset)).toEqual([]);
+  });
+
+  test("the page set is exact and every stale arm fails by name", () => {
+    expect(gh467Violations(GH467_ROWS.slice(0, 2), pageText).join("\n")).toContain(
+      "is not the declared three",
+    );
+    const failures: string[] = [];
+    for (const row of GH467_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh467Violations(GH467_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every required arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH467_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? original.split(phrase).join("") : pageText(page);
+        const found = gh467Violations(GH467_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the eighteen-job enumeration, pin fixture and changeset arms fail by name on mutation", () => {
+    const monorepo = pageText("doc/spec/features/feature-monorepo-scaffold-toolchain.md") ?? "";
+    const withoutNamespaceTree = (page: string): string | undefined =>
+      page === "doc/spec/features/feature-monorepo-scaffold-toolchain.md"
+        ? monorepo.split("`ts-namespace-tree`, ").join("")
+        : pageText(page);
+    expect(gh467Violations(GH467_ROWS, withoutNamespaceTree).join("\n")).toContain(
+      "eighteen-job ts-* enumeration is incomplete",
+    );
+
+    const fixture = JSON.parse(read("tests/fixtures/pins/workflow-topology.json")) as {
+      readonly workflows: { readonly "ci.yml": { readonly jobs: string[] } };
+    };
+    const withoutRetired = {
+      ...fixture,
+      workflows: {
+        ...fixture.workflows,
+        "ci.yml": {
+          ...fixture.workflows["ci.yml"],
+          jobs: fixture.workflows["ci.yml"].jobs.filter((job) => job !== "ts-retired-checks"),
+        },
+      },
+    };
+    expect(
+      gh467FixtureViolations(JSON.stringify(withoutRetired), read(".github/workflows/ci.yml")).join(
+        "\n",
+      ),
+    ).toContain("does not match the live ci.yml job set");
+
+    const changeset = read(GH467_CHANGESET);
+    const wrongBump = changeset.replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch');
+    expect(gh467ChangesetViolations(wrongBump).join("\n")).toContain(
+      "does not place @delivery-os/mcp at minor",
+    );
+    expect(gh467ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
   });
 });
 
