@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-543"
-revision: 30
+revision: 31
 generatedBy: "contract path-sync@0.1.0"
 title: "Bound step done latency with recorded-outcome admission and duration telemetry"
 kind: "fix"
@@ -367,6 +367,8 @@ work:
       paths:
         - "tests/checks/doc-conformance.test.ts"
         - {path: ".changeset/gh-543-step-done-latency-budget-minor.md", edit: "add"}
+        - "tests/acceptance/step-done-latency-budget.acceptance.test.ts"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
       steps:
         - id: "PH-06-S01"
           action: "Extend tests/checks/doc-conformance.test.ts with GH-543 assertions that each of the nine documents states recorded-outcome admission and executor-attested evidence without inline cited commands or the old fresh guard, alreadyDone before admission, the eight-part delivery.command.telemetry.v1 split, bounds and breaches, commitlint 15000 ms, 2500 ms fence wait, zero hook and signing durations, async commit telemetry and two-batch state closure, and that no stale sentence denies them; run cmd-doc and cmd-typecheck."

@@ -4933,7 +4933,6 @@ describe("GH-530 TC-08 the seven current-truth pages state the read recovery gui
   });
 });
 
-
 /**
  * GH-543 TC-09 — the current-truth reconciliation for the step done latency
  * budget: six feature pages, two M6 reference pages and one guide state
