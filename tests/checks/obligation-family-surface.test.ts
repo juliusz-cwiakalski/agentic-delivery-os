@@ -36,11 +36,12 @@ const composed = (withObligation: boolean): CommandProgram => {
 };
 
 describe("GH-437 the obligation family is mounted and documented", () => {
-  test("obligation is the fortieth prompt-required name, before the final message family", () => {
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(41);
-    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("message");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("obligation");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("review");
+  test("obligation is the fortieth prompt-required name, before the final message and doctor families", () => {
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(42);
+    expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("message");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("obligation");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("review");
     expect(PROMPT_REQUIRED_COMMANDS.indexOf("obligation")).toBe(39);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "obligation")).toHaveLength(1);
   });

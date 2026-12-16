@@ -40,8 +40,8 @@ export const BASE_FAMILIES = [
  * as the thirty-fourth and its `preflight` as the thirty-fifth, GH-412's
  * `sync` as the thirty-sixth, GH-436's `context`, `step` and `workflow`
  * as the thirty-seventh, thirty-eighth and thirty-ninth, its `review` as the
- * fortieth, GH-437's `obligation` as the forty-first, and GH-521's `message` as
- * the forty-second and last.
+ * thirty-ninth, GH-437's `obligation` as the fortieth, GH-521's `message` as the
+ * forty-first, and GH-542's `doctor` as the forty-second and last.
  */
 export const MOUNTED_FAMILIES = [
   ...BASE_FAMILIES,
@@ -64,4 +64,5 @@ export const MOUNTED_FAMILIES = [
   "review",
   "obligation",
   "message",
+  "doctor",
 ] as const;
