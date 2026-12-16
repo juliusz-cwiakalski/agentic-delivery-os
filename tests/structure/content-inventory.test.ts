@@ -3156,6 +3156,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/domain/verify-gates.ts": [
     "evaluateDeclaredBattery",
+    "evaluateQualityGateEvidence",
     "evaluateVerifyGates",
     "expectedSetValid",
     "isFullHexSha",
@@ -3498,6 +3499,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "workflowPhaseOf",
     "workflowStateOf",
     "workflowTransitionsOf",
+    "workflowCriteriaProvedOf",
   ],
   "core/src/state/spend-reads.ts": ["readSpendLedger"],
   "core/src/state/metrics-reads.ts": ["readMetricsLedger"],
