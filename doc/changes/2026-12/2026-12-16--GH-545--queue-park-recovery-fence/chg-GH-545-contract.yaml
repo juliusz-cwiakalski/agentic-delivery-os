@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-545"
-revision: 6
+revision: 7
 generatedBy: "contract revise@0.1.0"
 title: "Fence queue park recovery on sharded stores and complete clear-observed parks"
 kind: "fix"
@@ -80,7 +80,7 @@ facts:
   - {id: "VFACT-11", statement: "The four current-truth spec pages state the old marker-is-always-stuck and sharded fence claims that this change reconciles.",
      check: {kind: "read", target: ["doc/spec/features/feature-scheduling-engine.md", "doc/spec/features/feature-state-layer.md", "doc/spec/features/feature-peak-pausing.md", "doc/spec/features/feature-dispatch-engine.md"], observed: "feature-scheduling-engine.md states a marker without a later recovered record is the stuck class without a clear-condition recovery path; feature-state-layer.md describes per-shard fences and the durable clear-observed marker; feature-peak-pausing.md names the marker, recovered record and park-auto-recovery incident; feature-dispatch-engine.md describes the pre-session park pass and unrecoverable refusal."}}
   - {id: "VFACT-12", statement: "The repository requires one lockstep minor changeset naming the five fixed packages, the surface map marks state-core paths data and changesets irreversible, and the command policy admits bun test and pnpm typecheck but not pnpm check.",
-     check: {kind: "read", target: [".changeset/config.json#fixed", ".jaiship/config.yaml#commandPolicy", ".jaiship/config.yaml#surfaceMap", ".github/workflows/ci.yml#ts-aggregate"], observed: "config.json fixes @delivery-os/core, adapters, cli, mcp and opencode; commandPolicy.allow lists bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries and git diff; surfaceMap data includes packages/core/src/state/** and irreversible includes .changeset/**; CI defines job ts-aggregate."}}
+     check: {kind: "read", target: [".changeset/config.json", ".jaiship/config.yaml", ".github/workflows/ci.yml"], observed: "config.json fixes @delivery-os/core, adapters, cli, mcp and opencode; commandPolicy.allow lists bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries and git diff; surfaceMap data includes packages/core/src/state/** and irreversible includes .changeset/**; CI defines job ts-aggregate."}}
 decisions:
   taken:
   - {id: "DEC-01", question: "How does the sharded store fence serialize a no-arg group-scoped pass without breaking change-shard independence?", choice: "In createShardedStateStore.acquireFence(token, workItemRef?), make the absent-workItemRef path always call acquireDir(root, token) instead of returning an empty-dirs capability when changes/ exists; an explicit workItemRef keeps acquiring only shardDirectory(root, workItemRef).",
