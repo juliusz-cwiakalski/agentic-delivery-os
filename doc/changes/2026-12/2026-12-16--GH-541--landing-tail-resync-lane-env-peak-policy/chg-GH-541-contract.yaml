@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-541"
 revision: 18
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Re-sync open lanes through the engine, deliver the lane environment, and park non-lane sessions in peak"
 kind: "feature"
 changeType: "feat"
@@ -449,7 +449,7 @@ work:
     - {name: "cmd-plugin-current", spec: {argv: ["bun", "test", "--timeout=60000", "tests/checks/contract-plugin-current.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-doc-conformance", spec: {argv: ["bun", "test", "--timeout=60000", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["thin-coverage", "first-of-a-kind"]
+  active: ["thin-coverage", "first-of-a-kind", "contract"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A saturated provider open-request page or a candidate list above 100 could omit an open lane or pull request from `sync --open` without the caller knowing.", mitigation: "The answer carries `saturated` and `truncated` flags, candidates are processed in sorted ref order capped at the delivered 100-item limit, and the saturation/truncation cases are tested; the operator can re-run after the page shrinks."}
