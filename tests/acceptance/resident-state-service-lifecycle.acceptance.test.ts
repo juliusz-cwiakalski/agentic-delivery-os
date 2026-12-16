@@ -57,6 +57,7 @@ import {
   createNodeServiceEdge,
 } from "../../packages/adapters/src/service/index";
 import { buildTokenOf, injectedBuildIdentity } from "../../packages/cli/src/build-identity";
+import { createDaemonCommandRuntime } from "../../packages/cli/src/daemon-compose";
 import {
   composeProductionStateStore,
   createProductionComposer,
@@ -94,7 +95,12 @@ import {
   loadVerifiedStateServiceEngine,
   readStateServiceLock,
 } from "../../packages/core/src/state/service/index";
-import { productionStateRoot } from "../fixtures/daemon/mount-harness";
+import { compileArtifact } from "../../scripts/build-binary";
+import {
+  createMountHarness,
+  mountComposition,
+  productionStateRoot,
+} from "../fixtures/daemon/mount-harness";
 import { createRepository } from "../fixtures/projects/temp-repos";
 
 setDefaultTimeout(180_000);
@@ -418,6 +424,125 @@ if (code !== 0) process.exitCode = code;
   return path;
 };
 
+const writeDaemonConfig = (
+  ws: Workspace,
+  values: { readonly heartbeatIntervalMs?: number; readonly lockStalenessMs?: number },
+): void => {
+  const directory = join(ws.repo, ".jaiship");
+  mkdirSync(directory, { recursive: true });
+  const lines = ["daemon:"];
+  if (values.heartbeatIntervalMs !== undefined) {
+    lines.push(`  heartbeat-interval: ${values.heartbeatIntervalMs}`);
+  }
+  if (values.lockStalenessMs !== undefined) {
+    lines.push(`  lock-staleness: ${values.lockStalenessMs}`);
+  }
+  writeFileSync(join(directory, "config.yaml"), `${lines.join("\n")}\n`);
+};
+
+const queueEntryPayloadAt = (
+  ref: string,
+  priority: number,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> => ({
+  schema: "delivery.queue.entry.v1",
+  ref,
+  repository: "github.com/acme/widgets",
+  repositoryRoot: "/tmp/acme-repo",
+  priority,
+  recordedAt: "2026-12-15T10:00:00Z",
+  ...extra,
+});
+
+const latestHeartbeatOrdinal = (ws: Workspace): number => {
+  let latest = 0;
+  for (const record of ledgerRecordsOf(ws)) {
+    if (record.kind !== "daemon.heartbeat" || !isObject(record.payload)) continue;
+    const ordinal = Number(record.payload.ordinal);
+    if (Number.isInteger(ordinal) && ordinal > latest) latest = ordinal;
+  }
+  return latest;
+};
+
+const socketRecords = (ws: Workspace): readonly Record<string, unknown>[] => {
+  const statusReply = queryService(ws, { operation: "status" });
+  const seq = isObject(statusReply?.body) ? Number(statusReply?.body?.seq ?? 0) : 0;
+  const readReply = queryService(ws, {
+    operation: "readRecords",
+    readRecords: { atSeq: seq },
+  });
+  const body = isObject(readReply?.body) ? readReply.body : undefined;
+  const records = body?.records;
+  return Array.isArray(records)
+    ? records.filter((record): record is Record<string, unknown> => isObject(record))
+    : [];
+};
+
+const composeInProcess = (ws: Workspace): ReturnType<typeof composeProductionStateStore> => {
+  const identity: StateStoreIdentity = {
+    level: "local",
+    workspaceId: WORKSPACE_ID,
+    fenceNamespace: "cli",
+    schemaVersion: STATE_SCHEMA_VERSION,
+    stateDirectory: ws.stateRoot,
+  };
+  return composeProductionStateStore({
+    identity,
+    hostRoot: ws.hostRoot,
+    noService: false,
+    processId: process.pid,
+    processStartMs: processStartMsOf(process.pid),
+    buildId: DAEMON_BUILD_ID,
+    environment: ws.environment,
+    daemonEntry: BIN,
+    offline: () => refusingStore(identity),
+  });
+};
+
+const writeOrderRecordingWrapper = (
+  ws: Workspace,
+  runtimePath: string,
+  label: string,
+): { readonly path: string; readonly logPath: string } => {
+  const logPath = join(ws.base, `${label}-order.json`);
+  const source = `#!${runtimePath}
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+const args = process.argv.slice(2);
+const self = process.argv[1];
+const serviceStart = args.some((arg, index) => arg === "state" && args[index + 1] === "service" && args[index + 2] === "start");
+if (serviceStart) {
+  const ledger = ${JSON.stringify(ledgerPathOf(ws))};
+  const ledgerText = existsSync(ledger) ? readFileSync(ledger, "utf8") : "";
+  writeFileSync(${JSON.stringify(logPath)}, JSON.stringify({
+    daemonLockExists: existsSync(${JSON.stringify(daemonLockPathOf(ws))}),
+    ledgerBytes: Buffer.byteLength(ledgerText),
+    ledgerHasDaemonInstance: ledgerText.includes("daemon.instance"),
+  }));
+}
+const { runBinLauncher } = await import(${JSON.stringify(fileUrl("packages/cli/src/bin-launcher.ts"))});
+const { injectedBuildIdentity } = await import(${JSON.stringify(fileUrl("packages/cli/src/build-identity.ts"))});
+const code = await runBinLauncher({
+  declaredWorkingName: "jaiship",
+  priorWorkingName: "delivery-os",
+  argv: args,
+  environment: process.env,
+  cwd: process.cwd(),
+  streams: { stdout: process.stdout, stderr: process.stderr },
+  processId: process.pid,
+  signalHost: process,
+  daemonEntry: self,
+  buildIdentity: injectedBuildIdentity(),
+  runningArtifactPath: self,
+  ownsInstallation: true,
+});
+if (code !== 0) process.exitCode = code;
+`;
+  const path = join(ws.base, `${label}.ts`);
+  writeFileSync(path, source, { mode: 0o755 });
+  chmodSync(path, 0o755);
+  return { path, logPath };
+};
+
 const refusingStore = (identity: StateStoreIdentity): StateStorePort => {
   const refuse = () => ({
     ok: false as const,
@@ -485,7 +610,12 @@ const composeDecisionFor = (
   });
 };
 
-const buildCountingRuntime = (ws: Workspace) => {
+const buildCountingRuntime = (
+  ws: Workspace,
+  options: {
+    readonly edgeTransform?: (edge: StateServiceEdgePort) => StateServiceEdgePort;
+  } = {},
+) => {
   const base = createNodeServiceEdge();
   const ledger = ledgerPathOf(ws);
   const marker = readMarker(ws);
@@ -498,7 +628,9 @@ const buildCountingRuntime = (ws: Workspace) => {
   const counts = {
     ledgerReadTexts: 0,
     backupReadTexts: 0,
+    ledgerReadFroms: 0,
     backupReadFroms: 0,
+    readFromCalls: 0,
     extentReads: 0,
     readFromOffsets: [] as number[],
     readTextPaths: [] as string[],
@@ -511,7 +643,7 @@ const buildCountingRuntime = (ws: Workspace) => {
   const listening = new Promise<void>((resolve) => {
     markListening = resolve;
   });
-  const counted: StateServiceEdgePort = {
+  const countedBase: StateServiceEdgePort = {
     ...base,
     readText: (path) => {
       counts.readTextPaths.push(path);
@@ -520,8 +652,10 @@ const buildCountingRuntime = (ws: Workspace) => {
       return base.readText(path);
     },
     readFrom: (path, offset) => {
+      counts.readFromCalls += 1;
       if (backupPath !== undefined && path === backupPath) counts.backupReadFroms += 1;
       if (path === ledger) {
+        counts.ledgerReadFroms += 1;
         counts.readFromOffsets.push(offset);
         if (offset < markerByteCount) counts.extentReads += 1;
       }
@@ -529,6 +663,9 @@ const buildCountingRuntime = (ws: Workspace) => {
     },
     waitForStopSignal: () => stopped,
   };
+  const counted: StateServiceEdgePort = options.edgeTransform
+    ? options.edgeTransform(countedBase)
+    : countedBase;
   let handler: ((connection: StateServiceConnectionPort) => void) | undefined;
   const transport: StateServiceTransportPort = {
     listen: async (onConnection) => {
@@ -575,7 +712,9 @@ const buildCountingRuntime = (ws: Workspace) => {
     snapshotCounts: () => ({
       ledgerReadTexts: counts.ledgerReadTexts,
       backupReadTexts: counts.backupReadTexts,
+      ledgerReadFroms: counts.ledgerReadFroms,
       backupReadFroms: counts.backupReadFroms,
+      readFromCalls: counts.readFromCalls,
       extentReads: counts.extentReads,
       readFromOffsets: [...counts.readFromOffsets],
       readTextPaths: [...counts.readTextPaths],
@@ -625,18 +764,17 @@ const startRuntimeToListening = async (
   return { elapsedMs, result, counts };
 };
 
-const runEntryProcess = (
+const runCommandProcess = (
   ws: Workspace,
-  entry: string,
-  argv: readonly string[],
+  command: string,
+  args: readonly string[],
   options: {
     readonly timeoutMs?: number;
     readonly environment?: Record<string, string>;
-    readonly runtime?: string;
   } = {},
 ): Promise<BinRun> =>
   new Promise((resolve, reject) => {
-    const child = spawn(options.runtime ?? process.execPath, [entry, ...argv], {
+    const child = spawn(command, [...args], {
       cwd: ws.repo,
       env: { ...ws.environment, ...(options.environment ?? {}) },
       stdio: ["ignore", "pipe", "pipe"],
@@ -659,7 +797,7 @@ const runEntryProcess = (
       if (child.pid !== undefined) killPid(child.pid);
       reject(
         new Error(
-          `timed out running ${entry} ${argv.join(" ")}\nstdout: ${stdout}\nstderr: ${stderr}`,
+          `timed out running ${command} ${args.join(" ")}\nstdout: ${stdout}\nstderr: ${stderr}`,
         ),
       );
     }, options.timeoutMs ?? 25_000);
@@ -683,11 +821,48 @@ const runEntryProcess = (
     });
   });
 
+const runEntryProcess = (
+  ws: Workspace,
+  entry: string,
+  argv: readonly string[],
+  options: {
+    readonly timeoutMs?: number;
+    readonly environment?: Record<string, string>;
+    readonly runtime?: string;
+  } = {},
+): Promise<BinRun> =>
+  runCommandProcess(ws, options.runtime ?? process.execPath, [entry, ...argv], options);
+
+const runExecutable = (
+  ws: Workspace,
+  executable: string,
+  argv: readonly string[],
+  options: {
+    readonly timeoutMs?: number;
+    readonly environment?: Record<string, string>;
+  } = {},
+): Promise<BinRun> => runCommandProcess(ws, executable, argv, options);
+
 const runBin = (
   ws: Workspace,
   argv: readonly string[],
   options: { readonly timeoutMs?: number; readonly environment?: Record<string, string> } = {},
 ): Promise<BinRun> => runEntryProcess(ws, BIN, argv, options);
+
+const runExecutableJson = async (
+  ws: Workspace,
+  executable: string,
+  argv: readonly string[],
+  options: { readonly timeoutMs?: number; readonly environment?: Record<string, string> } = {},
+): Promise<{ readonly run: BinRun; readonly envelope: Record<string, unknown> }> => {
+  const run = await runExecutable(ws, executable, ["--json", ...argv], options);
+  if (run.envelope === undefined) {
+    throw new Error(
+      `no JSON envelope for ${argv.join(" ")} (exit ${String(run.exitCode)})\n${run.stdout}\n${run.stderr}`,
+    );
+  }
+  return { run, envelope: run.envelope };
+};
 
 const runJson = async (
   ws: Workspace,
@@ -1030,6 +1205,118 @@ const startProductionService = async (
   void stdout;
   void stderr;
   return { child, exited, stop };
+};
+
+type TrackedProcess = {
+  readonly child: ChildProcess;
+  readonly exited: Promise<{ readonly code: number | null; readonly signal: string | null }>;
+  readonly stdout: () => string;
+  readonly stderr: () => string;
+  readonly output: () => string;
+};
+
+const spawnTrackedProcess = (
+  ws: Workspace,
+  command: string,
+  args: readonly string[],
+  options: { readonly environment?: Record<string, string> } = {},
+): TrackedProcess => {
+  const child = spawn(command, [...args], {
+    cwd: ws.repo,
+    env: { ...ws.environment, ...(options.environment ?? {}) },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  ws.trackChild(child);
+  if (child.pid !== undefined) ws.trackPid(child.pid);
+  let stdout = "";
+  let stderr = "";
+  child.stdout?.setEncoding("utf8");
+  child.stderr?.setEncoding("utf8");
+  child.stdout?.on("data", (chunk: string) => {
+    stdout += chunk;
+  });
+  child.stderr?.on("data", (chunk: string) => {
+    stderr += chunk;
+  });
+  const exited = new Promise<{ readonly code: number | null; readonly signal: string | null }>(
+    (resolve) => {
+      child.on("close", (code, signal) => {
+        resolve({ code, signal });
+      });
+    },
+  );
+  return {
+    child,
+    exited,
+    stdout: () => stdout,
+    stderr: () => stderr,
+    output: () => `${stdout}\n${stderr}`,
+  };
+};
+
+const startForegroundServiceWithReady = async (
+  ws: Workspace,
+  options: { readonly timeoutMs?: number } = {},
+): Promise<{
+  readonly process: TrackedProcess;
+  readonly lock: StateServiceLockRecord;
+  readonly stop: () => Promise<void>;
+}> => {
+  const proc = spawnTrackedProcess(ws, process.execPath, [
+    BIN,
+    "--json",
+    "state",
+    "service",
+    "start",
+    "--foreground",
+  ]);
+  let exitInfo: { readonly code: number | null; readonly signal: string | null } | undefined;
+  void proc.exited.then((value) => {
+    exitInfo = value;
+  });
+  const deadline = Date.now() + (options.timeoutMs ?? 15_000);
+  for (;;) {
+    if (exitInfo !== undefined) {
+      throw new Error(`state service start exited ${String(exitInfo.code)}\n${proc.output()}`);
+    }
+    try {
+      const ready = await waitForServiceReady(ws, 250);
+      return {
+        process: proc,
+        lock: ready.lock,
+        stop: async () => {
+          if (proc.child.pid !== undefined && isAlive(proc.child.pid)) {
+            killPid(proc.child.pid, "SIGTERM");
+          }
+          const done = await waitForProcessExit(
+            proc.exited.then(() => undefined),
+            8_000,
+          );
+          if (!done && proc.child.pid !== undefined) {
+            killPid(proc.child.pid, "SIGKILL");
+            await waitForProcessExit(
+              proc.exited.then(() => undefined),
+              2_000,
+            );
+          }
+        },
+      };
+    } catch {
+      if (Date.now() >= deadline) {
+        throw new Error(`timed out waiting for state service start; output:\n${proc.output()}`);
+      }
+      await sleep(50);
+    }
+  }
+};
+
+const fnv1a64BigInt = (bytes: Uint8Array): string => {
+  let hash = 14695981039346656037n;
+  for (const byte of bytes) {
+    hash ^= BigInt(byte);
+    hash = (hash * 1099511628211n) & 0xffffffffffffffffn;
+  }
+  return hash.toString(16).padStart(16, "0");
 };
 
 const rewriteLockBuildId = (ws: Workspace, buildId: string): LockRecordView => {
@@ -2476,39 +2763,192 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
     }
   });
 
-  test("a reused pid with a different processStartMs is not addressed and is refused with the remedy", async () => {
+  test("a reused pid with a different processStartMs is stale: composition takes the file path with the warning, stop is a noop without a signal and the next acquire replaces the record", async () => {
     const ws = makeWorkspace("lock-reused-pid");
     try {
       seedLedger(ws, [queueEntryRecord(1)]);
+      const migrated = await runJson(ws, ["state", "service", "migrate"]);
+      expect(migrated.run.exitCode, `${migrated.run.stdout}\n${migrated.run.stderr}`).toBe(0);
       const trap = spawnSilentProcess(ws);
       if (trap.pid === undefined) throw new Error("fixture: holder process spawn failed");
       const actualStart = processStartMsOf(trap.pid);
-      writeLockRecord(ws, {
+      const staleRecord = {
         token: "reused-pid-lock",
         pid: trap.pid,
         processStartMs: actualStart + 456_789,
         buildId: DAEMON_BUILD_ID,
         scope: daemonScopeDigest(ws.stateRoot),
-      });
+      };
+      writeLockRecord(ws, staleRecord);
       const lockBefore = readFileSync(lockPathOf(ws));
-      const startedAt = Date.now();
-      const started = await daemonStart(ws, { timeoutMs: 15_000 });
-      const elapsedMs = Date.now() - startedAt;
-      expect(started.exitCode, `${started.stdout}\n${started.stderr}`).not.toBe(0);
-      expect(errorOf(started.envelope ?? {}).code).toBe("state.lock.busy");
-      const output = `${started.stdout}\n${started.stderr}`;
-      expect(output).toContain(String(trap.pid));
-      expect(output.toLowerCase()).toContain("state service stop");
-      expect(output.toLowerCase()).toContain("retry");
-      expect(elapsedMs).toBeLessThan(4_500);
+
+      const exchangeCount = { value: 0 };
+      const offlineCalled = { value: false };
+      const decision = composeDecisionFor(ws, { exchangeCount, offlineCalled });
+      expect(decision.decision).toEqual({ kind: "file", warning: ABSENT_SERVICE_WARNING });
+      expect(exchangeCount.value).toBe(0);
+      expect(offlineCalled.value).toBe(true);
+
+      const listCli = await runJson(ws, ["queue", "list"]);
+      expect(listCli.run.exitCode, `${listCli.run.stdout}\n${listCli.run.stderr}`).toBe(0);
+      expect(`${listCli.run.stdout}\n${listCli.run.stderr}`).not.toContain(
+        "state.service.unavailable",
+      );
+
+      const stopJson = await runJson(ws, ["state", "service", "stop"]);
+      expect(stopJson.run.exitCode, `${stopJson.run.stdout}\n${stopJson.run.stderr}`).toBe(0);
+      expect(dataOf(stopJson.envelope).result).toBe("noop");
       expect(isAlive(trap.pid)).toBe(true);
       expect(readFileSync(lockPathOf(ws)).equals(lockBefore)).toBe(true);
-      expect(existsSync(daemonLockPathOf(ws))).toBe(false);
+
+      const directService = await startForegroundServiceWithReady(ws);
+      try {
+        expect(directService.lock.pid).not.toBe(trap.pid);
+        expect(directService.lock.token).not.toBe(staleRecord.token);
+        expect(directService.lock.buildId).toBe(DAEMON_BUILD_ID);
+        expect((directService.lock as LockRecordView).scope).toBe(daemonScopeDigest(ws.stateRoot));
+        expect(directService.lock.processStartMs).toBe(processStartMsOf(directService.lock.pid));
+        expect(isAlive(trap.pid)).toBe(true);
+      } finally {
+        await directService.stop();
+      }
+      await waitUntil(
+        () => (existsSync(lockPathOf(ws)) ? undefined : true),
+        5_000,
+        "the replaced service lock release",
+      );
+
+      writeLockRecord(ws, staleRecord);
+      const started = await daemonStart(ws, { timeoutMs: 15_000 });
+      ws.trackPid(daemonStartPid(started) ?? 0);
+      expect(started.exitCode, `${started.stdout}\n${started.stderr}`).toBe(0);
+      const afterStart = readLockFile(ws.hostRoot);
+      expect(afterStart).toBeDefined();
+      if (afterStart === undefined) throw new Error("fixture: live lock missing after start");
+      expect(afterStart.pid).not.toBe(trap.pid);
+      expect(afterStart.token).not.toBe(staleRecord.token);
+      expect(afterStart.buildId).toBe(DAEMON_BUILD_ID);
+      expect((afterStart as LockRecordView).scope).toBe(daemonScopeDigest(ws.stateRoot));
+      expect(afterStart.processStartMs).toBe(processStartMsOf(afterStart.pid));
+      expect(isAlive(trap.pid)).toBe(true);
+      const records = socketRecords(ws);
+      expect(records.some((record) => record.kind === "daemon.instance")).toBe(true);
+    } finally {
+      const pid = readLockFile(ws.hostRoot)?.pid;
+      if (pid !== undefined) killPid(pid, "SIGTERM");
+      ws.dispose();
+    }
+  });
+
+  test("silent own-root daemon verbs refuse state.service.unavailable naming the holder pid, build, served root and remedy rather than a bare recovery failure", async () => {
+    const ws = makeWorkspace("lock-silent-verbs");
+    try {
+      seedLedger(ws, [queueEntryRecord(1), queueEntryRecord(2)]);
+      const migrated = await runJson(ws, ["state", "service", "migrate"]);
+      expect(migrated.run.exitCode, `${migrated.run.stdout}\n${migrated.run.stderr}`).toBe(0);
+      const silent = spawnSilentProcess(ws);
+      if (silent.pid === undefined) throw new Error("fixture: silent holder spawn failed");
+      writeLockRecord(ws, {
+        token: "silent-own",
+        pid: silent.pid,
+        processStartMs: processStartMsOf(silent.pid),
+        buildId: DAEMON_BUILD_ID,
+        scope: daemonScopeDigest(ws.stateRoot),
+      });
+      const lockBefore = readFileSync(lockPathOf(ws));
+
+      for (const argv of [
+        ["daemon", "status"],
+        ["daemon", "stop", "--mode", "drain"],
+      ] as const) {
+        const result = await runJson(ws, argv, { timeoutMs: 15_000 });
+        expect(result.run.exitCode, `${result.run.stdout}\n${result.run.stderr}`).not.toBe(0);
+        expect(errorOf(result.envelope).code).toBe("state.service.unavailable");
+        const output = `${result.run.stdout}\n${result.run.stderr}`;
+        expect(output).toContain(String(silent.pid));
+        expect(output).toContain(DAEMON_BUILD_ID);
+        expect(output.toLowerCase()).toContain("this root");
+        expect(output.toLowerCase()).toContain("state service stop");
+        expect(output.toLowerCase()).toContain("retry");
+        expect(output).not.toContain("daemon.state-recovery-failed");
+        expect(isAlive(silent.pid)).toBe(true);
+        expect(readFileSync(lockPathOf(ws)).equals(lockBefore)).toBe(true);
+        expect(existsSync(daemonLockPathOf(ws))).toBe(false);
+      }
     } finally {
       ws.dispose();
     }
   });
 
+  test("a capability-gap service edge reads the live holder as unidentified: stop answers noop naming the pid and manual remedy without signalling", async () => {
+    const ws = makeWorkspace("lock-capability-gap");
+    try {
+      seedLedger(ws, [queueEntryRecord(1)]);
+      const trap = spawnSilentProcess(ws);
+      if (trap.pid === undefined) throw new Error("fixture: holder process spawn failed");
+      writeLockRecord(ws, {
+        token: "capability-gap",
+        pid: trap.pid,
+        processStartMs: processStartMsOf(trap.pid),
+        buildId: DAEMON_BUILD_ID,
+        scope: daemonScopeDigest(ws.stateRoot),
+      });
+      const lockBefore = readFileSync(lockPathOf(ws));
+      const signalCalls: { readonly pid: number; readonly signal: string }[] = [];
+      const harness = buildCountingRuntime(ws, {
+        edgeTransform: (edge) => {
+          const copy = { ...(edge as unknown as Record<string, unknown>) };
+          delete copy.processStartTimeMs;
+          return {
+            ...(copy as unknown as StateServiceEdgePort),
+            signalProcess: (pid, signal) => {
+              signalCalls.push({ pid, signal });
+              return true;
+            },
+          };
+        },
+      });
+      const stop = await harness.runtime.stop();
+      expect("data" in stop, JSON.stringify(stop)).toBe(true);
+      if (!("data" in stop)) throw new Error("stop did not answer a data envelope");
+      expect(stop.data.result).toBe("noop");
+      const text = JSON.stringify(stop).toLowerCase();
+      expect(text).toContain(String(trap.pid));
+      expect(text).toMatch(/confirm|host process tools|stop it by/);
+      expect(text).toMatch(/state-service\.lock|state service lock/);
+      expect(text).not.toMatch(/state service stop/);
+      expect(signalCalls).toHaveLength(0);
+      expect(isAlive(trap.pid)).toBe(true);
+      expect(readFileSync(lockPathOf(ws)).equals(lockBefore)).toBe(true);
+    } finally {
+      ws.dispose();
+    }
+  });
+
+  test("a genuine identified holder receives one SIGTERM and state service stop reports stopped with lock release", async () => {
+    const ws = makeWorkspace("lock-genuine-stop");
+    try {
+      seedLedger(ws, [queueEntryRecord(1)]);
+      const service = await startProductionService(ws);
+      const liveLock = readLockFile(ws.hostRoot);
+      if (liveLock === undefined) throw new Error("fixture: live service lock missing");
+      const stop = await runJson(ws, ["state", "service", "stop"]);
+      expect(stop.run.exitCode, `${stop.run.stdout}\n${stop.run.stderr}`).toBe(0);
+      const stopData = dataOf(stop.envelope);
+      expect(stopData.result).toBe("stopped");
+      expect(Number(stopData.pid)).toBe(liveLock.pid);
+      const exited = await waitForProcessExit(service.exited, 8_000);
+      expect(exited).toBe(true);
+      expect(existsSync(lockPathOf(ws))).toBe(false);
+      const secondStop = await runJson(ws, ["state", "service", "stop"]);
+      expect(secondStop.run.exitCode, `${secondStop.run.stdout}\n${secondStop.run.stderr}`).toBe(0);
+      expect(dataOf(secondStop.envelope).result).toBe("noop");
+    } finally {
+      const pid = readLockFile(ws.hostRoot)?.pid;
+      if (pid !== undefined) killPid(pid, "SIGTERM");
+      ws.dispose();
+    }
+  });
   test("an own-root same-build live holder is adopted with its existing pid and token, and the live lock carries the own scope and process start time", async () => {
     const ws = makeWorkspace("lock-adopt");
     try {
@@ -2822,6 +3262,430 @@ describe("AC-07 security/data — foreign-root arbitration, per-root running and
       expect(disabledOffline.value).toBe(true);
     } finally {
       shared.dispose();
+    }
+  });
+});
+
+describe("AC-07/AC-09 security/data — round-two daemon store binding and PATH-free compiled transport", () => {
+  test("a unit-shaped daemon start with no bun or node on PATH ensures before its first record and writes through the bound service socket", async () => {
+    const ws = makeWorkspace("unit-start-bound");
+    try {
+      writeDaemonConfig(ws, { heartbeatIntervalMs: 1_000, lockStalenessMs: 30_000 });
+      const records = [1, 2, 3].map((ordinal) => queueEntryRecord(ordinal));
+      const seeded = seedLedger(ws, records);
+      const digest = sourceDigestOf(seeded.text);
+      const runtimePath = renamedRuntimePath(ws);
+      const orderWrapper = writeOrderRecordingWrapper(ws, runtimePath, "unit-order-entry");
+      const emptyBin = join(ws.base, "empty-bin");
+      mkdirSync(emptyBin, { recursive: true, mode: 0o755 });
+      const proc = spawnTrackedProcess(
+        ws,
+        runtimePath,
+        [orderWrapper.path, "--json", "daemon", "start", "--foreground"],
+        { environment: { PATH: emptyBin } },
+      );
+      try {
+        let ready: Awaited<ReturnType<typeof waitForServiceReady>>;
+        try {
+          ready = await waitForServiceReady(ws, 12_000);
+        } catch (error) {
+          throw new Error(
+            `${String(error)}\nprocess output:\n${proc.output()}\norder exists: ${String(existsSync(orderWrapper.logPath))}\nledger: ${existsSync(ledgerPathOf(ws)) ? readFileSync(ledgerPathOf(ws), "utf8").slice(0, 500) : "absent"}`,
+          );
+        }
+        expect(ready.lock.buildId).toBe(DAEMON_BUILD_ID);
+        expect((ready.lock as LockRecordView).scope).toBe(daemonScopeDigest(ws.stateRoot));
+        const order = await waitUntil(
+          () => {
+            if (!existsSync(orderWrapper.logPath)) return undefined;
+            const parsed: unknown = JSON.parse(readFileSync(orderWrapper.logPath, "utf8"));
+            return isObject(parsed) ? parsed : undefined;
+          },
+          10_000,
+          "the service-start order log",
+        );
+        expect(order.daemonLockExists).toBe(true);
+        expect(order.ledgerHasDaemonInstance).toBe(false);
+        expect(Number(order.ledgerBytes)).toBe(Buffer.byteLength(seeded.text));
+
+        await waitUntil(
+          () => (latestHeartbeatOrdinal(ws) >= 2 ? true : undefined),
+          10_000,
+          "a second daemon heartbeat in the ledger",
+        );
+        expectMarkerBackup(ws, digest, records.length, Buffer.byteLength(seeded.text));
+        const backupBytes = readFileSync(backupPathOf(ws, digest));
+        expect(backupBytes.equals(Buffer.from(seeded.text))).toBe(true);
+
+        const second = composeInProcess(ws);
+        expect(second.decision).toEqual({ kind: "service" });
+        const secondRead = second.store.readRecords();
+        expect(secondRead.ok, JSON.stringify(secondRead)).toBe(true);
+        if (!secondRead.ok) throw new Error("second composition socket read failed");
+        const socketLatestOrdinal = secondRead.value.records.reduce((max, record) => {
+          if (record.kind !== "daemon.heartbeat" || !isObject(record.payload)) return max;
+          const ordinal = Number(record.payload.ordinal);
+          return Number.isInteger(ordinal) && ordinal > max ? ordinal : max;
+        }, 0);
+        expect(socketLatestOrdinal).toBeGreaterThanOrEqual(2);
+        expect(secondRead.value.records.some((record) => record.kind === "daemon.instance")).toBe(
+          true,
+        );
+
+        let latestOffset = { offset: -1, size: -1 };
+        for (let attempt = 0; attempt < 40; attempt += 1) {
+          const statusReply = queryService(ws, { operation: "status" });
+          const body = isObject(statusReply?.body) ? statusReply.body : undefined;
+          latestOffset = {
+            offset: Number(body?.byteOffset ?? -1),
+            size: statSync(ledgerPathOf(ws)).size,
+          };
+          if (
+            latestOffset.offset === latestOffset.size &&
+            latestOffset.offset > Buffer.byteLength(seeded.text)
+          ) {
+            break;
+          }
+          await sleep(50);
+        }
+        expect(latestOffset.offset).toBe(latestOffset.size);
+        expect(latestOffset.offset).toBeGreaterThan(Buffer.byteLength(seeded.text));
+
+        const fence = second.store.acquireFence("unit-second-writer");
+        expect(fence.ok, JSON.stringify(fence)).toBe(true);
+        if (!fence.ok) throw new Error("second composition fence failed");
+        const appended = second.store.append(fence.value.handle, {
+          kind: "queue.entry",
+          recordKey: "queue.entries:GH-1700",
+          payload: queueEntryPayloadAt("GH-1700", 77),
+        });
+        expect(appended.ok, JSON.stringify(appended)).toBe(true);
+
+        const third = composeInProcess(ws);
+        expect(third.decision).toEqual({ kind: "service" });
+        const thirdRead = third.store.readRecords();
+        expect(thirdRead.ok, JSON.stringify(thirdRead)).toBe(true);
+        if (!thirdRead.ok) throw new Error("third composition socket read failed");
+        expect(
+          thirdRead.value.records.some(
+            (record) => record.kind === "queue.entry" && record.key === "queue.entries:GH-1700",
+          ),
+        ).toBe(true);
+        const thirdFence = third.store.acquireFence("unit-third-writer");
+        expect(thirdFence.ok, JSON.stringify(thirdFence)).toBe(true);
+        if (!thirdFence.ok) throw new Error("third composition fence failed");
+        const thirdWrite = third.store.append(thirdFence.value.handle, {
+          kind: "queue.entry",
+          recordKey: "queue.entries:GH-1701",
+          payload: queueEntryPayloadAt("GH-1701", 78),
+        });
+        expect(thirdWrite.ok, JSON.stringify(thirdWrite)).toBe(true);
+      } finally {
+        if (proc.child.pid !== undefined && isAlive(proc.child.pid)) {
+          killPid(proc.child.pid, "SIGINT");
+        }
+        await Promise.race([proc.exited, sleep(5_000)]);
+        if (proc.child.pid !== undefined && isAlive(proc.child.pid)) {
+          killPid(proc.child.pid, "SIGKILL");
+        }
+      }
+    } finally {
+      ws.dispose();
+    }
+  });
+
+  test("a failed ensure from a unit-shaped daemon start under foreign and silent own-root holders writes nothing and returns the lifecycle refusal", async () => {
+    const cases = [
+      { label: "foreign", scope: "foreign" as const },
+      { label: "silent-own", scope: "own" as const },
+    ];
+    for (const entry of cases) {
+      const ws = makeWorkspace(`unit-failed-${entry.label}`);
+      try {
+        writeDaemonConfig(ws, { heartbeatIntervalMs: 1_000, lockStalenessMs: 30_000 });
+        seedLedger(ws, [queueEntryRecord(1), queueEntryRecord(2)]);
+        const migrated = await runJson(ws, ["state", "service", "migrate"]);
+        expect(migrated.run.exitCode, `${migrated.run.stdout}\n${migrated.run.stderr}`).toBe(0);
+        const trap = spawnSilentProcess(ws);
+        if (trap.pid === undefined) throw new Error("fixture: holder process spawn failed");
+        const scope =
+          entry.scope === "foreign"
+            ? daemonScopeDigest(join(ws.base, "foreign-project-root"))
+            : daemonScopeDigest(ws.stateRoot);
+        writeLockRecord(ws, {
+          token: `failed-ensure-${entry.label}`,
+          pid: trap.pid,
+          processStartMs: processStartMsOf(trap.pid),
+          buildId: DAEMON_BUILD_ID,
+          scope,
+        });
+        const ledgerBefore = readFileSync(ledgerPathOf(ws));
+        const lockBefore = readFileSync(lockPathOf(ws));
+        const treeBefore = snapshotTree(ws.stateRoot);
+        const runtimePath = renamedRuntimePath(ws);
+        const wrapper = writeEntryWrapper(ws, runtimePath, `failed-entry-${entry.label}`);
+        const emptyBin = join(ws.base, "empty-bin");
+        mkdirSync(emptyBin, { recursive: true, mode: 0o755 });
+
+        const startedAt = Date.now();
+        const started = await runEntryProcess(
+          ws,
+          wrapper,
+          ["--json", "daemon", "start", "--foreground"],
+          { runtime: runtimePath, timeoutMs: 15_000, environment: { PATH: emptyBin } },
+        );
+        const elapsedMs = Date.now() - startedAt;
+        expect(started.exitCode, `${started.stdout}\n${started.stderr}`).not.toBe(0);
+        expect(errorOf(started.envelope ?? {}).code).toBe(
+          entry.scope === "foreign" ? "state.lock.busy" : "state.service.unavailable",
+        );
+        const output = `${started.stdout}\n${started.stderr}`;
+        expect(output).toContain(String(trap.pid));
+        expect(output).toContain(DAEMON_BUILD_ID);
+        expect(output.toLowerCase()).toContain("state service stop");
+        expect(output.toLowerCase()).toContain("retry");
+        expect(output).not.toContain("daemon.state-recovery-failed");
+        if (entry.scope === "foreign") {
+          expect(output.toLowerCase()).toMatch(/another project root|another root/);
+        } else {
+          expect(elapsedMs).toBeGreaterThanOrEqual(4_500);
+        }
+        expect(isAlive(trap.pid)).toBe(true);
+        expect(readFileSync(lockPathOf(ws)).equals(lockBefore)).toBe(true);
+        expect(existsSync(daemonLockPathOf(ws))).toBe(false);
+        expect(existsSync(join(ws.stateRoot, "daemon.sock"))).toBe(false);
+        expect(readFileSync(ledgerPathOf(ws)).equals(ledgerBefore)).toBe(true);
+        expect(
+          ledgerRecordsOf(ws).filter((record) => record.kind === "daemon.instance"),
+        ).toHaveLength(0);
+        expect(snapshotTree(ws.stateRoot)).toBe(treeBefore);
+      } finally {
+        ws.dispose();
+      }
+    }
+  });
+
+  test("a daemon runtime composed without the lifecycle port stays on the file path and touches no state service artifact", async () => {
+    const harness = createMountHarness({ label: "no-lifecycle-port" });
+    try {
+      const runtime = createDaemonCommandRuntime(mountComposition(harness, { pid: process.pid }));
+      const started = await runtime.start({ foreground: true });
+      expect("data" in started, JSON.stringify(started)).toBe(true);
+      const ledgerPath = join(harness.stateDirectory, "ledger.default.jsonl");
+      expect(existsSync(ledgerPath)).toBe(true);
+      const ledgerText = readFileSync(ledgerPath, "utf8");
+      expect(ledgerText).toContain("daemon.instance");
+      expect(existsSync(join(harness.stateDirectory, "state-service.lock"))).toBe(false);
+      expect(existsSync(join(harness.stateDirectory, "state-service.sock"))).toBe(false);
+      expect(harness.processPort.spawns).toHaveLength(0);
+      await runtime.stop({ mode: "immediate" });
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("a concurrent second daemon start reports daemon.already-running and spawns or writes nothing while the first daemon is live", async () => {
+    const ws = makeWorkspace("concurrent-start");
+    try {
+      writeDaemonConfig(ws, { heartbeatIntervalMs: 30_000, lockStalenessMs: 30_000 });
+      seedLedger(ws, [queueEntryRecord(1)]);
+      const first = await daemonStart(ws, { timeoutMs: 20_000 });
+      const firstPid = daemonStartPid(first);
+      ws.trackPid(firstPid ?? 0);
+      expect(first.exitCode, `${first.stdout}\n${first.stderr}`).toBe(0);
+      expect(firstPid).toBeDefined();
+      await waitUntil(
+        () => {
+          const records = ledgerRecordsOf(ws);
+          const instance = records.filter((record) => record.kind === "daemon.instance").at(-1);
+          const beat = records.filter((record) => record.kind === "daemon.heartbeat").at(-1);
+          if (!isObject(instance?.payload) || !isObject(beat?.payload)) return undefined;
+          return instance.payload.instanceId === beat.payload.instanceId &&
+            instance.payload.operation === "acquired"
+            ? true
+            : undefined;
+        },
+        10_000,
+        "the first daemon acquisition and first heartbeat",
+      );
+      await sleep(100);
+      const serviceLockBefore = readFileSync(lockPathOf(ws));
+      const ledgerBefore = readFileSync(ledgerPathOf(ws));
+      const daemonLockBefore = readFileSync(daemonLockPathOf(ws));
+      const instancesBefore = ledgerRecordsOf(ws).filter(
+        (record) => record.kind === "daemon.instance",
+      ).length;
+
+      const second = await daemonStart(ws, { timeoutMs: 15_000 });
+      expect(second.exitCode, `${second.stdout}\n${second.stderr}`).not.toBe(0);
+      expect(errorOf(second.envelope ?? {}).code, `${second.stdout}\n${second.stderr}`).toBe(
+        "daemon.already-running",
+      );
+      const secondPid = daemonStartPid(second);
+      if (secondPid !== undefined) ws.trackPid(secondPid);
+      expect(readFileSync(lockPathOf(ws)).equals(serviceLockBefore)).toBe(true);
+      expect(readFileSync(ledgerPathOf(ws)).equals(ledgerBefore)).toBe(true);
+      expect(readFileSync(daemonLockPathOf(ws)).equals(daemonLockBefore)).toBe(true);
+      expect(
+        ledgerRecordsOf(ws).filter((record) => record.kind === "daemon.instance"),
+      ).toHaveLength(instancesBefore);
+    } finally {
+      const pid = readLockFile(ws.hostRoot)?.pid;
+      if (pid !== undefined) killPid(pid, "SIGTERM");
+      ws.dispose();
+    }
+  });
+
+  test("PATH-free compiled-binary regular transport serves queue list and restarts a crashed daemon under stripped PATH", async () => {
+    const ws = makeWorkspace("compiled-path-free");
+    try {
+      writeDaemonConfig(ws, { heartbeatIntervalMs: 250, lockStalenessMs: 3_000 });
+      seedLedger(ws, [queueEntryRecord(1), queueEntryRecord(2)]);
+      const artifact = compileArtifact({
+        root: ROOT,
+        outDirectory: join(ws.base, "compiled-artifact"),
+      }).path;
+      const emptyBin = join(ws.base, "empty-bin");
+      mkdirSync(emptyBin, { recursive: true, mode: 0o755 });
+      const stripped = { PATH: emptyBin };
+      const serviceProc = spawnTrackedProcess(
+        ws,
+        artifact,
+        ["--json", "state", "service", "start", "--foreground"],
+        { environment: stripped },
+      );
+      try {
+        const ready = await waitForServiceReady(ws, 12_000);
+        const serviceLock = ready.lock;
+        const queueList = await runExecutableJson(ws, artifact, ["queue", "list"], {
+          environment: stripped,
+          timeoutMs: 15_000,
+        });
+        expect(queueList.run.exitCode, `${queueList.run.stdout}\n${queueList.run.stderr}`).toBe(0);
+        expect(`${queueList.run.stdout}\n${queueList.run.stderr}`).not.toContain(
+          "state.service.unavailable",
+        );
+        const listedEntries = dataOf(queueList.envelope).entries;
+        expect(Array.isArray(listedEntries)).toBe(true);
+        expect(JSON.stringify(listedEntries)).toContain("GH-901");
+
+        const daemonStarted = await runExecutableJson(ws, artifact, ["daemon", "start"], {
+          environment: stripped,
+          timeoutMs: 25_000,
+        });
+        expect(
+          daemonStarted.run.exitCode,
+          `${daemonStarted.run.stdout}\n${daemonStarted.run.stderr}`,
+        ).toBe(0);
+        const daemonPid = daemonStartPid(daemonStarted.run);
+        expect(daemonPid).toBeDefined();
+        ws.trackPid(daemonPid ?? 0);
+        await waitUntil(
+          () =>
+            socketRecords(ws).some((record) => record.kind === "daemon.instance")
+              ? true
+              : undefined,
+          10_000,
+          "the daemon instance record over the service socket",
+        );
+        expect(readLockFile(ws.hostRoot)?.pid).toBe(serviceLock.pid);
+
+        if (daemonPid !== undefined) killPid(daemonPid, "SIGKILL");
+        await waitUntil(
+          () => (daemonPid === undefined || !isAlive(daemonPid) ? true : undefined),
+          5_000,
+          "the crashed daemon exit",
+        );
+        expect(isAlive(serviceLock.pid)).toBe(true);
+        expect(queryService(ws, { operation: "status" })?.operation).toBe("status");
+        await sleep(3_300);
+
+        const restarted = await runExecutableJson(ws, artifact, ["daemon", "start"], {
+          environment: stripped,
+          timeoutMs: 25_000,
+        });
+        expect(restarted.run.exitCode, `${restarted.run.stdout}\n${restarted.run.stderr}`).toBe(0);
+        const restartedPid = daemonStartPid(restarted.run);
+        expect(restartedPid).toBeDefined();
+        expect(restartedPid).not.toBe(daemonPid);
+        ws.trackPid(restartedPid ?? 0);
+        await waitUntil(
+          () =>
+            socketRecords(ws).some(
+              (record) =>
+                record.kind === "daemon.instance" &&
+                isObject(record.payload) &&
+                record.payload.operation === "taken-over",
+            )
+              ? true
+              : undefined,
+          10_000,
+          "the taken-over instance record over the service socket",
+        );
+        expect(readLockFile(ws.hostRoot)?.pid).toBe(serviceLock.pid);
+
+        const listAfterRestart = await runExecutableJson(ws, artifact, ["queue", "list"], {
+          environment: stripped,
+          timeoutMs: 15_000,
+        });
+        expect(
+          listAfterRestart.run.exitCode,
+          `${listAfterRestart.run.stdout}\n${listAfterRestart.run.stderr}`,
+        ).toBe(0);
+      } finally {
+        if (serviceProc.child.pid !== undefined && isAlive(serviceProc.child.pid)) {
+          killPid(serviceProc.child.pid, "SIGTERM");
+        }
+        await Promise.race([serviceProc.exited, sleep(5_000)]);
+        if (serviceProc.child.pid !== undefined && isAlive(serviceProc.child.pid)) {
+          killPid(serviceProc.child.pid, "SIGKILL");
+        }
+      }
+    } finally {
+      ws.dispose();
+    }
+  });
+});
+
+describe("AC-07/AC-04 data — reported read cost and digest identity", () => {
+  test("reported state service status over an 8 MiB migrated store with backup completes within 1,000 ms in two byte digest passes with a byte-identical sourceDigest", async () => {
+    const ws = makeWorkspace("reported-8mib");
+    try {
+      const payload = queueEntryPayloadAt("GH-1800", 1, { note: "x".repeat(8 * 1024 * 1024) });
+      const record = buildRecord("queue.entry", "queue.entries:GH-1800", 1, payload);
+      const seeded = seedLedger(ws, [record]);
+      const byteLength = Buffer.byteLength(seeded.text);
+      expect(byteLength).toBeGreaterThanOrEqual(8 * 1024 * 1024);
+      const expectedDigest = fnv1a64BigInt(new TextEncoder().encode(seeded.text));
+      const migrated = await runJson(ws, ["state", "service", "migrate"], { timeoutMs: 60_000 });
+      expect(migrated.run.exitCode, `${migrated.run.stdout}\n${migrated.run.stderr}`).toBe(0);
+      const marker = expectMarkerBackup(ws, expectedDigest, 1, byteLength);
+      expect(marker.marker.sourceDigest).toBe(expectedDigest);
+      expect(marker.marker.backupDigest).toBe(expectedDigest);
+      expect(readFileSync(marker.backupPathResolved).equals(Buffer.from(seeded.text))).toBe(true);
+
+      const harness = buildCountingRuntime(ws);
+      const startedAt = performance.now();
+      const status = await harness.runtime.status();
+      const elapsedMs = performance.now() - startedAt;
+      const counts = harness.snapshotCounts();
+      expect("data" in status, JSON.stringify(status)).toBe(true);
+      if (!("data" in status)) throw new Error("status did not answer data");
+      const shard = status.data.shard;
+      expect(isObject(shard) ? shard.state : undefined).toBe("migrated");
+      const perMiBMs = elapsedMs / 8;
+      expect(
+        elapsedMs,
+        `8 MiB reported read ${elapsedMs.toFixed(1)} ms (${perMiBMs.toFixed(1)} ms/MiB)`,
+      ).toBeLessThan(REPLAY_BOUND_MS);
+      expect(counts.readTextPaths).not.toContain(ledgerPathOf(ws));
+      expect(counts.readTextPaths).not.toContain(marker.backupPathResolved);
+      expect(counts.ledgerReadFroms).toBe(1);
+      expect(counts.backupReadFroms).toBe(1);
+      expect(counts.readFromCalls).toBe(2);
+      expect(counts.readFromOffsets).toEqual([0]);
+    } finally {
+      ws.dispose();
     }
   });
 });
