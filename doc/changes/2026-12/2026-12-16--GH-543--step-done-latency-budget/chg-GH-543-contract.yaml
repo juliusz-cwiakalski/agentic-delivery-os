@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-543"
-revision: 25
-generatedBy: "contract set@0.1.0"
+revision: 26
+generatedBy: "contract revise@0.1.0"
 title: "Bound step done latency with recorded-outcome admission and duration telemetry"
 kind: "fix"
 changeType: "fix"
