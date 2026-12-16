@@ -12,6 +12,7 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -19,20 +20,27 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import {
   type BrandIdentity,
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
+  COMMAND_TELEMETRY_PARTS,
+  COMMAND_TELEMETRY_SCHEMA_ID,
   CONTRACT_MAX_BYTES,
   ERROR_TABLE,
   type ErrorTableEntry,
+  STEP_DONE_FENCE_WAIT_MS,
+  STEP_DONE_PART_BOUNDS_MS,
+  STEP_DONE_TOTAL_BOUND_MS,
 } from "@delivery-os/core/contracts";
 import type { ProviderTransport } from "../../packages/adapters/src/io/provider-transport";
 import type { CommandProgram } from "../../packages/cli/src/index";
 import { runCli } from "../../packages/cli/src/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
+import { productionStateRoot } from "../fixtures/daemon/mount-harness";
 import { createRepository, git } from "../fixtures/projects/temp-repos";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
@@ -42,7 +50,9 @@ const MILESTONE = "M4: test milestone";
 const FOLDER = `doc/changes/2026-12/2026-12-04--${REF}--contract-probe`;
 
 let root: string | undefined;
+const extraRoots: string[] = [];
 const SAVED_ENVIRONMENT = {
+  PATH: process.env.PATH,
   GIT_CONFIG_GLOBAL: process.env.GIT_CONFIG_GLOBAL,
   GIT_CONFIG_SYSTEM: process.env.GIT_CONFIG_SYSTEM,
   GIT_AUTHOR_NAME: process.env.GIT_AUTHOR_NAME,
@@ -53,6 +63,10 @@ const SAVED_ENVIRONMENT = {
 afterEach(() => {
   if (root !== undefined) rmSync(root, { recursive: true, force: true });
   root = undefined;
+  while (extraRoots.length > 0) {
+    const directory = extraRoots.pop();
+    if (directory !== undefined) rmSync(directory, { recursive: true, force: true });
+  }
   for (const [key, value] of Object.entries(SAVED_ENVIRONMENT)) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -1563,4 +1577,800 @@ describe("GH-530 the five read surfaces carry recovery guidance for legacy, sche
     expect(nonEventFolderBytes(composition.root, folder)).toEqual(before);
     expect(existsSync(contractPath)).toBe(false);
   });
+});
+
+// ---------------------------------------------------------------------------
+// GH-543: production step done recorded-outcome admission, telemetry, bounded
+// fence wait, latency protocol and hook/signing bypass.
+// ---------------------------------------------------------------------------
+
+const GH543_REF = "GH-943";
+const GH543_FOLDER = `doc/changes/2026-12/2026-12-16--${GH543_REF}--step-done-probe`;
+const GH543_STEPS = Array.from(
+  { length: 10 },
+  (_, index) => `PH-01-S${String(index + 1).padStart(2, "0")}`,
+);
+const GH543_TELEMETRY_SCHEMA_ID = COMMAND_TELEMETRY_SCHEMA_ID;
+const GH543_EXPECTED_BOUNDS = {
+  ...STEP_DONE_PART_BOUNDS_MS,
+  totalMs: STEP_DONE_TOTAL_BOUND_MS,
+} as const;
+const GH543_PREFLIGHT_CHECK_IDS = [
+  "citations",
+  "versions",
+  "commands",
+  "literals",
+  "gates",
+  "obligations",
+  "typed-block",
+] as const;
+
+const GH543_CONFIG = [
+  "commandPolicy:",
+  "  allow:",
+  "    - [bun, run, scripts/checks/marker.ts]",
+  "verify:",
+  "  suite-map:",
+  '    schemaVersion: "delivery.verify.suite-map.v1"',
+  "    jobs:",
+  '      - job: "bun check"',
+  "        suites:",
+  "          - tests",
+  "          - lint",
+  "    local:",
+  "      - tests",
+  "      - lint",
+  "provider:",
+  "  profiles:",
+  "    profiles:",
+  "      delivery:",
+  "        tier: standard",
+  "        providers: []",
+  "        seats:",
+  "          coder: {model: deepseek/deepseek-flash, pacingClass: judgment, capability: text-only}",
+  "",
+].join("\n");
+
+const GH543_CI = [
+  "jobs:",
+  "  check:",
+  "    name: pnpm check",
+  "    runs-on: ubuntu-latest",
+  "    steps:",
+  "      - run: git diff --check",
+  "      - run: pnpm check",
+  "",
+].join("\n");
+
+const gh543Contract = (stepIds: readonly string[]): string =>
+  [
+    'schemaVersion: "change.contract.v1"',
+    `changeRef: "${GH543_REF}"`,
+    "revision: 1",
+    'generatedBy: "contract set@0.1.0"',
+    'title: "the step done production probe"',
+    "milestone: none",
+    'kind: "fix"',
+    "goal:",
+    '  statement: "the probe exercises step done admission, fence wait and telemetry"',
+    "  docs: none",
+    "  scope:",
+    '    in: ["the probe"]',
+    "    interfaces: []",
+    "  nonGoals: []",
+    "criteria:",
+    '  - {id: "AC-01", type: "example", statement: "the probe runs"}',
+    "facts: []",
+    "decisions: { taken: [], openQuestions: [] }",
+    "proofs:",
+    "  obligations:",
+    '    - {id: "PROOF-01", criterion: "AC-01", establishes: "the probe runs",',
+    '       observable: "the step done result", predicate: "it exits zero", method: "test",',
+    '       notProven: "an unrun probe", test: "TC-01", expectedOnBase: "red",',
+    "       requiredForMerge: true}",
+    "  tests:",
+    `    - {id: "TC-01", path: "tests/structure/contract-production-composition.test.ts", case: "the probe runs"}`,
+    "work:",
+    "  phases:",
+    '    - id: "PH-01"',
+    '      title: "Probe"',
+    '      goal: "One phase."',
+    '      criteria: ["AC-01"]',
+    '      paths: ["scripts/checks/marker.ts"]',
+    "      steps:",
+    ...stepIds.map(
+      (id) => `        - {id: "${id}", action: "Run the probe.", verify: [{gate: "pnpm check"}]}`,
+    ),
+    '      verify: [{argv: ["bun", "run", "scripts/checks/marker.ts"], cwd: ".", origin: "author"}]',
+    "      dependsOn: []",
+    "      handover: {required: false, nextInputs: []}",
+    "flags: {active: [], removed: [], risks: []}",
+    "",
+  ].join("\n");
+
+const GH543_PM_NOTES = [
+  `change_id: ${GH543_REF}`,
+  'title: "the step done production probe"',
+  "notes:",
+  '  - text: "step done production probe fixture"',
+  "    type: info",
+  '    date: "2026-12-16"',
+  "",
+].join("\n");
+
+const gh543EventLine = (
+  sequence: number,
+  kind: string,
+  writer: string,
+  payload: Readonly<Record<string, unknown>>,
+): string =>
+  `${JSON.stringify({
+    schemaId: "delivery.capsule.event.v3",
+    sequence,
+    eventKey: `seed-${String(sequence)}`,
+    workItemRef: GH543_REF,
+    runId: "seed",
+    kind,
+    writer,
+    occurredAt: "2026-12-16T10:00:00.000Z",
+    payload,
+  })}\n`;
+
+const gh543GreenGatePayload = (): Record<string, unknown> => ({
+  gateSet: "change.preflight.v1",
+  headSha: "0".repeat(40),
+  gates: GH543_PREFLIGHT_CHECK_IDS.map((gateId) => ({
+    gateId,
+    verdict: "pass",
+    reason: "clean",
+  })),
+});
+
+const gh543RedGatePayload = (
+  gateId = "commands",
+  reason = "cited-command-exited-non-zero",
+): Record<string, unknown> => ({
+  gateSet: "change.preflight.v1",
+  headSha: "0".repeat(40),
+  gates: GH543_PREFLIGHT_CHECK_IDS.map((entry) =>
+    entry === gateId
+      ? { gateId: entry, verdict: "miss", reason }
+      : { gateId: entry, verdict: "pass", reason: "clean" },
+  ),
+});
+
+const gh543SeededEvents = (recorded: "green" | "red" | "absent"): string => {
+  const lines = [
+    gh543EventLine(1, "capsule.opened", "contract", {
+      contractVersion: "delivery.capsule.v1",
+      workItemRef: GH543_REF,
+    }),
+  ];
+  if (recorded === "green") {
+    lines.push(gh543EventLine(2, "gate.outcome", "verify", gh543GreenGatePayload()));
+  }
+  if (recorded === "red") {
+    lines.push(gh543EventLine(2, "gate.outcome", "verify", gh543RedGatePayload()));
+  }
+  return lines.join("");
+};
+
+const GH543_SLOW_MARKER_SCRIPT = [
+  'import { writeFileSync } from "node:fs";',
+  'writeFileSync("slow-cited.marker", "the cited command executed\\n");',
+  "Bun.sleepSync(3000);",
+  "",
+].join("\n");
+
+type GH543Scratch = Composition & {
+  readonly base: string;
+  readonly stateRoot: string;
+  readonly environment: Readonly<Record<string, string>>;
+  readonly markerPath: string;
+  readonly eventsPath: string;
+  readonly folder: string;
+  readonly branch: string;
+};
+
+type GH543ScratchOptions = {
+  readonly recorded: "green" | "red" | "absent";
+  readonly stepIds?: readonly string[];
+  readonly prepare?: (context: {
+    readonly base: string;
+    readonly root: string;
+    readonly home: string;
+    readonly markersDir: string;
+  }) => void;
+};
+
+const createGH543Scratch = async (options: GH543ScratchOptions): Promise<GH543Scratch> => {
+  process.env.GIT_CONFIG_GLOBAL = "/dev/null";
+  process.env.GIT_CONFIG_SYSTEM = "/dev/null";
+  process.env.GIT_AUTHOR_NAME = "GH-543 fixture";
+  process.env.GIT_AUTHOR_EMAIL = "fixture@example.invalid";
+  process.env.GIT_COMMITTER_NAME = "GH-543 fixture";
+  process.env.GIT_COMMITTER_EMAIL = "fixture@example.invalid";
+  mkdirSync(join(process.cwd(), "tmp", "tmpdir"), { recursive: true });
+  const base = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh543-step-prod-"));
+  extraRoots.push(base);
+  const repo = createRepository(base, "checkout");
+  git(repo, ["branch", "-m", "main-tools"]);
+
+  mkdirSync(join(repo, ".jaiship"), { recursive: true });
+  writeFileSync(join(repo, ".jaiship/config.yaml"), GH543_CONFIG, "utf8");
+  mkdirSync(join(repo, ".github/workflows"), { recursive: true });
+  writeFileSync(join(repo, ".github/workflows/ci.yml"), GH543_CI, "utf8");
+  writeFileSync(
+    join(repo, "package.json"),
+    JSON.stringify({ name: "gh543-step-prod-fixture", private: true }),
+    "utf8",
+  );
+  mkdirSync(join(repo, "doc/planning/concepts"), { recursive: true });
+  copyFileSync(
+    join(process.cwd(), "doc/planning/concepts/id-prefix-register.yaml"),
+    join(repo, "doc/planning/concepts/id-prefix-register.yaml"),
+  );
+  mkdirSync(join(repo, "scripts/checks"), { recursive: true });
+  writeFileSync(join(repo, "scripts/checks/marker.ts"), GH543_SLOW_MARKER_SCRIPT, "utf8");
+  const stepIds = options.stepIds ?? GH543_STEPS;
+  mkdirSync(join(repo, GH543_FOLDER), { recursive: true });
+  writeFileSync(
+    join(repo, GH543_FOLDER, `chg-${GH543_REF}-contract.yaml`),
+    gh543Contract(stepIds),
+    "utf8",
+  );
+  writeFileSync(join(repo, GH543_FOLDER, `chg-${GH543_REF}-pm-notes.yaml`), GH543_PM_NOTES, "utf8");
+  writeFileSync(
+    join(repo, GH543_FOLDER, "events.jsonl"),
+    gh543SeededEvents(options.recorded),
+    "utf8",
+  );
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "chore: seed the step done production probe"]);
+  const branch = `feat/${GH543_REF}/step-done-probe`;
+  git(repo, ["checkout", "-B", branch]);
+
+  const home = join(base, "home");
+  mkdirSync(home, { recursive: true });
+  const markersDir = join(base, "markers");
+  mkdirSync(markersDir, { recursive: true });
+  options.prepare?.({ base, root: repo, home, markersDir });
+
+  const environment: Record<string, string> = {
+    HOME: home,
+    PATH: process.env.PATH ?? "/usr/bin:/bin",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_SYSTEM: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_AUTHOR_NAME: "GH-543 fixture",
+    GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+    GIT_COMMITTER_NAME: "GH-543 fixture",
+    GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+  };
+  const brand = SYNTHETIC_BRAND;
+  const stateRoot = productionStateRoot({
+    environment,
+    cwd: repo,
+    homeDirectory: home,
+    brand,
+  });
+  const program = await createProductionComposer({
+    harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    environment,
+    cwd: repo,
+    homeDirectory: home,
+    workingName: brand.binaryName,
+    processId: 4242,
+    signalHost: { once: () => undefined, removeListener: () => undefined },
+  })(brand, { command: "step", groupScoped: false });
+  return {
+    base,
+    root: repo,
+    home,
+    stateRoot,
+    environment,
+    branch,
+    markerPath: join(repo, "slow-cited.marker"),
+    eventsPath: join(repo, GH543_FOLDER, "events.jsonl"),
+    folder: GH543_FOLDER,
+    program: program as CommandProgram,
+    brand,
+  };
+};
+
+const gh543BreachKeysOf = (record: Record<string, unknown>): readonly string[] => {
+  const parts = record.parts as Record<string, unknown> | undefined;
+  const bounds = record.bounds as Record<string, unknown> | undefined;
+  if (parts === undefined || bounds === undefined) return [];
+  const expected: string[] = [];
+  for (const key of COMMAND_TELEMETRY_PARTS) {
+    const value = parts[key];
+    const bound = bounds[key];
+    if (typeof value === "number" && typeof bound === "number" && value > bound) {
+      expected.push(key);
+    }
+  }
+  if (
+    typeof record.totalMs === "number" &&
+    typeof bounds.totalMs === "number" &&
+    record.totalMs > bounds.totalMs
+  ) {
+    expected.push("totalMs");
+  }
+  return expected;
+};
+
+const assertGH543Telemetry = (
+  telemetry: Record<string, unknown>,
+  step: string,
+  options: { readonly expectRecorded: boolean; readonly expectEmptyBreaches?: boolean },
+): void => {
+  expect(telemetry.schemaId).toBe(GH543_TELEMETRY_SCHEMA_ID);
+  expect(telemetry.changeRef).toBe(GH543_REF);
+  expect(telemetry.step).toBe(step);
+  expect(telemetry.phase).toBe("PH-01");
+  expect(typeof telemetry.command).toBe("string");
+  expect(String(telemetry.command).length).toBeGreaterThan(0);
+  expect(typeof telemetry.recordedAt).toBe("string");
+  if (options.expectRecorded) expect(telemetry.recorded).toBe(true);
+
+  const parts = telemetry.parts as Record<string, unknown>;
+  expect(Object.keys(parts).sort()).toEqual([...COMMAND_TELEMETRY_PARTS].sort());
+  let sum = 0;
+  for (const part of COMMAND_TELEMETRY_PARTS) {
+    const value = parts[part];
+    expect(Number.isInteger(value)).toBe(true);
+    expect(typeof value === "number" ? value : -1).toBeGreaterThanOrEqual(0);
+    if (typeof value === "number") sum += value;
+  }
+  expect(telemetry.totalMs).toBe(sum);
+  expect(telemetry.bounds).toEqual(GH543_EXPECTED_BOUNDS);
+  expect(Array.isArray(telemetry.breaches)).toBe(true);
+  const breaches = telemetry.breaches as readonly string[];
+  expect([...breaches].sort()).toEqual([...gh543BreachKeysOf(telemetry)].sort());
+  if (options.expectEmptyBreaches === true) expect(breaches).toEqual([]);
+};
+
+const gh543LedgerFiles = (root: string): Map<string, string> => {
+  const found = new Map<string, string>();
+  if (!existsSync(root)) return found;
+  const walk = (directory: string): void => {
+    for (const name of readdirSync(directory).sort()) {
+      const path = join(directory, name);
+      const stat = statSync(path);
+      if (stat.isDirectory()) {
+        walk(path);
+        continue;
+      }
+      if (/^ledger\..*\.jsonl$/u.test(name)) {
+        found.set(path, readFileSync(path, "utf8"));
+      }
+    }
+  };
+  walk(root);
+  return found;
+};
+
+const gh543RefusalText = (outcome: {
+  readonly exitCode: number;
+  readonly envelope?: Record<string, unknown>;
+}): string =>
+  `${JSON.stringify(outcome.envelope?.error ?? {})}\n${JSON.stringify(outcome.envelope ?? {})}`;
+
+const gh543Head = (scratch: GH543Scratch): string =>
+  git(scratch.root, ["rev-parse", "HEAD"]).trim();
+const gh543Commits = (scratch: GH543Scratch): number =>
+  Number(git(scratch.root, ["rev-list", "--count", "HEAD"]).trim());
+
+const shellQuoted = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`;
+
+const nearestRank = (sorted: readonly number[], percentile: number): number => {
+  const rank = Math.max(1, Math.ceil((percentile / 100) * sorted.length));
+  return sorted[rank - 1] as number;
+};
+
+describe("GH-543 production step done recorded-outcome admission and telemetry (TC-01, TC-02)", () => {
+  test("a recorded green change.preflight.v1 outcome admits without executing the slow cited marker command and returns eight-part telemetry with bounds and breaches", async () => {
+    const scratch = await createGH543Scratch({ recorded: "green" });
+    const eventsBefore = readFileSync(scratch.eventsPath, "utf8");
+    const headBefore = gh543Head(scratch);
+    const commitsBefore = gh543Commits(scratch);
+
+    const outcome = await run(scratch, [
+      "step",
+      "done",
+      GH543_REF,
+      GH543_STEPS[0] as string,
+      "--role",
+      "coder",
+    ]);
+
+    expect(
+      outcome.exitCode,
+      `green step done failed: ${JSON.stringify(outcome.envelope?.error ?? outcome.envelope)}`,
+    ).toBe(0);
+    // The slow cited command never ran: its marker stays absent.
+    expect(existsSync(scratch.markerPath)).toBe(false);
+    expect(existsSync(join(scratch.root, "scripts/checks/marker.ts"))).toBe(true);
+
+    const eventsAfter = readFileSync(scratch.eventsPath, "utf8")
+      .split("\n")
+      .filter((line) => line.length > 0)
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(eventsAfter.length).toBeGreaterThan(2);
+    expect(eventsAfter.at(-1)?.kind).toBe("step.done");
+    expect(eventsAfter.at(-1)?.writer).toBe("step");
+    expect((eventsAfter.at(-1)?.payload as Record<string, unknown>)?.step).toBe(
+      GH543_STEPS[0] as string,
+    );
+    expect(readFileSync(scratch.eventsPath, "utf8")).not.toBe(eventsBefore);
+    expect(gh543Head(scratch)).not.toBe(headBefore);
+    expect(gh543Commits(scratch)).toBe(commitsBefore + 1);
+
+    const telemetry = dataOf(outcome).telemetry as Record<string, unknown>;
+    expect(telemetry).toBeDefined();
+    assertGH543Telemetry(telemetry, GH543_STEPS[0] as string, {
+      expectRecorded: true,
+      expectEmptyBreaches: true,
+    });
+
+    const persisted = join(
+      scratch.stateRoot,
+      "command-telemetry",
+      GH543_REF,
+      "command-telemetry.jsonl",
+    );
+    expect(existsSync(persisted)).toBe(true);
+    const lines = readFileSync(persisted, "utf8")
+      .split("\n")
+      .filter((line) => line.length > 0);
+    expect(lines).toHaveLength(1);
+    const record = JSON.parse(lines[0] as string) as Record<string, unknown>;
+    assertGH543Telemetry(record, GH543_STEPS[0] as string, {
+      expectRecorded: false,
+      expectEmptyBreaches: true,
+    });
+  }, 60_000);
+
+  test("a recorded red outcome refuses naming the gate id, reason, deterministic RFIND- and next command with no event, commit or cited command; absent names preflight with no event or commit", async () => {
+    const red = await createGH543Scratch({ recorded: "red" });
+    const redEventsBefore = readFileSync(red.eventsPath, "utf8");
+    const redHeadBefore = gh543Head(red);
+    const redCommitsBefore = gh543Commits(red);
+
+    const firstRefusal = await run(red, [
+      "step",
+      "done",
+      GH543_REF,
+      GH543_STEPS[0] as string,
+      "--role",
+      "coder",
+    ]);
+    expect(firstRefusal.exitCode).toBe(1);
+    const error = firstRefusal.envelope?.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(String(error?.code)).toStartWith("change.");
+    const text = gh543RefusalText(firstRefusal);
+    expect(text).toContain("commands");
+    expect(text).toContain("cited-command-exited-non-zero");
+    const finding = /RFIND-[0-9A-Za-z-]+/u.exec(text)?.[0];
+    expect(finding).toBeDefined();
+    expect(text).toContain(`jaiship preflight ${GH543_REF}`);
+    expect(existsSync(red.markerPath)).toBe(false);
+    expect(readFileSync(red.eventsPath, "utf8")).toBe(redEventsBefore);
+    expect(gh543Head(red)).toBe(redHeadBefore);
+    expect(gh543Commits(red)).toBe(redCommitsBefore);
+
+    const secondRefusal = await run(red, [
+      "step",
+      "done",
+      GH543_REF,
+      GH543_STEPS[0] as string,
+      "--role",
+      "coder",
+    ]);
+    expect(secondRefusal.exitCode).toBe(1);
+    expect(/RFIND-[0-9A-Za-z-]+/u.exec(gh543RefusalText(secondRefusal))?.[0]).toBe(finding);
+    expect(readFileSync(red.eventsPath, "utf8")).toBe(redEventsBefore);
+    expect(gh543Head(red)).toBe(redHeadBefore);
+
+    const absent = await createGH543Scratch({ recorded: "absent" });
+    const absentEventsBefore = readFileSync(absent.eventsPath, "utf8");
+    const absentHeadBefore = gh543Head(absent);
+    const absentCommitsBefore = gh543Commits(absent);
+    const absentOutcome = await run(absent, [
+      "step",
+      "done",
+      GH543_REF,
+      GH543_STEPS[0] as string,
+      "--role",
+      "coder",
+    ]);
+    expect(absentOutcome.exitCode).toBe(1);
+    const absentError = absentOutcome.envelope?.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(String(absentError?.code)).toBe("change.ref.unresolved");
+    expect(gh543RefusalText(absentOutcome)).toContain(`jaiship preflight ${GH543_REF}`);
+    expect(existsSync(absent.markerPath)).toBe(false);
+    expect(readFileSync(absent.eventsPath, "utf8")).toBe(absentEventsBefore);
+    expect(gh543Head(absent)).toBe(absentHeadBefore);
+    expect(gh543Commits(absent)).toBe(absentCommitsBefore);
+  }, 60_000);
+});
+
+describe("GH-543 production step done bounded fence wait (TC-11)", () => {
+  test("a held state shard fence refuses state.lock.busy within 2500 ms per acquisition and stateWriteMs 6000 ms with no partial state or commit", async () => {
+    expect(STEP_DONE_FENCE_WAIT_MS).toBe(2500);
+    expect(STEP_DONE_PART_BOUNDS_MS.stateWriteMs).toBe(6000);
+    const scratch = await createGH543Scratch({ recorded: "green" });
+    const shardDirectory = join(scratch.stateRoot, "changes", GH543_REF);
+    mkdirSync(scratch.stateRoot, { recursive: true, mode: 0o700 });
+    mkdirSync(shardDirectory, { recursive: true, mode: 0o700 });
+    const fenceContent = `${JSON.stringify({
+      namespace: "cli",
+      token: "holder",
+      acquiredAtMs: Date.now(),
+    })}\n`;
+    const rootFencePath = join(scratch.stateRoot, "fence.default.lock");
+    const shardFencePath = join(shardDirectory, "fence.default.lock");
+    writeFileSync(rootFencePath, fenceContent, { mode: 0o600 });
+    writeFileSync(shardFencePath, fenceContent, { mode: 0o600 });
+
+    const ledgersBefore = gh543LedgerFiles(scratch.stateRoot);
+    const eventsBefore = readFileSync(scratch.eventsPath, "utf8");
+    const headBefore = gh543Head(scratch);
+    const commitsBefore = gh543Commits(scratch);
+
+    const startedAt = Date.now();
+    const outcome = await run(scratch, [
+      "step",
+      "done",
+      GH543_REF,
+      GH543_STEPS[0] as string,
+      "--role",
+      "coder",
+    ]);
+    const elapsedMs = Date.now() - startedAt;
+
+    expect(outcome.exitCode, `held fence outcome: ${JSON.stringify(outcome.envelope ?? {})}`).toBe(
+      2,
+    );
+    const error = outcome.envelope?.error as
+      | { readonly code?: unknown; readonly summary?: unknown; readonly elapsedMs?: unknown }
+      | undefined;
+    expect(String(error?.code)).toBe("state.lock.busy");
+    const text = gh543RefusalText(outcome);
+    expect(text).toContain("2500");
+    expect(text).toMatch(/bound|wait/iu);
+    expect(elapsedMs).toBeLessThan(6000);
+    if (typeof error?.elapsedMs === "number") expect(error.elapsedMs).toBeLessThanOrEqual(6000);
+
+    expect(readFileSync(rootFencePath, "utf8")).toBe(fenceContent);
+    expect(readFileSync(shardFencePath, "utf8")).toBe(fenceContent);
+    expect(gh543LedgerFiles(scratch.stateRoot)).toEqual(ledgersBefore);
+    expect(readFileSync(scratch.eventsPath, "utf8")).toBe(eventsBefore);
+    expect(gh543Head(scratch)).toBe(headBefore);
+    expect(gh543Commits(scratch)).toBe(commitsBefore);
+  }, 60_000);
+});
+
+describe("GH-543 repeatable five-concurrent-lane step done latency protocol (TC-10)", () => {
+  test("five concurrent lanes of ten sequential production step done calls collect at least 50 telemetry samples with nearest-rank median under 30000 ms, p90 under 90000 ms and empty breaches", async () => {
+    const LANES = 5;
+    const STEPS_PER_LANE = 10;
+    const lanes: GH543Scratch[] = [];
+    for (let lane = 0; lane < LANES; lane += 1) {
+      lanes.push(
+        await createGH543Scratch({
+          recorded: "green",
+          stepIds: GH543_STEPS.slice(0, STEPS_PER_LANE),
+        }),
+      );
+    }
+
+    const returnedSamples = await Promise.all(
+      lanes.map(async (scratch, laneIndex) => {
+        const totals: number[] = [];
+        for (const step of GH543_STEPS.slice(0, STEPS_PER_LANE)) {
+          const outcome = await run(scratch, ["step", "done", GH543_REF, step, "--role", "coder"]);
+          expect(
+            outcome.exitCode,
+            `lane ${String(laneIndex)} step ${step}: ${JSON.stringify(outcome.envelope?.error ?? outcome.envelope)}`,
+          ).toBe(0);
+          expect(
+            existsSync(scratch.markerPath),
+            `lane ${String(laneIndex)} ran the cited marker command`,
+          ).toBe(false);
+          const telemetry = dataOf(outcome).telemetry as Record<string, unknown> | undefined;
+          expect(telemetry).toBeDefined();
+          if (telemetry === undefined) continue;
+          assertGH543Telemetry(telemetry, step, {
+            expectRecorded: true,
+            expectEmptyBreaches: true,
+          });
+          totals.push(Number(telemetry.totalMs));
+        }
+        return totals;
+      }),
+    );
+
+    const samples: number[] = [];
+    for (const [laneIndex, scratch] of lanes.entries()) {
+      const telemetryPath = join(
+        scratch.stateRoot,
+        "command-telemetry",
+        GH543_REF,
+        "command-telemetry.jsonl",
+      );
+      expect(existsSync(telemetryPath), `lane ${String(laneIndex)} telemetry file`).toBe(true);
+      const lines = readFileSync(telemetryPath, "utf8")
+        .split("\n")
+        .filter((line) => line.length > 0);
+      expect(lines).toHaveLength(STEPS_PER_LANE);
+      for (const line of lines) {
+        const record = JSON.parse(line) as Record<string, unknown>;
+        expect(record.schemaId).toBe(GH543_TELEMETRY_SCHEMA_ID);
+        assertGH543Telemetry(record, String(record.step), {
+          expectRecorded: false,
+          expectEmptyBreaches: true,
+        });
+        samples.push(Number(record.totalMs));
+      }
+      expect(returnedSamples[laneIndex]).toHaveLength(STEPS_PER_LANE);
+    }
+
+    expect(samples.length).toBeGreaterThanOrEqual(50);
+    const sorted = [...samples].sort((left, right) => left - right);
+    const median = nearestRank(sorted, 50);
+    const p90 = nearestRank(sorted, 90);
+    expect(median).toBeLessThan(30_000);
+    expect(p90).toBeLessThan(90_000);
+  }, 120_000);
+});
+
+describe("GH-543 production step done hook and signing bypass with alreadyDone rerun (TC-06)", () => {
+  test("a gpgsign repository with a sleeping pre-commit hook and fake gpg and commitlint on PATH lands one unsigned commit with zero hook and signing durations and no hook or gpg marker, and a rerun returns alreadyDone without admission, commitlint, hook, gpg or commit", async () => {
+    let hookMarker = "";
+    let gpgMarker = "";
+    let commitlintMarker = "";
+    let fakeBin = "";
+    const originalPath = process.env.PATH;
+    try {
+      const scratch = await createGH543Scratch({
+        recorded: "green",
+        stepIds: [GH543_STEPS[0] as string],
+        prepare: ({ base, root, markersDir }) => {
+          hookMarker = join(markersDir, "hook.marker");
+          gpgMarker = join(markersDir, "gpg.marker");
+          commitlintMarker = join(markersDir, "commitlint.marker");
+          fakeBin = join(base, "fake-bin");
+          mkdirSync(fakeBin, { recursive: true });
+          const hookPath = join(root, ".git/hooks/pre-commit");
+          writeFileSync(
+            hookPath,
+            `#!/bin/sh\nprintf 'hook\\n' >> ${shellQuoted(hookMarker)}\nsleep 10\n`,
+            "utf8",
+          );
+          chmodSync(hookPath, 0o755);
+          const gpgPath = join(fakeBin, "gpg");
+          writeFileSync(
+            gpgPath,
+            `#!/bin/sh\nprintf 'gpg\\n' >> ${shellQuoted(gpgMarker)}\nexit 1\n`,
+            "utf8",
+          );
+          chmodSync(gpgPath, 0o755);
+          const commitlintPath = join(fakeBin, "commitlint");
+          writeFileSync(
+            commitlintPath,
+            `#!/bin/sh\nprintf 'commitlint\\n' >> ${shellQuoted(commitlintMarker)}\nexit 0\n`,
+            "utf8",
+          );
+          chmodSync(commitlintPath, 0o755);
+          writeFileSync(join(root, ".commitlintrc.json"), '{"extends":[]}\n', "utf8");
+          git(root, ["add", ".commitlintrc.json"]);
+          git(root, [
+            "commit",
+            "--no-verify",
+            "--no-gpg-sign",
+            "-m",
+            "chore: configure commitlint",
+          ]);
+          git(root, ["config", "commit.gpgsign", "true"]);
+          git(root, ["config", "user.signingkey", "GH-543-fake-key"]);
+          process.env.PATH = `${fakeBin}:${originalPath ?? ""}`;
+        },
+      });
+      const commitsBefore = gh543Commits(scratch);
+      const headBefore = gh543Head(scratch);
+
+      const first = await run(scratch, [
+        "step",
+        "done",
+        GH543_REF,
+        GH543_STEPS[0] as string,
+        "--role",
+        "coder",
+      ]);
+      expect(
+        first.exitCode,
+        `first step done failed: ${JSON.stringify(first.envelope?.error ?? first.envelope)}`,
+      ).toBe(0);
+      const firstTelemetry = dataOf(first).telemetry as Record<string, unknown>;
+      expect(firstTelemetry).toBeDefined();
+      assertGH543Telemetry(firstTelemetry, GH543_STEPS[0] as string, {
+        expectRecorded: true,
+      });
+      const firstParts = firstTelemetry.parts as Record<string, unknown>;
+      expect(firstParts.commitHooksMs).toBe(0);
+      expect(firstParts.signingMs).toBe(0);
+
+      expect(existsSync(hookMarker)).toBe(false);
+      expect(existsSync(gpgMarker)).toBe(false);
+      expect(existsSync(commitlintMarker)).toBe(true);
+      expect(gh543Commits(scratch)).toBe(commitsBefore + 1);
+      expect(gh543Head(scratch)).not.toBe(headBefore);
+      const commitObject = git(scratch.root, ["cat-file", "commit", "HEAD"]);
+      expect(commitObject).not.toContain("gpgsig");
+
+      // Record a latest red gate outcome after the done step: a rerun that
+      // reached admission would refuse, so success proves alreadyDone runs
+      // before admission.
+      const currentLines = readFileSync(scratch.eventsPath, "utf8")
+        .split("\n")
+        .filter((line) => line.length > 0);
+      const sequences = currentLines.map(
+        (line) => (JSON.parse(line) as { readonly sequence?: number }).sequence ?? 0,
+      );
+      const nextSequence = Math.max(...sequences) + 1;
+      const withRed = `${currentLines.join("\n")}\n${gh543EventLine(
+        nextSequence,
+        "gate.outcome",
+        "verify",
+        gh543RedGatePayload(),
+      )}`;
+      writeFileSync(scratch.eventsPath, withRed, "utf8");
+      git(scratch.root, ["add", `${scratch.folder}/events.jsonl`]);
+      git(scratch.root, [
+        "commit",
+        "--no-verify",
+        "--no-gpg-sign",
+        "-m",
+        "test: record a red outcome after the step landed",
+      ]);
+      const headAfterRed = gh543Head(scratch);
+      const commitsAfterRed = gh543Commits(scratch);
+      const eventsAfterRed = readFileSync(scratch.eventsPath, "utf8");
+      const commitlintBeforeRerun = readFileSync(commitlintMarker, "utf8");
+      expect(commitlintBeforeRerun.length).toBeGreaterThan(0);
+
+      const rerun = await run(scratch, [
+        "step",
+        "done",
+        GH543_REF,
+        GH543_STEPS[0] as string,
+        "--role",
+        "coder",
+      ]);
+      expect(
+        rerun.exitCode,
+        `alreadyDone rerun failed: ${JSON.stringify(rerun.envelope?.error ?? rerun.envelope)}`,
+      ).toBe(0);
+      const rerunData = dataOf(rerun);
+      expect(rerunData.alreadyDone).toBe(true);
+      expect(rerunData.appended).toBe(false);
+      expect(rerunData.status).toBe("done");
+      expect(gh543Head(scratch)).toBe(headAfterRed);
+      expect(gh543Commits(scratch)).toBe(commitsAfterRed);
+      expect(readFileSync(scratch.eventsPath, "utf8")).toBe(eventsAfterRed);
+      expect(existsSync(hookMarker)).toBe(false);
+      expect(existsSync(gpgMarker)).toBe(false);
+      expect(readFileSync(commitlintMarker, "utf8")).toBe(commitlintBeforeRerun);
+    } finally {
+      if (originalPath === undefined) delete process.env.PATH;
+      else process.env.PATH = originalPath;
+    }
+  }, 60_000);
 });
