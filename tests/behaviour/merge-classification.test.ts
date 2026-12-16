@@ -7,9 +7,22 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  evaluateHeldLanding,
+  type HeldLandingCheckRunPage,
+  type HeldLandingCheckRunsRead,
+  type HeldLandingEvaluationPorts,
+  type HeldLandingOpenRequest,
+  type HeldLandingOpenRequestsRead,
+  type HeldLandingWorkflowEvidenceRead,
+} from "../../packages/core/src/app/merge-held-landing";
+import {
+  HELD_EVIDENCE_REFRESH_MS,
+  MERGE_HELD_LANDING_SCHEMA,
   OWNER_GATE_CLASSES,
   OWNER_GATE_KINDS,
   OWNER_GATE_SLA_POLICY,
+  type MergeHeldLandingRecord,
+  type MergeWorkflowRunEvidence,
   type OwnerGateSlaPolicy,
 } from "../../packages/core/src/contracts/index";
 import { authorizeMergeWaiver } from "../../packages/core/src/domain/merge-waiver";
@@ -17,12 +30,115 @@ import {
   baseWorkItem,
   createMergeHarness,
   MERGE_CLOCK_MS,
+  MERGE_HEAD,
+  MERGE_REF,
   verificationRecord,
 } from "../fixtures/merge/harness";
 
 const ROOT = process.cwd();
 const MINUTE = 60_000;
 const isoAt = (offsetMs: number): string => new Date(MERGE_CLOCK_MS + offsetMs).toISOString();
+const HELD_NOW = Date.parse("2026-12-16T10:00:00.000Z");
+const heldIsoAt = (offsetMs: number): string => new Date(HELD_NOW + offsetMs).toISOString();
+const HEAD_A = "a".repeat(40);
+const HEAD_B = "b".repeat(40);
+const HEAD_C = "c".repeat(40);
+
+const redPage = (names: readonly string[] = ["CI / test"]): HeldLandingCheckRunPage => ({
+  items: [
+    {
+      pipelineName: "CI",
+      jobs: names.map((jobName) => ({ jobName, jobState: "failed" })),
+    },
+  ],
+  pageItemCount: 1,
+});
+
+const greenPage = (): HeldLandingCheckRunPage => ({
+  items: [{ pipelineName: "CI", jobs: [{ jobName: "CI / test", jobState: "succeeded" }] }],
+  pageItemCount: 1,
+});
+
+const pendingPage = (): HeldLandingCheckRunPage => ({
+  items: [{ pipelineName: "CI", jobs: [{ jobName: "CI / test", jobState: "running" }] }],
+  pageItemCount: 1,
+});
+
+const workflowEvidence = (
+  overrides: Partial<MergeWorkflowRunEvidence> = {},
+): MergeWorkflowRunEvidence => ({
+  runs: [],
+  workflowStartFailed: false,
+  startupFailureWorkflows: [],
+  rerunPassedChecks: [],
+  pageItemCount: 0,
+  truncated: false,
+  requestsUsed: 1,
+  ...overrides,
+});
+
+const openRequestsAt = (
+  head: string,
+  extra: readonly HeldLandingOpenRequest[] = [],
+): HeldLandingOpenRequestsRead => ({
+  ok: true,
+  items: [
+    { entityId: "568", sourceRef: "feat/GH-568/held-fixture", sourceHeadSha: head },
+    ...extra,
+  ],
+});
+
+type PortsFixtureOptions = {
+  readonly workflowState?: () => string;
+  readonly openRequests?: () => HeldLandingOpenRequestsRead;
+  readonly checkRuns?: (sha: string) => HeldLandingCheckRunsRead;
+  readonly integrationHead?: () => string | undefined;
+  readonly workflow?: () => HeldLandingWorkflowEvidenceRead;
+  readonly records?: MergeHeldLandingRecord[];
+};
+
+const portsFixture = (options: PortsFixtureOptions = {}) => {
+  const records = options.records ?? [];
+  const appended: MergeHeldLandingRecord[] = [];
+  const calls = {
+    checkRuns: [] as string[],
+    openRequests: 0,
+    integrationHead: 0,
+    workflow: 0,
+  };
+  const ports: HeldLandingEvaluationPorts = {
+    readWorkflowState: () => (options.workflowState ?? (() => "pr"))(),
+    readOpenRequests: () => {
+      calls.openRequests += 1;
+      return (options.openRequests ?? (() => openRequestsAt(HEAD_A)))();
+    },
+    readHeldRecords: () => ({ ok: true, records: [...records] }),
+    appendHeldRecord: (record) => {
+      records.push(record);
+      appended.push(record);
+      return { ok: true };
+    },
+    readCheckRuns: (sha) => {
+      calls.checkRuns.push(sha);
+      return (
+        options.checkRuns ??
+        ((value: string) => ({
+          ok: true as const,
+          value: value === HEAD_A ? redPage() : greenPage(),
+        }))
+      )(sha);
+    },
+    readIntegrationHead: () => {
+      calls.integrationHead += 1;
+      return (options.integrationHead ?? (() => HEAD_B))();
+    },
+    readWorkflowRunEvidence: async () => {
+      calls.workflow += 1;
+      return (options.workflow ?? (() => ({ ok: true as const, value: workflowEvidence() })))();
+    },
+  };
+  return { ports, records, appended, calls };
+};
 
 const ownerEntry = {
   id: "owner-gate",
@@ -211,5 +327,309 @@ describe("TC-MERGE-017 classification is policy data and merge authority", () =>
     });
     expect(verdict.ok).toBe(false);
     if (!verdict.ok) expect(verdict.reason).toBe("non-waivable-gate");
+  });
+});
+
+describe("GH-568 held-landing evaluator pass and recorded ci-green failure hook", () => {
+  test("first red anchors heldSince with concrete fields, cache suppresses reads, unchanged red appends nothing, and green clears once", async () => {
+    let headPage: HeldLandingCheckRunPage = redPage();
+    const fixture = portsFixture({
+      checkRuns: (sha) => ({
+        ok: true,
+        value: sha === HEAD_A ? headPage : greenPage(),
+      }),
+    });
+    const first = await evaluateHeldLanding(
+      { changeRef: "GH-568", nowMs: HELD_NOW, nowIso: heldIsoAt(0), budgetSeconds: 1800 },
+      fixture.ports,
+    );
+    expect(first.outcome).toBe("held");
+    expect(first.record).toEqual({
+      schema: MERGE_HELD_LANDING_SCHEMA,
+      changeRef: "GH-568",
+      headSha: HEAD_A,
+      heldSince: heldIsoAt(0),
+      observedAt: heldIsoAt(0),
+      ageMs: 0,
+      budgetSeconds: 1800,
+      failingChecks: ["CI / test"],
+      failureClass: "own",
+      classificationBasis: "observed",
+      status: "held",
+      recordedAt: heldIsoAt(0),
+    });
+    expect(fixture.appended).toHaveLength(1);
+    const checkRunsAfterFirst = fixture.calls.checkRuns.length;
+    const workflowAfterFirst = fixture.calls.workflow;
+
+    const cached = await evaluateHeldLanding(
+      {
+        changeRef: "GH-568",
+        nowMs: HELD_NOW + MINUTE,
+        nowIso: heldIsoAt(MINUTE),
+        budgetSeconds: 1800,
+      },
+      fixture.ports,
+    );
+    expect(cached.outcome).toBe("cache-fresh");
+    expect(cached.heldSince).toBe(heldIsoAt(0));
+    expect(cached.ageMs).toBe(MINUTE);
+    expect(fixture.calls.checkRuns).toHaveLength(checkRunsAfterFirst);
+    expect(fixture.calls.workflow).toBe(workflowAfterFirst);
+    expect(fixture.appended).toHaveLength(1);
+
+    const unchanged = await evaluateHeldLanding(
+      {
+        changeRef: "GH-568",
+        nowMs: HELD_NOW + HELD_EVIDENCE_REFRESH_MS,
+        nowIso: heldIsoAt(HELD_EVIDENCE_REFRESH_MS),
+        budgetSeconds: 1800,
+      },
+      fixture.ports,
+    );
+    expect(unchanged.outcome).toBe("unchanged");
+    expect(unchanged.heldSince).toBe(heldIsoAt(0));
+    expect(fixture.appended).toHaveLength(1);
+    expect(fixture.calls.checkRuns.length).toBeGreaterThan(checkRunsAfterFirst);
+
+    headPage = greenPage();
+    const cleared = await evaluateHeldLanding(
+      {
+        changeRef: "GH-568",
+        nowMs: HELD_NOW + HELD_EVIDENCE_REFRESH_MS + MINUTE,
+        nowIso: heldIsoAt(HELD_EVIDENCE_REFRESH_MS + MINUTE),
+        budgetSeconds: 1800,
+      },
+      fixture.ports,
+    );
+    expect(cleared.outcome).toBe("cleared");
+    expect(fixture.appended).toHaveLength(2);
+    expect(fixture.appended[1]).toMatchObject({
+      schema: MERGE_HELD_LANDING_SCHEMA,
+      changeRef: "GH-568",
+      headSha: HEAD_A,
+      heldSince: heldIsoAt(0),
+      observedAt: heldIsoAt(HELD_EVIDENCE_REFRESH_MS + MINUTE),
+      ageMs: HELD_EVIDENCE_REFRESH_MS + MINUTE,
+      failingChecks: ["CI / test"],
+      failureClass: "own",
+      status: "cleared",
+    });
+
+    const repeatedGreen = await evaluateHeldLanding(
+      {
+        changeRef: "GH-568",
+        nowMs: HELD_NOW + HELD_EVIDENCE_REFRESH_MS + 2 * MINUTE,
+        nowIso: heldIsoAt(HELD_EVIDENCE_REFRESH_MS + 2 * MINUTE),
+        budgetSeconds: 1800,
+      },
+      fixture.ports,
+    );
+    expect(repeatedGreen.outcome).toBe("cache-fresh");
+    expect(fixture.appended).toHaveLength(2);
+  });
+
+  test("evaluates pushed head only when the open request matches, and a changed head starts a new episode", async () => {
+    let openHead = HEAD_B;
+    const fixture = portsFixture({
+      openRequests: () => openRequestsAt(openHead),
+      checkRuns: (sha) => ({ ok: true, value: redPage([`${sha.slice(0, 4)} / test`]) }),
+    });
+    const ineligible = await evaluateHeldLanding(
+      {
+        changeRef: "GH-568",
+        nowMs: HELD_NOW,
+        nowIso: heldIsoAt(0),
+        budgetSeconds: 1800,
+        pushedHead: HEAD_A,
+      },
+      fixture.ports,
+    );
+    expect(ineligible.outcome).toBe("ineligible-head");
+    expect(fixture.appended).toHaveLength(0);
+
+    openHead = HEAD_A;
+    const first = await evaluateHeldLanding(
+      {
+        changeRef: "GH-568",
+        nowMs: HELD_NOW,
+        nowIso: heldIsoAt(0),
+        budgetSeconds: 1800,
+        pushedHead: HEAD_A,
+      },
+      fixture.ports,
+    );
+    expect(first.outcome).toBe("held");
+    expect(first.record?.headSha).toBe(HEAD_A);
+
+    openHead = HEAD_C;
+    const next = await evaluateHeldLanding(
+      {
+        changeRef: "GH-568",
+        nowMs: HELD_NOW + MINUTE,
+        nowIso: heldIsoAt(MINUTE),
+        budgetSeconds: 1800,
+      },
+      fixture.ports,
+    );
+    expect(next.outcome).toBe("held");
+    expect(next.record?.headSha).toBe(HEAD_C);
+    expect(next.heldSince).toBe(heldIsoAt(MINUTE));
+    expect(fixture.appended).toHaveLength(2);
+  });
+
+  test("workflow-start failure is infrastructure, rerun under cap is flaky, and unavailable or over-budget evidence appends nothing", async () => {
+    const startup = portsFixture({
+      checkRuns: () => ({ ok: true, value: pendingPage() }),
+      workflow: () => ({
+        ok: true,
+        value: workflowEvidence({
+          workflowStartFailed: true,
+          startupFailureWorkflows: ["CI"],
+          requestsUsed: 1,
+        }),
+      }),
+    });
+    const startupResult = await evaluateHeldLanding(
+      { changeRef: "GH-568", nowMs: HELD_NOW, nowIso: heldIsoAt(0), budgetSeconds: 1800 },
+      startup.ports,
+    );
+    expect(startupResult.outcome).toBe("held");
+    expect(startupResult.record).toMatchObject({
+      failureClass: "infrastructure",
+      classificationBasis: "observed",
+      failingChecks: ["workflow-start:CI"],
+    });
+
+    const flaky = portsFixture({
+      integrationHead: () => HEAD_A,
+      checkRuns: () => ({ ok: true, value: redPage() }),
+      workflow: () => ({
+        ok: true,
+        value: workflowEvidence({
+          rerunPassedChecks: ["CI / lint"],
+          requestsUsed: 9,
+        }),
+      }),
+    });
+    const flakyResult = await evaluateHeldLanding(
+      { changeRef: "GH-568", nowMs: HELD_NOW, nowIso: heldIsoAt(0), budgetSeconds: 1800 },
+      flaky.ports,
+    );
+    expect(flakyResult.outcome).toBe("held");
+    expect(flakyResult.record).toMatchObject({
+      failureClass: "flaky",
+      classificationBasis: "observed",
+      failingChecks: ["CI / test"],
+    });
+
+    for (const workflow of [
+      workflowEvidence({ truncated: true, requestsUsed: 1 }),
+      workflowEvidence({ requestsUsed: 10 }),
+    ]) {
+      const unavailable = portsFixture({
+        checkRuns: () => ({ ok: true, value: redPage() }),
+        workflow: () => ({ ok: true, value: workflow }),
+      });
+      const result = await evaluateHeldLanding(
+        { changeRef: "GH-568", nowMs: HELD_NOW, nowIso: heldIsoAt(0), budgetSeconds: 1800 },
+        unavailable.ports,
+      );
+      expect(result.outcome).toBe("unavailable");
+      expect(unavailable.appended).toHaveLength(0);
+    }
+
+    const failedRead = portsFixture({
+      checkRuns: () => ({ ok: true, value: redPage() }),
+      workflow: () => ({ ok: false, code: "provider.payload.invalid" }),
+    });
+    const readResult = await evaluateHeldLanding(
+      { changeRef: "GH-568", nowMs: HELD_NOW, nowIso: heldIsoAt(0), budgetSeconds: 1800 },
+      failedRead.ports,
+    );
+    expect(readResult.outcome).toBe("unavailable");
+    expect(failedRead.appended).toHaveLength(0);
+
+    const earlierState = portsFixture({
+      workflowState: () => "gates",
+      checkRuns: () => ({ ok: true, value: redPage() }),
+    });
+    const earlyResult = await evaluateHeldLanding(
+      { changeRef: "GH-568", nowMs: HELD_NOW, nowIso: heldIsoAt(0), budgetSeconds: 1800 },
+      earlierState.ports,
+    );
+    expect(earlyResult.outcome).toBe("not-eligible");
+    expect(earlierState.calls.checkRuns).toHaveLength(0);
+    expect(earlierState.appended).toHaveLength(0);
+  });
+
+  test("unavailable evidence never clears an existing held episode", async () => {
+    const existing: MergeHeldLandingRecord = {
+      schema: MERGE_HELD_LANDING_SCHEMA,
+      changeRef: "GH-568",
+      headSha: HEAD_A,
+      heldSince: heldIsoAt(0),
+      observedAt: heldIsoAt(0),
+      ageMs: 0,
+      budgetSeconds: 1800,
+      failingChecks: ["CI / test"],
+      failureClass: "own",
+      classificationBasis: "observed",
+      status: "held",
+      recordedAt: heldIsoAt(0),
+    };
+    const fixture = portsFixture({
+      records: [existing],
+      checkRuns: () => ({ ok: false, code: "provider.payload.invalid" }),
+    });
+    const result = await evaluateHeldLanding(
+      {
+        changeRef: "GH-568",
+        nowMs: HELD_NOW + HELD_EVIDENCE_REFRESH_MS + MINUTE,
+        nowIso: heldIsoAt(HELD_EVIDENCE_REFRESH_MS + MINUTE),
+        budgetSeconds: 1800,
+      },
+      fixture.ports,
+    );
+    expect(result.outcome).toBe("unavailable");
+    expect(result.record).toEqual(existing);
+    expect(fixture.appended).toHaveLength(0);
+  });
+
+  test("merge invokes the held-landing hook on a recorded ci-green failure without gating the refusal", async () => {
+    const observed: Array<{ readonly changeRef: string; readonly headSha: string }> = [];
+    const harness = createMergeHarness({
+      afterRecordedCiGreenFailure: (input) => {
+        observed.push(input);
+        throw new Error("held hook failure is non-gating");
+      },
+    });
+    try {
+      const base = verificationRecord();
+      const record = {
+        ...base,
+        verifiedAt: isoAt(-2 * MINUTE),
+        gates: base.gates.map((gate) =>
+          gate.id === "ci-green"
+            ? {
+                ...gate,
+                verdict: "fail" as const,
+                reason: "ci-failed",
+                citation: {
+                  ...gate.citation,
+                  names: [{ kind: "failed-jobs" as const, values: ["CI / test"], omitted: 0 }],
+                  reasons: ["ci-failed" as const],
+                },
+              }
+            : gate,
+        ),
+      };
+      harness.seedVerification(record);
+      const result = await harness.run();
+      expect(observed).toEqual([{ changeRef: MERGE_REF, headSha: MERGE_HEAD }]);
+      expect(result.exitCode).toBe(1);
+    } finally {
+      harness.cleanup();
+    }
   });
 });

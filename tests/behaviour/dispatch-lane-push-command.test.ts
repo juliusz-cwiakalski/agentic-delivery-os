@@ -8,12 +8,16 @@
  * child process starts for the act and no network is touched.
  */
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { GitPushRunnerResult } from "../../packages/adapters/src/git/index";
 import type { StateStorePort } from "../../packages/core/src/contracts/index";
+import { appendPhaseTransition } from "../../packages/core/src/state/index";
 import {
   createParityHarness,
   type ParityHarness,
   type ParityObservation,
+  type ParityTransport,
   readableParityTransport,
 } from "../fixtures/dispatch/parity/harness";
 import { createGuardedRunner } from "../fixtures/dispatch/parity/process-runner";
@@ -357,6 +361,273 @@ describe("GH-416 TC-LBND-002 the per-invocation cost bound", () => {
           ? records.value.records.filter((record) => record.kind === "dispatch.lane-push")
           : [];
       expect(lanePush).toHaveLength(2);
+    } finally {
+      harness.dispose();
+    }
+  });
+});
+
+const rewritePushConfig = (
+  harness: ParityHarness,
+  ciWaitMs: number,
+  budgetSeconds: number,
+): void => {
+  const path = join(harness.checkout, harness.brand.configDirectoryName, "config.yaml");
+  const current = readFileSync(path, "utf8");
+  const rewritten = current.replace(
+    /lane:\n  disable-worktrees: true\n/u,
+    [
+      "lane:",
+      "  disable-worktrees: true",
+      `  ci-wait: ${String(ciWaitMs)}`,
+      "merge:",
+      `  held-landing-budget: ${String(budgetSeconds)}`,
+      "",
+    ].join("\n"),
+  );
+  expect(rewritten).toContain(`ci-wait: ${String(ciWaitMs)}`);
+  writeFileSync(path, rewritten, "utf8");
+};
+
+const fixtureContractText = (ref: string): string =>
+  [
+    'schemaVersion: "change.contract.v1"',
+    `changeRef: "${ref}"`,
+    "revision: 1",
+    'generatedBy: "contract set@0.1.0"',
+    `title: "Push fixture ${ref}"`,
+    'kind: "feature"',
+    "milestone: none",
+    "goal:",
+    '  statement: "Push tail fixture contract."',
+    "  docs: none",
+    "  scope:",
+    "    in:",
+    '      - "One push tail fixture."',
+    "    interfaces: []",
+    "  nonGoals: []",
+    "criteria:",
+    '  - { id: "AC-01", type: "property", statement: "The fixture parses." }',
+    "facts: []",
+    "decisions:",
+    "  taken: []",
+    "  openQuestions: []",
+    "proofs:",
+    "  obligations: []",
+    "  tests: []",
+    "work:",
+    "  phases:",
+    '    - id: "PH-01"',
+    '      title: "Fixture phase"',
+    '      goal: "One fixture phase."',
+    '      criteria: ["AC-01"]',
+    "      paths:",
+    '        - "a.ts"',
+    "      steps:",
+    '        - id: "PH-01-S01"',
+    '          action: "Assert the fixture parses."',
+    '          verify: [{ gate: "bun test" }]',
+    '      verify: [{ gate: "bun test" }]',
+    "      dependsOn: []",
+    "      handover:",
+    "        required: false",
+    "        nextInputs: []",
+    "flags:",
+    "  active: []",
+    "  removed: []",
+    "  risks: []",
+    "",
+  ].join("\n");
+
+const seedPrWorkflow = (harness: ParityHarness, ref: string, baseMs: number): void => {
+  const folder = join(
+    harness.checkout,
+    "doc/changes/2026-11/2026-11-19--GH-347--parity-fixture",
+  );
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, `chg-${ref}-contract.yaml`), fixtureContractText(ref), "utf8");
+  const states = [
+    "intake",
+    "contract",
+    "preflight",
+    "pre_code_read",
+    "delivery",
+    "review",
+    "gates",
+    "dod",
+    "pr",
+  ] as const;
+  for (let index = 0; index < states.length; index += 1) {
+    const state = states[index] as string;
+    const appended = appendPhaseTransition(harness.store as never, {
+      changeRef: ref,
+      phaseId: state,
+      operation: "complete",
+      timestamp: new Date(baseMs + index * 1000).toISOString(),
+      fenceToken: `dispatch-pr-state-${ref}-${String(index)}`,
+    });
+    if (!appended.ok) throw new Error(`pr transition seed refused: ${appended.error.code}`);
+  }
+};
+
+const pushTailTransport = (options: {
+  readonly headSha: string;
+  readonly pendingReads: number;
+}): ParityTransport => {
+  let checkRunReads = 0;
+  return {
+    send: async (request) => {
+      const url = request.url;
+      const respond = (status: number, body: unknown) => ({ status, body });
+      if (url.includes("/actions/runs")) {
+        const path = url.split("?")[0] ?? url;
+        if (
+          /\/actions\/runs\/\d+\/attempts\/\d+\/jobs$/u.test(path) ||
+          /\/actions\/runs\/\d+\/jobs$/u.test(path)
+        ) {
+          return respond(200, { total_count: 0, jobs: [] });
+        }
+        if (/\/actions\/runs\/\d+\/attempts$/u.test(path)) {
+          return respond(200, { total_count: 0, workflow_runs: [] });
+        }
+        return respond(200, { total_count: 0, workflow_runs: [] });
+      }
+      if (url.includes("/check-runs")) {
+        checkRunReads += 1;
+        if (checkRunReads <= options.pendingReads) {
+          return respond(200, {
+            total_count: 1,
+            check_runs: [
+              { id: 8301, name: "CI / test", status: "in_progress", conclusion: null },
+            ],
+          });
+        }
+        if (!url.includes(options.headSha)) {
+          return respond(200, {
+            total_count: 1,
+            check_runs: [
+              { id: 8302, name: "CI / test", status: "completed", conclusion: "success" },
+            ],
+          });
+        }
+        return respond(200, {
+          total_count: 1,
+          check_runs: [{ id: 8301, name: "CI / test", status: "completed", conclusion: "failure" }],
+        });
+      }
+      if (url.includes("/issues/")) {
+        const number = Number(/\/issues\/(\d+)/u.exec(url)?.[1] ?? 347);
+        return respond(200, {
+          number,
+          title: "Parity held tail",
+          state: "open",
+          labels: [],
+          updated_at: "2026-11-19T00:00:00Z",
+        });
+      }
+      if (url.includes("/pulls?")) {
+        return respond(200, [
+          {
+            number: 347,
+            state: "open",
+            head: { ref: "feat/GH-347/parity", sha: options.headSha },
+            base: { ref: "main-tools" },
+            commits: 1,
+            changed_files: 1,
+          },
+        ]);
+      }
+      if (url.includes("/pulls/")) {
+        return respond(200, {
+          number: 347,
+          state: "open",
+          draft: false,
+          head: { ref: "feat/GH-347/parity", sha: options.headSha },
+          base: { ref: "main-tools" },
+          commits: 1,
+          changed_files: 1,
+          mergeable: true,
+          mergeable_state: "clean",
+        });
+      }
+      if (url.includes("/commits/")) return respond(200, { sha: options.headSha });
+      if (url.includes("/git/ref") || url.includes("/branches/")) {
+        return respond(200, { object: { sha: "b".repeat(40) } });
+      }
+      return respond(200, { items: [] });
+    },
+  };
+};
+
+const heldPayloadsOf = (harness: ParityHarness): readonly Record<string, unknown>[] => {
+  const records = harness.store.readRecords("merge.held-landing:");
+  if (records.ok !== true) return [];
+  return records.value.records
+    .filter((record) => record.kind === "merge.held-landing")
+    .map((record) => {
+      const payload = record.payload;
+      if (typeof payload !== "object" || payload === null) return {};
+      return payload as Record<string, unknown>;
+    });
+};
+
+describe("GH-568 PR-tail push bounded wait timeline", () => {
+  test("polls within lane.ci-wait, evaluates once terminal, then waits through the budget at the refresh cadence without changing the pushed verdict", async () => {
+    const guarded = createGuardedRunner({ head: HEAD, push: accepted });
+    const harness = createParityHarness({
+      label: "lane-push-held-wait",
+      localHead: HEAD,
+      guarded,
+      transport: pushTailTransport({ headSha: HEAD, pendingReads: 1 }),
+    });
+    try {
+      rewritePushConfig(harness, 20_000, 600);
+      seedPrWorkflow(harness, REF, harness.clock.nowMs() - 60_000);
+      const run = await harness.run(["push", REF, "--json"]);
+      expect(run.exit, run.stderr).toBe(0);
+      const lanePush = lanePushOf(run.envelope?.data as Record<string, unknown> | undefined);
+      expect(lanePush.verdict).toBe("pushed");
+      expect(lanePush.head).toBe(HEAD);
+      expect(harness.waits).toEqual([
+        { ms: 10_000, reason: "terminate-grace" },
+        { ms: 300_000, reason: "terminate-grace" },
+        { ms: 300_000, reason: "terminate-grace" },
+      ]);
+      const held = heldPayloadsOf(harness);
+      expect(held).toHaveLength(1);
+      expect(held[0]).toMatchObject({
+        changeRef: REF,
+        headSha: HEAD,
+        status: "held",
+        failureClass: "own",
+        failingChecks: ["CI / test"],
+      });
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("a non-terminal pushed head stops at lane.ci-wait, appends nothing and keeps the pushed verdict", async () => {
+    const guarded = createGuardedRunner({ head: HEAD, push: accepted });
+    const harness = createParityHarness({
+      label: "lane-push-still-pending",
+      localHead: HEAD,
+      guarded,
+      transport: pushTailTransport({ headSha: HEAD, pendingReads: 99 }),
+    });
+    try {
+      rewritePushConfig(harness, 20_000, 600);
+      seedPrWorkflow(harness, REF, harness.clock.nowMs() - 60_000);
+      const run = await harness.run(["push", REF, "--json"]);
+      expect(run.exit, run.stderr).toBe(0);
+      const lanePush = lanePushOf(run.envelope?.data as Record<string, unknown> | undefined);
+      expect(lanePush.verdict).toBe("pushed");
+      expect(lanePush.head).toBe(HEAD);
+      expect(harness.waits).toEqual([
+        { ms: 10_000, reason: "terminate-grace" },
+        { ms: 10_000, reason: "terminate-grace" },
+      ]);
+      expect(heldPayloadsOf(harness)).toHaveLength(0);
     } finally {
       harness.dispose();
     }

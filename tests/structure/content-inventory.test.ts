@@ -630,6 +630,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/app/dispatch-lane-push.ts": ["runDispatchLanePush"],
   "core/src/app/dispatch-lane-sync.ts": ["runLaneSync"],
+  "core/src/app/merge-held-landing.ts": [
+    "deriveCiFailureEvidence",
+    "evaluateHeldLanding",
+    "failingChecksOfPage",
+    "isGreenCheckRunPage",
+  ],
   "adapters/src/file/dispatch-authority.ts": [
     "dispatchAuthorityDocumentName",
     "dualRunDispatchAuthority",
@@ -1358,6 +1364,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "CI_FAILURE_CLASSIFIER_BASES",
     "HELD_EVIDENCE_REFRESH_MS",
     "MERGE_EVIDENCE_ATTEMPT_LIMIT",
+    "MERGE_EVIDENCE_ATTEMPTS_LIST_READS",
+    "MERGE_EVIDENCE_JOBS_READS",
     "MERGE_EVIDENCE_MAX_REQUESTS",
     "MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET",
     "MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT",
@@ -4666,6 +4674,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "normalizeReviewThreads",
     "normalizeThreadResolution",
     "normalizeWorkItemObservation",
+    "normalizeWorkflowJobPage",
+    "normalizeWorkflowRunPage",
   ],
   "adapters/src/github/thread-discussion.ts": [
     "GITHUB_THREAD_DISCUSSION_MAX_BODY_BYTES",

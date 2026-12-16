@@ -3,16 +3,19 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readCiWorkflowJobNames } from "../../packages/adapters/src/file/ci-workflow";
+import type { VerifyCommandRuntime } from "../../packages/cli/src/commands/verify";
 import type { PipelineRun } from "../../packages/core/src/contracts/index";
 import { evaluateVerifyGates } from "../../packages/core/src/domain/index";
 import {
   baseFacts,
   clone,
   EXPECTED_JOBS,
+  REMOTE_SHA,
   request,
   run,
   withReadError,
 } from "../fixtures/verify-gates/cases/facts";
+import { combinedRuntime, runVerify } from "../fixtures/verify-gates/cases/harness";
 
 const ci = (facts: ReturnType<typeof baseFacts>) => evaluateVerifyGates(facts).gates[1];
 
@@ -300,5 +303,68 @@ describe("TC-VGATES-025/026 workflow extraction and validation", () => {
         expect(ci(facts).reason, file).toBe("ci-expected-jobs-invalid");
       }
     }
+  });
+});
+
+describe("GH-568 held-landing hook on the verify gates battery path", () => {
+  test("the battery path invokes the held-landing hook after the verification append on pass", async () => {
+    const order: string[] = [];
+    const calls: Array<{ readonly changeRef: string; readonly headSha: string; readonly overall: string }> =
+      [];
+    const base = combinedRuntime({
+      appendVerification: () => {
+        order.push("append");
+        return { ok: true };
+      },
+    });
+    const runtime: VerifyCommandRuntime = {
+      ...base,
+      gates: {
+        ...base.gates,
+        afterBatteryEvaluation: async (input) => {
+          order.push(`after:${input.overall}`);
+          calls.push(input);
+        },
+      },
+    };
+    const result = await runVerify(runtime, ["gates", "GH-178"]);
+    expect(result.exitCode).toBe(0);
+    expect(order).toEqual(["append", "after:pass"]);
+    expect(calls).toEqual([{ changeRef: "GH-178", headSha: REMOTE_SHA, overall: "pass" }]);
+  });
+
+  test("the hook runs on a red battery outcome and a throwing hook never changes the verdict", async () => {
+    const redFacts = clone(baseFacts());
+    const badRuns = EXPECTED_JOBS.map((name) =>
+      name === EXPECTED_JOBS[0] ? run(name, "failed") : run(name, "succeeded"),
+    );
+    redFacts.checkRuns = { ok: true, value: { items: badRuns, pageItemCount: badRuns.length } };
+    const calls: string[] = [];
+    const base = combinedRuntime({ facts: redFacts });
+    const runtime: VerifyCommandRuntime = {
+      ...base,
+      gates: {
+        ...base.gates,
+        afterBatteryEvaluation: async (input) => {
+          calls.push(input.overall);
+        },
+      },
+    };
+    const result = await runVerify(runtime, ["gates", "GH-178"]);
+    expect(result.exitCode).toBe(1);
+    expect(calls).toEqual(["fail"]);
+
+    const throwing = combinedRuntime();
+    const throwingRuntime: VerifyCommandRuntime = {
+      ...throwing,
+      gates: {
+        ...throwing.gates,
+        afterBatteryEvaluation: async () => {
+          throw new Error("held hook cannot gate verify");
+        },
+      },
+    };
+    const passed = await runVerify(throwingRuntime, ["gates", "GH-178"]);
+    expect(passed.exitCode).toBe(0);
   });
 });

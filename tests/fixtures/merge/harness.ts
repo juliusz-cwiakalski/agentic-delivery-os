@@ -226,6 +226,8 @@ export type MergeHarnessOptions = {
   readonly appendWaiverFault?: string;
   readonly appendTransactionFault?: string;
   readonly auditIdentity?: { readonly kind: "claimed"; readonly value: string };
+  /** The recorded ci-green failure hook (GH-568 API-07); absent leaves it unwired. */
+  readonly afterRecordedCiGreenFailure?: MergeTransactionPorts["afterRecordedCiGreenFailure"];
 };
 
 /** One harness handle. */
@@ -548,6 +550,9 @@ export const createMergeHarness = (options: MergeHarnessOptions = {}): MergeHarn
         outcome: "read" as const,
         names: baseCheckRuns().items.map((run) => run.pipelineName),
       },
+    ...(options.afterRecordedCiGreenFailure === undefined
+      ? {}
+      : { afterRecordedCiGreenFailure: options.afterRecordedCiGreenFailure }),
     readChangeRecordAtHead: async (headSha: string) => {
       counts.recordReads += 1;
       // The bounded local read issues at most two fixed-argv git invocations

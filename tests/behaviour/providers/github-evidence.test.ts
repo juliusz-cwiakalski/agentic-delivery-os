@@ -15,8 +15,16 @@ import {
   GITHUB_LOG_EXCERPT_MAX_BYTES,
   type GithubLogExcerptOptions,
 } from "../../../packages/adapters/src/github/log-excerpt";
+import {
+  normalizeWorkflowJobPage,
+  normalizeWorkflowRunPage,
+} from "../../../packages/adapters/src/github/normalize";
 import { redact } from "../../../packages/cli/src/output/serialize";
-import type { ExternalSystemInstance } from "../../../packages/core/src/contracts/index";
+import {
+  MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET,
+  MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT,
+  type ExternalSystemInstance,
+} from "../../../packages/core/src/contracts/index";
 import { fixtureBrand } from "../../fixtures/credentials/cases";
 import { createFixtureTransport, isRecord, readJson, recordField, requireValue } from "./support";
 
@@ -328,5 +336,310 @@ describe("TC-CHECK-012 the cap is fixed and not caller-tunable", () => {
     expect(value.byteLength).toBe(GITHUB_LOG_EXCERPT_MAX_BYTES);
     expect(value.excerpt.length).toBe(GITHUB_LOG_EXCERPT_MAX_BYTES);
     expect(value.truncated).toBe(true);
+  });
+});
+
+describe("GH-568 workflow-run evidence normalization and bounded allocation", () => {
+  const workflowTransport = (
+    router: (url: string) => { readonly status: number; readonly body: unknown } | undefined,
+  ) => {
+    const requests: string[] = [];
+    const transport = {
+      send: async (request: { readonly url: string; readonly method: string }) => {
+        requests.push(request.url);
+        return router(request.url) ?? { status: 404, body: { message: "unexpected request" } };
+      },
+    };
+    return { transport, requests };
+  };
+
+  test("workflow run and job pages normalize fields and reject malformed payloads", () => {
+    const runs = normalizeWorkflowRunPage({
+      total_count: 2,
+      workflow_runs: [
+        {
+          id: 800,
+          name: "CI",
+          status: "completed",
+          conclusion: "failure",
+          head_sha: SHA,
+          run_attempt: 2,
+          created_at: "2026-11-19T10:00:00Z",
+          updated_at: "2026-11-19T10:05:00Z",
+        },
+        { id: 801, name: "Lint", status: "in_progress" },
+      ],
+    });
+    expect(runs.ok).toBe(true);
+    if (runs.ok) {
+      expect(runs.value.totalCount).toBe(2);
+      expect(runs.value.items).toEqual([
+        {
+          id: "800",
+          name: "CI",
+          runAttempt: 2,
+          status: "completed",
+          conclusion: "failure",
+          headSha: SHA,
+          createdAt: "2026-11-19T10:00:00Z",
+          updatedAt: "2026-11-19T10:05:00Z",
+        },
+        { id: "801", name: "Lint", runAttempt: 1, status: "in_progress" },
+      ]);
+    }
+    expect(normalizeWorkflowRunPage({ workflow_runs: "not-array" }).ok).toBe(false);
+    expect(normalizeWorkflowRunPage({ workflow_runs: [{ id: 1, name: "CI" }] }).ok).toBe(false);
+
+    const jobs = normalizeWorkflowJobPage({
+      total_count: 2,
+      jobs: [
+        { name: "test", status: "completed", conclusion: "success" },
+        { name: "lint", status: "queued" },
+      ],
+    });
+    expect(jobs.ok).toBe(true);
+    if (jobs.ok) {
+      expect(jobs.value.totalCount).toBe(2);
+      expect(jobs.value.items).toEqual([
+        { name: "test", status: "completed", conclusion: "success" },
+        { name: "lint", status: "queued" },
+      ]);
+    }
+    expect(normalizeWorkflowJobPage({ jobs: {} }).ok).toBe(false);
+    expect(normalizeWorkflowJobPage({ jobs: [{ status: "completed" }] }).ok).toBe(false);
+  });
+
+  test("readWorkflowRunEvidence prioritizes the failing-check run and bounds requests to 1 runs + 3 attempts + 5 jobs reads", async () => {
+    const repo = `/repos/${repository.owner}/${repository.name}`;
+    const runsUrl = `${instance.baseUrl}${repo}/actions/runs?head_sha=${SHA}&per_page=${String(MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT)}`;
+    const runs = [
+      {
+        id: 1,
+        name: "Zeta",
+        status: "completed",
+        conclusion: "success",
+        head_sha: SHA,
+        run_attempt: 1,
+        updated_at: "2026-11-19T10:00:00Z",
+      },
+      {
+        id: 2,
+        name: "CI",
+        status: "completed",
+        conclusion: "failure",
+        head_sha: SHA,
+        run_attempt: 2,
+        updated_at: "2026-11-18T10:00:00Z",
+      },
+      {
+        id: 3,
+        name: "Alpha",
+        status: "completed",
+        conclusion: "success",
+        head_sha: SHA,
+        run_attempt: 1,
+        updated_at: "2026-11-20T10:00:00Z",
+      },
+      {
+        id: 4,
+        name: "Beta",
+        status: "completed",
+        conclusion: "success",
+        head_sha: SHA,
+        run_attempt: 1,
+        updated_at: "2026-11-17T10:00:00Z",
+      },
+    ];
+    const nameFor = (id: string): string =>
+      id === "2" ? "CI" : id === "3" ? "Alpha" : id === "1" ? "Zeta" : "Beta";
+    const attemptsFor = (id: string) => ({
+      total_count: 2,
+      workflow_runs: [
+        {
+          id: Number(id),
+          name: nameFor(id),
+          status: "completed",
+          conclusion: "failure",
+          head_sha: SHA,
+          run_attempt: 2,
+        },
+        {
+          id: Number(id),
+          name: nameFor(id),
+          status: "completed",
+          conclusion: "failure",
+          head_sha: SHA,
+          run_attempt: 1,
+        },
+      ],
+    });
+    const jobsFor = (url: string) => {
+      const attempt = /\/attempts\/(\d+)\/jobs/u.exec(url)?.[1];
+      const runId = /\/actions\/runs\/(\d+)\/attempts\//u.exec(url)?.[1];
+      if (runId === "2" && attempt === "2") {
+        return {
+          total_count: 1,
+          jobs: [{ name: "test", status: "completed", conclusion: "success" }],
+        };
+      }
+      if (runId === "2" && attempt === "1") {
+        return {
+          total_count: 1,
+          jobs: [{ name: "test", status: "completed", conclusion: "failure" }],
+        };
+      }
+      return { total_count: 1, jobs: [{ name: "other", status: "completed", conclusion: "success" }] };
+    };
+    const { transport, requests } = workflowTransport((url) => {
+      if (url === runsUrl) return { status: 200, body: { total_count: 4, workflow_runs: runs } };
+      if (url.includes("/attempts?")) {
+        const runId = /\/actions\/runs\/(\d+)\/attempts\?/u.exec(url)?.[1] ?? "";
+        return { status: 200, body: attemptsFor(runId) };
+      }
+      if (/\/attempts\/\d+\/jobs\?/u.test(url)) return { status: 200, body: jobsFor(url) };
+      return undefined;
+    });
+    const client = createGitHubClient({ instance, credentials, repository, transport });
+    const result = await client.readWorkflowRunEvidence(SHA, 50, {
+      failingChecks: ["CI / test"],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.requestsUsed).toBe(MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET);
+    expect(result.value.truncated).toBe(true);
+    expect(result.value.rerunPassedChecks).toEqual(["test"]);
+    const attemptsRequests = requests.filter((url) => url.includes("/attempts?"));
+    const jobsRequests = requests.filter((url) => /\/attempts\/\d+\/jobs\?/u.test(url));
+    expect(requests[0]).toBe(runsUrl);
+    expect(attemptsRequests).toHaveLength(3);
+    expect(attemptsRequests[0]).toContain("/actions/runs/2/attempts");
+    expect(attemptsRequests[1]).toContain("/actions/runs/3/attempts");
+    expect(attemptsRequests[2]).toContain("/actions/runs/1/attempts");
+    expect(jobsRequests).toHaveLength(5);
+    expect(jobsRequests[0]).toContain("/actions/runs/2/attempts/2/jobs");
+    expect(jobsRequests[1]).toContain("/actions/runs/2/attempts/1/jobs");
+  });
+
+  test("readWorkflowRunEvidence maps startup_failure and unavailable or truncated responses", async () => {
+    const repo = `/repos/${repository.owner}/${repository.name}`;
+    const runsUrl = `${instance.baseUrl}${repo}/actions/runs?head_sha=${SHA}&per_page=${String(MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT)}`;
+    const startupTransport = workflowTransport((url) => {
+      if (url === runsUrl) {
+        return {
+          status: 200,
+          body: {
+            total_count: 1,
+            workflow_runs: [
+              {
+                id: 900,
+                name: "CI",
+                status: "completed",
+                conclusion: "startup_failure",
+                head_sha: SHA,
+                run_attempt: 1,
+              },
+            ],
+          },
+        };
+      }
+      if (url.includes("/attempts?")) {
+        return { status: 200, body: { total_count: 0, workflow_runs: [] } };
+      }
+      if (/\/attempts\/\d+\/jobs\?/u.test(url)) {
+        return { status: 200, body: { total_count: 0, jobs: [] } };
+      }
+      return undefined;
+    });
+    const startup = await createGitHubClient({
+      instance,
+      credentials,
+      repository,
+      transport: startupTransport.transport,
+    }).readWorkflowRunEvidence(SHA);
+    expect(startup.ok).toBe(true);
+    if (startup.ok) {
+      expect(startup.value.workflowStartFailed).toBe(true);
+      expect(startup.value.startupFailureWorkflows).toEqual(["CI"]);
+      expect(startup.value.truncated).toBe(false);
+      expect(startup.value.requestsUsed).toBeLessThanOrEqual(
+        MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET,
+      );
+    }
+
+    const unavailable = await createGitHubClient({
+      instance,
+      credentials,
+      repository,
+      transport: workflowTransport(() => ({ status: 503, body: { message: "unavailable" } }))
+        .transport,
+    }).readWorkflowRunEvidence(SHA);
+    expect(unavailable.ok).toBe(false);
+    if (!unavailable.ok) expect(unavailable.code).toBe("provider.payload.invalid");
+
+    const malformed = await createGitHubClient({
+      instance,
+      credentials,
+      repository,
+      transport: workflowTransport(() => ({ status: 200, body: { workflow_runs: "not-array" } }))
+        .transport,
+    }).readWorkflowRunEvidence(SHA);
+    expect(malformed.ok).toBe(false);
+
+    const saturatedTransport = workflowTransport((url) => {
+      if (url === runsUrl) {
+        return {
+          status: 200,
+          body: {
+            total_count: 11,
+            workflow_runs: [
+              {
+                id: 700,
+                name: "CI",
+                status: "completed",
+                conclusion: "success",
+                head_sha: SHA,
+                run_attempt: 1,
+              },
+            ],
+          },
+        };
+      }
+      if (url.includes("/attempts?")) {
+        return {
+          status: 200,
+          body: {
+            total_count: 1,
+            workflow_runs: [
+              {
+                id: 700,
+                name: "CI",
+                status: "completed",
+                conclusion: "success",
+                head_sha: SHA,
+                run_attempt: 1,
+              },
+            ],
+          },
+        };
+      }
+      if (/\/attempts\/\d+\/jobs\?/u.test(url)) {
+        return {
+          status: 200,
+          body: {
+            total_count: 1,
+            jobs: [{ name: "test", status: "completed", conclusion: "success" }],
+          },
+        };
+      }
+      return undefined;
+    });
+    const saturated = await createGitHubClient({
+      instance,
+      credentials,
+      repository,
+      transport: saturatedTransport.transport,
+    }).readWorkflowRunEvidence(SHA);
+    expect(saturated.ok).toBe(true);
+    if (saturated.ok) expect(saturated.value.truncated).toBe(true);
   });
 });

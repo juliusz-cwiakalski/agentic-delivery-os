@@ -30,6 +30,7 @@
     "src/app/loop-corroborator.ts",
     "src/app/loop-session.ts",
     "src/app/loop-supervisor.ts",
+    "src/app/merge-held-landing.ts",
     "src/app/outbox-drainer.ts",
     "src/app/outbox.ts",
     "src/app/polling.ts",

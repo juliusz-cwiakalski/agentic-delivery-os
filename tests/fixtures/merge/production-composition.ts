@@ -429,6 +429,7 @@ export const createMergeProductionHarness = (
         },
       },
       configurationFs,
+      clock: { nowMs: () => Date.parse(clockIso()), nowIso: () => clockIso() },
       ...(options.stateStoreWrap === undefined ? {} : { stateStoreWrap: options.stateStoreWrap }),
     });
     return composer(brand);
