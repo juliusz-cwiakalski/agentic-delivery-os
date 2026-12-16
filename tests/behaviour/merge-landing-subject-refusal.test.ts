@@ -389,6 +389,7 @@ describe("TC-REFUSE-001 the command surface still declares no landing-subject in
         "--dry-run",
         "--reland",
         "--waive",
+        "--waive-fix-ticket",
         "--waive-reason",
         "--waived-by",
       ]);

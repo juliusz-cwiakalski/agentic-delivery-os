@@ -1980,12 +1980,45 @@ export type MergeCommandComposition = {
     | { readonly ok: true; readonly request: DeliveryRequest }
     | { readonly ok: false; readonly code: string }
   >;
+  /** GH-568 AC-05: the explicit ci-green waiver classifier read. */
+  readonly readCiFailureEvidence?: MergeTransactionPorts["readCiFailureEvidence"];
+  /** GH-568 AC-06: the fix-ticket listing capability gap, when unsupported. */
+  readonly readFixTicketListingGap?: MergeTransactionPorts["readFixTicketListingGap"];
+  /** GH-568 AC-06: the one bounded fix-ticket listing comment writer. */
+  readonly writeFixTicketListing?: MergeTransactionPorts["writeFixTicketListing"];
   readonly ownerPrincipal?: string | undefined;
   readonly baseRef?: string;
   readonly branch?: string;
   readonly nowIso: () => string;
   readonly nowMs: () => number;
   readonly newFenceToken: () => string;
+};
+
+const mergeInvocationQueues = new Map<string, Promise<void>>();
+
+/**
+ * One in-process FIFO gate per (store identity, change ref) so concurrent
+ * merge invocations sharing a state location serialize their whole transaction
+ * (GH-568 AC-14): one listing comment, one waiver record, one landing.
+ */
+const serializeMergeInvocation = async <T>(
+  key: string,
+  run: () => Promise<T>,
+): Promise<T> => {
+  const previous = mergeInvocationQueues.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const tail = previous.then(() => gate);
+  mergeInvocationQueues.set(key, tail);
+  await previous;
+  try {
+    return await run();
+  } finally {
+    release();
+    if (mergeInvocationQueues.get(key) === tail) mergeInvocationQueues.delete(key);
+  }
 };
 
 /**
@@ -1996,7 +2029,17 @@ export const createMergeCommandRuntime = (
   composition: MergeCommandComposition,
 ): MergeCommandRuntime => {
   const policy = OWNER_GATE_SLA_POLICY;
+  const storeIdentity = (
+    composition as {
+      readonly store?: {
+        readonly identity?: { readonly stateDirectory?: string; readonly workspaceId?: string };
+      };
+    }
+  ).store?.identity;
+  const serializationScope = `${storeIdentity?.stateDirectory ?? "-"}:${storeIdentity?.workspaceId ?? "-"}`;
   return {
+    runSerialized: (changeRef, run) =>
+      serializeMergeInvocation(`${serializationScope}:${changeRef}`, run),
     readConfig: () => {
       const values = composition.values();
       const merge = values.merge;
@@ -2105,6 +2148,15 @@ export const createMergeCommandRuntime = (
       readBaseContainment: (sha) =>
         composition.git.isContained(sha, composition.baseRef ?? "main-tools"),
       readLandingGap: () => composition.landingGap(),
+      ...(composition.readCiFailureEvidence === undefined
+        ? {}
+        : { readCiFailureEvidence: composition.readCiFailureEvidence }),
+      ...(composition.readFixTicketListingGap === undefined
+        ? {}
+        : { readFixTicketListingGap: composition.readFixTicketListingGap }),
+      ...(composition.writeFixTicketListing === undefined
+        ? {}
+        : { writeFixTicketListing: composition.writeFixTicketListing }),
       land: (input) => composition.land(input),
       deleteBranch: async (input) => {
         if (input.branch === undefined) return "failed";

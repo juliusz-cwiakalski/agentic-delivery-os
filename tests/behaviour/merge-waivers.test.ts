@@ -7,12 +7,14 @@ import { describe, expect, test } from "bun:test";
 import { MERGE_WAIVER_SCHEMA } from "../../packages/core/src/contracts/index";
 import { authorizeMergeWaiver } from "../../packages/core/src/domain/merge-waiver";
 import {
+  baseCheckRuns,
   baseWorkItem,
   createMergeHarness,
   MERGE_CLOCK_ISO,
   MERGE_CLOCK_MS,
   MERGE_LANDING_SHA,
   verificationRecord,
+  waiverRecord,
 } from "../fixtures/merge/harness";
 
 const MINUTE = 60_000;
@@ -43,6 +45,38 @@ const gatedRecord = () =>
   });
 
 const authorizedFlags = ["--waive", "owner-gate", "--waived-by", "owner-principal"];
+
+const failingCiCheckRuns = (): ReturnType<typeof baseCheckRuns> => {
+  const page = baseCheckRuns();
+  return {
+    ...page,
+    items: page.items.map((run, index) =>
+      index === 0
+        ? {
+            ...run,
+            jobs: [{ jobName: run.pipelineName, jobState: "failed" as const }],
+          }
+        : run,
+    ),
+  };
+};
+
+const ciWaiverFlags = (overrides: Partial<{
+  authorizer: string | undefined;
+  reason: string | undefined;
+  fixTicket: string | undefined;
+}> = {}): string[] => {
+  const authorizer = "authorizer" in overrides ? overrides.authorizer : "reviewer-principal";
+  const reason = "reason" in overrides ? overrides.reason : "systemic CI failure";
+  const fixTicket = "fixTicket" in overrides ? overrides.fixTicket : "GH-900";
+  return [
+    "--waive",
+    "ci-green",
+    ...(authorizer === undefined ? [] : ["--waived-by", authorizer]),
+    ...(reason === undefined ? [] : ["--waive-reason", reason]),
+    ...(fixTicket === undefined ? [] : ["--waive-fix-ticket", fixTicket]),
+  ];
+};
 
 /** The gated record whose recorded CI verdict also reports a job not green. */
 const gatedRecordWithRedCi = (): ReturnType<typeof verificationRecord> => {
@@ -294,6 +328,277 @@ describe("TC-MERGE-021 the missing declaration is its own identity", () => {
     } finally {
       missing.cleanup();
       unauthorized.cleanup();
+    }
+  });
+});
+
+describe("GH-568 TC-05 ci-green waiver policy, refusals and additive record", () => {
+  for (const failureClass of ["systemic", "flaky", "infrastructure"] as const) {
+    test(`${failureClass}: any resolvable principal authorizes and records the audited fields`, async () => {
+      const listings: Array<{ readonly fixTicket: string; readonly body: string }> = [];
+      const harness = createMergeHarness({
+        ownerPrincipal: "owner-principal",
+        checkRuns: failingCiCheckRuns(),
+        readCiFailureEvidence: async () => ({
+          ok: true,
+          failureClass,
+          checks: ["CI / test (18)"],
+        }),
+        readFixTicketListingGap: () => undefined,
+        writeFixTicketListing: async (input) => {
+          listings.push(input);
+          return { ok: true };
+        },
+      });
+      try {
+        harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
+        const result = await harness.run([harness.ref, ...ciWaiverFlags()]);
+        expect(result.exitCode, result.stderr).toBe(0);
+        const waivers = harness.waivers();
+        expect(waivers).toHaveLength(1);
+        expect(waivers[0]).toMatchObject({
+          schema: MERGE_WAIVER_SCHEMA,
+          changeRef: "GH-301",
+          gateId: "ci-green",
+          gateClass: "ci-failure",
+          authorizer: "reviewer-principal",
+          authorizedAt: MERGE_CLOCK_ISO,
+          reason: "systemic CI failure",
+          checks: ["CI / test (18)"],
+          failureClass,
+          fixTicket: "GH-900",
+        });
+        expect(listings).toHaveLength(1);
+        expect(listings[0]?.fixTicket).toBe("GH-900");
+        expect(listings[0]?.body).toContain("GH-301");
+        expect(listings[0]?.body).toContain("reviewer-principal");
+        expect(listings[0]?.body).toContain(failureClass);
+        expect(listings[0]?.body).toContain("CI / test (18)");
+        expect(listings[0]?.body).toContain("GH-900");
+        expect(listings[0]?.body).toContain("systemic CI failure");
+        const listingIndex = harness.events.indexOf("fix-ticket-listing");
+        const waiverIndex = harness.events.indexOf("append-waiver");
+        const landingIndex = harness.events.indexOf("provider-land");
+        expect(listingIndex).toBeGreaterThanOrEqual(0);
+        expect(waiverIndex).toBeGreaterThan(listingIndex);
+        expect(landingIndex).toBeGreaterThan(waiverIndex);
+        expect(harness.transactions()[0]?.waiverRefs).toEqual(["ci-green"]);
+      } finally {
+        harness.cleanup();
+      }
+    });
+  }
+
+  test("own and unavailable-own evidence refuse every principal with own-failure-class and record nothing", async () => {
+    const principals = ["owner-principal", "reviewer-principal", "someone-else"];
+    const evidenceVariants: readonly {
+      readonly name: string;
+      readonly read?: () => Promise<
+        | { readonly ok: true; readonly failureClass: "own"; readonly checks: readonly string[] }
+        | { readonly ok: false; readonly reason: string }
+      >;
+    }[] = [
+      {
+        name: "own",
+        read: async () => ({ ok: true, failureClass: "own", checks: ["CI / test (18)"] }),
+      },
+      { name: "unavailable", read: async () => ({ ok: false, reason: "unavailable" }) },
+      { name: "absent" },
+    ];
+    for (const principal of principals) {
+      for (const variant of evidenceVariants) {
+        const listings: string[] = [];
+        const harness = createMergeHarness({
+          workItem: gatedWorkItem(),
+          ownerPrincipal: "owner-principal",
+          checkRuns: failingCiCheckRuns(),
+          ...(variant.read === undefined ? {} : { readCiFailureEvidence: variant.read }),
+          readFixTicketListingGap: () => undefined,
+          writeFixTicketListing: async (input) => {
+            listings.push(input.fixTicket);
+            return { ok: true };
+          },
+        });
+        try {
+          harness.seedVerification(gatedRecord());
+          const result = await harness.run([
+            harness.ref,
+            ...ciWaiverFlags({ authorizer: principal }),
+          ]);
+          expect(result.exitCode, `${principal}:${variant.name}`).toBe(1);
+          const error = errorOf(result);
+          expect(error?.code).toBe("merge.waiver-unauthorized");
+          expect(JSON.stringify(error ?? ""), `${principal}:${variant.name}`).toContain(
+            "own-failure-class",
+          );
+          expect(harness.waivers()).toHaveLength(0);
+          expect(harness.transactions()).toHaveLength(0);
+          expect(listings).toHaveLength(0);
+          expect(harness.counts.landing).toBe(0);
+        } finally {
+          harness.cleanup();
+        }
+      }
+    }
+  });
+
+  test("missing principal, empty reason and missing fix ticket refuse with their tokens and record nothing", async () => {
+    const cases: readonly { readonly refusal: string; readonly flags: readonly string[] }[] = [
+      {
+        refusal: "unresolvable-principal",
+        flags: ciWaiverFlags({ authorizer: undefined }),
+      },
+      {
+        refusal: "reason-required",
+        flags: ciWaiverFlags({ reason: "   " }),
+      },
+      {
+        refusal: "reason-required",
+        flags: ciWaiverFlags({ reason: undefined }),
+      },
+      {
+        refusal: "fix-ticket-required",
+        flags: ciWaiverFlags({ fixTicket: undefined }),
+      },
+    ];
+    for (const testCase of cases) {
+      const listings: string[] = [];
+      const harness = createMergeHarness({
+        workItem: gatedWorkItem(),
+        ownerPrincipal: "owner-principal",
+        checkRuns: failingCiCheckRuns(),
+        readCiFailureEvidence: async () => ({
+          ok: true,
+          failureClass: "systemic",
+          checks: ["CI / test (18)"],
+        }),
+        readFixTicketListingGap: () => undefined,
+        writeFixTicketListing: async (input) => {
+          listings.push(input.fixTicket);
+          return { ok: true };
+        },
+      });
+      try {
+        harness.seedVerification(gatedRecord());
+        const result = await harness.run([harness.ref, ...testCase.flags]);
+        expect(result.exitCode, testCase.refusal).toBe(1);
+        const error = errorOf(result);
+        expect(error?.code).toBe("merge.waiver-unauthorized");
+        expect(JSON.stringify(error ?? ""), testCase.refusal).toContain(testCase.refusal);
+        expect(harness.waivers()).toHaveLength(0);
+        expect(harness.transactions()).toHaveLength(0);
+        expect(listings).toHaveLength(0);
+        expect(harness.counts.landing).toBe(0);
+      } finally {
+        harness.cleanup();
+      }
+    }
+  });
+
+  test("malformed fix-ticket references are refused at grammar time (OQ-01)", async () => {
+    const harness = createMergeHarness({
+      workItem: gatedWorkItem(),
+      ownerPrincipal: "owner-principal",
+      readCiFailureEvidence: async () => ({
+        ok: true,
+        failureClass: "systemic",
+        checks: ["CI / test (18)"],
+      }),
+    });
+    try {
+      for (const bad of [
+        "   ",
+        "feature-branch",
+        "GH-900/slug",
+        "https://github.com/owner/repo/issues/900",
+        "900",
+      ]) {
+        const result = await harness.run([
+          harness.ref,
+          ...ciWaiverFlags({ fixTicket: bad }),
+        ]);
+        expect(result.exitCode, JSON.stringify(bad)).toBe(1);
+        expect(errorOf(result)?.code, JSON.stringify(bad)).toBe("input.value.rejected");
+        expect(harness.waivers()).toHaveLength(0);
+      }
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  test("dry-run evaluates authorization and writes no listing, waiver or landing", async () => {
+    const listings: string[] = [];
+    const harness = createMergeHarness({
+      ownerPrincipal: "owner-principal",
+      checkRuns: failingCiCheckRuns(),
+      readCiFailureEvidence: async () => ({
+        ok: true,
+        failureClass: "systemic",
+        checks: ["CI / test (18)"],
+      }),
+      readFixTicketListingGap: () => undefined,
+      writeFixTicketListing: async (input) => {
+        listings.push(input.fixTicket);
+        return { ok: true };
+      },
+    });
+    try {
+      harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
+      const result = await harness.run([harness.ref, ...ciWaiverFlags(), "--dry-run"]);
+      expect(result.exitCode, result.stderr).toBe(0);
+      const authorizations = (result.envelope?.data as {
+        readonly authorizations?: readonly Record<string, unknown>[];
+      } | undefined)?.authorizations;
+      expect(authorizations?.[0]).toMatchObject({
+        gateId: "ci-green",
+        authorized: true,
+        gateClass: "ci-failure",
+      });
+      expect(listings).toHaveLength(0);
+      expect(harness.waivers()).toHaveLength(0);
+      expect(harness.transactions()).toHaveLength(0);
+      expect(harness.counts.landing).toBe(0);
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  test("legacy owner-gate and extended ci-green waiver records both round-trip while owner-gate shape stays unchanged", () => {
+    const harness = createMergeHarness({
+      workItem: gatedWorkItem(),
+      ownerPrincipal: "owner-principal",
+    });
+    try {
+      harness.seedWaiver(waiverRecord());
+      harness.seedWaiver(
+        waiverRecord({
+          gateId: "ci-green",
+          gateClass: "ci-failure",
+          checks: ["CI / test (18)"],
+          failureClass: "systemic",
+          fixTicket: "GH-900",
+          reason: "systemic CI failure",
+        }),
+      );
+      const records = harness.waivers();
+      expect(records).toHaveLength(2);
+      expect(records[0]).toMatchObject({
+        gateId: "owner-gate",
+        gateClass: "owner-review",
+      });
+      expect(Object.hasOwn(records[0] ?? {}, "checks")).toBe(false);
+      expect(Object.hasOwn(records[0] ?? {}, "failureClass")).toBe(false);
+      expect(Object.hasOwn(records[0] ?? {}, "fixTicket")).toBe(false);
+      expect(records[1]).toMatchObject({
+        schema: MERGE_WAIVER_SCHEMA,
+        gateId: "ci-green",
+        gateClass: "ci-failure",
+        checks: ["CI / test (18)"],
+        failureClass: "systemic",
+        fixTicket: "GH-900",
+      });
+    } finally {
+      harness.cleanup();
     }
   });
 });

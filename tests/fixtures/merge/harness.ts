@@ -228,6 +228,12 @@ export type MergeHarnessOptions = {
   readonly auditIdentity?: { readonly kind: "claimed"; readonly value: string };
   /** The recorded ci-green failure hook (GH-568 API-07); absent leaves it unwired. */
   readonly afterRecordedCiGreenFailure?: MergeTransactionPorts["afterRecordedCiGreenFailure"];
+  /** GH-568 AC-05: the explicit ci-green waiver classifier read. */
+  readonly readCiFailureEvidence?: MergeTransactionPorts["readCiFailureEvidence"];
+  /** GH-568 AC-06: the fix-ticket listing capability gap, when unsupported. */
+  readonly readFixTicketListingGap?: MergeTransactionPorts["readFixTicketListingGap"];
+  /** GH-568 AC-06: the one bounded fix-ticket listing comment writer. */
+  readonly writeFixTicketListing?: MergeTransactionPorts["writeFixTicketListing"];
 };
 
 /** One harness handle. */
@@ -553,6 +559,20 @@ export const createMergeHarness = (options: MergeHarnessOptions = {}): MergeHarn
     ...(options.afterRecordedCiGreenFailure === undefined
       ? {}
       : { afterRecordedCiGreenFailure: options.afterRecordedCiGreenFailure }),
+    ...(options.readCiFailureEvidence === undefined
+      ? {}
+      : { readCiFailureEvidence: options.readCiFailureEvidence }),
+    ...(options.readFixTicketListingGap === undefined
+      ? {}
+      : { readFixTicketListingGap: options.readFixTicketListingGap }),
+    ...(options.writeFixTicketListing === undefined
+      ? {}
+      : {
+          writeFixTicketListing: async (input: { readonly fixTicket: string; readonly body: string }) => {
+            events.push("fix-ticket-listing");
+            return options.writeFixTicketListing!(input);
+          },
+        }),
     readChangeRecordAtHead: async (headSha: string) => {
       counts.recordReads += 1;
       // The bounded local read issues at most two fixed-argv git invocations
@@ -609,7 +629,25 @@ export const createMergeHarness = (options: MergeHarnessOptions = {}): MergeHarn
     restoreCheckout: (baseRef) => recordingGit.restoreCheckout(baseRef),
   });
 
-  const runtime: MergeCommandRuntime = { readConfig, createPorts };
+  let invocationQueue: Promise<void> = Promise.resolve();
+  const runSerialized = async <T>(
+    _changeRef: string,
+    action: () => Promise<T>,
+  ): Promise<T> => {
+    const previous = invocationQueue;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    invocationQueue = previous.then(() => gate);
+    await previous;
+    try {
+      return await action();
+    } finally {
+      release();
+    }
+  };
+  const runtime: MergeCommandRuntime = { readConfig, createPorts, runSerialized };
 
   const run = async (
     args: readonly string[] = [],

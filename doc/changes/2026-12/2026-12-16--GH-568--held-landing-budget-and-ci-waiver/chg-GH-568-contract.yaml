@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-568"
-revision: 23
+revision: 24
 generatedBy: "contract path-sync@0.1.0"
 title: "A held landing has a time budget and a non-own CI failure can be waived with a fix-ticket record"
 kind: "feature"
@@ -430,6 +430,14 @@ work:
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - {path: "tests/structure/port-contract-inventory.test.ts", access: "read"}
         - "tests/behaviour/merge-ledger-append-concurrency.test.ts"
+        - "doc/spec/features/feature-result-contract.md"
+        - "tests/behaviour/merge-landing-metadata.test.ts"
+        - "tests/behaviour/merge-landing-subject-refusal.test.ts"
+        - "tests/fixtures/events/error-table-baseline.json"
+        - "tests/fixtures/merge/golden/refusal-waiver-human.txt"
+        - "tests/fixtures/merge/golden/refusal-waiver-scripted.json"
+        - "tests/fixtures/merge/production-composition.ts"
+        - "tests/fixtures/supervise/error-table-baseline.json"
       steps:
         - id: "PH-05-S01"
           action: "Extend the waiver declaration, record and refusal vocabulary with fixTicket, checks, failureClass, the four additive refusal tokens and the ci-green class policy, reusing the existing merge.waiver-unauthorized row and updating its remediation without adding a row or domain kind"

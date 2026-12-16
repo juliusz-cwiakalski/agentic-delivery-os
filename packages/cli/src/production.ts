@@ -222,6 +222,7 @@ import {
   declaredBindingEntries,
   declaredPathsOfScope,
   deriveChangedLiteralsReport,
+  deriveCiFailureEvidence,
   deriveLaneWorktreeEnvironment,
   deriveMessageAreas,
   deriveWorkflowShape,
@@ -433,6 +434,7 @@ import type {
   WorkflowShape,
 } from "@delivery-os/core/contracts";
 import {
+  type AdapterContract,
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   type BrandIdentity,
   boundedLaneSeats,
@@ -1351,6 +1353,12 @@ export type ProductionCompositionFacts = {
    * a recording transport so the truth read is proven without network access.
    */
   readonly githubTransport?: GithubClientOptions["transport"];
+  /**
+   * The tracker adapter capability declaration (GH-568 AC-06): production uses
+   * the GitHub adapter's own declaration; tests inject an omission to prove the
+   * fix-ticket listing refusal without recompiling the adapter.
+   */
+  readonly githubCapabilities?: AdapterContract["capabilities"];
   /**
    * The composition-edge transport selection (DM-10). Production supplies it
    * from `resolveCompositionTransportSelection`; tests and embedders may omit
@@ -5609,6 +5617,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // The merge git seam is built once so the resolution's bounded record read
     // and the transaction's mutation seam share the one injected child runner.
     const mergeGit = createGitMergeSeam({ cwd });
+    const adapterCapabilities = facts.githubCapabilities ?? GITHUB_ADAPTER_CONTRACT.capabilities;
 
     const mergeRuntimeBase = createMergeCommandRuntime({
       store,
@@ -5620,7 +5629,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       isBranchCheckedOutInLinkedWorktree: async (input) =>
         mergeGit.isBranchCheckedOutInLinkedWorktree(input),
       landingGap: () => {
-        const declared = GITHUB_ADAPTER_CONTRACT.capabilities;
+        const declared = adapterCapabilities;
         if (declared.supportedOperations.includes("merge-delivery-request")) {
           return undefined;
         }
@@ -5662,6 +5671,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // change-record read at a candidate head, and the convention-filtered
     // re-read backing. No ambient checkout branch or head participates.
     const merge = {
+      ...(mergeRuntimeBase.runSerialized === undefined
+        ? {}
+        : { runSerialized: mergeRuntimeBase.runSerialized }),
       readConfig: (changeRef: string) => {
         const configuration = mergeConfiguration();
         if (!configuration.ok) {
@@ -5681,6 +5693,58 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readContractAtHead: (headSha: string) => mergeContractAtHead(headSha, changeRef),
         readRequestDetail: (entityId?: string) => mergeRequestDetail(changeRef, entityId),
         readCiWorkflow: mergeCiWorkflow,
+        readCiFailureEvidence: async () => {
+          try {
+            const derived = await deriveCiFailureEvidence({
+              changeRef,
+              nowIso: nowIso(),
+              nowMs: nowMs(),
+              ports: heldLandingPortsFor(changeRef),
+            });
+            return derived.ok
+              ? {
+                  ok: true as const,
+                  failureClass: derived.failureClass,
+                  checks: derived.failingChecks,
+                }
+              : { ok: false as const, reason: derived.reason };
+          } catch {
+            return { ok: false as const, reason: "unavailable" as const };
+          }
+        },
+        readFixTicketListingGap: () => {
+          const declared = adapterCapabilities;
+          if (declared.supportedOperations.includes("write-comment")) return undefined;
+          return (
+            declared.declaredGaps.find((gap) => gap.operation === "write-comment")?.reason ??
+            "adapter-not-implemented"
+          );
+        },
+        writeFixTicketListing: async (input: { readonly fixTicket: string; readonly body: string }) => {
+          const issueNumber = changeRefNumberOf(input.fixTicket);
+          if (issueNumber === undefined) {
+            return { ok: false as const, code: "input.value.rejected" };
+          }
+          const written = await client.writeComment({
+            entityId: issueNumber,
+            body: input.body,
+          });
+          if (written.ok) return { ok: true as const };
+          if (written.code === "config.credential.missing") {
+            return { ok: false as const, code: "config.credential.missing" };
+          }
+          if (written.code === "provider.payload.invalid") {
+            const status = written.httpStatus;
+            if (status === 401 || status === 403) {
+              return { ok: false as const, code: "provider.auth.rejected" };
+            }
+            return { ok: false as const, code: "provider.outage" };
+          }
+          if (written.code === "provider.not-found") {
+            return { ok: false as const, code: "provider.outage" };
+          }
+          return { ok: false as const, code: mergeReadCodeOf(written) };
+        },
         afterRecordedCiGreenFailure: async (input: {
           readonly changeRef: string;
           readonly headSha: string;

@@ -19,6 +19,7 @@ import {
   MERGE_LANDING_SUBJECT_REFUSAL_REASONS,
   MERGE_REFUSAL_ATTRIBUTIONS,
   MERGE_SYNC_REQUIRED_REASONS,
+  MERGE_WAIVER_REFUSAL_REASONS,
 } from "../../packages/core/src/contracts/index";
 
 const ROOT = process.cwd();
@@ -363,5 +364,58 @@ describe("TC-MERGE-042 the merge.state-unverified remediation is pinned byte-exa
       "utf8",
     );
     expect(documented).toContain(DECLARED_HINT);
+  });
+});
+
+describe("GH-568 TC-11 ci-waiver refusal reuses merge.waiver-unauthorized with additive tokens", () => {
+  test("the row keeps its delivered identity with no new error row or domain kind", () => {
+    const row = rowOf("merge.waiver-unauthorized");
+    expect(row).toMatchObject({
+      domainKind: "merge",
+      category: "user",
+      retryable: false,
+      consequence: "not_landed",
+      projectionClass: "user-validation",
+    });
+    expect(projectExitCode(row.projectionClass)).toBe(1);
+    expect(ERROR_TABLE.filter((entry) => entry.code === "merge.waiver-unauthorized")).toHaveLength(1);
+    expect(ERROR_TABLE.filter((entry) => entry.domainKind === "merge")).toHaveLength(15);
+    expect(classifyThrown({ kind: "merge", code: "merge.waiver-unauthorized" }).code).toBe(
+      "merge.waiver-unauthorized",
+    );
+  });
+
+  test("the closed refusal vocabulary adds exactly the four CI tokens to the delivered three", () => {
+    expect(MERGE_WAIVER_REFUSAL_REASONS).toEqual([
+      "non-waivable-gate",
+      "unresolvable-principal",
+      "unauthorized-principal",
+      "own-failure-class",
+      "fix-ticket-required",
+      "reason-required",
+      "fix-ticket-listing-unsupported",
+    ]);
+    expect(MERGE_WAIVER_REFUSAL_REASONS).toHaveLength(7);
+    expect(new Set(MERGE_WAIVER_REFUSAL_REASONS).size).toBe(7);
+    const domain = readFileSync(
+      join(ROOT, "packages/core/src/domain/merge-waiver.ts"),
+      "utf8",
+    );
+    expect(domain).toContain('export type { MergeWaiverRefusalReason } from "#contracts";');
+    expect(domain).not.toContain("export type MergeWaiverRefusalReason =");
+  });
+
+  test("the machine and documented remediations name the non-own class and fix-ticket listing", () => {
+    const row = rowOf("merge.waiver-unauthorized");
+    expect(row.remediationHint).toContain("non-own failure class");
+    expect(row.remediationHint).toContain("systemic, flaky, or infrastructure");
+    expect(row.remediationHint).toContain("fix-ticket listing");
+    const documented = readFileSync(
+      join(ROOT, "doc/spec/features/feature-result-contract.md"),
+      "utf8",
+    );
+    expect(documented).toContain(
+      `| merge.waiver-unauthorized | merge | ${row.category} | ${String(row.retryable)} | ${row.consequence} | ${row.remediationHint} | ${row.projectionClass} | ${row.summary ?? ""} |`,
+    );
   });
 });
