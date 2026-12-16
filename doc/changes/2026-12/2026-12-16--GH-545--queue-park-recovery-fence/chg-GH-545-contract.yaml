@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-545"
-revision: 7
-generatedBy: "contract classify@0.1.0"
+revision: 8
+generatedBy: "contract revise@0.1.0"
 title: "Fence queue park recovery on sharded stores and complete clear-observed parks"
 kind: "fix"
 changeType: "fix"
@@ -130,7 +130,7 @@ work:
         - "tests/behaviour/queue-cli.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Extend state-shard-independence.test.ts with TC-01 asserting the no-arg fence on a sharded root holds the group-store fence, refuses a zero-wait competitor state.lock.busy while an explicit GH-999 shard fence acquires, and re-acquires after release, keeping the existing explicit-shard independence tests unchanged; extend queue-park.test.ts with TC-02 spawning two Bun processes over one sharded createStateStore root with a change shard and an expired parked provider-window park, TC-03 clear-observed clear-condition vectors for provider-window, provider-quota and preemption checking no duplicate marker and preserved clearObservedAt plus incident evidence, and TC-04 not-clear stuck vectors checking evaluation, finding, no append and claim refusal; update TC-PARK-002, dispatch-peak-standing-park TC-PEAK-038 and queue-cli seedPark stuck fixtures to not-clear provider-window expiresAt values while keeping their stuck assertions."
+          action: "Extend state-shard-independence.test.ts with TC-01 asserting the no-arg fence on a sharded root holds the group-store fence, refuses a zero-wait competitor state.lock.busy while an explicit other-change shard fence acquires, and re-acquires after release, keeping the existing explicit-shard independence tests unchanged; extend queue-park.test.ts with TC-02 spawning two Bun processes over one sharded createStateStore root with a change shard and an expired parked provider-window park, TC-03 clear-observed clear-condition vectors for provider-window, provider-quota and preemption checking no duplicate marker and preserved clearObservedAt plus incident evidence, and TC-04 not-clear stuck vectors checking evaluation, finding, no append and claim refusal; update TC-PARK-002, dispatch-peak-standing-park TC-PEAK-038 and queue-cli seedPark stuck fixtures to not-clear provider-window expiresAt values while keeping their stuck assertions."
           paths:
             - "tests/behaviour/state-shard-independence.test.ts"
             - "tests/behaviour/queue-park.test.ts"
@@ -138,7 +138,7 @@ work:
             - "tests/behaviour/queue-cli.test.ts"
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-01-S02"
-          action: "Extend dispatch-peak-production.test.ts with TC-05 using createProductionQueueHarness over a real temp checkout and sharded state root seeded with queue entry GH-413, a canonical change shard and an expired clear-observed peak-window park whose condition is clear; invoke dispatch GH-413 --json twice and assert the first run recovers before a session with one park-auto-recovery incident and neither run reports queue.park-condition-stuck."
+          action: "Extend dispatch-peak-production.test.ts with TC-05 using createProductionQueueHarness over a real temp checkout and sharded state root seeded with queue entry for the seeded ref, a canonical change shard and an expired clear-observed peak-window park whose condition is clear; invoke dispatch the seeded ref --json twice and assert the first run recovers before a session with one park-auto-recovery incident and neither run reports queue.park-condition-stuck."
           paths:
             - "tests/behaviour/dispatch-peak-production.test.ts"
           verify: [{cite: "cmd-typecheck"}]
