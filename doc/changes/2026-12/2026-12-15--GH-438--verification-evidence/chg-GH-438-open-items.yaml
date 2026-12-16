@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-438"
-revision: 7
+revision: 8
 generatedBy: "blockers sync@0.1.0"
 receipt:
-  key: "idem-514d4fab1605227ac8843a74f335ab29"
+  key: "idem-b755a41385139031af0db2e9bf690658"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 4
-    text: "owner gate: test-config touch on tests/acceptance/tsconfig.verification-evidence.json affects PROOF-01, PROOF-02, PROOF-03, PROOF-04, PROOF-05, PROOF-06, PROOF-07, PROOF-08, PROOF-09, PROOF-10, PROOF-11, PROOF-12, PROOF-13, PROOF-14, PROOF-15, PROOF-16, PROOF-17, PROOF-18, PROOF-19, PROOF-20"
-    owner: "owner"
-    askedAt: "2026-12-16T06:16:12.112Z"
+questions: []
 decisions: []
