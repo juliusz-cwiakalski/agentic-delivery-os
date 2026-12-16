@@ -439,9 +439,7 @@ export const runCommitAct = async (
   const excluded = excludedOf(staging, bundleResult.noiseStripped);
   const topPath = staging.include[0]?.path;
   let commitLintMs = 0;
-  const checkCommitlint = async (
-    message: CommitMessageDraft,
-  ): Promise<CommitlintOutcome> => {
+  const checkCommitlint = async (message: CommitMessageDraft): Promise<CommitlintOutcome> => {
     const startedAt = ports.nowMs?.();
     const lint = await ports.commitlint.check(message);
     if (startedAt !== undefined && lint.status !== "absent") {

@@ -7,7 +7,12 @@
  * is the lane/one-shot owner path and is never imported by the daemon.
  */
 
-import type { AsyncEffectIntent, CommitLogRead, StateFailure, StateAppendRequest } from "#contracts";
+import type {
+  AsyncEffectIntent,
+  CommitLogRead,
+  StateFailure,
+  StateAppendRequest,
+} from "#contracts";
 import {
   COMMAND_RECEIPT_PAYLOAD_SCHEMA,
   COMMAND_RECEIPT_RECORD_KIND,
@@ -324,7 +329,9 @@ export type CommitEffectCloseInput = {
  */
 export const appendCommitEffectClose = (
   input: CommitEffectCloseInput,
-): { readonly ok: true; readonly queued: readonly string[]; readonly dropped: readonly string[] } | CommitEffectBatchFailure => {
+):
+  | { readonly ok: true; readonly queued: readonly string[]; readonly dropped: readonly string[] }
+  | CommitEffectBatchFailure => {
   const acquired =
     input.fenceWorkItemRef === undefined
       ? input.store.acquireFence(input.fenceToken)

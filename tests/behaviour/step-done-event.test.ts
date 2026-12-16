@@ -12,17 +12,19 @@ import { parseDocument } from "yaml";
 import {
   createStepCommandDefinition,
   type StepCommandRuntime,
+  type StepCommandTelemetryRecorder,
+  type StepCommitOptions,
 } from "../../packages/cli/src/commands/step";
+import { resolveCompactionSettings } from "../../packages/core/src/config/index";
 import type {
   CapsuleAppendResult,
   CapsuleEvent,
   ContractDocument,
   ContractYamlPort,
+  MessageContext,
 } from "../../packages/core/src/contracts/index";
-import { resolveCompactionSettings } from "../../packages/core/src/config/index";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { composeMessage } from "../../packages/core/src/messages/index";
-import type { MessageContext } from "../../packages/core/src/contracts/index";
 
 /** Render a captured commit message: a context renders, a string passes through. */
 const messageTextOf = (message: string | MessageContext): string =>
@@ -372,5 +374,179 @@ describe("GH-532 compaction boundary seam on final step done", () => {
     expect((result.error as { code?: string } | undefined)?.code).toBe("config.value.invalid");
     expect(refused.events).toHaveLength(1);
     expect(seen.calls()).toBe(0);
+  });
+});
+
+describe("GH-543 step done telemetry split, bounds and best-effort append", () => {
+  const instrumented = (
+    h: Harness,
+    clockValues: readonly number[],
+    input: {
+      readonly timing?: { readonly stateWriteMs: number; readonly commitLintMs: number };
+      readonly recorder?: StepCommandTelemetryRecorder;
+    } = {},
+  ): {
+    readonly harness: Harness;
+    readonly records: unknown[];
+    readonly commitOptions: (StepCommitOptions | undefined)[];
+    readonly clockCalls: () => number;
+  } => {
+    let index = 0;
+    const records: unknown[] = [];
+    const commitOptions: (StepCommitOptions | undefined)[] = [];
+    const recorder: StepCommandTelemetryRecorder = input.recorder ?? {
+      append: (record) => {
+        records.push(record);
+        return { ok: true, path: "/ignored" };
+      },
+    };
+    const timing = input.timing ?? { stateWriteMs: 2200, commitLintMs: 1200 };
+    const runtime: StepCommandRuntime = {
+      ...h.runtime,
+      nowMs: () => {
+        const value = clockValues[Math.min(index, clockValues.length - 1)] ?? 0;
+        index += 1;
+        return value;
+      },
+      commandTelemetry: recorder,
+      commit: async (_files, _message, _body, options) => {
+        commitOptions.push(options);
+        options?.observeTiming?.(timing);
+        return { ok: true, sha: "abc123" };
+      },
+    };
+    return {
+      harness: { ...h, runtime },
+      records,
+      commitOptions,
+      clockCalls: () => index,
+    };
+  };
+
+  test("an injected clock yields exact eight-part durations, sum totalMs, bounds and empty breaches", async () => {
+    const h = harness();
+    const runHarness = instrumented(h, [1000, 2500, 4000, 9000, 9100, 9350]);
+    const result = await run(runHarness.harness, "done");
+    expect(result.error).toBeUndefined();
+    const data = (result.data ?? {}) as Record<string, unknown>;
+    const telemetry = data.telemetry as Record<string, unknown>;
+    expect(telemetry.schemaId).toBe("delivery.command.telemetry.v1");
+    expect(telemetry.command).toBe("step done GH-999 PH-01-S01");
+    expect(telemetry.changeRef).toBe("GH-999");
+    expect(telemetry.step).toBe("PH-01-S01");
+    expect(telemetry.phase).toBe("PH-01");
+    expect(telemetry.recordedAt).toBe("2026-12-07T10:00:00.000Z");
+    expect(telemetry.recorded).toBe(true);
+    expect(telemetry.parts).toEqual({
+      admissionMs: 1500,
+      stepRecordMs: 1500,
+      stateWriteMs: 2200,
+      commitHooksMs: 0,
+      commitLintMs: 1200,
+      signingMs: 0,
+      remainderMs: 1600,
+      telemetryRecordMs: 250,
+    });
+    expect(telemetry.totalMs).toBe(8250);
+    expect(telemetry.bounds).toEqual({
+      admissionMs: 2000,
+      stepRecordMs: 2000,
+      stateWriteMs: 6000,
+      commitHooksMs: 0,
+      commitLintMs: 15000,
+      signingMs: 0,
+      remainderMs: 3000,
+      telemetryRecordMs: 1000,
+      totalMs: 29000,
+    });
+    expect(telemetry.breaches).toEqual([]);
+    expect(runHarness.records).toHaveLength(1);
+    const { recorded: _recorded, ...persisted } = telemetry;
+    expect(runHarness.records[0]).toEqual(persisted);
+    expect(runHarness.commitOptions[0]?.deferTelemetry).toBe(true);
+    expect(typeof runHarness.commitOptions[0]?.observeTiming).toBe("function");
+  });
+
+  test("over-bound parts and totalMs are named in breaches", async () => {
+    const h = harness();
+    const runHarness = instrumented(h, [0, 2500, 4500, 50000, 50000, 50000], {
+      timing: { stateWriteMs: 6100, commitLintMs: 16000 },
+    });
+    const result = await run(runHarness.harness, "done");
+    expect(result.error).toBeUndefined();
+    const telemetry = (result.data as Record<string, unknown>).telemetry as Record<string, unknown>;
+    expect(telemetry.totalMs).toBe(50000);
+    expect(telemetry.breaches).toEqual([
+      "admissionMs",
+      "stateWriteMs",
+      "commitLintMs",
+      "remainderMs",
+      "totalMs",
+    ]);
+  });
+
+  test("alreadyDone reports admissionMs zero and appends one best-effort record", async () => {
+    const h = harness();
+    await run(h, "done");
+    const runHarness = instrumented(h, [5000, 6000, 6100, 6200]);
+    const again = await run(runHarness.harness, "done");
+    expect(again.error).toBeUndefined();
+    const data = again.data as Record<string, unknown>;
+    expect(data.alreadyDone).toBe(true);
+    expect(data.appended).toBe(false);
+    const telemetry = data.telemetry as Record<string, unknown>;
+    expect(telemetry.recorded).toBe(true);
+    expect(telemetry.parts).toMatchObject({
+      admissionMs: 0,
+      stepRecordMs: 0,
+      stateWriteMs: 0,
+      commitLintMs: 0,
+      remainderMs: 1000,
+      telemetryRecordMs: 100,
+    });
+    expect(telemetry.totalMs).toBe(1100);
+    expect(runHarness.records).toHaveLength(1);
+    expect(runHarness.commitOptions).toHaveLength(0);
+    expect(h.events).toHaveLength(1);
+  });
+
+  test("an unwritable or throwing recorder is non-gating with recorded false and no path disclosure", async () => {
+    const failing: StepCommandTelemetryRecorder = {
+      append: () => ({
+        ok: false,
+        code: "state.root.missing",
+        detail: "the project state root /secret/path is missing",
+        path: "/secret/path",
+      }),
+    };
+    const h = harness();
+    const failingHarness = instrumented(h, [0, 0, 0, 0, 0, 0], { recorder: failing });
+    const result = await run(failingHarness.harness, "done");
+    expect(result.error).toBeUndefined();
+    const data = result.data as Record<string, unknown>;
+    expect(data.status).toBe("done");
+    expect(h.events).toHaveLength(1);
+    const telemetry = data.telemetry as Record<string, unknown>;
+    expect(telemetry.recorded).toBe(false);
+    expect(telemetry.disclosure).toBe(
+      "command telemetry record was not written: state.root.missing",
+    );
+    expect(JSON.stringify(telemetry)).not.toContain("/secret/path");
+
+    const thrownRecorder: StepCommandTelemetryRecorder = {
+      append: () => {
+        throw new Error("disk full /secret/path");
+      },
+    };
+    const h2 = harness();
+    const thrownHarness = instrumented(h2, [0, 0, 0, 0, 0, 0], { recorder: thrownRecorder });
+    const result2 = await run(thrownHarness.harness, "done");
+    expect(result2.error).toBeUndefined();
+    const telemetry2 = (result2.data as Record<string, unknown>).telemetry as Record<
+      string,
+      unknown
+    >;
+    expect(telemetry2.recorded).toBe(false);
+    expect(JSON.stringify(telemetry2)).not.toContain("/secret/path");
   });
 });

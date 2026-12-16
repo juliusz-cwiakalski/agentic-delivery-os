@@ -1207,9 +1207,7 @@ const commitActPorts = (options: CommitRuntimeOptions): Parameters<typeof runCom
 });
 
 /** The metadata-only commit telemetry content an async intent carries. */
-const commitTelemetryContent = (
-  record: CommitTelemetryRecord,
-): Record<string, StateJsonValue> => ({
+const commitTelemetryContent = (record: CommitTelemetryRecord): Record<string, StateJsonValue> => ({
   schemaId: record.schemaId,
   changeRef: record.changeRef,
   ...(record.phaseId === undefined ? {} : { phaseId: record.phaseId }),

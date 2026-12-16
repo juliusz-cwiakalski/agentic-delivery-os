@@ -4,13 +4,26 @@
  * and owner-side binding restoration through commit-without-record.
  */
 import { describe, expect, test } from "bun:test";
+import { nodePmNotesFileSystemFacts } from "../../packages/adapters/src/file";
 import { createGitCommitSeam } from "../../packages/adapters/src/git";
+import { createCommitCommandRuntime } from "../../packages/cli/src/edge";
 import {
   beginCommitEffect,
   detectDaemonEffects,
   readOutboxEffects,
   recordRedriveRequest,
 } from "../../packages/core/src/app/index";
+import type {
+  CommitGitPort,
+  CommitTelemetryRecord,
+  StateStorePort,
+} from "../../packages/core/src/contracts/index";
+import { runCommitAct } from "../../packages/core/src/domain/commit-act";
+import {
+  createSafetyScanner,
+  createScriptedCommitlint,
+  transportAvailability,
+} from "../../packages/testkit/src/commit/index";
 import { COMMIT_CHANGE_DIRECTORY, withCommitHarness } from "../fixtures/commit/harness";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 import { COMMIT_REF, commitCount, dataOf, transitionPayloads } from "./commit-support";
@@ -189,5 +202,216 @@ describe("GH-238 commit crash safety", () => {
         },
       },
     );
+  });
+});
+
+describe("GH-543 commit act timing and deferred telemetry", () => {
+  const tree = {
+    branch: "main",
+    files: [
+      {
+        path: "src/a.ts",
+        status: "modified" as const,
+        tracked: true,
+        binary: false,
+        sizeBytes: 12,
+        diffText: "+export const a = 1;\n",
+        overCap: false,
+      },
+    ],
+    lastCommitSubjects: [],
+    head: "a".repeat(40),
+    commitCount: 1,
+  };
+  const fakeGit = (onReadTree?: () => void): CommitGitPort => ({
+    readTree: async () => {
+      onReadTree?.();
+      return tree;
+    },
+    stage: async () => true,
+    commit: async () => ({ ok: true, sha: "b".repeat(40) }),
+    head: async () => tree.head,
+    resetTo: async () => true,
+    commitExists: async () => true,
+    logSince: async () => ({ ok: true, commits: [], capped: false }),
+  });
+  const actRequest = (extra: Record<string, unknown> = {}) => ({
+    mode: "standalone" as const,
+    skeleton: {
+      ref: "GH-310",
+      refSource: "argument" as const,
+      type: "feat" as const,
+      scope: "GH-310",
+      breaking: false,
+    },
+    scope: { paths: ["src/a.ts"], source: "plan-union" as const },
+    requiresBody: false,
+    dryRun: false,
+    baselineHead: tree.head,
+    draft: { subject: "feat(GH-310): direct act", breaking: false },
+    ...extra,
+  });
+
+  test("deferTelemetry skips appendTelemetry, queues the row and reports commitLintMs", async () => {
+    const observed: unknown[] = [];
+    const syncRows: CommitTelemetryRecord[] = [];
+    const queuedRows: CommitTelemetryRecord[] = [];
+    let clockCalls = 0;
+    const outcome = await runCommitAct(
+      actRequest({
+        deferTelemetry: true,
+        observeTiming: (timing: unknown) => observed.push(timing),
+      }) as never,
+      {
+        git: fakeGit(),
+        safety: createSafetyScanner(),
+        commitlint: createScriptedCommitlint([{ status: "valid", errors: [] }]),
+        transports: {},
+        availability: transportAvailability(),
+        appendTelemetry: async (record) => {
+          syncRows.push(record);
+          return { ok: true };
+        },
+        nowMs: () => {
+          clockCalls += 1;
+          return clockCalls === 1 ? 100 : 250;
+        },
+        queueTelemetry: (record) => {
+          queuedRows.push(record);
+          return { ok: true };
+        },
+        nowIso: () => "2026-12-16T00:00:00Z",
+      },
+    );
+    expect(outcome.kind).toBe("landed");
+    if (outcome.kind !== "landed") return;
+    expect(outcome.telemetry).toEqual({ emitted: true });
+    expect(syncRows).toHaveLength(0);
+    expect(queuedRows).toHaveLength(1);
+    expect(queuedRows[0]).toMatchObject({
+      schemaId: "delivery.commit.telemetry.v1",
+      changeRef: "GH-310",
+      commitSha: "b".repeat(40),
+    });
+    expect(observed).toEqual([{ commitLintMs: 150 }]);
+  });
+
+  test("non-deferred commits keep synchronous telemetry and absent commitlint contributes zero", async () => {
+    const syncRows: CommitTelemetryRecord[] = [];
+    const observed: unknown[] = [];
+    const outcome = await runCommitAct(
+      actRequest({ observeTiming: (timing: unknown) => observed.push(timing) }) as never,
+      {
+        git: fakeGit(),
+        safety: createSafetyScanner(),
+        commitlint: createScriptedCommitlint([{ status: "absent", errors: [] }]),
+        transports: {},
+        availability: transportAvailability(),
+        appendTelemetry: async (record) => {
+          syncRows.push(record);
+          return { ok: true };
+        },
+        nowMs: () => 500,
+        nowIso: () => "2026-12-16T00:00:00Z",
+      },
+    );
+    expect(outcome.kind).toBe("landed");
+    expect(syncRows).toHaveLength(1);
+    expect(observed).toEqual([{ commitLintMs: 0 }]);
+  });
+
+  test("the edge runner batches pre-commit and post-commit under two fences with one tree read and clamped timings", async () => {
+    const root = makeTempRoot("gh543-edge-batch");
+    try {
+      const { store: base } = openStore(makeIdentity(root));
+      const acquisitions: (string | undefined)[] = [];
+      const batches: {
+        readonly kind: string;
+        readonly state: unknown;
+        readonly class: unknown;
+        readonly recordKey: string;
+      }[][] = [];
+      const store: StateStorePort = {
+        ...base,
+        acquireFence: (token: string, workItemRef?: string) => {
+          acquisitions.push(workItemRef);
+          return base.acquireFence(token, workItemRef);
+        },
+        appendBatch: (handle, requests) => {
+          batches.push(
+            requests.map((request) => {
+              const payload = request.payload as Record<string, unknown>;
+              return {
+                kind: request.kind,
+                state: payload.state,
+                class: payload.class,
+                recordKey: request.recordKey,
+              };
+            }),
+          );
+          const batch = base.appendBatch;
+          if (batch === undefined) throw new Error("the fixture store has no appendBatch");
+          return batch.call(base, handle, requests);
+        },
+      };
+      let treeReads = 0;
+      const clock = [1000, 1060, 1100, 1250, 1250, 1330];
+      let clockIndex = 0;
+      let fenceCounter = 0;
+      let observedLintMs = -1;
+      let observedStateWriteMs = -1;
+      const runtime = createCommitCommandRuntime({
+        store,
+        changesDirectory: root,
+        fs: nodePmNotesFileSystemFacts(),
+        git: fakeGit(() => {
+          treeReads += 1;
+        }),
+        safety: createSafetyScanner(),
+        commitlint: createScriptedCommitlint([{ status: "valid", errors: [] }]),
+        transports: {},
+        availability: transportAvailability(),
+        sessionFacts: { insideDeliverySession: false },
+        phaseCommit: true,
+        nowIso: () => "2026-12-16T00:00:00Z",
+        nowMs: () => {
+          const value = clock[Math.min(clockIndex, clock.length - 1)] ?? 0;
+          clockIndex += 1;
+          return value;
+        },
+        newFenceToken: () => {
+          fenceCounter += 1;
+          return `gh543-fence-${String(fenceCounter)}`;
+        },
+      });
+      const outcome = await runtime.runAct(
+        actRequest({
+          deferTelemetry: true,
+          observeTiming: (timing: { commitLintMs?: number; stateWriteMs?: number }) => {
+            if (timing.commitLintMs !== undefined) observedLintMs = timing.commitLintMs;
+            if (timing.stateWriteMs !== undefined) observedStateWriteMs = timing.stateWriteMs;
+          },
+        }) as never,
+      );
+      expect(outcome.kind).toBe("landed");
+      expect(treeReads).toBe(1);
+      expect(acquisitions).toHaveLength(2);
+      expect(acquisitions[1]).toBe("GH-310");
+      expect(batches).toHaveLength(2);
+      expect(batches[0]?.map((entry) => entry.kind)).toEqual(["outbox.effect", "outbox.effect"]);
+      expect(batches[0]?.map((entry) => entry.state)).toEqual(["accepted", "in-flight"]);
+      expect(batches[1]?.map((entry) => entry.kind)).toEqual([
+        "command.receipt",
+        "outbox.effect",
+        "outbox.effect",
+      ]);
+      expect(batches[1]?.map((entry) => entry.state)).toEqual([undefined, "applied", "queued"]);
+      expect(batches[1]?.[2]?.class).toBe("telemetry");
+      expect(batches[1]?.[2]?.recordKey.startsWith("outbox.async:GH-310:")).toBe(true);
+      expect(observedLintMs).toBe(150);
+      expect(observedStateWriteMs).toBe(140);
+    } finally {
+      removeRoot(root);
+    }
   });
 });

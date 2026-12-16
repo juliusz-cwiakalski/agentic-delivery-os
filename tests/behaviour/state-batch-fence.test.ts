@@ -58,11 +58,13 @@ const countingEdge = (counter: Counter): StateRuntimeEdge => {
     appendFile: (path, text) => {
       if (path.includes("/ledger.") && path.endsWith(".jsonl")) {
         counter.ledgerAppends += 1;
-        try {
-          const parsed = JSON.parse(text.trim()) as { readonly kind?: unknown };
-          counter.landedKinds.push(typeof parsed.kind === "string" ? parsed.kind : "unknown");
-        } catch {
-          counter.landedKinds.push("unparseable");
+        for (const line of text.split("\n").filter((entry) => entry.trim() !== "")) {
+          try {
+            const parsed = JSON.parse(line.trim()) as { readonly kind?: unknown };
+            counter.landedKinds.push(typeof parsed.kind === "string" ? parsed.kind : "unknown");
+          } catch {
+            counter.landedKinds.push("unparseable");
+          }
         }
       }
       base.appendFile(path, text);
@@ -156,7 +158,7 @@ describe("AC-05 one fence covers a batch and payloads are pre-built", () => {
       // One acquisition, several records: the intent pair plus the derived graph
       // document, all built before the acquisition and landed under one handle.
       expect(counter.fenceAcquisitions).toBe(1);
-      expect(counter.ledgerAppends).toBe(1);
+      expect(counter.ledgerAppends).toBe(2);
       expect(counter.landedKinds).toEqual([
         QUEUE_ENTRY_RECORD_KIND,
         QUEUE_DEPENDENCY_RECORD_KIND,

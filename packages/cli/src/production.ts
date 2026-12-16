@@ -879,7 +879,9 @@ const productionStateOptions = (
       : Math.min(additions.fenceWaitMs ?? additions.maxFenceWaitMs, additions.maxFenceWaitMs);
   return {
     driver:
-      additions.indexed === true && edge.indexAvailable() ? ("sqlite" as const) : ("jsonl" as const),
+      additions.indexed === true && edge.indexAvailable()
+        ? ("sqlite" as const)
+        : ("jsonl" as const),
     edge,
     ...(requestedFenceWaitMs === undefined ? {} : { fenceWaitMs: requestedFenceWaitMs }),
     ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
