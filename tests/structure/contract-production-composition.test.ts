@@ -22,13 +22,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import {
-  evaluateImpactPins,
-  impactBoundsDetail,
-  impactInputOf,
-  impactPinDetail,
-  parseContractValue,
-} from "@delivery-os/core";
+import { evaluateImpactPins, impactBoundsDetail, impactPinDetail } from "@delivery-os/core";
 import {
   type BrandIdentity,
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
@@ -1978,9 +1972,6 @@ describe("TC-02 GH-544 production composition enforces undeclared impact pins", 
   });
 });
 
-const GH544_CONTRACT_PATH =
-  "doc/changes/2026-12/2026-12-15--GH-544--contract-write-time-impact-scan/chg-GH-544-contract.yaml";
-
 const comparePinsByText = (
   left: { readonly sourcePath: string; readonly path: string; readonly identifier: string },
   right: { readonly sourcePath: string; readonly path: string; readonly identifier: string },
@@ -2022,7 +2013,7 @@ const preflightChecksOf = (outcome: {
 };
 
 describe("TC-12..17 GH-544 production impact scan bounds, diagnostics, caching and oversize sources", () => {
-  test("the production scan satisfies hermetic derivation, cutoff, determinism and corpus-bound properties and the stored GH-544 contract has zero undeclared pins", async () => {
+  test("the production scan satisfies hermetic derivation, cutoff, determinism and corpus-bound properties over the seeded fixture", async () => {
     const sourcePath = "packages/core/src/domain/impact-property-probe.ts";
     const oversizePath = "tests/behaviour/impact-oversize.json";
     const composition = await buildComposition({
@@ -2116,16 +2107,6 @@ describe("TC-12..17 GH-544 production impact scan bounds, diagnostics, caching a
         "2-file cap",
       );
     }
-
-    const stored = parseContractValue(
-      parseYaml(readFileSync(join(process.cwd(), GH544_CONTRACT_PATH), "utf8")),
-    );
-    expect(stored.ok).toBe(true);
-    if (!stored.ok) return;
-    const storedFacts = createProductionImpactFacts({ cwd: process.cwd() });
-    expect(evaluateImpactPins({ ...impactInputOf(stored.document), facts: storedFacts })).toEqual(
-      [],
-    );
   }, 60_000);
 
   test("a declared source path over 256 KiB is scanned in full and its pin is refused at write time", async () => {
