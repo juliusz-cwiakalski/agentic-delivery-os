@@ -8,6 +8,7 @@
  */
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
+import { open, writeFile } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import {
   MERGE_GIT_OPERATIONS,
@@ -43,11 +44,19 @@ export type GitMergeSeamOptions = {
 
 /** The single refresh attempt's outcome. */
 /** The append-only sync merge's outcome (GH-412 F-5, DEC-5). */
+type ResolvedFrontMatterLine = "last_updated" | "related_changes";
+
+type SyncResolvedEntry = {
+  readonly path: string;
+  readonly lines: readonly ResolvedFrontMatterLine[];
+};
+
 export type MergeGitSyncResult =
   | {
       readonly outcome: "merged";
       readonly headBefore: string;
       readonly headAfter: string;
+      readonly resolved?: readonly SyncResolvedEntry[];
     }
   | { readonly outcome: "up-to-date"; readonly headBefore: string }
   | { readonly outcome: "conflicted"; readonly paths: readonly string[] }
@@ -170,6 +179,205 @@ export type GitMergeSeam = {
 };
 
 const DEFAULT_TIMEOUT_MS = 60_000;
+const MERGE_MAX_DOCUMENT_BYTES = 1_048_576;
+const WORK_ITEM_KEY_PATTERN = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/u;
+const FRONT_MATTER_LINE_PATTERN = /^([ \t]*)(last_updated|related_changes):[ \t]*(.*?)[ \t]*$/u;
+const CONFLICT_MARKER_PATTERN = /^(?:<{7}|={7}|>{7}|\|{7})(?:\s|$)/u;
+const START_MARKER_PATTERN = /^<{7}(?:\s|$)/u;
+const SEPARATOR_MARKER_PATTERN = /^={7}$/u;
+const END_MARKER_PATTERN = /^>{7}(?:\s|$)/u;
+
+type TextLine = { readonly content: string; readonly eol: string };
+
+const splitTextLines = (text: string): TextLine[] => {
+  const lines: TextLine[] = [];
+  let start = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    if (text[index] === "\n") {
+      const hasCarriageReturn = index > start && text[index - 1] === "\r";
+      const contentEnd = hasCarriageReturn ? index - 1 : index;
+      lines.push({
+        content: text.slice(start, contentEnd),
+        eol: hasCarriageReturn ? "\r\n" : "\n",
+      });
+      start = index + 1;
+    }
+  }
+  if (start < text.length) lines.push({ content: text.slice(start), eol: "" });
+  return lines;
+};
+
+const isConflictMarkerLine = (content: string): boolean => CONFLICT_MARKER_PATTERN.test(content);
+
+type ParsedFrontMatterLine = {
+  readonly indent: string;
+  readonly key: ResolvedFrontMatterLine;
+  readonly value: string;
+};
+
+const parseFrontMatterLine = (content: string): ParsedFrontMatterLine | undefined => {
+  const match = FRONT_MATTER_LINE_PATTERN.exec(content);
+  if (match === null) return undefined;
+  const indent = match[1] ?? "";
+  const rawKey = match[2];
+  const value = match[3] ?? "";
+  if (rawKey !== "last_updated" && rawKey !== "related_changes") return undefined;
+  return { indent, key: rawKey, value: value.trim() };
+};
+
+const isValidIsoDate = (value: string): boolean => {
+  const match = ISO_DATE_PATTERN.exec(value);
+  if (match === null) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1) return false;
+  const leapYear = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const monthDays = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const maxDay = monthDays[month - 1];
+  return maxDay !== undefined && day <= maxDay;
+};
+
+const parseWorkItemList = (raw: string): readonly string[] | undefined => {
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) return undefined;
+  const inner = trimmed.slice(1, -1).trim();
+  if (inner.length === 0) return [];
+  const entries: string[] = [];
+  for (const rawToken of inner.split(",")) {
+    const token = rawToken.trim();
+    let value = token;
+    if (value.startsWith('"')) {
+      if (!value.endsWith('"') || value.length < 2) return undefined;
+      value = value.slice(1, -1);
+      if (value.includes('"')) return undefined;
+    } else if (value.endsWith('"')) {
+      return undefined;
+    }
+    if (!WORK_ITEM_KEY_PATTERN.test(value)) return undefined;
+    entries.push(value);
+  }
+  return entries;
+};
+
+const unionWorkItems = (
+  lane: readonly string[],
+  base: readonly string[],
+): readonly string[] => {
+  const seen = new Set<string>();
+  const union: string[] = [];
+  for (const entry of [...lane, ...base]) {
+    if (seen.has(entry)) continue;
+    seen.add(entry);
+    union.push(entry);
+  }
+  return union;
+};
+
+const resolveFrontMatterValue = (
+  lane: ParsedFrontMatterLine,
+  base: ParsedFrontMatterLine,
+): string | undefined => {
+  if (lane.key === "last_updated") {
+    if (!isValidIsoDate(lane.value) || !isValidIsoDate(base.value)) return undefined;
+    return lane.value >= base.value ? lane.value : base.value;
+  }
+  const laneItems = parseWorkItemList(lane.value);
+  const baseItems = parseWorkItemList(base.value);
+  if (laneItems === undefined || baseItems === undefined) return undefined;
+  const union = unionWorkItems(laneItems, baseItems);
+  return `[${union.map((item) => `"${item}"`).join(", ")}]`;
+};
+
+const resolveConflictDocument = (
+  original: string,
+): { readonly text: string; readonly lines: readonly ResolvedFrontMatterLine[] } | undefined => {
+  const lines = splitTextLines(original);
+  const output: string[] = [];
+  const resolvedKeys = new Set<ResolvedFrontMatterLine>();
+  let hunkCount = 0;
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index];
+    if (line === undefined) break;
+    if (START_MARKER_PATTERN.test(line.content)) {
+      const laneLine = lines[index + 1];
+      const separatorLine = lines[index + 2];
+      const baseLine = lines[index + 3];
+      const endLine = lines[index + 4];
+      if (
+        laneLine === undefined ||
+        separatorLine === undefined ||
+        baseLine === undefined ||
+        endLine === undefined
+      ) {
+        return undefined;
+      }
+      if (
+        !SEPARATOR_MARKER_PATTERN.test(separatorLine.content) ||
+        !END_MARKER_PATTERN.test(endLine.content)
+      ) {
+        return undefined;
+      }
+      if (isConflictMarkerLine(laneLine.content) || isConflictMarkerLine(baseLine.content)) {
+        return undefined;
+      }
+      const lane = parseFrontMatterLine(laneLine.content);
+      const base = parseFrontMatterLine(baseLine.content);
+      if (lane === undefined || base === undefined || lane.key !== base.key) return undefined;
+      if (resolvedKeys.has(lane.key)) return undefined;
+      const resolvedValue = resolveFrontMatterValue(lane, base);
+      if (resolvedValue === undefined) return undefined;
+      resolvedKeys.add(lane.key);
+      hunkCount += 1;
+      output.push(`${lane.indent}${lane.key}: ${resolvedValue}${endLine.eol}`);
+      index += 5;
+      continue;
+    }
+    if (isConflictMarkerLine(line.content)) return undefined;
+    output.push(`${line.content}${line.eol}`);
+    index += 1;
+  }
+  if (hunkCount === 0) return undefined;
+  const resolvedLines: ResolvedFrontMatterLine[] = [];
+  if (resolvedKeys.has("last_updated")) resolvedLines.push("last_updated");
+  if (resolvedKeys.has("related_changes")) resolvedLines.push("related_changes");
+  return { text: output.join(""), lines: resolvedLines };
+};
+
+const readBoundedDocument = async (
+  absolutePath: string,
+): Promise<{ readonly ok: true; readonly bytes: Buffer } | { readonly ok: false }> => {
+  try {
+    const handle = await open(absolutePath, "r");
+    try {
+      const buffer = Buffer.alloc(MERGE_MAX_DOCUMENT_BYTES + 1);
+      let offset = 0;
+      while (offset < buffer.length) {
+        const { bytesRead } = await handle.read(buffer, offset, buffer.length - offset, null);
+        if (bytesRead === 0) break;
+        offset += bytesRead;
+      }
+      if (offset > MERGE_MAX_DOCUMENT_BYTES) return { ok: false };
+      return { ok: true, bytes: buffer.subarray(0, offset) };
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    return { ok: false };
+  }
+};
+
+const writeResolvedDocument = async (absolutePath: string, text: string): Promise<boolean> => {
+  try {
+    await writeFile(absolutePath, text, { encoding: "utf8" });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const SAFE_SHA = /^[0-9a-f]{7,64}$/;
 const REF_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 const FORBIDDEN_REF = /(\.\.|~|\^|:|\?|\*|\[|\\|\s)/;
@@ -303,7 +511,16 @@ export const createGitMergeSeam = (options: GitMergeSeamOptions = {}): GitMergeS
         return { outcome: "precondition-unmet", precondition: "merge-in-progress" };
       }
     }
-    const merge = await git(["merge", "--no-ff", "--no-edit", input.baseHead]);
+    const merge = await git([
+      "-c",
+      "rerere.enabled=false",
+      "-c",
+      "merge.conflictStyle=merge",
+      "merge",
+      "--no-ff",
+      "--no-edit",
+      input.baseHead,
+    ]);
     if (merge.status === 0) {
       const after = (await head()) ?? before;
       return after === before
@@ -315,10 +532,58 @@ export const createGitMergeSeam = (options: GitMergeSeamOptions = {}): GitMergeS
       .split("\n")
       .map((path) => trim(path))
       .filter((path) => path.length > 0);
-    await git(["merge", "--abort"]);
-    return paths.length > 0
-      ? { outcome: "conflicted", paths }
-      : { outcome: "failed", code: "merge-failed" };
+    if (paths.length === 0) {
+      await git(["merge", "--abort"]);
+      return { outcome: "failed", code: "merge-failed" };
+    }
+    const pending: {
+      readonly path: string;
+      readonly text: string;
+      readonly lines: readonly ResolvedFrontMatterLine[];
+    }[] = [];
+    let resolvedByRule = true;
+    for (const path of paths) {
+      const read = await readBoundedDocument(rebasePath(path));
+      if (!read.ok) {
+        resolvedByRule = false;
+        break;
+      }
+      const resolved = resolveConflictDocument(read.bytes.toString("utf8"));
+      if (resolved === undefined) {
+        resolvedByRule = false;
+        break;
+      }
+      pending.push({ path, text: resolved.text, lines: resolved.lines });
+    }
+    if (!resolvedByRule) {
+      await git(["merge", "--abort"]);
+      return { outcome: "conflicted", paths };
+    }
+    for (const resolution of pending) {
+      const written = await writeResolvedDocument(rebasePath(resolution.path), resolution.text);
+      if (!written) {
+        await git(["merge", "--abort"]);
+        return { outcome: "failed", code: "merge-failed" };
+      }
+    }
+    const add = await git(["add", "--", ...paths]);
+    if (add.status !== 0) {
+      await git(["merge", "--abort"]);
+      return { outcome: "failed", code: "merge-failed" };
+    }
+    const commit = await git(["commit", "--no-edit"]);
+    if (commit.status !== 0) {
+      await git(["merge", "--abort"]);
+      return { outcome: "failed", code: "merge-failed" };
+    }
+    const after = await head();
+    if (after === undefined) return { outcome: "failed", code: "merge-failed" };
+    const resolved = pending
+      .map((resolution) => ({ path: resolution.path, lines: resolution.lines }))
+      .sort((left, right) =>
+        left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
+      );
+    return { outcome: "merged", headBefore: before, headAfter: after, resolved };
   };
 
   const isBranchCheckedOutInLinkedWorktree: GitMergeSeam["isBranchCheckedOutInLinkedWorktree"] =
