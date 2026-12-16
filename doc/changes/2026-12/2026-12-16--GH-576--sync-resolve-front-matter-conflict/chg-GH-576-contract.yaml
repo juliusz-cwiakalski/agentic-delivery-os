@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-576"
-revision: 8
-generatedBy: "contract revise@0.1.0"
+revision: 9
+generatedBy: "contract path-sync@0.1.0"
 title: "Resolve a document's last_updated and related_changes merge conflict by rule in sync"
 kind: "feature"
 changeType: "feat"
@@ -228,6 +228,10 @@ work:
       paths:
         - "tests/checks/doc-conformance.test.ts"
         - {path: ".changeset/gh-576-sync-resolve-front-matter-conflict-minor.md", access: "read"}
+        - "packages/adapters/src/git/merge.ts"
+        - "packages/core/src/app/dispatch-ledger.ts"
+        - "tests/behaviour/dispatch-lane-sync-record.test.ts"
+        - "tests/behaviour/dispatch-sync-real-git.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Extend tests/checks/doc-conformance.test.ts with per-document GH-576 assertions (TC-08): four sync docs state the rule, isolation, resolved/resolvedTotal including zero-fit, unchanged conflicted behavior and failed merge-failed arm, unchanged outcome/grammar/exit and MERGE_GIT_OPERATIONS; glossary row names only resolved/resolvedTotal (no assertion on 512 bytes); TDR-0080 D5/D7 carries the amendment; changeset places the five packages at minor."
