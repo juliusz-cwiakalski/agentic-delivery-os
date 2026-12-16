@@ -562,9 +562,7 @@ describe("TC-CONTRACT-011 work.impactAnswers is a closed optional typed answer (
   });
 
   test("the machine schema enforces the trimmed non-empty reason pattern", () => {
-    const coreRequire = createRequire(
-      new URL("../../packages/core/package.json", import.meta.url),
-    );
+    const coreRequire = createRequire(new URL("../../packages/core/package.json", import.meta.url));
     type SchemaError = { readonly instancePath?: string; readonly keyword?: string };
     const Ajv2020 = coreRequire("ajv/dist/2020.js") as new (options: {
       allErrors: boolean;
@@ -597,8 +595,7 @@ describe("TC-CONTRACT-011 work.impactAnswers is a closed optional typed answer (
       expect(
         errors.some(
           (error) =>
-            error.instancePath === "/work/impactAnswers/0/reason" &&
-            error.keyword === "pattern",
+            error.instancePath === "/work/impactAnswers/0/reason" && error.keyword === "pattern",
         ),
         reason,
       ).toBe(true);

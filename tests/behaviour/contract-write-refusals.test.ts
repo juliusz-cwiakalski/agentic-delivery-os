@@ -428,7 +428,10 @@ describe("TC-01 GH-544 sourceIdentifiersOf and evaluateImpactPins follow DEC-01"
     expect(fromMarkdown).toContain("behaviour.probe.literal");
     expect(fromMarkdown).not.toContain("impactProbeSymbol");
 
-    const fromYaml = sourceIdentifiersOf("schemas/probe.yaml", "impactKey: behaviour.probe.literal\n");
+    const fromYaml = sourceIdentifiersOf(
+      "schemas/probe.yaml",
+      "impactKey: behaviour.probe.literal\n",
+    );
     expect(fromYaml).toContain("behaviour.probe.literal");
     expect(fromYaml).not.toContain("impactKey");
     const fromJson = sourceIdentifiersOf(
@@ -557,7 +560,6 @@ describe("TC-01 GH-544 sourceIdentifiersOf and evaluateImpactPins follow DEC-01"
   });
 });
 
-
 describe("TC-01 GH-544 reverse index cutoff, trimmed reasons and shared helpers", () => {
   test("an identifier matching more than three corpus files is suppressed before declaration clearing", () => {
     const source = "export const ubiquitousProbe = 1;\n";
@@ -573,12 +575,7 @@ describe("TC-01 GH-544 reverse index cutoff, trimmed reasons and shared helpers"
     expect(
       evaluateImpactPins({
         workPaths,
-        facts: facts([
-          "tests/a.test.ts",
-          "tests/b.test.ts",
-          "tests/c.test.ts",
-          "tests/d.test.ts",
-        ]),
+        facts: facts(["tests/a.test.ts", "tests/b.test.ts", "tests/c.test.ts", "tests/d.test.ts"]),
       }),
     ).toEqual([]);
     expect(
@@ -603,7 +600,10 @@ describe("TC-01 GH-544 reverse index cutoff, trimmed reasons and shared helpers"
       ),
     ).toEqual(["behaviour.probe.literal"]);
     expect(
-      sourceIdentifiersOf("schemas/probe.yaml", "impactKey: behaviour.probe.literal\notherKey: 1\n"),
+      sourceIdentifiersOf(
+        "schemas/probe.yaml",
+        "impactKey: behaviour.probe.literal\notherKey: 1\n",
+      ),
     ).toEqual(["behaviour.probe.literal"]);
     expect(
       sourceIdentifiersOf(
@@ -647,9 +647,7 @@ describe("TC-01 GH-544 reverse index cutoff, trimmed reasons and shared helpers"
     const input = impactInputOf(parsed.document);
     expect(input.workPaths.length).toBeGreaterThan(0);
     expect(input.workPaths[0]).toMatchObject({ path: "packages/core/src/index.ts" });
-    expect(input.declaredPaths).toEqual(
-      parsed.document.proofs.tests.map((test) => test.path),
-    );
+    expect(input.declaredPaths).toEqual(parsed.document.proofs.tests.map((test) => test.path));
     expect(input.answers).toEqual([]);
     const pin = {
       sourcePath: IMPACT_SOURCE,

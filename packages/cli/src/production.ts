@@ -3134,9 +3134,7 @@ export type ProductionImpactFactsOptions = {
  * into one cached token-to-files map. Declared source paths are read without
  * the corpus byte cap.
  */
-export const createProductionImpactFacts = (
-  options: ProductionImpactFactsOptions,
-): ImpactFacts => {
+export const createProductionImpactFacts = (options: ProductionImpactFactsOptions): ImpactFacts => {
   const cwd = options.cwd;
   const fs: ProductionImpactFileSystem = {
     exists: options.fs?.exists ?? ((absolutePath) => existsSync(absolutePath)),

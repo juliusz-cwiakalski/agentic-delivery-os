@@ -364,7 +364,6 @@ describe("TC-04 GH-544 preflight runs impact as the eighth check and reports und
   });
 });
 
-
 describe("TC-04 GH-544 preflight impact check discloses corpus truncation and oversized skips", () => {
   const noPinsFacts = (): ImpactFacts => ({
     sourceText: (path) =>
@@ -375,7 +374,11 @@ describe("TC-04 GH-544 preflight impact check discloses corpus truncation and ov
   test("truncation and skipped oversized files appear in the impact check detail", async () => {
     const variants: readonly [
       string,
-      { readonly scannedFiles: number; readonly truncated: boolean; readonly skippedOversize: readonly string[] },
+      {
+        readonly scannedFiles: number;
+        readonly truncated: boolean;
+        readonly skippedOversize: readonly string[];
+      },
       readonly string[],
     ][] = [
       [

@@ -925,7 +925,9 @@ const pathStep = (
         bounds.push("the impact corpus walk reached the 5000-file cap and was truncated");
       }
       if (diagnostics.skippedOversize.length > 0) {
-        bounds.push(`oversized corpus files were skipped: ${diagnostics.skippedOversize.join(", ")}`);
+        bounds.push(
+          `oversized corpus files were skipped: ${diagnostics.skippedOversize.join(", ")}`,
+        );
       }
       if (bounds.length > 0) {
         warnings.push({

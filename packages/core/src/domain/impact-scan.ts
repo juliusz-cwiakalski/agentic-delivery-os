@@ -146,7 +146,10 @@ const scanCode = (text: string): CodeScan => {
   let index = 0;
   let lastToken = "";
 
-  const readString = (start: number, quote: string): { readonly end: number; readonly value: string } => {
+  const readString = (
+    start: number,
+    quote: string,
+  ): { readonly end: number; readonly value: string } => {
     let cursor = start + 1;
     let value = "";
     while (cursor < length) {

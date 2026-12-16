@@ -812,15 +812,12 @@ describe("TC-LINT-001 an unreadable milestone source is disclosed and applies no
   });
 });
 
-
 describe("TC-14 GH-544 lint change reports corpus bounds as a non-gating change.impact.bounded warning", () => {
-  const noPinsFacts = (
-    diagnostics?: {
-      readonly scannedFiles: number;
-      readonly truncated: boolean;
-      readonly skippedOversize: readonly string[];
-    },
-  ): ImpactFacts => ({
+  const noPinsFacts = (diagnostics?: {
+    readonly scannedFiles: number;
+    readonly truncated: boolean;
+    readonly skippedOversize: readonly string[];
+  }): ImpactFacts => ({
     sourceText: (path) =>
       path === IMPACT_SOURCE ? `export const ${IMPACT_IDENTIFIER} = 1;\n` : undefined,
     referencesOf: () => [],
@@ -831,7 +828,11 @@ describe("TC-14 GH-544 lint change reports corpus bounds as a non-gating change.
     expect(LINT_CHANGE_WARNING_KINDS).toContain("change.impact.bounded");
     const variants: readonly [
       string,
-      { readonly scannedFiles: number; readonly truncated: boolean; readonly skippedOversize: readonly string[] },
+      {
+        readonly scannedFiles: number;
+        readonly truncated: boolean;
+        readonly skippedOversize: readonly string[];
+      },
       readonly string[],
     ][] = [
       [
@@ -862,9 +863,10 @@ describe("TC-14 GH-544 lint change reports corpus bounds as a non-gating change.
         expect(outcome.ok, name).toBe(true);
         if (!outcome.ok) continue;
         expect(outcome.report.reachedStep, name).toBe("measures");
-        expect(outcome.report.steps.map((step) => step.id), name).toEqual([
-          ...CONTRACT_LINT_STEP_IDS,
-        ]);
+        expect(
+          outcome.report.steps.map((step) => step.id),
+          name,
+        ).toEqual([...CONTRACT_LINT_STEP_IDS]);
         expect(outcome.report.findings, name).toEqual([]);
         const warning = outcome.report.warnings.find(
           (entry) => entry.kind === "change.impact.bounded",

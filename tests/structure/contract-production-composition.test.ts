@@ -1972,7 +1972,6 @@ describe("TC-02 GH-544 production composition enforces undeclared impact pins", 
   });
 });
 
-
 const GH544_SOURCE_PATHS = [
   "packages/core/src/domain/impact-scan.ts",
   "packages/core/src/contracts/contract.ts",
@@ -2038,11 +2037,7 @@ const copyIncludedCorpus = (repo: string): void => {
         if (entry.name === "node_modules" || entry.name === "dist" || entry.name === ".git") {
           continue;
         }
-        if (
-          child === "doc/changes" ||
-          child === "doc/decisions" ||
-          child === "doc/inception"
-        ) {
+        if (child === "doc/changes" || child === "doc/decisions" || child === "doc/inception") {
           continue;
         }
         if (
@@ -2092,9 +2087,9 @@ const comparePinsByText = (
   (left.path < right.path ? -1 : left.path > right.path ? 1 : 0) ||
   (left.identifier < right.identifier ? -1 : left.identifier > right.identifier ? 1 : 0);
 
-const lintWarningsOf = (
-  outcome: { readonly envelope?: Record<string, unknown> },
-): readonly { readonly kind?: unknown; readonly detail?: unknown }[] => {
+const lintWarningsOf = (outcome: {
+  readonly envelope?: Record<string, unknown>;
+}): readonly { readonly kind?: unknown; readonly detail?: unknown }[] => {
   const data = outcome.envelope?.data as
     | { readonly warnings?: readonly { readonly kind?: unknown; readonly detail?: unknown }[] }
     | undefined;
@@ -2108,9 +2103,9 @@ const lintWarningsOf = (
   return data?.warnings ?? detail?.report?.warnings ?? [];
 };
 
-const preflightChecksOf = (
-  outcome: { readonly envelope?: Record<string, unknown> },
-): readonly { readonly id?: unknown; readonly status?: unknown; readonly detail?: unknown }[] => {
+const preflightChecksOf = (outcome: {
+  readonly envelope?: Record<string, unknown>;
+}): readonly { readonly id?: unknown; readonly status?: unknown; readonly detail?: unknown }[] => {
   const data = outcome.envelope?.data as
     | { readonly checks?: readonly { readonly id?: unknown; readonly detail?: unknown }[] }
     | undefined;
@@ -2473,10 +2468,11 @@ describe("TC-12..17 GH-544 production impact scan bounds, diagnostics, caching a
     ].filter((key) => key.startsWith("semver@"));
     expect(snapshotKeys.length).toBeGreaterThan(0);
     const atLeast = (version: string): boolean => {
-      const [major = 0, minor = 0, patch = 0] = version
-        .split("-")[0]
-        ?.split(".")
-        .map((part) => Number.parseInt(part, 10)) ?? [];
+      const [major = 0, minor = 0, patch = 0] =
+        version
+          .split("-")[0]
+          ?.split(".")
+          .map((part) => Number.parseInt(part, 10)) ?? [];
       if (major !== 7) return major > 7;
       if (minor !== 8) return minor > 8;
       return patch >= 6;
@@ -2495,7 +2491,9 @@ describe("TC-12..17 GH-544 production impact scan bounds, diagnostics, caching a
 
     const accepted = JSON.parse(
       readFileSync(join(root, "scripts/checks/vulnerability-accepted.json"), "utf8"),
-    ) as { readonly accepted?: readonly { readonly package?: unknown; readonly title?: unknown }[] };
+    ) as {
+      readonly accepted?: readonly { readonly package?: unknown; readonly title?: unknown }[];
+    };
     expect(accepted.accepted ?? []).toHaveLength(1);
     expect((accepted.accepted ?? [])[0]?.package).toBe("picomatch");
     expect(
@@ -2504,10 +2502,7 @@ describe("TC-12..17 GH-544 production impact scan bounds, diagnostics, caching a
           entry.package === "semver" || String(entry.title).includes("GHSA-rfgr-cjwv-66j6"),
       ),
     ).toBe(false);
-    const gateSource = readFileSync(
-      join(root, "scripts/checks/vulnerability-gate.ts"),
-      "utf8",
-    );
+    const gateSource = readFileSync(join(root, "scripts/checks/vulnerability-gate.ts"), "utf8");
     expect(gateSource).not.toContain("semver");
     expect(gateSource).not.toContain("GHSA-rfgr-cjwv-66j6");
   });
@@ -2528,10 +2523,16 @@ describe("TC-12..17 GH-544 production impact scan bounds, diagnostics, caching a
       expect((text.match(/impactInputOf\(/gu) ?? []).length, seam).toBe(1);
       expect((text.match(/impactPinDetail\(/gu) ?? []).length, seam).toBe(1);
     }
-    const impactSource = readFileSync(join(root, "packages/core/src/domain/impact-scan.ts"), "utf8");
+    const impactSource = readFileSync(
+      join(root, "packages/core/src/domain/impact-scan.ts"),
+      "utf8",
+    );
     expect(impactSource).toContain("export type ImpactAnswer = ContractImpactAnswer;");
     expect(impactSource).not.toContain("type ImpactAnswer = {");
-    const contractTypes = readFileSync(join(root, "packages/core/src/contracts/contract.ts"), "utf8");
+    const contractTypes = readFileSync(
+      join(root, "packages/core/src/contracts/contract.ts"),
+      "utf8",
+    );
     expect((contractTypes.match(/type ContractImpactAnswer\s*=/gu) ?? []).length).toBe(1);
   });
 });
