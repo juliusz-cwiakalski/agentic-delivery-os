@@ -1203,4 +1203,74 @@ describe("GH-571 production provisioning bound regression", () => {
       harness.dispose();
     }
   });
+
+  test("TC-04 a timed-out build refuses worktree-provision-refused, rolls back and releases the lease", async () => {
+    const harness = makeGh571ProductionHarness({
+      label: "timeout",
+      provisioningBound: 90000,
+      onProvisioningChild: ({ args, clock }) => {
+        if (!args.includes("build")) return { status: 0, timedOut: false };
+        clock.advance(90000);
+        return { status: 1, timedOut: true, stderr: "synthetic build timeout\n" };
+      },
+    });
+    try {
+      const added = await harness.run(["queue", "add", "GH-571", "--json"]);
+      expect(added.exitCode).toBe(0);
+      const dispatched = await harness.run(["dispatch", "GH-571", "--json"]);
+      expect(dispatched.exitCode).toBe(1);
+      const error = dispatched.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).toBe("dispatch.session.spawn-failed");
+      const summary = String(error?.summary ?? "");
+      expect(summary).toContain("worktree-provision-refused");
+      expect(summary).toContain("90000 ms bound");
+      expect(summary).toContain("elapsed 90000 ms");
+      expect(summary).toContain("jaiship dispatch GH-571");
+      expect(summary).toContain("raise lane.provisioning-bound");
+      expect(harness.provisioningSpawns.map((child) => child.timeout)).toEqual([90000, 90000]);
+      expect(harness.sessionSpawns).toHaveLength(0);
+      const leases = readQueueLeases(harness.store);
+      expect(leases.ok).toBe(true);
+      if (leases.ok) {
+        const forRef = leases.records.filter((record) => record.ref === "GH-571");
+        expect(forRef.some((record) => record.operation === "acquired")).toBe(true);
+        expect(forRef.at(-1)?.operation).toBe("released");
+      }
+      expect(existsSync(harness.placement("GH-571").worktreePath)).toBe(false);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("TC-05 a non-timeout exit failure reports elapsed and retry without the raise-bound advice", async () => {
+    const harness = makeGh571ProductionHarness({
+      label: "exit-failure",
+      provisioningBound: 90000,
+      onProvisioningChild: ({ args, clock }) => {
+        if (!args.includes("build")) return { status: 0, timedOut: false };
+        clock.advance(250);
+        return { status: 2, timedOut: false, stderr: "synthetic build failure\n" };
+      },
+    });
+    try {
+      const added = await harness.run(["queue", "add", "GH-571", "--json"]);
+      expect(added.exitCode).toBe(0);
+      const dispatched = await harness.run(["dispatch", "GH-571", "--json"]);
+      expect(dispatched.exitCode).toBe(1);
+      const error = dispatched.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).toBe("dispatch.session.spawn-failed");
+      const summary = String(error?.summary ?? "");
+      expect(summary).toContain("worktree-provision-refused");
+      expect(summary).toContain("exit 2");
+      expect(summary).toContain("90000 ms bound");
+      expect(summary).toContain("elapsed 250 ms");
+      expect(summary).toContain("jaiship dispatch GH-571");
+      expect(summary).not.toContain("lane.provisioning-bound");
+      expect(harness.provisioningSpawns.map((child) => child.timeout)).toEqual([90000, 90000]);
+      expect(harness.sessionSpawns).toHaveLength(0);
+      expect(existsSync(harness.placement("GH-571").worktreePath)).toBe(false);
+    } finally {
+      harness.dispose();
+    }
+  });
 });
