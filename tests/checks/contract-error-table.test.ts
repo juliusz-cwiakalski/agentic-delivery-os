@@ -171,12 +171,7 @@ describe("TC-LINT-008 the change kind holds nine delivered plus eighteen new row
     });
     expect(row?.summary ?? "").toContain("`lint change` step 4");
     expect(row?.summary ?? "").toContain("preflight impact check");
-    for (const phrase of [
-      "work paths",
-      "`proofs.tests`",
-      "`goal.docs`",
-      "`work.impactAnswers`",
-    ]) {
+    for (const phrase of ["work paths", "`proofs.tests`", "`goal.docs`", "`work.impactAnswers`"]) {
       expect(row?.remediationHint ?? "", phrase).toContain(phrase);
     }
   });

@@ -2367,10 +2367,7 @@ export const runContractWrite = async (
           } satisfies ChangeTransactionRefusal;
         }
       }
-      if (
-        (request.verb === "set" || request.verb === "revise") &&
-        runtime.impact !== undefined
-      ) {
+      if ((request.verb === "set" || request.verb === "revise") && runtime.impact !== undefined) {
         const workPaths = document.work.phases.flatMap((phase) => [
           ...phase.paths.map((entry) => ({ path: entry.path, edit: entry.edit })),
           ...phase.steps.flatMap((step) =>

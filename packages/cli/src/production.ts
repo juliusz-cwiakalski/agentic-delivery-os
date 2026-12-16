@@ -4137,9 +4137,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           if (text !== undefined) corpus.push({ path: child, text });
         }
       }
-      corpus.sort((left, right) =>
-        left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
-      );
+      corpus.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
       impactCorpusCache = corpus;
       return impactCorpusCache;
     };
@@ -4161,10 +4159,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const alternation = byLength
           .map((identifier) => identifier.replace(IMPACT_IDENTIFIER_ESCAPE, "\\$&"))
           .join("|");
-        const pattern = new RegExp(
-          `(?<![A-Za-z0-9_$])(?:${alternation})(?![A-Za-z0-9_$])`,
-          "gu",
-        );
+        const pattern = new RegExp(`(?<![A-Za-z0-9_$])(?:${alternation})(?![A-Za-z0-9_$])`, "gu");
         const known = new Set(unique);
         const references: { readonly path: string; readonly identifier: string }[] = [];
         for (const file of impactCorpus()) {
