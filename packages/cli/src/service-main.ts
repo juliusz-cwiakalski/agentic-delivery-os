@@ -549,72 +549,6 @@ const composedSourceText = (composition: StateServiceComposition): string => {
   return `${sealedText}${activeText}`;
 };
 
-/**
- * The one migration verdict (TDR-0095 D-2, GH-542 API-2): present, parsable
- * marker with its required members, consistent with the leading extent of the
- * composed source (prefix byteCount yields recordCount and sourceDigest), and
- * when backup facts are present the relative backup file exists and still
- * hashes to backupDigest. Snapshot presence and freshness are never consulted.
- */
-const shardActivation = (composition: StateServiceComposition): "migrated" | "not-migrated" => {
-  const markerText = composition.edge.exists(composition.migrationPath)
-    ? composition.edge.readText(composition.migrationPath)
-    : undefined;
-  if (markerText === undefined) return "not-migrated";
-  const marker = parseMigrationMarker(markerText);
-  if (marker === undefined) return "not-migrated";
-  const sourceBytes = new TextEncoder().encode(composedSourceText(composition));
-  if (marker.byteCount > sourceBytes.length) return "not-migrated";
-  let prefixText: string;
-  try {
-    prefixText = new TextDecoder("utf-8", { fatal: true }).decode(
-      sourceBytes.slice(0, marker.byteCount),
-    );
-  } catch {
-    return "not-migrated";
-  }
-  const prefix = loadVerifiedStateServiceEngine({
-    text: prefixText,
-    schemaVersion: STATE_SCHEMA_VERSION,
-  });
-  if (
-    !prefix.ok ||
-    prefix.recordCount !== marker.recordCount ||
-    prefix.sourceDigest !== marker.sourceDigest
-  ) {
-    return "not-migrated";
-  }
-  if (marker.backupPath !== undefined || marker.backupDigest !== undefined) {
-    if (marker.backupPath === undefined || marker.backupDigest === undefined) {
-      return "not-migrated";
-    }
-    const backupPath = marker.backupPath;
-    if (
-      backupPath.length === 0 ||
-      backupPath.startsWith("/") ||
-      backupPath.includes("/") ||
-      backupPath.includes("\\") ||
-      backupPath === "." ||
-      backupPath === ".."
-    ) {
-      return "not-migrated";
-    }
-    const backupAbs = `${composition.primaryRoot}/${backupPath}`;
-    const backupText = composition.edge.exists(backupAbs)
-      ? composition.edge.readText(backupAbs)
-      : undefined;
-    if (backupText === undefined) return "not-migrated";
-    const backupLoaded = loadVerifiedStateServiceEngine({
-      text: backupText,
-      schemaVersion: STATE_SCHEMA_VERSION,
-    });
-    if (!backupLoaded.ok || backupLoaded.sourceDigest !== marker.backupDigest) {
-      return "not-migrated";
-    }
-  }
-  return "migrated";
-};
-
 const migrateShard = (composition: StateServiceComposition, dryRun: boolean): MigrationOutcome => {
   const edge = composition.edge;
   const activation = shardActivation(composition);
@@ -742,6 +676,72 @@ const migrateShard = (composition: StateServiceComposition, dryRun: boolean): Mi
       result: dryRun ? "dry-run" : "migrated",
     },
   };
+};
+
+/**
+ * The one migration verdict (TDR-0095 D-2, GH-542 API-2): present, parsable
+ * marker with its required members, consistent with the leading extent of the
+ * composed source (prefix byteCount yields recordCount and sourceDigest), and
+ * when backup facts are present the relative backup file exists and still
+ * hashes to backupDigest. Snapshot presence and freshness are never consulted.
+ */
+const shardActivation = (composition: StateServiceComposition): "migrated" | "not-migrated" => {
+  const markerText = composition.edge.exists(composition.migrationPath)
+    ? composition.edge.readText(composition.migrationPath)
+    : undefined;
+  if (markerText === undefined) return "not-migrated";
+  const marker = parseMigrationMarker(markerText);
+  if (marker === undefined) return "not-migrated";
+  const sourceBytes = new TextEncoder().encode(composedSourceText(composition));
+  if (marker.byteCount > sourceBytes.length) return "not-migrated";
+  let prefixText: string;
+  try {
+    prefixText = new TextDecoder("utf-8", { fatal: true }).decode(
+      sourceBytes.slice(0, marker.byteCount),
+    );
+  } catch {
+    return "not-migrated";
+  }
+  const prefix = loadVerifiedStateServiceEngine({
+    text: prefixText,
+    schemaVersion: STATE_SCHEMA_VERSION,
+  });
+  if (
+    !prefix.ok ||
+    prefix.recordCount !== marker.recordCount ||
+    prefix.sourceDigest !== marker.sourceDigest
+  ) {
+    return "not-migrated";
+  }
+  if (marker.backupPath !== undefined || marker.backupDigest !== undefined) {
+    if (marker.backupPath === undefined || marker.backupDigest === undefined) {
+      return "not-migrated";
+    }
+    const backupPath = marker.backupPath;
+    if (
+      backupPath.length === 0 ||
+      backupPath.startsWith("/") ||
+      backupPath.includes("/") ||
+      backupPath.includes("\\") ||
+      backupPath === "." ||
+      backupPath === ".."
+    ) {
+      return "not-migrated";
+    }
+    const backupAbs = `${composition.primaryRoot}/${backupPath}`;
+    const backupText = composition.edge.exists(backupAbs)
+      ? composition.edge.readText(backupAbs)
+      : undefined;
+    if (backupText === undefined) return "not-migrated";
+    const backupLoaded = loadVerifiedStateServiceEngine({
+      text: backupText,
+      schemaVersion: STATE_SCHEMA_VERSION,
+    });
+    if (!backupLoaded.ok || backupLoaded.sourceDigest !== marker.backupDigest) {
+      return "not-migrated";
+    }
+  }
+  return "migrated";
 };
 
 /** The exact command that fixes one missing condition, brand-derived. */

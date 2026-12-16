@@ -188,6 +188,8 @@ export const DELIVERED_INLINE_NAMES = [
   "obligation",
   // GH-521 adds the message composition family, mounted inline in the composition.
   "message",
+  // GH-542 mounts doctor as the forty-second and last prompt-required family.
+  "doctor",
 ] as const;
 
 /** Files under the packages tree, for the tree-vs-inventory direction. */

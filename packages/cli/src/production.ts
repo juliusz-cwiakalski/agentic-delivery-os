@@ -11948,10 +11948,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         github: { instance },
         environmentPrefix: brand.environmentPrefix,
         readWorkTree: () => {
-          const status = processGitRunner("git", ["status", "--porcelain"], { cwd });
+          const gitStatus = processGitRunner("git", ["status", "--porcelain"], { cwd });
           return {
-            readable: repositoryFacts.root !== undefined && status.status === 0,
-            clean: status.status === 0 && status.stdout.trim().length === 0,
+            readable: repositoryFacts.root !== undefined && gitStatus.status === 0,
+            clean: gitStatus.status === 0 && gitStatus.stdout.trim().length === 0,
           };
         },
         readRetroState: () => readRetroRegistryState(store),
@@ -11960,14 +11960,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readStateService: async () => {
           const result = await stateServiceRuntime.status();
           if (!("data" in result)) return undefined;
-          const status = result.data;
+          const verdict = result.data;
           const service =
-            status.service.state === "not-running" && "next" in status.service
-              ? { state: "not-running" as const, next: status.service.next }
+            verdict.service.state === "not-running" && "next" in verdict.service
+              ? { state: "not-running" as const, next: verdict.service.next }
               : { state: "running" as const };
           const shard =
-            status.shard.state === "not-migrated" && "next" in status.shard
-              ? { state: "not-migrated" as const, next: status.shard.next }
+            verdict.shard.state === "not-migrated" && "next" in verdict.shard
+              ? { state: "not-migrated" as const, next: verdict.shard.next }
               : { state: "migrated" as const };
           return { service, shard };
         },
@@ -12615,20 +12615,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       > = async () => {
         const result = await stateServiceRuntime.status();
         if (!("data" in result)) return { error: result.error };
-        const status = result.data;
+        const verdict = result.data;
         const service =
-          status.service.state === "not-running" && "next" in status.service
-            ? { state: "not-running" as const, next: status.service.next }
+          verdict.service.state === "not-running" && "next" in verdict.service
+            ? { state: "not-running" as const, next: verdict.service.next }
             : { state: "running" as const };
         const shard =
-          status.shard.state === "not-migrated" && "next" in status.shard
-            ? { state: "not-migrated" as const, next: status.shard.next }
+          verdict.shard.state === "not-migrated" && "next" in verdict.shard
+            ? { state: "not-migrated" as const, next: verdict.shard.next }
             : { state: "migrated" as const };
         return {
           data: {
             service,
             shard,
-            ...(status.pid === undefined ? {} : { pid: status.pid }),
+            ...(verdict.pid === undefined ? {} : { pid: verdict.pid }),
           },
         };
       };

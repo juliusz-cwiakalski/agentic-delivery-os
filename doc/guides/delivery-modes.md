@@ -300,7 +300,7 @@ CEO-owned PR-gate host verification action under delegated autonomous authority
 `install` paths and `install migrate` refuse a live daemon unless `--stop-daemon`
 is given, stop it through the delivered stop path (which stops the resident
 state service cleanly) and restart nothing; the daemon unit is restarted outside
-the product, and the daemon start ensures the state service on the new build
+the CLI, and the daemon start ensures the state service on the new build
 with no manual start. At a quiet window after the PR is ready, the CEO installs
 the PR-head candidate, confirms `state service status` reports `running=true` and
 `shards=migrated` without manual start, restarts the daemon unit on the new

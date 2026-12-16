@@ -674,7 +674,8 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
   const stateServiceLifecycle =
     composition.stateServiceRuntime !== undefined &&
     composition.stateServiceSocketProbe !== undefined &&
-    composition.buildId !== undefined
+    composition.buildId !== undefined &&
+    (composition.daemonEntry ?? composition.binary).trim().length > 0
       ? {
           ensure: async (
             buildId: string,
