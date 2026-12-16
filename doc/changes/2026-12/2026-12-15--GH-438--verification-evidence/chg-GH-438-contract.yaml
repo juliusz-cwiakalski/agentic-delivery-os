@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 26
-generatedBy: "contract revise@0.1.0"
+revision: 27
+generatedBy: "contract add@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
 changeType: "feat"
@@ -772,6 +772,31 @@ work:
       handover:
         required: false
         nextInputs: []
+    - id: "PH-10"
+      title: "Remediate verification evidence acceptance tests"
+      goal: "Fix the review round 1 acceptance-test defects in the declared acceptance file: AC-03 fixture import paths, AC-09 errorCode accessor, AC-06 source-tree assertion alignment with the capsule events.jsonl audit append, and retired-noun identifiers; the coder may not edit this file."
+      criteria: ["AC-03", "AC-05", "AC-06", "AC-09"]
+      paths:
+        - "tests/acceptance/verification-evidence.acceptance.test.ts"
+      steps:
+        - id: "PH-10-S01"
+          action: "RFIND-05: fix the AC-03 fixture import paths in tests/acceptance/verification-evidence.acceptance.test.ts from ../src/value to ../../src/value so the fixture reports missing-symbol or unresolved-import as AC-03 requires instead of a bad relative import"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-10-S02"
+          action: "RFIND-06: fix the AC-09 test to assert errorCode(errorRecordOf(denied)) rather than errorCode(denied), confirming the product refusal code is change.command.not-allowed"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-10-S03"
+          action: "RFIND-09: align the AC-06 acceptance assertions with the clarified contract by verifying source, implementation, test and contract paths remain unchanged while accepting the audited gate.run and survived-mutation review.finding events appended to the change capsule's tracked events.jsonl, rather than requiring a clean full git status"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-10-S04"
+          action: "RFIND-13: rename or alias the retired-noun identifiers parseProjectIdentityMarker and projectStateRoot in tests/acceptance/verification-evidence.acceptance.test.ts without adding a naming baseline entry so new-code-naming passes"
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{gate: "ts-typecheck"}]
+      dependsOn: ["PH-09"]
+      handover:
+        required: true
+        nextInputs: ["The corrected acceptance test file aligned with the clarified AC-06 source-tree assertion and naming rules"]
+      executor: "acceptance-author"
   commands:
     - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "contract-tests", spec: {argv: ["bun", "test", "tests/checks/contract-schema-examples.test.ts", "tests/checks/contract-prompt-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
