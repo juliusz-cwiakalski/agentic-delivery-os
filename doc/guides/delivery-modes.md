@@ -282,9 +282,9 @@ remains available and reports the hold; `status` carries it in its digest as
 in production as the forty-second and last prompt-required family with the
 complete `DoctorComposition`: its provider check stays `ok` while appending one
 non-failing annotation reason and a bounded detail, and its state check reports
-the resident state service and shard facts from one bounded read-only verdict
-read, naming `state service start` (or starting the daemon) and `state service
-migrate` when either is not ready.
+the per-root resident state service running fact and shard facts from one
+bounded read-only full-depth verdict read, naming `state service start` (or
+starting the daemon) and `state service migrate` when either is not ready.
 
 The **owner hold** is distinct from the **owner gate**: the hold is a global
 operator pause that stops new delivery work, while the owner gate is a per-work
@@ -299,15 +299,25 @@ CEO-owned PR-gate host verification action under delegated autonomous authority
 — a delegated CEO action at the PR gate, not a human wait. The artifact-changing
 `install` paths and `install migrate` refuse a live daemon unless `--stop-daemon`
 is given, stop it through the delivered stop path (which stops the resident
-state service cleanly) and restart nothing; the daemon unit is restarted outside
+state service cleanly only when its lock holder serves the daemon's own project
+root; a foreign or unknown holder is left running and reported) and restart
+nothing; the daemon unit is restarted outside
 the CLI, and the daemon start ensures the state service on the new build
 with no manual start. At a quiet window after the PR is ready, the CEO installs
 the PR-head candidate, confirms `state service status` reports `running=true` and
 `shards=migrated` without manual start, restarts the daemon unit on the new
 build and confirms the service runs on it, stops the daemon in `drain` and
 `immediate` modes with an in-flight lane confirming the service stops cleanly
-while the lane keeps running, records the observed command output as PR/change
-evidence, and restores the prior install on failure. The PM keeps the action
+while the lane keeps running, observes the cross-project check with a daemon and
+its service live for one project (a read-only command in a second project
+answers on the file path behind the one warning line and not
+`state.service.unavailable`, the served project's command answers over the
+socket with no warning, the second project's `state service status` and `install
+status` report the service not running and its doctor reports
+`state.service-not-running` with its existing fix hint, and the second project's
+daemon start is refused with the named conflict while the first service is
+untouched), records the observed command output as PR/change evidence, and
+restores the prior install on failure. The PM keeps the action
 visible at the PR gate until the observed host evidence lands.
 
 ### `ADOS_HOOK_ENV_V1` protocol and scope

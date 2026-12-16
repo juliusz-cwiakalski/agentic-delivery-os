@@ -22,13 +22,17 @@ runtime.
 
 Checks repo, tracker, provider, state, and CI wiring; every failing
 check names a fix hint. Stable exit codes; diagnoses and prescribes,
-never repairs. The state check reports the resident state service and the
-group shard condition from one bounded read-only verdict read — one
-composed-source verification to the recorded extent plus at most one backup
-hash, writing nothing and never starting or migrating a service — naming
-`state service start` (or starting the daemon) when the service is not running
-and `state service migrate` when the shard is not migrated, and preserving the
-delivered state detail and verdict when those facts are absent.
+never repairs. The state check reports the per-root resident state service
+and the group shard condition from one bounded read-only full-depth verdict
+read — one leading-extent byte digest and record count plus at most one backup
+byte count and digest, not two verified chain loads, writing nothing and never
+starting or migrating a service — naming `state service start` (or starting the
+daemon) when the service is not running and `state service migrate` when the
+shard is not migrated, and preserving the delivered state detail and verdict
+when those facts are absent. The service fact is per project root: under a live
+holder serving another project root the state check reports
+`state.service-not-running` with its existing fix hint and no shape or
+next-hint change.
 
 ## OUTPUT
 

@@ -35,9 +35,10 @@ the active ledger through the one composition `state verify` uses, writes the
 verified snapshot and records the migration marker with its extent-named
 verified backup, and `ensure [--dry-run]` composes that idempotent activation
 without ever starting the service. Under TDR-0095 D-1 the dispatch daemon owns
-the service lifecycle at daemon start and stop over one opaque port, and the one
-marker-consistency verdict is read by `status`, `ensure`, the first-start
-trigger, `install status` and the production-mounted `doctor`.
+the service lifecycle at daemon start and stop over one opaque port, and the
+marker-consistency verdict is one rule read at two depths: the bounded marker
+gate at the first-start trigger and the full depth at `status`, `ensure`,
+`install status` and the production-mounted `doctor`.
 
 ## Help and version
 
@@ -268,71 +269,109 @@ invoking store's write fence:
 
 `state service` owns the resident service, one per host state root. `start
 --foreground` acquires the liveness-first `state-service.lock` in the verified
-0700 host root, checks the one migration verdict after acquiring the lock and
-before loading or listening, and on a not-migrated store migrates once — verifying
+0700 host root (writing the served project root's `scope` digest into the lock
+record), reads the bounded marker gate after acquiring the lock and before
+loading or listening — marker presence, schema, required members and `byteCount`
+not greater than the composed source's file-size sum read from the sealed
+segments' and active ledger's file sizes alone, with no store bytes, snapshot or
+backup — and on a gate not-migrated store migrates once: verifying
 the sealed archive and active ledger through `verifyStoreDirectory`, the same
 composition `state verify` uses, writing the verified snapshot, the
 `migration.<workspace>.json` sidecar marker and the extent-named relative
 `<stateDirectory>/migration-backup.<encoded workspace>.<sourceDigest>.jsonl`
 backup atomically (same-directory temp, flush, `0600`, rename) and read back to
 verify byte count and digest before the snapshot, marker and first sharded read.
-Then it builds the root-to-shard map — the group store keyed `group` and every
-change shard keyed by its canonical ref, each loaded lazily from its snapshot
-plus its active-segment tail — binds the `0600` local-only `state-service.sock`
-and serves until a stop signal, then writes a snapshot per shard and releases
-the lock. The hello advertises one `{root, shard, seq}` descriptor per served
-shard, and group commit is per shard. A second `start` while the recorded
-holder is alive is refused `state.lock.busy` with the holder's pid; a record
-whose process is gone is stale and is replaced. The verb is always foreground;
-the unit runs it, with `ExecStart=<binary> state service start --foreground`,
-`KillMode=process` and no `PartOf`/`BindsTo`/`Requires`.
+On a gate-migrated store it loads `loadStateServiceShard`, evaluates the extent
+depth only when the load reads the whole source (`usedSnapshot === false`) and
+migrates once when that answers not-migrated; the backup check never runs
+inside `runForeground`. Then it builds the root-to-shard map — the group store
+keyed `group` and every change shard keyed by its canonical ref, each loaded
+lazily from its snapshot plus its active-segment tail — binds the `0600`
+local-only `state-service.sock` and serves until a stop signal, then writes a
+snapshot per shard and releases the lock. The hello advertises one `{root,
+shard, seq}` descriptor per served shard, and group commit is per shard. A
+second `start` while the recorded holder is alive is refused `state.lock.busy`
+with the holder's pid; a record whose process is gone is stale and is replaced.
+The process stays foreground: the unit runs it with `ExecStart=<binary> state
+service start --foreground`, `KillMode=process` and no
+`PartOf`/`BindsTo`/`Requires`, and the daemon start triggers it.
 
 The dispatch daemon owns this lifecycle at its own start and stop through one
-optional opaque port, not on every tick. At daemon start it leaves a live
-same-build service alone; an absent or dead lock spawns `start --foreground`
-with the daemon's `<PREFIX>_STATE_DIR` binding and working directory; a live
-different-build service receives one pid-targeted `SIGTERM` and must release
-its lock within 5,000 ms polling every 50 ms before the daemon build starts. A
-lock alone is not readiness: readiness requires a live lock whose holder pid is
-alive and build id matches the daemon's AND a socket status answer on that build,
-and when the store was read not-migrated before spawn it also requires the
-`migrated` verdict. For an empty or migrated store each readiness poll reads only
-the lock record and the socket status probe, not a full composed verdict or
-backup hash, up to 5,000 ms polling every 50 ms; a same-build live lock that
-never answers fails ensure and daemon start with the remedy `state service stop`
-then retry, without signalling or replacing that service. A slow first-start
-migration waits unbounded until ready on the daemon build with a migrated
-verdict, process exit, or lock release. An ensure that cannot make the service
-ready fails daemon start, which releases its instance lock and returns the
-service's refusal with the remedy (`state service migrate`, moving a corrupt or
-foreign backup aside first then `state service migrate`, or `state verify` and
+optional opaque port, not on every tick. The lock record carries an optional
+`scope` digest of the served project root; liveness requires the holder pid
+alive with the observed process start time equal to the recorded
+`processStartMs`, and classification against the daemon project root's digest is
+own, foreign or unknown (no scope, or unobservable or mismatched start time).
+At daemon start it leaves a live own same-build service alone; an absent or dead
+lock spawns `start --foreground` with the daemon's `<PREFIX>_STATE_DIR` binding
+and working directory; a live own different-build service receives one
+pid-targeted `SIGTERM` and must release its lock within 5,000 ms polling every
+50 ms before the daemon build starts; a foreign or unknown holder is never
+signalled, adopted or replaced and fails the daemon start with `state.lock.busy`
+naming the holder's pid and build and the remedy stop that project's daemon or
+run `state service stop` then retry, with the daemon lock released. A lock
+alone is not readiness: readiness reads only the lock record and the socket
+status probe and means an own-root live lock (scope equal, alive pid with
+matching `processStartMs`, build id equal) AND a status answer over the socket
+on that build whose root equals the daemon project root; no migration verdict or
+backup is read. Each readiness poll reads only the lock record and the socket
+status probe, not a full composed verdict or backup hash. A spawned service
+alive and holding the lock is waited without `SERVICE_START_TIMEOUT_MS` until
+ready, process exit or lock release (a first migration or whole-source load
+waits unbounded); the 5,000 ms bound applies only to a pre-existing same-build
+own-root holder that never answers, failing ensure and daemon start with the
+remedy `state service stop` then retry, without signalling or replacing that
+service; a reused pid is not addressed and is refused with that remedy. The
+detached daemon start child readiness window is derived from the child lifecycle
+and settled on expiry. An ensure that cannot make the service ready fails
+daemon start, which releases its instance lock and returns the service's
+refusal with the remedy (`state service migrate`, moving a corrupt or foreign
+backup aside first then `state service migrate`, or `state verify` and
 `state salvage` for an unverifiable store). On `drain` (after marking delivering
 lanes detached) and on immediate stop, the daemon appends its terminal record
-and stops its control server, then sends one pid-targeted `SIGTERM` to the
-service lock holder and waits up to 5,000 ms polling every 50 ms for lock
-release; it never signals a lane, a process group or an escalation. The
-artifact-changing `install` paths and `install migrate` with `--stop-daemon`
-stop the daemon through this delivered stop path (stopping the service cleanly)
-and restart nothing; the daemon unit restart is outside the product, and
-host verification of that install-to-daemon-restart chain is the answered
-CEO-owned PR-gate host verification action under delegated autonomous authority,
-kept visible at the PR gate until observed host evidence lands.
+and stops its control server, then sends one pid-targeted `SIGTERM` only to an
+own-root service lock holder (alive by pid and `processStartMs`, scope equal)
+and waits up to 5,000 ms polling every 50 ms for lock release; a foreign or
+unknown holder is left running and reported, a bounded stop failure is reported
+without escalation, and it never signals a lane, a process group or an
+escalation. The artifact-changing `install` paths and `install migrate` with
+`--stop-daemon` stop the daemon through this delivered stop path (stopping the
+own-root service cleanly) and restart nothing; the daemon unit restart is outside
+the product, and host verification of that install-to-daemon-restart chain is
+the answered CEO-owned PR-gate host verification action under delegated
+autonomous authority, kept visible at the PR gate until observed host evidence
+lands, and records the cross-project vectors: with a daemon and its service live
+for one project, a read-only command in a second project answers on the file
+path behind the one warning line and not `state.service.unavailable`, the served
+project's command answers over the socket with no warning, the second project's
+`state service status` and `install status` report the service not running and
+its doctor reports `state.service-not-running` with its existing fix hint, and
+the second project's daemon start is refused with the named conflict while the
+first service is untouched.
 
-The migration verdict is one function based on the marker's presence and
-consistency with the composed source, never snapshot presence or freshness: the
-sidecar `migration.<workspace>.json` marker (schema
+The migration verdict is one rule read at two depths, never by snapshot presence
+or freshness: the sidecar `migration.<workspace>.json` marker (schema
 `delivery.state.migration.v1`, source digest, byte count, record count,
-per-root count, completion instant, optional relative `backupPath` and
-`backupDigest`) must parse with its required members, and inspecting the
-composed source (sealed segments in order then active ledger) to the marker's
-byte count must yield its record count and source digest; when backup facts are
-present the relative backup file exists and hashes to the recorded digest. An
+per-root counts keyed by a workspace identifier and never an absolute host path,
+completion instant, optional relative `backupPath` and `backupDigest`; marker
+text contains neither hostRoot nor stateRoot) and the composed source. The
+bounded marker gate requires the marker to parse with its required members and
+its `byteCount` not greater than the composed source's byte size read from the
+sealed segments' and active ledger's file sizes alone (no store bytes, snapshot
+or backup); the full consistency verdict additionally requires the leading byte
+count of the composed source (sealed segments in order then active ledger) to
+yield its record count and source digest — a byte digest and record count rather
+than two verified chain loads — and when backup facts are present the relative
+backup file to exist and hash to the recorded digest; `status`, `ensure`,
+`install status` and the doctor read the full depth and the first-start trigger
+reads the marker gate. An
 append past the recorded extent leaves the store `migrated` and rewrites neither
 backup nor marker. Snapshot freshness governs snapshot rebuild only: a stale
 snapshot rebuild reports `snapshotsWritten` with `result=already-current`, never
 `result=migrated`. A pre-GH-542 marker without backup facts is consistent on
-presence and extent alone, reads `migrated` and writes no backup. On first start
-an absent backup is written atomically and readback-verified; an identical
+presence and extent alone, reads `migrated` and writes no backup. A start the
+gate or a whole-source load reads `not-migrated` migrates once: an absent backup
+is written atomically and readback-verified; an identical
 existing byte file is verified and reused with no write; a differing corrupt or
 foreign file is refused untouched under the delivered non-retryable platform
 identity `state.schema.mismatch`, with detail naming the file, expected byte
@@ -349,17 +388,17 @@ separate cutover, with its own `split.default.json` sidecar.
 over the composed verification, writes nothing on a migrated store, reports
 `result=migrated` only when it newly wrote the marker, `result=already-current`
 on a migrated store regardless of snapshot freshness, and `result=dry-run` with
-no backup/marker write, and it never starts the resident service, whose start
-stays an explicit foreground act owned automatically by the daemon start.
+no backup/marker write, and it never starts the resident service.
 
 `stop` signals the recorded holder with `SIGTERM` and reports `result=stopped`
 with its pid; an absent or dead lock and the service's own process report
 `result=noop`. `status` reports one service line (`running=true`, or
 `running=false next=<binary> state service start`), the root, the socket, the
 holder's pid and one shard line (`shards=migrated`, or `shards=not-migrated
-next=<binary> state service migrate`), decided by the migration sidecar's
-presence and consistency with the composed source, never snapshot freshness; it
-never starts a service. `stats` reports `source=live` and the five telemetry
+next=<binary> state service migrate`), decided by the full-depth
+marker-consistency verdict, never snapshot freshness; the running fact is per
+project root, so under a live holder serving another project root it reports
+`running=false` for this root; it never starts a service. `stats` reports `source=live` and the five telemetry
 facts (queue depth, fsync latency, append rate, client wait, snapshot cadence)
 from the running service, the last recorded sample with `source=artifact` when
 no service is live, and zeroes with `source=unavailable` when neither exists.
@@ -372,9 +411,10 @@ snapshot is rebuilt), or `result=dry-run` without writing a snapshot, marker or
 backup. The migration's identity is the sidecar marker; no ledger record kind is
 added, a second run over a migrated store writes neither marker nor backup, and
 an interrupted run leaves the ledger untouched for the next run. `install status`
-and the production-mounted `doctor` read one shared read-only verdict read (one
-composed-source verification to the recorded extent plus at most one backup
-hash, no state write) and report the service and shard facts from it.
+and the production-mounted `doctor` read one shared read-only full-depth verdict
+read (one leading-extent byte digest and record count plus at most one backup
+byte count and digest, not two verified chain loads, no state write) and report
+the per-root service and shard facts from it.
 
 ### Service or file path: the fallback and refusal policy
 
@@ -384,12 +424,18 @@ follows the decision:
 - **No live service** — no lock, or a lock whose holder is dead — uses the O(1)
   file path and a write prints one warning line naming the fallback.
 - **`--no-service`** forces the file path and prints its own one warning line.
-- **A live lock with a reachable socket** routes the read and the write through
-  the service; no live-service composition writes a ledger file or takes the
-  file fence.
-- **A live lock with an unreachable socket** refuses a gating write and an
-  unreadable read with `state.service.unavailable` and never falls back,
-  because two writers must never share one shard.
+- **A live lock of this root with a reachable socket** routes the read and the
+  write through the service; no live-service composition writes a ledger file or
+  takes the file fence.
+- **A live lock whose service answers for another project root** leaves this
+  root on the O(1) file path behind the same warning line, because such a
+  service writes nothing to this root (TDR-0095 D-1.8; TDR-0090 D6 amended for
+  that case); a live lock whose holder's root cannot be established is read as
+  unreachable.
+- **A live lock of this root with an unreachable socket, or a live lock whose
+  holder's root cannot be established** refuses a gating write and an unreadable
+  read with `state.service.unavailable` and never falls back, because two
+  writers must never share one shard.
 
 A read pinned below the retained sequence base is refused
 `state.service.at-seq`. CI and single-shot invocations therefore never require
@@ -426,7 +472,7 @@ refusal naming the holder.
 A fence status is success data (`held`, `stale`, its token); a fence
 recovery is success data (the previous token, the recovering token, the time
 and the path); a live fence is the `state.lock.busy` refusal at exit 2.
-`state.service.unavailable` (a live lock whose socket is unreachable) and
+`state.service.unavailable` (an own-root live lock whose socket is unreachable, or a live holder whose served root cannot be established) and
 `state.service.at-seq` (a read pinned below the retained base) are `state.*`
 refusals. The `change.*` refusals project as the delivered user-validation class
 at exit 1; the `state.*` refusals project as the platform-provider class at

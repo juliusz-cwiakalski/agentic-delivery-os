@@ -147,9 +147,10 @@ Autonomous Delivery is the unattended neighborhood of the delivery lifecycle: it
   prompt-required family with the complete `DoctorComposition`, including the
   owner-hold reader and the shared state-service verdict reader, so its provider
   check stays `ok` with the `owner-hold` annotation reason and an appended
-  bounded detail while its state check reports the resident state service and
-  shard facts and names the start or migrate fix. There is
-  **no** new park cause, state record
+  bounded detail while its state check reports the per-root resident state
+  service running fact and shard facts from one shared read-only full-depth
+  verdict read and names the start or migrate fix. This hold adds **no** new
+  park cause, state record
   kind, seventh queue-ready condition, tenth status section, status reason,
   doctor verdict, doctor summary count, or doctor condition; `queue ready` is
   unchanged and does not report the hold; a mid-flight session is not killed.
@@ -305,7 +306,7 @@ The guiding principle is the **AI-vs-script split**: the expensive, stateless, j
 
 ### PR-gate host verification for daemon and state-service upgrades
 
-When a change alters the daemon unit or the resident state service lifecycle, host verification of the install-to-daemon-restart chain is an answered CEO-owned PR-gate host verification action under delegated autonomous authority — a delegated CEO action at the PR gate, not a human wait. After the PR is ready, at a quiet window the CEO builds and installs the PR-head candidate, confirms `state service status` reports `running=true` and `shards=migrated` without manual start, restarts the daemon unit on the new build and confirms the service runs on it, stops the daemon in `drain` and `immediate` modes with an in-flight lane confirming the service stops cleanly while the lane keeps running, records the observed command output as PR/change evidence, and restores the prior install on failure. The PM keeps the action visible at the PR gate until the observed host evidence lands; in-repo post-install and daemon-lifecycle tests remain the runnable in-repo evidence and are never claimed as host proof.
+When a change alters the daemon unit or the resident state service lifecycle, host verification of the install-to-daemon-restart chain is an answered CEO-owned PR-gate host verification action under delegated autonomous authority — a delegated CEO action at the PR gate, not a human wait. After the PR is ready, at a quiet window the CEO builds and installs the PR-head candidate, confirms `state service status` reports `running=true` and `shards=migrated` without manual start, restarts the daemon unit on the new build and confirms the service runs on it, stops the daemon in `drain` and `immediate` modes with an in-flight lane confirming the service stops cleanly while the lane keeps running, observes the cross-project check with a daemon and its service live for one project (a read-only command in a second project answers on the file path behind the one warning line and not `state.service.unavailable`, the served project's command answers over the socket with no warning, the second project's `state service status` and `install status` report the service not running and its doctor reports `state.service-not-running` with its existing fix hint, and the second project's daemon start is refused with the named conflict while the first service is untouched), records the observed command output as PR/change evidence, and restores the prior install on failure. The PM keeps the action visible at the PR gate until the observed host evidence lands; in-repo post-install and daemon-lifecycle tests remain the runnable in-repo evidence and are never claimed as host proof.
 
 ### Configuration
 
