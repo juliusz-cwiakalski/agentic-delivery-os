@@ -240,17 +240,19 @@ describe("TC-MOUNT-007 the tails shift one place and the stale class widens", ()
       if (text.includes("2[3456789]")) failures.push(`${path}: stale class is not widened`);
       if (text.includes("toHaveLength\\(2[")) {
         if (!text.includes("2[3-9]") || !text.includes("3[0-9]")) {
-          failures.push(`${path}: stale class is not the widened 23 to 38`);
+          failures.push(`${path}: stale class is not the widened 23 to 41`);
         }
       }
       if (
         text.includes("stale family-count pin") &&
         !(
           (text.includes("2[3-9]") && text.includes("3[0-9]")) ||
-          text.includes("[23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38]")
+          text.includes(
+            "[23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41]",
+          )
         )
       ) {
-        failures.push(`${path}: stale detector does not cover 23 to 38`);
+        failures.push(`${path}: stale detector does not cover 23 to 41`);
       }
     }
     expect(failures).toEqual([]);
