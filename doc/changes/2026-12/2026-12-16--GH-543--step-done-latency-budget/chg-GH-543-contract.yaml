@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-543"
-revision: 26
-generatedBy: "contract revise@0.1.0"
+revision: 27
+generatedBy: "contract path-sync@0.1.0"
 title: "Bound step done latency with recorded-outcome admission and duration telemetry"
 kind: "fix"
 changeType: "fix"
@@ -205,6 +205,11 @@ work:
         - "tests/behaviour/state-telemetry.test.ts"
         - "tests/behaviour/step-done-event.test.ts"
         - "tests/behaviour/admission-preflight.test.ts"
+        - {path: "packages/cli/src/edge.ts", access: "read"}
+        - {path: "tests/behaviour/commitlint-probe-resolution.test.ts", access: "read"}
+        - {path: "tests/behaviour/commit-telemetry.test.ts", access: "read"}
+        - {path: "tests/behaviour/commit-act.test.ts", access: "read"}
+        - {path: "tests/structure/contract-production-composition.test.ts", access: "read"}
       steps:
         - id: "PH-02-S01"
           action: "Characterize the pre-change baseline before any edit: run the existing admission-preflight, step-done-event, state-telemetry, commitlint-probe-resolution, commit-telemetry, commit-act, content-inventory and contract-production-composition suites green and record their pre-change assertions plus packages/cli/src/edge.ts 21% coverage as the thin-coverage characterization baseline; name cmd-inventory as the contract consumer check."
