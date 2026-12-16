@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-576"
-revision: 5
+revision: 6
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -36,16 +36,17 @@ handovers:
         summary: "4 step event(s) recorded in PH-02"
   - phase: "PH-03"
     done:
-      - "PH-03-S01: reconciled five sync docs and amended TDR-0080 D5/D7"
-    deviations: []
+      - "PH-03-S01: rev19 line-wise hunk/UTF-8/EOF/fault-set docs"
+    deviations:
+      - "reopened PH-03-S01"
     openRisks: []
     nextInputs: []
     evidence:
       - kind: "run"
-        digest: "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
-        bytes: 96
+        digest: "214688dc456ad9529a8951faeadeb64dfb7835638728aaf20b38e9c281be22a4"
+        bytes: 193
         runId: "step-write"
-        summary: "1 step event(s) recorded in PH-03"
+        summary: "2 step event(s) recorded in PH-03"
   - phase: "PH-04"
     done:
       - "PH-04-S01: doc-conformance GH-576 pins and changeset assertions"
