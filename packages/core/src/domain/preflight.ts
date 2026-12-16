@@ -42,7 +42,12 @@ import {
   parseContractValue,
 } from "./contract-document.js";
 import { mechanicalFinding } from "./contract-write.js";
-import { evaluateImpactPins, type ImpactFacts } from "./impact-scan.js";
+import {
+  evaluateImpactPins,
+  type ImpactFacts,
+  impactInputOf,
+  impactPinDetail,
+} from "./impact-scan.js";
 
 /** The one gate-set identity a `preflight` run records (EVT-GATE-OUTCOME). */
 export const PREFLIGHT_GATE_SET = "change.preflight.v1" as const;
@@ -866,38 +871,33 @@ const impactCheck = (
       detail: "no impact facts were supplied, so the impact check was skipped",
     };
   }
-  const workPaths = document.work.phases.flatMap((phase) => [
-    ...phase.paths.map((entry) => ({ path: entry.path, edit: entry.edit })),
-    ...phase.steps.flatMap((step) =>
-      (step.paths ?? []).map((entry) => ({ path: entry.path, edit: entry.edit })),
-    ),
-  ]);
-  const declaredPaths = [
-    ...document.proofs.tests.map((test) => test.path),
-    ...(document.goal.docs === "none" ? [] : document.goal.docs),
-  ];
-  const pins = evaluateImpactPins({
-    workPaths,
-    declaredPaths,
-    answers: document.work.impactAnswers ?? [],
-    facts: impact,
-  });
-  const checked = new Set(workPaths.map((entry) => entry.path)).size;
+  const input = impactInputOf(document);
+  const pins = evaluateImpactPins({ ...input, facts: impact });
+  const checked = new Set(input.workPaths.map((entry) => entry.path)).size;
   const misses = pins.map((pin) =>
     miss({
       category: "impact",
       check: "impact",
       field: pin.path,
       subject: pin.path,
-      detail: `the declared source path ${pin.sourcePath} is referenced by ${pin.path} through identifier ${pin.identifier}`,
+      detail: impactPinDetail(pin),
     }),
   );
+  const diagnostics = impact.diagnostics?.();
+  const bounds: string[] = [];
+  if (diagnostics?.truncated === true) {
+    bounds.push("the impact corpus walk reached the 5000-file cap and was truncated");
+  }
+  if (diagnostics !== undefined && diagnostics.skippedOversize.length > 0) {
+    bounds.push(`oversized corpus files were skipped: ${diagnostics.skippedOversize.join(", ")}`);
+  }
   return {
     id: "impact",
     status: misses.length > 0 ? "miss" : "pass",
     checked,
     subject: `${String(checked)} declared work paths`,
     misses,
+    ...(bounds.length > 0 ? { detail: bounds.join("; ") } : {}),
   };
 };
 

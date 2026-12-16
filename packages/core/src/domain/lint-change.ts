@@ -26,7 +26,12 @@ import {
 import { identifierViolations } from "./change-open-items.js";
 import { decideCommandPolicy } from "./command-policy.js";
 import { changeFolderRecoveryGuidance } from "./contract-compatibility.js";
-import { evaluateImpactPins, type ImpactFacts } from "./impact-scan.js";
+import {
+  evaluateImpactPins,
+  type ImpactFacts,
+  impactInputOf,
+  impactPinDetail,
+} from "./impact-scan.js";
 import { checkStepPaths, compactContract, effectiveStepPaths } from "./contract-compact-form.js";
 import {
   type ContractYamlPort,
@@ -83,6 +88,7 @@ export const LINT_CHANGE_WARNING_KINDS = [
   "flag-escalation",
   "measure",
   "change.phase.subject.weak",
+  "change.impact.bounded",
 ] as const;
 
 /** One warning kind. */
@@ -901,28 +907,33 @@ const pathStep = (
     }
   }
   if (runtime.impact !== undefined) {
-    const workPaths = document.work.phases.flatMap((phase) => [
-      ...phase.paths.map((entry) => ({ path: entry.path, edit: entry.edit })),
-      ...phase.steps.flatMap((step) =>
-        (step.paths ?? []).map((entry) => ({ path: entry.path, edit: entry.edit })),
-      ),
-    ]);
-    const declaredPaths = [
-      ...document.proofs.tests.map((test) => test.path),
-      ...(document.goal.docs === "none" ? [] : document.goal.docs),
-    ];
     for (const pin of evaluateImpactPins({
-      workPaths,
-      declaredPaths,
-      answers: document.work.impactAnswers ?? [],
+      ...impactInputOf(document),
       facts: runtime.impact,
     })) {
       findings.push({
         code: "change.impact.undeclared",
         field: pin.path,
         identifier: pin.identifier,
-        detail: `the declared source path ${pin.sourcePath} is referenced by ${pin.path} through identifier ${pin.identifier}`,
+        detail: impactPinDetail(pin),
       });
+    }
+    const diagnostics = runtime.impact.diagnostics?.();
+    if (diagnostics !== undefined) {
+      const bounds: string[] = [];
+      if (diagnostics.truncated) {
+        bounds.push("the impact corpus walk reached the 5000-file cap and was truncated");
+      }
+      if (diagnostics.skippedOversize.length > 0) {
+        bounds.push(`oversized corpus files were skipped: ${diagnostics.skippedOversize.join(", ")}`);
+      }
+      if (bounds.length > 0) {
+        warnings.push({
+          kind: "change.impact.bounded",
+          field: "work",
+          detail: bounds.join("; "),
+        });
+      }
     }
   }
   const caps = runtime.pathCaps?.() ?? [];

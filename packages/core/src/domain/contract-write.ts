@@ -86,7 +86,12 @@ import {
   phaseIdentifierViolation,
 } from "./contract-identifiers.js";
 import { deriveContractPlan } from "./contract-scope.js";
-import { evaluateImpactPins, type ImpactFacts } from "./impact-scan.js";
+import {
+  evaluateImpactPins,
+  type ImpactFacts,
+  impactInputOf,
+  impactPinDetail,
+} from "./impact-scan.js";
 import { validatePlanValue } from "./plan-validate.js";
 
 /** The writing verbs (F-2, GH-526 DEC-03). */
@@ -2368,20 +2373,8 @@ export const runContractWrite = async (
         }
       }
       if ((request.verb === "set" || request.verb === "revise") && runtime.impact !== undefined) {
-        const workPaths = document.work.phases.flatMap((phase) => [
-          ...phase.paths.map((entry) => ({ path: entry.path, edit: entry.edit })),
-          ...phase.steps.flatMap((step) =>
-            (step.paths ?? []).map((entry) => ({ path: entry.path, edit: entry.edit })),
-          ),
-        ]);
-        const declaredPaths = [
-          ...document.proofs.tests.map((test) => test.path),
-          ...(document.goal.docs === "none" ? [] : document.goal.docs),
-        ];
         const pin = evaluateImpactPins({
-          workPaths,
-          declaredPaths,
-          answers: document.work.impactAnswers ?? [],
+          ...impactInputOf(document),
           facts: runtime.impact,
         })[0];
         if (pin !== undefined) {
@@ -2389,7 +2382,7 @@ export const runContractWrite = async (
             ok: false,
             code: "change.impact.undeclared",
             field: pin.path,
-            detail: `the declared source path ${pin.sourcePath} is referenced by ${pin.path} through identifier ${pin.identifier}`,
+            detail: impactPinDetail(pin),
           } satisfies ChangeTransactionRefusal;
         }
       }
