@@ -34,6 +34,7 @@ import { validate as validateSeatBinding } from "../../scripts/checks/harness-se
 import { validate as validatePins } from "../../scripts/checks/pin-equality";
 import { validate as validateScriptSurface } from "../../scripts/checks/script-surface";
 import {
+  classifyAuditOutput,
   evaluateReport,
   loadAccepted,
   validateFixture,
@@ -178,6 +179,67 @@ describe("vulnerability gate", () => {
   test("the committed lockfile has no high/critical advisories", () => {
     expect(validateVulnerabilities(ROOT)).toEqual([]);
   }, 240_000);
+
+  test("classification helper treats a recognized moderate-only report at non-zero exit clean and fails closed on non-report JSON, non-JSON and high/critical advisories", () => {
+    const moderateOnly = JSON.stringify({
+      metadata: {
+        vulnerabilities: { info: 0, low: 0, moderate: 1, high: 0, critical: 0 },
+      },
+      advisories: {
+        "1253088": {
+          severity: "moderate",
+          module_name: "semver",
+          title: "semver vulnerable to Regular Expression Denial of Service",
+        },
+      },
+    });
+    const clean = classifyAuditOutput(moderateOnly, 1, "", []);
+    expect(clean).toEqual([]);
+    expect(clean.some((message) => message.includes("without a parseable finding"))).toBe(false);
+
+    for (const nonReport of ["{}", "[]", JSON.stringify({ metadata: { vulnerabilities: {} } })]) {
+      const failures = classifyAuditOutput(nonReport, 1, "", []);
+      expect(failures.length, nonReport).toBeGreaterThan(0);
+      expect(
+        failures.some(
+          (message) =>
+            message.includes("not recognized") || message.includes("without a parseable finding"),
+        ),
+        nonReport,
+      ).toBe(true);
+    }
+    const nonNumeric = JSON.stringify({ metadata: { vulnerabilities: { high: "0" } } });
+    expect(classifyAuditOutput(nonNumeric, 1, "", []).length).toBeGreaterThan(0);
+
+    const nonJson = classifyAuditOutput("not json at all", 1, "audit crashed", []);
+    expect(nonJson.some((message) => message.includes("not JSON"))).toBe(true);
+
+    for (const severity of ["high", "critical"]) {
+      const report = JSON.stringify({
+        metadata: {
+          vulnerabilities: {
+            info: 0,
+            low: 0,
+            moderate: 0,
+            high: severity === "high" ? 1 : 0,
+            critical: severity === "critical" ? 1 : 0,
+          },
+        },
+        advisories: {
+          "1001": {
+            severity,
+            module_name: "example-package",
+            title: "Prototype pollution in example-package",
+          },
+        },
+      });
+      const failures = classifyAuditOutput(report, 1, "", []);
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toContain("example-package");
+      expect(failures[0]).toContain(severity);
+      expect(failures[0]).toContain("Prototype pollution in example-package");
+    }
+  });
 
   test("a fixture advisory makes the gate fail", () => {
     const failures = validateFixture(ROOT);
