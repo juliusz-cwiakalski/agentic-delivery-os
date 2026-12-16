@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-571"
-revision: 47
-generatedBy: "contract revise@0.1.0"
+revision: 48
+generatedBy: "contract path-sync@0.1.0"
 title: "Bound fresh lane provisioning by declared configuration"
 kind: "fix"
 changeType: "fix"
@@ -204,6 +204,7 @@ work:
       paths:
         - "tests/checks/doc-conformance.test.ts"
         - {path: ".changeset/gh-571-fresh-lane-provisioning-bound-minor.md", edit: "add"}
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
       steps:
         - id: "PH-05-S01"
           action: "Extend tests/checks/doc-conformance.test.ts with GH-571 cases: feature-dispatch-engine.md states lane.provisioning-bound (integer ms > 0, default 120 000 ms) per child step for install/build, worst case ~2 x bound plus add (~240 s), refusal elapsed and timedOut-gated retry, queue.lease-ttl above-worst-case guidance with renewal follow-up/no ticket/no core lease change, no fixed 30 000 ms claim; feature-config-layer.md lists eleventh lane key default 120000 and config.value.invalid incl. keyless non-number schema refusal; feature-doctor.md has no doctor config key/check/hint; doc/quality/test-specs/test-spec-dispatch-engine.md has GH-571 entry for provisioning-bound and config cases."
