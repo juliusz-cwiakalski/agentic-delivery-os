@@ -423,7 +423,7 @@ work:
     - {name: "cmd-ph05", spec: {argv: ["bun", "test", "tests/behaviour/coordinator-tick.test.ts", "tests/behaviour/retro-report.test.ts", "tests/behaviour/retro-levels.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-ph06", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["contract", "thin-coverage"]
+  active: ["contract", "thin-coverage", "data", "irreversible"]
   removed: []
   risks: []
 notes:
