@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-541"
-revision: 20
+revision: 21
 generatedBy: "contract revise@0.1.0"
 title: "Re-sync open lanes through the engine, deliver the lane environment, and park non-lane sessions in peak"
 kind: "feature"
@@ -144,8 +144,8 @@ decisions:
    default: "No. The product gates coordinator and loop harness spawn/resume seams; internal harness subagent sessions have no product spawn seam and inherit the parent session's timing after the parent is admitted."}
   - {id: "OQ-05", question: "Should external onboarding templates and blueprints that document `GITHUB_API_TOKEN` be changed to `GITHUB_TOKEN`?",
    default: "Yes. Because every installation's shipped default now requires the `github-read` credential as `GITHUB_TOKEN` at spawn and dispatch admission and MCP reads `{env:GITHUB_TOKEN}`, `doc/guides/onboarding-existing-project.md` and `doc/templates/blueprints/pr-instructions--github-mcp.md` are reconciled to `GITHUB_TOKEN`, and the minor changeset summary carries a migration note telling adopters to set `GITHUB_TOKEN` instead of `GITHUB_API_TOKEN`; other external examples remain project-specific."}
-  - {id: "OQ-06", question: "Who runs `jaiship sync --open` after a CEO or human landing, and who pushes synced heads?",
-   default: "The CEO coordinated iteration in `.opencode/agents/ceo.md` (and its generated `.ados-claude/agents/ceo.md`) invokes `jaiship sync --open` after each `jaiship merge`; a human or engine session may also run it after a landing. `sync --open` never pushes: each synced lane's own pr_creation tail runs `push <ref>` on its synced head, or an operator pushes it, so the provider request may stay behind until that tail or push runs."}
+  - {id: "OQ-06", question: "Who runs `jaiship sync --open` after a CEO or human landing, how are synced heads published, and how does the iteration treat exit 1?",
+   default: "The CEO coordinated iteration in `.opencode/agents/ceo.md` (and its generated `.ados-claude/agents/ceo.md`) invokes `jaiship sync --open` after each `jaiship merge`; a human or engine session may also run it after a landing. `sync --open` itself publishes each verified synced head through the delivered lane push use case from the lane worktree and records a `dispatch.lane-push` fact, so an open PR head is updated without a hand-run push and the lane tail's `consumed: false` no-work arm stays correct; an operator push is needed only when publication was refused or for a non-synced head. On exit 1 the CEO names the failing entries and continues the coordinated iteration without retrying or halting, leaving failed/conflicted/publication-failed lanes open and unmerged until corrected."}
   - {id: "OQ-07", question: "Should non-lane sessions already running when a weekday peak window opens be parked or stopped by the same in-flight rules as lanes?",
    default: "No in this change. Non-lane clearance is pre-spawn only on coordinator `runSessionEffect` spawn/resume and loop spawn/resume; an already-running non-lane session is not watched, parked, or recorded, and the ticket's telemetry (1,093 turns, 100 seat refusals, 234 in-window turns, about 0.31 USD) is unreproduced by this lane's admitted commands; in-flight non-lane watching is a declared follow-up."}
 proofs:
