@@ -24,6 +24,7 @@ import {
   type ContractYamlPort,
   emitContractDocument,
   type ImpactFacts,
+  type ImpactScanDiagnostics,
   type PreflightCommandRun,
   type PreflightLiteralSearch,
   type PreflightRuntime,
@@ -181,6 +182,8 @@ export type HarnessOptions = {
   readonly typedBlock?: PreflightTypedBlockFacts;
   /** The injected offline impact facts (GH-544); absent reports impact skipped. */
   readonly impact?: ImpactFacts;
+  /** The corpus-bound diagnostics disclosed by the injected impact facts (GH-544). */
+  readonly diagnostics?: ImpactScanDiagnostics;
   /** Overrides one cited command's run: the default answers exit 0. */
   readonly runCommand?: (cited: {
     readonly argv: readonly string[];
@@ -286,7 +289,14 @@ export const createPreflightHarness = (options: HarnessOptions = {}): PreflightH
       })),
     gateNames: options.gateNames ?? [KNOWN_GATE, "TS aggregate check"],
     ...(options.typedBlock === undefined ? {} : { typedBlock: options.typedBlock }),
-    ...(options.impact === undefined ? {} : { impact: options.impact }),
+    ...(options.impact === undefined
+      ? {}
+      : {
+          impact:
+            options.diagnostics === undefined
+              ? options.impact
+              : { ...options.impact, diagnostics: () => options.diagnostics! },
+        }),
   };
 
   const command: PreflightCommandRuntime = {

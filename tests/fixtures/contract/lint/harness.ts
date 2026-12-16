@@ -24,6 +24,7 @@ import {
   compactContract,
   emitContractDocument,
   type ImpactFacts,
+  type ImpactScanDiagnostics,
   type LintChangeRuntime,
   parseCapsuleEvents,
   parseContractValue,
@@ -195,6 +196,8 @@ export type HarnessOptions = {
   };
   /** The injected offline impact facts (GH-544); absent skips only the impact check. */
   readonly impact?: ImpactFacts;
+  /** The corpus-bound diagnostics disclosed by the injected impact facts (GH-544). */
+  readonly diagnostics?: ImpactScanDiagnostics;
 };
 
 export type LintHarness = {
@@ -255,7 +258,14 @@ export const createHarness = (options: HarnessOptions = {}): LintHarness => {
       ? {}
       : { deliveryMetadataDeclared: options.deliveryMetadataDeclared }),
     ...(options.measures === undefined ? {} : { measures: options.measures }),
-    ...(options.impact === undefined ? {} : { impact: options.impact }),
+    ...(options.impact === undefined
+      ? {}
+      : {
+          impact:
+            options.diagnostics === undefined
+              ? options.impact
+              : { ...options.impact, diagnostics: () => options.diagnostics! },
+        }),
   };
 
   const command: LintCommandRuntime = {

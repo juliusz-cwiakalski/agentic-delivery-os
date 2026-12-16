@@ -164,6 +164,7 @@ import type {
   HarnessProfileView,
   HarnessSelectionView,
   ImpactFacts,
+  ImpactScanDiagnostics,
   OwnerAddOnReport,
   QueueDeclaredScope,
 } from "@delivery-os/core";
@@ -4045,8 +4046,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
 
     /**
      * The offline reverse-index facts the contract write, lint and preflight
-     * impact checks consult (GH-544 DEC-01): one bounded deterministic walk of
-     * the tests/** and doc/** corpus, read once per composition.
+     * impact checks consult (GH-544 DEC-01, DEC-04): one bounded deterministic
+     * walk of the tests/** and doc/** corpus, tokenized once per composition
+     * into one cached token-to-files map.
      */
     const IMPACT_CORPUS_FILE_CAP = 5000;
     const IMPACT_CORPUS_BYTES_CAP = 256 * 1024;
@@ -4082,32 +4084,75 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         !directory.startsWith("doc/planning/oss-tooling/")
       );
     };
-    const readImpactFile = (path: string): string | undefined => {
+    const readImpactDeclaredSource = (path: string): string | undefined => {
       try {
         const absolute = join(cwd, path);
-        const stats = statSync(absolute);
-        if (!stats.isFile() || stats.size > IMPACT_CORPUS_BYTES_CAP) return undefined;
+        if (!statSync(absolute).isFile()) return undefined;
         return readFileSync(absolute, "utf8");
       } catch {
         return undefined;
       }
     };
-    type ImpactCorpusFile = { readonly path: string; readonly text: string };
-    let impactCorpusCache: readonly ImpactCorpusFile[] | undefined;
-    const impactCorpus = (): readonly ImpactCorpusFile[] => {
-      if (impactCorpusCache !== undefined) return impactCorpusCache;
-      const corpus: ImpactCorpusFile[] = [];
-      const pending: string[] = [];
-      for (const root of ["doc", "tests"]) {
-        if (existsSync(join(cwd, root))) pending.push(root);
+    type ImpactCorpusRead = {
+      readonly text?: string;
+      readonly oversize?: boolean;
+    };
+    const readImpactCorpusFile = (path: string): ImpactCorpusRead => {
+      try {
+        const absolute = join(cwd, path);
+        const stats = statSync(absolute);
+        if (!stats.isFile()) return {};
+        if (stats.size > IMPACT_CORPUS_BYTES_CAP) return { oversize: true };
+        return { text: readFileSync(absolute, "utf8") };
+      } catch {
+        return {};
       }
+    };
+    const IMPACT_TOKEN_PATTERN =
+      /(?<![A-Za-z0-9_$])(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*){2,}|[A-Za-z_$][A-Za-z0-9_$]*)(?![A-Za-z0-9_$])/gu;
+    type ImpactCorpusIndex = {
+      readonly tokenFiles: ReadonlyMap<string, ReadonlySet<string>>;
+      readonly diagnostics: ImpactScanDiagnostics;
+    };
+    let impactIndexCache: ImpactCorpusIndex | undefined;
+    const impactCorpusIndex = (): ImpactCorpusIndex => {
+      if (impactIndexCache !== undefined) return impactIndexCache;
+      const tokenFiles = new Map<string, Set<string>>();
+      const skippedOversize: string[] = [];
+      let scannedFiles = 0;
       let visited = 0;
       let truncated = false;
+      const consumeFile = (path: string): void => {
+        visited += 1;
+        if (visited > IMPACT_CORPUS_FILE_CAP) {
+          truncated = true;
+          return;
+        }
+        const read = readImpactCorpusFile(path);
+        if (read.oversize === true) {
+          skippedOversize.push(path);
+          return;
+        }
+        if (read.text === undefined) return;
+        scannedFiles += 1;
+        for (const match of read.text.matchAll(IMPACT_TOKEN_PATTERN)) {
+          const token = match[0];
+          if (token.length === 0) continue;
+          let files = tokenFiles.get(token);
+          if (files === undefined) {
+            files = new Set<string>();
+            tokenFiles.set(token, files);
+          }
+          files.add(path);
+        }
+      };
+      const pending: string[] = ["tests", "doc"];
       while (pending.length > 0 && !truncated) {
         pending.sort();
         const relativeDir = pending.shift();
         if (relativeDir === undefined) break;
         if (impactCorpusPruned(relativeDir)) continue;
+        if (!existsSync(join(cwd, relativeDir))) continue;
         let entries: readonly {
           readonly name: string;
           isDirectory(): boolean;
@@ -4128,51 +4173,45 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             continue;
           }
           if (!entry.isFile() || !impactCorpusIncluded(child)) continue;
-          visited += 1;
-          if (visited > IMPACT_CORPUS_FILE_CAP) {
-            truncated = true;
-            break;
-          }
-          const text = readImpactFile(child);
-          if (text !== undefined) corpus.push({ path: child, text });
+          consumeFile(child);
+          if (truncated) break;
         }
       }
-      corpus.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
-      impactCorpusCache = corpus;
-      return impactCorpusCache;
+      skippedOversize.sort();
+      impactIndexCache = {
+        tokenFiles,
+        diagnostics: {
+          scannedFiles,
+          truncated,
+          skippedOversize,
+        },
+      };
+      return impactIndexCache;
     };
-    const IMPACT_IDENTIFIER_ESCAPE = /[.*+?^${}()|[\]\\]/gu;
     const impactFacts: ImpactFacts = {
-      sourceText: (path) => readImpactFile(path),
+      sourceText: (path) => readImpactDeclaredSource(path),
       referencesOf: (identifiers) => {
-        const unique = [...new Set(identifiers)].filter((identifier) => identifier.length > 0);
-        if (unique.length === 0) return [];
-        const byLength = [...unique].sort((left, right) =>
-          right.length !== left.length
-            ? right.length - left.length
-            : left < right
-              ? -1
-              : left > right
-                ? 1
-                : 0,
-        );
-        const alternation = byLength
-          .map((identifier) => identifier.replace(IMPACT_IDENTIFIER_ESCAPE, "\\$&"))
-          .join("|");
-        const pattern = new RegExp(`(?<![A-Za-z0-9_$])(?:${alternation})(?![A-Za-z0-9_$])`, "gu");
-        const known = new Set(unique);
+        const index = impactCorpusIndex();
         const references: { readonly path: string; readonly identifier: string }[] = [];
-        for (const file of impactCorpus()) {
-          const matched = new Set<string>();
-          for (const match of file.text.matchAll(pattern)) {
-            if (known.has(match[0])) matched.add(match[0]);
-          }
-          for (const identifier of [...matched].sort()) {
-            references.push({ path: file.path, identifier });
-          }
+        for (const identifier of [...new Set(identifiers)]) {
+          if (identifier.length === 0) continue;
+          const files = index.tokenFiles.get(identifier);
+          if (files === undefined) continue;
+          for (const path of files) references.push({ path, identifier });
         }
-        return references;
+        return references.sort((left, right) =>
+          left.path < right.path
+            ? -1
+            : left.path > right.path
+              ? 1
+              : left.identifier < right.identifier
+                ? -1
+                : left.identifier > right.identifier
+                  ? 1
+                  : 0,
+        );
       },
+      diagnostics: () => impactCorpusIndex().diagnostics,
     };
     const lintRuntime = {
       readPmNotes: (changeRef: string) =>
