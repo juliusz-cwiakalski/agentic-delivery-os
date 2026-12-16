@@ -9,7 +9,7 @@ created: 2026-06-28
 owners: ["engineering"]
 summary: "Human-readable mirror of the Definition of Ready gate (dor_check) that runs before delivery."
 links:
-  related_changes: ["GH-226", "GH-418", "GH-435", "GH-437"]
+  related_changes: ["GH-226", "GH-418", "GH-435", "GH-437", "GH-438"]
 ---
 
 # Definition of Ready (DoR)
@@ -29,7 +29,7 @@ A `light` change — no active flag, fewer than three phases, no decision needin
 | Owner | `@pm` delegates to `@readiness-reviewer` |
 | Command | `/check-readiness <ref>` |
 | Inputs | source ticket + `chg-<ref>-contract.yaml` (rendered with `contract show <ref>`) + `chg-<ref>-pm-notes.yaml` + **existing system spec (`doc/spec/**`) and system/quality docs** (source code may be read to verify code-area coverage). A change on the earlier shape supplies `chg-<ref>-spec.md`, `chg-<ref>-test-plan.md` and `chg-<ref>-plan.yaml` instead. |
-| Precondition | `lint change <ref>` and `preflight <ref>` exit `0`: the mechanical half of readiness is the tool's verdict, and the gate spends its rounds on judgement. The reader reproduces the ticket's reported behavior and facts with the read-only commands the command policy admits, and records what it could not reproduce as a gap |
+| Precondition | `lint change <ref>` and `preflight <ref>` exit `0`: the mechanical half of readiness is the tool's verdict, and the gate spends its rounds on judgement. Preflight runs the shared obligation guard (observable, predicate, method, notProven, expectedOnBase, requiredForMerge and the method-matching test or command slot for every proof obligation) and, on a `security` or `data` change, refuses a late acceptance-author phase naming the offending coder phase. The reader reproduces the ticket's reported behavior and facts with the read-only commands the command policy admits, and records what it could not reproduce as a gap |
 | Output | `READY` or `NOT_READY` + a persisted readiness-review record under `<change_folder>/readiness-review/` |
 
 ## DoR facets
@@ -39,7 +39,7 @@ A `light` change — no active flag, fewer than three phases, no decision needin
 - **spec_completeness** — The contract's `goal` and `criteria` address every ticket requirement; no gaps. (On the earlier shape: the specification.)
 - **ac_quality** — The `AC-` criteria are clear, testable, and non-overlapping.
 - **plan_coverage** — The `work` section covers all requirements and criteria with phased steps and declared scope.
-- **test_traceability** — Every `AC-` has a `PROOF-`, and every obligation names its observable and predicate. (On the earlier shape: the test plan's matrix.)
+- **test_traceability** — Every `AC-` has a `PROOF-`, and every obligation passes the shared guard: it names its `observable`, `predicate`, `method` (`test`, `command` or `manual`), `notProven`, `expectedOnBase` and `requiredForMerge`, with a method-matching test or command slot and optional command `mirrors`. The stored proof carries the obligation only; recorded statuses, legs, watchlists, waivers and evidence stay outside the contract. When `security` or `data` is active, `work` declares an acceptance-author phase with `executor: acceptance-author` ahead of every coder phase in phase-array order, `PH-<nn>` id order and transitive `dependsOn` order, and declares its acceptance test path; the acceptance author writes the tests first there and any other identity writing or committing that declared path is refused. (On the earlier shape: the test plan's matrix.)
 - **cross_artifact_consistency** — The ticket, `goal`, `criteria`, `proofs` and `work` agree; a change on the earlier shape is checked ticket → spec → test plan → plan. This is the highest-value facet.
 - **decision_capture** — Decisions are captured in the right place: change-scoped in the contract's `decisions`, system-wide or precedent-setting in `doc/decisions/**`.
 - **system_spec_consistency** — The contract is consistent with the **existing** system spec (`doc/spec/**`) and system/quality docs; no contradiction with current behaviour or contracts.
@@ -94,5 +94,6 @@ DoR critiques **the contract vs the ticket** before implementation; DoD verifies
 
 - [Change Lifecycle](change-lifecycle.md) — full 11-phase workflow; `dor_check` is phase 5.
 - [Definition of Done](definition-of-done.md) — the mirror gate that runs after implementation; `dod_defined` is one of the DoR facets.
+- [Verify Gates](../spec/features/feature-verify-gates.md) — the guarded obligation proof model, the acceptance-author boundary and the recorded obligation evidence the definition of done reads.
 - [Agents & Commands Guide](opencode-agents-and-commands-guide.md) — manual `/check-readiness` placement.
 - `.opencode/agents/readiness-reviewer.md` — **authoritative** DoR prompt (facet rubrics, verdict schema, override rules, decision routing).

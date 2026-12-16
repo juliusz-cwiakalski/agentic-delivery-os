@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-438"
-revision: 7
+revision: 8
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -103,4 +103,16 @@ handovers:
       - "Older unlisted pin suites still assert 41 families."
     nextInputs:
       - "Mounted CLI families, inventory, reference pages and plugin"
+    evidence: []
+  - phase: "PH-08"
+    done:
+      - "PH-08-S01: contract, preflight, policy, capsule, state, plan."
+      - "PH-08-S02: verify, quality, workflow, brief, open items."
+      - "PH-08-S03: lifecycle, agents, CLI, guides, index, glossary."
+    deviations: []
+    openRisks:
+      - "doc-conformance still pins 40 families; PH-09 updates pins."
+      - "cli-command-registry.md in goal.docs outside PH-08 paths."
+    nextInputs:
+      - "Reconciled current-truth pages and guides for release."
     evidence: []
