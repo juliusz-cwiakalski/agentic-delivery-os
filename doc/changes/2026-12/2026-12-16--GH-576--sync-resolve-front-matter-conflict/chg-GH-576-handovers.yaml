@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-576"
-revision: 1
+revision: 2
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -18,3 +18,17 @@ handovers:
         bytes: 209
         runId: "step-write"
         summary: "4 step event(s) recorded in PH-01"
+  - phase: "PH-02"
+    done:
+      - "PH-02-S01: real-git resolution, malformed, rerere, failure tests"
+      - "PH-02-S02: command, bounds and record validator tests"
+      - "PH-02-S03: five-package minor lockstep changeset"
+    deviations: []
+    openRisks: []
+    nextInputs: []
+    evidence:
+      - kind: "run"
+        digest: "bc0ba893299da33815b174eb99c5023bb14b957a0a09c57c7da323a568076426"
+        bytes: 157
+        runId: "step-write"
+        summary: "3 step event(s) recorded in PH-02"
