@@ -28,10 +28,7 @@ const inventory = JSON.parse(
  * file may declare; internal helpers are permitted inside an allowed file.
  */
 const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
-  "adapters/src/host/evidence-vault.ts": [
-    "createNodeEvidenceVaultStore",
-    "evidenceVaultRoot",
-  ],
+  "adapters/src/host/evidence-vault.ts": ["createNodeEvidenceVaultStore", "evidenceVaultRoot"],
   "adapters/src/host/obligation-runner.ts": [
     "createNodeObligationEvidencePort",
     "createNodeObligationGit",
@@ -94,10 +91,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "readMutationFaultSet",
   ],
   "cli/src/commands/obligation.ts": ["createObligationCommandDefinition"],
-  "cli/src/output/obligation-text.ts": [
-    "renderObligationMutationText",
-    "renderObligationRunText",
-  ],
+  "cli/src/output/obligation-text.ts": ["renderObligationMutationText", "renderObligationRunText"],
   "core/src/domain/obligation-mutate.ts": [
     "isMutationFaultSetName",
     "mutationStatusOf",
@@ -5454,6 +5448,90 @@ test("TC-MESSAGE-001 the message module is inventoried with its executable allow
   expect(EXECUTABLE_ALLOWANCES["core/src/contracts/message.ts"]).toContain(
     "MESSAGE_CONTEXT_SCHEMA_NAME",
   );
+});
+
+test("TC-EVIDENCE-001 the verification-evidence modules are inventoried with their executable allowances", () => {
+  const files = [
+    "core/src/contracts/evidence.ts",
+    "core/src/contracts/obligation.ts",
+    "core/src/domain/acceptance-guard.ts",
+    "core/src/domain/evidence-vault.ts",
+    "core/src/domain/obligation-mutate.ts",
+    "core/src/domain/obligation-run.ts",
+    "core/src/domain/obligation-status.ts",
+    "core/src/domain/obligation-watchlist.ts",
+    "core/src/app/gate-run.ts",
+    "adapters/src/host/evidence-vault.ts",
+    "adapters/src/host/mutation-runner.ts",
+    "adapters/src/host/obligation-runner.ts",
+    "cli/src/commands/evidence.ts",
+    "cli/src/commands/obligation.ts",
+    "cli/src/output/evidence-text.ts",
+    "cli/src/output/obligation-text.ts",
+  ];
+  for (const file of files) {
+    const packageName = file.slice(0, file.indexOf("/"));
+    const relative = file.slice(packageName.length + 1);
+    expect(inventory[packageName] ?? [], file).toContain(relative);
+    expect(EXECUTABLE_ALLOWANCES[file], file).toBeDefined();
+  }
+
+  const expectedExports: Readonly<Record<string, readonly string[]>> = {
+    "core/src/contracts/evidence.ts": [
+      "EVIDENCE_BODY_MAX_BYTES",
+      "EVIDENCE_CHANGE_MAX_BYTES",
+      "EVIDENCE_RECORD_SCHEMA_ID",
+      "EVIDENCE_RETENTION_DAYS",
+      "EVIDENCE_TRUST_LEVELS",
+      "EVIDENCE_VAULT_DIRECTORY",
+    ],
+    "core/src/domain/evidence-vault.ts": [
+      "evidenceQualifiedChangeId",
+      "evidenceRetentionExpired",
+      "evidenceVaultRoot",
+    ],
+    "core/src/domain/obligation-status.ts": [
+      "classifyObligationRun",
+      "isRedObligationKind",
+      "obligationGuardIssues",
+    ],
+    "core/src/domain/obligation-run.ts": [
+      "buildObligationGateRunPayload",
+      "evaluateObligationRunStaleness",
+      "runObligationLeg",
+    ],
+    "core/src/domain/obligation-mutate.ts": ["runObligationMutation"],
+    "core/src/domain/obligation-watchlist.ts": [
+      "computeObligationWatchlist",
+      "obligationWatchlistReport",
+      "watchlistOwnerGatesOf",
+    ],
+    "core/src/domain/acceptance-guard.ts": [
+      "acceptancePathViolation",
+      "acceptancePhaseOrderViolation",
+      "declaredAcceptanceTestPaths",
+    ],
+    "core/src/app/gate-run.ts": ["runGateRun"],
+    "adapters/src/host/evidence-vault.ts": ["createNodeEvidenceVaultStore"],
+    "adapters/src/host/mutation-runner.ts": ["createMutationPolicyRunner"],
+    "adapters/src/host/obligation-runner.ts": [
+      "createObligationPolicyRunner",
+      "obligationTreeDigest",
+    ],
+    "cli/src/commands/evidence.ts": ["createEvidenceCommandDefinition"],
+    "cli/src/commands/obligation.ts": ["createObligationCommandDefinition"],
+    "cli/src/output/evidence-text.ts": ["renderEvidenceText"],
+    "cli/src/output/obligation-text.ts": [
+      "renderObligationMutationText",
+      "renderObligationRunText",
+    ],
+  };
+  for (const [file, names] of Object.entries(expectedExports)) {
+    const allowance = EXECUTABLE_ALLOWANCES[file] ?? [];
+    for (const name of names) {
+      expect(allowance, `${file}: ${name}`).toContain(name);
+    }
+  }
 });
 
 test("executable content is limited to the per-file allowlist", () => {

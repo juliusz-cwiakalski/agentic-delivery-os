@@ -665,7 +665,8 @@ const IDENTITY_ROWS: readonly IdentityRow[] = [
     required: [
       "two executables",
       "exactly the declared five-site product-surface inventory, plus the one declared build-side site under `scripts/` registered with its own scan root",
-      "forty families",
+      "forty-two families",
+      "`message` (forty-first) and `evidence` (forty-second and last)",
       "one shared launcher composition",
       "The invoking bin's declared default working name",
       "`--print-install-path`",
@@ -947,7 +948,8 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "thirty-nine families",
     ],
     required: [
-      "forty families",
+      "forty-two families",
+      "`message` (forty-first) and `evidence` (forty-second and last)",
       "exactly the declared five-site product-surface inventory, plus the one declared build-side site under `scripts/` registered with its own scan root",
       "install.identity.not-owning",
       "compile-time constant",
@@ -2008,7 +2010,8 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "thirty-nine families",
     ],
     required: [
-      "forty families",
+      "forty-two families",
+      "`evidence` as the forty-second and last after `message`",
       "The `loop` family is the twenty-ninth prompt-required family, appended after `install`",
       "The `provider` family is the twenty-ninth prompt-required family, appended after `loop`",
       "the twenty-eighth prompt-required family",
@@ -2073,7 +2076,8 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "the twenty-sixth prompt-required `install` family",
     ],
     required: [
-      "forty-family prompt-required set",
+      "forty-two-family prompt-required set",
+      "plus `message` and `evidence` last",
       "the twenty-eighth prompt-required `install` family",
     ],
   },
@@ -2094,8 +2098,9 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, `contract`, `preflight`, `sync`, `context`, `step`, `workflow` and `review`",
     ],
     required: [
-      "forty families",
-      "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, `contract`, `preflight`, `sync`, `context`, `step`, `workflow`, `review` and `obligation`",
+      "forty-two families",
+      "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, `contract`, `preflight`, `sync`, `context`, `step`, `workflow`, `review` and `obligation` — followed by `message` (forty-first) and `evidence` (forty-second and last)",
+      "followed by `message` (forty-first) and `evidence` (forty-second and last)",
     ],
   },
   {
@@ -2112,7 +2117,11 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
     ],
     required: [
       "Mounted as the 30th prompt-required family",
-      "the prompt-required inventory is exactly 40, with `products` 25th, `clones` 26th, `install` 27th, `loop` 28th, `provider` 29th, `push` 30th, `state` 31st, `decisions` 32nd, `contract` 33rd, `preflight` 34th, `sync` 35th, `context` 36th, `step` 37th, `workflow` 38th, `review` 39th and `obligation` 40th and last, and `supervise` 24th",
+      "GH-438 adds `obligation run`, `obligation mutate --removal` and the `evidence` family",
+      "| `ados obligation` | The obligation run and mutation family",
+      "| `ados evidence` | The host-level evidence vault family",
+      "`obligation` | `run <ref>`, `mutate` | `mutate` delivered by GH-437; `run` and `mutate --removal` delivered by GH-438",
+      "`evidence` | `put`, `show`, `get`, `list`, `keep` | delivered by GH-438",
       "`simulate --fixture <path>`",
       "`migrate legacy",
       "nine skip reasons",
