@@ -829,11 +829,14 @@ export {
 } from "./harness-version-window.js";
 export {
   evaluateImpactPins,
+  impactInputOf,
+  impactPinDetail,
   type ImpactAnswer,
   type ImpactDeclaredPath,
   type ImpactFacts,
   type ImpactPinsInput,
   type ImpactReference,
+  type ImpactScanDiagnostics,
   type ImpactUndeclaredPin,
   sourceIdentifiersOf,
 } from "./impact-scan.js";

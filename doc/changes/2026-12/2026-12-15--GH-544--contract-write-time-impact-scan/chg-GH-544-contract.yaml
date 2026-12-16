@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-544"
-revision: 40
-generatedBy: "contract set@0.1.0"
+revision: 41
+generatedBy: "contract path-sync@0.1.0"
 title: "Contract write-time impact scan names pinning tests and documents"
 kind: "feature"
 changeType: "feat"
@@ -174,6 +174,7 @@ work:
         - "tests/structure/content-inventory.test.ts"
         - "tests/behaviour/contract-schema.test.ts"
         - "tests/structure/inventory.json"
+        - "tests/behaviour/contract-write-refusals.test.ts"
       steps:
         - id: "PH-01-S01"
           action: "Add packages/core/src/domain/impact-scan.ts exporting the pure sourceIdentifiersOf(path, text), evaluateImpactPins(input), impactInputOf(document), impactPinDetail(pin) and the ImpactFacts {sourceText(path), referencesOf(identifiers), diagnostics?()}, ImpactScanDiagnostics {scannedFiles, truncated, skippedOversize}, ImpactReference, ImpactUndeclaredPin and one answer shape aliased as ImpactAnswer and ContractImpactAnswer types; implement DEC-01's narrowed extraction (locally declared exported symbols and dotted contractual-code literals of three or more lowercase segments only, never local names, comments, prose, arbitrary quoted strings, JSON/YAML keys or re-export barrels), the three-file ubiquity cutoff, deterministic collapsed pins, declared-source read without byte cap and optional diagnostics; export the module through packages/core/src/domain/index.ts and packages/core/src/index.ts and add its executable exports to EXECUTABLE_ALLOWANCES in tests/structure/content-inventory.test.ts."
