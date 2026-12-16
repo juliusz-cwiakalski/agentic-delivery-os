@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-571"
-revision: 43
+revision: 44
 generatedBy: "contract revise@0.1.0"
 title: "Bound fresh lane provisioning by declared configuration"
 kind: "fix"
@@ -153,7 +153,7 @@ work:
         - "packages/cli/src/production.ts"
       steps:
         - id: "PH-02-S01"
-          action: "In packages/cli/src/production.ts update provisionWorktree inside dispatchComposition to pass timeoutMs: lane.provisioningBoundMs to provisionLaneWorktree and remove the now-unused CLOSEOUT_OPERATION_TIMEOUT_MS import; keep provisionLaneWorktree applying its one timeoutMs to each of the install-dependencies and build-gate-prerequisites children (per child step, so the default worst case is about 2 x 120000 ms plus worktree add); capture provisioningStartedAtMs from nowMs() when fresh provisioning begins, compute elapsedMs = nowMs() - provisioningStartedAtMs on a child failure, and extend the worktree-provision-refused detail to include 'elapsed <elapsedMs> ms' and a retry path naming re-run of jaiship dispatch <ref> for every child failure, with the advice to raise lane.provisioning-bound included only when the child's ran.timedOut is true and omitted for a non-timeout exit failure, while keeping the step label, timedOut/exit fact, '<timeoutMs> ms bound', bounded stderr tail, removeWorktree rollback for created worktrees and adopted-worktree exemption unchanged; touch no other CLOSEOUT_OPERATION_TIMEOUT_MS use, no core dispatch lease behavior (packages/core/src/app/dispatch.ts stays unchanged) and no core dispatch summary wrapper."
+          action: "packages/cli/src/production.ts: pass timeoutMs: lane.provisioningBoundMs to provisionLaneWorktree in provisionWorktree; drop unused CLOSEOUT_OPERATION_TIMEOUT_MS import; apply that timeoutMs to each install-dependencies and build-gate-prerequisites child (per child step; worst case ~2 x 120000 ms plus add); capture provisioningStartedAtMs from nowMs(), elapsedMs on failure, add 'elapsed <elapsedMs> ms' and retry naming re-run jaiship dispatch <ref>; raise lane.provisioning-bound advice only when child ran.timedOut is true (omitted on exit failure); keep step, timedOut/exit, '<timeoutMs> ms bound', stderr tail, rollback/adopted-worktree exemption; no other constant use/core dispatch change."
           verify: [{cite: "cmd-typecheck"}, {cite: "cmd-lifecycle"}]
       verify: [{cite: "cmd-typecheck"}, {cite: "cmd-lifecycle"}]
       dependsOn: ["PH-01"]
