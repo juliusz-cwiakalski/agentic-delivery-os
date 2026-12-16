@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-571"
-revision: 34
+revision: 35
 generatedBy: "contract revise@0.1.0"
 title: "Bound fresh lane provisioning by declared configuration"
 kind: "fix"
@@ -199,19 +199,19 @@ work:
       executor: "doc-syncer"
     - id: "PH-05"
       title: "Check doc conformance and release gate"
-      goal: "The doc conformance suite pins the GH-571 statements on the three reconciled pages, the release changeset exists naming the five fixed-group packages at minor with a non-empty body, rollback is confirmed as a clean revert with no schema, data or state migration, and the aggregate ts-aggregate gate is green."
-      criteria: ["AC-05", "AC-06"]
+      goal: "The doc conformance suite pins the GH-571 statements on the three reconciled spec pages and the dispatch engine test spec including per-child-step worst case, timedOut-gated retry, queue.lease-ttl guidance and proposed renewal follow-up; the release changeset exists naming the five fixed-group packages at minor with a non-empty body; rollback is confirmed as a clean revert with no schema, data or state migration; the aggregate ts-aggregate gate is green; and the manual operator measurement PROOF-08 (ten lanes configured, five running tests, three consecutive fresh dispatches admitted, margin derived from measurements, result recorded on ticket GH-571) is handed off and visible at the done boundary without adding a blocker."
+      criteria: ["AC-05", "AC-06", "AC-07"]
       paths:
         - "tests/checks/doc-conformance.test.ts"
         - {path: ".changeset/gh-571-fresh-lane-provisioning-bound-minor.md", edit: "add"}
       steps:
         - id: "PH-05-S01"
-          action: "Extend tests/checks/doc-conformance.test.ts with GH-571 cases asserting feature-dispatch-engine.md states lane.provisioning-bound (integer milliseconds greater than 0, default 120 000 ms) applied to both install and build children and refusal elapsed time and retry path with no fixed 30 000 ms provisioning claim remaining, feature-config-layer.md lists lane.provisioning-bound among eleven lane keys with default 120000 and config.value.invalid validation, and feature-doctor.md states the lane key adds no doctor configuration key, check or hint."
+          action: "Extend tests/checks/doc-conformance.test.ts with GH-571 cases asserting feature-dispatch-engine.md states lane.provisioning-bound (integer milliseconds greater than 0, default 120 000 ms) is the per-child-step bound applied to both install and build children with worst case about 2 x bound plus worktree add (~240 s default), refusal elapsed time and timedOut-gated retry path, and operators must set queue.lease-ttl above that provisioning worst case with post-provisioning renewal recorded as a proposed follow-up and no ticket created, with no fixed 30 000 ms provisioning claim remaining; feature-config-layer.md lists lane.provisioning-bound among eleven lane keys with default 120000 and config.value.invalid validation including the keyless schema refusal of a non-number; feature-doctor.md states the lane key adds no doctor configuration key, check or hint; and doc/quality/test-specs/test-spec-dispatch-engine.md carries the GH-571 entry naming the production-composition provisioning-bound regression cases and resolved-configuration cases."
           paths:
             - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}]
         - id: "PH-05-S02"
-          action: "Add .changeset/gh-571-fresh-lane-provisioning-bound-minor.md with minor bumps for exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode, @delivery-os/testkit absent and a non-empty body summarizing the declared lane provisioning bound, refusal elapsed and retry reporting, tests, doc reconciliation and rollback plan; then confirm the release boundary and run the aggregate ts-aggregate gate."
+          action: "Add .changeset/gh-571-fresh-lane-provisioning-bound-minor.md with minor bumps for exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode, @delivery-os/testkit absent and a non-empty body summarizing the declared per-child-step lane provisioning bound, refusal elapsed and timedOut-gated retry reporting, tests, spec and test-spec reconciliation including queue.lease-ttl guidance and rollback plan; confirm the release boundary and run the aggregate ts-aggregate gate; record the operator hand-off for the manual PROOF-08 measurement at the done boundary (ten lanes configured, five running tests, three consecutive fresh dispatches admitted, margin derived from measurements, result posted on ticket GH-571) without adding a blocker."
           paths:
             - {path: ".changeset/gh-571-fresh-lane-provisioning-bound-minor.md", edit: "add"}
           verify: [{cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
