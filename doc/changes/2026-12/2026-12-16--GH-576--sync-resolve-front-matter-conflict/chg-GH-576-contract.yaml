@@ -230,7 +230,7 @@ work:
     - {name: "cmd-doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["first-of-a-kind", "thin-coverage", "contract"]
+  active: ["first-of-a-kind", "thin-coverage", "contract", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A hunk parser too loose could auto-resolve a conflict on another line or a malformed list and silently accept a bad document.", mitigation: "Validate every hunk in every conflicted file before mutating; require exact one-line same-key hunks, strict valid YYYY-MM-DD dates and work-item-key entries only; all-or-nothing abort; real-git tests cover third hunk, other file, malformed entry, invalid date and untouched head/tree."}
