@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-544"
-revision: 44
-generatedBy: "contract revise@0.1.0"
+revision: 45
+generatedBy: "contract path-sync@0.1.0"
 title: "Contract write-time impact scan names pinning tests and documents"
 kind: "feature"
 changeType: "feat"
@@ -332,6 +332,13 @@ work:
         - "tests/structure/cross-repository-contract.test.ts"
         - "tests/structure/supervision-error-family.test.ts"
         - "tests/structure/event-taxonomy-single-source.test.ts"
+        - "packages/core/src/domain/impact-scan.ts"
+        - "packages/core/src/domain/lint-change.ts"
+        - "tests/behaviour/contract-schema.test.ts"
+        - "tests/behaviour/contract-write-refusals.test.ts"
+        - "tests/behaviour/lint-change.test.ts"
+        - "tests/behaviour/preflight-pass.test.ts"
+        - "tests/structure/contract-production-composition.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Add the GH-544 page-claim assertions to tests/checks/doc-conformance.test.ts for the narrowed DEC-01 derivation and measured bound, three-file cutoff, source byte-cap exemption, trimmed reason, change.impact.bounded warning and diagnostics detail, shared impactInputOf/impactPinDetail helpers, eighth preflight check and moved error-table counts while preserving prior required statements and count claims; confirm the error-table, doc-conformance and count-pin commands remain green after doc reconciliation."
