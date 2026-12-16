@@ -8,7 +8,9 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
+import { authorizeMergeWaiver } from "../../packages/core/src/domain/merge-waiver";
 import {
+  OWNER_GATE_SLA_POLICY,
   MERGE_BUILTIN_GATE_IDS,
   MERGE_DEFAULT_GATE_ENTRIES,
   MERGE_DEFAULT_GATE_SET,
@@ -395,5 +397,55 @@ describe("TC-SYNC-005 the recorded shapes keep their keys and their one widening
     expect(planted).toContain("verifiedAt");
     const keys = ["shaOnBase", "requestState"];
     expect(keys).not.toContain("verifiedAt");
+  });
+});
+
+
+describe("GH-568 PH-02-S00 characterization: delivered owner-gate and non-waivable ci-green behavior", () => {
+  test("ci-green stays a built-in with no owner-gate class and owner-gate keeps its owner-review class", () => {
+    const ci = MERGE_DEFAULT_GATE_ENTRIES.find((entry) => entry.id === "ci-green");
+    const owner = MERGE_DEFAULT_GATE_ENTRIES.find((entry) => entry.id === "owner-gate");
+    expect(ci).toMatchObject({ id: "ci-green", recipe: "ci-green", surface: "both" });
+    expect(ci?.class).toBeUndefined();
+    expect(owner?.class).toBe("owner-review");
+  });
+
+  test("the delivered authorization refuses a classless ci-green declaration and keeps owner-gate policy", () => {
+    const ciEntry = { id: "ci-green", recipe: "ci-green" as const, surface: "both" as const };
+    const refused = authorizeMergeWaiver({
+      declaration: { gateId: "ci-green", authorizer: "owner-principal" },
+      changeRef: "GH-301",
+      entry: ciEntry,
+      policy: OWNER_GATE_SLA_POLICY,
+      ownerPrincipal: "owner-principal",
+      authorizedAt: "2026-11-06T12:00:00.000Z",
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.reason).toBe("non-waivable-gate");
+    const ownerEntry = {
+      id: "owner-gate",
+      recipe: "owner-gate" as const,
+      surface: "battery" as const,
+      class: "owner-review" as const,
+    };
+    const nonOwner = authorizeMergeWaiver({
+      declaration: { gateId: "owner-gate", authorizer: "someone-else" },
+      changeRef: "GH-301",
+      entry: ownerEntry,
+      policy: OWNER_GATE_SLA_POLICY,
+      ownerPrincipal: "owner-principal",
+      authorizedAt: "2026-11-06T12:00:00.000Z",
+    });
+    expect(nonOwner.ok).toBe(false);
+    if (!nonOwner.ok) expect(nonOwner.reason).toBe("unauthorized-principal");
+    const owner = authorizeMergeWaiver({
+      declaration: { gateId: "owner-gate", authorizer: "owner-principal" },
+      changeRef: "GH-301",
+      entry: ownerEntry,
+      policy: OWNER_GATE_SLA_POLICY,
+      ownerPrincipal: "owner-principal",
+      authorizedAt: "2026-11-06T12:00:00.000Z",
+    });
+    expect(owner.ok).toBe(true);
   });
 });

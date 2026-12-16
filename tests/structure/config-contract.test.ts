@@ -317,3 +317,22 @@ describe("TC-02 the typed tiers and evidence-path declarations refuse every ille
     expect(evidencePathViolations("doc/changes/").length).toBeGreaterThan(0);
   });
 });
+
+describe("GH-568 PH-02-S00 characterization: delivered merge configuration branch", () => {
+  test("the pre-change merge branch carries gate-freshness with its 1800s default and shipped gates and deploy-expectations nodes", () => {
+    const merge = PRODUCTION_CATALOG.merge;
+    expect(merge.type).toBe("object");
+    if (merge.type !== "object") return;
+    const keys = Object.keys(merge.fields as Record<string, unknown>);
+    expect(keys).toEqual(
+      expect.arrayContaining(["gate-freshness", "gates", "deploy-expectations"]),
+    );
+    const resolved = resolveConfig();
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    const values = resolved.value.values.merge as Record<string, unknown>;
+    expect(values["gate-freshness"]).toBe(1800);
+    expect(values.gates).toBeUndefined();
+    expect(values["deploy-expectations"]).toBeUndefined();
+  });
+});
