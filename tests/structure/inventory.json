@@ -270,6 +270,7 @@
     "src/domain/obligation-mutate.ts",
     "src/domain/obligation-run.ts",
     "src/domain/obligation-status.ts",
+    "src/domain/obligation-watchlist.ts",
     "src/domain/outbox-async.ts",
     "src/domain/owner-gate-sla.ts",
     "src/domain/owner-hold.ts",
