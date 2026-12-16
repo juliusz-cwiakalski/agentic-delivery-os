@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-571"
-revision: 44
+revision: 45
 generatedBy: "contract revise@0.1.0"
 title: "Bound fresh lane provisioning by declared configuration"
 kind: "fix"
@@ -168,10 +168,10 @@ work:
         - "tests/behaviour/dispatch-worktree-lifecycle.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Add production-composition fixture cases in tests/behaviour/dispatch-worktree-lifecycle.test.ts modeled on the delivered dispatch-production-worktree harness: create a scratch git repo with default lane configuration (and an optional lane.provisioning-bound override) plus a declared queue.lease-ttl 600000 ms above every simulated duration, compose createProductionComposer with an injected harnessSpawnRunner that records each pnpm child's args, cwd, env and spawnOptions.timeout and with an injected clock whose nowMs the runner advances by a simulated duration, and add cases named for GH-571 TC-01 and TC-03: a 5000 ms install and 35000 ms build simulate success only when spawnOptions.timeout exceeds the simulated duration, proving the default 120000 ms bound lets the build succeed and the lane session spawns while the 40000 ms simulated total stays under the declared lease TTL, and asserting both install-dependencies and build-gate-prerequisites each receive timeout 120000 by default and 90000 when lane.provisioning-bound is declared 90000."
+          action: "Add production-composition cases in tests/behaviour/dispatch-worktree-lifecycle.test.ts like dispatch-production-worktree: scratch git repo, default lane config (optional lane.provisioning-bound override), declared queue.lease-ttl 600000 ms above durations; createProductionComposer with injected harnessSpawnRunner recording pnpm child args/cwd/env/spawnOptions.timeout and injected clock advancing duration; add TC-01/TC-03: 5000 ms install + 35000 ms build succeed only when spawnOptions.timeout > simulated duration, proving 120000 ms default lets build succeed/lane spawns (40000 ms total under TTL); both child steps get timeout 120000 default and 90000 override."
           verify: [{cite: "cmd-lifecycle"}, {cite: "cmd-typecheck"}]
         - id: "PH-03-S02"
-          action: "Add the GH-571 never-ending-build and non-timeout exit cases to tests/behaviour/dispatch-worktree-lifecycle.test.ts with declared queue.lease-ttl 600000 ms: with lane.provisioning-bound declared 90000, the injected build child advances the injected clock 90000 ms to the bound (below the declared lease TTL) and returns timedOut true with a non-zero status; assert dispatch exits 1 with error.code dispatch.session.spawn-failed whose summary contains worktree-provision-refused, the applied '<bound> ms bound', 'elapsed <elapsedMs> ms' matching the clock advance, and a retry path naming jaiship dispatch and raising lane.provisioning-bound, zero lane session spawns, the lease record for this dispatch shows release (not merely absence of a live lease due to clock expiry) and the created worktree path absent after rollback; add a non-timeout exit failure child (timedOut false, non-zero status, short simulated duration under the declared lease TTL) and assert its summary contains the bound, elapsed and a retry path naming jaiship dispatch but does not name raising lane.provisioning-bound."
+          action: "Add GH-571 timeout and non-timeout exit cases in tests/behaviour/dispatch-worktree-lifecycle.test.ts with queue.lease-ttl 600000 ms: lane.provisioning-bound 90000, injected build advances clock 90000 ms (< TTL), returns timedOut true non-zero; assert exit 1, spawn-failed summary has worktree-provision-refused, '<bound> ms bound', 'elapsed <elapsedMs> ms' matching advance, retry naming jaiship dispatch and raising lane.provisioning-bound, zero session spawns, lease record released (not clock-stale), created worktree removed; add non-timeout exit child (timedOut false, non-zero, short): summary has bound, elapsed, jaiship dispatch retry, no raising lane.provisioning-bound."
           verify: [{cite: "cmd-lifecycle"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-lifecycle"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-02"]
