@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 28
-generatedBy: "contract add@0.1.0"
+revision: 29
+generatedBy: "contract revise@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
 changeType: "feat"
@@ -49,7 +49,7 @@ goal:
       - "Capsule audit event `gate.run` with subject, leg, tree, command, status, counts, redKind, durationMs, environment, evidence reference and waiver, plus CLI family mount, prompt-required inventory, prompts, generated plugin and reconciled current truth."
     interfaces:
       - {id: "API-1", surface: "obligation run <ref> --leg base|candidate [--id PROOF-<nn>] [--scope acceptance]", impact: "added", contract: "Runs the named obligation or the acceptance/required set on the declared leg under the delivered command policy; base leg materializes the merge-base tree by digest plus the change's test files once per change for acceptance obligations, candidate leg runs on the merge candidate; records status, selected/executed/passed/failed/skipped counts, candidate and tree, command, duration, environment fingerprint and evidence reference."}
-      - {id: "API-2", surface: "obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] [--removal] --role reviewer", impact: "modified", contract: "Keeps the delivered in-copy fault-set mutation under the command policy and adds `--removal`, which reverts the change's changed source files in the copy to the merge base; records the result with leg mutant, evidence reference and gate.run audit event, flags a survived mutation as a coverage finding and leaves the source tree unchanged."}
+      - {id: "API-2", surface: "obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] [--removal] --role reviewer", impact: "modified", contract: "Keeps the delivered in-copy fault-set mutation under the command policy and adds `--removal`, which reverts the change's changed source files in the copy to the merge base; records the result with leg mutant, evidence reference and the audited capsule events appended to the change's tracked events.jsonl (gate.run, plus the coverage review.finding on a survived mutation), flags a survived mutation as a coverage finding and leaves source, implementation, test and contract paths unchanged."}
       - {id: "API-3", surface: "evidence put|show|get|list|keep", impact: "added", contract: "Host-level vault commands; `put` is tool-only and stores a body under its content hash with provenance, environment fingerprint and trust level; `show`/`get`/`list` read metadata or body and report a missing, expired or refused body as absent; `keep` pins a reference past its time to live for PM or CEO."}
       - {id: "API-4", surface: "blockers answer <ref> <item-ref> --waiver --reason <text> --expires <date> --role <role>", impact: "modified", contract: "Records an authorized waiver for an obligation as an audited gate.run event carrying reason, expiry and approver; refuses missing reason, expiry or approver and an unauthorized role."}
       - {id: "API-5", surface: "contract proof obligation schema, contract write guard, lint change and preflight", impact: "modified", contract: "Obligation requires non-empty observable, predicate, method, notProven, expectedOnBase and requiredForMerge with a method-matching test or command slot; command spec accepts optional `mirrors`; a test reference alone is refused at schema/write/lint/preflight naming field and identifier with zero bytes and no event."}
