@@ -598,14 +598,11 @@ const composeProbe = async (
     root,
     git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).trim(),
   );
-  const coreExports = { ...deliveryCore } as typeof deliveryCore;
-  const markerParserKey = "parseProjectIdentityMarker" as const;
-  const stateRootKey = "projectStateRoot" as const;
-  const marker = coreExports[markerParserKey](
+  const marker = deliveryCore.parseProjectIdentityMarker(
     readFileSync(join(commonDir, "project-identity.json"), "utf8"),
   );
   if (marker === undefined) throw new Error("the project identity marker did not parse");
-  const stateRoot = coreExports[stateRootKey](host.hostRoot, marker.cloneKey);
+  const stateRoot = deliveryCore.projectStateRoot(host.hostRoot, marker.cloneKey);
   mkdirSync(stateRoot, { recursive: true });
   let ordinal = 0;
   const run = async (
