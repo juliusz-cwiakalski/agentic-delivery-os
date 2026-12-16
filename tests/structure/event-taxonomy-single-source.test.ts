@@ -118,12 +118,6 @@ const NON_TAXONOMY_GROUPS: Readonly<Record<string, KindGroupAllowance>> = {
     reason: "steer phase-fold entry shape",
     objects: [["completed", "started"]],
   },
-  // The impact scan's stop-word vocabulary: `entry` and `remove` collide with
-  // declared event kind names but are prose tokens, not event kinds (GH-544).
-  "packages/core/src/domain/impact-scan.ts": {
-    reason: "impact-scan stop-word vocabulary",
-    arrays: [["entry", "remove"]],
-  },
   // The provider chain fold's condition-status discriminant: a park evaluation
   // verdict, not an event kind (GH-294: "parked" joined the declared kind set).
   "packages/core/src/provider/chain.ts": {
