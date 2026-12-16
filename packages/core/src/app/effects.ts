@@ -10,8 +10,8 @@
 import type {
   AsyncEffectIntent,
   CommitLogRead,
-  StateFailure,
   StateAppendRequest,
+  StateFailure,
 } from "#contracts";
 import {
   COMMAND_RECEIPT_PAYLOAD_SCHEMA,
@@ -73,8 +73,13 @@ const readLedger = <T>(
   kind: string,
   keyPrefix: string,
   guard: (value: unknown) => value is T,
+  recent = false,
 ): EffectLedgerRead<T> => {
-  const read = store.readRecords();
+  const recentRead = store.readRecentRecords;
+  const read =
+    recent && recentRead !== undefined
+      ? recentRead.call(store, keyPrefix)
+      : store.readRecords(keyPrefix);
   if (!read.ok) return { ok: false, code: read.error.code, path: read.error.location.path };
   const records: T[] = [];
   const latest = new Map<string, T>();
@@ -121,6 +126,9 @@ const appendRecord = <T extends { readonly effectId: string }>(
 
 export const readOutboxEffects = (store: StateStorePort): EffectLedgerRead<OutboxEffectRecord> =>
   readLedger(store, OUTBOX_EFFECT_RECORD_KIND, "outbox.effects:", isOutboxRecord);
+
+const readRecentOutboxEffects = (store: StateStorePort): EffectLedgerRead<OutboxEffectRecord> =>
+  readLedger(store, OUTBOX_EFFECT_RECORD_KIND, "outbox.effects:", isOutboxRecord, true);
 
 export const readCommandReceipts = (
   store: StateStorePort,
@@ -234,7 +242,10 @@ export const appendCommitEffectStart = (
     stagedPaths: normalizeStagedPaths(input.stagedPaths),
     recordedAt: input.nowIso,
   };
-  const acquired = input.store.acquireFence(input.fenceToken);
+  const acquired =
+    input.fenceWorkItemRef === undefined
+      ? input.store.acquireFence(input.fenceToken)
+      : input.store.acquireFence(input.fenceToken, input.fenceWorkItemRef);
   if (!acquired.ok) {
     return {
       ok: false,
@@ -244,7 +255,10 @@ export const appendCommitEffectStart = (
     };
   }
   const handle = acquired.value.handle;
-  const existing = readOutboxEffects(input.store);
+  const existing =
+    input.boundedRead === true
+      ? readRecentOutboxEffects(input.store)
+      : readOutboxEffects(input.store);
   if (!existing.ok) {
     input.store.releaseFence(handle);
     return { ok: false, code: existing.code, path: existing.path };
@@ -318,6 +332,13 @@ export type CommitEffectCloseInput = {
   readonly effectId: string;
   readonly effectState: "applied" | "failed";
   readonly nowIso: string;
+  /**
+   * The effect record already known from the pre-commit start call. When
+   * present, the close needs no ledger read for the terminal transition.
+   */
+  readonly effect?: OutboxEffectRecord;
+  /** Read only the bounded ledger tail for pending intents (step done). */
+  readonly boundedRead?: boolean;
   /** Deferred async intents (for example the step done commit telemetry row). */
   readonly intents?: readonly AsyncEffectIntent[];
 };
@@ -352,12 +373,20 @@ export const appendCommitEffectClose = (
       payload: input.receipt as unknown as StateJsonValue,
     },
   ];
-  const existing = readOutboxEffects(input.store);
-  if (!existing.ok) {
-    input.store.releaseFence(handle);
-    return { ok: false, code: existing.code, path: existing.path };
+  let prior: OutboxEffectRecord | undefined;
+  if (input.effect !== undefined && input.effect.effectId === input.effectId) {
+    prior = input.effect;
+  } else {
+    const existing =
+      input.boundedRead === true
+        ? readRecentOutboxEffects(input.store)
+        : readOutboxEffects(input.store);
+    if (!existing.ok) {
+      input.store.releaseFence(handle);
+      return { ok: false, code: existing.code, path: existing.path };
+    }
+    prior = existing.latest.get(input.effectId);
   }
-  const prior = existing.latest.get(input.effectId);
   if (prior !== undefined) {
     const next: OutboxEffectRecord = {
       ...prior,
@@ -372,7 +401,15 @@ export const appendCommitEffectClose = (
   let queued: string[] = [];
   let dropped: string[] = [];
   if (input.intents !== undefined && input.intents.length > 0) {
-    const pending = foldOutboxLag(readShardIntents(input.store)).pending;
+    const intentRef = input.fenceWorkItemRef ?? input.intents[0]?.ref;
+    const pending = foldOutboxLag(
+      input.boundedRead === true
+        ? readShardIntents(input.store, {
+            recentOnly: true,
+            ...(intentRef === undefined ? {} : { prefix: `outbox.async:${intentRef}:` }),
+          })
+        : readShardIntents(input.store),
+    ).pending;
     const decision = decideOutboxEnqueue({ pending, intents: input.intents });
     queued = decision.accepted.map((intent) => intent.effectId);
     dropped = decision.dropped.map((intent) => intent.effectId);
@@ -426,6 +463,8 @@ export const appendCommitEffectClose = (
 export type BeginCommitEffectInput = {
   readonly store: StateStorePort;
   readonly fenceToken: string;
+  /** The change shard whose fence serializes the start closure (step done). */
+  readonly fenceWorkItemRef?: string;
   readonly effectId: string;
   readonly intentId: string;
   readonly ref: string;
@@ -435,6 +474,8 @@ export type BeginCommitEffectInput = {
   readonly stagedPaths: readonly string[];
   readonly payloadDigest: string;
   readonly nowIso: string;
+  /** Read only the bounded ledger tail for the effect identity (step done). */
+  readonly boundedRead?: boolean;
 };
 
 /**

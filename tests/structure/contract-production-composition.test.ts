@@ -32,6 +32,7 @@ import {
   CONTRACT_MAX_BYTES,
   ERROR_TABLE,
   type ErrorTableEntry,
+  STATE_SCHEMA_VERSION,
   STEP_DONE_FENCE_WAIT_MS,
   STEP_DONE_PART_BOUNDS_MS,
   STEP_DONE_TOTAL_BOUND_MS,
@@ -42,6 +43,7 @@ import { runCli } from "../../packages/cli/src/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
 import { productionStateRoot } from "../fixtures/daemon/mount-harness";
 import { createRepository, git } from "../fixtures/projects/temp-repos";
+import { independentChecksum } from "../fixtures/state/harness";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
 const REF = "GH-900";
@@ -1781,6 +1783,12 @@ type GH543ScratchOptions = {
     readonly home: string;
     readonly markersDir: string;
   }) => void;
+  /** The host state root shared with other scratch checkouts (GH-543 RFIND-17). */
+  readonly sharedHostRoot?: string;
+  /** Another checkout's project identity marker, copied to share one project root. */
+  readonly sharedIdentityMarker?: string;
+  /** Seed the resolved project state root before the composed program opens it. */
+  readonly seedState?: (stateRoot: string) => void;
 };
 
 const createGH543Scratch = async (options: GH543ScratchOptions): Promise<GH543Scratch> => {
@@ -1835,6 +1843,9 @@ const createGH543Scratch = async (options: GH543ScratchOptions): Promise<GH543Sc
   const markersDir = join(base, "markers");
   mkdirSync(markersDir, { recursive: true });
   options.prepare?.({ base, root: repo, home, markersDir });
+  if (options.sharedIdentityMarker !== undefined) {
+    copyFileSync(options.sharedIdentityMarker, join(repo, ".git", "project-identity.json"));
+  }
 
   const environment: Record<string, string> = {
     HOME: home,
@@ -1847,6 +1858,9 @@ const createGH543Scratch = async (options: GH543ScratchOptions): Promise<GH543Sc
     GIT_AUTHOR_EMAIL: "fixture@example.invalid",
     GIT_COMMITTER_NAME: "GH-543 fixture",
     GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+    ...(options.sharedHostRoot === undefined
+      ? {}
+      : { [`${SYNTHETIC_BRAND.environmentPrefix}STATE_DIR`]: options.sharedHostRoot }),
   };
   const brand = SYNTHETIC_BRAND;
   const stateRoot = productionStateRoot({
@@ -1855,6 +1869,7 @@ const createGH543Scratch = async (options: GH543ScratchOptions): Promise<GH543Sc
     homeDirectory: home,
     brand,
   });
+  options.seedState?.(stateRoot);
   const program = await createProductionComposer({
     harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
     environment,
@@ -1968,6 +1983,40 @@ const shellQuoted = (value: string): string => `'${value.replaceAll("'", "'\\''"
 const nearestRank = (sorted: readonly number[], percentile: number): number => {
   const rank = Math.max(1, Math.ceil((percentile / 100) * sorted.length));
   return sorted[rank - 1] as number;
+};
+
+const GH543_MATURE_RECORD_COUNT = 90_000;
+
+/**
+ * Seed a mature group ledger at the split host shape (GH-543 RFIND-17): 90,000
+ * valid records directly on disk plus an existing change shard directory, so
+ * the group store is not in legacy mode and every commit-effect close reads the
+ * mature root instead of an empty scratch ledger.
+ */
+const seedGH543MatureRoot = (
+  stateRoot: string,
+  recordCount = GH543_MATURE_RECORD_COUNT,
+): number => {
+  mkdirSync(stateRoot, { recursive: true, mode: 0o700 });
+  mkdirSync(join(stateRoot, "changes", "GH-999"), { recursive: true, mode: 0o700 });
+  const payload = { probe: "gh543-mature-group-ledger" };
+  const checksum = independentChecksum(payload);
+  const lines: string[] = [];
+  for (let sequence = 1; sequence <= recordCount; sequence += 1) {
+    lines.push(
+      JSON.stringify({
+        schemaVersion: STATE_SCHEMA_VERSION,
+        kind: "park",
+        key: `probe:${String(sequence)}`,
+        sequence,
+        checksum,
+        payload,
+      }),
+    );
+  }
+  const text = `${lines.join("\n")}\n`;
+  writeFileSync(join(stateRoot, "ledger.default.jsonl"), text, { mode: 0o600 });
+  return Buffer.byteLength(text, "utf8");
 };
 
 describe("GH-543 production step done recorded-outcome admission and telemetry (TC-01, TC-02)", () => {
@@ -2158,18 +2207,47 @@ describe("GH-543 production step done bounded fence wait (TC-11)", () => {
 });
 
 describe("GH-543 repeatable five-concurrent-lane step done latency protocol (TC-10)", () => {
-  test("five concurrent lanes of ten sequential production step done calls collect at least 50 telemetry samples with nearest-rank median under 30000 ms, p90 under 90000 ms and empty breaches", async () => {
+  test("five concurrent lanes of ten sequential production step done calls on one shared mature 90000-record root collect at least 50 telemetry samples with nearest-rank median under 30000 ms, p90 under 90000 ms and empty breaches", async () => {
     const LANES = 5;
     const STEPS_PER_LANE = 10;
+    mkdirSync(join(process.cwd(), "tmp", "tmpdir"), { recursive: true });
+    const sharedHostRoot = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh543-tc10-host-"));
+    extraRoots.push(sharedHostRoot);
+    let matureLedgerBytes = 0;
     const lanes: GH543Scratch[] = [];
-    for (let lane = 0; lane < LANES; lane += 1) {
+    const first = await createGH543Scratch({
+      recorded: "green",
+      stepIds: GH543_STEPS.slice(0, STEPS_PER_LANE),
+      sharedHostRoot,
+      seedState: (stateRoot) => {
+        matureLedgerBytes = seedGH543MatureRoot(stateRoot);
+      },
+    });
+    lanes.push(first);
+    const identityMarker = join(first.root, ".git", "project-identity.json");
+    expect(existsSync(identityMarker)).toBe(true);
+    for (let lane = 1; lane < LANES; lane += 1) {
+      const laneIndex = lane;
       lanes.push(
         await createGH543Scratch({
           recorded: "green",
           stepIds: GH543_STEPS.slice(0, STEPS_PER_LANE),
+          sharedHostRoot,
+          sharedIdentityMarker: identityMarker,
+          prepare: ({ root: laneRoot }) => {
+            writeFileSync(
+              join(laneRoot, `lane-${String(laneIndex)}.txt`),
+              `lane ${String(laneIndex)}\n`,
+              "utf8",
+            );
+            git(laneRoot, ["add", `lane-${String(laneIndex)}.txt`]);
+            git(laneRoot, ["commit", "-m", `chore: lane ${String(laneIndex)} variant`]);
+          },
         }),
       );
     }
+    expect(matureLedgerBytes).toBeGreaterThan(10 * 1024 * 1024);
+    for (const lane of lanes) expect(lane.stateRoot).toBe(first.stateRoot);
 
     const returnedSamples = await Promise.all(
       lanes.map(async (scratch, laneIndex) => {
@@ -2198,18 +2276,18 @@ describe("GH-543 repeatable five-concurrent-lane step done latency protocol (TC-
     );
 
     const samples: number[] = [];
-    for (const [laneIndex, scratch] of lanes.entries()) {
-      const telemetryPath = join(
-        scratch.stateRoot,
-        "command-telemetry",
-        GH543_REF,
-        "command-telemetry.jsonl",
-      );
-      expect(existsSync(telemetryPath), `lane ${String(laneIndex)} telemetry file`).toBe(true);
+    const telemetryPath = join(
+      first.stateRoot,
+      "command-telemetry",
+      GH543_REF,
+      "command-telemetry.jsonl",
+    );
+    expect(existsSync(telemetryPath), "shared telemetry file").toBe(true);
+    if (existsSync(telemetryPath)) {
       const lines = readFileSync(telemetryPath, "utf8")
         .split("\n")
         .filter((line) => line.length > 0);
-      expect(lines).toHaveLength(STEPS_PER_LANE);
+      expect(lines).toHaveLength(LANES * STEPS_PER_LANE);
       for (const line of lines) {
         const record = JSON.parse(line) as Record<string, unknown>;
         expect(record.schemaId).toBe(GH543_TELEMETRY_SCHEMA_ID);
@@ -2219,7 +2297,9 @@ describe("GH-543 repeatable five-concurrent-lane step done latency protocol (TC-
         });
         samples.push(Number(record.totalMs));
       }
-      expect(returnedSamples[laneIndex]).toHaveLength(STEPS_PER_LANE);
+    }
+    for (const laneSamples of returnedSamples) {
+      expect(laneSamples).toHaveLength(STEPS_PER_LANE);
     }
 
     expect(samples.length).toBeGreaterThanOrEqual(50);
@@ -2228,6 +2308,63 @@ describe("GH-543 repeatable five-concurrent-lane step done latency protocol (TC-
     const p90 = nearestRank(sorted, 90);
     expect(median).toBeLessThan(30_000);
     expect(p90).toBeLessThan(90_000);
+  }, 180_000);
+});
+
+describe("GH-543 two concurrent lanes on one mature shared state root (RFIND-17, AC-04, AC-11, AC-12)", () => {
+  test("two repositories sharing one mature 90000-record state root run step done concurrently with no state.lock.busy refusal and stateWriteMs within 6000 ms", async () => {
+    expect(STEP_DONE_FENCE_WAIT_MS).toBe(2500);
+    expect(STEP_DONE_PART_BOUNDS_MS.stateWriteMs).toBe(6000);
+    mkdirSync(join(process.cwd(), "tmp", "tmpdir"), { recursive: true });
+    const sharedHostRoot = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh543-lanes-host-"));
+    extraRoots.push(sharedHostRoot);
+    let matureLedgerBytes = 0;
+    const laneA = await createGH543Scratch({
+      recorded: "green",
+      stepIds: GH543_STEPS.slice(0, 2),
+      sharedHostRoot,
+      seedState: (stateRoot) => {
+        matureLedgerBytes = seedGH543MatureRoot(stateRoot);
+      },
+    });
+    const identityMarker = join(laneA.root, ".git", "project-identity.json");
+    const laneB = await createGH543Scratch({
+      recorded: "green",
+      stepIds: GH543_STEPS.slice(0, 2),
+      sharedHostRoot,
+      sharedIdentityMarker: identityMarker,
+      prepare: ({ root: laneRoot }) => {
+        writeFileSync(join(laneRoot, "lane-b.txt"), "lane b\n", "utf8");
+        git(laneRoot, ["add", "lane-b.txt"]);
+        git(laneRoot, ["commit", "-m", "chore: lane b variant"]);
+      },
+    });
+    expect(matureLedgerBytes).toBeGreaterThan(10 * 1024 * 1024);
+    expect(laneB.stateRoot).toBe(laneA.stateRoot);
+
+    const [outcomeA, outcomeB] = await Promise.all([
+      run(laneA, ["step", "done", GH543_REF, GH543_STEPS[0] as string, "--role", "coder"]),
+      run(laneB, ["step", "done", GH543_REF, GH543_STEPS[1] as string, "--role", "coder"]),
+    ]);
+    for (const [label, outcome, step] of [
+      ["lane A", outcomeA, GH543_STEPS[0] as string],
+      ["lane B", outcomeB, GH543_STEPS[1] as string],
+    ] as const) {
+      expect(
+        outcome.exitCode,
+        `${label} outcome: ${JSON.stringify(outcome.envelope?.error ?? outcome.envelope)}`,
+      ).toBe(0);
+      expect(gh543RefusalText(outcome)).not.toContain("state.lock.busy");
+      const telemetry = dataOf(outcome).telemetry as Record<string, unknown> | undefined;
+      expect(telemetry, `${label} telemetry`).toBeDefined();
+      if (telemetry === undefined) continue;
+      assertGH543Telemetry(telemetry, step, {
+        expectRecorded: true,
+        expectEmptyBreaches: true,
+      });
+      const parts = telemetry.parts as Record<string, unknown>;
+      expect(Number(parts.stateWriteMs)).toBeLessThan(6000);
+    }
   }, 120_000);
 });
 

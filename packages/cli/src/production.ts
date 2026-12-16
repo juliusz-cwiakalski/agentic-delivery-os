@@ -41,6 +41,7 @@ import { createNodeProcessPort, createUnixTransport } from "@delivery-os/adapter
 import {
   acquireFileConfig,
   changeLockFilePath,
+  commitlintExecFileRunner,
   createChangeLockPort,
   createChangeOpenItemsStore,
   createContractFileStore,
@@ -68,7 +69,6 @@ import {
   readDispatchAuthorityFact,
   readDispatchIdentityMarkerText,
   readHostIndexFile,
-  commitlintExecFileRunner,
   readLocalPmContext,
   readOwnerHoldMarker,
   readPmNotesText,
@@ -186,16 +186,17 @@ import {
   buildPrepWavePrompt,
   bundleReadReport,
   CHANGE_SECRET_PATTERNS,
-  changeFolderRecoveryGuidance,
   type ChangeRegisterGrammarValue,
   type ContextBundleTicket,
   type CoordinatorSettings,
   type CoverageFileFact,
+  changeFolderRecoveryGuidance,
   claimDispatchLease,
   classifyHarnessEvidence,
   classifyProjectStateLocation,
   classifyVerifyDocument,
   compareSeatBinding,
+  composeMessage,
   computeDeliveryOrder,
   computeSpendReport,
   contractConflictFlagsOf,
@@ -251,8 +252,8 @@ import {
   harnessAgentIdentityViolation,
   isAsyncEffectIntent,
   isLargeChange,
-  isLegacyChangeFolder,
   isLeaseStale,
+  isLegacyChangeFolder,
   isRunInFlight,
   joinFigures,
   joinSpendByRunId,
@@ -276,6 +277,7 @@ import {
   logByteLength,
   MAX_CHANGED_LITERALS,
   MAX_PATH_LITERALS,
+  MESSAGE_TRAILER_KEYS,
   type MergeContractMetadataRead,
   type MergeCredentialFacts,
   type MergeRecordAtHeadRead,
@@ -285,6 +287,8 @@ import {
   measurementSeats,
   measurementStatus,
   mergeWorkflowTransitions,
+  messageLayerSources,
+  messageMetaOf,
   migrationBackupRoot,
   migrationRoots,
   newestLanePerRef,
@@ -345,6 +349,7 @@ import {
   recoverQueueParks,
   releaseLandedPeakParks,
   releaseQueueLease,
+  renderedCommitBody,
   renderLogLine,
   renewDispatchLease,
   reposHandoverGateOf,
@@ -375,12 +380,13 @@ import {
   runLaneSync,
   runObservationOf,
   runStateApply,
-  scopeProjectKey,
   type SeatBindingCoverage,
   type SpendJoinEvent,
   type SpendJoinRecord,
+  STEP_DONE_FENCE_WAIT_MS,
   type SupervisionEconomicsWritePort,
   type SupervisionRestartAdmission,
+  scopeProjectKey,
   seatBindingVerificationView,
   selectDaemonReachability,
   selectProjectGroups,
@@ -391,7 +397,6 @@ import {
   spendChangeOutboxGapIsEmpty,
   spendChangeOutboxMissingSource,
   stateScopeEnvironmentName,
-  STEP_DONE_FENCE_WAIT_MS,
   stateScopeRoots,
   stateServiceLockLive,
   suiteMapReadOfDocument,
@@ -409,11 +414,6 @@ import {
   workflowFactSourceOf,
   workflowStateOf,
   workflowTransitionsOf,
-  messageLayerSources,
-  composeMessage,
-  messageMetaOf,
-  MESSAGE_TRAILER_KEYS,
-  renderedCommitBody,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
@@ -437,11 +437,11 @@ import {
   CLOSEOUT_OPERATION_TIMEOUT_MS,
   type CloseoutMilestoneFacts,
   COMMIT_TYPES,
-  type CompactionBoundarySeam,
   CONTRACT_FILE_PATTERN,
   CONTRACT_MILESTONE_NONE,
   CONTRACT_SCHEMA_ID,
   type CommandFailureHarnessDetail,
+  type CompactionBoundarySeam,
   type ConfigErrorCode,
   type ConfigFailure,
   type ConfigNodeOrigins,
@@ -455,7 +455,6 @@ import {
   type CredentialPort,
   type CredentialReference,
   type DaemonReachability,
-  type MessageContext,
   type DaemonSettings,
   DELIVERY_RESULT_TOKENS,
   type DeliveryRequest,
@@ -514,6 +513,7 @@ import {
   MERGE_GATE_SET_SCHEMA_VERSION,
   MERGE_MERGED_READ_FALLBACK_LIMIT,
   type MergeDeliveryRequestInput,
+  type MessageContext,
   type MilestoneReadObservation,
   mergeLandingStatusClass,
   type OwnerHoldFact,
@@ -1640,7 +1640,8 @@ const withWarning = (result: unknown, warning: string): unknown => {
 const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePort => {
   const verifyShards = store.verifyShards;
   const salvagePreview = store.salvagePreview;
-  return {
+  const readRecentRecords = store.readRecentRecords;
+  const wrapped: StateStorePort = {
     identity: store.identity,
     read: (request) => store.read(request),
     readRecords: (prefix) => store.readRecords(prefix),
@@ -1665,9 +1666,11 @@ const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePor
       mark();
       return store.replaceDocument(handle, request);
     },
-    acquireFence: (token) => {
+    acquireFence: (token, workItemRef) => {
       mark();
-      return store.acquireFence(token);
+      return workItemRef === undefined
+        ? store.acquireFence(token)
+        : store.acquireFence(token, workItemRef);
     },
     releaseFence: (handle) => {
       mark();
@@ -1697,6 +1700,18 @@ const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePor
       ? {}
       : { verifyShards: (selector?: string) => verifyShards(selector) }),
   };
+  if (readRecentRecords !== undefined) {
+    Object.defineProperty(wrapped, "readRecentRecords", {
+      value: (prefix: string | undefined, maxBytes?: number) =>
+        maxBytes === undefined
+          ? readRecentRecords.call(store, prefix)
+          : readRecentRecords.call(store, prefix, maxBytes),
+      enumerable: false,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return wrapped;
 };
 
 /** Append one lazy warning to a handler outcome when the predicate became true. */

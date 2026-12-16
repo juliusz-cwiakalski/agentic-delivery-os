@@ -9,7 +9,7 @@
  * acquires the fence once, not once per record.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { declareQueueEntry, readQueueFold } from "../../packages/core/src/app/index";
 import {
   LOCAL_CALLER_PRINCIPAL,
@@ -19,6 +19,7 @@ import {
   QUEUE_ENTRY_SCHEMA,
   type QueueDependencyRecord,
   type QueueEntryRecord,
+  STATE_SCHEMA_VERSION,
   type StateAppendRequest,
 } from "../../packages/core/src/contracts/index";
 import { foldQueueGraph, queueGraphDocument } from "../../packages/core/src/domain/queue-graph";
@@ -277,6 +278,70 @@ describe("AC-05 one fence covers a batch and payloads are pre-built", () => {
       const entries = (finalDocument.payload as { readonly entries?: readonly { ref: string }[] })
         .entries;
       expect(entries?.map((entry) => entry.ref).sort()).toEqual(["GH-200", "GH-486"]);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+describe("GH-543 RFIND-17 bounded recent-record read", () => {
+  test("readRecentRecords reads only a constant tail window and returns the matching recent records", () => {
+    const root = makeTempRoot("batch-fence-recent");
+    try {
+      const identity = makeIdentity(root, {
+        workspaceId: "recent",
+        fenceNamespace: "fence-recent",
+      });
+      const payload = { probe: true };
+      const checksum = independentChecksum(payload);
+      const total = 20_000;
+      const lines: string[] = [];
+      for (let sequence = 1; sequence <= total; sequence += 1) {
+        const recent = sequence > total - 3;
+        lines.push(
+          JSON.stringify({
+            schemaVersion: STATE_SCHEMA_VERSION,
+            kind: recent ? "outbox.effect" : "park",
+            key: recent ? "outbox.effects:effect-recent" : `park:${String(sequence)}`,
+            sequence,
+            checksum,
+            payload,
+          }),
+        );
+      }
+      writeFileSync(ledgerPath(identity), `${lines.join("\n")}\n`, { mode: 0o600 });
+
+      let readBytes = 0;
+      const base = createNodeStateEdge();
+      const edge: StateRuntimeEdge = {
+        ...base,
+        readTail: (path, maxBytes) => {
+          const text = base.readTail(path, maxBytes);
+          readBytes += Buffer.byteLength(text, "utf8");
+          return text;
+        },
+        readText: (path) => {
+          const text = base.readText(path);
+          readBytes += Buffer.byteLength(text, "utf8");
+          return text;
+        },
+      };
+      const store = createSingleStateStore(identity, { driver: "jsonl", edge });
+      const windowBytes = 2 * 1024;
+      const read = store.readRecentRecords?.("outbox.effects:", windowBytes);
+      expect(read?.ok).toBe(true);
+      if (read?.ok !== true) return;
+      expect(read.value.records.map((record) => record.key)).toEqual([
+        "outbox.effects:effect-recent",
+        "outbox.effects:effect-recent",
+        "outbox.effects:effect-recent",
+      ]);
+      expect(readBytes).toBeGreaterThan(0);
+      expect(readBytes).toBeLessThanOrEqual(windowBytes + 1024);
+      // The whole-ledger surface remains available and distinct.
+      const full = store.readRecords("outbox.effects:");
+      expect(full.ok).toBe(true);
+      if (full.ok) expect(full.value.records).toHaveLength(3);
     } finally {
       removeRoot(root);
     }

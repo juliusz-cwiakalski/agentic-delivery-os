@@ -88,9 +88,21 @@ const appendRequests = (
   return { ok: true };
 };
 
-/** The intents already durable in the shard the fence names, folded. */
-export const readShardIntents = (store: StateStorePort): readonly AsyncEffectIntent[] => {
-  const read = store.readRecords("outbox.async:");
+/**
+ * The intents already durable in the shard the fence names, folded. With
+ * `recentOnly` the read is the bounded ledger tail (GH-543 RFIND-17); a store
+ * without the additive recent reader falls back to the prefix read.
+ */
+export const readShardIntents = (
+  store: StateStorePort,
+  options?: { readonly recentOnly?: boolean; readonly prefix?: string },
+): readonly AsyncEffectIntent[] => {
+  const prefix = options?.prefix ?? "outbox.async:";
+  const recent = store.readRecentRecords;
+  const read =
+    options?.recentOnly === true && recent !== undefined
+      ? recent.call(store, prefix)
+      : store.readRecords(prefix);
   if (!read.ok) return [];
   const intents: AsyncEffectIntent[] = [];
   for (const record of read.value.records) {

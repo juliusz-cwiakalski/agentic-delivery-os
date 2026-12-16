@@ -424,6 +424,52 @@ export const createShardedStateStore = (
     };
   };
 
+  /**
+   * GH-543 RFIND-17: bounded recent-record read over the shard(s) the prefix
+   * names. Each named shard reads only its constant tail window, so a mature
+   * group ledger is never scanned under the shared fence. A single-store that
+   * predates the additive method falls back to its prefix read.
+   */
+  const readRecentRecords = (
+    prefix: string | undefined,
+    maxBytes?: number,
+  ): StateResult<{
+    readonly records: readonly StateRecord[];
+    readonly evidence: StateReadEvidence;
+  }> => {
+    const target = prefix === undefined ? { kind: "all" as const } : routeReadPrefixOf(prefix);
+    const directories = dirsForRead(target);
+    if (directories.length === 1) {
+      const directory = directories[0] as string;
+      const sub = storeFor(directory);
+      const recent = sub.readRecentRecords;
+      return recent === undefined
+        ? sub.readRecords(prefix)
+        : maxBytes === undefined
+          ? recent.call(sub, prefix)
+          : recent.call(sub, prefix, maxBytes);
+    }
+    const records: StateRecord[] = [];
+    const parts: { shard: string; evidence: StateReadEvidence }[] = [];
+    for (const directory of directories) {
+      const sub = storeFor(directory);
+      const recent = sub.readRecentRecords;
+      const read =
+        recent === undefined
+          ? sub.readRecords(prefix)
+          : maxBytes === undefined
+            ? recent.call(sub, prefix)
+            : recent.call(sub, prefix, maxBytes);
+      if (!read.ok) return read;
+      parts.push({ shard: shardNameOf(directory), evidence: read.value.evidence });
+      records.push(...read.value.records);
+    }
+    return {
+      ok: true,
+      value: { records, evidence: atSeqEvidence(parts, records) },
+    };
+  };
+
   const port: StateStorePort = {
     identity,
 
@@ -641,6 +687,12 @@ export const createShardedStateStore = (
   });
   Object.defineProperty(port, "verifyShards", {
     value: verifyShards,
+    enumerable: false,
+    writable: true,
+    configurable: true,
+  });
+  Object.defineProperty(port, "readRecentRecords", {
+    value: readRecentRecords,
     enumerable: false,
     writable: true,
     configurable: true,

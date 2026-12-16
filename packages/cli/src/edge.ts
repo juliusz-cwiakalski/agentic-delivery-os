@@ -302,6 +302,7 @@ import type {
   ClonesListData,
   CredentialFailureProjection,
   CredentialFailureReason,
+  OutboxEffectRecord,
   PlanScope,
   ProviderZoneFacts,
   StateFailure,
@@ -1306,6 +1307,7 @@ const createCommitActRunner = (
         : {}),
     };
     let effectId: string | undefined;
+    let effectRecord: OutboxEffectRecord | undefined;
     if (stagedPaths.length > 0) {
       const startedEffectId = `commit:${context.changeRef}:${context.phase}:${head}`;
       effectId = startedEffectId;
@@ -1313,6 +1315,7 @@ const createCommitActRunner = (
         appendCommitEffectStart({
           store: options.store,
           fenceToken: options.newFenceToken(),
+          fenceWorkItemRef: context.changeRef,
           effectId: startedEffectId,
           intentId: startedEffectId,
           ref: request.skeleton.ref,
@@ -1328,6 +1331,7 @@ const createCommitActRunner = (
             }),
           ),
           nowIso: options.nowIso(),
+          ...(request.deferTelemetry === true ? { boundedRead: true } : {}),
         }),
       );
       if (!intent.ok) {
@@ -1338,6 +1342,7 @@ const createCommitActRunner = (
           ...(intent.failure === undefined ? {} : { stateFailure: intent.failure }),
         };
       }
+      effectRecord = intent.record;
     }
     const outcome = await runCommitAct({ ...request, baselineHead: head }, runPorts);
     if (
@@ -1391,6 +1396,9 @@ const createCommitActRunner = (
           effectId,
           effectState: applied ? "applied" : "failed",
           nowIso: options.nowIso(),
+          ...(request.deferTelemetry === true && effectRecord !== undefined
+            ? { effect: effectRecord, boundedRead: true }
+            : {}),
           ...(intents.length === 0 ? {} : { intents }),
         }),
       );

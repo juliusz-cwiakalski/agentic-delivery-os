@@ -442,6 +442,14 @@ const APPEND_TAIL_WINDOW_BYTES = APPEND_READ_CAP_BYTES - 4 * 1024;
  */
 const INDEX_TAIL_PROBE_BYTES = APPEND_TAIL_WINDOW_BYTES;
 
+/**
+ * The declared constant window for a recent-record read (GH-543 RFIND-17): a
+ * bounded tail scan used by commit-effect closures so they never read the whole
+ * ledger body. The extent is independent of ledger history, matching the
+ * append tail cap.
+ */
+const RECENT_READ_DEFAULT_MAX_BYTES = 256 * 1024;
+
 /** Parse one projected row payload; undefined when the row is malformed. */
 const payloadOfRow = (row: StateIndexRow): StateJsonValue | undefined => {
   try {
@@ -1670,6 +1678,72 @@ export const createSingleStateStore = (
     });
   };
 
+  /**
+   * GH-543 RFIND-17: read verified records from a constant-size tail window of
+   * the active ledger whose key starts with `prefix`. The tail is checked for
+   * framing, terminal newline, sequence continuity within the window and
+   * checksums; corruption outside the window remains explicit verify's concern.
+   */
+  const readRecentRecordsOfLedger = (
+    prefix: string | undefined,
+    maxBytes?: number,
+  ): StateResult<{
+    readonly records: readonly StateRecord[];
+    readonly evidence: StateReadEvidence;
+  }> => {
+    if (failure !== undefined) return { ok: false, error: failure };
+    const header = readHeader();
+    if (!header.ok) return header;
+    const limit =
+      maxBytes !== undefined && Number.isFinite(maxBytes) && maxBytes > 0
+        ? Math.trunc(maxBytes)
+        : RECENT_READ_DEFAULT_MAX_BYTES;
+    if (!edge.exists(ledgerPath) || edge.byteSize(ledgerPath) === 0) {
+      return ok({ records: [], evidence: baseEvidence([]) });
+    }
+    let tail: { readonly text: string; readonly atStart: boolean };
+    try {
+      tail = readVerifiableTail(edge, ledgerPath, limit);
+    } catch {
+      return torn(ledgerPath, 1);
+    }
+    if (tail.text.length === 0) return ok({ records: [], evidence: baseEvidence([]) });
+    if (!tail.text.endsWith("\n")) return torn(ledgerPath, 1);
+    const rawLines = tail.text.slice(0, -1).split("\n");
+    const lines = tail.atStart ? rawLines : rawLines.slice(1);
+    const matched: StateRecord[] = [];
+    let previousSequence: number | undefined;
+    for (const line of lines) {
+      const record = parseRecordLine(line);
+      if (record === undefined) {
+        return torn(ledgerPath, (previousSequence ?? 0) + 1);
+      }
+      if (record.schemaVersion !== identity.schemaVersion) {
+        return fail("state.schema.mismatch", {
+          path: ledgerPath,
+          record: record.sequence,
+        });
+      }
+      if (previousSequence !== undefined && record.sequence !== previousSequence + 1) {
+        return torn(ledgerPath, previousSequence + 1);
+      }
+      if (record.checksum !== checksumOfPayload(record.payload)) {
+        return torn(ledgerPath, record.sequence);
+      }
+      previousSequence = record.sequence;
+      if (prefix === undefined || record.key.startsWith(prefix)) matched.push(record);
+    }
+    return ok({
+      records: matched,
+      evidence: {
+        storePath: ledgerPath,
+        verification: ["framing", "terminal", "sequence", "checksum"],
+        verifiedEmpty: matched.length === 0,
+        recordCount: matched.length,
+      },
+    });
+  };
+
   const port: StateStorePort = {
     identity,
     read(request: StateReadRequest): StateResult<StateReadOutcome> {
@@ -2172,6 +2246,12 @@ export const createSingleStateStore = (
   };
   Object.defineProperty(port, "appendBatch", {
     value: appendBatch,
+    enumerable: false,
+    writable: true,
+    configurable: true,
+  });
+  Object.defineProperty(port, "readRecentRecords", {
+    value: readRecentRecordsOfLedger,
     enumerable: false,
     writable: true,
     configurable: true,

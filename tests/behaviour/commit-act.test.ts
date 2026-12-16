@@ -4,6 +4,7 @@
  * and owner-side binding restoration through commit-without-record.
  */
 import { describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { nodePmNotesFileSystemFacts } from "../../packages/adapters/src/file";
 import { createGitCommitSeam } from "../../packages/adapters/src/git";
 import { createCommitCommandRuntime } from "../../packages/cli/src/edge";
@@ -13,19 +14,32 @@ import {
   readOutboxEffects,
   recordRedriveRequest,
 } from "../../packages/core/src/app/index";
-import type {
-  CommitGitPort,
-  CommitTelemetryRecord,
-  StateStorePort,
+import {
+  type CommitGitPort,
+  type CommitTelemetryRecord,
+  STATE_SCHEMA_VERSION,
+  type StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import { runCommitAct } from "../../packages/core/src/domain/commit-act";
+import {
+  createNodeStateEdge,
+  createSingleStateStore,
+  type StateRuntimeEdge,
+} from "../../packages/core/src/state/index";
 import {
   createSafetyScanner,
   createScriptedCommitlint,
   transportAvailability,
 } from "../../packages/testkit/src/commit/index";
 import { COMMIT_CHANGE_DIRECTORY, withCommitHarness } from "../fixtures/commit/harness";
-import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
+import {
+  independentChecksum,
+  ledgerPath,
+  makeIdentity,
+  makeTempRoot,
+  openStore,
+  removeRoot,
+} from "../fixtures/state/harness";
 import { COMMIT_REF, commitCount, dataOf, transitionPayloads } from "./commit-support";
 
 const SEED = { "README.md": "# fixture\n", "src/existing.ts": "export const v = 1;\n" } as const;
@@ -410,6 +424,94 @@ describe("GH-543 commit act timing and deferred telemetry", () => {
       expect(batches[1]?.[2]?.recordKey.startsWith("outbox.async:GH-310:")).toBe(true);
       expect(observedLintMs).toBe(150);
       expect(observedStateWriteMs).toBe(140);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("a deferred commit over a mature ledger reads only bounded tails and keeps state writes under the declared bound", async () => {
+    const root = makeTempRoot("gh543-edge-mature");
+    try {
+      const identity = makeIdentity(root);
+      const seededRecords = 90_000;
+      const payload = { probe: "mature-ledger" };
+      const checksum = independentChecksum(payload);
+      const lines: string[] = [];
+      for (let sequence = 1; sequence <= seededRecords; sequence += 1) {
+        lines.push(
+          JSON.stringify({
+            schemaVersion: STATE_SCHEMA_VERSION,
+            kind: "park",
+            key: `probe:${String(sequence)}`,
+            sequence,
+            checksum,
+            payload,
+          }),
+        );
+      }
+      const seededText = `${lines.join("\n")}\n`;
+      writeFileSync(ledgerPath(identity), seededText, { mode: 0o600 });
+      const ledgerBytes = Buffer.byteLength(seededText, "utf8");
+
+      const baseEdge = createNodeStateEdge();
+      let readBytes = 0;
+      const countingEdge: StateRuntimeEdge = {
+        ...baseEdge,
+        readText: (path) => {
+          const text = baseEdge.readText(path);
+          readBytes += Buffer.byteLength(text, "utf8");
+          return text;
+        },
+        readTail: (path, maxBytes) => {
+          const text = baseEdge.readTail(path, maxBytes);
+          readBytes += Buffer.byteLength(text, "utf8");
+          return text;
+        },
+      };
+      const store = createSingleStateStore(identity, {
+        driver: "jsonl",
+        edge: countingEdge,
+      });
+      let fenceCounter = 0;
+      let observedStateWriteMs = -1;
+      const runtime = createCommitCommandRuntime({
+        store,
+        changesDirectory: root,
+        fs: nodePmNotesFileSystemFacts(),
+        git: fakeGit(),
+        safety: createSafetyScanner(),
+        commitlint: createScriptedCommitlint([{ status: "valid", errors: [] }]),
+        transports: {},
+        availability: transportAvailability(),
+        sessionFacts: { insideDeliverySession: false },
+        phaseCommit: true,
+        nowIso: () => "2026-12-16T00:00:00Z",
+        nowMs: () => performance.now(),
+        newFenceToken: () => {
+          fenceCounter += 1;
+          return `gh543-mature-fence-${String(fenceCounter)}`;
+        },
+      });
+      const startedAt = performance.now();
+      const outcome = await runtime.runAct(
+        actRequest({
+          deferTelemetry: true,
+          observeTiming: (timing: { stateWriteMs?: number }) => {
+            if (timing.stateWriteMs !== undefined) observedStateWriteMs = timing.stateWriteMs;
+          },
+        }) as never,
+      );
+      const elapsedMs = performance.now() - startedAt;
+      expect(outcome.kind).toBe("landed");
+      expect(fenceCounter).toBe(2);
+      expect(observedStateWriteMs).toBeGreaterThanOrEqual(0);
+      expect(observedStateWriteMs).toBeLessThan(6000);
+      expect(elapsedMs).toBeLessThan(6000);
+      // The bounded tail path reads a constant window per closure, never the
+      // mature ledger body: four tail windows at most, far below the ledger.
+      expect(readBytes).toBeGreaterThan(0);
+      expect(readBytes).toBeLessThanOrEqual(4 * 256 * 1024 + 64 * 1024);
+      expect(readBytes).toBeLessThan(ledgerBytes / 2);
     } finally {
       removeRoot(root);
     }
