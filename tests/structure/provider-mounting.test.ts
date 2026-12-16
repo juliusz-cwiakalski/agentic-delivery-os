@@ -3,7 +3,7 @@
  * is exactly 40 with the tail declared and `review` last, the composition filter
  * drops an extra family and keeps the declared keys, the pin set is derived from
  * the fixture, every listed file carries a 40 pin, the tails shift one place, and
- * the stale-detector class is widened to `2[3-9]|3[0-9]` (AC-F8-4, AC-F8-5;
+ * the stale-detector class is widened to `2[3-9]|3[0-9]|4[01]` (AC-F8-4, AC-F8-5;
  * TDR-0063).
  */
 import { describe, expect, test } from "bun:test";
@@ -239,14 +239,14 @@ describe("TC-MOUNT-007 the tails shift one place and the stale class widens", ()
       const text = read(path);
       if (text.includes("2[3456789]")) failures.push(`${path}: stale class is not widened`);
       if (text.includes("toHaveLength\\(2[")) {
-        if (!text.includes("2[3-9]") || !text.includes("3[0-9]")) {
+        if (!text.includes("2[3-9]") || !text.includes("3[0-9]") || !text.includes("4[01]")) {
           failures.push(`${path}: stale class is not the widened 23 to 41`);
         }
       }
       if (
         text.includes("stale family-count pin") &&
         !(
-          (text.includes("2[3-9]") && text.includes("3[0-9]")) ||
+          (text.includes("2[3-9]") && text.includes("3[0-9]") && text.includes("4[01]")) ||
           text.includes(
             "[23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41]",
           )
