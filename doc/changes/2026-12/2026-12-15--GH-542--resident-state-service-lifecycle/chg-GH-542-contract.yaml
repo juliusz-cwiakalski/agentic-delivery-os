@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-542"
-revision: 25
+revision: 26
 generatedBy: "contract path-sync@0.1.0"
 title: "Own the resident state service lifecycle from the daemon, report it through the production doctor, and migrate once with a verified backup"
 kind: "fix"
@@ -351,6 +351,7 @@ work:
         - "tests/checks/operation-count-pages.test.ts"
         - "tests/fixtures/events/mount-mutants.ts"
         - "tests/structure/state-contract.test.ts"
+        - "tests/behaviour/state-service-restart.test.ts"
       steps:
         - id: "PH-06-S01"
           action: "Add .changeset/gh-542-resident-state-service-lifecycle-minor.md declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with a non-empty body describing the daemon-owned lifecycle, marker-consistency verdict and verified backup, install status and production doctor visibility, and decision record; add it before the first aggregate gate run."

@@ -616,7 +616,7 @@ describe("GH-518 the salvage and ensure surface and the one composition owner", 
     const serviceMain = sourceOf("packages/cli/src/service-main.ts");
     const inspectShard = serviceMain.slice(
       serviceMain.indexOf("const inspectComposedShard"),
-      serviceMain.indexOf("const shardActivation = ("),
+      serviceMain.indexOf("const migrateShard = ("),
     );
     expect(inspectShard).toContain("verifyStoreDirectoryStable(");
     expect(inspectShard).toContain("loadComposedStateServiceEngine({");
