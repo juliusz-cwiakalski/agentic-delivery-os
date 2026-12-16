@@ -551,7 +551,7 @@ export const readMergeHeldLandings = (
 export const readAllMergeHeldLandings = (
   store: StateStorePort,
 ): MergeStateRead<MergeHeldLandingRecord> => {
-  const verified = store.readRecords();
+  const verified = store.readRecords(MERGE_HELD_LANDING_RECORD_KEY_PREFIX);
   if (!verified.ok) {
     return {
       ok: false,

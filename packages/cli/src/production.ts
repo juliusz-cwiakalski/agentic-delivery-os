@@ -436,6 +436,7 @@ import type {
 import {
   type AdapterContract,
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
+  type BlockerQuestionRecord,
   type BrandIdentity,
   boundedLaneSeats,
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
@@ -3122,6 +3123,34 @@ export const resolveAnchorInContent = (path: string, text: string, anchor: strin
   return declaration.test(text);
 };
 
+const heldLandingEvaluationQueues = new Map<string, Promise<void>>();
+
+/**
+ * One in-process FIFO gate per (store identity, change ref) so concurrent
+ * held-landing evaluations sharing a state location serialize their whole
+ * hold/wake/clear pass (GH-568 AC-14): one current held record, one wake
+ * question, no duplicate or torn record.
+ */
+const serializeHeldLandingEvaluation = async <T>(
+  key: string,
+  run: () => Promise<T>,
+): Promise<T> => {
+  const previous = heldLandingEvaluationQueues.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const tail = previous.then(() => gate);
+  heldLandingEvaluationQueues.set(key, tail);
+  await previous;
+  try {
+    return await run();
+  } finally {
+    release();
+    if (heldLandingEvaluationQueues.get(key) === tail) heldLandingEvaluationQueues.delete(key);
+  }
+};
+
 export const createProductionComposer = (facts: ProductionCompositionFacts): EntrypointComposer => {
   return (brand: BrandIdentity, invocation?: EntrypointInvocationFact) => {
     const environment = facts.environment;
@@ -4946,6 +4975,26 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         });
         return appended.ok ? { ok: true } : { ok: false, code: appended.error.code };
       },
+      appendWakeQuestion: (question: BlockerQuestionRecord) => {
+        const current = readBlockerLedger(store);
+        if (!current.ok) return { ok: false, code: current.error.code };
+        if (current.value.questions.some((entry) => entry.id === question.id)) {
+          return { ok: true };
+        }
+        const appended = appendBlockerQuestion(store, {
+          record: question,
+          fenceToken: newFenceToken(),
+          current: current.value,
+        });
+        if (appended.ok) return { ok: true };
+        // Crash-recovery or a concurrent winner: an existing deterministic id
+        // is success and never appends a duplicate.
+        const again = readBlockerLedger(store);
+        if (again.ok && again.value.questions.some((entry) => entry.id === question.id)) {
+          return { ok: true };
+        }
+        return { ok: false, code: appended.error.code };
+      },
       readCheckRuns: async (sha) => {
         const read = await client.readPipelineRun(sha, VERIFY_GATES_CI_RUN_LIMIT);
         if (!read.ok) return { ok: false, code: read.code };
@@ -4967,7 +5016,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     });
 
     /** One non-gating evaluator pass; any fault yields absent. */
-    const runHeldLandingEvaluation = async (
+    const heldLandingSerializationKey = (changeRef: string): string => {
+      const identity = (
+        store as {
+          readonly identity?: { readonly stateDirectory?: string; readonly workspaceId?: string };
+        }
+      ).identity;
+      return `${identity?.stateDirectory ?? "-"}:${identity?.workspaceId ?? "-"}:${changeRef}`;
+    };
+
+    const runHeldLandingEvaluationUnserialized = async (
       changeRef: string,
       options?: {
         readonly pushedHead?: string;
@@ -4992,6 +5050,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return undefined;
       }
     };
+
+    const runHeldLandingEvaluation = (
+      changeRef: string,
+      options?: {
+        readonly pushedHead?: string;
+        readonly recordedCiGreenFailure?: boolean;
+      },
+    ): Promise<HeldLandingEvaluationResult | undefined> =>
+      serializeHeldLandingEvaluation(heldLandingSerializationKey(changeRef), () =>
+        runHeldLandingEvaluationUnserialized(changeRef, options),
+      );
 
     /**
      * The PR-tail push bounded observation and budget wait (GH-568 API-07):

@@ -13,6 +13,8 @@
  * or truncated evidence appends nothing and never clears).
  */
 import {
+  BLOCKER_MAX_QUESTION_CHARS,
+  BLOCKER_QUESTION_PAYLOAD_SCHEMA,
   CI_EVIDENCE_PEER_PR_LIMIT,
   HELD_EVIDENCE_REFRESH_MS,
   MERGE_EVIDENCE_MAX_REQUESTS,
@@ -21,14 +23,18 @@ import {
   MERGE_MAX_EVIDENCE_NAMES,
   MERGE_MAX_EVIDENCE_NAME_CHARS,
   VERIFY_GATES_CI_RUN_LIMIT,
+  type BlockerQuestionRecord,
   type CiFailureClass,
   type MergeHeldLandingRecord,
+  type MergeHeldLandingWake,
   type MergeWorkflowRunEvidence,
 } from "#contracts";
 import { branchConvention } from "../domain/closeout.js";
 import {
   classifyCiFailure,
   heldLandingAgeMs,
+  heldLandingWakeQuestionId,
+  isHeldBudgetDue,
   isHeldEvidenceFresh,
   type CiFailureEvidenceBundle,
 } from "../domain/merge-held-landing.js";
@@ -83,6 +89,10 @@ export type HeldLandingEvaluationPorts = {
     | Promise<HeldLandingRecordsRead>;
   readonly appendHeldRecord: (
     record: MergeHeldLandingRecord,
+  ) => HeldLandingAppendResult | Promise<HeldLandingAppendResult>;
+  /** Append the deterministic owner wake question once; an existing id is success. */
+  readonly appendWakeQuestion?: (
+    question: BlockerQuestionRecord,
   ) => HeldLandingAppendResult | Promise<HeldLandingAppendResult>;
   readonly readCheckRuns: (
     sha: string,
@@ -295,6 +305,112 @@ const deriveBeforeHead = async (
   };
 };
 
+/** The ordered owner options the budget wake offers (each <= 60 chars). */
+const HELD_WAKE_OPTIONS = [
+  "resume lane with CI result",
+  "waive with fix ticket as reference",
+  "wait for named fix",
+] as const;
+
+const boundQuestionText = (
+  changeRef: string,
+  failureClass: CiFailureClass,
+  failingChecks: readonly string[],
+): string => {
+  const prefix = `${changeRef} held (${failureClass}): `;
+  const names =
+    failingChecks.length === 0
+      ? ["CI red"]
+      : failingChecks.map((name) => (name.length > 48 ? `${name.slice(0, 47)}…` : name));
+  for (let count = Math.min(2, names.length); count >= 1; count -= 1) {
+    const omitted = names.length - count;
+    const suffix = omitted > 0 ? ` (+${String(omitted)} more)` : "";
+    const candidate = `${prefix}${names.slice(0, count).join(", ")}${suffix}`;
+    if (Array.from(candidate).length <= BLOCKER_MAX_QUESTION_CHARS) return candidate;
+  }
+  const suffix = names.length > 1 ? ` (+${String(names.length - 1)} more)` : "";
+  const room = Math.max(
+    1,
+    BLOCKER_MAX_QUESTION_CHARS - Array.from(prefix).length - Array.from(suffix).length,
+  );
+  return `${prefix}${Array.from(names[0] ?? "CI red").slice(0, room).join("")}${suffix}`;
+};
+
+const wakeQuestionFor = (input: {
+  readonly changeRef: string;
+  readonly headSha: string;
+  readonly nowIso: string;
+  readonly failureClass: CiFailureClass;
+  readonly failingChecks: readonly string[];
+}): BlockerQuestionRecord => ({
+  schemaId: BLOCKER_QUESTION_PAYLOAD_SCHEMA,
+  id: heldLandingWakeQuestionId(input.changeRef, input.headSha),
+  type: "decision-needed",
+  audience: "owner",
+  lane: input.changeRef,
+  ref: input.changeRef,
+  question: boundQuestionText(input.changeRef, input.failureClass, input.failingChecks),
+  options: [...HELD_WAKE_OPTIONS],
+  askedAt: input.nowIso,
+});
+
+const existingWakeOf = (
+  record: MergeHeldLandingRecord,
+): MergeHeldLandingWake | undefined => {
+  if (record.wake !== undefined) return record.wake;
+  const questionId = record.wakeQuestionId;
+  if (questionId === undefined) return undefined;
+  return { questionId, wokenAt: record.wokenAt ?? record.recordedAt };
+};
+
+const wakeFields = (
+  wake: MergeHeldLandingWake | undefined,
+): Pick<MergeHeldLandingRecord, "wake" | "wakeQuestionId" | "wokenAt"> =>
+  wake === undefined ? {} : { wake };
+
+const appendWakeOnce = async (
+  input: HeldLandingEvaluationInput,
+  ports: HeldLandingEvaluationPorts,
+  record: MergeHeldLandingRecord,
+  observedAt: string,
+  ageMs: number,
+): Promise<
+  | { readonly ok: true; readonly record: MergeHeldLandingRecord; readonly wake?: MergeHeldLandingWake }
+  | { readonly ok: false }
+> => {
+  const existing = existingWakeOf(record);
+  if (existing !== undefined) {
+    return { ok: true, record: { ...record, wake: existing }, wake: existing };
+  }
+  if (ports.appendWakeQuestion === undefined) return { ok: false };
+  const question = wakeQuestionFor({
+    changeRef: input.changeRef,
+    headSha: record.headSha,
+    nowIso: input.nowIso,
+    failureClass: record.failureClass,
+    failingChecks: record.failingChecks,
+  });
+  const appendedQuestion = await ports.appendWakeQuestion(question);
+  if (!appendedQuestion.ok) return { ok: false };
+  const wake: MergeHeldLandingWake = {
+    questionId: question.id,
+    wokenAt: input.nowIso,
+  };
+  const updated: MergeHeldLandingRecord = {
+    ...record,
+    observedAt,
+    ageMs,
+    budgetSeconds: input.budgetSeconds,
+    recordedAt: input.nowIso,
+    wake,
+  };
+  const appended = await ports.appendHeldRecord(updated);
+  if (!appended.ok) {
+    return { ok: true, record: { ...record, wake }, wake };
+  }
+  return { ok: true, record: updated, wake };
+};
+
 /**
  * The one pure bounded held-landing evaluator pass. Returns the outcome; no
  * write occurs when the workflow state is not pr, no open request matches the
@@ -338,11 +454,27 @@ export const evaluateHeldLanding = async (
     sameHeadRecord !== undefined &&
     isHeldEvidenceFresh(sameHeadRecord.observedAt, input.nowMs, HELD_EVIDENCE_REFRESH_MS)
   ) {
+    const ageMs = heldLandingAgeMs(sameHeadRecord.heldSince, input.nowMs) ?? sameHeadRecord.ageMs;
+    let record = sameHeadRecord;
+    if (
+      sameHeadRecord.status === "held" &&
+      isHeldBudgetDue(ageMs, input.budgetSeconds) &&
+      existingWakeOf(sameHeadRecord) === undefined
+    ) {
+      const woken = await appendWakeOnce(
+        input,
+        ports,
+        sameHeadRecord,
+        sameHeadRecord.observedAt,
+        ageMs,
+      );
+      if (woken.ok) record = woken.record;
+    }
     return {
       outcome: "cache-fresh",
-      record: sameHeadRecord,
+      record,
       heldSince: sameHeadRecord.heldSince,
-      ageMs: heldLandingAgeMs(sameHeadRecord.heldSince, input.nowMs) ?? sameHeadRecord.ageMs,
+      ageMs,
       failureClass: sameHeadRecord.failureClass,
       evidenceRead: false,
     };
@@ -403,6 +535,7 @@ export const evaluateHeldLanding = async (
       classificationBasis: activeEpisode.classificationBasis,
       status: "cleared",
       recordedAt: input.nowIso,
+      ...wakeFields(existingWakeOf(activeEpisode)),
     };
     const appended = await ports.appendHeldRecord(cleared);
     if (!appended.ok) {
@@ -441,19 +574,33 @@ export const evaluateHeldLanding = async (
     };
   }
   if (activeEpisode !== undefined) {
-    // An unchanged red observation at the same head appends nothing.
+    const ageMs = heldLandingAgeMs(activeEpisode.heldSince, input.nowMs) ?? activeEpisode.ageMs;
+    // An unchanged red observation at the same head appends nothing unless
+    // the episode is at or beyond the budget and has not yet carried a wake.
+    if (isHeldBudgetDue(ageMs, input.budgetSeconds) && existingWakeOf(activeEpisode) === undefined) {
+      const woken = await appendWakeOnce(input, ports, activeEpisode, input.nowIso, ageMs);
+      const record = woken.ok ? woken.record : activeEpisode;
+      return {
+        outcome: "unchanged",
+        record,
+        heldSince: activeEpisode.heldSince,
+        ageMs,
+        failureClass: activeEpisode.failureClass,
+        evidenceRead: true,
+      };
+    }
     return {
       outcome: "unchanged",
       record: activeEpisode,
       heldSince: activeEpisode.heldSince,
-      ageMs: heldLandingAgeMs(activeEpisode.heldSince, input.nowMs) ?? activeEpisode.ageMs,
+      ageMs,
       failureClass: activeEpisode.failureClass,
       evidenceRead: true,
     };
   }
   const heldSince = input.nowIso;
   const ageMs = 0;
-  const record: MergeHeldLandingRecord = {
+  const baseRecord: MergeHeldLandingRecord = {
     schema: MERGE_HELD_LANDING_SCHEMA,
     changeRef: input.changeRef,
     headSha: head,
@@ -467,7 +614,20 @@ export const evaluateHeldLanding = async (
     status: "held",
     recordedAt: input.nowIso,
   };
-  const appended = await ports.appendHeldRecord(record);
+  if (isHeldBudgetDue(ageMs, input.budgetSeconds)) {
+    const woken = await appendWakeOnce(input, ports, baseRecord, input.nowIso, ageMs);
+    if (woken.ok) {
+      return {
+        outcome: "held",
+        record: woken.record,
+        heldSince,
+        ageMs,
+        failureClass: classification.failureClass,
+        evidenceRead: true,
+      };
+    }
+  }
+  const appended = await ports.appendHeldRecord(baseRecord);
   if (!appended.ok) {
     return {
       outcome: "unavailable",
@@ -479,7 +639,7 @@ export const evaluateHeldLanding = async (
   }
   return {
     outcome: "held",
-    record,
+    record: baseRecord,
     heldSince,
     ageMs,
     failureClass: classification.failureClass,

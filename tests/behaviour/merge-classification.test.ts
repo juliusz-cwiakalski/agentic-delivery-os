@@ -100,6 +100,7 @@ type PortsFixtureOptions = {
 const portsFixture = (options: PortsFixtureOptions = {}) => {
   const records = options.records ?? [];
   const appended: MergeHeldLandingRecord[] = [];
+  const appendedQuestions: import("../../packages/core/src/contracts/index").BlockerQuestionRecord[] = [];
   const calls = {
     checkRuns: [] as string[],
     openRequests: 0,
@@ -116,6 +117,12 @@ const portsFixture = (options: PortsFixtureOptions = {}) => {
     appendHeldRecord: (record) => {
       records.push(record);
       appended.push(record);
+      return { ok: true };
+    },
+    appendWakeQuestion: (question) => {
+      if (!appendedQuestions.some((entry) => entry.id === question.id)) {
+        appendedQuestions.push(question);
+      }
       return { ok: true };
     },
     readCheckRuns: (sha) => {
@@ -137,7 +144,7 @@ const portsFixture = (options: PortsFixtureOptions = {}) => {
       return (options.workflow ?? (() => ({ ok: true as const, value: workflowEvidence() })))();
     },
   };
-  return { ports, records, appended, calls };
+  return { ports, records, appended, appendedQuestions, calls };
 };
 
 const ownerEntry = {
@@ -146,6 +153,8 @@ const ownerEntry = {
   surface: "battery" as const,
   class: "owner-review" as const,
 };
+
+const spendText = (value: string | undefined): string => value ?? "";
 
 const withAuthorization = (
   authorization: "owner-authored" | "defaultable",
@@ -561,6 +570,78 @@ describe("GH-568 held-landing evaluator pass and recorded ci-green failure hook"
     expect(earlyResult.outcome).toBe("not-eligible");
     expect(earlierState.calls.checkRuns).toHaveLength(0);
     expect(earlierState.appended).toHaveLength(0);
+  });
+
+  test("budget wake appends one owner decision-needed question and wake reference once, including cache-fresh due and budget 0", async () => {
+    const budgetZero = portsFixture({
+      checkRuns: () => ({ ok: true, value: redPage() }),
+    });
+    const first = await evaluateHeldLanding(
+      { changeRef: "GH-568", nowMs: HELD_NOW, nowIso: heldIsoAt(0), budgetSeconds: 0 },
+      budgetZero.ports,
+    );
+    expect(first.outcome).toBe("held");
+    expect(first.record?.wake).toEqual({
+      questionId: `q-held-GH-568-${HEAD_A.slice(0, 12)}`,
+      wokenAt: heldIsoAt(0),
+    });
+    expect(budgetZero.appended).toHaveLength(1);
+    expect(budgetZero.appendedQuestions).toHaveLength(1);
+    expect(budgetZero.appendedQuestions[0]).toMatchObject({
+      schemaId: "delivery.blocker.question.v1",
+      id: `q-held-GH-568-${HEAD_A.slice(0, 12)}`,
+      type: "decision-needed",
+      audience: "owner",
+      lane: "GH-568",
+      ref: "GH-568",
+      options: [
+        "resume lane with CI result",
+        "waive with fix ticket as reference",
+        "wait for named fix",
+      ],
+    });
+    const questionText = spendText(budgetZero.appendedQuestions[0]?.question);
+    expect(questionText.length).toBeLessThanOrEqual(120);
+    expect(questionText).toContain("GH-568");
+    expect(questionText).toContain("CI / test");
+
+    const repeat = await evaluateHeldLanding(
+      { changeRef: "GH-568", nowMs: HELD_NOW + MINUTE, nowIso: heldIsoAt(MINUTE), budgetSeconds: 0 },
+      budgetZero.ports,
+    );
+    expect(repeat.outcome).toBe("cache-fresh");
+    expect(budgetZero.appendedQuestions).toHaveLength(1);
+    expect(budgetZero.appended).toHaveLength(1);
+
+    // Cache-fresh due check: budget 60s is due before the 300s evidence refresh.
+    const cacheDue = portsFixture({
+      checkRuns: () => ({ ok: true, value: redPage() }),
+    });
+    const held = await evaluateHeldLanding(
+      { changeRef: "GH-568", nowMs: HELD_NOW, nowIso: heldIsoAt(0), budgetSeconds: 60 },
+      cacheDue.ports,
+    );
+    expect(held.outcome).toBe("held");
+    expect(held.record?.wake).toBeUndefined();
+    expect(cacheDue.appendedQuestions).toHaveLength(0);
+    const checkRunsAfterHeld = cacheDue.calls.checkRuns.length;
+    const woken = await evaluateHeldLanding(
+      {
+        changeRef: "GH-568",
+        nowMs: HELD_NOW + MINUTE,
+        nowIso: heldIsoAt(MINUTE),
+        budgetSeconds: 60,
+      },
+      cacheDue.ports,
+    );
+    expect(woken.outcome).toBe("cache-fresh");
+    expect(woken.record?.wake).toEqual({
+      questionId: `q-held-GH-568-${HEAD_A.slice(0, 12)}`,
+      wokenAt: heldIsoAt(MINUTE),
+    });
+    expect(cacheDue.appendedQuestions).toHaveLength(1);
+    expect(cacheDue.appended).toHaveLength(2);
+    expect(cacheDue.calls.checkRuns.length).toBe(checkRunsAfterHeld);
   });
 
   test("unavailable evidence never clears an existing held episode", async () => {

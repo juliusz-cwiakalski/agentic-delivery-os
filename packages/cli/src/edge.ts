@@ -7276,8 +7276,15 @@ export const createRetroCommandRuntime = (
           seed: (token) => seedRetroRegistry(options.store, token),
         },
         level: input.level,
+        nowMs: options.clock.nowMs(),
         ...(options.verifyArtifact === undefined ? {} : { verifyArtifact: options.verifyArtifact }),
         readFollowThrough: (level) => registryFollowThroughFor(options.store, level),
+        readHeldLandings: () => {
+          const read = readAllMergeHeldLandings(options.store);
+          return read.ok
+            ? { ok: true, records: read.records }
+            : { ok: false, ...(read.code === undefined ? {} : { code: read.code }) };
+        },
       }),
   };
 };

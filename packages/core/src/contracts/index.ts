@@ -3374,6 +3374,7 @@ export {
   type RetroFollowThroughProvenance,
   type RetroFollowThroughRegistryEntry,
   type RetroFollowThroughVerdict,
+  type RetroHeldLandingEntry,
   type RetroLevelDeclaration,
   type RetroLevelId,
   type RetroLevelName,
