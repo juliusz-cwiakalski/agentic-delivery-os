@@ -68,6 +68,9 @@ export const PROMPT_REQUIRED_COMMANDS = [
   // GH-521 appends the message composition family as the forty-first, after
   // obligation.
   "message",
+  // GH-542 mounts the doctor wiring diagnosis family as the forty-second and
+  // last, after message (API-5).
+  "doctor",
 ] as const;
 
 export type PromptRequiredCommand = (typeof PROMPT_REQUIRED_COMMANDS)[number];

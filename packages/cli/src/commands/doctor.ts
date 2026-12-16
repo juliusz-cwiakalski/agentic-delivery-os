@@ -52,7 +52,7 @@ export type DoctorCommandRuntime = {
     readonly reference: CredentialReference;
   }) => DoctorProviderCredentialPresence;
   readonly readParkFold: (nowMs: number) => DoctorParkFoldRead;
-  readonly readStateStores: () => DoctorStateStoresRead;
+  readonly readStateStores: () => DoctorStateStoresRead | Promise<DoctorStateStoresRead>;
   /** The injected owner hold; absent leaves the delivered report byte-identical. */
   readonly readOwnerHold?: () => OwnerHoldFact;
   readonly nowIso: () => string;

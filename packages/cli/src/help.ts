@@ -1768,6 +1768,16 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> message landing GH-521",
     ],
   ),
+  // GH-542: the read-only doctor diagnosis family is mounted as the
+  // forty-second and last prompt-required family.
+  entry(
+    ["doctor"],
+    "Diagnose wiring problems across repo, tracker, provider, state and CI with fix hints",
+    ["<binary> doctor [--json]"],
+    [],
+    ["<binary> doctor", "<binary> doctor --json"],
+    "doctor",
+  ),
 ];
 
 const ALL_HELP: readonly HelpEntry[] = [ROOT_HELP, ...COMMAND_HELP];

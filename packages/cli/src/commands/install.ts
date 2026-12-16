@@ -1120,6 +1120,27 @@ const runStatus = async (runtime: InstallRuntime): Promise<unknown> => {
     destination: definitionsDestinationReadOf(runtime, record),
     invokedIdentity: runtime.invokedIdentity,
   });
+  const stateServiceRead =
+    runtime.readStateServiceStatus === undefined
+      ? undefined
+      : await runtime.readStateServiceStatus();
+  const stateService =
+    stateServiceRead !== undefined && "data" in stateServiceRead ? stateServiceRead.data : undefined;
+  const service =
+    stateService === undefined
+      ? undefined
+      : {
+          state: stateService.service.state,
+          ...(stateService.service.next === undefined ? {} : { next: stateService.service.next }),
+          ...(stateService.pid === undefined ? {} : { pid: stateService.pid }),
+        };
+  const shard =
+    stateService === undefined
+      ? undefined
+      : {
+          state: stateService.shard.state,
+          ...(stateService.shard.next === undefined ? {} : { next: stateService.shard.next }),
+        };
   const payload = {
     schemaVersion: "install.status.v1",
     running: runningOf(runtime),
@@ -1131,6 +1152,8 @@ const runStatus = async (runtime: InstallRuntime): Promise<unknown> => {
     stateFormat: verdict,
     pathBlock: record.kind === "record" ? (record.record.pathBlock ?? null) : null,
     definitions,
+    ...(service === undefined ? {} : { service }),
+    ...(shard === undefined ? {} : { shard }),
   };
   const incompatible = incompatibleRoots(verdict);
   if (incompatible.length === 0) return { data: payload };

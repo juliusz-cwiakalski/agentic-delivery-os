@@ -48,7 +48,8 @@
     "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
     "doc/planning/oss-tooling/milestones/m6/commands/review.md",
     "doc/planning/oss-tooling/milestones/m6/commands/obligation.md",
-    "doc/planning/oss-tooling/milestones/m6/commands/message.md"
+    "doc/planning/oss-tooling/milestones/m6/commands/message.md",
+    "doc/planning/oss-tooling/milestones/m1/commands/doctor.md"
   ],
   "commands": [
     "status",
@@ -91,7 +92,8 @@
     "workflow",
     "review",
     "obligation",
-    "message"
+    "message",
+    "doctor"
   ],
   "targets": [
     {
@@ -102,12 +104,18 @@
     {
       "family": "step",
       "phrase": "step handover",
-      "requires": ["--phase", "--handover"]
+      "requires": [
+        "--phase",
+        "--handover"
+      ]
     },
     {
       "family": "lint",
       "phrase": "lint change",
-      "requires": ["--open-items", "--pm-notes"]
+      "requires": [
+        "--open-items",
+        "--pm-notes"
+      ]
     },
     {
       "family": "lint",
@@ -117,17 +125,25 @@
     {
       "family": "spend",
       "phrase": "spend change",
-      "requires": ["--by"]
+      "requires": [
+        "--by"
+      ]
     },
     {
       "family": "state",
       "phrase": "state migrate",
-      "requires": ["--dry-run", "--from-file"]
+      "requires": [
+        "--dry-run",
+        "--from-file"
+      ]
     },
     {
       "family": "verify",
       "phrase": "verify gate-run",
-      "requires": ["--tier", "--head"]
+      "requires": [
+        "--tier",
+        "--head"
+      ]
     }
   ]
 }

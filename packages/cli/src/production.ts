@@ -660,8 +660,10 @@ import {
   type ProviderAvailabilityFacts,
   type ProviderComposition,
   type QueueComposition,
+  readActionRegistryState,
   readDeclaredScopePaths,
   readLiveDeclaredScope,
+  readRetroRegistryState,
   resolveAgentIdentity,
   unknownProviderPeakZone,
 } from "./edge.js";
@@ -11938,6 +11940,42 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       queue: queueComposition,
       lanes: queueComposition,
       daemon: daemonRuntime,
+      // GH-542 API-4: the doctor family is composed unconditionally over the
+      // delivered adapters so the production binary registers `doctor` and its
+      // state check reports the shared service and shard verdict read-only.
+      doctor: {
+        store,
+        credentials,
+        transport,
+        repository: { cwd, io: nodeRepositoryIo() },
+        clock: { nowMs, nowIso },
+        github: { instance },
+        environmentPrefix: brand.environmentPrefix,
+        readWorkTree: () => {
+          const status = processGitRunner("git", ["status", "--porcelain"], { cwd });
+          return {
+            readable: repositoryFacts.root !== undefined && status.status === 0,
+            clean: status.status === 0 && status.stdout.trim().length === 0,
+          };
+        },
+        readRetroState: () => readRetroRegistryState(store),
+        readActionState: () => readActionRegistryState(store),
+        readOwnerHold,
+        readStateService: async () => {
+          const result = await stateServiceRuntime.status();
+          if (!("data" in result)) return undefined;
+          const status = result.data;
+          const service =
+            status.service.state === "not-running" && "next" in status.service
+              ? { state: "not-running" as const, next: status.service.next }
+              : { state: "running" as const };
+          const shard =
+            status.shard.state === "not-migrated" && "next" in status.shard
+              ? { state: "not-migrated" as const, next: status.shard.next }
+              : { state: "migrated" as const };
+          return { service, shard };
+        },
+      },
       blockers: {
         store,
         clock: { nowMs, nowIso },
@@ -12576,6 +12614,27 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             : { ok: false };
         },
       };
+      const stateServiceStatus: NonNullable<InstallRuntime["readStateServiceStatus"]> =
+        async () => {
+          const result = await stateServiceRuntime.status();
+          if (!("data" in result)) return { error: result.error };
+          const status = result.data;
+          const service =
+            status.service.state === "not-running" && "next" in status.service
+              ? { state: "not-running" as const, next: status.service.next }
+              : { state: "running" as const };
+          const shard =
+            status.shard.state === "not-migrated" && "next" in status.shard
+              ? { state: "not-migrated" as const, next: status.shard.next }
+              : { state: "migrated" as const };
+          return {
+            data: {
+              service,
+              shard,
+              ...(status.pid === undefined ? {} : { pid: status.pid }),
+            },
+          };
+        };
       return {
         homeDirectory,
         destinationPath: absoluteInstallPath,
@@ -12611,6 +12670,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ...installSourceRead,
         },
         daemon: daemonPort,
+        readStateServiceStatus: stateServiceStatus,
         priorNamespaceArtifacts: detectPriorNamespace({
           homeDirectory,
           exists: (path: string) => installFs.exists(path),

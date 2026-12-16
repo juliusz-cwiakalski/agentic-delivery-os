@@ -713,15 +713,22 @@ const stateCheck = (state: DoctorStateStoresRead): DoctorCheck => {
   if (state.ok) {
     const stores = state.stores ?? [];
     const names = stores.map((store) => `${store.name}:${store.verdict}`).join(", ");
-    return check(
-      "state",
-      "ok",
-      `${state.verifiedEmpty ? "state stores verified empty" : `state stores verified (${String(state.recordCount)} records)`}${names.length === 0 ? "" : ` [${names}]`}`,
-      buildEvidence(
-        [{ source: "state-stores", outcome: state.verifiedEmpty ? "observed-empty" : "read" }],
-        [state.verifiedEmpty ? "observed-empty" : "observed"],
-      ),
+    const base = `${state.verifiedEmpty ? "state stores verified empty" : `state stores verified (${String(state.recordCount)} records)`}${names.length === 0 ? "" : ` [${names}]`}`;
+    const facts: string[] = [];
+    if (state.service !== undefined) facts.push(`service ${state.service.state}`);
+    if (state.shard !== undefined) facts.push(`shard ${state.shard.state}`);
+    const detail = facts.length === 0 ? base : `${base}; ${facts.join("; ")}`;
+    const evidence = buildEvidence(
+      [{ source: "state-stores", outcome: state.verifiedEmpty ? "observed-empty" : "read" }],
+      [state.verifiedEmpty ? "observed-empty" : "observed"],
     );
+    if (state.service !== undefined && state.service.state !== "running") {
+      return check("state", "fail", detail, evidence, "state.service-not-running");
+    }
+    if (state.shard !== undefined && state.shard.state !== "migrated") {
+      return check("state", "fail", detail, evidence, "state.shard-not-migrated");
+    }
+    return check("state", "ok", detail, evidence);
   }
   switch (state.reason) {
     case "store-torn":
@@ -842,7 +849,25 @@ const isAreaFactsShape = (facts: unknown, area: DoctorArea): boolean => {
       const state = facts.state;
       if (!isObject(state) || typeof state.ok !== "boolean") return false;
       if (state.ok) {
-        return typeof state.verifiedEmpty === "boolean" && typeof state.recordCount === "number";
+        if (
+          typeof state.verifiedEmpty !== "boolean" ||
+          typeof state.recordCount !== "number"
+        ) {
+          return false;
+        }
+        if (
+          state.service !== undefined &&
+          (!isObject(state.service) || typeof state.service.state !== "string")
+        ) {
+          return false;
+        }
+        if (
+          state.shard !== undefined &&
+          (!isObject(state.shard) || typeof state.shard.state !== "string")
+        ) {
+          return false;
+        }
+        return true;
       }
       return typeof state.reason === "string";
     }
