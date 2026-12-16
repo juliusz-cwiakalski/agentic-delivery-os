@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 35
+revision: 36
 generatedBy: "contract add@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -1006,6 +1006,29 @@ work:
         required: false
         nextInputs: []
       executor: "acceptance-author"
+    - id: "PH-13"
+      title: "Fix rollback scope and stale pins"
+      goal: "Fix the review round 2 code and pin defects: bring the t5 additive rollback revert scope in line with the complete declared work paths (removing the no-longer-declared error-table path and adding the four missing rev-33 paths and the PH-12 naming baseline path) and align steer-mounting's stale family-count detector text with the widened 23-to-41 check asserted by the provider-mounting suite."
+      criteria: ["AC-14", "AC-18"]
+      paths:
+        - "tests/checks/t5-additive-rollback.test.ts"
+        - "tests/structure/steer-mounting.test.ts"
+      steps:
+        - id: "PH-13-S01"
+          action: "RFIND-18: update EXPECTED_REVERT_SCOPE in tests/checks/t5-additive-rollback.test.ts to add the four missing rev-33 declared test paths tests/behaviour/change-surface-t4-entrypoint.test.ts, tests/behaviour/contract-show-defaults.test.ts, tests/behaviour/entrypoint-composition.test.ts and tests/behaviour/workflow-guard-completion.test.ts, add scripts/checks/new-code-naming.baseline.json declared in PH-12, and remove packages/core/src/contracts/error-table.ts no longer declared after the PH-02 path-sync so the recorded revert scope equals the complete set of declared work paths"
+          paths:
+            - "tests/checks/t5-additive-rollback.test.ts"
+          verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+        - id: "PH-13-S02"
+          action: "RFIND-18: widen the stale-detector text in tests/structure/steer-mounting.test.ts so TC-MOUNT-007 in tests/structure/provider-mounting.test.ts recognizes the 23-to-41 stale family-count range (single-line 23..41 list or widened 2[3-9]/3[0-9] pattern), then run the provider-mounting and steer-mounting suites green"
+          paths:
+            - "tests/structure/steer-mounting.test.ts"
+          verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+      verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+      dependsOn: ["PH-12"]
+      handover:
+        required: false
+        nextInputs: []
   commands:
     - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "contract-tests", spec: {argv: ["bun", "test", "tests/checks/contract-schema-examples.test.ts", "tests/checks/contract-prompt-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
