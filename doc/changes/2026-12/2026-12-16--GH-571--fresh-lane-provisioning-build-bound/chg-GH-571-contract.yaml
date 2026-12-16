@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-571"
 revision: 3
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Bound fresh lane provisioning by declared configuration"
 kind: "fix"
 changeType: "fix"
@@ -210,7 +210,7 @@ work:
     - {name: "cmd-doc", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["thin-coverage", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The default 120000 ms bound could still be too short or too long under host load or a slower build, so a build could still be killed or a genuinely hung build waits longer before refusal.", mitigation: "Owner-declared key lane.provisioning-bound ships default 120000 ms (four times the previous 30000 ms bound) and can be raised or restored to 30000 without a code change; refusal reports the applied bound and elapsed time so the operator can size it, and the operator gate measures ten lanes configured with five running tests against three consecutive fresh dispatches."}
