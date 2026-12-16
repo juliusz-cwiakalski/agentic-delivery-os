@@ -1231,3 +1231,135 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
     }
   });
 });
+
+describe("GH-576 TC-04/TC-10 the declared parser fault set stays conflicted", () => {
+  const firstMarkerLine = (lines: readonly string[], prefix: string): number => {
+    const index = lines.findIndex((line) => line.startsWith(prefix));
+    if (index < 0) throw new Error(`missing marker line: ${prefix}`);
+    return index;
+  };
+
+  const mutations: readonly { readonly name: string; readonly mutate: (text: string) => string }[] =
+    [
+      {
+        name: "a diff3 ||||||| section inside a hunk",
+        mutate: (text) => {
+          const lines = text.split("\n");
+          const separator = lines.indexOf("=======");
+          if (separator < 0) throw new Error("missing separator");
+          lines.splice(
+            separator,
+            1,
+            "||||||| base",
+            "last_updated: 2026-12-14",
+            'related_changes: ["GH-100"]',
+            "=======",
+          );
+          return lines.join("\n");
+        },
+      },
+      {
+        name: "a surplus marker line inside a hunk side",
+        mutate: (text) => {
+          const lines = text.split("\n");
+          const start = firstMarkerLine(lines, "<<<<<<<");
+          lines.splice(start + 1, 0, "<<<<<<< surplus");
+          return lines.join("\n");
+        },
+      },
+      {
+        name: "a same-key second hunk",
+        mutate: (text) => {
+          const base = text.endsWith("\n") ? text : `${text}\n`;
+          return `${base}<<<<<<< HEAD\nlast_updated: 2026-12-15\n=======\nlast_updated: 2026-12-16\n>>>>>>> base\n`;
+        },
+      },
+      {
+        name: "unequal hunk side line counts",
+        mutate: (text) => {
+          const lines = text.split("\n");
+          const separator = lines.indexOf("=======");
+          const end = firstMarkerLine(lines, ">>>>>>>");
+          if (separator < 0 || end - separator < 2) throw new Error("unexpected hunk shape");
+          lines.splice(end - 1, 1);
+          return lines.join("\n");
+        },
+      },
+      {
+        name: "an empty base hunk side",
+        mutate: (text) => {
+          const lines = text.split("\n");
+          const separator = lines.indexOf("=======");
+          const end = firstMarkerLine(lines, ">>>>>>>");
+          if (separator < 0 || end <= separator + 1) throw new Error("unexpected hunk shape");
+          lines.splice(separator + 1, end - separator - 1);
+          return lines.join("\n");
+        },
+      },
+      {
+        name: "a marker-like line outside a hunk",
+        mutate: (text) => `${text}${text.endsWith("\n") ? "" : "\n"}=======\n`,
+      },
+      {
+        name: "an unterminated hunk end marker",
+        mutate: (text) =>
+          text
+            .split("\n")
+            .filter((line) => !line.startsWith(">>>>>>>"))
+            .join("\n"),
+      },
+      {
+        name: "an unrecognised separator marker shape",
+        mutate: (text) => text.replace(/^=======$/mu, "======= extra"),
+      },
+    ];
+
+  for (const [index, vector] of mutations.entries()) {
+    test(vector.name, async () => {
+      const repo = createConflictRepo({
+        label: `gh576-fault-${String(index)}`,
+        ancestor: {
+          [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+        },
+        lane: {
+          [GH576_DOC]: frontMatterDoc({
+            lastUpdated: "2026-12-15",
+            related: '["GH-100", "GH-467"]',
+          }),
+        },
+        base: {
+          [GH576_DOC]: frontMatterDoc({
+            lastUpdated: "2026-12-16",
+            related: '["GH-100", "GH-561"]',
+          }),
+        },
+      });
+      try {
+        const docPath = join(repo.checkout, GH576_DOC);
+        const laneDoc = readRepoDoc(repo);
+        let aborts = 0;
+        let mutationsApplied = 0;
+        const runner = createScriptedRunner((args, real) => {
+          if (isAbortCall(args)) aborts += 1;
+          return real().then((result) => {
+            if (isConflictMergeCall(args) && result.status !== 0) {
+              writeFileSync(docPath, vector.mutate(readFileSync(docPath, "utf8")));
+              mutationsApplied += 1;
+            }
+            return result;
+          });
+        });
+        const seam = createGitMergeSeam({ cwd: repo.checkout, childRunner: runner });
+        const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+        expect(outcome).toEqual({ outcome: "conflicted", paths: [GH576_DOC] });
+        expect(mutationsApplied).toBe(1);
+        expect(aborts).toBe(1);
+        expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+        expect(repo.run(["status", "--porcelain"])).toBe("");
+        expect(readRepoDoc(repo)).toBe(laneDoc);
+      } finally {
+        repo.dispose();
+      }
+    });
+  }
+});

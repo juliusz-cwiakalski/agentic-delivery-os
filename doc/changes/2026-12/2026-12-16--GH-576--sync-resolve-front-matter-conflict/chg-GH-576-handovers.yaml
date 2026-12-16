@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-576"
-revision: 4
+revision: 5
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -20,18 +20,20 @@ handovers:
         summary: "4 step event(s) recorded in PH-01"
   - phase: "PH-02"
     done:
-      - "PH-02-S01: real-git resolution, malformed, rerere, failure tests"
+      - "PH-02-S01: revision 19 repo-shaped hunks, UTF-8/EOF tests"
       - "PH-02-S02: command, bounds and record validator tests"
       - "PH-02-S03: five-package minor lockstep changeset"
-    deviations: []
+      - "PH-02-S04: parser fault vectors (diff3, surplus, key, sides)"
+    deviations:
+      - "PH-02-S01 reopened for RFIND-12/13 tests"
     openRisks: []
     nextInputs: []
     evidence:
       - kind: "run"
-        digest: "bc0ba893299da33815b174eb99c5023bb14b957a0a09c57c7da323a568076426"
-        bytes: 157
+        digest: "31fbd081e11c98f8ead02dff46dffd9cf73134a7fdebb36e5d63deb0862bdcbf"
+        bytes: 248
         runId: "step-write"
-        summary: "3 step event(s) recorded in PH-02"
+        summary: "4 step event(s) recorded in PH-02"
   - phase: "PH-03"
     done:
       - "PH-03-S01: reconciled five sync docs and amended TDR-0080 D5/D7"
