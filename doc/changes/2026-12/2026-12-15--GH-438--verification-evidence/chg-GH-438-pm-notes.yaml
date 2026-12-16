@@ -55,3 +55,6 @@ notes:
   - text: "PH-06 complete (plan phase PH-06, phase commit derived through jaiship commit GH-438 --from-phase PH-06): steps PH-06-S01 and PH-06-S02 landed. Verification: pnpm typecheck exit 0; PH-06 behaviour suites 48 pass / 0 fail / 273 expects across 5 files; acceptance AC-07 and AC-13 pass. Added definition-of-done obligation proof readings and quality-gates execution-evidence enforcement."
     type: info
     date: "2026-12-16"
+  - text: "PH-07 complete (plan phase PH-07, phase commit derived through jaiship commit GH-438 --from-phase PH-07): steps PH-07-S01 and PH-07-S02 landed; handover confirmed. Verification: pnpm typecheck exit 0; contract-tests 10 pass / 0 fail / 132 expects; prompt-conformance 18 prompts clean; help-guide-coverage clean; PH-07 focused checks 38 pass / 0 fail / 364 expects across contract-prompt-inventory, help-guide-coverage, reference-page-parity and contract-plugin-current; scripts/build-claude-plugin.sh exit 0. Added the host-level evidence family and obligation run/mutate --removal wiring in edge/production/help, prompt-required evidence after message, M6 evidence page and obligation page update, registry/coverage/alias pins, and regenerated .ados-claude from toolsmith prompts."
+    type: info
+    date: "2026-12-16"

@@ -4094,15 +4094,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         };
       },
       // GH-438 PH-05/PH-07: the acceptance-path guard reads the acting identity,
-      // the contract's declared acceptance test paths and every changed path
-      // (committed since the merge base plus staged/unstaged working changes).
+      // the contract's declared acceptance test paths and the paths the commit
+      // would touch (staged, unstaged and untracked working changes).
       readAcceptancePathGuard: async (changeRef) => {
         const read = contractRead(changeRef);
         if (!read.ok) return undefined;
-        const base = await mergeBaseOf();
-        if (base === undefined) return undefined;
-        const committed = await gitBranches.changedPathsSince({ ref: base });
-        if (committed === undefined) return undefined;
         const workingPaths = (args: readonly string[]): readonly string[] => {
           const result = processGitRunner("git", args, { cwd });
           return result.status === 0
@@ -4117,9 +4113,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ...(identity === undefined ? {} : { identity }),
           changedPaths: [
             ...new Set([
-              ...committed,
               ...workingPaths(["diff", "--cached", "--name-only"]),
               ...workingPaths(["diff", "--name-only"]),
+              ...workingPaths(["ls-files", "--others", "--exclude-standard"]),
             ]),
           ],
           acceptancePaths: declaredAcceptanceTestPaths(read.document),
