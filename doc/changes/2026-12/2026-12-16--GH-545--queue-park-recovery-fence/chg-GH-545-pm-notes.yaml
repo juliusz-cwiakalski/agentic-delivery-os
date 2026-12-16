@@ -40,3 +40,21 @@ notes:
   - text: "Retro: review round 1 found two material defects left by phase completion — biome format drift in edited test file and an undeclared GH-487 structural suite broken by the fence semantics change. Prevent recurrence: PH-02/PH-04 verification should include the repository format check and relevant structural suites (state-shard-routing.test.ts) before step done."
     type: retro
     date: "2026-12-16"
+  - text: "Plan phase PH-01 complete: acceptance-author authored red acceptance tests and stuck-fixture updates in commit 4612ab1b2 (PH-01-S01/S02 step records later landed 934922cf3/e4136bc4b). Verification at authoring: pnpm typecheck exit 0; expected-red confirmed state-shard-independence 2 pass/1 fail, queue-park 22 pass/4 fail, dispatch-peak-production 4 pass/1 fail, dispatch-peak-standing-park+queue-cli 31 pass/0 fail; after PH-02 all five suites green 65 pass/0 fail."
+    type: info
+    date: "2026-12-16"
+  - text: "Plan phase PH-02 complete: group-store no-arg fence in packages/core/src/state/shard/composition.ts, clear-observed evaluation in packages/core/src/domain/queue-park.ts, and clear-observed recovery completion in packages/core/src/app/queue.ts landed in commit 934922cf3 (PH-01-S01 step commit, attributed there), with step records 1d0306089 (PH-02-S01) and 2e1995c45 (PH-02-S02). Tests: state-shard-independence 3 pass/0 fail, queue-park 27 pass/0 fail (after PH-05 remediation), dispatch-peak-production 5 pass/0 fail, dispatch-peak-standing-park 5 pass/0 fail, queue-cli 26 pass/0 fail, pnpm typecheck exit 0."
+    type: info
+    date: "2026-12-16"
+  - text: "Plan phase PH-03 complete (executor doc-syncer): reconciled doc/spec/features/feature-state-layer.md, feature-scheduling-engine.md, feature-peak-pausing.md, feature-dispatch-engine.md in commits 6c918112a (PH-03-S01) and 929950e93 (PH-03-S02); step role doc-syncer recorded. Test: bun test tests/checks/doc-conformance.test.ts 99 pass/0 fail."
+    type: info
+    date: "2026-12-16"
+  - text: "Plan phase PH-04 complete: GH-545 doc-conformance assertions in tests/checks/doc-conformance.test.ts commit 334b478b7, lockstep minor changeset .changeset/gh-545-queue-park-recovery-fence-minor.md commit ee35a4186 (phase commit c3c44b125). Tests: bun test tests/checks/doc-conformance.test.ts 102 pass/0 fail; pnpm typecheck exit 0; changeset-precheck satisfied (1 changeset, 23 paths); ts-aggregate gate deferred to gates state."
+    type: info
+    date: "2026-12-16"
+  - text: "Plan phase PH-05 remediation complete (review round 1 findings): RFIND-10 biome format fix, RFIND-11 AC-27 fixture adaptation in tests/structure/state-shard-routing.test.ts per DEC-06, RFIND-12 shared parkConditionCleared helper with assertNever, RFIND-13 current-truth comments, RFIND-14 coverage gaps landed in commit f562c7c58; finding resolves e8a4d7724, 596cba61b, b87205dbc, f12fda807, 56d74b085. Tests: state-shard-routing 6/6 pass, queue-park 27/27 pass, dispatch-peak-production 5/5 pass, dispatch-peak-standing-park 5/5 pass, queue-cli 26/26 pass, state-shard-independence 3/3 pass, pnpm typecheck exit 0, biome format check clean on six files."
+    type: info
+    date: "2026-12-16"
+  - text: "Tool incident: after confirming contract flag and PH-05 completion, `workflow next` failed fallback.internal 'a body line is 79 characters; the cap is 72' on the late flag-confirmation preflight reopen reason; applied known local ignored-dist accommodation (same as GH-561) to land preflight reopen commit 6234fe09e and restored dist; preflight completion 0cf193846 and delivery completion a755d45d1 landed. Review state remained recorded complete from premature event a73be2173; reviewer round 2 delta run next to close resolved findings."
+    type: info
+    date: "2026-12-16"
