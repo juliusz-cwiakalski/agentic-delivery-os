@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-542"
-revision: 21
+revision: 22
 generatedBy: "contract path-sync@0.1.0"
 title: "Own the resident state service lifecycle from the daemon, report it through the production doctor, and migrate once with a verified backup"
 kind: "fix"
@@ -278,6 +278,7 @@ work:
         - "tests/fixtures/metrics/mounting.ts"
         - "tests/fixtures/supervise/mounting.ts"
         - "doc/planning/oss-tooling/milestones/m1/commands/doctor.md"
+        - "packages/cli/src/commands/doctor.ts"
       steps:
         - id: "PH-04-S01"
           action: "Add additive optional service and shard groups to InstallStatusPayload, optional readStateServiceStatus to InstallRuntime, population in runStatus and assembleInstallStatus from the one state service status verdict read (one composed-source verification to recorded extent plus at most one backup hash), deterministic service and shard lines in renderInstallStatus, and the production reader wired from the state service runtime status; keep install status read-only, silent on writes and exit code 0 unchanged."

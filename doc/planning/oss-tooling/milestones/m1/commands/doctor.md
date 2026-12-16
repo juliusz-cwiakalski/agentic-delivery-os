@@ -1,9 +1,10 @@
 # doctor(1)
 
-Status: Delivered M1-S3 (GH-224). Implemented contract.
-The doctor command is not mounted at the production entrypoint; its
-registration is tracked with the M2 command-surface work (see #286 for the
-daemon mount).
+Status: Delivered M1-S3 (GH-224); mounted in production by GH-542. Implemented contract.
+The doctor command is mounted as the forty-second and last prompt-required
+family at the production entrypoint. `--help` renders this family's static
+help entry and `--version` prints the build identity without composing a
+runtime.
 
 ## NAME
 
@@ -13,13 +14,18 @@ daemon mount).
 
 ```
 <binary> doctor [--json]
+<binary> doctor --help
+<binary> doctor --version
 ```
 
 ## DESCRIPTION
 
 Checks repo, tracker, provider, state, and CI wiring; every failing
 check names a fix hint. Stable exit codes; diagnoses and prescribes,
-never repairs.
+never repairs. The state check reports the resident state service and the
+group shard condition from one bounded read-only verdict read, naming
+`state service start` (or starting the daemon) when the service is not running
+and `state service migrate` when the shard is not migrated.
 
 ## OUTPUT
 
@@ -74,11 +80,12 @@ With no active hold, every machine and human byte is unchanged.
 
 This hold detail is produced by the doctor command runtime whenever a
 `DoctorComposition` is supplied; it is a command-runtime/test-harness capability.
-The production composer supplies no `DoctorComposition` today, so the production
-binary does not register `doctor` (a pre-existing doctor residual). In
-production, `status` carries the hold in its digest, and the queue read surfaces
-(`queue list`, `queue plan`, `lanes`, and `queue watch`) report it on their own
-surfaces.
+The production composer supplies the complete `DoctorComposition`, including
+the owner-hold reader and the shared state-service verdict reader, so the
+production binary registers `doctor` and annotates the provider check with the
+active hold. In production, `status` carries the hold in its digest, and the
+queue read surfaces (`queue list`, `queue plan`, `lanes`, and `queue watch`)
+report it on their own surfaces.
 
 The hold is resolved from `<PREFIX>_OWNER_HOLD` and the host-wide marker
 `<host root>/owner-hold`, where the host root is an absolute `<PREFIX>_STATE_DIR`
