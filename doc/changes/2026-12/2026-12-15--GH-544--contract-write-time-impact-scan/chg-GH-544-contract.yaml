@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-544"
 revision: 24
-generatedBy: "contract path-sync@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Contract write-time impact scan names pinning tests and documents"
 kind: "feature"
 changeType: "feat"
@@ -331,7 +331,7 @@ work:
     - {name: "cmd-count-pins", spec: {argv: ["bun", "test", "tests/checks/supervision-error-socialization.test.ts", "tests/checks/seat-binding-vocabulary.test.ts", "tests/structure/ceremony-contract.test.ts", "tests/structure/dispatch-attempts-taxonomy.test.ts", "tests/structure/verify-gates-suite-map-contract.test.ts", "tests/behaviour/ceremony-nonregression.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["contract", "thin-coverage"]
+  active: ["contract", "thin-coverage", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The identifier-based reverse index can report false-positive pins for generic tokens or miss a pin that quotes changed prose without a code identifier, adding friction or leaving a readiness finding.", mitigation: "Exclude generic language and prose tokens and short tokens per DEC-01, match whole identifiers, exported symbols and dotted code literals, collapse per source and referring file, and measure the first eight lanes including missed pins."}
