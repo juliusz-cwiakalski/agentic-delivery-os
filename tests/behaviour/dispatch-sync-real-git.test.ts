@@ -204,7 +204,7 @@ type ConflictRepo = {
   readonly dispose: () => void;
 };
 
-type RepoChanges = Readonly<Record<string, string | null>>;
+type RepoChanges = Readonly<Record<string, string | Buffer | null>>;
 
 const applyRepoChanges = (checkout: string, changes: RepoChanges): void => {
   for (const [relative, content] of Object.entries(changes)) {
@@ -317,6 +317,24 @@ const isConflictMergeCall = (args: readonly string[]): boolean =>
 const readRepoDoc = (repo: ConflictRepo, path = GH576_DOC): string =>
   readFileSync(join(repo.checkout, path), "utf8");
 
+const expectCleanedMergeMessage = (repo: ConflictRepo): void => {
+  const message = repo.run(["log", "-1", "--format=%B"]);
+  expect(message.length).toBeGreaterThan(0);
+  expect(message).toContain("Merge commit");
+  expect(message).not.toContain("# Conflicts:");
+  expect(message.split("\n").every((line) => !line.startsWith("#"))).toBe(true);
+};
+
+const foldedGuideDoc = (
+  lastUpdated: string,
+  related: string,
+  summary = "Operating guide summary for the folded-hunk fixture.",
+): string =>
+  `---\nados_distribution: redistributable\nid: GUIDE-ENGINE-FIRST-OPERATIONS\nstatus: Current\ncreated: 2026-11-18\nlast_updated: ${lastUpdated}\nowners: ["engineering"]\nsummary: "${summary}"\nlinks:\n  related_changes: ${related}\n  related_decisions: ["TDR-0080"]\n---\n# Engine-first delivery operations\n\nbody\n`;
+
+const twoHunkScaffoldDoc = (lastUpdated: string, related: string): string =>
+  `---\nados_distribution: internal\nid: SPEC-MONOREPO-SCAFFOLD-TOOLCHAIN\nstatus: Current\ncreated: 2026-10-29\nlast_updated: ${lastUpdated}\nowners: ["engineering"]\nservice: delivery-os\nsummary: "The packages/ pnpm-workspace monorepo scaffold."\nlinks:\n  related_changes: ${related}\n  related_decisions: ["TDR-0080"]\n---\n# Feature: Monorepo Scaffold and Toolchain\n\nbody\n`;
+
 describe("GH-576 TC-01 the front-matter conflict resolves to the later date and union list", () => {
   test("two fixture branches complete a two-parent merge commit with resolved naming both lines", async () => {
     const repo = createConflictRepo({
@@ -354,10 +372,88 @@ describe("GH-576 TC-01 the front-matter conflict resolves to the later date and 
       expect(doc).toContain("last_updated: 2026-12-16");
       expect(doc).toContain('related_changes: ["GH-100", "GH-467", "GH-561"]');
       expect(doc).not.toContain("<<<<<<<");
+      expect(doc).toBe(
+        frontMatterDoc({
+          lastUpdated: "2026-12-16",
+          related: '["GH-100", "GH-467", "GH-561"]',
+        }),
+      );
       const parents = repo.run(["rev-list", "--parents", "-n", "1", "HEAD"]).split(" ");
       expect(parents).toHaveLength(3);
       expect(parents[1]).toBe(repo.laneHead);
       expect(parents[2]).toBe(repo.baseHead);
+      expectCleanedMergeMessage(repo);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+    } finally {
+      repo.dispose();
+    }
+  });
+
+  test("a folded engine-first style hunk preserves identical intervening lines verbatim", async () => {
+    const repo = createConflictRepo({
+      label: "gh576-tc01-folded",
+      ancestor: {
+        [GH576_DOC]: foldedGuideDoc("2026-12-14", '["GH-100"]'),
+      },
+      lane: {
+        [GH576_DOC]: foldedGuideDoc("2026-12-15", '["GH-100", "GH-467"]'),
+      },
+      base: {
+        [GH576_DOC]: foldedGuideDoc("2026-12-16", '["GH-100", "GH-561"]'),
+      },
+    });
+    try {
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome.outcome).toBe("merged");
+      if (outcome.outcome !== "merged") return;
+      expect(outcome.resolved).toEqual([
+        { path: GH576_DOC, lines: ["last_updated", "related_changes"] },
+      ]);
+      const doc = readRepoDoc(repo);
+      expect(doc).toBe(foldedGuideDoc("2026-12-16", '["GH-100", "GH-467", "GH-561"]'));
+      expect(doc).toContain('owners: ["engineering"]');
+      expect(doc).toContain('summary: "Operating guide summary for the folded-hunk fixture."');
+      expect(doc).toContain("links:\n  related_changes:");
+      expect(doc).not.toContain("<<<<<<<");
+      expectCleanedMergeMessage(repo);
+      const parents = repo.run(["rev-list", "--parents", "-n", "1", "HEAD"]).split(" ");
+      expect(parents).toHaveLength(3);
+      expect(parents[1]).toBe(repo.laneHead);
+      expect(parents[2]).toBe(repo.baseHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+    } finally {
+      repo.dispose();
+    }
+  });
+
+  test("a two-hunk monorepo-scaffold style front matter resolves both differing lines", async () => {
+    const repo = createConflictRepo({
+      label: "gh576-tc01-two-hunk",
+      ancestor: {
+        [GH576_DOC]: twoHunkScaffoldDoc("2026-12-14", '["GH-100"]'),
+      },
+      lane: {
+        [GH576_DOC]: twoHunkScaffoldDoc("2026-12-15", '["GH-100", "GH-467"]'),
+      },
+      base: {
+        [GH576_DOC]: twoHunkScaffoldDoc("2026-12-16", '["GH-100", "GH-561"]'),
+      },
+    });
+    try {
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome.outcome).toBe("merged");
+      if (outcome.outcome !== "merged") return;
+      expect(outcome.resolved).toEqual([
+        { path: GH576_DOC, lines: ["last_updated", "related_changes"] },
+      ]);
+      const doc = readRepoDoc(repo);
+      expect(doc).toBe(twoHunkScaffoldDoc("2026-12-16", '["GH-100", "GH-467", "GH-561"]'));
+      expect(doc).toContain("service: delivery-os");
+      expect(doc).toContain('summary: "The packages/ pnpm-workspace monorepo scaffold."');
+      expect(doc).not.toContain("<<<<<<<");
+      expectCleanedMergeMessage(repo);
       expect(repo.run(["status", "--porcelain"])).toBe("");
     } finally {
       repo.dispose();
@@ -604,6 +700,34 @@ describe("GH-576 TC-04 non-resolvable conflicts fail closed with untouched tree"
       repo.dispose();
     }
   });
+
+  test("a folded hunk with a differing non-key pair stays conflicted", async () => {
+    const laneDoc = foldedGuideDoc("2026-12-15", '["GH-100", "GH-467"]', "Lane summary differs.");
+    const repo = createConflictRepo({
+      label: "gh576-tc04-folded-non-key",
+      ancestor: {
+        [GH576_DOC]: foldedGuideDoc("2026-12-14", '["GH-100"]', "Ancestor summary."),
+      },
+      lane: {
+        [GH576_DOC]: laneDoc,
+      },
+      base: {
+        [GH576_DOC]: foldedGuideDoc("2026-12-16", '["GH-100", "GH-561"]', "Base summary differs."),
+      },
+    });
+    try {
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome.outcome).toBe("conflicted");
+      if (outcome.outcome !== "conflicted") return;
+      expect(outcome.paths).toContain(GH576_DOC);
+      expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+      expect(readRepoDoc(repo)).toBe(laneDoc);
+    } finally {
+      repo.dispose();
+    }
+  });
 });
 
 describe("GH-576 TC-05 malformed front-matter entries fail resolution closed", () => {
@@ -739,6 +863,7 @@ describe("GH-576 TC-09 runLaneSync over the real merge seam", () => {
       const parents = repo.run(["rev-list", "--parents", "-n", "1", "HEAD"]).split(" ");
       expect(parents[1]).toBe(repo.laneHead);
       expect(parents[2]).toBe(repo.baseHead);
+      expectCleanedMergeMessage(repo);
       expect(repo.run(["status", "--porcelain"])).toBe("");
     } finally {
       repo.dispose();
@@ -1010,6 +1135,70 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
       expect(outcome).toEqual({ outcome: "failed", code: "merge-failed" });
       expect(abortCalls).toBe(1);
       expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+    } finally {
+      repo.dispose();
+    }
+  });
+
+  test("a conflicted file with non-UTF-8 bytes outside the hunks fails closed as conflicted", async () => {
+    const withLatin1Body = (lastUpdated: string, related: string): Buffer =>
+      Buffer.concat([
+        Buffer.from(frontMatterDoc({ lastUpdated, related }), "utf8"),
+        Buffer.from([0xe9, 0x0a]),
+      ]);
+    const laneDoc = withLatin1Body("2026-12-15", '["GH-100", "GH-467"]');
+    const repo = createConflictRepo({
+      label: "gh576-tc10-non-utf8",
+      ancestor: {
+        [GH576_DOC]: withLatin1Body("2026-12-14", '["GH-100"]'),
+      },
+      lane: {
+        [GH576_DOC]: laneDoc,
+      },
+      base: {
+        [GH576_DOC]: withLatin1Body("2026-12-16", '["GH-100", "GH-561"]'),
+      },
+    });
+    try {
+      const docPath = join(repo.checkout, GH576_DOC);
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome.outcome).toBe("conflicted");
+      if (outcome.outcome !== "conflicted") return;
+      expect(outcome.paths).toContain(GH576_DOC);
+      expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+      expect(readFileSync(docPath).equals(laneDoc)).toBe(true);
+    } finally {
+      repo.dispose();
+    }
+  });
+
+  test("a resolvable hunk at EOF without a trailing newline ends with one newline", async () => {
+    const eofDoc = (lastUpdated: string, related: string): string =>
+      `---\nlast_updated: ${lastUpdated}\nrelated_changes: ${related}`;
+    const repo = createConflictRepo({
+      label: "gh576-tc10-eof",
+      ancestor: { [GH576_DOC]: eofDoc("2026-12-14", '["GH-100"]') },
+      lane: { [GH576_DOC]: eofDoc("2026-12-15", '["GH-100", "GH-467"]') },
+      base: { [GH576_DOC]: eofDoc("2026-12-16", '["GH-100", "GH-561"]') },
+    });
+    try {
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome.outcome).toBe("merged");
+      if (outcome.outcome !== "merged") return;
+      expect(outcome.resolved).toEqual([
+        { path: GH576_DOC, lines: ["last_updated", "related_changes"] },
+      ]);
+      const text = readRepoDoc(repo);
+      expect(text).toBe(
+        '---\nlast_updated: 2026-12-16\nrelated_changes: ["GH-100", "GH-467", "GH-561"]\n',
+      );
+      expect(text.endsWith("\n")).toBe(true);
+      expect(text.endsWith("\n\n")).toBe(false);
+      expectCleanedMergeMessage(repo);
       expect(repo.run(["status", "--porcelain"])).toBe("");
     } finally {
       repo.dispose();
