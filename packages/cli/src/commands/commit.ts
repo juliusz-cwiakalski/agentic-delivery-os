@@ -10,10 +10,12 @@
  */
 
 import {
+  type AcceptancePathGuardInput,
   type CommitActOutcome,
   type CommitActRequest,
   type CommitTransportPorts,
   capsuleDisclosureOf,
+  classifyAcceptancePathGuard,
   derivePhaseCommitMessage,
   type PhaseCommitFacts,
   resolveCommitSkeleton,
@@ -71,6 +73,17 @@ export type CommitCommandRuntime = {
   readonly currentHead: () => Promise<string | undefined>;
   /** The non-gating capsule append point (GH-240 F-2, DEC-2). */
   readonly capsule?: CapsuleProducerPort;
+  /**
+   * The acceptance-path guard facts (GH-438 PH-05; AC-08, DEC-08): the acting
+   * agent identity, the declared acceptance test paths and the staged or
+   * touched paths. Absent leaves the guard uncomposed.
+   */
+  readonly readAcceptancePathGuard?: (
+    changeRef: string,
+  ) =>
+    | Promise<AcceptancePathGuardInput | undefined>
+    | AcceptancePathGuardInput
+    | undefined;
 };
 
 /** Append one `commit.landed` event; never changes the primary outcome (F-2). */
@@ -135,6 +148,27 @@ const commitFailure = (
 
 const isCanonicalPhase = (phaseId: string): boolean =>
   (CANONICAL_PHASE_IDS as readonly string[]).includes(phaseId);
+
+/**
+ * Run the acceptance-path guard before any staging or commit act (AC-08,
+ * DEC-08). A refusal names the path and acting identity and leaves HEAD and
+ * the index untouched because `runAct` is never called.
+ */
+const acceptancePathRefusal = async (
+  runtime: CommitCommandRuntime,
+  changeRef: string,
+): Promise<Record<string, unknown> | undefined> => {
+  const reader = runtime.readAcceptancePathGuard;
+  if (reader === undefined) return undefined;
+  const facts = await reader(changeRef);
+  if (facts === undefined) return undefined;
+  const verdict = classifyAcceptancePathGuard(facts);
+  if (verdict.ok) return undefined;
+  return commitFailure(verdict.code, verdict.detail, {
+    path: verdict.path,
+    identity: verdict.identity,
+  });
+};
 
 const REF_PATTERN = /^[A-Z][A-Z0-9]*-\d+$/;
 
@@ -364,6 +398,8 @@ export const createCommitCommandDefinition = (
         : { ref: explicitRef, refSource: "argument" as const };
     if (resolved === undefined) return failure("no work item ref is resolvable");
     const changeRef = resolved.ref;
+    const acceptanceRefusal = await acceptancePathRefusal(runtime, changeRef);
+    if (acceptanceRefusal !== undefined) return acceptanceRefusal;
     const context = await runtime.readContext(changeRef);
     if (fromPhaseId !== undefined) {
       return fromPhaseHandler(runtime, {

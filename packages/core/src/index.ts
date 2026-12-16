@@ -1341,6 +1341,8 @@ export {
   citedCommands,
   claimScope,
   classifyCommitDelta,
+  classifyAcceptancePathGuard,
+  type AcceptancePathGuardVerdict,
   classifyCommitSafety,
   classifyHarnessEvidence,
   classifyPruneCandidate,
@@ -2233,6 +2235,17 @@ export {
   type AcceptancePhaseOrderInput,
   type AcceptancePhaseOrderPhase,
   type AcceptancePhaseOrderViolation,
+} from "./domain/acceptance-guard.js";
+
+// The acceptance-path immutability guard (GH-438 PH-05; AC-08, DEC-08).
+export {
+  ACCEPTANCE_AUTHOR_IDENTITY,
+  acceptancePathViolation,
+  type AcceptancePathDeclaration,
+  type AcceptancePathDocument,
+  type AcceptancePathGuardInput,
+  type AcceptancePathViolation,
+  declaredAcceptanceTestPaths,
 } from "./domain/acceptance-guard.js";
 
 // The obligation status and red-kind vocabularies (GH-438 PH-02; AC-01, AC-03).

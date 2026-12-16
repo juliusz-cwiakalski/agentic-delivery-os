@@ -313,7 +313,9 @@ export {
   validateCommitMessage,
 } from "./commit-message.js";
 export {
+  type AcceptancePathGuardVerdict,
   type CommitSafetyVerdict,
+  classifyAcceptancePathGuard,
   classifyCommitSafety,
   findingClasses,
 } from "./commit-safety.js";
@@ -1811,6 +1813,17 @@ export {
   type AcceptancePhaseOrderInput,
   type AcceptancePhaseOrderPhase,
   type AcceptancePhaseOrderViolation,
+} from "./acceptance-guard.js";
+
+// The acceptance-path immutability guard (GH-438 PH-05; AC-08, DEC-08).
+export {
+  ACCEPTANCE_AUTHOR_IDENTITY,
+  acceptancePathViolation,
+  type AcceptancePathDeclaration,
+  type AcceptancePathDocument,
+  type AcceptancePathGuardInput,
+  type AcceptancePathViolation,
+  declaredAcceptanceTestPaths,
 } from "./acceptance-guard.js";
 
 // The obligation run's pure decision (GH-438 PH-04; AC-02, AC-03, AC-09).

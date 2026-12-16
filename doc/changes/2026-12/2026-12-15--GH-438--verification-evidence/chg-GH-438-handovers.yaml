@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-438"
-revision: 4
+revision: 5
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -61,3 +61,21 @@ handovers:
         bytes: 157
         runId: "step-write"
         summary: "3 step event(s) recorded in PH-04"
+  - phase: "PH-05"
+    done:
+      - "PH-05-S01: blockers waiver --reason --expires --role audited."
+      - "PH-05-S02: watchlist hits, reviewer report, owner gates."
+      - "PH-05-S03: coder acceptance-path commit guard; author admitted."
+    deviations:
+      - "Path-sync added core/src/index.ts and inventory test files."
+      - "Production wiring of new seams lands in PH-06/PH-07."
+    openRisks: []
+    nextInputs:
+      - "Watchlist rule, waiver surface and acceptance guard seam"
+      - "Wire new seams in production/edge during PH-06/07."
+    evidence:
+      - kind: "run"
+        digest: "587dedeb4b4e126fdf156857e0b8beed2fd07a703f421c4fc283b5b8ac97d626"
+        bytes: 157
+        runId: "step-write"
+        summary: "3 step event(s) recorded in PH-05"

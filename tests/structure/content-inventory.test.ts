@@ -123,9 +123,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "selectObligationRunTargets",
   ],
   "core/src/domain/acceptance-guard.ts": [
+    "ACCEPTANCE_AUTHOR_IDENTITY",
     "ACCEPTANCE_PHASE_ORDER_FLAGS",
+    "acceptancePathViolation",
     "acceptancePhaseOrderInputOf",
     "acceptancePhaseOrderViolation",
+    "declaredAcceptanceTestPaths",
   ],
   "core/src/domain/obligation-status.ts": [
     "classifyObligationRun",
@@ -2267,7 +2270,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/domain/commit-skeleton.ts": ["commitTypeForPhase", "resolveCommitSkeleton"],
   "core/src/domain/commit-bundle.ts": ["buildCommitBundle", "isGeneratedNoise"],
   "core/src/domain/commit-staging.ts": ["computeStagingPlan"],
-  "core/src/domain/commit-safety.ts": ["classifyCommitSafety", "findingClasses"],
+  "core/src/domain/commit-safety.ts": [
+    "classifyAcceptancePathGuard",
+    "classifyCommitSafety",
+    "findingClasses",
+  ],
   "core/src/domain/commit-message.ts": [
     "appendTrailerLines",
     "commitTrackerPattern",

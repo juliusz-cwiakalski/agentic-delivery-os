@@ -5,10 +5,19 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  ACCEPTANCE_AUTHOR_IDENTITY,
+  acceptancePathViolation,
   acceptancePhaseOrderInputOf,
   acceptancePhaseOrderViolation,
+  declaredAcceptanceTestPaths,
   validatePlanValue,
 } from "@delivery-os/core";
+import { createCommitCommandDefinition } from "../../packages/cli/src/commands/commit";
+import {
+  COMMIT_REF,
+  type CommitHarness,
+  withCommitHarness,
+} from "../fixtures/commit/harness";
 import {
   baseValue,
   canonical,
@@ -209,5 +218,158 @@ describe("TC-08 security/data acceptance phase order guard", () => {
     });
     expect(good.errors).toEqual([]);
     expect(JSON.stringify(good).toLowerCase()).not.toContain("precede");
+  });
+});
+
+
+/* ------------------------------------------------------------------------- */
+/* GH-438 PH-05 (AC-08): the acceptance-test path guard                     */
+/* ------------------------------------------------------------------------- */
+
+const ACCEPTANCE_PATH = "tests/acceptance/verification-evidence.acceptance.test.ts";
+
+const guardContractValue = (): unknown => {
+  const value = contractValue(
+    [
+      {
+        id: "PH-01",
+        title: "Write the acceptance tests first",
+        dependsOn: [],
+        executor: "acceptance-author",
+      },
+      {
+        id: "PH-02",
+        title: "Deliver the probe",
+        dependsOn: ["PH-01"],
+      },
+    ],
+    ["data"],
+  ) as {
+    readonly work: {
+      readonly phases: readonly Record<string, unknown>[];
+    };
+  };
+  return {
+    ...value,
+    proofs: {
+      obligations: [],
+      tests: [{ id: "TC-01", path: ACCEPTANCE_PATH, case: "the probe runs" }],
+    },
+    work: {
+      ...value.work,
+      phases: value.work.phases.map((phase, index) => ({
+        ...phase,
+        paths: index === 0 ? [ACCEPTANCE_PATH, "package.json"] : ["src/value.ts"],
+      })),
+    },
+  };
+};
+
+const GUARD_PLAN_YAML = `schemaVersion: delivery.plan.v1
+workItemRef: GH-310
+tier:
+  name: full
+  phases: [6]
+phases:
+  - id: 6
+    title: "Delivery phase"
+    kind: delivery
+    scope:
+      files:
+        - ${ACCEPTANCE_PATH}
+    summary: "deliver the acceptance test change"
+`;
+
+const guardedCommitDefinition = (
+  harness: CommitHarness,
+  identity: string,
+) =>
+  createCommitCommandDefinition({
+    ...harness.commitRuntime,
+    readAcceptancePathGuard: () => ({
+      identity,
+      acceptancePaths: [ACCEPTANCE_PATH],
+      changedPaths: [ACCEPTANCE_PATH],
+    }),
+  });
+
+describe("TC-08 acceptance-test path immutability guard", () => {
+  test("declared acceptance paths intersect proof tests with acceptance-author phases; coder is refused, acceptance-author admitted", () => {
+    const document = guardContractValue() as Parameters<typeof declaredAcceptanceTestPaths>[0];
+    expect(declaredAcceptanceTestPaths(document)).toEqual([ACCEPTANCE_PATH]);
+
+    const refused = acceptancePathViolation({
+      identity: "coder",
+      acceptancePaths: [ACCEPTANCE_PATH],
+      changedPaths: [ACCEPTANCE_PATH],
+    });
+    expect(refused).toBeDefined();
+    expect(refused?.path).toBe(ACCEPTANCE_PATH);
+    expect(refused?.identity).toBe("coder");
+    expect(refused?.detail).toContain(ACCEPTANCE_PATH);
+    expect(refused?.detail.toLowerCase()).toContain("coder");
+
+    expect(
+      acceptancePathViolation({
+        identity: ACCEPTANCE_AUTHOR_IDENTITY,
+        acceptancePaths: [ACCEPTANCE_PATH],
+        changedPaths: [ACCEPTANCE_PATH],
+      }),
+    ).toBeUndefined();
+
+    const defaulted = acceptancePathViolation({
+      acceptancePaths: [ACCEPTANCE_PATH],
+      changedPaths: [ACCEPTANCE_PATH],
+    });
+    expect(defaulted?.identity).toBe("coder");
+    expect(defaulted?.detail).toContain(ACCEPTANCE_PATH);
+
+    expect(
+      acceptancePathViolation({
+        identity: "coder",
+        acceptancePaths: [ACCEPTANCE_PATH],
+        changedPaths: ["src/value.ts"],
+      }),
+    ).toBeUndefined();
+  });
+
+  test("commit refuses the coder on a declared acceptance path before any act and leaves HEAD unchanged, while admitting the acceptance author", async () => {
+    const seedFiles = { "README.md": "# fixture\n", [ACCEPTANCE_PATH]: "// authored\n" };
+    await withCommitHarness(
+      async (harness) => {
+        harness.repo.write(ACCEPTANCE_PATH, "// the coder tries to change the acceptance test\n");
+        const beforeHead = harness.repo.head();
+        const beforeCommits = harness.repo.commitCount();
+        const definition = guardedCommitDefinition(harness, "coder");
+        for (const args of [[COMMIT_REF], [COMMIT_REF, "--from-phase", "6"]]) {
+          const run = await harness.runDefinition(definition, "commit", args, { json: true });
+          expect(run.exitCode).not.toBe(0);
+          const text = JSON.stringify(run.envelope ?? {});
+          expect(text).toContain(ACCEPTANCE_PATH);
+          expect(text.toLowerCase()).toContain("coder");
+          expect(harness.repo.head()).toBe(beforeHead);
+          expect(harness.repo.commitCount()).toBe(beforeCommits);
+        }
+      },
+      { seedFiles, planYaml: GUARD_PLAN_YAML },
+    );
+
+    await withCommitHarness(
+      async (harness) => {
+        harness.repo.write(ACCEPTANCE_PATH, "// the acceptance author revises the test\n");
+        const beforeHead = harness.repo.head();
+        const beforeCommits = harness.repo.commitCount();
+        const run = await harness.runDefinition(
+          guardedCommitDefinition(harness, ACCEPTANCE_AUTHOR_IDENTITY),
+          "commit",
+          [COMMIT_REF],
+          { json: true },
+        );
+        expect(run.exitCode).toBe(0);
+        expect(harness.repo.head()).not.toBe(beforeHead);
+        expect(harness.repo.commitCount()).toBe(beforeCommits + 1);
+      },
+      { seedFiles, planYaml: GUARD_PLAN_YAML },
+    );
   });
 });
