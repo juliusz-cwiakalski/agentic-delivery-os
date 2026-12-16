@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-571"
-revision: 2
+revision: 3
 generatedBy: "contract add@0.1.0"
 title: "Bound fresh lane provisioning by declared configuration"
 kind: "fix"
@@ -212,7 +212,11 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "The default 120000 ms bound could still be too short or too long under host load or a slower build, so a build could still be killed or a genuinely hung build waits longer before refusal.", mitigation: "Owner-declared key lane.provisioning-bound ships default 120000 ms (four times the previous 30000 ms bound) and can be raised or restored to 30000 without a code change; refusal reports the applied bound and elapsed time so the operator can size it, and the operator gate measures ten lanes configured with five running tests against three consecutive fresh dispatches."}
+    - {id: "RSK-02", statement: "Changing the provisioning timeout wiring could regress timeout refusal or worktree rollback, or accidentally alter other uses of CLOSEOUT_OPERATION_TIMEOUT_MS.", mitigation: "Only packages/cli/src/production.ts provisioning passes lane.provisioningBoundMs; CLOSEOUT_OPERATION_TIMEOUT_MS stays 30000 and its closeout and adapter consumers are untouched; lifecycle regression covers a timed-out build refusal, zero session spawn, lease release and created-worktree rollback, and closeout bounds and contract suites stay green under ts-aggregate."}
+    - {id: "RSK-03", statement: "Adding a lane key could break configuration compatibility or validation for existing configs or invalid input classification.", mitigation: "An absent key resolves the shipped default 120000 with defaults origin; an explicit positive integer resolves with its source origin; zero, negative, non-integer or non-number values classify config.value.invalid naming lane.provisioning-bound; existing lane config, schema and invariance tests are updated without adding an error identity or table row."}
+    - {id: "RSK-04", statement: "Current-truth documentation could drift from the new default, key, refusal wording or doctor boundary.", mitigation: "PH-04 reconciles feature-dispatch-engine.md, feature-config-layer.md and feature-doctor.md; PH-05 adds doc conformance assertions for the new statements and removes fixed 30 000 ms provisioning claims; the aggregate and doc-distribution gates stay green."}
 notes:
   - {name: "scope-and-flags", readBy: ["pm", "readiness-reviewer", "reviewer"], text: "Active flags are thin-coverage (packages/**/src/**) and irreversible (.changeset/**); no contract, security, data, environment-bound, first-of-a-kind or protected-path path is touched. Rollback plan: revert the change commits removing the config key, production wiring and elapsed/retry detail, tests, doc reconciliations, doc conformance assertions and the changeset; no schema, state or data migration is involved. Scope excludes state.store.torn GH-545, the lane cap, daemon, rollback semantics, what build-gate-prerequisites builds and every other use of CLOSEOUT_OPERATION_TIMEOUT_MS."}
   - {name: "commands-and-tests", readBy: ["coder", "readiness-reviewer"], text: "All cited commands run existing files on base: tests/checks/config-default-positions.test.ts, tests/behaviour/config-lane.test.ts, tests/behaviour/config-schema.test.ts, tests/checks/dispatch-contract-invariance.test.ts, tests/behaviour/dispatch-worktree-lifecycle.test.ts, tests/checks/doc-conformance.test.ts and pnpm typecheck; pnpm check is cited only as the ts-aggregate CI gate because commandPolicy excludes inline pnpm check. The lifecycle regression uses an injected harness spawn runner and injected clock to simulate durations deterministically with zero real sleeps; the proof paths exist on base and the new cases are added by PH-01, PH-03 and PH-05. The changeset path is declared edit add."}
