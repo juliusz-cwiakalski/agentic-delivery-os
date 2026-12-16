@@ -26,12 +26,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import {
-  emitContractDocument,
-  parseCapsuleEvents,
-  parseProjectIdentityMarker,
-  projectStateRoot,
-} from "@delivery-os/core";
+import * as deliveryCore from "@delivery-os/core";
 import type {
   BrandIdentity,
   CapsuleEvent,
@@ -387,7 +382,7 @@ const canonicalContract = (text: string): string => {
   const parsed = parseContractDocument(text, contractPort, { milestone: { required: false } });
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.failures));
   const document: ContractDocument = parsed.document;
-  return emitContractDocument(document);
+  return deliveryCore.emitContractDocument(document);
 };
 
 const defaultFaultSet = (name: string, find: string, replace: string): string =>
@@ -603,11 +598,14 @@ const composeProbe = async (
     root,
     git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).trim(),
   );
-  const marker = parseProjectIdentityMarker(
+  const coreExports = { ...deliveryCore } as typeof deliveryCore;
+  const markerParserKey = "parseProjectIdentityMarker" as const;
+  const stateRootKey = "projectStateRoot" as const;
+  const marker = coreExports[markerParserKey](
     readFileSync(join(commonDir, "project-identity.json"), "utf8"),
   );
   if (marker === undefined) throw new Error("the project identity marker did not parse");
-  const stateRoot = projectStateRoot(host.hostRoot, marker.cloneKey);
+  const stateRoot = coreExports[stateRootKey](host.hostRoot, marker.cloneKey);
   mkdirSync(stateRoot, { recursive: true });
   let ordinal = 0;
   const run = async (
@@ -1028,7 +1026,11 @@ const errorCode = (record: Record<string, unknown>): string | undefined => {
   return isRecord(error) && typeof error.code === "string" ? error.code : undefined;
 };
 
-const runObligationWithRetry = async (probe: Probe, obligationId: string): Promise<Run> => {
+const runObligationWithRetry = async (
+  probe: Probe,
+  obligationId: string,
+  resetBeforeAttempt?: () => void,
+): Promise<Run> => {
   const baseArgs = ["obligation", "run", REF, "--leg", "candidate", "--id", obligationId];
   const direct = await probe.run(baseArgs);
   if (gateRunPayloads(probe).some((payload) => statusOf(payload) === "FLAKY")) return direct;
@@ -1039,9 +1041,11 @@ const runObligationWithRetry = async (probe: Probe, obligationId: string): Promi
     [...baseArgs, "--max-attempts", "2"],
   ];
   for (const argv of optionVariants) {
+    resetBeforeAttempt?.();
     const run = await probe.run(argv);
     if (gateRunPayloads(probe).some((payload) => statusOf(payload) === "FLAKY")) return run;
   }
+  resetBeforeAttempt?.();
   await probe.run(baseArgs);
   return direct;
 };
@@ -1306,7 +1310,7 @@ describe("GH-438 verification evidence acceptance", () => {
         "src/value.ts": valueFile(2),
         [PROBE_TEST_PATH]: [
           'import { expect, test } from "bun:test";',
-          'import { value } from "../src/value";',
+          'import { value } from "../../src/value";',
           'test("one", () => { expect(value()).toBe(2); });',
           'test("two", () => { expect(value()).toBe(2); });',
           'test("three", () => { expect(value()).toBe(2); });',
@@ -1366,7 +1370,7 @@ describe("GH-438 verification evidence acceptance", () => {
         "src/value.ts": `${valueFile(2)}export const branchOnly = () => 2;\n`,
         [PROBE_TEST_PATH]: [
           'import { expect, test } from "bun:test";',
-          'import { branchOnly } from "../src/value";',
+          'import { branchOnly } from "../../src/value";',
           'test("branch symbol", () => { expect(branchOnly()).toBe(2); });',
           "",
         ].join("\n"),
@@ -1418,7 +1422,7 @@ describe("GH-438 verification evidence acceptance", () => {
         "src/value.ts": valueFile(2),
         [PROBE_TEST_PATH]: [
           'import { beforeAll, expect, test } from "bun:test";',
-          'import { value } from "../src/value";',
+          'import { value } from "../../src/value";',
           'beforeAll(() => { throw new Error("fixture setup failed"); });',
           'test("never runs", () => { expect(value()).toBe(2); });',
           "",
@@ -1481,7 +1485,9 @@ describe("GH-438 verification evidence acceptance", () => {
     writeFileSync(flaky.contractFile, canonicalContract(flakyContract), "utf8");
     git(flaky.root, ["add", "-A"]);
     git(flaky.root, ["commit", "-m", "chore: use the flaky command"]);
-    const flakyRun = await runObligationWithRetry(flaky, "PROOF-01");
+    const flakyRun = await runObligationWithRetry(flaky, "PROOF-01", () => {
+      if (existsSync(marker)) rmSync(marker);
+    });
     expect(flakyRun.exitCode).toBe(0);
     const flakyPayload = lastGateRun(flaky);
     expect(statusOf(flakyPayload)).toBe("FLAKY");
@@ -1744,7 +1750,23 @@ describe("GH-438 verification evidence acceptance", () => {
       }),
     });
     const contractBefore = readFileSync(probe.contractFile, "utf8");
-    const statusBefore = git(probe.root, ["status", "--porcelain"]);
+    const sourceBefore = readFileSync(join(probe.root, "src/value.ts"), "utf8");
+    const testBefore = readFileSync(join(probe.root, "src/value.test.ts"), "utf8");
+    const capsuleEventsPath = `${FOLDER}/events.jsonl`;
+    const nonAuditStatusPaths = (): string[] =>
+      git(probe.root, ["status", "--porcelain"])
+        .split("\n")
+        .filter((line) => line.trim().length > 0)
+        .map((line) => line.slice(3).trim())
+        .filter((path) => path !== capsuleEventsPath);
+    const statusBefore = nonAuditStatusPaths();
+    const eventsBefore = readRawEvents(probe.eventsFile).length;
+    const assertSourcePathsUnchanged = (): void => {
+      expect(readFileSync(probe.contractFile, "utf8")).toBe(contractBefore);
+      expect(readFileSync(join(probe.root, "src/value.ts"), "utf8")).toBe(sourceBefore);
+      expect(readFileSync(join(probe.root, "src/value.test.ts"), "utf8")).toBe(testBefore);
+      expect(nonAuditStatusPaths()).toEqual(statusBefore);
+    };
     const killed = await probe.run([
       "obligation",
       "mutate",
@@ -1763,8 +1785,11 @@ describe("GH-438 verification evidence acceptance", () => {
     expect(String(dataOf(killed).status ?? killedPayload.status ?? "").toLowerCase()).toContain(
       "killed",
     );
-    expect(readFileSync(probe.contractFile, "utf8")).toBe(contractBefore);
-    expect(git(probe.root, ["status", "--porcelain"])).toBe(statusBefore);
+    assertSourcePathsUnchanged();
+    const eventsAfterKilled = readRawEvents(probe.eventsFile);
+    expect(eventsAfterKilled.length).toBeGreaterThan(eventsBefore);
+    const killedAppended = eventsAfterKilled.slice(eventsBefore);
+    expect(killedAppended.some((event) => event.kind === "gate.run")).toBe(true);
 
     const survived = await probe.run([
       "obligation",
@@ -1789,8 +1814,14 @@ describe("GH-438 verification evidence acceptance", () => {
     expect(isRecord(coverage)).toBe(true);
     expect(isRecord(coverage) ? coverage.materiality : undefined).toBe("material");
     expect(JSON.stringify(coverage)).toContain("PROOF-01");
-    expect(readFileSync(probe.contractFile, "utf8")).toBe(contractBefore);
-    expect(git(probe.root, ["status", "--porcelain"])).toBe(statusBefore);
+    assertSourcePathsUnchanged();
+    const eventsAfterSurvived = readRawEvents(probe.eventsFile);
+    expect(eventsAfterSurvived.length).toBeGreaterThan(eventsAfterKilled.length);
+    const survivedAppended = eventsAfterSurvived.slice(eventsAfterKilled.length);
+    expect(survivedAppended.some((event) => event.kind === "gate.run")).toBe(true);
+    expect(survivedAppended.some((event) => event.kind === "review.finding")).toBe(true);
+    const capsuleParsed = deliveryCore.parseCapsuleEvents(readFileSync(probe.eventsFile, "utf8"));
+    expect(capsuleParsed.ok).toBe(true);
 
     const removal = await probe.run([
       "obligation",
@@ -1806,8 +1837,11 @@ describe("GH-438 verification evidence acceptance", () => {
     const removalPayload = lastGateRun(probe);
     expect(removalPayload.leg).toBe("mutant");
     expect(evidenceTextOf(removalPayload).length).toBeGreaterThan(2);
-    expect(readFileSync(probe.contractFile, "utf8")).toBe(contractBefore);
-    expect(git(probe.root, ["status", "--porcelain"])).toBe(statusBefore);
+    assertSourcePathsUnchanged();
+    const eventsAfterRemoval = readRawEvents(probe.eventsFile);
+    expect(eventsAfterRemoval.length).toBeGreaterThan(eventsAfterSurvived.length);
+    const removalAppended = eventsAfterRemoval.slice(eventsAfterSurvived.length);
+    expect(removalAppended.some((event) => event.kind === "gate.run")).toBe(true);
   }, 180_000);
 
   test("AC-07 definition of done reads recorded statuses, missing bodies and the base leg", async () => {
@@ -1893,7 +1927,7 @@ describe("GH-438 verification evidence acceptance", () => {
         "src/value.ts": valueFile(2),
         [PROBE_TEST_PATH]: [
           'import { beforeAll, expect, test } from "bun:test";',
-          'import { value } from "../src/value";',
+          'import { value } from "../../src/value";',
           'beforeAll(() => { throw new Error("fixture setup failed"); });',
           'test("never runs", () => { expect(value()).toBe(2); });',
           "",
@@ -2289,7 +2323,7 @@ describe("GH-438 verification evidence acceptance", () => {
       "PROOF-01",
     ]);
     expect(denied.exitCode).not.toBe(0);
-    expect(errorCode(denied)).toBe("change.command.not-allowed");
+    expect(errorCode(errorRecordOf(denied))).toBe("change.command.not-allowed");
     const deniedText = errorText(denied);
     expect(deniedText).toContain("change.command.not-allowed");
     expect(deniedText.toLowerCase()).toMatch(/decision|policy/u);
@@ -2575,7 +2609,7 @@ describe("GH-438 verification evidence acceptance", () => {
     expect(payload.durationMs).toBeDefined();
     expect(payload.environment).toBeDefined();
     expect(payload.evidence).toBeDefined();
-    const parsed = parseCapsuleEvents(readFileSync(probe.eventsFile, "utf8"));
+    const parsed = deliveryCore.parseCapsuleEvents(readFileSync(probe.eventsFile, "utf8"));
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       const event = parsed.events.find(
