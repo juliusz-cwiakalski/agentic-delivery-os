@@ -786,7 +786,7 @@ describe("AC-07 security — daemon start ensures the state service on the daemo
       const shard = statusAfterStart.shard;
       expect(isObject(shard) ? shard.state : undefined).toBe("migrated");
 
-      const { backupPathResolved } = expectMarkerBackup(
+      const { marker, backupPathResolved } = expectMarkerBackup(
         ws,
         digest,
         records.length,
@@ -794,7 +794,21 @@ describe("AC-07 security — daemon start ensures the state service on the daemo
       );
       const backupBytes = readFileSync(backupPathResolved);
       const ledgerBytes = readFileSync(ledgerPathOf(ws));
-      expect(Buffer.compare(backupBytes, ledgerBytes)).toBe(0);
+      // The backup holds the migration extent (the seeded composed source);
+      // daemon start legitimately appends daemon records after ensure, so the
+      // ledger grows beyond the backup while the backup and marker keep the
+      // migration extent identity and no second backup is written.
+      expect(backupBytes.equals(Buffer.from(seeded.text))).toBe(true);
+      expect(sourceDigestOf(backupBytes.toString("utf8"))).toBe(digest);
+      expect(ledgerBytes.length).toBeGreaterThan(backupBytes.length);
+      expect(ledgerBytes.subarray(0, backupBytes.length).equals(backupBytes)).toBe(true);
+      expect(marker.sourceDigest).toBe(digest);
+      expect(marker.backupDigest).toBe(digest);
+      expect(marker.recordCount).toBe(records.length);
+      expect(marker.byteCount).toBe(Buffer.byteLength(seeded.text));
+      expect(
+        readdirSync(ws.stateRoot).filter((name) => name.startsWith("migration-backup.")),
+      ).toEqual([backupNameOf(digest)]);
 
       const read = queryService(ws, {
         operation: "readRecords",
@@ -831,8 +845,13 @@ describe("AC-07 data/security — daemon build replacement, slow and failing fir
     try {
       const records = [1, 2].map((ordinal) => queueEntryRecord(ordinal));
       const seeded = seedLedger(ws, records);
+      const digest = sourceDigestOf(seeded.text);
       const migrated = await runJson(ws, ["state", "service", "migrate"]);
       expect(migrated.run.exitCode, `${migrated.run.stdout}\n${migrated.run.stderr}`).toBe(0);
+      const backupPath = backupPathOf(ws, digest);
+      expect(existsSync(backupPath)).toBe(true);
+      const backupBefore = readFileSync(backupPath);
+      const markerBefore = readFileSync(markerPathOf(ws), "utf8");
       const oldService = await startProductionService(ws);
       const oldPid = oldService.child.pid;
       const oldLock = rewriteLockBuildId(ws, "old-build");
@@ -857,10 +876,35 @@ describe("AC-07 data/security — daemon build replacement, slow and failing fir
       expect(replaced.lock.buildId).toBe(DAEMON_BUILD_ID);
       expect(replaced.lock.pid).not.toBe(oldLock.pid);
       expect(replaced.lock.token).not.toBe(oldLock.token);
-      expect(existsSync(markerPathOf(ws))).toBe(true);
-      expect(sourceDigestOf(seeded.text)).toBe(
-        sourceDigestOf(readFileSync(ledgerPathOf(ws), "utf8")),
+      const { marker } = expectMarkerBackup(
+        ws,
+        digest,
+        records.length,
+        Buffer.byteLength(seeded.text),
       );
+      const ledgerBytesAfter = readFileSync(ledgerPathOf(ws));
+      // Daemon start appends daemon records to the group store after the
+      // migration extent: the backup and marker stay byte-identical to the
+      // first migration, the ledger keeps that extent as its leading bytes,
+      // the marker keeps the migration extent identity and no second backup
+      // is written.
+      expect(ledgerBytesAfter.length).toBeGreaterThan(backupBefore.length);
+      expect(ledgerBytesAfter.subarray(0, backupBefore.length).equals(backupBefore)).toBe(true);
+      expect(readFileSync(backupPath).equals(backupBefore)).toBe(true);
+      expect(readFileSync(markerPathOf(ws), "utf8")).toBe(markerBefore);
+      expect(marker.sourceDigest).toBe(digest);
+      expect(marker.backupDigest).toBe(digest);
+      expect(
+        readdirSync(ws.stateRoot).filter((name) => name.startsWith("migration-backup.")),
+      ).toEqual([backupNameOf(digest)]);
+      const statusAfterReplace = await runJson(ws, ["state", "service", "status"]);
+      expect(
+        statusAfterReplace.run.exitCode,
+        `${statusAfterReplace.run.stdout}\n${statusAfterReplace.run.stderr}`,
+      ).toBe(0);
+      const replaceData = dataOf(statusAfterReplace.envelope);
+      expect(replaceData.running).toBe(true);
+      expect(isObject(replaceData.shard) ? replaceData.shard.state : undefined).toBe("migrated");
       await oldService.stop();
     } finally {
       const pid = readLockFile(ws.hostRoot)?.pid;
