@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-544"
-revision: 33
+revision: 34
 generatedBy: "contract revise@0.1.0"
 title: "Contract write-time impact scan names pinning tests and documents"
 kind: "feature"
@@ -354,7 +354,7 @@ flags:
   active: ["contract", "thin-coverage", "irreversible"]
   removed: []
   risks:
-    - {id: "RSK-01", statement: "The identifier-based reverse index can report false-positive pins for generic tokens or miss a pin that quotes changed prose without a code identifier, adding friction or leaving a readiness finding.", mitigation: "Exclude generic language and prose tokens and short tokens per DEC-01, match whole identifiers, exported symbols and dotted code literals, collapse per source and referring file, and measure the first eight lanes including missed pins."}
+    - {id: "RSK-01", statement: "The symbol-based reverse index can still report a false-positive pin or miss a pin that quotes changed prose without an exported symbol or dotted contractual-code literal, adding friction or leaving a readiness finding.", mitigation: "Derive only locally exported symbols and three-or-more-segment dotted contractual-code literals, never local names, comments, prose, arbitrary strings, JSON/YAML keys or re-export barrels; suppress identifiers present in more than three corpus files; read declared sources without the corpus byte cap; tokenize the corpus once per composition; disclose corpus truncation and oversized skips; measure the first eight lanes including missed pins."}
     - {id: "RSK-02", statement: "The post-landing AC-04 measurement cannot be observed before merge and depends on complete lane records.", mitigation: "Record the 6 of 6 and 3.0 baseline and measurement method in GH-544 pm-notes, post a dated GH-544 tracker checklist comment trigger for the after-eight-post-landing-lane measurement, record the result as a GH-544 tracker comment, keep the proof manual and not merge-blocking, and treat missing lane records as an explicit measurement gap."}
     - {id: "RSK-03", statement: "Adding one error-table row moves global identity counts pinned across many spec pages and test suites, so an omitted pin fails the aggregate gate.", mitigation: "PH-02-S01 updates the documented row, count-bearing pages, count-pin suites, doc-conformance count assertions and fixture with the error row and runs the error-table, count-pin and doc commands; PH-04 adds the new doc-conformance claims and confirms the aggregate ts-aggregate gate."}
 notes:
