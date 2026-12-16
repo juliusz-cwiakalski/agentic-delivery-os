@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 39
-generatedBy: "contract path-sync@0.1.0"
+revision: 40
+generatedBy: "contract add@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
 changeType: "feat"
@@ -999,14 +999,14 @@ work:
       executor: "acceptance-author"
     - id: "PH-13"
       title: "Fix rollback scope and stale pins"
-      goal: "Fix the review round 2 code and pin defects: bring the t5 additive rollback revert scope in line with the complete declared work paths (removing the no-longer-declared error-table path and adding the four missing rev-33 paths and the PH-12 naming baseline path) and align steer-mounting's stale family-count detector text with the widened 23-to-41 check asserted by the provider-mounting suite."
+      goal: "Fix the review round 2 code and pin defects: bring the t5 additive rollback revert scope in line with the complete declared work paths (removing every no-longer-declared path and adding the four missing rev-33 paths and the PH-12 naming baseline path) and align steer-mounting's stale family-count detector text with the widened 23-to-41 check asserted by the provider-mounting suite."
       criteria: ["AC-14", "AC-18"]
       paths:
         - "tests/checks/t5-additive-rollback.test.ts"
         - "tests/structure/steer-mounting.test.ts"
       steps:
         - id: "PH-13-S01"
-          action: "RFIND-18: update EXPECTED_REVERT_SCOPE in tests/checks/t5-additive-rollback.test.ts to add the four missing rev-33 declared test paths tests/behaviour/change-surface-t4-entrypoint.test.ts, tests/behaviour/contract-show-defaults.test.ts, tests/behaviour/entrypoint-composition.test.ts and tests/behaviour/workflow-guard-completion.test.ts, add scripts/checks/new-code-naming.baseline.json declared in PH-12, and remove packages/core/src/contracts/error-table.ts no longer declared after the PH-02 path-sync so the recorded revert scope equals the complete set of declared work paths"
+          action: "RFIND-18: update EXPECTED_REVERT_SCOPE in tests/checks/t5-additive-rollback.test.ts to add the four missing rev-33 declared test paths tests/behaviour/change-surface-t4-entrypoint.test.ts, tests/behaviour/contract-show-defaults.test.ts, tests/behaviour/entrypoint-composition.test.ts and tests/behaviour/workflow-guard-completion.test.ts, add scripts/checks/new-code-naming.baseline.json declared in PH-12, and remove the paths no longer declared after the PH-02/PH-04/PH-06 path-syncs (packages/core/src/contracts/error-table.ts, tests/checks/contract-error-table.test.ts, tests/checks/error-table-sync.test.ts, packages/cli/src/commands/plan.ts, tests/behaviour/obligation-mutate.test.ts, packages/core/src/app/gate-run.ts) so the recorded revert scope equals the complete set of declared work paths"
           paths:
             - "tests/checks/t5-additive-rollback.test.ts"
           verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
