@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 37
+revision: 38
 generatedBy: "contract path-sync@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -428,7 +428,6 @@ work:
         - {path: "tests/behaviour/obligation-run-legs.test.ts", edit: "add"}
         - {path: "tests/behaviour/obligation-mutate-removal.test.ts", edit: "add"}
         - {path: "tests/behaviour/obligation-command-policy.test.ts", edit: "add"}
-        - "tests/behaviour/obligation-mutate.test.ts"
         - "tests/behaviour/preflight-pass.test.ts"
         - "tests/behaviour/contract-events.test.ts"
         - "tests/structure/capsule-contract.test.ts"
