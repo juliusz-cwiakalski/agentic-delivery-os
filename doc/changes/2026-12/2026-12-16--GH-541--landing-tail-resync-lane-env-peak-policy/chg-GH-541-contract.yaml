@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-541"
-revision: 24
+revision: 25
 generatedBy: "contract revise@0.1.0"
 title: "Re-sync open lanes through the engine, deliver the lane environment, and park non-lane sessions in peak"
 kind: "feature"
@@ -184,7 +184,7 @@ work:
   phases:
     - id: "PH-01"
       title: "Run open-lane sync after a landing"
-      goal: "Add the typed `jaiship sync --open` form and core `runOpenSync` orchestration (selection, cap, bounded per-ref sync in the lane worktree in engine re-sync mode with a budget separate from the lane-owned one-iteration budget, full-tier verification with green gate reuse for synced entries, per-ref answer and exit projection), wire it into the production composition, update content-inventory allowances, and prove selection/sync/verify, budget separation, the real git repeated-landing path and the production positive and skip mounts in existing suites."
+      goal: "Add the typed `jaiship sync --open` form and core `runOpenSync` orchestration (selection, cap, bounded per-ref sync in the lane worktree in engine re-sync mode with a budget separate from the lane-owned one-iteration budget, full-tier verification with green gate reuse for synced entries, verified synced-head publication through the delivered lane push use case with a recorded lane-push fact, per-ref answer and exit projection), wire it into the production composition, update content-inventory allowances, and prove selection/sync/verify/publication, budget separation, the real git repeated-landing path, the production positive and skip mounts and the honest tail no-work arm in existing suites."
       criteria: ["AC-01"]
       paths:
         - "packages/core/src/app/dispatch-lane-sync.ts"
@@ -202,7 +202,7 @@ work:
         - "tests/behaviour/merge-production-composition.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "In packages/core/src/app/dispatch-lane-sync.ts add `OPEN_SYNC_MAX_CANDIDATES = STATUS_SOURCE_ITEM_LIMIT` (100), the open-sync answer entry/summary types and `runOpenSync(ports)`: dedupe/sort candidates by ref, cap at 100 with truncated flag, skip no-lane-worktree candidates, run the bounded sync port per ref in engine re-sync mode, verify only synced entries through the full-tier verify port, isolate per-ref failures, and return summary/saturated/truncated; add an engine re-sync mode to `runLaneSync` that ignores the lane-owned `consumed` flag while keeping one bounded fetch/behind test/append-only merge per invocation, records synced/up-to-date acts with additive optional `trigger: \"open-sync\"` and no `iteration`, and preserves lane-owned behavior; add the optional `trigger` member to DispatchLaneSyncRecord in packages/core/src/contracts/dispatch.ts and its validator in packages/core/src/app/dispatch-ledger.ts; export from core index and app index, update the content-inventory executable allowances for new exports, and keep lane-owned `runLaneSync` behavior byte-identical."
+          action: "In packages/core/src/app/dispatch-lane-sync.ts add `OPEN_SYNC_MAX_CANDIDATES = STATUS_SOURCE_ITEM_LIMIT` (100), the open-sync answer entry/summary types (including per-entry publication `pushed` | `failed` | `none` with delivered lane-push cause on failure) and `runOpenSync(ports)`: dedupe/sort candidates by ref, cap at 100 with truncated flag, skip no-lane-worktree candidates, run the bounded sync port per ref in engine re-sync mode, verify only synced entries through the full-tier verify port, call the publication port once with the verified head for each verified synced entry (publishing through the delivered lane push use case), mark only that entry failed on publication refusal without stopping other refs, isolate per-ref failures, and return summary/saturated/truncated; add an engine re-sync mode to `runLaneSync` that ignores the lane-owned `consumed` flag while keeping one bounded fetch/behind test/append-only merge per invocation, records synced/up-to-date acts with additive optional `trigger: \"open-sync\"` and no `iteration`, and preserves lane-owned behavior; add the optional `trigger` member to DispatchLaneSyncRecord in packages/core/src/contracts/dispatch.ts and its validator in packages/core/src/app/dispatch-ledger.ts; export from core index and app index, update the content-inventory executable allowances for new exports, and keep lane-owned `runLaneSync` behavior byte-identical."
           paths:
             - "packages/core/src/app/dispatch-lane-sync.ts"
             - "packages/core/src/contracts/dispatch.ts"
@@ -212,19 +212,19 @@ work:
             - "tests/structure/content-inventory.test.ts"
           verify: [{gate: "ts-aggregate"}]
         - id: "PH-01-S02"
-          action: "Extend packages/cli/src/commands/sync.ts with the `--open` flag and runtime `open` method: accept `sync --open` with no positional and no --check, refuse a ref with --open, --open with --check, or non-boolean --open with input.value.rejected before any runtime call, and project exit 0 when every entry is synced/up-to-date/skipped with passing verification else user-validation; add bounded `renderOpenSyncText` in sync-text.ts and update its content-inventory allowance while keeping existing `renderSyncText` and single-ref behavior unchanged."
+          action: "Extend packages/cli/src/commands/sync.ts with the `--open` flag and runtime `open` method: accept `sync --open` with no positional and no --check, refuse a ref with --open, --open with --check, or non-boolean --open with input.value.rejected before any runtime call, and project exit 0 when every entry is synced/up-to-date/skipped with passing verification and publication pushed/none else user-validation; add bounded `renderOpenSyncText` in sync-text.ts with one line per entry including verification and publication, and update its content-inventory allowance while keeping existing `renderSyncText` and single-ref behavior unchanged."
           paths:
             - "packages/cli/src/commands/sync.ts"
             - "packages/cli/src/output/sync-text.ts"
             - "tests/structure/content-inventory.test.ts"
           verify: [{gate: "ts-aggregate"}]
         - id: "PH-01-S03"
-          action: "In packages/cli/src/production.ts add the sync runtime `open` method: select active dispatch lanes with a recorded worktree path union open delivery requests from one `listDeliveryRequests(TRUTH_PROVIDER_LIMIT, {includeGateFacts: true})` page mapped by branch convention, mark saturation/truncation, join candidates to latest recorded lane worktree paths, drive `runOpenSync` with per-lane `runLaneSync` in engine re-sync mode in that worktree and a per-worktree gate-run ports factory calling `runGateRun` at tier full on the synced head, and keep the single-ref `run` path unchanged."
+          action: "In packages/cli/src/production.ts add the sync runtime `open` method: select active dispatch lanes with a recorded worktree path union open delivery requests from one `listDeliveryRequests(TRUTH_PROVIDER_LIMIT, {includeGateFacts: true})` page mapped by branch convention, mark saturation/truncation, join candidates to latest recorded lane worktree paths, drive `runOpenSync` with per-lane `runLaneSync` in engine re-sync mode in that worktree, a per-worktree gate-run ports factory calling `runGateRun` at tier full on the synced head, and a per-worktree publication port composing the delivered lane push use case (`runDispatchLanePush`) over that worktree's branch/checkout reads, `createGitPushSeam` with that worktree cwd, and `appendDispatchLanePush` into the state store, recording one `delivery.dispatch.lane-push.v1` record per published synced head; keep the single-ref `run` path unchanged."
           paths:
             - "packages/cli/src/production.ts"
           verify: [{gate: "ts-aggregate"}]
         - id: "PH-01-S04"
-          action: "Extend existing suites: tests/behaviour/dispatch-sync-command.test.ts with TC-01 runOpenSync cases including engine budget separation over repeated landings and lane-owned budget preservation; tests/structure/dispatch-sync-answer.test.ts with TC-02 grammar/render/exit cases; tests/behaviour/dispatch-sync-real-git.test.ts with TC-03 real-git repeated-landing open sync in engine mode leaving lane-owned consumed false and lane-owned merge still one; tests/behaviour/merge-production-composition.test.ts with TC-04 both the skipped no-lane-worktree case and the positive recorded-worktree lane selected→synced in its worktree→verified at full tier over a scripted open page; keep every delivered case green."
+          action: "Extend existing suites: tests/behaviour/dispatch-sync-command.test.ts with TC-01 runOpenSync cases including engine budget separation over repeated landings, lane-owned budget preservation, publication success/refusal and per-ref publication failure isolation; tests/structure/dispatch-sync-answer.test.ts with TC-02 grammar/render/exit cases including publication; tests/behaviour/dispatch-sync-real-git.test.ts with TC-03 real-git repeated-landing open sync in engine mode leaving lane-owned consumed false and lane-owned merge still one; tests/behaviour/merge-production-composition.test.ts with TC-04(a) skipped no-lane-worktree case, TC-04(b) positive recorded-worktree lane selected->synced->verified->published through lane push use case with lane-push record and remote head updated, and TC-04(c) lane-owned sync after open sync answering up-to-date consumed false and the honest no-work tail arm; keep every delivered case green."
           paths:
             - "tests/behaviour/dispatch-sync-command.test.ts"
             - "tests/structure/dispatch-sync-answer.test.ts"
@@ -334,7 +334,7 @@ work:
         nextInputs: []
     - id: "PH-04"
       title: "Declare seat denies and update CEO sync iteration"
-      goal: "Add explicit `source *`, `. *` and `git fetch*` shell denies and refused-prefix shell-policy help to `.opencode/agents/pm.md` (no broad substring deny), update the golden roster and PM seat tests, update the CEO coordinated iteration in `.opencode/agents/ceo.md` to invoke `jaiship sync --open` after each `jaiship merge`, regenerate the Claude plugin mirror for pm and ceo, and keep the plugin currency check green."
+      goal: "Add explicit `source *`, `. *` and `git fetch*` shell denies and refused-prefix shell-policy help to `.opencode/agents/pm.md` (no broad substring deny), reconcile the PM `pr_creation` tail rule with `sync --open` engine publication and its honest `consumed: false` no-work arm, update the golden roster and PM seat tests, update the CEO coordinated iteration in `.opencode/agents/ceo.md` to invoke `jaiship sync --open` after each `jaiship merge` and on exit 1 name failing entries and continue, regenerate the Claude plugin mirror for pm and ceo, update plugin-current assertions and keep the plugin currency check green."
       criteria: ["AC-02", "AC-01"]
       paths:
         - ".opencode/agents/pm.md"
@@ -343,9 +343,10 @@ work:
         - ".ados-claude/agents/ceo.md"
         - "tests/fixtures/agent-permissions/roster.json"
         - "tests/checks/pm-seat-permissions.test.ts"
+        - "tests/checks/contract-plugin-current.test.ts"
       steps:
         - id: "PH-04-S01"
-          action: "Update `.opencode/agents/pm.md`: append ordered shell deny rules `source *`, `. *` and `git fetch*` (no broad substring deny; preserving all delivered allows/denies and the 14 ordered edit rules) and extend the body shell-policy help to name the refused prefixes (source/dot env prefix, authority verbs merge/closeout/dispatch/loop, raw git writes push/commit/add/merge/reset/fetch, build/gate pnpm/npm/bun/node/make, scripts/, sleep) while keeping the role-boundary not-a-sandbox wording; update `.opencode/agents/ceo.md` coordinated iteration so it runs `jaiship sync --open` after each `jaiship merge` without changing merge; update the golden pm expectedRules/permissions in tests/fixtures/agent-permissions/roster.json and tests/checks/pm-seat-permissions.test.ts with TC-11 assertions including the allowed `jaiship *` lifecycle command whose summary/reason/note contains `source ` or `resource `."
+          action: "Update `.opencode/agents/pm.md`: append ordered shell deny rules `source *`, `. *` and `git fetch*` (no broad substring deny; preserving all delivered allows/denies and the 14 ordered edit rules), extend the body shell-policy help to name the refused prefixes (source/dot env prefix, authority verbs merge/closeout/dispatch/loop, raw git writes push/commit/add/merge/reset/fetch, build/gate pnpm/npm/bun/node/make, scripts/, sleep) while keeping the role-boundary not-a-sandbox wording, and reconcile the `pr_creation` tail rule to state `sync --open` engine publication verifies and pushes synced open-lane heads with a lane-push fact so an open-sync record without iteration keeps `consumed: false` and the tail's no-work arm legitimately runs no gate/push/CI while a lane-owned merge (`consumed: true`) keeps the three-act tail; update `.opencode/agents/ceo.md` coordinated iteration so it runs `jaiship sync --open` after each `jaiship merge`, on exit 1 names the failing entries and continues the coordinated iteration without retrying or halting, and leaves merge byte-identical; update the golden pm expectedRules/permissions in tests/fixtures/agent-permissions/roster.json and tests/checks/pm-seat-permissions.test.ts with TC-11 assertions including the direct deny/chained no-rule cases and the allowed `jaiship *` lifecycle command whose summary/reason/note contains `source ` or `resource `."
           paths:
             - ".opencode/agents/pm.md"
             - ".opencode/agents/ceo.md"
@@ -353,10 +354,11 @@ work:
             - "tests/checks/pm-seat-permissions.test.ts"
           verify: [{gate: "ts-aggregate"}]
         - id: "PH-04-S02"
-          action: "Regenerate the Claude Code plugin with `scripts/build-claude-plugin.sh` so `.ados-claude/agents/pm.md` and `.ados-claude/agents/ceo.md` mirror the updated definitions, never hand-editing the generated tree, and keep the plugin currency check green."
+          action: "Regenerate the Claude Code plugin with `scripts/build-claude-plugin.sh` so `.ados-claude/agents/pm.md` and `.ados-claude/agents/ceo.md` mirror the updated definitions, never hand-editing the generated tree; extend tests/checks/contract-plugin-current.test.ts assertions for generated pm tail rule text and generated ceo iteration/exit-1 text (TC-12) and keep the plugin currency check green."
           paths:
             - ".ados-claude/agents/pm.md"
             - ".ados-claude/agents/ceo.md"
+            - "tests/checks/contract-plugin-current.test.ts"
           verify: [{gate: "ts-aggregate"}]
       verify: [{cite: "cmd-pm-seat"}, {cite: "cmd-plugin-current"}]
       dependsOn: ["PH-01", "PH-02"]
