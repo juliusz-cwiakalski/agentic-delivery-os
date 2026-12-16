@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-541"
-revision: 5
-generatedBy: "contract add@0.1.0"
+revision: 6
+generatedBy: "contract set@0.1.0"
 title: "Re-sync open lanes through the engine, deliver the lane environment, and park non-lane sessions in peak"
 kind: "feature"
 changeType: "feat"
@@ -110,7 +110,7 @@ decisions:
    why: "The observation showed source and git fetch attempts in PM sessions; an explicit deny rule plus prompt help naming the refused prefixes stops probing turns, and the golden/plugin/spec updates keep the one carrier, generated mirror and current truth consistent.", consequences: ["The PM seat refuses `source`/`.` env prefixes and `git fetch` in direct and containing forms; the edit boundary stays 14 rules.", "The generated Claude plugin is regenerated and proven current; protected-path and irreversible owner gates apply to the PM definition and changeset.", "Current-truth docs and the PM seat tests assert the new rules and help text."], status: "accepted"}
   - {id: "DEC-05", question: "How is the peak policy applied to coordinator and loop sessions started outside a lane?", choice: "Add an optional `sessionPeakDelay?: (ms: number) => Promise<void>` production fact (default unref'd timer) and an in-composition clearance awaited before coordinator `runSessionEffect` spawn/resume and loop spawn/resume: resolve `provider.profiles.preferenceChain.base` and its effective peak rules from project configuration, evaluate `peakWindowOpenAt` with `nowMs()` and `productionZoneFactsFor()`, and while open wait `max(1, Date.parse(windowEnd) - nowMs())` through `sessionPeakDelay` then re-evaluate. Do not gate attach or liveness, do not write a queue park record (no canonical ref), and proceed immediately when no base profile, no rules, disabled rules, or a non-governing instant applies.",
    why: "The configured base profile's effective rules are the non-lane session's applicable peak policy; evaluating with the delivered `peakWindowOpenAt` keeps the same day/buffer/window-end rules as lanes, and reading the base profile avoids the selection refusal that happens when a profile's window is open; an injected delay keeps tests deterministic and avoids a real timer.", consequences: ["A coordinator or loop spawn/resume attempted during an active weekday window waits until the effective window end and then starts; no spawn/resume call happens during the window.", "Weekday-window regression cases in the coordinator and loop production session suites prove the park and the outside-window control.", "Fallback-profile-only windows are not enforced for non-lane sessions in this change and internal OpenCode subagent sessions are not intercepted; both are recorded as open-question defaults."], status: "accepted"}
-  - {id: "DEC-06", question: "How are current-truth docs and release metadata reconciled and evidenced without new test files?", choice: "Reconcile feature-dispatch-engine, feature-peak-pausing, feature-harness-adapters, feature-config-layer, feature-agents-and-commands, feature-merge-verify-deploy, feature-cli-entrypoint, feature-coordinator-supervision, feature-loop-supervision, engine-first-operations, the M4 sync reference page, the dispatch/coordinator/loop test specs and `.opencode/README.md`; add the GH-541 case to tests/checks/doc-conformance.test.ts; ship `.changeset/gh-541-landing-tail-resync-lane-env-peak-policy-minor.md` naming the five fixed-group packages at minor with the rollback plan; extend existing base test suites only and cite one bun test path per command plus pnpm typecheck with ts-aggregate and doc-distribution-guard gates.",
+  - {id: "DEC-06", question: "How are current-truth docs and release metadata reconciled and evidenced without new test files?", choice: "Reconcile feature-dispatch-engine, feature-peak-pausing, feature-harness-adapters, feature-config-layer, feature-agents-and-commands, feature-merge-verify-deploy, feature-cli-entrypoint, feature-coordinator-supervision, feature-loop-supervision, engine-first-operations, the M4 sync reference page, the dispatch/coordinator/loop test specs and `.opencode/README.md`; add the GH-541 case to tests/checks/doc-conformance.test.ts; ship `.changeset/gh-541-landing-tail-resync-lane-env-peak-policy-minor.md` naming the five fixed-group packages at minor with the rollback plan; extend existing base test suites only, define one bun test command per proof test path plus pnpm typecheck, and cite ts-aggregate and doc-distribution-guard as the repository gates that cover supporting suites and doc markers.",
    why: "Every page stating the old sync grammar, lane env, PM policy or lane-only peak residual would contradict the delivered behavior; existing suites already drive the production composition and the base-gone test files let preflight execute green vectors before implementation.", consequences: ["Doc pins assert the `sync --open` grammar/answer, lane token/TMPDIR/prompt guard, PM source/fetch denies and help, and non-lane peak parking; no page claims lane-only peak coverage covers outside-lane sessions.", "No new test file is declared; content-inventory allowances for new exports are updated in the phase that adds them.", "The five-package minor changeset carries the rollback plan; ts-aggregate and doc-distribution-guard are the quality/release gates."], status: "accepted"}
   openQuestions:
   - {id: "OQ-01", question: "Should merge automatically call sync --open after a landing instead of leaving it to one typed command?",
@@ -179,19 +179,19 @@ work:
             - "packages/core/src/index.ts"
             - "packages/core/src/app/index.ts"
             - "tests/structure/content-inventory.test.ts"
-          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-content-inventory"}]
+          verify: [{gate: "ts-aggregate"}]
         - id: "PH-01-S02"
           action: "Extend packages/cli/src/commands/sync.ts with the `--open` flag and runtime `open` method: accept `sync --open` with no positional and no --check, refuse a ref with --open, --open with --check, or non-boolean --open with input.value.rejected before any runtime call, and project exit 0 when every entry is synced/up-to-date/skipped with passing verification else user-validation; add bounded `renderOpenSyncText` in sync-text.ts and update its content-inventory allowance while keeping existing `renderSyncText` and single-ref behavior unchanged."
           paths:
             - "packages/cli/src/commands/sync.ts"
             - "packages/cli/src/output/sync-text.ts"
             - "tests/structure/content-inventory.test.ts"
-          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-sync-answer"}]
+          verify: [{gate: "ts-aggregate"}]
         - id: "PH-01-S03"
           action: "In packages/cli/src/production.ts add the sync runtime `open` method: select active dispatch lanes with a recorded worktree path union open delivery requests from one `listDeliveryRequests(TRUTH_PROVIDER_LIMIT, {includeGateFacts: true})` page mapped by branch convention, mark saturation/truncation, join candidates to latest recorded lane worktree paths, drive `runOpenSync` with per-lane `runLaneSync` in that worktree and a per-worktree gate-run ports factory calling `runGateRun` at tier full on the synced head, and keep the single-ref `run` path unchanged."
           paths:
             - "packages/cli/src/production.ts"
-          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-sync-usecase"}]
+          verify: [{gate: "ts-aggregate"}]
         - id: "PH-01-S04"
           action: "Extend existing suites: tests/behaviour/dispatch-sync-command.test.ts with TC-01 runOpenSync cases; tests/structure/dispatch-sync-answer.test.ts with TC-02 grammar/render/exit cases; tests/behaviour/dispatch-sync-real-git.test.ts with TC-03 real-git open-lane sync after a landing; tests/behaviour/merge-production-composition.test.ts with TC-04 production `sync --open` mount over a scripted provider page; keep every delivered case green."
           paths:
@@ -199,8 +199,8 @@ work:
             - "tests/structure/dispatch-sync-answer.test.ts"
             - "tests/behaviour/dispatch-sync-real-git.test.ts"
             - "tests/behaviour/merge-production-composition.test.ts"
-          verify: [{cite: "cmd-sync-usecase"}, {cite: "cmd-sync-answer"}, {cite: "cmd-sync-real-git"}, {cite: "cmd-merge-production"}, {cite: "cmd-typecheck"}]
-      verify: [{cite: "cmd-typecheck"}, {cite: "cmd-content-inventory"}, {cite: "cmd-sync-usecase"}, {cite: "cmd-sync-answer"}, {cite: "cmd-sync-real-git"}, {cite: "cmd-merge-production"}]
+          verify: [{gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-sync-usecase"}, {cite: "cmd-sync-answer"}, {cite: "cmd-sync-real-git"}, {cite: "cmd-merge-production"}]
       dependsOn: []
       handover:
         required: false
@@ -215,12 +215,15 @@ work:
         - "packages/cli/src/commands/dispatch.ts"
         - ".opencode/opencode.jsonc"
         - "tests/fixtures/harness/config/default.resolved.json"
+        - "tests/fixtures/harness/default-spawn.ts"
         - "tests/behaviour/harness-config.test.ts"
         - "tests/behaviour/config-cli.test.ts"
         - "tests/structure/harness-environment-marker.test.ts"
         - "tests/behaviour/credential-lane-model-only-proof.test.ts"
         - "tests/behaviour/harness-spawn-credential.test.ts"
         - "tests/behaviour/dispatch-production-worktree.test.ts"
+        - "tests/behaviour/dispatch-harness-default-spawn.test.ts"
+        - "tests/behaviour/dispatch-harness-default-detail.test.ts"
         - "tests/structure/harness-seat-binding-config.test.ts"
         - "tests/conformance/dispatch/dispatch-operator-grammar.test.ts"
         - "tests/behaviour/dispatch-resume-recovery.test.ts"
@@ -234,34 +237,37 @@ work:
             - "packages/core/src/config/defaults.ts"
             - "packages/cli/src/production.ts"
             - ".opencode/opencode.jsonc"
-          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-harness-config"}, {cite: "cmd-spawn-credential"}]
+          verify: [{gate: "ts-aggregate"}]
         - id: "PH-02-S02"
           action: "In packages/cli/src/commands/dispatch.ts reject a --resume-prompt value containing a command-position shell source or dot invocation of a path whose basename is env.sh with input.value.rejected and a clear summary naming the shell source prefix and that the lane environment already provides the variables, before any runtime call; accept prompts without that invocation and keep built lifecycle/prep prompts unchanged."
           paths:
             - "packages/cli/src/commands/dispatch.ts"
-          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-dispatch-grammar"}, {cite: "cmd-resume-recovery"}]
+          verify: [{gate: "ts-aggregate"}]
         - id: "PH-02-S03"
-          action: "Update the shipped default pins and fixtures: default.resolved.json, harness-config.test.ts, config-cli.test.ts, harness-environment-marker.test.ts, credential-lane-model-only-proof.test.ts, harness-seat-binding-config.test.ts (declared MCP token exception), and give the production session fixtures that spawn without injected credentials (dispatch-production-worktree.test.ts, seat-binding-admission.test.ts, coordinator-production-session.test.ts, loop-production-session.test.ts) a token environment or credentials port; extend dispatch-production-worktree.test.ts with TC-06 token credential mapping/TMPDIR/PATH and fail-closed missing credential cases."
+          action: "Update the shipped default pins and fixtures: default.resolved.json, harness-config.test.ts, config-cli.test.ts, harness-environment-marker.test.ts, credential-lane-model-only-proof.test.ts, harness-seat-binding-config.test.ts (declared MCP token exception), tests/fixtures/harness/default-spawn.ts (synthetic GITHUB_TOKEN material and expected child keys) and the dispatch-harness-default-spawn/detail suites that read the shipped defaults; give the production session fixtures that spawn without injected credentials (dispatch-production-worktree.test.ts, seat-binding-admission.test.ts, coordinator-production-session.test.ts, loop-production-session.test.ts) a token environment or credentials port; extend dispatch-production-worktree.test.ts with TC-06 token credential mapping/TMPDIR/PATH and fail-closed missing credential cases."
           paths:
             - "tests/fixtures/harness/config/default.resolved.json"
+            - "tests/fixtures/harness/default-spawn.ts"
             - "tests/behaviour/harness-config.test.ts"
             - "tests/behaviour/config-cli.test.ts"
             - "tests/structure/harness-environment-marker.test.ts"
             - "tests/behaviour/credential-lane-model-only-proof.test.ts"
             - "tests/behaviour/harness-spawn-credential.test.ts"
             - "tests/behaviour/dispatch-production-worktree.test.ts"
+            - "tests/behaviour/dispatch-harness-default-spawn.test.ts"
+            - "tests/behaviour/dispatch-harness-default-detail.test.ts"
             - "tests/structure/harness-seat-binding-config.test.ts"
             - "tests/behaviour/seat-binding-admission.test.ts"
             - "tests/structure/coordinator-production-session.test.ts"
             - "tests/structure/loop-production-session.test.ts"
-          verify: [{cite: "cmd-harness-config"}, {cite: "cmd-config-cli"}, {cite: "cmd-harness-marker"}, {cite: "cmd-credential-lane-proof"}, {cite: "cmd-spawn-credential"}, {cite: "cmd-worktree-production"}, {cite: "cmd-seat-binding-config"}, {cite: "cmd-typecheck"}]
+          verify: [{gate: "ts-aggregate"}]
         - id: "PH-02-S04"
           action: "Extend tests/conformance/dispatch/dispatch-operator-grammar.test.ts (TC-07 poisoned-runtime prompt rejection matrix and accepted control) and tests/behaviour/dispatch-resume-recovery.test.ts (TC-08 production dispatch rejection with zero spawns and control path); keep every delivered case green."
           paths:
             - "tests/conformance/dispatch/dispatch-operator-grammar.test.ts"
             - "tests/behaviour/dispatch-resume-recovery.test.ts"
-          verify: [{cite: "cmd-dispatch-grammar"}, {cite: "cmd-resume-recovery"}, {cite: "cmd-typecheck"}]
-      verify: [{cite: "cmd-typecheck"}, {cite: "cmd-harness-config"}, {cite: "cmd-config-cli"}, {cite: "cmd-harness-marker"}, {cite: "cmd-credential-lane-proof"}, {cite: "cmd-spawn-credential"}, {cite: "cmd-worktree-production"}, {cite: "cmd-seat-binding-config"}, {cite: "cmd-dispatch-grammar"}, {cite: "cmd-resume-recovery"}]
+          verify: [{gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-harness-config"}, {cite: "cmd-worktree-production"}, {cite: "cmd-dispatch-grammar"}, {cite: "cmd-resume-recovery"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
@@ -279,18 +285,18 @@ work:
           action: "In packages/cli/src/production.ts add optional `sessionPeakDelay?: (ms: number) => Promise<void>` to ProductionCompositionFacts with an unref'd timer default; add a composition helper that reads the configured base profile (`provider.profiles.preferenceChain.base`) and its effective peak rules, evaluates `peakWindowOpenAt(rules, nowMs(), productionZoneFactsFor())`, and while open awaits `sessionPeakDelay(max(1, Date.parse(windowEnd) - nowMs()))` then re-evaluates; call it before coordinator runSessionEffect spawn and resume port calls and before loop spawn and resume port calls (never for attach/liveness), leaving no-window/no-base/disabled cases immediate and writing no queue park record."
           paths:
             - "packages/cli/src/production.ts"
-          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-coordinator-session"}, {cite: "cmd-loop-session"}]
+          verify: [{gate: "ts-aggregate"}]
         - id: "PH-03-S02"
           action: "Extend tests/structure/coordinator-production-session.test.ts with TC-09: write the weekday peak profile config, inject a moving clock and sessionPeakDelay recorder, assert coordinator spawn and resume wait 360000 ms from Monday 01:00Z and start only at/after 01:06Z with zero starter calls before, and assert immediate start with zero waits outside the window/no rules while attach and liveness stay un-gated."
           paths:
             - "tests/structure/coordinator-production-session.test.ts"
-          verify: [{cite: "cmd-coordinator-session"}, {cite: "cmd-typecheck"}]
+          verify: [{gate: "ts-aggregate"}]
         - id: "PH-03-S03"
           action: "Extend tests/structure/loop-production-session.test.ts with TC-10: configure a base profile with the weekday peak window and a CEO seat, inject the moving clock and sessionPeakDelay recorder, assert loop spawn and resume wait 360000 ms from Monday 01:00Z and call the harness starter only after 01:06Z, and assert an outside-window start has zero waits while the loop record/exit contract stays green."
           paths:
             - "tests/structure/loop-production-session.test.ts"
-          verify: [{cite: "cmd-loop-session"}, {cite: "cmd-typecheck"}]
-      verify: [{cite: "cmd-typecheck"}, {cite: "cmd-coordinator-session"}, {cite: "cmd-loop-session"}]
+          verify: [{gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-coordinator-session"}, {cite: "cmd-loop-session"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
@@ -311,12 +317,12 @@ work:
             - ".opencode/agents/pm.md"
             - "tests/fixtures/agent-permissions/roster.json"
             - "tests/checks/pm-seat-permissions.test.ts"
-          verify: [{cite: "cmd-pm-seat"}]
+          verify: [{gate: "ts-aggregate"}]
         - id: "PH-04-S02"
           action: "Regenerate the Claude Code plugin with `scripts/build-claude-plugin.sh` so `.ados-claude/agents/pm.md` mirrors the updated definition, never hand-editing the generated tree, and keep the plugin currency check green."
           paths:
             - ".ados-claude/agents/pm.md"
-          verify: [{cite: "cmd-plugin-current"}, {cite: "cmd-pm-seat"}]
+          verify: [{gate: "ts-aggregate"}]
       verify: [{cite: "cmd-pm-seat"}, {cite: "cmd-plugin-current"}]
       dependsOn: ["PH-01", "PH-02"]
       handover:
@@ -368,32 +374,26 @@ work:
           action: "Add the GH-541 case to tests/checks/doc-conformance.test.ts (TC-13) asserting the reconciled sentences, absence of lane-only peak overclaim, sync reference page tokens and the five-package minor changeset with rollback plan; keep the suite green."
           paths:
             - "tests/checks/doc-conformance.test.ts"
-          verify: [{cite: "cmd-doc-conformance"}, {gate: "doc-distribution-guard"}]
+          verify: [{gate: "doc-distribution-guard"}]
         - id: "PH-05-S03"
           action: "Add `.changeset/gh-541-landing-tail-resync-lane-env-peak-policy-minor.md` naming @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor, summarizing the three scopes and the rollback plan; record spec reconciliation and release metadata complete and leave `ts-aggregate` as the quality-gates obligation."
           paths:
             - {path: ".changeset/gh-541-landing-tail-resync-lane-env-peak-policy-minor.md", edit: "add"}
-          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-doc-conformance"}, {gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}]
-      verify: [{cite: "cmd-typecheck"}, {cite: "cmd-doc-conformance"}, {gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}]
+          verify: [{gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-doc-conformance"}, {gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-01", "PH-02", "PH-03", "PH-04"]
       handover:
         required: true
         nextInputs: ["spec reconciliation complete across declared docs, reference page and doc pins", "five-package minor changeset shipped with rollback plan", "ts-aggregate and doc-distribution-guard are the quality/release obligations"]
       executor: "doc-syncer"
   commands:
-    - {name: "cmd-content-inventory", spec: {argv: ["bun", "test", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-sync-usecase", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-sync-command.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-sync-answer", spec: {argv: ["bun", "test", "tests/structure/dispatch-sync-answer.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-sync-real-git", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-sync-real-git.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-merge-production", spec: {argv: ["bun", "test", "tests/behaviour/merge-production-composition.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-harness-config", spec: {argv: ["bun", "test", "tests/behaviour/harness-config.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-config-cli", spec: {argv: ["bun", "test", "tests/behaviour/config-cli.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-harness-marker", spec: {argv: ["bun", "test", "tests/structure/harness-environment-marker.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-credential-lane-proof", spec: {argv: ["bun", "test", "tests/behaviour/credential-lane-model-only-proof.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-spawn-credential", spec: {argv: ["bun", "test", "tests/behaviour/harness-spawn-credential.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-worktree-production", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-production-worktree.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-seat-binding-config", spec: {argv: ["bun", "test", "tests/structure/harness-seat-binding-config.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-dispatch-grammar", spec: {argv: ["bun", "test", "tests/conformance/dispatch/dispatch-operator-grammar.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-resume-recovery", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-resume-recovery.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-coordinator-session", spec: {argv: ["bun", "test", "tests/structure/coordinator-production-session.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
@@ -413,6 +413,6 @@ flags:
     - {id: "RSK-06", statement: "The source-prefix prompt detector could reject a legitimate prompt or miss a chained source invocation.", mitigation: "The detector matches only a command-position `source`/`.` invocation of an `env.sh` basename with optional quotes, is exercised with plain, absolute, quoted and chained cases plus an accepted source-code control, and runs in the dispatch handler before any runtime call."}
     - {id: "RSK-07", statement: "Non-lane peak clearance waits in-process on the base profile's rules and could wait or skip unexpectedly on unknown zones, overlapping windows or fallback-only policies.", mitigation: "It uses the delivered `peakWindowOpenAt` day/buffer/window-end semantics with production zone facts and re-evaluates after each wait; weekday regression and outside-window controls cover both coordinator and loop; fallback-only and internal subagent limits are recorded as open-question defaults."}
 notes:
-  - {name: "implementation-seams", readBy: ["pm", "coder", "readiness-reviewer", "reviewer"], text: "PH-01: `sync --open` is mounted on the existing sync runtime (`SyncCommandRuntime` gains an `open` method) and the production composition builds a per-worktree `GateRunPorts` from the existing factory pattern so `runGateRun` evaluates the lane worktree head, not main; only a `synced` entry verifies, and verification uses `mode: reuse` through `decideGateReuse` or `mode: run` at tier full. `OPEN_SYNC_MAX_CANDIDATES = STATUS_SOURCE_ITEM_LIMIT` (100). PH-02: `harnessEnvironmentEntries` resolves only the declared `github-read` reference to `trackerReference`; other credentialRefs keep the delivered literal mapping. `buildHarnessEnvironment` record always supplies absolute `TMPDIR` (active lane gateTemporaryDirectory else `temporaryRoot`, created mode 0700). `.opencode/opencode.jsonc` is not a protected path; `harness-seat-binding-config.test.ts` keeps its other comparisons and adds a declared exception for the MCP token reference. Production session tests without injected credentials need a token environment (`GITHUB_TOKEN`) or credentials port. PH-03: do not gate lane dispatch spawn/watch with the non-lane clearance; gate only coordinator `runSessionEffect` spawn/resume and loop spawn/resume, resolving `provider.profiles.preferenceChain.base` rules directly from project configuration (not `resolveProfileContext`, which refuses an open-window profile). PH-05: reconcile the supervision pages and test specs alongside the sync/peak/config/harness/agents docs and `.opencode/README.md`; feature-cli-entrypoint's single-verb sync sentence is contradicted by `--open` and must move with the grammar."}
-  - {name: "verify-and-preflight", readBy: ["coder", "readiness-reviewer", "reviewer"], text: "Every cited command names one existing base test file path (`bun test <path>`) or `pnpm typecheck`, so preflight executes green suites on the base. New proof cases extend those files; no new test file path is declared. `tests/checks/doc-conformance.test.ts`, closure/inventory allowances and plugin regeneration are verified in their phases; `scripts/build-claude-plugin.sh` is a coder action, not a contract command vector. `ts-aggregate` is `pnpm check` and `doc-distribution-guard` is the repository doc-marker script; both are cited as gates in PH-05. PH-01 updates the content-inventory executable allowances for the new `runOpenSync`/open-sync types and `renderOpenSyncText` exports; no new source file is added."}
+  - {name: "implementation-seams", readBy: ["pm", "coder", "readiness-reviewer", "reviewer"], text: "PH-01: `sync --open` is mounted on the existing sync runtime (`SyncCommandRuntime` gains an `open` method) and the production composition builds a per-worktree `GateRunPorts` from the existing factory pattern so `runGateRun` evaluates the lane worktree head, not main; only a `synced` entry verifies, and verification uses `mode: reuse` through `decideGateReuse` or `mode: run` at tier full. `OPEN_SYNC_MAX_CANDIDATES = STATUS_SOURCE_ITEM_LIMIT` (100). PH-02: `harnessEnvironmentEntries` resolves only the declared `github-read` reference to `trackerReference`; other credentialRefs keep the delivered literal mapping. `buildHarnessEnvironment` record always supplies absolute `TMPDIR` (active lane gateTemporaryDirectory else `temporaryRoot`, created mode 0700). `.opencode/opencode.jsonc` is not a protected path; `harness-seat-binding-config.test.ts` keeps its other comparisons and adds a declared exception for the MCP token reference. Production session tests without injected credentials need a token environment (`GITHUB_TOKEN`) or credentials port; `tests/fixtures/harness/default-spawn.ts` and the two dispatch-harness-default suites must provide synthetic GITHUB_TOKEN material and update expected child keys. PH-03: do not gate lane dispatch spawn/watch with the non-lane clearance; gate only coordinator `runSessionEffect` spawn/resume and loop spawn/resume, resolving `provider.profiles.preferenceChain.base` rules directly from project configuration (not `resolveProfileContext`, which refuses an open-window profile). PH-05: reconcile the supervision pages and test specs alongside the sync/peak/config/harness/agents docs and `.opencode/README.md`; feature-cli-entrypoint's single-verb sync sentence is contradicted by `--open` and must move with the grammar."}
+  - {name: "verify-and-preflight", readBy: ["coder", "readiness-reviewer", "reviewer"], text: "Work commands define only the thirteen proof test suites (`bun test <existing base path>`) plus `pnpm typecheck`, all executed once as command definitions and once where the owning phase verify cites them, so preflight stays bounded and executes green base suites. Supporting suites updated for shipped-default pins, seat-binding config, config-cli, marker, credential proof, spawn credential and inventory are verified through the `ts-aggregate` gate on every step; `doc-distribution-guard` and `ts-aggregate` are the repository gates cited in PH-05. No new test file path is declared. `scripts/build-claude-plugin.sh` is a coder action, not a contract command vector. PH-01 updates content-inventory allowances; no new source file is added."}
   - {name: "flags-and-owner-gate", readBy: ["pm", "readiness-reviewer", "reviewer"], text: "Flags: `contract classify --paths packages/core/src/**,packages/cli/src/**,.opencode/agents/**,tests/**,doc/**,scripts/**,.changeset/** --role pm` proposed thin-coverage (role pm), protected-path (role owner), irreversible (role owner) and first-of-a-kind (history proposal, not path-matched); nothing was confirmed by this contract author and stored `flags.active` stays empty until PM confirms via `jaiship contract classify --confirm ... --role pm` (GH-480 precedent permits PM confirmation of thin-coverage; protected-path and irreversible require the owner, whose gates are materialized with `blockers sync` and signed at dod/pr). Risks RSK-01..07 are recorded in `flags.risks`. Rollback plan: revert the single change commit; no persisted state format, record schema or migration changes. data, security, contract and environment-bound are not active."}
