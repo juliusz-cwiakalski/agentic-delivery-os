@@ -30,13 +30,21 @@ export const parseStateServiceLock = (text: string): StateServiceLockRecord | un
     return undefined;
   }
   if (!isRecord(parsed)) return undefined;
-  const { token, pid, processStartMs, buildId, acquiredAtMs } = parsed;
+  const { token, pid, processStartMs, buildId, acquiredAtMs, scope } = parsed;
   if (typeof token !== "string" || token.length === 0) return undefined;
   if (!isInteger(pid) || pid <= 0) return undefined;
   if (!isInteger(processStartMs)) return undefined;
   if (typeof buildId !== "string" || buildId.length === 0) return undefined;
   if (!isInteger(acquiredAtMs)) return undefined;
-  return { token, pid, processStartMs, buildId, acquiredAtMs };
+  if (scope !== undefined && (typeof scope !== "string" || scope.length === 0)) return undefined;
+  return {
+    token,
+    pid,
+    processStartMs,
+    buildId,
+    acquiredAtMs,
+    ...(scope === undefined ? {} : { scope }),
+  };
 };
 
 /** Serialize one lock record as an LF-terminated JSON document. */

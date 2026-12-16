@@ -92,7 +92,10 @@ export type DaemonRuntimePorts = {
           readonly detail?: string;
         }
     >;
-    readonly stop: () => Promise<unknown>;
+    readonly stop: () => Promise<
+      | { readonly ok: true }
+      | { readonly ok: false; readonly code?: string; readonly detail?: string }
+    >;
   };
 };
 
@@ -491,16 +494,34 @@ export const createDaemonRuntime = (ports: DaemonRuntimePorts): DaemonRuntime =>
       if (!appended.ok) return { ok: false, code: appended.code, detail: appended.path };
       await server?.stop();
       server = undefined;
+      let serviceStopFailure:
+        | { readonly code?: string; readonly detail?: string }
+        | undefined;
       if (ports.stateService !== undefined) {
         try {
-          await ports.stateService.stop();
+          const stopped = await ports.stateService.stop();
+          if (!stopped.ok) {
+            serviceStopFailure = {
+              ...(stopped.code === undefined ? {} : { code: stopped.code }),
+              ...(stopped.detail === undefined ? {} : { detail: stopped.detail }),
+            };
+          }
         } catch {
-          // The daemon stop still completes; no escalation past the port exists.
+          serviceStopFailure = { code: "daemon.state-recovery-failed" };
         }
       }
       if (lockToken !== undefined) ports.lock.remove(lockToken);
       lockToken = undefined;
       state = undefined;
+      if (serviceStopFailure !== undefined) {
+        return {
+          ok: false,
+          code: serviceStopFailure.code ?? "daemon.state-recovery-failed",
+          ...(serviceStopFailure.detail === undefined
+            ? {}
+            : { detail: serviceStopFailure.detail }),
+        };
+      }
       return { ok: true, result: mode === "drain" ? "draining" : "stopped", detachedLanes };
     },
     state: () => state,

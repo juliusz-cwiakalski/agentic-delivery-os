@@ -5,10 +5,17 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createNodeProcessPort } from "../../packages/adapters/src/daemon/index";
+import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
 import { resolveBrandIdentity } from "../../packages/core/src/branding";
-import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
+import {
+  STATE_SCHEMA_VERSION,
+  STATE_SERVICE_LOCK_NAME,
+} from "../../packages/core/src/contracts/index";
+import { daemonScopeDigest } from "../../packages/core/src/domain/daemon-lock";
 import { buildRecord } from "../../packages/core/src/state/ledger";
+import { acquireStateServiceLock } from "../../packages/core/src/state/service/index";
 import { productionStateRoot } from "../fixtures/daemon/mount-harness";
 import { runDoctorCli } from "../fixtures/doctor/harness";
 import { snapshotTree } from "../fixtures/install/home";
@@ -411,6 +418,90 @@ describe("TC-GH542-DOC-002 production composition mounts doctor with real state 
       expect(snapshotTree(stateRoot)).toEqual(beforeState);
       expect(snapshotTree(hostRoot)).toEqual(beforeHost);
       expect(snapshotTree(home)).toEqual(beforeHome);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("under a live holder for another project root the state check reports service not-running with the existing start hint and stays read-only", async () => {
+    const resolved = resolveBrandIdentity({ workingName: "jaiship" });
+    if (!resolved.ok) throw new Error("jaiship brand did not resolve");
+    const brand = resolved.value;
+    const stateDirEnv = `${brand.environmentPrefix.replace(/_+$/u, "").toUpperCase()}_STATE_DIR`;
+    const base = mkdtempSync(join(ROOT, "tmp/tmpdir/gh542-doctor-foreign-"));
+    try {
+      const repo = createRepository(base, "repo");
+      const home = join(base, "home");
+      const hostRoot = join(base, "host");
+      const otherRoot = join(base, "other-root");
+      for (const directory of [home, hostRoot, otherRoot]) {
+        mkdirSync(directory, { recursive: true, mode: 0o700 });
+        chmodSync(directory, 0o700);
+      }
+      const environment = { HOME: home, PATH: "/usr/bin", [stateDirEnv]: hostRoot };
+      const stateRoot = productionStateRoot({
+        environment,
+        cwd: repo,
+        homeDirectory: home,
+        brand,
+      });
+      mkdirSync(stateRoot, { recursive: true, mode: 0o700 });
+      chmodSync(stateRoot, 0o700);
+      writeFileSync(
+        join(stateRoot, "header.default.json"),
+        `${JSON.stringify({ schemaVersion: STATE_SCHEMA_VERSION })}\n`,
+        { mode: 0o600 },
+      );
+      writeFileSync(
+        join(stateRoot, "ledger.default.jsonl"),
+        `${JSON.stringify(buildRecord("park", "key-1", 1, { sequence: 1 }))}\n`,
+        { mode: 0o600 },
+      );
+      const program = createProductionComposer({
+        harnessVersionProbe: async () => ({
+          status: "answered" as const,
+          stdout: "opencode v2.3.2",
+        }),
+        environment,
+        cwd: repo,
+        homeDirectory: home,
+        workingName: brand.productName,
+      })(brand);
+      const definition = program.commands.doctor;
+      if (definition === undefined) throw new Error("doctor is not mounted");
+      const observedStart = createNodeProcessPort().startTimeMs?.(process.pid);
+      expect(observedStart).toBeDefined();
+      const acquired = acquireStateServiceLock(
+        createNodeServiceEdge(),
+        join(hostRoot, STATE_SERVICE_LOCK_NAME),
+        {
+          token: "doctor-lock",
+          pid: process.pid,
+          processStartMs: observedStart ?? 1,
+          buildId: "dev",
+          acquiredAtMs: Date.now(),
+          scope: daemonScopeDigest(otherRoot),
+        },
+      );
+      expect(acquired.state).toBe("acquired");
+      const beforeState = snapshotTree(stateRoot);
+      const outcome = (await definition.handler({
+        command: "doctor",
+        flags: {},
+        argv: ["doctor"],
+        positionals: [],
+        brand,
+      } as never)) as {
+        readonly data?: Record<string, unknown>;
+        readonly error?: { readonly report?: Record<string, unknown> };
+      };
+      const report = outcome.data ?? outcome.error?.report;
+      if (report === undefined) throw new Error("doctor outcome carried no report");
+      const check = stateOf(report);
+      expect(check.verdict).toBe("fail");
+      expect(String(check.detail)).toContain("service not-running");
+      expect(String(check.fixHint).toLowerCase()).toMatch(/state service start|daemon/u);
+      expect(snapshotTree(stateRoot)).toEqual(beforeState);
     } finally {
       rmSync(base, { recursive: true, force: true });
     }

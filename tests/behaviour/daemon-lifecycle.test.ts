@@ -3,19 +3,33 @@
  * and immediate stop without lane signals, and the state-first stop matrix.
  */
 import { describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:net";
 import { join } from "node:path";
+import { createNodeProcessPort } from "../../packages/adapters/src/daemon/index";
 import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
 import type { StateServiceCommandRuntime } from "../../packages/cli/src/commands/state-service";
+import { buildTokenOf, injectedBuildIdentity } from "../../packages/cli/src/build-identity";
 import {
   createDaemonCommandRuntime,
   type DaemonComposition,
 } from "../../packages/cli/src/daemon-compose";
+import { createProductionComposer } from "../../packages/cli/src/production";
 import {
   createStateServiceRuntime,
   type StateServiceComposition,
 } from "../../packages/cli/src/service-main";
 import {
+  appendDaemonHeartbeat,
+  appendDaemonInstance,
   appendDaemonLane,
   createDaemonRuntime,
   readDaemonHeartbeat,
@@ -27,25 +41,37 @@ import {
   stateServiceUnitName,
 } from "../../packages/core/src/app/state-service-supervisor";
 import {
+  DAEMON_HEARTBEAT_PAYLOAD_SCHEMA,
+  DAEMON_INSTANCE_PAYLOAD_SCHEMA,
   DAEMON_LANE_PAYLOAD_SCHEMA,
   type DaemonClockPort,
   type DaemonProcessPort,
   type DaemonRecoveryPort,
   type DaemonSettings,
   type LaneExecutorPort,
+  STATE_PROTOCOL_VERSION,
+  STATE_SCHEMA_VERSION,
   STATE_SERVICE_LOCK_NAME,
+  STATE_SERVICE_SOCKET_NAME,
+  type StateServiceFrame,
   type StateStoreIdentity,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
+import { resolveBrandIdentity } from "../../packages/core/src/branding";
+import { daemonScopeDigest } from "../../packages/core/src/domain/daemon-lock";
 import { createDaemonLockPort } from "../../packages/core/src/state/index";
+import { buildRecord } from "../../packages/core/src/state/ledger";
 import {
   acquireStateServiceLock,
   createStateServiceEngine,
   createStateServiceGroupCommitWriter,
+  encodeStateServiceFrame,
   readStateServiceLock,
   releaseStateServiceLock,
 } from "../../packages/core/src/state/service/index";
+import { productionStateRoot } from "../fixtures/daemon/mount-harness";
 import { createMemoryTransportPair } from "../fixtures/daemon/transport/pair";
+import { createRepository } from "../fixtures/projects/temp-repos";
 import {
   createTestEdge,
   makeIdentity,
@@ -605,10 +631,23 @@ const writeServiceLock = (
     readonly processStartMs: number;
     readonly buildId: string;
     readonly acquiredAtMs: number;
+    /** A string is the explicit scope; null omits the member; absent is own scope. */
+    readonly scope?: string | null;
   },
 ): void => {
   rmSync(composition.lockPath, { force: true });
-  const acquired = acquireStateServiceLock(createNodeServiceEdge(), composition.lockPath, record);
+  const scope =
+    record.scope === null
+      ? undefined
+      : (record.scope ?? daemonScopeDigest(composition.primaryRoot));
+  const acquired = acquireStateServiceLock(createNodeServiceEdge(), composition.lockPath, {
+    token: record.token,
+    pid: record.pid,
+    processStartMs: record.processStartMs,
+    buildId: record.buildId,
+    acquiredAtMs: record.acquiredAtMs,
+    ...(scope === undefined ? {} : { scope }),
+  });
   if (acquired.state !== "acquired") throw new Error("fixture state-service lock not acquired");
 };
 
@@ -646,6 +685,7 @@ const recordingProcess = (handlers: {
     signal: "SIGTERM" | "SIGINT" | "SIGKILL",
   ) => { readonly ok: boolean; readonly detail?: string };
   readonly isAlive?: (pid: number) => boolean;
+  readonly startTimeMs?: (pid: number) => number | undefined;
 }) => {
   const spawnRequests: Array<Parameters<DaemonProcessPort["spawnDetached"]>[0]> = [];
   const signals: Array<{
@@ -662,17 +702,21 @@ const recordingProcess = (handlers: {
       return handlers.signal?.(pid, signal) ?? { ok: true };
     },
     isAlive: (pid) => handlers.isAlive?.(pid) ?? true,
+    startTimeMs: (pid) => handlers.startTimeMs?.(pid) ?? 1,
   };
   return { port, spawnRequests, signals };
 };
 
 const lifecycleComposition = (input: {
   readonly stateRoot: string;
+  readonly serviceRoot: string;
   readonly hostRoot: string;
   readonly repoDir: string;
   readonly buildId: string;
   readonly serviceRuntime: Pick<StateServiceCommandRuntime, "status" | "migrate">;
-  readonly socketProbe: () => Promise<boolean>;
+  readonly socketProbe: () => Promise<
+    { readonly ok: true; readonly root: string } | { readonly ok: false; readonly root?: string }
+  >;
   readonly clock: DaemonClockPort;
   readonly processPort: DaemonProcessPort;
   readonly storeWrap?: (store: StateStorePort) => StateStorePort;
@@ -687,7 +731,7 @@ const lifecycleComposition = (input: {
     lock,
     settings: settings(input.stateRoot),
     restartBound: 3,
-    stateDirectory: input.stateRoot,
+    stateDirectory: input.serviceRoot,
     stateDirectoryEnvironmentValue: input.hostRoot,
     workingDirectory: input.repoDir,
     unit: "ados.service",
@@ -730,22 +774,16 @@ const lifecycleComposition = (input: {
 };
 
 describe("GH-542 daemon-owned state-service lifecycle", () => {
-  test("an absent service starts with the same binding and workdir, and readiness requires lock, socket and migrated verdict after a not-migrated store", async () => {
+  test("an absent service starts with the same binding and workdir, and readiness requires only the own-root lock record and socket probe", async () => {
     const base = newLifecycleBase("gh542-absent");
     try {
       const serviceComposition = buildServiceComposition(base.hostRoot, base.serviceRoot);
       seedServiceLedger(serviceComposition, 2);
       const real = createStateServiceRuntime(serviceComposition);
       const counted = serviceRuntimeWithCounters(real);
-      const clock = steppingClock();
       const alive = new Set<number>();
       const spawnedPid = 5_001;
       let socketReady = false;
-      let sleeps = 0;
-      clock.setOnSleep(async () => {
-        sleeps += 1;
-        if (sleeps === 2) await real.migrate({ dryRun: false });
-      });
       const processPort = recordingProcess({
         spawn: () => {
           alive.add(spawnedPid);
@@ -776,8 +814,8 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         ...base,
         buildId: LIFECYCLE_BUILD,
         serviceRuntime: counted.runtime,
-        socketProbe: async () => socketReady,
-        clock,
+        socketProbe: async () => (socketReady ? { ok: true, root: base.serviceRoot } : { ok: false }),
+        clock: steppingClock(),
         processPort: processPort.port,
       });
       const started = await runtime.start({ foreground: false });
@@ -788,9 +826,9 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       expect([...(request?.args ?? [])]).toEqual(["state", "service", "start", "--foreground"]);
       expect(request?.environment).toEqual({ JAISHIP_STATE_DIR: base.hostRoot });
       expect(request?.cwd).toBe(base.repoDir);
-      expect(sleeps).toBeGreaterThanOrEqual(2);
-      expect(counted.statusCalls()).toBeGreaterThanOrEqual(2);
-      expect(existsSync(serviceComposition.migrationPath)).toBe(true);
+      // Readiness polls only the lock record and the socket probe; there is no
+      // pre-spawn or post-listen status verdict read.
+      expect(counted.statusCalls()).toBe(0);
       expect(serviceLockOf(serviceComposition)?.buildId).toBe(LIFECYCLE_BUILD);
       expect(serviceLockOf(serviceComposition)?.token).toBe("svc-token");
       const stopped = await runtime.stop({ mode: "immediate" });
@@ -838,7 +876,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         ...base,
         buildId: LIFECYCLE_BUILD,
         serviceRuntime: counted.runtime,
-        socketProbe: async () => true,
+        socketProbe: async () => ({ ok: true, root: base.serviceRoot }),
         clock: steppingClock(),
         processPort: processPort.port,
       });
@@ -849,6 +887,9 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       expect(counted.statusCalls()).toBe(0);
       expect(counted.migrateCalls()).toBe(0);
       expect(serviceLockOf(serviceComposition)?.token).toBe("same-token");
+      expect(serviceLockOf(serviceComposition)?.scope).toBe(
+        daemonScopeDigest(base.serviceRoot),
+      );
       const stopped = await runtime.stop({ mode: "immediate" });
       expect("data" in stopped).toBe(true);
       expect(processPort.signals).toEqual([{ pid: 5_002, signal: "SIGTERM" }]);
@@ -900,7 +941,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         serviceRuntime: counted.runtime,
         socketProbe: async () => {
           probeCalls += 1;
-          return probeCalls >= 3;
+          return probeCalls >= 3 ? { ok: true, root: base.serviceRoot } : { ok: false };
         },
         clock: steppingClock(),
         processPort: processPort.port,
@@ -909,7 +950,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       expect("data" in started).toBe(true);
       expect(processPort.spawnRequests).toHaveLength(1);
       expect(probeCalls).toBe(3);
-      expect(counted.statusCalls()).toBe(1);
+      expect(counted.statusCalls()).toBe(0);
       const stopped = await runtime.stop({ mode: "immediate" });
       expect("data" in stopped).toBe(true);
     } finally {
@@ -941,7 +982,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         ...base,
         buildId: LIFECYCLE_BUILD,
         serviceRuntime: counted.runtime,
-        socketProbe: async () => false,
+        socketProbe: async () => ({ ok: false }),
         clock,
         processPort: processPort.port,
       });
@@ -1018,7 +1059,8 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         ...base,
         buildId: LIFECYCLE_BUILD,
         serviceRuntime: counted.runtime,
-        socketProbe: async () => socketReady,
+        socketProbe: async () =>
+          socketReady ? { ok: true, root: base.serviceRoot } : { ok: false },
         clock: steppingClock(),
         processPort: processPort.port,
       });
@@ -1067,7 +1109,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         ...base,
         buildId: LIFECYCLE_BUILD,
         serviceRuntime: counted.runtime,
-        socketProbe: async () => false,
+        socketProbe: async () => ({ ok: false }),
         clock,
         processPort: processPort.port,
       });
@@ -1091,7 +1133,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     }
   });
 
-  test("empty or migrated readiness expiry fails ensure, releases the daemon lock and names the remedy", async () => {
+  test("a spawned service that exits before ready fails ensure, releases the daemon lock and names the remedy", async () => {
     const base = newLifecycleBase("gh542-readiness-timeout");
     try {
       const serviceComposition = buildServiceComposition(base.hostRoot, base.serviceRoot);
@@ -1100,18 +1142,77 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       const migrated = await real.migrate({ dryRun: false });
       expect("data" in migrated).toBe(true);
       const counted = serviceRuntimeWithCounters(real);
-      const clock = steppingClock();
-      const startedAt = clock.nowMs();
       const spawnedPid = 7_001;
       const processPort = recordingProcess({
         spawn: () => ({ pid: spawnedPid }),
-        isAlive: (pid) => pid === spawnedPid,
+        isAlive: () => false,
       });
       const { runtime, store } = lifecycleComposition({
         ...base,
         buildId: LIFECYCLE_BUILD,
         serviceRuntime: counted.runtime,
-        socketProbe: async () => false,
+        socketProbe: async () => ({ ok: false }),
+        clock: steppingClock(),
+        processPort: processPort.port,
+      });
+      const started = await runtime.start({ foreground: false });
+      expect("error" in started).toBe(true);
+      if ("error" in started) {
+        expect(started.error.code).toBe("state.service.unavailable");
+        const summary = (started.error.summary ?? "").toLowerCase();
+        expect(summary).toContain("state service migrate");
+        expect(summary).toContain("state verify and state salvage");
+      }
+      expect(processPort.spawnRequests).toHaveLength(1);
+      expect(processPort.signals).toHaveLength(0);
+      expect(counted.statusCalls()).toBe(0);
+      expect(existsSync(join(base.stateRoot, "daemon.lock"))).toBe(false);
+      const instance = readDaemonInstance(store);
+      expect(instance.ok && instance.latest?.operation).toBe("released");
+    } finally {
+      removeRoot(base.root);
+    }
+  });
+
+  test("a spawned service that releases its lock before ready fails ensure with the named remedy", async () => {
+    const base = newLifecycleBase("gh542-lock-release");
+    try {
+      const serviceComposition = buildServiceComposition(base.hostRoot, base.serviceRoot);
+      const clock = steppingClock();
+      const spawnedPid = 7_101;
+      const alive = new Set<number>();
+      let lockWritten = false;
+      clock.setOnSleep(() => {
+        if (lockWritten) {
+          releaseStateServiceLock(
+            createNodeServiceEdge(),
+            serviceComposition.lockPath,
+            "released-token",
+          );
+        }
+      });
+      const processPort = recordingProcess({
+        spawn: () => {
+          alive.add(spawnedPid);
+          writeServiceLock(serviceComposition, {
+            token: "released-token",
+            pid: spawnedPid,
+            processStartMs: 1,
+            buildId: LIFECYCLE_BUILD,
+            acquiredAtMs: 1,
+          });
+          lockWritten = true;
+          return { pid: spawnedPid };
+        },
+        isAlive: (pid) => alive.has(pid),
+      });
+      const real = createStateServiceRuntime(serviceComposition);
+      const counted = serviceRuntimeWithCounters(real);
+      const { runtime, store } = lifecycleComposition({
+        ...base,
+        buildId: LIFECYCLE_BUILD,
+        serviceRuntime: counted.runtime,
+        socketProbe: async () => ({ ok: false }),
         clock,
         processPort: processPort.port,
       });
@@ -1120,17 +1221,53 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       if ("error" in started) {
         expect(started.error.code).toBe("state.service.unavailable");
         const summary = (started.error.summary ?? "").toLowerCase();
-        expect(summary).toContain("did not become ready within 5000 ms");
-        expect(summary).toContain("state service stop");
-        expect(summary).toContain("retry");
+        expect(summary).toContain("state service migrate");
       }
-      expect(clock.elapsedSince(startedAt)).toBeGreaterThanOrEqual(5_000);
-      expect(processPort.spawnRequests).toHaveLength(1);
-      expect(processPort.signals).toHaveLength(0);
+      expect(counted.statusCalls()).toBe(0);
       expect(existsSync(join(base.stateRoot, "daemon.lock"))).toBe(false);
       const instance = readDaemonInstance(store);
       expect(instance.ok && instance.latest?.operation).toBe("released");
-      expect(existsSync(serviceComposition.migrationPath)).toBe(true);
+    } finally {
+      removeRoot(base.root);
+    }
+  });
+
+  test("readiness rejects a socket status answer whose root is not the daemon project root", async () => {
+    const base = newLifecycleBase("gh542-root-mismatch");
+    try {
+      const serviceComposition = buildServiceComposition(base.hostRoot, base.serviceRoot);
+      writeServiceLock(serviceComposition, {
+        token: "same-token",
+        pid: 7_201,
+        processStartMs: 1,
+        buildId: LIFECYCLE_BUILD,
+        acquiredAtMs: 1,
+      });
+      const clock = steppingClock();
+      const processPort = recordingProcess({
+        spawn: () => ({ code: "daemon.state-recovery-failed" }),
+        isAlive: () => true,
+        signal: () => ({ ok: true }),
+      });
+      const real = createStateServiceRuntime(serviceComposition);
+      const counted = serviceRuntimeWithCounters(real);
+      const { runtime } = lifecycleComposition({
+        ...base,
+        buildId: LIFECYCLE_BUILD,
+        serviceRuntime: counted.runtime,
+        socketProbe: async () => ({ ok: true, root: join(base.root, "other-project-root") }),
+        clock,
+        processPort: processPort.port,
+      });
+      const startMs = clock.nowMs();
+      const started = await runtime.start({ foreground: false });
+      expect("error" in started).toBe(true);
+      if ("error" in started) {
+        expect(started.error.code).toBe("state.service.unavailable");
+        expect((started.error.summary ?? "").toLowerCase()).toContain("state service stop");
+      }
+      expect(clock.elapsedSince(startMs)).toBeGreaterThanOrEqual(5_000);
+      expect(processPort.signals).toHaveLength(0);
     } finally {
       removeRoot(base.root);
     }
@@ -1181,7 +1318,10 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         ...base,
         buildId: LIFECYCLE_BUILD,
         serviceRuntime: counted.runtime,
-        socketProbe: async () => true,
+        socketProbe: async () =>
+          existsSync(serviceComposition.migrationPath)
+            ? { ok: true, root: base.serviceRoot }
+            : { ok: false },
         clock,
         processPort: processPort.port,
       });
@@ -1189,7 +1329,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       expect("data" in started).toBe(true);
       expect(clock.elapsedSince(startedAt)).toBeGreaterThanOrEqual(5_500);
       expect(sleeps).toBeGreaterThanOrEqual(110);
-      expect(counted.statusCalls()).toBeGreaterThanOrEqual(2);
+      expect(counted.statusCalls()).toBe(0);
       expect(existsSync(serviceComposition.migrationPath)).toBe(true);
       expect(serviceLockOf(serviceComposition)?.buildId).toBe(LIFECYCLE_BUILD);
       const stopped = await runtime.stop({ mode: "immediate" });
@@ -1221,7 +1361,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         ...base,
         buildId: LIFECYCLE_BUILD,
         serviceRuntime: counted.runtime,
-        socketProbe: async () => false,
+        socketProbe: async () => ({ ok: false }),
         clock: steppingClock(),
         processPort: processPort.port,
       });
@@ -1297,7 +1437,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
           ...base,
           buildId: LIFECYCLE_BUILD,
           serviceRuntime,
-          socketProbe: async () => false,
+          socketProbe: async () => ({ ok: false }),
           clock: steppingClock(),
           processPort: processPort.port,
         });
@@ -1356,7 +1496,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
           ...base,
           buildId: LIFECYCLE_BUILD,
           serviceRuntime: real,
-          socketProbe: async () => true,
+          socketProbe: async () => ({ ok: true, root: base.serviceRoot }),
           clock: steppingClock(),
           processPort: processPort.port,
           transportClose: () => {
@@ -1416,6 +1556,548 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       }
     });
   }
+
+  test("foreign, scope-less and process-identity-unknown live holders are refused state.lock.busy with no signal, no spawn and the daemon lock released", async () => {
+    const cases = [
+      { label: "foreign", buildId: LIFECYCLE_BUILD, scope: "foreign" as const, unobservable: false },
+      {
+        label: "foreign-build",
+        buildId: "other-build",
+        scope: "foreign" as const,
+        unobservable: false,
+      },
+      { label: "no-scope", buildId: LIFECYCLE_BUILD, scope: null, unobservable: false },
+      {
+        label: "identity-unobservable",
+        buildId: LIFECYCLE_BUILD,
+        scope: null,
+        unobservable: true,
+      },
+    ];
+    for (const entry of cases) {
+      const base = newLifecycleBase(`gh542-refuse-${entry.label}`);
+      try {
+        const serviceComposition = buildServiceComposition(base.hostRoot, base.serviceRoot);
+        writeServiceLock(serviceComposition, {
+          token: "holder-token",
+          pid: 8_101,
+          processStartMs: 1,
+          buildId: entry.buildId,
+          acquiredAtMs: 1,
+          scope: entry.scope === "foreign" ? "another-project-root-scope" : entry.scope === null ? null : undefined,
+        });
+        const processPort = recordingProcess({
+          spawn: () => ({ code: "daemon.state-recovery-failed" }),
+          isAlive: () => true,
+          signal: () => ({ ok: true }),
+          ...(entry.unobservable ? { startTimeMs: () => undefined } : {}),
+        });
+        const real = createStateServiceRuntime(serviceComposition);
+        const counted = serviceRuntimeWithCounters(real);
+        const { runtime, store } = lifecycleComposition({
+          ...base,
+          buildId: LIFECYCLE_BUILD,
+          serviceRuntime: counted.runtime,
+          socketProbe: async () => ({ ok: true, root: base.serviceRoot }),
+          clock: steppingClock(),
+          processPort: processPort.port,
+        });
+        const started = await runtime.start({ foreground: false });
+        expect("error" in started).toBe(true);
+        if ("error" in started) {
+          expect(started.error.code).toBe("state.lock.busy");
+          const summary = started.error.summary ?? "";
+          expect(summary).toContain("8101");
+          expect(summary).toContain(entry.buildId);
+          expect(summary.toLowerCase()).toContain("state service stop");
+          expect(summary.toLowerCase()).toContain("retry");
+          if (entry.scope === "foreign" || entry.unobservable) {
+            expect(summary.toLowerCase()).toMatch(/another project|identif/);
+          }
+        }
+        expect(processPort.spawnRequests).toHaveLength(0);
+        expect(processPort.signals).toHaveLength(0);
+        expect(serviceLockOf(serviceComposition)?.token).toBe("holder-token");
+        expect(existsSync(join(base.stateRoot, "daemon.lock"))).toBe(false);
+        const instance = readDaemonInstance(store);
+        expect(instance.ok && instance.latest?.operation).toBe("released");
+      } finally {
+        removeRoot(base.root);
+      }
+    }
+  });
+
+  test("a reused pid with a different start time is refused state.lock.busy naming the remedy and is never signalled", async () => {
+    const base = newLifecycleBase("gh542-reused-pid");
+    try {
+      const serviceComposition = buildServiceComposition(base.hostRoot, base.serviceRoot);
+      writeServiceLock(serviceComposition, {
+        token: "reused-token",
+        pid: 8_202,
+        processStartMs: 999,
+        buildId: LIFECYCLE_BUILD,
+        acquiredAtMs: 1,
+      });
+      const processPort = recordingProcess({
+        spawn: () => ({ code: "daemon.state-recovery-failed" }),
+        isAlive: () => true,
+        startTimeMs: () => 1_000,
+        signal: () => ({ ok: true }),
+      });
+      const real = createStateServiceRuntime(serviceComposition);
+      const counted = serviceRuntimeWithCounters(real);
+      const { runtime } = lifecycleComposition({
+        ...base,
+        buildId: LIFECYCLE_BUILD,
+        serviceRuntime: counted.runtime,
+        socketProbe: async () => ({ ok: true, root: base.serviceRoot }),
+        clock: steppingClock(),
+        processPort: processPort.port,
+      });
+      const started = await runtime.start({ foreground: false });
+      expect("error" in started).toBe(true);
+      if ("error" in started) {
+        expect(started.error.code).toBe("state.lock.busy");
+        const summary = started.error.summary ?? "";
+        expect(summary).toContain("8202");
+        expect(summary.toLowerCase()).toContain("state service stop");
+        expect(summary.toLowerCase()).toContain("retry");
+      }
+      expect(processPort.spawnRequests).toHaveLength(0);
+      expect(processPort.signals).toHaveLength(0);
+      expect(serviceLockOf(serviceComposition)?.token).toBe("reused-token");
+      expect(existsSync(join(base.stateRoot, "daemon.lock"))).toBe(false);
+    } finally {
+      removeRoot(base.root);
+    }
+  });
+
+  test("a stop whose SIGTERM does not release the own-root lock reports a bounded failure without escalation or killing the holder", async () => {
+    const base = newLifecycleBase("gh542-stop-unreleased");
+    try {
+      const serviceComposition = buildServiceComposition(base.hostRoot, base.serviceRoot);
+      writeServiceLock(serviceComposition, {
+        token: "unrel-lock",
+        pid: 8_303,
+        processStartMs: 1,
+        buildId: LIFECYCLE_BUILD,
+        acquiredAtMs: 1,
+      });
+      const clock = steppingClock();
+      const processPort = recordingProcess({
+        spawn: () => ({ code: "daemon.state-recovery-failed" }),
+        isAlive: () => true,
+        startTimeMs: () => 1,
+        signal: () => ({ ok: true }),
+      });
+      const real = createStateServiceRuntime(serviceComposition);
+      const counted = serviceRuntimeWithCounters(real);
+      const { runtime } = lifecycleComposition({
+        ...base,
+        buildId: LIFECYCLE_BUILD,
+        serviceRuntime: counted.runtime,
+        socketProbe: async () => ({ ok: true, root: base.serviceRoot }),
+        clock,
+        processPort: processPort.port,
+      });
+      const started = await runtime.start({ foreground: false });
+      expect("data" in started).toBe(true);
+      const startedAt = clock.nowMs();
+      const stopped = await runtime.stop({ mode: "immediate" });
+      expect("error" in stopped).toBe(true);
+      if ("error" in stopped) {
+        expect(stopped.error.code).toBe("state.lock.busy");
+        const summary = stopped.error.summary ?? "";
+        expect(summary).toContain("8303");
+        expect(summary.toLowerCase()).toContain("did not release");
+        expect(summary.toLowerCase()).toContain("state service stop");
+        expect(summary.toLowerCase()).toContain("retry");
+      }
+      expect(clock.elapsedSince(startedAt)).toBeGreaterThanOrEqual(5_000);
+      expect(processPort.signals).toEqual([{ pid: 8_303, signal: "SIGTERM" }]);
+      expect(processPort.signals.some((entry) => entry.signal === "SIGKILL")).toBe(false);
+      expect(serviceLockOf(serviceComposition)?.token).toBe("unrel-lock");
+      expect(existsSync(join(base.stateRoot, "daemon.lock"))).toBe(false);
+    } finally {
+      removeRoot(base.root);
+    }
+  });
+
+  test("a daemon stop leaves a foreign or scope-less holder running and reports it without a signal", async () => {
+    for (const scope of ["foreign", null] as const) {
+      const base = newLifecycleBase(`gh542-stop-leave-${scope ?? "unknown"}`);
+      try {
+        const serviceComposition = buildServiceComposition(base.hostRoot, base.serviceRoot);
+        seedServiceLedger(serviceComposition, 1);
+        const real = createStateServiceRuntime(serviceComposition);
+        const migrated = await real.migrate({ dryRun: false });
+        expect("data" in migrated).toBe(true);
+        const counted = serviceRuntimeWithCounters(real);
+        const spawnedPid = 8_401;
+        const alive = new Set<number>();
+        const processPort = recordingProcess({
+          spawn: () => {
+            alive.add(spawnedPid);
+            writeServiceLock(serviceComposition, {
+              token: "own-token",
+              pid: spawnedPid,
+              processStartMs: 1,
+              buildId: LIFECYCLE_BUILD,
+              acquiredAtMs: 1,
+            });
+            return { pid: spawnedPid };
+          },
+          isAlive: (pid) => alive.has(pid),
+          startTimeMs: () => 1,
+          signal: () => ({ ok: true }),
+        });
+        const { runtime } = lifecycleComposition({
+          ...base,
+          buildId: LIFECYCLE_BUILD,
+          serviceRuntime: counted.runtime,
+          socketProbe: async () => ({ ok: true, root: base.serviceRoot }),
+          clock: steppingClock(),
+          processPort: processPort.port,
+        });
+        const started = await runtime.start({ foreground: false });
+        expect("data" in started).toBe(true);
+        {
+          alive.add(8_404);
+          writeServiceLock(serviceComposition, {
+            token: "foreign-token",
+            pid: 8_404,
+            processStartMs: 1,
+            buildId: LIFECYCLE_BUILD,
+            acquiredAtMs: 1,
+            scope: scope === "foreign" ? "another-project-root-scope" : null,
+          });
+        }
+        const stopped = await runtime.stop({ mode: "immediate" });
+        expect("error" in stopped).toBe(true);
+        if ("error" in stopped) {
+          expect(stopped.error.code).toBe("state.lock.busy");
+          const summary = (stopped.error.summary ?? "").toLowerCase();
+          expect(summary).toContain("8404");
+          expect(summary).toContain("left the state service running");
+          expect(summary).toContain("state service stop");
+          expect(summary).toContain("retry");
+        }
+        expect(processPort.signals).toHaveLength(0);
+        expect(serviceLockOf(serviceComposition)?.token).toBe("foreign-token");
+        expect(existsSync(join(base.stateRoot, "daemon.lock"))).toBe(false);
+      } finally {
+        removeRoot(base.root);
+      }
+    }
+  });
+
+  test("repeated detached daemon starts extend past the legacy 20-poll window while the child is alive", async () => {
+    const base = newLifecycleBase("gh542-detached-repeated");
+    try {
+      const clock = steppingClock();
+      let round = 0;
+      let sleepCount = 0;
+      const spawnedPids = [9_101, 9_102];
+      const built = lifecycleComposition({
+        ...base,
+        buildId: LIFECYCLE_BUILD,
+        serviceRuntime: {
+          status: async () => ({
+            data: {
+              running: false,
+              root: base.serviceRoot,
+              socket: join(base.hostRoot, "state-service.sock"),
+              shards: [],
+              service: { state: "not-running" as const, next: "state service start" },
+              shard: { state: "migrated" as const },
+            },
+          }),
+          migrate: async () => ({
+            data: {
+              result: "already-current" as const,
+              snapshotsWritten: 0,
+              alreadyFresh: true,
+              shard: { state: "migrated" as const },
+            },
+          }),
+        },
+        socketProbe: async () => ({ ok: true, root: base.serviceRoot }),
+        clock,
+        processPort: recordingProcess({
+          spawn: () => ({ pid: spawnedPids[round] ?? 9_103 }),
+          isAlive: () => true,
+        }).port,
+      });
+      const {
+        stateServiceRuntime: _runtime,
+        stateServiceSocketProbe: _probe,
+        ...composition
+      } = built.composition;
+      const runtime = createDaemonCommandRuntime({
+        ...composition,
+        daemonEntry: "/usr/local/bin/jaiship",
+      });
+      const instanceOfRound = (): string => `detached-instance-${round + 1}`;
+      clock.setOnSleep(async () => {
+        sleepCount += 1;
+        if (sleepCount === 25) {
+          const instanceId = instanceOfRound();
+          const acquiredAt = clock.nowIso();
+          const appended = appendDaemonInstance(built.store, "fence-detached", {
+            schema: DAEMON_INSTANCE_PAYLOAD_SCHEMA,
+            instanceId,
+            pid: spawnedPids[round] ?? 9_103,
+            scope: daemonScopeDigest(base.serviceRoot),
+            lockToken: `lock-detached-${round + 1}`,
+            operation: "acquired",
+            acquiredAt,
+            heartbeatAt: acquiredAt,
+            recordedAt: acquiredAt,
+          });
+          expect(appended.ok).toBe(true);
+          const beat = appendDaemonHeartbeat(built.store, "fence-detached", {
+            schema: DAEMON_HEARTBEAT_PAYLOAD_SCHEMA,
+            instanceId,
+            ordinal: 1,
+            beatAt: acquiredAt,
+            uptimeMs: 0,
+            queueDepth: 0,
+            laneCounts: { delivering: 0, idle: 0, parked: 0, failed: 0 },
+            cursor: 0,
+            recordedAt: acquiredAt,
+          });
+          expect(beat.ok).toBe(true);
+        }
+      });
+      const first = await runtime.start({ foreground: false });
+      expect("data" in first).toBe(true);
+      expect(sleepCount).toBe(25);
+      const released = appendDaemonInstance(built.store, "fence-detached", {
+        schema: DAEMON_INSTANCE_PAYLOAD_SCHEMA,
+        instanceId: instanceOfRound(),
+        pid: spawnedPids[0] ?? 9_101,
+        scope: daemonScopeDigest(base.serviceRoot),
+        lockToken: "lock-detached-1",
+        operation: "released",
+        releaseReason: "immediate",
+        acquiredAt: clock.nowIso(),
+        heartbeatAt: clock.nowIso(),
+        recordedAt: clock.nowIso(),
+      });
+      expect(released.ok).toBe(true);
+      round = 1;
+      sleepCount = 0;
+      const second = await runtime.start({ foreground: false });
+      expect("data" in second).toBe(true);
+      expect(sleepCount).toBe(25);
+      const data = second.data as { instance?: { pid?: number } };
+      expect(data.instance?.pid).toBe(9_102);
+    } finally {
+      removeRoot(base.root);
+    }
+  });
+
+
+  test("a detached daemon start whose child never acquires wait its lifecycle window, settles the child with one SIGTERM and reports the timeout", async () => {
+    const base = newLifecycleBase("gh542-detached-settle");
+    try {
+      const clock = steppingClock();
+      let sleeps = 0;
+      clock.setOnSleep(() => {
+        sleeps += 1;
+      });
+      const spawnedPid = 9_201;
+      const alive = new Set<number>([spawnedPid]);
+      const processPort = recordingProcess({
+        spawn: () => ({ pid: spawnedPid }),
+        isAlive: (pid) => alive.has(pid),
+        signal: (pid, signal) => {
+          if (pid === spawnedPid && signal === "SIGTERM") alive.delete(pid);
+          return { ok: true };
+        },
+      });
+      const built = lifecycleComposition({
+        ...base,
+        buildId: LIFECYCLE_BUILD,
+        serviceRuntime: {
+          status: async () => ({
+            data: {
+              running: false,
+              root: base.serviceRoot,
+              socket: join(base.hostRoot, "state-service.sock"),
+              shards: [],
+              service: { state: "not-running" as const, next: "state service start" },
+              shard: { state: "migrated" as const },
+            },
+          }),
+          migrate: async () => ({
+            data: {
+              result: "already-current" as const,
+              snapshotsWritten: 0,
+              alreadyFresh: true,
+              shard: { state: "migrated" as const },
+            },
+          }),
+        },
+        socketProbe: async () => ({ ok: true, root: base.serviceRoot }),
+        clock,
+        processPort: processPort.port,
+      });
+      const {
+        stateServiceRuntime: _runtime,
+        stateServiceSocketProbe: _probe,
+        ...composition
+      } = built.composition;
+      const runtime = createDaemonCommandRuntime({
+        ...composition,
+        daemonEntry: "/usr/local/bin/jaiship",
+      });
+      const started = await runtime.start({ foreground: false });
+      expect("error" in started).toBe(true);
+      if ("error" in started) {
+        expect(started.error.code).toBe("daemon.state-recovery-failed");
+        expect(started.error.summary).toContain("resident-readiness-timeout");
+      }
+      expect(sleeps).toBe(600);
+      expect(processPort.signals).toEqual([{ pid: spawnedPid, signal: "SIGTERM" }]);
+      expect(processPort.signals.some((entry) => entry.signal === "SIGKILL")).toBe(false);
+      expect(alive.has(spawnedPid)).toBe(false);
+    } finally {
+      removeRoot(base.root);
+    }
+  });
+
+  test("production daemon start probes its own-root lock and socket in process with no bun or node on PATH", async () => {
+    const resolved = resolveBrandIdentity({ workingName: "jaiship" });
+    if (!resolved.ok) throw new Error("jaiship brand did not resolve");
+    const brand = resolved.value;
+    const stateDirEnv = `${brand.environmentPrefix.replace(/_+$/u, "").toUpperCase()}_STATE_DIR`;
+    const base = mkdtempSync(join(process.cwd(), "tmp/tmpdir/gh542-path-free-"));
+    let server: ReturnType<typeof createServer> | undefined;
+    try {
+      const repo = createRepository(base, "repo");
+      const home = join(base, "home");
+      const hostRoot = join(base, "host");
+      const emptyBin = join(base, "empty-bin");
+      for (const directory of [home, hostRoot, emptyBin]) {
+        mkdirSync(directory, { recursive: true, mode: 0o700 });
+        chmodSync(directory, 0o700);
+      }
+      const environment = { HOME: home, PATH: emptyBin, [stateDirEnv]: hostRoot };
+      const stateRoot = productionStateRoot({
+        environment,
+        cwd: repo,
+        homeDirectory: home,
+        brand,
+      });
+      mkdirSync(stateRoot, { recursive: true, mode: 0o700 });
+      chmodSync(stateRoot, 0o700);
+      writeFileSync(
+        join(stateRoot, "header.default.json"),
+        `${JSON.stringify({ schemaVersion: STATE_SCHEMA_VERSION })}\n`,
+        { mode: 0o600 },
+      );
+      writeFileSync(
+        join(stateRoot, "ledger.default.jsonl"),
+        `${JSON.stringify(buildRecord("park", "key-1", 1, { sequence: 1 }))}\n`,
+        { mode: 0o600 },
+      );
+      const program = createProductionComposer({
+        harnessVersionProbe: async () => ({
+          status: "answered" as const,
+          stdout: "opencode v2.3.2",
+        }),
+        environment,
+        cwd: repo,
+        homeDirectory: home,
+        workingName: brand.binaryName,
+        processId: process.pid,
+        daemonEntry: "/usr/local/bin/jaiship",
+        ownsInstallation: true,
+      })(brand);
+      const definition = program.commands.daemon;
+      expect(definition).toBeDefined();
+      if (definition === undefined) throw new Error("daemon is not mounted");
+
+      const serviceBuildId = buildTokenOf(injectedBuildIdentity());
+      const socketPath = join(hostRoot, STATE_SERVICE_SOCKET_NAME);
+      const lockPath = join(hostRoot, STATE_SERVICE_LOCK_NAME);
+      const encode = (frame: StateServiceFrame): Uint8Array => {
+        const encoded = encodeStateServiceFrame(frame);
+        if (!encoded.ok) throw new Error(encoded.error.detail);
+        return encoded.value;
+      };
+      const helloReply = Buffer.from(
+        encode({
+          frame: "hello-reply",
+          requestId: 1,
+          reply: { version: STATE_PROTOCOL_VERSION, buildId: serviceBuildId, shards: [] },
+        }),
+      );
+      const statusResponse = Buffer.from(
+        encode({
+          frame: "response",
+          requestId: 2,
+          operation: "status",
+          body: { root: stateRoot },
+        }),
+      );
+      let connections = 0;
+      server = createServer((socket) => {
+        connections += 1;
+        let buffer = Buffer.alloc(0);
+        let frames = 0;
+        let replied = false;
+        socket.on("data", (chunk) => {
+          buffer = Buffer.concat([buffer, chunk]);
+          for (;;) {
+            if (buffer.length < 4) return;
+            const declared = buffer.readUInt32BE(0);
+            if (buffer.length < 4 + declared) return;
+            buffer = buffer.subarray(4 + declared);
+            frames += 1;
+            if (frames >= 2 && !replied) {
+              replied = true;
+              socket.write(Buffer.concat([helloReply, statusResponse]));
+              return;
+            }
+          }
+        });
+      });
+      await new Promise<void>((resolve, reject) => {
+        server?.once("error", reject);
+        server?.listen(socketPath, resolve);
+      });
+      const observedStart = createNodeProcessPort().startTimeMs?.(process.pid);
+      expect(observedStart).toBeDefined();
+      const acquired = acquireStateServiceLock(createNodeServiceEdge(), lockPath, {
+        token: "path-free-lock",
+        pid: process.pid,
+        processStartMs: observedStart ?? 1,
+        buildId: serviceBuildId,
+        acquiredAtMs: Date.now(),
+        scope: daemonScopeDigest(stateRoot),
+      });
+      expect(acquired.state).toBe("acquired");
+
+      const outcome = (await definition.handler({
+        command: "daemon",
+        flags: { "--foreground": true },
+        argv: ["daemon", "start", "--foreground"],
+        positionals: ["start"],
+        brand,
+      } as never)) as { readonly data?: Record<string, unknown>; readonly error?: unknown };
+      expect(outcome.error).toBeUndefined();
+      expect(outcome.data).toBeDefined();
+      expect(typeof outcome.data?.instance).toBe("object");
+      expect(connections).toBeGreaterThanOrEqual(1);
+    } finally {
+      if (server !== undefined) {
+        await new Promise<void>((resolve) => server?.close(() => resolve()));
+      }
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
 
   test("the state-service unit keeps its delivered independent shape", () => {
     const unit = renderStateServiceUnit({

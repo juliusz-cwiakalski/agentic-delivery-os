@@ -25,6 +25,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { connect } from "node:net";
 import { basename, dirname, isAbsolute, join, relative as relativePath } from "node:path";
 import {
   type ChildRunner,
@@ -391,9 +392,10 @@ import {
   spendChangeOutboxGap,
   spendChangeOutboxGapIsEmpty,
   spendChangeOutboxMissingSource,
+  daemonScopeDigest,
+  readStateServiceLock,
   stateScopeEnvironmentName,
   stateScopeRoots,
-  stateServiceLockLive,
   suiteMapReadOfDocument,
   type TelemetryAttributionSubstrates,
   type TelemetryClaimedIdentity,
@@ -896,6 +898,7 @@ export type ProductionStateStoreFacts = {
   readonly processStartMs: number;
   readonly buildId: string;
   readonly environment: Readonly<Record<string, string | undefined>>;
+  readonly daemonEntry?: string;
   readonly serviceClientTransport?: () => StateServiceClientTransportPort;
   readonly offline: () => StateStorePort;
 };
@@ -910,15 +913,26 @@ export const composeProductionStateStore = (
 ): ProductionStateStoreComposition => {
   const serviceLockPath = `${facts.hostRoot}/${STATE_SERVICE_LOCK_NAME}`;
   const serviceSocketPath = `${facts.hostRoot}/${STATE_SERVICE_SOCKET_NAME}`;
+  const serviceEdge = createNodeServiceEdge();
+  const lockRecord = readStateServiceLock(serviceEdge, serviceLockPath);
   const serviceLockLive =
-    stateServiceLockLive(createNodeServiceEdge(), serviceLockPath) !== undefined;
+    lockRecord !== undefined && serviceEdge.isProcessAlive(lockRecord.pid);
+  const ownScope = daemonScopeDigest(facts.identity.stateDirectory);
+  const lockServedRoot: "own" | "foreign" | "unknown" | undefined =
+    lockRecord === undefined || !serviceLockLive
+      ? undefined
+      : lockRecord.scope === undefined
+        ? "unknown"
+        : lockRecord.scope === ownScope
+          ? "own"
+          : "foreign";
   const serviceClientIdentity = {
     pid: facts.processId,
     processStartMs: facts.processStartMs,
     buildId: facts.buildId,
   };
   const serviceTransport =
-    serviceLockLive && !facts.noService
+    serviceLockLive && !facts.noService && lockServedRoot !== "foreign"
       ? (() => {
           try {
             return (
@@ -927,6 +941,9 @@ export const composeProductionStateStore = (
                 root: facts.hostRoot,
                 socketPath: serviceSocketPath,
                 environment: facts.environment,
+                ...(facts.daemonEntry === undefined
+                  ? {}
+                  : { daemonEntry: facts.daemonEntry }),
               })
             );
           } catch {
@@ -942,10 +959,17 @@ export const composeProductionStateStore = (
           transport: serviceTransport,
           client: serviceClientIdentity,
         }).probe();
+  const servedRoot: "own" | "foreign" | "unknown" | undefined =
+    probe !== undefined
+      ? probe.root === facts.identity.stateDirectory
+        ? "own"
+        : "foreign"
+      : lockServedRoot;
   const decision = decideStateServiceComposition({
     noService: facts.noService,
     lockLive: serviceLockLive,
     reachable: probe !== undefined && probe.root === facts.identity.stateDirectory,
+    ...(servedRoot === undefined ? {} : { servedRoot }),
   });
   const store: StateStorePort =
     decision.kind === "service" && serviceTransport !== undefined
@@ -3431,6 +3455,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       processStartMs: nowMs(),
       buildId: buildTokenOf(injectedBuildIdentity()),
       environment: facts.environment,
+      ...(facts.daemonEntry === undefined ? {} : { daemonEntry: facts.daemonEntry }),
       ...(facts.serviceClientTransport === undefined
         ? {}
         : { serviceClientTransport: facts.serviceClientTransport }),
@@ -3502,50 +3527,89 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           },
         }),
     });
-    const stateServiceSocketProbe = async (): Promise<boolean> => {
-      try {
-        const transport = createNodeServiceClientTransport({
-          root: hostRoot,
-          socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
-          environment: facts.environment,
-          timeoutMs: 1_000,
-        });
-        const clientIdentity = {
+    const stateServiceSocketProbe = async (): Promise<
+      | { readonly ok: true; readonly root: string }
+      | { readonly ok: false }
+    > => {
+      const hello = encodeStateServiceFrame({
+        frame: "hello",
+        requestId: 1,
+        minVersion: STATE_PROTOCOL_VERSION,
+        maxVersion: STATE_PROTOCOL_VERSION,
+        client: {
           pid: facts.processId ?? process.pid,
           processStartMs: nowMs(),
           buildId: serviceBuildId,
+        },
+      });
+      const request = encodeStateServiceFrame({
+        frame: "request",
+        requestId: 2,
+        operation: "status",
+      });
+      if (!hello.ok || !request.ok) return { ok: false };
+      const frames = await new Promise<readonly Uint8Array[] | undefined>((resolve) => {
+        const socket = connect(`${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`);
+        let buffer = Buffer.alloc(0);
+        const replies: Uint8Array[] = [];
+        let settled = false;
+        const finish = (value?: readonly Uint8Array[]): void => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          socket.destroy();
+          resolve(value);
         };
-        const hello = encodeStateServiceFrame({
-          frame: "hello",
-          requestId: 1,
-          minVersion: STATE_PROTOCOL_VERSION,
-          maxVersion: STATE_PROTOCOL_VERSION,
-          client: clientIdentity,
+        const timer = setTimeout(() => finish(undefined), 1_000);
+        socket.on("error", () => finish(undefined));
+        socket.on("close", () => finish(undefined));
+        socket.on("connect", () => {
+          socket.write(Buffer.from(hello.value));
+          socket.write(Buffer.from(request.value));
         });
-        if (!hello.ok) return false;
-        const request = encodeStateServiceFrame({
-          frame: "request",
-          requestId: 2,
-          operation: "status",
-        } as never);
-        if (!request.ok) return false;
-        const replies = transport.exchange({ hello: hello.value, request: request.value });
-        if (replies.length < 2) return false;
-        const helloReply = decodeStateServiceFrame(replies[0] as Uint8Array);
-        if (
-          !helloReply.ok ||
-          helloReply.value.frame !== "hello-reply" ||
-          helloReply.value.requestId !== 1 ||
-          helloReply.value.reply.buildId !== serviceBuildId ||
-          helloReply.value.reply.version !== STATE_PROTOCOL_VERSION
-        ) {
-          return false;
-        }
-        const response = decodeStateServiceFrame(replies[1] as Uint8Array);
-        return response.ok && response.value.frame === "response" && response.value.requestId === 2;
-      } catch {
-        return false;
+        socket.on("data", (chunk: Buffer) => {
+          buffer = Buffer.concat([buffer, chunk]);
+          for (;;) {
+            if (buffer.length < 4) return;
+            const declared = buffer.readUInt32BE(0);
+            if (buffer.length < 4 + declared) return;
+            replies.push(new Uint8Array(buffer.subarray(0, 4 + declared)));
+            buffer = buffer.subarray(4 + declared);
+            if (replies.length === 2) {
+              finish(replies);
+              return;
+            }
+          }
+        });
+      });
+      if (frames === undefined || frames.length < 2) return { ok: false };
+      const helloBytes = frames[0];
+      const responseBytes = frames[1];
+      if (helloBytes === undefined || responseBytes === undefined) return { ok: false };
+      const helloReply = decodeStateServiceFrame(helloBytes);
+      if (
+        !helloReply.ok ||
+        helloReply.value.frame !== "hello-reply" ||
+        helloReply.value.requestId !== 1 ||
+        helloReply.value.reply.buildId !== serviceBuildId ||
+        helloReply.value.reply.version !== STATE_PROTOCOL_VERSION
+      ) {
+        return { ok: false };
       }
+      const response = decodeStateServiceFrame(responseBytes);
+      if (
+        !response.ok ||
+        response.value.frame !== "response" ||
+        response.value.requestId !== 2 ||
+        response.value.operation !== "status"
+      ) {
+        return { ok: false };
+      }
+      const body = response.value.body;
+      if (typeof body !== "object" || body === null || Array.isArray(body)) return { ok: false };
+      const root = (body as { readonly root?: unknown }).root;
+      if (typeof root !== "string" || root.length === 0) return { ok: false };
+      return { ok: true, root };
     };
 
     // The artifact-family filesystem edge (GH-354 DM-2): the runtime filesystem

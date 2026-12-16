@@ -10,11 +10,13 @@
  * command handlers stay free of any runtime call.
  */
 import { existsSync, readdirSync } from "node:fs";
+import { createNodeProcessPort } from "@delivery-os/adapters/daemon";
 import {
   acquireStateServiceLock,
   createStateServiceEngine,
   createStateServiceGroupCommitWriter,
   createStateServiceServer,
+  daemonScopeDigest,
   decodeStateServiceFrame,
   encodeStateServiceFrame,
   encodeStateServiceSnapshot,
@@ -807,6 +809,12 @@ const nextCommandFor = (composition: StateServiceComposition, verb: string): str
     ? `state service ${verb}`
     : `${composition.binaryName} state service ${verb}`;
 
+/** The live process start instant observed through the process port, or the edge fallback. */
+const processStartMsForLock = (edge: StateServiceEdgePort): number => {
+  const observed = createNodeProcessPort().startTimeMs?.(edge.processId());
+  return observed ?? edge.processStartMs();
+};
+
 /** Run the resident service until stop; returns the served shard sequences. */
 const runForeground = async (
   composition: StateServiceComposition,
@@ -827,9 +835,10 @@ const runForeground = async (
   const record: StateServiceLockRecord = {
     token: lockToken,
     pid: edge.processId(),
-    processStartMs: edge.processStartMs(),
+    processStartMs: processStartMsForLock(edge),
     buildId: composition.buildId,
     acquiredAtMs: edge.now(),
+    scope: daemonScopeDigest(composition.primaryRoot),
   };
   const acquired = acquireStateServiceLock(edge, composition.lockPath, record);
   if (acquired.state === "held") {
@@ -860,8 +869,29 @@ const runForeground = async (
   // restart stays bounded by the snapshot cadence and never re-verifies the
   // whole ledger on a fresh start (DEC-03). `state service migrate` remains the
   // explicit operator path that also writes the sidecar migration marker.
+  // A snapshot is fresh only when its recorded prefix still ends at the
+  // current ledger head; a snapshot that an append left behind (or a shorter
+  // or replaced ledger) is stale and takes the whole-source verified load,
+  // which atomically rebuilds it. The edge view hides only a stale snapshot
+  // from the loader's own prefix-freshness shortcut; writes still reach the
+  // real edge so the rebuild lands at the composed snapshot path.
+  const snapshotText = edge.exists(composition.snapshotPath)
+    ? edge.readText(composition.snapshotPath)
+    : undefined;
+  const snapshot = snapshotText === undefined ? undefined : parseStateServiceSnapshot(snapshotText);
+  const ledgerSize = edge.exists(composition.ledgerPath) ? edge.byteSize(composition.ledgerPath) : 0;
+  const loadPort: StateServiceEdgePort =
+    snapshot === undefined || snapshot.byteLength === ledgerSize
+      ? edge
+      : {
+          ...edge,
+          exists: (path) =>
+            path === composition.snapshotPath ? false : edge.exists(path),
+          readText: (path) =>
+            path === composition.snapshotPath ? undefined : edge.readText(path),
+        };
   const loaded = loadStateServiceShard({
-    port: edge,
+    port: loadPort,
     snapshotPath: composition.snapshotPath,
     ledgerPath: composition.ledgerPath,
     schemaVersion: STATE_SCHEMA_VERSION,
@@ -1187,7 +1217,11 @@ const runForeground = async (
 /** Whether the socket probe reaches a live service. */
 const probeReachable = async (composition: StateServiceComposition): Promise<boolean> => {
   const frame = await queryService(composition, { operation: "status" }, 1_000);
-  return frame !== undefined && frame.frame === "response";
+  return (
+    frame !== undefined &&
+    frame.frame === "response" &&
+    (frame.body as { readonly root?: unknown }).root === composition.primaryRoot
+  );
 };
 
 /** Compose the `state service` runtime over the injected composition. */
@@ -1195,6 +1229,17 @@ export const createStateServiceRuntime = (
   composition: StateServiceComposition,
 ): StateServiceCommandRuntime => {
   const availability = () => stateServiceAvailability(composition.edge, composition.lockPath);
+  const ownScope = daemonScopeDigest(composition.primaryRoot);
+  const ownAvailability = () => {
+    const current = availability();
+    if (!current.live || current.record === undefined) return { live: false as const };
+    if (current.record.scope !== ownScope) return { live: false as const };
+    const observed = createNodeProcessPort().startTimeMs?.(current.record.pid);
+    if (observed === undefined || observed !== current.record.processStartMs) {
+      return { live: false as const };
+    }
+    return { live: true as const, record: current.record };
+  };
 
   return {
     start: async ({ foreground }) => {
@@ -1225,7 +1270,7 @@ export const createStateServiceRuntime = (
     },
 
     status: async (): Promise<{ data: StateServiceStatusData } | Failure> => {
-      const current = availability();
+      const current = ownAvailability();
       const reachable = current.live ? await probeReachable(composition) : false;
       const statusFrame = reachable
         ? await queryService(composition, { operation: "status" }, 1_000)
@@ -1335,7 +1380,7 @@ export const createStateServiceRuntime = (
     ensure: async ({ dryRun }): Promise<{ data: StateServiceEnsureData } | Failure> => {
       const migrated = migrateShard(composition, dryRun);
       if (!migrated.ok) return failure(migrated.code, migrated.summary);
-      const running = availability().live;
+      const running = ownAvailability().live;
       const activation = shardActivation(composition);
       return {
         data: {

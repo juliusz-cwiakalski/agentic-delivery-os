@@ -10,7 +10,7 @@
  *
  * This subpath imports `@delivery-os/core/contracts` only.
  */
-import { chmodSync, existsSync, rmSync, statSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, openSync, readSync, rmSync, statSync } from "node:fs";
 import { connect, createServer, type Server, type Socket } from "node:net";
 import { spawnSync } from "node:child_process";
 import type {
@@ -173,9 +173,45 @@ const executableOnPath = (
   return undefined;
 };
 
-const requestRuntime = (environment: Readonly<Record<string, string | undefined>>): string => {
+const runtimeFromEntry = (
+  entry: string | undefined,
+  environment: Readonly<Record<string, string | undefined>>,
+): string | undefined => {
+  if (entry === undefined || entry.length === 0) return undefined;
+  try {
+    const fd = openSync(entry, "r");
+    const buffer = Buffer.alloc(256);
+    let bytes = 0;
+    try {
+      bytes = readSync(fd, buffer, 0, buffer.length, 0);
+    } finally {
+      closeSync(fd);
+    }
+    const text = buffer.subarray(0, bytes).toString("utf8");
+    if (!text.startsWith("#!")) return undefined;
+    const line = text.slice(2).split(/\r?\n/u)[0]?.trim() ?? "";
+    if (line.length === 0) return undefined;
+    const parts = line.split(/\s+/u);
+    const interpreter = parts[0];
+    if (interpreter === undefined) return undefined;
+    if (interpreter === "/usr/bin/env") {
+      const name = parts.slice(1).find((part) => !part.startsWith("-"));
+      return name === undefined ? undefined : executableOnPath(name, environment);
+    }
+    return existsSync(interpreter) ? interpreter : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const requestRuntime = (
+  environment: Readonly<Record<string, string | undefined>>,
+  daemonEntry?: string,
+): string => {
   const base = process.execPath.split("/").pop() ?? "";
   if (base === "bun" || base === "node") return process.execPath;
+  const fromEntry = runtimeFromEntry(daemonEntry, environment);
+  if (fromEntry !== undefined) return fromEntry;
   const found = executableOnPath("bun", environment) ?? executableOnPath("node", environment);
   if (found !== undefined) return found;
   throw { code: "state.service.unavailable", detail: "no-request-runtime" } as const;
@@ -202,6 +238,8 @@ export type NodeServiceClientTransportOptions = {
   readonly socketPath: string;
   /** The composition-injected environment; no ambient read exists here. */
   readonly environment?: Readonly<Record<string, string | undefined>>;
+  /** The daemon entry whose shebang may name the request runtime. */
+  readonly daemonEntry?: string;
   /** A bounded wait for one exchange; the parent blocks synchronously. */
   readonly timeoutMs?: number;
 };
@@ -216,7 +254,7 @@ export const createNodeServiceClientTransport = (
   const environment = options.environment ?? {};
   return {
     exchange: (_input: StateServiceClientExchange): readonly Uint8Array[] => {
-      const runtime = requestRuntime(environment);
+      const runtime = requestRuntime(environment, options.daemonEntry);
       const hello = _input.hello;
       const request = _input.request;
       const payload = new Uint8Array(hello.length + request.length);

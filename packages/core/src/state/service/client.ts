@@ -926,9 +926,17 @@ export const decideStateServiceComposition = (input: {
   readonly noService: boolean;
   readonly lockLive: boolean;
   readonly reachable: boolean;
+  /** The live holder's served root relative to the invoking project root. */
+  readonly servedRoot?: "own" | "foreign" | "unknown";
 }): StateServiceStoreDecision => {
   if (input.noService) return { kind: "file", warning: STATE_SERVICE_DISABLED_WARNING };
   if (!input.lockLive) return { kind: "file", warning: STATE_SERVICE_ABSENT_WARNING };
+  if (input.servedRoot === "foreign") {
+    return { kind: "file", warning: STATE_SERVICE_ABSENT_WARNING };
+  }
+  if (input.servedRoot === "unknown") {
+    return { kind: "unavailable", code: STATE_SERVICE_UNAVAILABLE_CODE };
+  }
   if (input.reachable) return { kind: "service" };
   return { kind: "unavailable", code: STATE_SERVICE_UNAVAILABLE_CODE };
 };

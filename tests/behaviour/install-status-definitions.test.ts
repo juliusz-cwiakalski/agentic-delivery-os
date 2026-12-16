@@ -20,6 +20,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { createNodeProcessPort } from "../../packages/adapters/src/daemon/index";
 import { createNodeInstallFilePort } from "../../packages/adapters/src/file/index";
 import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
 import { createInstallCommandDefinition } from "../../packages/cli/src/commands/install";
@@ -27,6 +28,7 @@ import { renderInstallStatus } from "../../packages/cli/src/output/install-text"
 import { createStateServiceRuntime } from "../../packages/cli/src/service-main";
 import { resolveBrandIdentity } from "../../packages/core/src/branding";
 import type { InstallFilePort, InstallRuntime } from "../../packages/core/src/contracts/install";
+import { daemonScopeDigest } from "../../packages/core/src/domain/daemon-lock";
 import { buildRecord } from "../../packages/core/src/state/ledger";
 import { acquireStateServiceLock } from "../../packages/core/src/state/service/index";
 import {
@@ -689,12 +691,14 @@ describe("TC-GH542-STS-001 install status carries service and shard from the one
       expect(freshText).toContain("shard: not-migrated");
       expect(freshText).toContain("state service migrate");
 
+      const observedStart = createNodeProcessPort().startTimeMs?.(process.pid) ?? edge.processStartMs();
       const acquired = acquireStateServiceLock(edge, composition.lockPath, {
         token: "live",
         pid: process.pid,
-        processStartMs: edge.processStartMs(),
+        processStartMs: observedStart,
         buildId: composition.buildId,
         acquiredAtMs: edge.now(),
+        scope: daemonScopeDigest(composition.primaryRoot),
       });
       expect(acquired.state).toBe("acquired");
       const beforeService = snapshotTree(base);
@@ -713,6 +717,64 @@ describe("TC-GH542-STS-001 install status carries service and shard from the one
       const definition = createInstallCommandDefinition(runtime);
       expect(definition.exitProjection?.(running.data, brand)).toBe("success");
       expect(snapshotTree(base)).toEqual(beforeService);
+    } finally {
+      target.dispose();
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("a live holder serving another project root reports not-running without pid for this root", async () => {
+    const target = harness("gh542-status-foreign-root");
+    const base = mkdtempSync(join(ROOT, "tmp/tmpdir/gh542-status-foreign-"));
+    try {
+      const { composition, edge } = serviceStatusComposition(base);
+      writeServiceLedger(composition.ledgerPath, [1]);
+      const otherRoot = join(base, "other-root");
+      mkdirSync(otherRoot, { recursive: true, mode: 0o700 });
+      const otherComposition = {
+        ...composition,
+        primaryRoot: otherRoot,
+        snapshotPath: join(otherRoot, "snapshot.default.json"),
+        ledgerPath: join(otherRoot, "ledger.default.jsonl"),
+        migrationPath: join(otherRoot, "migration.default.json"),
+        telemetryPath: join(otherRoot, "service-telemetry.default.jsonl"),
+        auditPath: join(otherRoot, "service-audit.default.jsonl"),
+      };
+      const observedStart =
+        createNodeProcessPort().startTimeMs?.(process.pid) ?? edge.processStartMs();
+      const acquired = acquireStateServiceLock(edge, composition.lockPath, {
+        token: "foreign-live",
+        pid: process.pid,
+        processStartMs: observedStart,
+        buildId: composition.buildId,
+        acquiredAtMs: edge.now(),
+        scope: daemonScopeDigest(composition.primaryRoot),
+      });
+      expect(acquired.state).toBe("acquired");
+      const otherRuntime = createStateServiceRuntime(otherComposition);
+      const serviceData = await otherRuntime.status();
+      expect("data" in serviceData).toBe(true);
+      if ("data" in serviceData) {
+        expect(serviceData.data.running).toBe(false);
+        expect(serviceData.data.pid).toBeUndefined();
+        expect(serviceData.data.service).toEqual({
+          state: "not-running",
+          next: "jaiship state service start",
+        });
+      }
+      const runtime = {
+        ...target.runtime(),
+        readStateServiceStatus: serviceStatusReader(otherRuntime),
+      };
+      const status = await invoke(runtime, ["status"]);
+      expect(status.error).toBeUndefined();
+      const data = dataOf(status);
+      expect(data.service).toEqual({
+        state: "not-running",
+        next: "jaiship state service start",
+      });
+      expect((data.service as Record<string, unknown>).pid).toBeUndefined();
+      expect(data.shard).toMatchObject({ state: "not-migrated" });
     } finally {
       target.dispose();
       rmSync(base, { recursive: true, force: true });

@@ -545,6 +545,8 @@ export type StateServiceLockRecord = {
   readonly processStartMs: number;
   readonly buildId: string;
   readonly acquiredAtMs: number;
+  /** The scope digest of the project root the holder serves (TDR-0095 D-1.8). */
+  readonly scope?: string;
 };
 
 /** One identity record written for a gating write (AC-13). */

@@ -579,6 +579,26 @@ describe("AC-10 the async intent payload is declared once and refused when unkno
  * the family's refusal line names the composed verb set, and migrate composes
  * the sealed archive through `verifyStoreDirectory` instead of a second loop.
  */
+describe("GH-542 the state-service lock record carries an additive optional scope", () => {
+  test("a scope-less record and a scoped record are both valid lock records; a malformed scope is refused", async () => {
+    const { parseStateServiceLock } = await import("../../packages/core/src/state/service/index");
+    const base = {
+      token: "lock-token",
+      pid: 4242,
+      processStartMs: 99,
+      buildId: "build-1",
+      acquiredAtMs: 123,
+    };
+    expect(parseStateServiceLock(JSON.stringify(base))).toEqual(base);
+    expect(parseStateServiceLock(JSON.stringify({ ...base, scope: "da0123456789abcd" }))).toEqual({
+      ...base,
+      scope: "da0123456789abcd",
+    });
+    expect(parseStateServiceLock(JSON.stringify({ ...base, scope: 7 }))).toBeUndefined();
+    expect(parseStateServiceLock(JSON.stringify({ ...base, scope: "" }))).toBeUndefined();
+  });
+});
+
 describe("GH-518 the salvage and ensure surface and the one composition owner", () => {
   const sourceOf = (path: string): string => readFileSync(join(process.cwd(), path), "utf8");
 
