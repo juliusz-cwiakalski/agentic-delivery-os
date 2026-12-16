@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-438"
-revision: 5
+revision: 6
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -79,3 +79,15 @@ handovers:
         bytes: 157
         runId: "step-write"
         summary: "3 step event(s) recorded in PH-05"
+  - phase: "PH-06"
+    done:
+      - "PH-06-S01: DoD reads candidate proofs and vault bodies."
+      - "PH-06-S02: quality gates require executed evidence."
+    deviations:
+      - "Path-sync added core indexes and content inventory."
+      - "Orphan policy reads HEAD; suite-map falls back to .jaiship."
+    openRisks:
+      - "Commit-guard seam in edge.ts remains deferred."
+    nextInputs:
+      - "DoD status input and quality-gates evidence check"
+    evidence: []
