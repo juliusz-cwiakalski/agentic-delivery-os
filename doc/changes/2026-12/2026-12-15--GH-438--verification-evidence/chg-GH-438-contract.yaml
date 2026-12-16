@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 25
+revision: 26
 generatedBy: "contract revise@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -222,7 +222,7 @@ proofs:
     - {id: "TC-03", path: "tests/behaviour/obligation-statuses-red-kinds.test.ts", case: "statuses and red kinds distinguish assertions from harness errors and keep retries"}
     - {id: "TC-04", path: "tests/behaviour/obligation-waiver.test.ts", case: "a waiver is audited with reason, expiry and approver and never printed as PASS"}
     - {id: "TC-05", path: "tests/behaviour/obligation-watchlist.test.ts", case: "watchlist touches name affected obligations and CI or test config opens an owner gate"}
-    - {id: "TC-06", path: "tests/behaviour/obligation-mutate-removal.test.ts", case: "fault-set and removal checks run in a copy and record their result"}
+    - {id: "TC-06", path: "tests/behaviour/obligation-mutate-removal.test.ts", case: "fault-set and removal checks run in a copy, append gate.run (and a survived-mutation review.finding) audit events to the change capsule's tracked events.jsonl while leaving source, implementation, test and contract paths unchanged, and flag survived mutations without requiring a clean full git status"}
     - {id: "TC-07", path: "tests/behaviour/definition-of-done-obligations.test.ts", case: "definition of done reads merge-candidate obligation statuses and shows an unattempted base leg"}
     - {id: "TC-08", path: "tests/behaviour/acceptance-author-guard.test.ts", case: "acceptance-author phase ordering is refused by plan validation, contract write, lint change and preflight naming the offending phase, the wired acceptance typecheck compiles the acceptance file, the acceptance author authors first and the coder cannot edit acceptance test paths"}
     - {id: "TC-09", path: "tests/behaviour/obligation-command-policy.test.ts", case: "obligation commands run only under the delivered command policy"}
