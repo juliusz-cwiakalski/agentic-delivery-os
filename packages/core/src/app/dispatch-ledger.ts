@@ -801,6 +801,41 @@ const isSortedPathList = (value: unknown): value is readonly string[] => {
   return true;
 };
 
+type LaneSyncResolvedEntry = {
+  readonly path: string;
+  readonly lines: readonly ("last_updated" | "related_changes")[];
+};
+
+const isLaneSyncResolvedEntry = (value: unknown): value is LaneSyncResolvedEntry => {
+  if (!isRecord(value)) return false;
+  for (const key of Object.keys(value)) {
+    if (key !== "path" && key !== "lines") return false;
+  }
+  if (typeof value.path !== "string" || value.path.length === 0) return false;
+  if (!Array.isArray(value.lines) || value.lines.length === 0) return false;
+  let lastLineIndex = -1;
+  for (const line of value.lines) {
+    const lineIndex =
+      line === "last_updated" ? 0 : line === "related_changes" ? 1 : -1;
+    if (lineIndex <= lastLineIndex) return false;
+    lastLineIndex = lineIndex;
+  }
+  return true;
+};
+
+const isLaneSyncResolvedEntries = (
+  value: unknown,
+): value is readonly LaneSyncResolvedEntry[] => {
+  if (!Array.isArray(value)) return false;
+  let previousPath: string | undefined;
+  for (const entry of value) {
+    if (!isLaneSyncResolvedEntry(entry)) return false;
+    if (previousPath !== undefined && entry.path <= previousPath) return false;
+    previousPath = entry.path;
+  }
+  return true;
+};
+
 /**
  * The closed lane-sync record guard (DM-4, R39): the declared member values,
  * the presence rules in both directions, identifiers and full-hex SHAs only,
@@ -852,6 +887,19 @@ export const isDispatchLaneSyncRecord = (value: unknown): value is DispatchLaneS
     }
   } else if (value.paths !== undefined || value.pathsTotal !== undefined) {
     return false;
+  }
+  if (value.resolved !== undefined || value.resolvedTotal !== undefined) {
+    if (value.outcome !== LANE_SYNC_SYNCED) return false;
+    if (value.resolved === undefined || value.resolvedTotal === undefined) return false;
+    if (!isLaneSyncResolvedEntries(value.resolved)) return false;
+    if (
+      typeof value.resolvedTotal !== "number" ||
+      !Number.isInteger(value.resolvedTotal) ||
+      value.resolvedTotal < value.resolved.length ||
+      (value.resolved.length === 0 && value.resolvedTotal < 1)
+    ) {
+      return false;
+    }
   }
   if (value.outcome === LANE_SYNC_FAILED) {
     if (!isLaneSyncCause(value.cause)) return false;

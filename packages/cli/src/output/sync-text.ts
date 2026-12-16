@@ -53,6 +53,23 @@ export const renderSyncText = (data: unknown): string | undefined => {
     ...(typeof laneSync.pathsTotal === "number"
       ? [`pathsTotal=${String(laneSync.pathsTotal)}`]
       : []),
+    ...(Array.isArray(laneSync.resolved) && laneSync.resolved.length > 0
+      ? [
+          `resolved=${singleLine(
+            laneSync.resolved
+              .map((entry) => {
+                if (!isRecord(entry)) return "";
+                const path = typeof entry.path === "string" ? entry.path : "";
+                const lines = Array.isArray(entry.lines) ? entry.lines.map(String) : [];
+                return `${path}:${lines.join("+")}`;
+              })
+              .join(";"),
+          )}`,
+        ]
+      : []),
+    ...(typeof laneSync.resolvedTotal === "number"
+      ? [`resolvedTotal=${String(laneSync.resolvedTotal)}`]
+      : []),
     ...(typeof laneSync.cause === "string" ? [`cause=${singleLine(laneSync.cause)}`] : []),
     ...(typeof laneSync.iteration === "number" ? [`iteration=${String(laneSync.iteration)}`] : []),
     `consumed=${String(laneSync.consumed)}`,

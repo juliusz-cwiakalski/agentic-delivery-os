@@ -302,37 +302,49 @@ const resolveConflictDocument = (
     const line = lines[index];
     if (line === undefined) break;
     if (START_MARKER_PATTERN.test(line.content)) {
-      const laneLine = lines[index + 1];
-      const separatorLine = lines[index + 2];
-      const baseLine = lines[index + 3];
-      const endLine = lines[index + 4];
-      if (
-        laneLine === undefined ||
-        separatorLine === undefined ||
-        baseLine === undefined ||
-        endLine === undefined
-      ) {
-        return undefined;
+      let separatorIndex = -1;
+      for (let scan = index + 1; scan < lines.length; scan += 1) {
+        const candidate = lines[scan];
+        if (candidate === undefined) break;
+        if (SEPARATOR_MARKER_PATTERN.test(candidate.content)) {
+          separatorIndex = scan;
+          break;
+        }
+        if (isConflictMarkerLine(candidate.content)) return undefined;
       }
-      if (
-        !SEPARATOR_MARKER_PATTERN.test(separatorLine.content) ||
-        !END_MARKER_PATTERN.test(endLine.content)
-      ) {
-        return undefined;
+      if (separatorIndex === -1) return undefined;
+      let endIndex = -1;
+      for (let scan = separatorIndex + 1; scan < lines.length; scan += 1) {
+        const candidate = lines[scan];
+        if (candidate === undefined) break;
+        if (END_MARKER_PATTERN.test(candidate.content)) {
+          endIndex = scan;
+          break;
+        }
+        if (isConflictMarkerLine(candidate.content)) return undefined;
       }
-      if (isConflictMarkerLine(laneLine.content) || isConflictMarkerLine(baseLine.content)) {
-        return undefined;
+      if (endIndex === -1) return undefined;
+      const laneSide = lines.slice(index + 1, separatorIndex);
+      const baseSide = lines.slice(separatorIndex + 1, endIndex);
+      if (laneSide.length === 0 || laneSide.length !== baseSide.length) return undefined;
+      const endLine = lines[endIndex];
+      if (endLine === undefined) return undefined;
+      for (let sideIndex = 0; sideIndex < laneSide.length; sideIndex += 1) {
+        const laneLine = laneSide[sideIndex];
+        const baseLine = baseSide[sideIndex];
+        if (laneLine === undefined || baseLine === undefined) return undefined;
+        const lane = parseFrontMatterLine(laneLine.content);
+        const base = parseFrontMatterLine(baseLine.content);
+        if (lane === undefined || base === undefined || lane.key !== base.key) return undefined;
+        if (resolvedKeys.has(lane.key)) return undefined;
+        const resolvedValue = resolveFrontMatterValue(lane, base);
+        if (resolvedValue === undefined) return undefined;
+        resolvedKeys.add(lane.key);
+        const eol = sideIndex === laneSide.length - 1 ? endLine.eol : laneLine.eol;
+        output.push(`${lane.indent}${lane.key}: ${resolvedValue}${eol}`);
       }
-      const lane = parseFrontMatterLine(laneLine.content);
-      const base = parseFrontMatterLine(baseLine.content);
-      if (lane === undefined || base === undefined || lane.key !== base.key) return undefined;
-      if (resolvedKeys.has(lane.key)) return undefined;
-      const resolvedValue = resolveFrontMatterValue(lane, base);
-      if (resolvedValue === undefined) return undefined;
-      resolvedKeys.add(lane.key);
       hunkCount += 1;
-      output.push(`${lane.indent}${lane.key}: ${resolvedValue}${endLine.eol}`);
-      index += 5;
+      index = endIndex + 1;
       continue;
     }
     if (isConflictMarkerLine(line.content)) return undefined;
