@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-542"
-revision: 35
-generatedBy: "contract set@0.1.0"
+revision: 36
+generatedBy: "contract path-sync@0.1.0"
 title: "Own the resident state service lifecycle from the daemon, report it through the production doctor, and migrate once with a verified backup"
 kind: "fix"
 changeType: "fix"
@@ -576,6 +576,15 @@ work:
       paths:
         - "tests/behaviour/state-service-spec-current-truth.test.ts"
         - "tests/structure/resident-state-service-lifecycle-decision-record.test.ts"
+        - "packages/cli/src/daemon-compose.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/service-main.ts"
+        - "packages/core/src/app/daemon-runtime.ts"
+        - "tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts"
+        - "tests/behaviour/daemon-lifecycle.test.ts"
+        - "tests/behaviour/install-status-definitions.test.ts"
+        - "tests/behaviour/state-service-migration.test.ts"
+        - "tests/behaviour/state-service-process.test.ts"
       steps:
         - id: "PH-11-S01"
           action: "Update tests/behaviour/state-service-spec-current-truth.test.ts to pin the revised pages and statements: the exact nonfunctional restart-to-first-served-read wording and proof-column runtime-level start pin, feature-resident-daemon wording that the process stays foreground and the daemon start triggers it, lock-and-socket own-root readiness with processStartMs and status root, start marker gate and extent depth only on usedSnapshot false with no backup read, full-depth reported read cost, lock scope ownership and foreign-root file path arbitration with per-root not-running, stop outcome, marker perRootCounts workspace key no host path, revised TDR index prose and register sentences, DEC-07 vulnerability gate and the existing changeset and five-package membership checks."
