@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-438"
-revision: 8
+revision: 9
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -115,4 +115,18 @@ handovers:
       - "cli-command-registry.md in goal.docs outside PH-08 paths."
     nextInputs:
       - "Reconciled current-truth pages and guides for release."
+    evidence: []
+  - phase: "PH-10"
+    done:
+      - "PH-10-S01 / RFIND-05: AC-03 fixture imports fixed."
+      - "PH-10-S02 / RFIND-06: AC-09 uses errorRecordOf."
+      - "PH-10-S03 / RFIND-09: AC-06 allows capsule events."
+      - "PH-10-S04 / RFIND-13: key-read retired names; naming clean."
+      - "AC-03/06/09 pass; typecheck 0; suite 11/13."
+    deviations:
+      - "Flaky marker reset; AC-07 fixture import corrected."
+    openRisks:
+      - "AC-02 and AC-05 code fixes remain for PH-11."
+    nextInputs:
+      - "Acceptance test aligned with AC-06 and naming rules."
     evidence: []
