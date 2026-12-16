@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-542"
-revision: 27
-generatedBy: "contract path-sync@0.1.0"
+revision: 28
+generatedBy: "contract revise@0.1.0"
 title: "Own the resident state service lifecycle from the daemon, report it through the production doctor, and migrate once with a verified backup"
 kind: "fix"
 changeType: "fix"
