@@ -4973,6 +4973,26 @@ const GH544_PAGES = [
 
 const GH544_STALE_SEVEN_CHECKS = "seven ordered checks over injected facts" as const;
 
+/**
+ * Repository-specific live measurements that belong to the change record only
+ * and are never current truth on the declared pages (fail-closed stale set).
+ */
+const GH544_STALE_LIVE_MEASUREMENTS = [
+  "measured 44-pin bound",
+  "3,920-file corpus",
+  "3,920 files",
+  "at most 17 for one path",
+  "at most 17 for any one path",
+  "44-pin bound",
+  "44 pins",
+  "accepted-list",
+] as const;
+
+const gh544Stale = (extra: readonly string[] = []): readonly string[] => [
+  ...extra,
+  ...GH544_STALE_LIVE_MEASUREMENTS,
+];
+
 const GH544_ROWS: readonly Gh544Row[] = [
   {
     page: "doc/spec/features/feature-contract.md",
@@ -4982,8 +5002,13 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "refuses `change.impact.undeclared` with field the pinning path and detail naming the declared source path and linking identifier",
       "Step 4 also reports each undeclared and unanswered impact pin as `change.impact.undeclared`, with field the pinning file path, identifier the linking identifier and detail naming the declared source path",
       "bounded at 5000 files and 256 KiB per file",
-      "narrowed derivation (locally declared exported symbols and three-or-more-segment dotted contractual-code literals, three-file ubiquity cutoff, measured 44-pin bound)",
-      "the measured bound is 44 pins across the fourteen declared source paths and at most 17 for any one path",
+      "`sourceIdentifiersOf` derives only locally declared exported symbols",
+      "including `export function*` and async generator declarations",
+      "dotted contractual-code literals of three or more lowercase dot-separated segments",
+      "Any identifier matching more than three corpus files is suppressed before declaration clearing (the three-file ubiquity cutoff), bounding false-positive noise without asserting live corpus file counts or exact pin totals.",
+      "production tokenizes each corpus file once per composition into a cached token-to-files map",
+      "derived lazily from the first lookup and skipped when nothing is scanned",
+      "`lint change` renders corpus truncation and sorted oversized skips through the shared `impactBoundsDetail(diagnostics, corpusFileCap)` helper as the non-gating `change.impact.bounded` warning at field `work`",
       "read without the 256 KiB cap",
       "whose reason is a trimmed non-empty one-line string with no leading or trailing whitespace",
       "non-gating `change.impact.bounded` warning at field `work`",
@@ -4992,6 +5017,7 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "shared `impactInputOf`/`impactPinDetail` helpers",
       "one answer type declaration is aliased as `ContractImpactAnswer` and `ImpactAnswer`",
     ],
+    stale: gh544Stale(),
   },
   {
     page: "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md",
@@ -5002,9 +5028,10 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "the nine steps remain unchanged",
       "no owner signature is recorded for this change yet (GH-526)",
       "trimmed non-empty one-line reason with no leading or trailing whitespace",
-      "The scan derives only locally declared exported symbols and three-or-more-segment dotted contractual-code literals, suppresses any identifier matching more than three corpus files (three-file ubiquity cutoff), measures 44 pins across fourteen declared source paths on this repository's 3,920-file corpus (at most 17 for one path), reads declared source paths without the 256 KiB cap while corpus files stay bounded at 5000 files and 256 KiB each, and shares `impactInputOf`/`impactPinDetail` with the write refusal and preflight miss.",
+      "The scan derives only locally declared exported symbols including generators and three-or-more-segment dotted contractual-code literals, suppresses any identifier matching more than three corpus files (three-file ubiquity cutoff), bounding false positives without asserting live corpus file counts or exact pin totals, reads declared source paths without the 256 KiB cap while corpus files stay bounded at 5000 files and 256 KiB each, derives diagnostics lazily and skips the corpus walk when nothing is scanned, and shares `impactInputOf`/`impactPinDetail`/`impactBoundsDetail` with the write refusal and preflight miss.",
       "step 4 records the non-gating `change.impact.bounded` warning at field `work` naming the truncation and each skipped path",
     ],
+    stale: gh544Stale(),
   },
   {
     page: "doc/spec/features/feature-preflight.md",
@@ -5015,14 +5042,15 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "bounded at 5000 files and 256 KiB per file",
       "The write-time invariant gate precedes preflight",
       "no owner signature is recorded for this change yet (GH-526)",
-      "three-file ubiquity cutoff, measured 44-pin bound on this repository's 3,920-file corpus",
+      "narrowed derivation (locally declared exported symbols including generators and three-or-more-segment dotted contractual-code literals, three-file ubiquity cutoff, deterministic bounded scan without live corpus-count or exact-pin-total claims)",
+      "derives diagnostics lazily and skips the corpus walk when nothing is scanned",
       "with declared source paths read in full and corpus files bounded at 5000 files and 256 KiB per file",
       "trimmed non-empty one-line reason",
       "built by the shared `impactPinDetail(pin)` helper from the input assembled once by `impactInputOf(document)`",
       "the `impact` detail renders `ImpactScanDiagnostics` truncation and sorted oversized corpus skips when the corpus walk reports them",
       "The `impact` check runs between `obligations` and `typed-block`",
     ],
-    stale: [GH544_STALE_SEVEN_CHECKS, "preflight: seven ordered checks"],
+    stale: gh544Stale([GH544_STALE_SEVEN_CHECKS, "preflight: seven ordered checks"]),
   },
   {
     page: "doc/spec/features/feature-result-contract.md",
@@ -5032,10 +5060,16 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "the documented table declares the same 230 identities",
       "the twenty-seven `change` rows",
       "`lint change` step 4 and the preflight impact check",
-      "the narrowed impact derivation (locally declared exported symbols and three-or-more-segment dotted contractual-code literals, three-file ubiquity cutoff, measured 44-pin bound), uncapped declared-source reads over the 5000-file/256 KiB bounded corpus with `ImpactScanDiagnostics` and the shared `impactInputOf`/`impactPinDetail` helpers with one answer type",
+      "The scan derives only locally declared exported symbols and three-or-more-segment dotted contractual-code literals (including generator declarations)",
+      "suppresses identifiers matching more than three corpus files (the three-file ubiquity cutoff)",
+      "bounding false positives without live corpus-count or exact-pin-total claims",
+      "reads declared source paths without the 256 KiB cap while corpus files stay bounded at 5000 files and 256 KiB per file",
+      "derives `ImpactScanDiagnostics` lazily and skips the corpus walk when nothing is scanned",
+      "the raw write refusal, lint finding and preflight miss share `impactInputOf(document)` and `impactPinDetail(pin)` helpers plus `impactBoundsDetail(diagnostics, corpusFileCap)`",
+      "one answer type declaration is aliased as `ContractImpactAnswer` and `ImpactAnswer`",
       "emits the non-gating `change.impact.bounded` warning when diagnostics report truncation or oversized skips",
     ],
-    stale: ["229 machine identities"],
+    stale: gh544Stale(["229 machine identities"]),
   },
   {
     page: "doc/spec/features/feature-change-write-transaction.md",
@@ -5045,16 +5079,17 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "The `change` domain kind carries twenty-seven rows in all",
       "| `change.impact.undeclared` | user | false | `not_landed` |",
       "Eighteen are the contract, lint, preflight, event-time, migration and impact-scan rows",
-      "locally declared exported symbols and three-or-more-segment dotted contractual-code literals",
+      "locally declared exported symbols and three-or-more-segment dotted contractual-code literals (including generator declarations)",
       "three-file ubiquity cutoff",
-      "measured 44-pin bound across fourteen declared source paths on this repository's 3,920-file corpus (at most 17 for one path)",
+      "bounding false positives without live corpus-count or exact-pin-total claims",
       "read in full without the 256 KiB cap",
       "with corpus files bounded at 5000 files and 256 KiB per file",
       "trimmed non-empty one-line reason with no leading or trailing whitespace",
       "shared `impactInputOf`/`impactPinDetail` helpers and `ImpactScanDiagnostics` are used by the lint warning and preflight detail",
+      "derived lazily through `impactBoundsDetail`",
       "one answer type declaration is aliased `ContractImpactAnswer`/`ImpactAnswer`",
     ],
-    stale: ["carries twenty-five rows in all", "the twenty-five `change` refusal codes"],
+    stale: gh544Stale(["carries twenty-five rows in all", "the twenty-five `change` refusal codes"]),
   },
   {
     page: "doc/spec/features/feature-open-items-store.md",
@@ -5062,12 +5097,13 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "the twenty-seven `change` codes (including `change.impact.undeclared` from the contract write-time impact scan and its closed `work.impactAnswers` answers)",
       "the twenty-seven `change` rows in both error tables (including `change.impact.undeclared`)",
       "reasons trimmed non-empty one-line text with no leading or trailing whitespace",
-      "narrowed impact derivation (locally declared exported symbols and three-or-more-segment dotted contractual-code literals, three-file ubiquity cutoff, measured 44-pin bound)",
+      "narrowed impact derivation (locally declared exported symbols and three-or-more-segment dotted contractual-code literals, including generator declarations, three-file ubiquity cutoff, deterministic bounded scan)",
       "uncapped declared-source reads over the 5000-file/256 KiB bounded corpus with `ImpactScanDiagnostics` rendered as the non-gating `change.impact.bounded` lint warning and preflight impact detail",
+      "(derived lazily through `impactBoundsDetail`)",
       "shared `impactInputOf`/`impactPinDetail` helpers with one answer type aliased `ContractImpactAnswer`/`ImpactAnswer`",
       "trimmed reason and `change.impact.bounded` diagnostics validation",
     ],
-    stale: ["the twenty-five `change` codes", "the twenty-five `change` rows"],
+    stale: gh544Stale(["the twenty-five `change` codes", "the twenty-five `change` rows"]),
   },
   {
     page: "doc/spec/features/feature-metrics.md",
@@ -5075,12 +5111,14 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "including 27 change rows and the additive `change.impact.undeclared` row",
       "230 entries, 229 delivered rows, and 79 allowlisted two-segment codes",
       "`BASELINE_ROWS.length + 196`",
-      "locally declared exported symbols and three-or-more-segment dotted contractual-code literals, three-file ubiquity cutoff, measured 44-pin bound on this repository's 3,920-file corpus",
+      "locally declared exported symbols and three-or-more-segment dotted contractual-code literals, including generator declarations, three-file ubiquity cutoff, deterministic bounded scan",
       "declared source paths are read without the 256 KiB cap while corpus files keep the 5000-file/256 KiB bounds",
       "non-gating `change.impact.bounded` lint warning and the preflight `impact` check detail",
+      "(derived lazily through `impactBoundsDetail`)",
       "trimmed non-empty one-line text with no leading or trailing whitespace",
       "shared `impactInputOf`/`impactPinDetail` helpers with one answer type aliased `ContractImpactAnswer`/`ImpactAnswer`",
     ],
+    stale: gh544Stale(),
   },
   {
     page: "doc/spec/features/feature-ceremony-runner.md",
@@ -5088,22 +5126,26 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "with 27 change rows including the additive `change.impact.undeclared` identity",
       "230 identities and a 79-entry reserved two-segment allowlist",
       "230 identities, 79-entry allowlist",
-      "narrowed impact derivation (locally declared exported symbols and three-or-more-segment dotted contractual-code literals, three-file ubiquity cutoff, measured 44-pin bound)",
+      "narrowed impact derivation (locally declared exported symbols and three-or-more-segment dotted contractual-code literals, including generator declarations, three-file ubiquity cutoff, deterministic bounded scan)",
       "uncapped declared-source reads and the 5000-file/256 KiB bounded corpus with `ImpactScanDiagnostics` rendered as the non-gating `change.impact.bounded` lint warning and preflight impact detail",
+      "(derived lazily through `impactBoundsDetail`)",
       "trimmed non-empty `work.impactAnswers` reasons with no leading or trailing whitespace",
       "shared `impactInputOf`/`impactPinDetail` helpers with one answer type aliased `ContractImpactAnswer`/`ImpactAnswer`",
     ],
+    stale: gh544Stale(),
   },
   {
     page: "doc/spec/features/feature-install-lifecycle.md",
     required: [
       "across 27 change rows including `change.impact.undeclared`",
       "closed two-segment allowlist at 79 declared identities and the declared table total at 230 machine identities",
-      "narrowed impact scan (locally declared exported symbols and three-or-more-segment dotted contractual-code literals, three-file ubiquity cutoff, measured 44-pin bound)",
+      "narrowed impact scan (locally declared exported symbols and three-or-more-segment dotted contractual-code literals, including generator declarations, three-file ubiquity cutoff, deterministic bounded scan)",
       "over uncapped declared-source reads and the 5000-file/256 KiB bounded corpus with `ImpactScanDiagnostics` rendered as the non-gating `change.impact.bounded` lint warning and preflight impact detail",
+      "(derived lazily through `impactBoundsDetail`)",
       "trimmed non-empty `work.impactAnswers` reasons with no leading or trailing whitespace",
       "shared `impactInputOf`/`impactPinDetail` helpers with one answer type aliased `ContractImpactAnswer`/`ImpactAnswer`",
     ],
+    stale: gh544Stale(),
   },
   {
     page: "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
@@ -5115,15 +5157,18 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "bounded at 5000 files",
       "`contract add`, `add-batch`, `classify`, `path-sync` and `state migrate` do not",
       "identifiers matching more than three corpus files are suppressed (the three-file ubiquity cutoff)",
-      "the measured bound is 44 pins across the fourteen declared source paths and at most 17 for any one path",
+      "bounding false positives without live corpus-count or exact-pin-total claims",
       "declared source paths are read without the 256 KiB cap",
       "trimmed non-empty one-line reason with no leading or trailing whitespace",
       "shared `impactInputOf`/`impactPinDetail` helpers and one answer type declaration aliased `ContractImpactAnswer`/`ImpactAnswer`",
+      "plus the shared `impactBoundsDetail` helper",
       "`ImpactFacts.diagnostics()` returns `ImpactScanDiagnostics { scannedFiles, truncated, skippedOversize }`",
+      "derived lazily from the first lookup and skipped when nothing is scanned",
       "non-gating `change.impact.bounded` warning at field `work`",
       "preflight `impact` check renders the same bounds in its detail",
       "locally declared exported symbols",
     ],
+    stale: gh544Stale(),
   },
   {
     page: "doc/planning/oss-tooling/milestones/m6/commands/preflight.md",
@@ -5140,10 +5185,11 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "`ImpactScanDiagnostics` reports truncation at the 5000-file cap or sorted",
       "each skipped path; clean diagnostics omit the detail, and `lint change` reports",
       "the same bounds as the non-gating `change.impact.bounded` warning at field",
-      "three-file ubiquity cutoff) and yields the measured 44-pin bound on this",
-      "repository's 3,920-file corpus (at most 17 for one path).",
+      "without live corpus-count or exact-pin-total claims.",
+      "derived lazily from the first lookup and",
+      "render in the impact check detail through the shared `impactBoundsDetail`",
     ],
-    stale: [GH544_STALE_SEVEN_CHECKS],
+    stale: gh544Stale([GH544_STALE_SEVEN_CHECKS]),
   },
   {
     page: "doc/planning/oss-tooling/cli-command-registry.md",
@@ -5152,14 +5198,15 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "GH-544 adds the eighth `impact` check",
       "refusing an undeclared, unanswered pin `change.impact.undeclared`",
       "bounded offline reverse index over `tests/**` and `doc/**`",
-      "suppressing identifiers matching more than three corpus files (three-file ubiquity cutoff, measured 44-pin bound)",
+      "suppressing identifiers matching more than three corpus files (three-file ubiquity cutoff, bounding false positives without live corpus-count or exact-pin-total claims)",
       "reading declared source paths without the 256 KiB cap while corpus files stay bounded at 5000 files and 256 KiB per file",
       "sharing `impactInputOf`/`impactPinDetail` with lint and preflight",
+      "plus the shared `impactBoundsDetail` helper",
       "trimmed non-empty one-line reason (no leading or trailing whitespace)",
       "non-gating `change.impact.bounded` lint warning and in the preflight impact check detail",
       "one answer type is aliased `ContractImpactAnswer`/`ImpactAnswer`",
     ],
-    stale: [GH544_STALE_SEVEN_CHECKS],
+    stale: gh544Stale([GH544_STALE_SEVEN_CHECKS]),
   },
   {
     page: "doc/guides/change-lifecycle.md",
@@ -5170,25 +5217,28 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "`lint change` step 4 reports an undeclared pin as `change.impact.undeclared`",
       "no owner signature is recorded for this change yet (GH-526)",
       "against the narrowed derivation (only locally declared exported symbols and three-or-more-segment dotted contractual-code literals",
-      "three-file ubiquity cutoff, measured 44-pin bound across fourteen declared source paths on this repository's 3,920-file corpus, at most 17 for one path",
+      "suppresses any identifier matching more than three corpus files (three-file ubiquity cutoff, bounding false positives without live corpus-count or exact-pin-total claims)",
+      "with hermetic bounded-scan properties rather than live corpus counts or exact pin totals",
       "reads declared source paths without the 256 KiB cap",
       "trimmed non-empty one-line reason with no leading or trailing whitespace",
       "sharing `impactInputOf`/`impactPinDetail` and one answer type aliased `ContractImpactAnswer`/`ImpactAnswer`",
       "reported as the non-gating `change.impact.bounded` lint warning and rendered in the preflight `impact` check detail",
     ],
+    stale: gh544Stale(),
   },
   {
     page: "doc/00-index.md",
     required: [
       "eight ordered checks over injected facts including the eighth `impact` check",
       "closed `work.impactAnswers` answers and the `contract set`/`contract revise` write-time impact refusal `change.impact.undeclared`",
-      "three-file ubiquity cutoff, measured 44-pin bound",
+      "write-time impact scan with its narrowed derivation (locally declared exported symbols and three-or-more-segment dotted contractual-code literals, including generator declarations, three-file ubiquity cutoff, deterministic bounded scan)",
       "uncapped declared-source reads over the 5000-file/256 KiB bounded corpus with `ImpactScanDiagnostics` rendered as the non-gating `change.impact.bounded` lint warning and preflight impact detail",
+      "derived lazily through `impactBoundsDetail`",
       "trimmed non-empty reasons",
       "the shared `impactInputOf`/`impactPinDetail` helpers and one answer type aliased `ContractImpactAnswer`/`ImpactAnswer`",
-      "over the narrowed impact derivation (locally declared exported symbols and three-or-more-segment dotted contractual-code literals, three-file ubiquity cutoff, measured 44-pin bound)",
+      "over the narrowed impact derivation (locally declared exported symbols and three-or-more-segment dotted contractual-code literals, including generator declarations, three-file ubiquity cutoff, deterministic bounded scan)",
     ],
-    stale: [GH544_STALE_SEVEN_CHECKS],
+    stale: gh544Stale([GH544_STALE_SEVEN_CHECKS]),
   },
   {
     page: "doc/planning/oss-tooling/milestones/m1/commands/lint.md",
@@ -5200,8 +5250,8 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "takes only locally declared exported symbols and",
       "three-or-more-segment dotted contractual-code literals (local names, comments,",
       "suppresses any identifier matching more than three corpus files (three-file",
-      "ubiquity cutoff, measured 44-pin bound across fourteen declared source paths on",
-      "this repository's 3,920-file corpus, at most 17 for one path), reads declared",
+      "ubiquity cutoff, bounding false positives without live corpus-count or",
+      "exact-pin-total claims), reads declared",
       "source paths without the 256 KiB cap, and shares `impactInputOf(document)` and",
       "`impactPinDetail(pin)` with the write refusal and preflight (one answer type",
       "aliased `ContractImpactAnswer`/`ImpactAnswer`). An undeclared and unanswered pin",
@@ -5211,10 +5261,14 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "`change.impact.bounded` reports `ImpactScanDiagnostics`",
       "corpus truncation at the 5000-file cap and sorted oversized corpus skips at field",
       "derivation (locally declared exported symbols and three-or-more-segment dotted",
-      "contractual-code literals, three-file ubiquity cutoff, measured 44-pin bound)",
+      "contractual-code literals, including generator declarations, three-file",
+      "ubiquity cutoff, deterministic bounded scan without live corpus-count or",
+      "exact-pin-total claims),",
       "uncapped declared-source reads, trimmed non-empty answer reasons and the",
       "`impactInputOf`/`impactPinDetail` helpers with the write refusal and preflight.",
+      "Diagnostics are derived lazily and the shared `impactBoundsDetail` helper renders the same bounds.",
     ],
+    stale: gh544Stale(),
   },
 ];
 
@@ -5293,5 +5347,34 @@ describe("GH-544 TC-07 the current-truth pages state the write-time impact scan 
     expect(failures).toEqual([]);
     expect(gh526Violations(GH526_ROWS, pageText)).toEqual([]);
     expect(gh530Violations(GH530_ROWS, pageText)).toEqual([]);
+  });
+
+  test("no declared page states a stale live-measurement claim (fail-closed)", () => {
+    const failures: string[] = [];
+    for (const page of GH544_PAGES) {
+      const text = pageText(page) ?? "";
+      for (const phrase of GH544_STALE_LIVE_MEASUREMENTS) {
+        if (text.includes(phrase)) {
+          failures.push(`${page}: stale live-measurement phrase present: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+
+    // Non-vacuous: each stale measurement injected into a declared page fails
+    // by name, and every declared row keeps the stale set fail-closed.
+    for (const row of GH544_ROWS) {
+      for (const phrase of GH544_STALE_LIVE_MEASUREMENTS) {
+        expect(row.stale, row.page).toContain(phrase);
+      }
+    }
+    const target = GH544_PAGES[0];
+    for (const phrase of GH544_STALE_LIVE_MEASUREMENTS) {
+      const injected = (page: string): string | undefined =>
+        page === target ? `${pageText(page) ?? ""}\n${phrase}\n` : pageText(page);
+      expect(gh544Violations(GH544_ROWS, injected).join("\n")).toContain(
+        `stale phrase present: ${phrase}`,
+      );
+    }
   });
 });
