@@ -687,12 +687,13 @@ const migrateShard = (composition: StateServiceComposition, dryRun: boolean): Mi
       };
     }
     const readbackText = edge.readText(backupAbs);
-    const readback = readbackText === undefined
-      ? undefined
-      : loadVerifiedStateServiceEngine({
-          text: readbackText,
-          schemaVersion: STATE_SCHEMA_VERSION,
-        });
+    const readback =
+      readbackText === undefined
+        ? undefined
+        : loadVerifiedStateServiceEngine({
+            text: readbackText,
+            schemaVersion: STATE_SCHEMA_VERSION,
+          });
     if (
       readbackText === undefined ||
       readbackText !== inspected.sourceText ||

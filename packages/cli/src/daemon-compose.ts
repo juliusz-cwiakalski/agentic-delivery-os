@@ -580,7 +580,11 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
   > => {
     const runtime = composition.stateServiceRuntime;
     if (runtime === undefined) {
-      return { ok: false, code: "state.service.unavailable", detail: "state-service-runtime-absent" };
+      return {
+        ok: false,
+        code: "state.service.unavailable",
+        detail: "state-service-runtime-absent",
+      };
     }
     try {
       const read = await runtime.status();
@@ -596,7 +600,11 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
         shard: read.data.shard.state === "migrated" ? "migrated" : "not-migrated",
       };
     } catch {
-      return { ok: false, code: "state.service.unavailable", detail: "state-service-status-failed" };
+      return {
+        ok: false,
+        code: "state.service.unavailable",
+        detail: "state-service-status-failed",
+      };
     }
   };
   const diagnoseStateServiceStart = async (): Promise<{
@@ -642,7 +650,9 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
   };
   const stopStateServiceLock = async (
     lock: StateServiceLockRecord,
-  ): Promise<{ readonly ok: true } | { readonly ok: false; readonly code: string; readonly detail: string }> => {
+  ): Promise<
+    { readonly ok: true } | { readonly ok: false; readonly code: string; readonly detail: string }
+  > => {
     const signalled = processPort.signal(lock.pid, "SIGTERM");
     if (!signalled.ok) {
       return {

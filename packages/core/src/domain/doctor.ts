@@ -849,10 +849,7 @@ const isAreaFactsShape = (facts: unknown, area: DoctorArea): boolean => {
       const state = facts.state;
       if (!isObject(state) || typeof state.ok !== "boolean") return false;
       if (state.ok) {
-        if (
-          typeof state.verifiedEmpty !== "boolean" ||
-          typeof state.recordCount !== "number"
-        ) {
+        if (typeof state.verifiedEmpty !== "boolean" || typeof state.recordCount !== "number") {
           return false;
         }
         if (

@@ -506,8 +506,7 @@ const seededParks = (
   return { composition, records, text, digest: digestOfText(text) };
 };
 
-const backupNameOfDigest = (digest: string): string =>
-  `migration-backup.default.${digest}.jsonl`;
+const backupNameOfDigest = (digest: string): string => `migration-backup.default.${digest}.jsonl`;
 
 const markerOf = (composition: StateServiceComposition): Record<string, unknown> =>
   JSON.parse(readFileSync(composition.migrationPath, "utf8")) as Record<string, unknown>;
@@ -649,18 +648,14 @@ describe("GH-542 PH-03 one verdict and extent-named verified backup", () => {
       expect(ensured.data.shard).toEqual({ state: "migrated" });
       expect(readFileSync(composition.migrationPath).equals(markerBytes)).toBe(true);
       expect(
-        readdirSync(composition.primaryRoot).filter((name) =>
-          name.startsWith("migration-backup."),
-        ),
+        readdirSync(composition.primaryRoot).filter((name) => name.startsWith("migration-backup.")),
       ).toEqual([]);
 
       const dry = await runtime.migrate({ dryRun: true });
       if ("error" in dry) throw new Error(`dry migrate failed: ${dry.error.summary}`);
       expect(dry.data.result).toBe("dry-run");
       expect(
-        readdirSync(composition.primaryRoot).filter((name) =>
-          name.startsWith("migration-backup."),
-        ),
+        readdirSync(composition.primaryRoot).filter((name) => name.startsWith("migration-backup.")),
       ).toEqual([]);
     } finally {
       rmSync(base, { recursive: true, force: true });
@@ -809,7 +804,10 @@ describe("GH-542 PH-03 one verdict and extent-named verified backup", () => {
           ...baseEdge,
           writeSnapshotAtomically: (path, content) => {
             if (path === backupAbs) {
-              baseEdge.writeSnapshotAtomically(path, content.slice(0, Math.max(0, content.length - 10)));
+              baseEdge.writeSnapshotAtomically(
+                path,
+                content.slice(0, Math.max(0, content.length - 10)),
+              );
               return;
             }
             baseEdge.writeSnapshotAtomically(path, content);

@@ -1125,7 +1125,9 @@ const runStatus = async (runtime: InstallRuntime): Promise<unknown> => {
       ? undefined
       : await runtime.readStateServiceStatus();
   const stateService =
-    stateServiceRead !== undefined && "data" in stateServiceRead ? stateServiceRead.data : undefined;
+    stateServiceRead !== undefined && "data" in stateServiceRead
+      ? stateServiceRead.data
+      : undefined;
   const service =
     stateService === undefined
       ? undefined

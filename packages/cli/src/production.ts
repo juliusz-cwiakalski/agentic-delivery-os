@@ -3542,11 +3542,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           return false;
         }
         const response = decodeStateServiceFrame(replies[1] as Uint8Array);
-        return (
-          response.ok &&
-          response.value.frame === "response" &&
-          response.value.requestId === 2
-        );
+        return response.ok && response.value.frame === "response" && response.value.requestId === 2;
       } catch {
         return false;
       }
@@ -12614,27 +12610,28 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             : { ok: false };
         },
       };
-      const stateServiceStatus: NonNullable<InstallRuntime["readStateServiceStatus"]> =
-        async () => {
-          const result = await stateServiceRuntime.status();
-          if (!("data" in result)) return { error: result.error };
-          const status = result.data;
-          const service =
-            status.service.state === "not-running" && "next" in status.service
-              ? { state: "not-running" as const, next: status.service.next }
-              : { state: "running" as const };
-          const shard =
-            status.shard.state === "not-migrated" && "next" in status.shard
-              ? { state: "not-migrated" as const, next: status.shard.next }
-              : { state: "migrated" as const };
-          return {
-            data: {
-              service,
-              shard,
-              ...(status.pid === undefined ? {} : { pid: status.pid }),
-            },
-          };
+      const stateServiceStatus: NonNullable<
+        InstallRuntime["readStateServiceStatus"]
+      > = async () => {
+        const result = await stateServiceRuntime.status();
+        if (!("data" in result)) return { error: result.error };
+        const status = result.data;
+        const service =
+          status.service.state === "not-running" && "next" in status.service
+            ? { state: "not-running" as const, next: status.service.next }
+            : { state: "running" as const };
+        const shard =
+          status.shard.state === "not-migrated" && "next" in status.shard
+            ? { state: "not-migrated" as const, next: status.shard.next }
+            : { state: "migrated" as const };
+        return {
+          data: {
+            service,
+            shard,
+            ...(status.pid === undefined ? {} : { pid: status.pid }),
+          },
         };
+      };
       return {
         homeDirectory,
         destinationPath: absoluteInstallPath,

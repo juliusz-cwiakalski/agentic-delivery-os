@@ -648,8 +648,10 @@ const recordingProcess = (handlers: {
   readonly isAlive?: (pid: number) => boolean;
 }) => {
   const spawnRequests: Array<Parameters<DaemonProcessPort["spawnDetached"]>[0]> = [];
-  const signals: Array<{ readonly pid: number; readonly signal: "SIGTERM" | "SIGINT" | "SIGKILL" }> =
-    [];
+  const signals: Array<{
+    readonly pid: number;
+    readonly signal: "SIGTERM" | "SIGINT" | "SIGKILL";
+  }> = [];
   const port: DaemonProcessPort = {
     spawnDetached: (request) => {
       spawnRequests.push(request);
@@ -761,7 +763,11 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         signal: (pid) => {
           if (pid === spawnedPid) {
             alive.delete(pid);
-            releaseStateServiceLock(createNodeServiceEdge(), serviceComposition.lockPath, "svc-token");
+            releaseStateServiceLock(
+              createNodeServiceEdge(),
+              serviceComposition.lockPath,
+              "svc-token",
+            );
           }
           return { ok: true };
         },
@@ -819,7 +825,11 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         signal: (pid) => {
           if (pid === 5_002) {
             alive.delete(pid);
-            releaseStateServiceLock(createNodeServiceEdge(), serviceComposition.lockPath, "same-token");
+            releaseStateServiceLock(
+              createNodeServiceEdge(),
+              serviceComposition.lockPath,
+              "same-token",
+            );
           }
           return { ok: true };
         },
@@ -875,7 +885,11 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         signal: (pid) => {
           if (pid === spawnedPid) {
             alive.delete(pid);
-            releaseStateServiceLock(createNodeServiceEdge(), serviceComposition.lockPath, "poll-token");
+            releaseStateServiceLock(
+              createNodeServiceEdge(),
+              serviceComposition.lockPath,
+              "poll-token",
+            );
           }
           return { ok: true };
         },
@@ -1154,7 +1168,11 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         signal: (pid) => {
           if (pid === spawnedPid) {
             alive.delete(pid);
-            releaseStateServiceLock(createNodeServiceEdge(), serviceComposition.lockPath, "slow-token");
+            releaseStateServiceLock(
+              createNodeServiceEdge(),
+              serviceComposition.lockPath,
+              "slow-token",
+            );
           }
           return { ok: true };
         },
