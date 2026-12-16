@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-571"
-revision: 45
+revision: 46
 generatedBy: "contract revise@0.1.0"
 title: "Bound fresh lane provisioning by declared configuration"
 kind: "fix"
@@ -189,7 +189,7 @@ work:
         - "doc/quality/test-specs/test-spec-dispatch-engine.md"
       steps:
         - id: "PH-04-S01"
-          action: "Reconcile doc/spec/features/feature-dispatch-engine.md: replace the fixed 30 000 ms provisioning child bound and CLOSEOUT_OPERATION_TIMEOUT_MS table entry with lane.provisioning-bound (integer milliseconds greater than 0, default 120 000 ms) applied per child step to both install and build children with a default worst case of about 2 x bound plus worktree add (~240 s), update the refusal description to include elapsed time and a retry path whose raise-the-bound advice appears only on timedOut, add lane.provisioning-bound to the lane configuration keys list, and add the lease TTL guidance row/prose that the lane lease is not renewed between claim and first post-spawn wake so operators must set queue.lease-ttl above that provisioning worst case while post-provisioning lease renewal is a proposed follow-up with no ticket created and no core dispatch lease change; reconcile doc/spec/features/feature-config-layer.md: state eleven lane keys policy-as-data, add the lane.provisioning-bound table row (integer milliseconds, 120000 default, > 0, config.value.invalid naming the key; wrong-typed number refused at the schema layer keylessly), and mention the new default and consumption in the lane branch prose; reconcile doc/spec/features/feature-doctor.md: state that the added lane.provisioning-bound policy key belongs to the lane configuration branch resolved by the config layer, adds no doctor configuration key, check or hint, and doctor's tolerant provider-configuration read and five checks stay unchanged; reconcile doc/quality/test-specs/test-spec-dispatch-engine.md: update the lifecycle suite description to include the production-composition provisioning-bound regression cases and add the GH-571 entry naming the provisioning-bound cases, timeout-gated retry and resolved configuration cases (and add GH-571 to related_changes)."
+          action: "doc/spec/features/feature-dispatch-engine.md: replace 30 000 bound/CLOSEOUT_OPERATION_TIMEOUT_MS with lane.provisioning-bound (int ms>0, default 120000) per child step install/build, worst ~2x+add (~240 s); refusal elapsed/timedOut-gated retry; add key; queue.lease-ttl worst-case guidance (unrenewed claim-to-spawn; renewal follow-up, no ticket/core lease change). doc/spec/features/feature-config-layer.md: 11 keys, row (int ms, 120000, >0, config.value.invalid key; non-number keyless). doc/spec/features/feature-doctor.md: no doctor key/check/hint; tolerant read/5 checks unchanged. doc/quality/test-specs/test-spec-dispatch-engine.md: lifecycle description, GH-571 entry, related_changes."
           verify: [{cite: "cmd-doc"}]
       verify: [{cite: "cmd-doc"}]
       dependsOn: ["PH-03"]
