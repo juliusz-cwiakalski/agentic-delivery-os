@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-571"
-revision: 27
+revision: 28
 generatedBy: "contract revise@0.1.0"
 title: "Bound fresh lane provisioning by declared configuration"
 kind: "fix"
@@ -100,7 +100,7 @@ proofs:
     - {id: "TC-01", path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", case: "GH-571 a fresh lane build simulated at 35000 ms with declared queue.lease-ttl 600000 ms succeeds under the default 120000 ms lane provisioning bound and spawns its session"}
     - {id: "TC-02", path: "tests/checks/config-default-positions.test.ts", case: "GH-571 resolved lane configuration defaults lane.provisioning-bound to 120000 ms, accepts an explicit positive integer override, rejects integer-domain values 0, -1 and 1.5 as config.value.invalid naming lane.provisioning-bound and refuses the string '120000' at the schema layer as config.value.invalid without a leaf key"}
     - {id: "TC-03", path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", case: "GH-571 both install-dependencies and build-gate-prerequisites child steps receive the resolved lane.provisioning-bound timeout (default 120000 ms and configured 90000 ms override) with declared queue.lease-ttl 600000 ms above simulated durations"}
-    - {id: "TC-04", path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", case: "GH-571 a build exceeding the configured lane.provisioning-bound is refused worktree-provision-refused, spawns no session and rolls back the created worktree"}
+    - {id: "TC-04", path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", case: "GH-571 a build exceeding the configured 90000 ms lane.provisioning-bound with declared queue.lease-ttl 600000 ms is refused worktree-provision-refused, spawns no session, releases the lease as its lease record shows and rolls back the created worktree"}
     - {id: "TC-05", path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", case: "GH-571 refusal envelope summary reports the applied bound, elapsed time and retry path naming lane.provisioning-bound and jaiship dispatch"}
     - {id: "TC-06", path: "tests/checks/doc-conformance.test.ts", case: "GH-571 dispatch engine, config layer and doctor pages state the lane.provisioning-bound default 120000 ms applied to both provisioning steps, refusal elapsed and retry path, and no doctor configuration key"}
 work:
