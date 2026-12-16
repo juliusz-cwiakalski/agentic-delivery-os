@@ -537,18 +537,6 @@ const parseMigrationMarker = (text: string): StateServiceMigrationMarker | undef
   };
 };
 
-const composedSourceText = (composition: StateServiceComposition): string => {
-  const stateEdge = composedStateEdge(composition);
-  const storeDirectory = storeDirectoryOf(composition.ledgerPath);
-  const sealedText = listSealedSegments(stateEdge, storeDirectory)
-    .map((segment) => composition.edge.readText(segment.path) ?? "")
-    .join("");
-  const activeText = composition.edge.exists(composition.ledgerPath)
-    ? (composition.edge.readText(composition.ledgerPath) ?? "")
-    : "";
-  return `${sealedText}${activeText}`;
-};
-
 const migrateShard = (composition: StateServiceComposition, dryRun: boolean): MigrationOutcome => {
   const edge = composition.edge;
   const activation = shardActivation(composition);
@@ -656,7 +644,7 @@ const migrateShard = (composition: StateServiceComposition, dryRun: boolean): Mi
       sourceDigest: inspected.sourceDigest,
       byteCount: inspected.byteCount,
       recordCount: inspected.recordCount,
-      perRootCounts: { [composition.primaryRoot]: inspected.recordCount },
+      perRootCounts: { [composition.workspaceId]: inspected.recordCount },
       completedAt: new Date(edge.now()).toISOString(),
       backupPath,
       backupDigest: inspected.sourceDigest,
@@ -678,69 +666,138 @@ const migrateShard = (composition: StateServiceComposition, dryRun: boolean): Mi
   };
 };
 
+/** The FNV-1a 64-bit digest of the verified ledger bytes (migration evidence). */
+const FNV_OFFSET_BASIS = 14695981039346656037n;
+const FNV_PRIME = 1099511628211n;
+const MASK_64 = 0xffffffffffffffffn;
+const ledgerTextDigest = (text: string): string => {
+  const bytes = new TextEncoder().encode(text);
+  let hash = FNV_OFFSET_BASIS;
+  for (const byte of bytes) {
+    hash ^= BigInt(byte);
+    hash = (hash * FNV_PRIME) & MASK_64;
+  }
+  return hash.toString(16).padStart(16, "0");
+};
+
+/** The composed source's byte size from sealed segment and ledger sizes alone. */
+const composedSourceByteSize = (composition: StateServiceComposition): number => {
+  const stateEdge = composedStateEdge(composition);
+  const storeDirectory = storeDirectoryOf(composition.ledgerPath);
+  let total = 0;
+  for (const segment of listSealedSegments(stateEdge, storeDirectory)) {
+    total += composition.edge.byteSize(segment.path);
+  }
+  if (composition.edge.exists(composition.ledgerPath)) {
+    total += composition.edge.byteSize(composition.ledgerPath);
+  }
+  return total;
+};
+
 /**
- * The one migration verdict (TDR-0095 D-2, GH-542 API-2): present, parsable
- * marker with its required members, consistent with the leading extent of the
- * composed source (prefix byteCount yields recordCount and sourceDigest), and
- * when backup facts are present the relative backup file exists and still
- * hashes to backupDigest. Snapshot presence and freshness are never consulted.
+ * The bounded marker gate (TDR-0095 D-2.2/D-2.5): marker presence, schema,
+ * required members, and byteCount not greater than the composed source's
+ * byte-size sum from sealed segments and the active ledger. Reads no store
+ * bytes, snapshot or backup.
  */
-const shardActivation = (composition: StateServiceComposition): "migrated" | "not-migrated" => {
+const markerGate = (
+  composition: StateServiceComposition,
+): { readonly status: "migrated"; readonly marker: StateServiceMigrationMarker } | { readonly status: "not-migrated" } => {
   const markerText = composition.edge.exists(composition.migrationPath)
     ? composition.edge.readText(composition.migrationPath)
     : undefined;
-  if (markerText === undefined) return "not-migrated";
+  if (markerText === undefined) return { status: "not-migrated" };
   const marker = parseMigrationMarker(markerText);
-  if (marker === undefined) return "not-migrated";
-  const sourceBytes = new TextEncoder().encode(composedSourceText(composition));
-  if (marker.byteCount > sourceBytes.length) return "not-migrated";
+  if (marker === undefined) return { status: "not-migrated" };
+  if (marker.byteCount > composedSourceByteSize(composition)) return { status: "not-migrated" };
+  return { status: "migrated", marker };
+};
+
+/** Whether the marker's recorded leading extent still describes the composed source. */
+const extentMatches = (
+  composition: StateServiceComposition,
+  marker: StateServiceMigrationMarker,
+): boolean => {
+  const stateEdge = composedStateEdge(composition);
+  const storeDirectory = storeDirectoryOf(composition.ledgerPath);
+  const encoder = new TextEncoder();
+  const chunks: Uint8Array[] = [];
+  let remaining = marker.byteCount;
+  for (const segment of listSealedSegments(stateEdge, storeDirectory)) {
+    if (remaining <= 0) break;
+    const bytes = encoder.encode(composition.edge.readText(segment.path) ?? "");
+    const take = Math.min(remaining, bytes.length);
+    chunks.push(bytes.slice(0, take));
+    remaining -= take;
+  }
+  if (remaining > 0) {
+    const activeBytes = composition.edge.exists(composition.ledgerPath)
+      ? encoder.encode(composition.edge.readText(composition.ledgerPath) ?? "")
+      : new Uint8Array(0);
+    chunks.push(activeBytes.slice(0, Math.min(remaining, activeBytes.length)));
+    remaining -= Math.min(remaining, activeBytes.length);
+  }
+  if (remaining !== 0) return false;
+  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+  const prefixBytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    prefixBytes.set(chunk, offset);
+    offset += chunk.length;
+  }
   let prefixText: string;
   try {
-    prefixText = new TextDecoder("utf-8", { fatal: true }).decode(
-      sourceBytes.slice(0, marker.byteCount),
-    );
+    prefixText = new TextDecoder("utf-8", { fatal: true }).decode(prefixBytes);
   } catch {
-    return "not-migrated";
+    return false;
   }
-  const prefix = loadVerifiedStateServiceEngine({
-    text: prefixText,
-    schemaVersion: STATE_SCHEMA_VERSION,
-  });
+  const recordCount = prefixText.split("\n").filter((line) => line.length > 0).length;
+  return (
+    recordCount === marker.recordCount &&
+    ledgerTextDigest(prefixText) === marker.sourceDigest
+  );
+};
+
+/** Whether the marker's named backup still exists with its byte count and digest. */
+const backupMatches = (
+  composition: StateServiceComposition,
+  marker: StateServiceMigrationMarker,
+): boolean => {
+  if (marker.backupPath === undefined && marker.backupDigest === undefined) return true;
+  if (marker.backupPath === undefined || marker.backupDigest === undefined) return false;
+  const backupPath = marker.backupPath;
   if (
-    !prefix.ok ||
-    prefix.recordCount !== marker.recordCount ||
-    prefix.sourceDigest !== marker.sourceDigest
+    backupPath.length === 0 ||
+    backupPath.startsWith("/") ||
+    backupPath.includes("/") ||
+    backupPath.includes("\\") ||
+    backupPath === "." ||
+    backupPath === ".."
   ) {
-    return "not-migrated";
+    return false;
   }
-  if (marker.backupPath !== undefined || marker.backupDigest !== undefined) {
-    if (marker.backupPath === undefined || marker.backupDigest === undefined) {
-      return "not-migrated";
-    }
-    const backupPath = marker.backupPath;
-    if (
-      backupPath.length === 0 ||
-      backupPath.startsWith("/") ||
-      backupPath.includes("/") ||
-      backupPath.includes("\\") ||
-      backupPath === "." ||
-      backupPath === ".."
-    ) {
-      return "not-migrated";
-    }
-    const backupAbs = `${composition.primaryRoot}/${backupPath}`;
-    const backupText = composition.edge.exists(backupAbs)
-      ? composition.edge.readText(backupAbs)
-      : undefined;
-    if (backupText === undefined) return "not-migrated";
-    const backupLoaded = loadVerifiedStateServiceEngine({
-      text: backupText,
-      schemaVersion: STATE_SCHEMA_VERSION,
-    });
-    if (!backupLoaded.ok || backupLoaded.sourceDigest !== marker.backupDigest) {
-      return "not-migrated";
-    }
-  }
+  const backupAbs = `${composition.primaryRoot}/${backupPath}`;
+  const backupText = composition.edge.exists(backupAbs)
+    ? composition.edge.readText(backupAbs)
+    : undefined;
+  if (backupText === undefined) return false;
+  return (
+    utf8Length(backupText) === marker.byteCount &&
+    ledgerTextDigest(backupText) === marker.backupDigest
+  );
+};
+
+/**
+ * The one migration verdict (TDR-0095 D-2, GH-542 API-2): the bounded marker
+ * gate, the leading-extent byte digest and record count, and the named
+ * backup's byte count and digest. Snapshot presence and freshness are never
+ * consulted; a per-record chain verification is not part of the verdict.
+ */
+const shardActivation = (composition: StateServiceComposition): "migrated" | "not-migrated" => {
+  const gate = markerGate(composition);
+  if (gate.status === "not-migrated") return "not-migrated";
+  if (!extentMatches(composition, gate.marker)) return "not-migrated";
+  if (!backupMatches(composition, gate.marker)) return "not-migrated";
   return "migrated";
 };
 
@@ -783,11 +840,14 @@ const runForeground = async (
     };
   }
 
-  // The first-start trigger (TDR-0095 D-2.5): after acquiring the lock and
-  // before loading or listening, decide the one verdict and migrate once when
-  // the store is not migrated. A refusal releases the lock and starts no
-  // listener; a migrated store loads without migration.
-  if (shardActivation(composition) === "not-migrated") {
+  // The first-start trigger (TDR-0095 D-2.2/D-2.5): after acquiring the lock
+  // and before loading or listening, read the bounded marker gate. A gate
+  // not-migrated migrates once; a gate migrated loads under the delivered rule
+  // and, only when that load read the whole source (usedSnapshot === false),
+  // evaluates the extent depth before listening and migrates once when it
+  // answers not-migrated. The backup check never runs inside runForeground.
+  const gate = markerGate(composition);
+  if (gate.status === "not-migrated") {
     const migrated = migrateShard(composition, false);
     if (!migrated.ok) {
       releaseStateServiceLock(edge, composition.lockPath, record.token);
@@ -810,6 +870,17 @@ const runForeground = async (
   if (!loaded.ok) {
     releaseStateServiceLock(edge, composition.lockPath, record.token);
     return { ok: false, code: loaded.code, summary: loaded.detail };
+  }
+  if (
+    gate.status === "migrated" &&
+    loaded.value.usedSnapshot === false &&
+    !extentMatches(composition, gate.marker)
+  ) {
+    const migrated = migrateShard(composition, false);
+    if (!migrated.ok) {
+      releaseStateServiceLock(edge, composition.lockPath, record.token);
+      return { ok: false, code: migrated.code, summary: migrated.summary };
+    }
   }
   const engine: StateServiceEngine = loaded.value.engine;
   const writer = createStateServiceGroupCommitWriter(edge, engine);

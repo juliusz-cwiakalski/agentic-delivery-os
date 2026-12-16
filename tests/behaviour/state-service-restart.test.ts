@@ -12,7 +12,7 @@
  * ledger (RFIND-27).
  */
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
@@ -92,6 +92,9 @@ type ComposedHarness = {
   readonly ledgerReadTexts: () => number;
   readonly ledgerReadFromOffsets: () => readonly number[];
   readonly ledgerBytesRead: () => number;
+  readonly backupReadTexts: () => number;
+  readonly backupReadFroms: () => number;
+  readonly extentReads: () => number;
 };
 
 /** A store stub: the composed start serves admin operations through it only. */
@@ -134,21 +137,39 @@ const buildComposedHarness = (input: {
   readonly hostRoot: string;
   readonly ledgerPath: string;
   readonly snapshotPath: string;
+  readonly markerByteCount?: number;
+  readonly backupPath?: string;
   readonly outboxConsumerFactory?: StateServiceComposition["outboxConsumerFactory"];
 }): ComposedHarness => {
   const base = createNodeServiceEdge();
-  const counters = { readTexts: 0, bytes: 0, offsets: [] as number[] };
+  const counters = {
+    readTexts: 0,
+    bytes: 0,
+    offsets: [] as number[],
+    backupReadTexts: 0,
+    backupReadFroms: 0,
+    extentReads: 0,
+  };
   const counted: StateServiceEdgePort = {
     ...base,
     readText: (path) => {
       if (path === input.ledgerPath) counters.readTexts += 1;
+      if (input.backupPath !== undefined && path === input.backupPath) {
+        counters.backupReadTexts += 1;
+      }
       return base.readText(path);
     },
     readFrom: (path, offset) => {
       const bytes = base.readFrom(path, offset);
+      if (input.backupPath !== undefined && path === input.backupPath) {
+        counters.backupReadFroms += 1;
+      }
       if (path === input.ledgerPath) {
         counters.offsets.push(offset);
         counters.bytes += bytes.length;
+        if (input.markerByteCount !== undefined && offset < input.markerByteCount) {
+          counters.extentReads += 1;
+        }
       }
       return bytes;
     },
@@ -215,6 +236,9 @@ const buildComposedHarness = (input: {
     ledgerReadTexts: () => counters.readTexts,
     ledgerReadFromOffsets: () => [...counters.offsets],
     ledgerBytesRead: () => counters.bytes,
+    backupReadTexts: () => counters.backupReadTexts,
+    backupReadFroms: () => counters.backupReadFroms,
+    extentReads: () => counters.extentReads,
   };
 };
 
@@ -572,11 +596,14 @@ describe("TC-04 composed snapshot load is snapshot-bounded", () => {
   test("a 50k-record fresh snapshot loads in under one second without reading the whole ledger", async () => {
     const base = mkdtempSync(join(tmpdir(), "gh489-composed-large-"));
     let harness: ComposedHarness | undefined;
+    let bootstrapHarness: ComposedHarness | undefined;
+    let startPromise: ReturnType<ReturnType<typeof createStateServiceRuntime>["start"]> | undefined;
     try {
       const root = join(base, "shard");
       const hostRoot = join(base, "host");
       const ledgerPath = join(root, "ledger.default.jsonl");
       const snapshotPath = join(root, "snapshot.default.json");
+      const markerPath = join(root, "migration.default.json");
 
       const writerEdge = createNodeServiceEdge();
       writerEdge.ensurePrivateDirectory(root);
@@ -584,21 +611,40 @@ describe("TC-04 composed snapshot load is snapshot-bounded", () => {
       const engine = createStateServiceEngine();
       const writer = createStateServiceGroupCommitWriter(writerEdge, engine);
 
-      const requests: AppendSpec[] = [];
-      for (let ordinal = 1; ordinal <= LARGE_RECORDS; ordinal += 1) {
-        requests.push({
+      // Migrate a small seed extent once so the marker/backup name the seed;
+      // then append the 50k records and refresh the snapshot. A fresh-snapshot
+      // start over this migrated appended store must read neither the leading
+      // extent, the whole ledger, nor the backup (TDR-0095 C-9, D-2.2/D-2.5).
+      const seedRequests: AppendSpec[] = [1, 2].map((ordinal) => ({
+        kind: "queue.entry",
+        recordKey: `queue.entries:seed-${ordinal}`,
+        payload: { n: ordinal },
+      }));
+      const seeded = writer.appendBatch({ path: ledgerPath }, seedRequests);
+      if (!seeded.ok) throw new Error(`seed append failed: ${seeded.detail}`);
+      bootstrapHarness = buildComposedHarness({ root, hostRoot, ledgerPath, snapshotPath });
+      const bootstrap = createStateServiceRuntime(bootstrapHarness.composition);
+      const migrated = await bootstrap.migrate({ dryRun: false });
+      if ("error" in migrated) throw new Error(`seed migrate failed: ${migrated.error.summary}`);
+      const markerBefore = readFileSync(markerPath);
+      const marker = JSON.parse(markerBefore.toString("utf8")) as {
+        readonly byteCount: number;
+        readonly backupPath: string;
+      };
+      const backupPath = join(root, marker.backupPath);
+      const backupBefore = readFileSync(backupPath);
+      bootstrapHarness.release();
+
+      const largeRequests: AppendSpec[] = [];
+      for (let ordinal = 3; ordinal <= LARGE_RECORDS + 2; ordinal += 1) {
+        largeRequests.push({
           kind: "queue.entry",
           recordKey: `queue.entries:${ordinal % 1_000}`,
           payload: { n: ordinal },
         });
       }
-      const written = writer.appendBatch({ path: ledgerPath }, requests);
+      const written = writer.appendBatch({ path: ledgerPath }, largeRequests);
       if (!written.ok) throw new Error(`large append failed: ${written.detail}`);
-      writerEdge.writeSnapshotAtomically(
-        snapshotPath,
-        encodeStateServiceSnapshot(engine.snapshot()),
-      );
-
       const tailRequests: AppendSpec[] = [];
       for (let ordinal = 1; ordinal <= LARGE_TAIL; ordinal += 1) {
         tailRequests.push({
@@ -610,39 +656,55 @@ describe("TC-04 composed snapshot load is snapshot-bounded", () => {
       const tailWritten = writer.appendBatch({ path: ledgerPath }, tailRequests);
       if (!tailWritten.ok) throw new Error(`large tail failed: ${tailWritten.detail}`);
 
+      const refresh = await bootstrap.migrate({ dryRun: false });
+      if ("error" in refresh) throw new Error(`snapshot refresh failed: ${refresh.error.summary}`);
+      expect(refresh.data.result).toBe("already-current");
+      expect(readFileSync(markerPath).equals(markerBefore)).toBe(true);
+      expect(readFileSync(backupPath).equals(backupBefore)).toBe(true);
+
       const ledgerSize = writerEdge.byteSize(ledgerPath);
-      harness = buildComposedHarness({ root, hostRoot, ledgerPath, snapshotPath });
-      // TDR-0095 D-2/D-2.5: runtime start additionally reads the migration
-      // verdict to its recorded extent, and first start migrates a not-migrated
-      // store. This test pins the runtime's snapshot-bounded data load path.
-      const startedAt = performance.now();
-      const loaded = loadStateServiceShard({
-        port: harness.edge,
-        snapshotPath,
+      harness = buildComposedHarness({
+        root,
+        hostRoot,
         ledgerPath,
-        createEngine: (options) => createStateServiceEngine(options),
+        snapshotPath,
+        markerByteCount: marker.byteCount,
+        backupPath,
       });
+      const runtime = createStateServiceRuntime(harness.composition);
+      const startedAt = performance.now();
+      startPromise = runtime.start({ foreground: true });
+      await harness.listening;
       const composedLoadMs = performance.now() - startedAt;
-      expect(loaded.ok).toBe(true);
-      if (!loaded.ok) return;
-      expect(loaded.value.usedSnapshot).toBe(true);
-      expect(loaded.value.replayedRecords).toBe(LARGE_TAIL);
-      expect(loaded.value.engine.currentSeq()).toBe(LARGE_RECORDS + LARGE_TAIL);
+      harness.release();
+      const started = await startPromise;
+      startPromise = undefined;
+      expect("data" in started).toBe(true);
+      expect(started.data.shards.length).toBeGreaterThan(0);
 
       const ledgerBytesRead = harness.ledgerBytesRead();
+      const wholeLedgerReads = harness.ledgerReadTexts();
       console.log(
         `TC-04 composed restart: records=${LARGE_RECORDS} tail=${LARGE_TAIL} ` +
           `ledger=${ledgerSize}B start=${composedLoadMs.toFixed(1)}ms ` +
-          `ledgerBytesRead=${ledgerBytesRead}B wholeLedgerReads=${harness.ledgerReadTexts()}`,
+          `ledgerBytesRead=${ledgerBytesRead}B wholeLedgerReads=${wholeLedgerReads}`,
       );
       expect(composedLoadMs).toBeLessThan(REPLAY_BOUND_MS);
-      // The fresh path never reads the ledger whole: no `readText` and only the
-      // bounded freshness window plus the suffix.
-      expect(harness.ledgerReadTexts()).toBe(0);
+      // The fresh path never reads the whole ledger: no `readText`, no extent
+      // read below the marker's byte count, no backup read, only the bounded
+      // freshness window plus the suffix.
+      expect(wholeLedgerReads).toBe(0);
+      expect(harness.extentReads()).toBe(0);
+      expect(harness.backupReadTexts()).toBe(0);
+      expect(harness.backupReadFroms()).toBe(0);
       expect(ledgerBytesRead).toBeLessThan(ledgerSize * 0.2);
       expect(harness.ledgerReadFromOffsets().every((offset) => offset > 0)).toBe(true);
+      expect(readFileSync(markerPath).equals(markerBefore)).toBe(true);
+      expect(readFileSync(backupPath).equals(backupBefore)).toBe(true);
     } finally {
       harness?.release();
+      bootstrapHarness?.release();
+      if (startPromise !== undefined) await startPromise.catch(() => undefined);
       rmSync(base, { recursive: true, force: true });
     }
   });

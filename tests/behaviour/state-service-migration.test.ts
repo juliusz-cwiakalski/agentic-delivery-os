@@ -177,7 +177,11 @@ describe("TC-07 migration idempotency, resumption and continuity", () => {
       expect(marker.schema).toBe("delivery.state.migration.v1");
       expect(marker.recordCount).toBe(RECORDS);
       expect(marker.byteCount).toBe(Buffer.byteLength(ledgerText));
-      expect(marker.perRootCounts[root]).toBe(RECORDS);
+      expect(marker.perRootCounts[composition.workspaceId]).toBe(RECORDS);
+      expect(Object.keys(marker.perRootCounts)).toEqual([composition.workspaceId]);
+      const markerText = readFileSync(composition.migrationPath, "utf8");
+      expect(markerText).not.toContain(hostRoot);
+      expect(markerText).not.toContain(root);
       expect(marker.sourceDigest).toMatch(/^[0-9a-f]{16}$/);
       expect(Number.isNaN(Date.parse(marker.completedAt))).toBe(false);
 
@@ -549,7 +553,10 @@ describe("GH-542 PH-03 one verdict and extent-named verified backup", () => {
       expect(marker.sourceDigest).toBe(digest);
       expect(marker.byteCount).toBe(Buffer.byteLength(text));
       expect(marker.recordCount).toBe(records.length);
-      expect((marker.perRootCounts as Record<string, number>)[root]).toBe(records.length);
+      expect((marker.perRootCounts as Record<string, number>)[composition.workspaceId]).toBe(records.length);
+      const markerText = readFileSync(composition.migrationPath, "utf8");
+      expect(markerText).not.toContain(composition.hostRoot);
+      expect(markerText).not.toContain(root);
       expect(marker.backupPath).toBe(backupNameOfDigest(digest));
       expect(marker.backupDigest).toBe(digest);
       expect(readFileSync(backupAbs, "utf8")).toBe(text);
@@ -629,7 +636,7 @@ describe("GH-542 PH-03 one verdict and extent-named verified backup", () => {
         sourceDigest: digest,
         byteCount: Buffer.byteLength(text),
         recordCount: records.length,
-        perRootCounts: { [composition.primaryRoot]: records.length },
+        perRootCounts: { [composition.workspaceId]: records.length },
         completedAt: "2026-12-15T10:00:00Z",
       };
       writeFileSync(composition.migrationPath, `${JSON.stringify(legacyMarker)}\n`, {
