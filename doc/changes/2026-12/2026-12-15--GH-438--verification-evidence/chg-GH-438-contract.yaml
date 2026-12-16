@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 34
-generatedBy: "contract path-sync@0.1.0"
+revision: 35
+generatedBy: "contract add@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
 changeType: "feat"
@@ -989,6 +989,23 @@ work:
       handover:
         required: false
         nextInputs: []
+    - id: "PH-12"
+      title: "Replace acceptance naming workaround"
+      goal: "Fix the review round 2 naming-fence defect in the declared acceptance file: replace the string-key masking of retired-noun identifiers with direct references covered by a documented persisted-name-pin baseline entry, keeping the new-code-naming guard intact; the coder may not edit the acceptance test."
+      criteria: ["AC-08"]
+      paths:
+        - "tests/acceptance/verification-evidence.acceptance.test.ts"
+        - "scripts/checks/new-code-naming.baseline.json"
+      steps:
+        - id: "PH-12-S01"
+          action: "RFIND-20: replace the string-key masking of parseProjectIdentityMarker and projectStateRoot in tests/acceptance/verification-evidence.acceptance.test.ts with direct deliveryCore references, and add the documented persisted-name-pin baseline entry for tests/acceptance/verification-evidence.acceptance.test.ts naming the delivered persisted names in scripts/checks/new-code-naming.baseline.json (category persisted-name-pin, reason-bearing) so new-code-naming passes without weakening the guard"
+          verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+      verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+      dependsOn: ["PH-11"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "acceptance-author"
   commands:
     - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "contract-tests", spec: {argv: ["bun", "test", "tests/checks/contract-schema-examples.test.ts", "tests/checks/contract-prompt-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
