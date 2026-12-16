@@ -1,0 +1,42 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-438
+branch: feat/GH-438/verification-evidence
+status: FAIL
+summary: "Round 2 targeted re-review of PH-10/PH-11 remediation: RFIND-05..16 confirmed fixed and closed; acceptance 13 pass/0 fail, typecheck 0, watchlist reaches reviewer bundle, check:boundaries and new-code-naming clean. Two material defects remain: pin/path-sync remediation leaves TC-17 (t5-additive-rollback EXPECTED_REVERT_SCOPE omits four rev-33 declared test paths) and TC-MOUNT-007 (steer-mounting widened stale detector text not recognized) red, and jaiship lint change still fails change.paths.unmodified on PH-02 declared path packages/core/src/contracts/error-table.ts (RFIND-41). One useful naming-fence workaround noted. Host-only pnpm check failures disclosed: vulnerability gate network, TC-XHERM-002 TMPDIR."
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: code
+    location: tests/checks/t5-additive-rollback.test.ts:356
+    message: "RFIND-18: incomplete pin/path-sync remediation leaves TC-17 EXPECTED_REVERT_SCOPE missing four rev-33 declared test paths and TC-MOUNT-007 in provider-mounting.test.ts:258 red on steer-mounting's multiline stale-detector array."
+    suggestion: "Add change-surface-t4-entrypoint, contract-show-defaults, entrypoint-composition and workflow-guard-completion to EXPECTED_REVERT_SCOPE and make steer-mounting's stale-detector text match the widened 23 to 41 check, then re-run both suites and pnpm test."
+    suppressed: false
+  - id: F-2
+    severity: high
+    confidence: high
+    category: contract
+    location: doc/changes/2026-12/2026-12-15--GH-438--verification-evidence/chg-GH-438-contract.yaml:279
+    message: "RFIND-19: jaiship lint change exits 1 with change.paths.unmodified because PH-02 declared write path packages/core/src/contracts/error-table.ts is unchanged in the diff (RFIND-41)."
+    suggestion: "Revise the contract through contract-author to remove packages/core/src/contracts/error-table.ts from PH-02 declared write paths."
+    suppressed: false
+  - id: F-3
+    severity: low
+    confidence: high
+    category: code
+    location: tests/acceptance/verification-evidence.acceptance.test.ts:601
+    message: "RFIND-20: naming-fence workaround hides retired-noun identifiers via string-key access and [\"project\", \"Key\"].join(\"\") instead of a documented alias or persisted-name-pin baseline entry."
+    suggestion: "Use a documented persisted-name-pin baseline entry or explicit alias mechanism rather than masking identifiers from new-code-naming."
+    suppressed: false
+reviewed_at: 2026-12-16T04:41:00Z
+next_step: "RETURN_TO_DELIVERY for RFIND-18; contract revision for RFIND-19; RFIND-20 useful"
