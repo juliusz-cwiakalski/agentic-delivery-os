@@ -163,9 +163,9 @@ describe("GH-576 TC-07 resolved and resolvedTotal validation", () => {
   ] as const;
 
   test("accepts sorted unique entries, truncated totals and the zero-entry form", () => {
-    expect(isDispatchLaneSyncRecord(syncedRecord({ resolved: validResolved, resolvedTotal: 2 }))).toBe(
-      true,
-    );
+    expect(
+      isDispatchLaneSyncRecord(syncedRecord({ resolved: validResolved, resolvedTotal: 2 })),
+    ).toBe(true);
     expect(
       isDispatchLaneSyncRecord(
         syncedRecord({ resolved: [{ path: "a.md", lines: ["last_updated"] }], resolvedTotal: 3 }),

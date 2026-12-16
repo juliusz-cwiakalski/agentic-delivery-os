@@ -815,17 +815,14 @@ const isLaneSyncResolvedEntry = (value: unknown): value is LaneSyncResolvedEntry
   if (!Array.isArray(value.lines) || value.lines.length === 0) return false;
   let lastLineIndex = -1;
   for (const line of value.lines) {
-    const lineIndex =
-      line === "last_updated" ? 0 : line === "related_changes" ? 1 : -1;
+    const lineIndex = line === "last_updated" ? 0 : line === "related_changes" ? 1 : -1;
     if (lineIndex <= lastLineIndex) return false;
     lastLineIndex = lineIndex;
   }
   return true;
 };
 
-const isLaneSyncResolvedEntries = (
-  value: unknown,
-): value is readonly LaneSyncResolvedEntry[] => {
+const isLaneSyncResolvedEntries = (value: unknown): value is readonly LaneSyncResolvedEntry[] => {
   if (!Array.isArray(value)) return false;
   let previousPath: string | undefined;
   for (const entry of value) {

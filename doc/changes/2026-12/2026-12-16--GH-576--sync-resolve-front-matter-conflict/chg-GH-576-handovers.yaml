@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-576"
-revision: 3
+revision: 4
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -44,3 +44,18 @@ handovers:
         bytes: 96
         runId: "step-write"
         summary: "1 step event(s) recorded in PH-03"
+  - phase: "PH-04"
+    done:
+      - "PH-04-S01: doc-conformance GH-576 pins and changeset assertions"
+      - "PH-04-S02: release boundary, rollback plan, gate check"
+    deviations:
+      - "ts-aggregate: parity test 60s timeout under host load"
+    openRisks:
+      - "TC-PARITY-003 rerun on idle host; functional pass"
+    nextInputs: []
+    evidence:
+      - kind: "run"
+        digest: "d426316f74eb3a1737d4e8b41b08996bd67830c8d269313351738cd66f72a218"
+        bytes: 53
+        runId: "step-write"
+        summary: "2 step event(s) recorded in PH-04"

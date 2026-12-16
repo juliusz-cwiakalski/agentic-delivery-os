@@ -261,10 +261,7 @@ const parseWorkItemList = (raw: string): readonly string[] | undefined => {
   return entries;
 };
 
-const unionWorkItems = (
-  lane: readonly string[],
-  base: readonly string[],
-): readonly string[] => {
+const unionWorkItems = (lane: readonly string[], base: readonly string[]): readonly string[] => {
   const seen = new Set<string>();
   const union: string[] = [];
   for (const entry of [...lane, ...base]) {
@@ -592,9 +589,7 @@ export const createGitMergeSeam = (options: GitMergeSeamOptions = {}): GitMergeS
     if (after === undefined) return { outcome: "failed", code: "merge-failed" };
     const resolved = pending
       .map((resolution) => ({ path: resolution.path, lines: resolution.lines }))
-      .sort((left, right) =>
-        left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
-      );
+      .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
     return { outcome: "merged", headBefore: before, headAfter: after, resolved };
   };
 

@@ -7,14 +7,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { execFile, execFileSync } from "node:child_process";
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -183,17 +176,21 @@ const frontMatterDoc = (input: {
   readonly wrapper?: string;
 }): string => {
   const indent = input.indent ?? "";
-  const lines = input.wrapper === undefined
-    ? [
-        `last_updated: ${input.lastUpdated}`,
-        `related_changes: ${input.related}`,
-      ]
-    : [
-        `${input.wrapper}:`,
-        `${indent}last_updated: ${input.lastUpdated}`,
-        `${indent}related_changes: ${input.related}`,
-      ];
-  const padded = lines.map((line) => (input.wrapper === undefined ? line : line.startsWith(" ") || line.endsWith(":") ? line : `${indent}${line}`));
+  const lines =
+    input.wrapper === undefined
+      ? [`last_updated: ${input.lastUpdated}`, `related_changes: ${input.related}`]
+      : [
+          `${input.wrapper}:`,
+          `${indent}last_updated: ${input.lastUpdated}`,
+          `${indent}related_changes: ${input.related}`,
+        ];
+  const padded = lines.map((line) =>
+    input.wrapper === undefined
+      ? line
+      : line.startsWith(" ") || line.endsWith(":")
+        ? line
+        : `${indent}${line}`,
+  );
   return `---\n${padded.join("\n")}\n---\n${input.body ?? "body\n"}`;
 };
 
@@ -409,7 +406,10 @@ describe("GH-576 TC-02 the date and list resolution vectors", () => {
       name: "union dedupes while preserving lane then base order",
       ancestor: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
       lane: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100", "GH-200"]' }),
-      base: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100", "GH-300", "GH-200"]' }),
+      base: frontMatterDoc({
+        lastUpdated: "2026-12-14",
+        related: '["GH-100", "GH-300", "GH-200"]',
+      }),
       expectRelated: '["GH-100", "GH-200", "GH-300"]',
       lines: ["related_changes"],
     },
@@ -490,9 +490,27 @@ describe("GH-576 TC-04 non-resolvable conflicts fail closed with untouched tree"
   test("a third conflicting hunk on another line stays conflicted", async () => {
     const repo = createConflictRepo({
       label: "gh576-tc04-third",
-      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]', body: "body\n" }) },
-      lane: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]', body: "lane body\n" }) },
-      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]', body: "base body\n" }) },
+      ancestor: {
+        [GH576_DOC]: frontMatterDoc({
+          lastUpdated: "2026-12-14",
+          related: '["GH-100"]',
+          body: "body\n",
+        }),
+      },
+      lane: {
+        [GH576_DOC]: frontMatterDoc({
+          lastUpdated: "2026-12-15",
+          related: '["GH-100", "GH-467"]',
+          body: "lane body\n",
+        }),
+      },
+      base: {
+        [GH576_DOC]: frontMatterDoc({
+          lastUpdated: "2026-12-16",
+          related: '["GH-100", "GH-561"]',
+          body: "base body\n",
+        }),
+      },
     });
     try {
       const seam = createGitMergeSeam({ cwd: repo.checkout });
@@ -563,12 +581,16 @@ describe("GH-576 TC-04 non-resolvable conflicts fail closed with untouched tree"
   test("an unrecognised multiline related_changes conflict stays conflicted", async () => {
     const repo = createConflictRepo({
       label: "gh576-tc04-shape",
-      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }) },
+      ancestor: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+      },
       lane: {
         [GH576_DOC]:
           '---\nlast_updated: 2026-12-15\nrelated_changes:\n  - "GH-100"\n  - "GH-467"\n---\nbody\n',
       },
-      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }) },
+      base: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }),
+      },
     });
     try {
       const seam = createGitMergeSeam({ cwd: repo.checkout });
@@ -656,10 +678,16 @@ describe("GH-576 TC-09 runLaneSync over the real merge seam", () => {
         [productionPath]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
       },
       lane: {
-        [productionPath]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }),
+        [productionPath]: frontMatterDoc({
+          lastUpdated: "2026-12-15",
+          related: '["GH-100", "GH-467"]',
+        }),
       },
       base: {
-        [productionPath]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }),
+        [productionPath]: frontMatterDoc({
+          lastUpdated: "2026-12-16",
+          related: '["GH-100", "GH-561"]',
+        }),
       },
     });
     try {
@@ -722,9 +750,15 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
   test("local rerere replay is ignored under fixed-argv isolation", async () => {
     const repo = createConflictRepo({
       label: "gh576-tc10-rerere",
-      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }) },
-      lane: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }) },
-      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }) },
+      ancestor: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+      },
+      lane: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }),
+      },
+      base: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }),
+      },
     });
     try {
       repo.run(["config", "rerere.enabled", "true"]);
@@ -760,9 +794,15 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
   test("local merge.conflictStyle=diff3 is overridden to standard two-sided markers", async () => {
     const repo = createConflictRepo({
       label: "gh576-tc10-diff3",
-      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }) },
-      lane: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }) },
-      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }) },
+      ancestor: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+      },
+      lane: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }),
+      },
+      base: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }),
+      },
     });
     try {
       repo.run(["config", "merge.conflictStyle", "diff3"]);
@@ -783,9 +823,27 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
     const hugeBody = `${"x".repeat(1_048_600)}\n`;
     const repo = createConflictRepo({
       label: "gh576-tc10-oversize",
-      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]', body: hugeBody }) },
-      lane: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]', body: hugeBody }) },
-      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]', body: hugeBody }) },
+      ancestor: {
+        [GH576_DOC]: frontMatterDoc({
+          lastUpdated: "2026-12-14",
+          related: '["GH-100"]',
+          body: hugeBody,
+        }),
+      },
+      lane: {
+        [GH576_DOC]: frontMatterDoc({
+          lastUpdated: "2026-12-15",
+          related: '["GH-100", "GH-467"]',
+          body: hugeBody,
+        }),
+      },
+      base: {
+        [GH576_DOC]: frontMatterDoc({
+          lastUpdated: "2026-12-16",
+          related: '["GH-100", "GH-561"]',
+          body: hugeBody,
+        }),
+      },
     });
     try {
       const seam = createGitMergeSeam({ cwd: repo.checkout });
@@ -803,9 +861,15 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
   test("an unreadable conflicted file stays conflicted", async () => {
     const repo = createConflictRepo({
       label: "gh576-tc10-unreadable",
-      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }) },
-      lane: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }) },
-      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }) },
+      ancestor: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+      },
+      lane: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }),
+      },
+      base: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }),
+      },
     });
     try {
       const docPath = join(repo.checkout, GH576_DOC);
@@ -836,9 +900,15 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
   test("a resolved-file write error aborts once and returns failed merge-failed", async () => {
     const repo = createConflictRepo({
       label: "gh576-tc10-write",
-      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }) },
-      lane: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }) },
-      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }) },
+      ancestor: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+      },
+      lane: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }),
+      },
+      base: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }),
+      },
     });
     let abortCalls = 0;
     try {
@@ -870,9 +940,15 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
   test("a failing git add after resolution aborts once and returns failed merge-failed", async () => {
     const repo = createConflictRepo({
       label: "gh576-tc10-add",
-      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }) },
-      lane: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }) },
-      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }) },
+      ancestor: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+      },
+      lane: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }),
+      },
+      base: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }),
+      },
     });
     let abortCalls = 0;
     try {
@@ -905,9 +981,15 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
   test("a post-staging git commit failure aborts once and returns failed merge-failed", async () => {
     const repo = createConflictRepo({
       label: "gh576-tc10-commit",
-      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }) },
-      lane: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }) },
-      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }) },
+      ancestor: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+      },
+      lane: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }),
+      },
+      base: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }),
+      },
     });
     let abortCalls = 0;
     try {
