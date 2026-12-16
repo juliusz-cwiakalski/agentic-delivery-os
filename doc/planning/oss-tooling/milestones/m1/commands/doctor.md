@@ -23,9 +23,12 @@ runtime.
 Checks repo, tracker, provider, state, and CI wiring; every failing
 check names a fix hint. Stable exit codes; diagnoses and prescribes,
 never repairs. The state check reports the resident state service and the
-group shard condition from one bounded read-only verdict read, naming
+group shard condition from one bounded read-only verdict read — one
+composed-source verification to the recorded extent plus at most one backup
+hash, writing nothing and never starting or migrating a service — naming
 `state service start` (or starting the daemon) when the service is not running
-and `state service migrate` when the shard is not migrated.
+and `state service migrate` when the shard is not migrated, and preserving the
+delivered state detail and verdict when those facts are absent.
 
 ## OUTPUT
 

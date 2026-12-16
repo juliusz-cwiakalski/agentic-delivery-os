@@ -31,9 +31,13 @@ fence and reports the token it displaced.
 `stop` releases it cleanly, `status` reports liveness, the served shard
 sequences and the fixing command for each not-running or not-migrated state,
 `stats` reports the named telemetry, `migrate` verifies the sealed archive and
-the active ledger through the one composition `state verify` uses and snapshots
-the existing ledger idempotently, and `ensure [--dry-run]` composes that
-idempotent activation without ever starting the service.
+the active ledger through the one composition `state verify` uses, writes the
+verified snapshot and records the migration marker with its extent-named
+verified backup, and `ensure [--dry-run]` composes that idempotent activation
+without ever starting the service. Under TDR-0095 D-1 the dispatch daemon owns
+the service lifecycle at daemon start and stop over one opaque port, and the one
+marker-consistency verdict is read by `status`, `ensure`, the first-start
+trigger, `install status` and the production-mounted `doctor`.
 
 ## Help and version
 
@@ -264,22 +268,89 @@ invoking store's write fence:
 
 `state service` owns the resident service, one per host state root. `start
 --foreground` acquires the liveness-first `state-service.lock` in the verified
-0700 host root, runs the verify-once migration when the group store's snapshot
-is absent or stale, builds the root-to-shard map — the group store keyed `group`
-and every change shard keyed by its canonical ref, each loaded lazily from its
-snapshot plus its active-segment tail — binds the `0600` local-only
-`state-service.sock` and serves until a stop signal, then writes a snapshot per
-shard and releases the lock. The hello advertises one `{root, shard, seq}`
-descriptor per served shard, and group commit is per shard. A second `start`
-while the recorded holder is alive is refused `state.lock.busy` with the
-holder's pid; a record whose process is gone is stale and is replaced. The verb
-is always foreground; the unit runs it, with `ExecStart=<binary> state service
-start --foreground`, `KillMode=process` and no `PartOf`.
+0700 host root, checks the one migration verdict after acquiring the lock and
+before loading or listening, and on a not-migrated store migrates once — verifying
+the sealed archive and active ledger through `verifyStoreDirectory`, the same
+composition `state verify` uses, writing the verified snapshot, the
+`migration.<workspace>.json` sidecar marker and the extent-named relative
+`<stateDirectory>/migration-backup.<encoded workspace>.<sourceDigest>.jsonl`
+backup atomically (same-directory temp, flush, `0600`, rename) and read back to
+verify byte count and digest before the snapshot, marker and first sharded read.
+Then it builds the root-to-shard map — the group store keyed `group` and every
+change shard keyed by its canonical ref, each loaded lazily from its snapshot
+plus its active-segment tail — binds the `0600` local-only `state-service.sock`
+and serves until a stop signal, then writes a snapshot per shard and releases
+the lock. The hello advertises one `{root, shard, seq}` descriptor per served
+shard, and group commit is per shard. A second `start` while the recorded
+holder is alive is refused `state.lock.busy` with the holder's pid; a record
+whose process is gone is stale and is replaced. The verb is always foreground;
+the unit runs it, with `ExecStart=<binary> state service start --foreground`,
+`KillMode=process` and no `PartOf`/`BindsTo`/`Requires`.
 
-`ensure [--dry-run]` is the idempotent activation: it composes the one migration
-over the composed verification and reports its verdict with the two status
-lines, and it never starts the resident service, whose start stays an explicit
-foreground act. A second `ensure` reports `already-current` and writes nothing.
+The dispatch daemon owns this lifecycle at its own start and stop through one
+optional opaque port, not on every tick. At daemon start it leaves a live
+same-build service alone; an absent or dead lock spawns `start --foreground`
+with the daemon's `<PREFIX>_STATE_DIR` binding and working directory; a live
+different-build service receives one pid-targeted `SIGTERM` and must release
+its lock within 5,000 ms polling every 50 ms before the daemon build starts. A
+lock alone is not readiness: readiness requires a live lock whose holder pid is
+alive and build id matches the daemon's AND a socket status answer on that build,
+and when the store was read not-migrated before spawn it also requires the
+`migrated` verdict. For an empty or migrated store each readiness poll reads only
+the lock record and the socket status probe, not a full composed verdict or
+backup hash, up to 5,000 ms polling every 50 ms; a same-build live lock that
+never answers fails ensure and daemon start with the remedy `state service stop`
+then retry, without signalling or replacing that service. A slow first-start
+migration waits unbounded until ready on the daemon build with a migrated
+verdict, process exit, or lock release. An ensure that cannot make the service
+ready fails daemon start, which releases its instance lock and returns the
+service's refusal with the remedy (`state service migrate`, moving a corrupt or
+foreign backup aside first then `state service migrate`, or `state verify` and
+`state salvage` for an unverifiable store). On `drain` (after marking delivering
+lanes detached) and on immediate stop, the daemon appends its terminal record
+and stops its control server, then sends one pid-targeted `SIGTERM` to the
+service lock holder and waits up to 5,000 ms polling every 50 ms for lock
+release; it never signals a lane, a process group or an escalation. The
+artifact-changing `install` paths and `install migrate` with `--stop-daemon`
+stop the daemon through this delivered stop path (stopping the service cleanly)
+and restart nothing; the daemon unit restart is outside the product, and
+host verification of that install-to-daemon-restart chain is the answered
+CEO-owned PR-gate host verification action under delegated autonomous authority,
+kept visible at the PR gate until observed host evidence lands.
+
+The migration verdict is one function based on the marker's presence and
+consistency with the composed source, never snapshot presence or freshness: the
+sidecar `migration.<workspace>.json` marker (schema
+`delivery.state.migration.v1`, source digest, byte count, record count,
+per-root count, completion instant, optional relative `backupPath` and
+`backupDigest`) must parse with its required members, and inspecting the
+composed source (sealed segments in order then active ledger) to the marker's
+byte count must yield its record count and source digest; when backup facts are
+present the relative backup file exists and hashes to the recorded digest. An
+append past the recorded extent leaves the store `migrated` and rewrites neither
+backup nor marker. Snapshot freshness governs snapshot rebuild only: a stale
+snapshot rebuild reports `snapshotsWritten` with `result=already-current`, never
+`result=migrated`. A pre-GH-542 marker without backup facts is consistent on
+presence and extent alone, reads `migrated` and writes no backup. On first start
+an absent backup is written atomically and readback-verified; an identical
+existing byte file is verified and reused with no write; a differing corrupt or
+foreign file is refused untouched under the delivered non-retryable platform
+identity `state.schema.mismatch`, with detail naming the file, expected byte
+count and digest and the remedy move it aside then `state service migrate`. A
+write or verify failure removes the partial temp or new target and leaves no
+snapshot, marker or listener, refusing the start. The product never overwrites
+or deletes a backup and leaves orphan backups in place; post-split re-migration,
+an interrupted backup-then-offline-append and a store restored beneath its
+marker each take their own extent-named backup, so `state service migrate`
+repairs every reachable not-migrated state. The one-time `state split` is the
+separate cutover, with its own `split.default.json` sidecar.
+
+`ensure [--dry-run]` is the idempotent activation: it composes that migration
+over the composed verification, writes nothing on a migrated store, reports
+`result=migrated` only when it newly wrote the marker, `result=already-current`
+on a migrated store regardless of snapshot freshness, and `result=dry-run` with
+no backup/marker write, and it never starts the resident service, whose start
+stays an explicit foreground act owned automatically by the daemon start.
 
 `stop` signals the recorded holder with `SIGTERM` and reports `result=stopped`
 with its pid; an absent or dead lock and the service's own process report
@@ -287,21 +358,23 @@ with its pid; an absent or dead lock and the service's own process report
 `running=false next=<binary> state service start`), the root, the socket, the
 holder's pid and one shard line (`shards=migrated`, or `shards=not-migrated
 next=<binary> state service migrate`), decided by the migration sidecar's
-presence and freshness; it never starts a service. `stats` reports
-`source=live` and the five telemetry facts (queue depth, fsync latency, append
-rate, client wait, snapshot cadence) from the running service, the last recorded
-sample with `source=artifact` when no service is live, and zeroes with
-`source=unavailable` when neither exists. `migrate` verifies the group store's sealed archive and
-active ledger through the one composition `state verify` uses — the active
-ledger at the base its sealed segments derive — and reports `result=migrated`
-with one snapshot written,
-`result=already-current` when the snapshot already matches the ledger's sequence,
-byte offset and checksum, or `result=dry-run` without writing. The migration's
-identity is the sidecar `migration.<workspace>.json` marker (source digest, byte
-count, record count, per-root count, completion instant); no ledger record kind
-is added, and an interrupted run leaves the ledger untouched for the next run.
-The one-time `state split` is the separate cutover, with its own
-`split.default.json` sidecar.
+presence and consistency with the composed source, never snapshot freshness; it
+never starts a service. `stats` reports `source=live` and the five telemetry
+facts (queue depth, fsync latency, append rate, client wait, snapshot cadence)
+from the running service, the last recorded sample with `source=artifact` when
+no service is live, and zeroes with `source=unavailable` when neither exists.
+`migrate` verifies the group store's sealed archive and active ledger through the
+one composition `state verify` uses — the active ledger at the base its sealed
+segments derive — and reports `result=migrated` with one snapshot written only
+when the marker was newly written, `result=already-current` on a migrated store
+regardless of snapshot freshness (with `snapshotsWritten` only when a stale
+snapshot is rebuilt), or `result=dry-run` without writing a snapshot, marker or
+backup. The migration's identity is the sidecar marker; no ledger record kind is
+added, a second run over a migrated store writes neither marker nor backup, and
+an interrupted run leaves the ledger untouched for the next run. `install status`
+and the production-mounted `doctor` read that one status verdict read-only (one
+composed-source verification to the recorded extent plus at most one backup
+hash, no state write) and report the service and shard facts from it.
 
 ### Service or file path: the fallback and refusal policy
 
@@ -406,6 +479,7 @@ intent and is not replayable.
 - [Change lifecycle](../../../../../guides/change-lifecycle.md)
 - [State Layer](../../../../../spec/features/feature-state-layer.md#the-resident-state-service)
 - [TDR-0090 resident state service architecture](../../../../../decisions/TDR-0090-resident-state-service-architecture.md)
+- [TDR-0095 daemon-owned state service lifecycle and migrated verdict](../../../../../decisions/TDR-0095-daemon-owned-state-service-lifecycle-migrated-verdict.md)
 - [TDR-0093 async outbox routing scope](../../../../../decisions/TDR-0093-async-outbox-routing-scope.md)
 - [TDR-0092 state sharding and retention](../../../../../decisions/TDR-0092-state-sharding-and-retention.md)
 - [Blockers](../../m1/commands/blockers.md), [`decisions`](decisions.md)

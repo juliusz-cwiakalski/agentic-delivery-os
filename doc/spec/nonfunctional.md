@@ -2,11 +2,11 @@
 id: SPEC-TOOLING-NONFUNCTIONAL
 status: Proposed
 created: 2026-11-01
-last_updated: 2026-12-13
+last_updated: 2026-12-16
 owners: [engineering]
 ados_distribution: internal
 links:
-  related_changes: [GH-200, GH-222, GH-221, GH-227, GH-228, GH-229, GH-224, GH-231, GH-225, GH-251, GH-233, GH-232, GH-243, GH-230, GH-235, GH-238, GH-242, GH-275, GH-291, GH-320, GH-296, GH-287, GH-299, GH-335, GH-339, GH-346, GH-366, GH-375, GH-412, GH-413, GH-416, GH-422, GH-426, GH-464, GH-487, GH-489, GH-520]
+  related_changes: [GH-200, GH-222, GH-221, GH-227, GH-228, GH-229, GH-224, GH-231, GH-225, GH-251, GH-233, GH-232, GH-243, GH-230, GH-235, GH-238, GH-242, GH-275, GH-291, GH-320, GH-296, GH-287, GH-299, GH-335, GH-339, GH-346, GH-366, GH-375, GH-412, GH-413, GH-416, GH-422, GH-426, GH-464, GH-487, GH-489, GH-520, GH-542]
 summary: "Cross-cutting index of implemented tooling quality contracts and separately proposed validation targets."
 ---
 
@@ -176,7 +176,7 @@ while nothing but the delivered launcher is at that path. See
 | [Telemetry v2](features/feature-telemetry-v2.md) — observed store and absence | Capture reads the observed store generations only, scoped by the held session identities (no work-item column, no store-wide scan, no content projection), with store-sourced durations and a reported zero cost preserved; an unstated observed axis lands with the declared marker and the placeholder rather than a fabricated value or a widened nullable field; absence, degraded capture, and extraction failure stay three classifications and capture stays non-gating. | `tests/behaviour/harness-telemetry-shape.test.ts`, `generation.test.ts`, `durations.test.ts`, `observed-axis-absence.test.ts`, `classification.test.ts`, `extraction-failure.test.ts`, `mandatory-usage.test.ts`, `attribution.test.ts`, `tests/checks/fixture-store-shape.test.ts` pin the shape, the absence taxonomy, and the union scope. |
 | [Change capsule](features/feature-capsule.md#5-non-functional-requirements) | At most 2,000 events and 2 MiB per capsule, 4 KiB per event payload, 100 candidates at 8 KiB each, one writer at a time per capsule with bounded retry, and a terminal close; a non-empty capsule starts with `capsule.opened`, every candidate is `<id>.yaml`, and every candidate has exactly one promotion decision; validation ≤ 2 s on reference fixtures; identical injected facts yield byte-identical event ordering, promotion decisions, and digest. | `tests/checks/capsule-{bounds,determinism,latency,privacy}.test.ts`, `tests/behaviour/capsule-{append,lock,reader,bounds}.test.ts`, `tests/behaviour/closeout-capsule-{validation,naming}.test.ts`. |
 | [Session lifecycle economics](features/feature-session-lifecycle-economics.md) | Pure deterministic budget, resume, evidence, and view folds with no clock or ambient read; the view derives from durable records alone with zero harness-store queries and zero writes. | `tests/checks/economics-determinism.test.ts`, `tests/behaviour/economics-view.test.ts` pin replay identity and the zero-query read posture. |
-| [Doctor](features/feature-doctor.md#non-functional-requirements) | Pure cap-sized aggregation within 50 ms; at most two single-page network reads (tracker and CI), one configuration resolve, one shared verified ledger read; no pagination, retry, or write. | `tests/behaviour/doctor-performance.test.ts` samples the median of 21 runs after warm-ups; `doctor-network-posture.test.ts` pins the read budget and shared-source read-once posture. |
+| [Doctor](features/feature-doctor.md#non-functional-requirements) | Pure cap-sized aggregation within 50 ms; at most two single-page network reads (tracker and CI), one configuration resolve, one shared verified provider-ledger read, and one shared read-only state verdict read for the additive service and shard facts — one composed-source verification to the recorded extent plus at most one backup hash — no pagination, retry, service start, migration, or write. | `tests/behaviour/doctor-performance.test.ts` samples the median of 21 runs after warm-ups; `doctor-network-posture.test.ts` pins the read budget and shared-source read-once posture; `doctor-state.test.ts` pins one bounded read-only verdict read and the production composition mount. |
 | [Merge and verify deploy](features/feature-merge-verify-deploy.md#invariants) | Pure freshness, waiver, and deploy-verdict evaluation; `merge` performs the one bounded open-request list read (one delivery-request provider request on every run that reaches resolution, including every refusal decided before the merge decision), at most three bounded local change-record reads (each at most two fixed-argv git invocations and 262 144 bytes), one verification read, one work-item read, one CI-workflow read, one check-run page on the resolved head, the delivered single-request mergeability read on a run that reaches the landing decision, and, on a convergence attempt, the identity ladder: at most one `github-delivery-request-detail` read by number for the newest recorded transaction identity and at most one for the newest verification citation identity (deduped, and a read that does not observe merged truth continues the ladder), then the delivered merged read at the declared 20-entry fallback limit, counting its own review-thread query when it matches — so a convergence attempt peaks at five delivery-request provider requests while an open-page-only run reaching the landing decision spends two and a refusal decided before the merge decision spends one — with no fetch, no pagination, and no retry, and only the declared git mutations; `verify deploy` performs one bounded trace read; the freshness bound defaults to 1800 s with at-bound stale. | `tests/behaviour/merge-probe.test.ts`, `merge-determinism.test.ts`, `merge-replay-identity.test.ts`, `merge-reland.test.ts`, `verify-deploy-read-budget.test.ts`, `merge-bounds.test.ts`, `verify-deploy-bounds.test.ts`. |
 | [Retro](features/feature-retro-pipeline.md#non-functional-requirements) | Pure deterministic collect/report/export folds; the audit collector reads at limit 1000; collect ≤ 30 s, report ≤ 10 s, and export ≤ 10 s over a 10,000-record sidecar with full chain verification; CI gates bounded work instead of wall clock (one chain walk per read, one batched append per collection run), and the 10000 ms read / 30000 ms append seam constants are seam data rather than command budgets; export is capped at 1000 records with in-band truncation. | `tests/behaviour/retro-performance.test.ts`, `retro-collect.test.ts`, `retro-export.test.ts`. |
 | [Spend](features/feature-spend.md#non-functional-requirements) | Pure deterministic fold over one ref's telemetry and transition records: p95 ≤ 500 ms at 1,000 captured records and ≤ 2 s at 10,000 in the reference environment; CI gates the bounded work (one multi-family telemetry read, one transition read, one fold, no per-record re-read). | `tests/behaviour/spend-performance.test.ts`, `spend-readonly.test.ts`. |
@@ -250,10 +250,36 @@ while nothing but the delivered launcher is at that path. See
   transcript, diff or private payload crosses `state.protocol.v1`, and a gating write
   whose service is live but unreachable is refused `state.service.unavailable` rather
   than falling back, so two writers never share one shard (a repository root now
-  holds several stores, each with its own fence). Its GH-489 migration verifies the
-  group store's ledger once, is idempotent by snapshot freshness, leaves that ledger
-  untouched and resumes after an interruption; its identity is a sidecar marker, not
-  a ledger record kind. The one-time `state split` is the separate cutover: it
+  holds several stores, each with its own fence). Its migration verifies the
+  group store's ledger once through the same composition `state verify` uses, leaves
+  that ledger untouched and resumes after an interruption; its snapshot write is
+  idempotent by snapshot freshness, and that freshness governs snapshot rebuild
+  only (a stale rebuild reports `result=already-current` with `snapshotsWritten`,
+  never `result=migrated`). Its identity is a sidecar marker (`migration.<workspace>.json`),
+  not a ledger record kind; the migrated verdict is marker presence and consistency
+  with the composed source — the composed extent inspected to the marker's recorded
+  byte count yields its record count and source digest, and when backup facts are
+  present the relative backup file exists and hashes to the recorded digest — never
+  snapshot presence or freshness, so a later append stays migrated without rewriting
+  the backup or marker. First start on a not-migrated store migrates once after
+  acquiring the lock and before loading or listening: it writes the extent-named
+  relative `<stateDirectory>/migration-backup.<encoded workspace>.<sourceDigest>.jsonl`
+  atomically (same-directory temp, flush, `0600`, rename), reads it back to verify
+  byte count and digest before the snapshot, marker and first read, reuses an
+  identical existing file with no write, and refuses a differing corrupt or foreign
+  file untouched under the delivered non-retryable platform identity
+  `state.schema.mismatch`, with detail naming the file, expected byte count and
+  digest and the remedy move it aside then `state service migrate`. The product never
+  overwrites or deletes a backup and leaves orphan backups in place; a pre-GH-542
+  marker without backup facts reads migrated and writes no backup. The daemon owns
+  the service lifecycle under TDR-0095 D-1: daemon start ensures the service on the
+  daemon build with readiness from the live lock and a socket status answer plus a
+  migrated verdict when the store was not-migrated before spawn, each empty or
+  migrated readiness poll reads only the lock record and the socket status probe,
+  and drain or immediate daemon stop stops the service cleanly after terminal
+  daemon work without signalling any lane; `install status` and the production-mounted
+  doctor derive their service and shard facts from that one shared bounded read-only
+  verdict read. The one-time `state split` is the separate cutover: it
   captures the verified pre-split source to `archive/pre-split.<digest>.jsonl` before
   touching anything, writes each change shard create-once and verified, replaces the
   group ledger with the group-scoped records by the delivered atomic replace, and

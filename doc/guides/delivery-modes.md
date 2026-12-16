@@ -16,8 +16,8 @@ references:
   - "Delivery vehicle: #142"
   - "Related change: GH-146"
 links:
-  related_changes: ["GH-435", "GH-146", "GH-148", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-280", "GH-286", "GH-288", "GH-348", "GH-365", "GH-436"]
-  decisions: ["TDR-0002", "TDR-0056", "TDR-0057"]
+  related_changes: ["GH-435", "GH-146", "GH-148", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-280", "GH-286", "GH-288", "GH-348", "GH-365", "GH-436", "GH-542"]
+  decisions: ["TDR-0002", "TDR-0056", "TDR-0057", "TDR-0095"]
 ---
 
 # Delivery Modes
@@ -278,15 +278,37 @@ session is created. Read-only
 inspection (`status`, `queue list`, `queue plan`, `lanes`, and `queue watch`)
 remains available and reports the hold; `status` carries it in its digest as
 `providers.evidence.ownerHold`, while `queue list`, `queue plan`, `lanes`, and
-`queue watch` report it on their own production surfaces. When the `doctor`
-command is composed (a `DoctorComposition` is
-supplied; the production composer supplies none today), its provider check stays
-`ok` while appending one non-failing annotation reason and a bounded detail.
+`queue watch` report it on their own production surfaces. `doctor` is mounted
+in production as the forty-second and last prompt-required family with the
+complete `DoctorComposition`: its provider check stays `ok` while appending one
+non-failing annotation reason and a bounded detail, and its state check reports
+the resident state service and shard facts from one bounded read-only verdict
+read, naming `state service start` (or starting the daemon) and `state service
+migrate` when either is not ready.
 
 The **owner hold** is distinct from the **owner gate**: the hold is a global
 operator pause that stops new delivery work, while the owner gate is a per-work
 item approval condition (`no-owner-gate`). A hold does not replace, satisfy, or
 waive an owner gate, and an owner gate does not pause unrelated work.
+
+### Host verification of daemon and state-service upgrades
+
+When a change upgrades the daemon unit or the resident state service lifecycle,
+the install-to-daemon-restart chain is verified on the host by the answered
+CEO-owned PR-gate host verification action under delegated autonomous authority
+— a delegated CEO action at the PR gate, not a human wait. The artifact-changing
+`install` paths and `install migrate` refuse a live daemon unless `--stop-daemon`
+is given, stop it through the delivered stop path (which stops the resident
+state service cleanly) and restart nothing; the daemon unit is restarted outside
+the product, and the daemon start ensures the state service on the new build
+with no manual start. At a quiet window after the PR is ready, the CEO installs
+the PR-head candidate, confirms `state service status` reports `running=true` and
+`shards=migrated` without manual start, restarts the daemon unit on the new
+build and confirms the service runs on it, stops the daemon in `drain` and
+`immediate` modes with an in-flight lane confirming the service stops cleanly
+while the lane keeps running, records the observed command output as PR/change
+evidence, and restores the prior install on failure. The PM keeps the action
+visible at the PR gate until the observed host evidence lands.
 
 ### `ADOS_HOOK_ENV_V1` protocol and scope
 

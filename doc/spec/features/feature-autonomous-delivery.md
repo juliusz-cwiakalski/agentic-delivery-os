@@ -6,13 +6,13 @@ ados_distribution: internal
 id: SPEC-AUTONOMOUS-DELIVERY
 status: Current
 created: 2026-07-07
-last_updated: 2026-12-07
+last_updated: 2026-12-16
 owners: ["engineering"]
 service: delivery-os
 summary: "The unattended delivery neighborhood of the lifecycle: the two autonomous modes (Mode A — autonomous CEO loop; Mode B — manual batch), the delivery-script set declared by scripts/install.sh (opencode-session.sh, deliver-ticket.sh, lib/dispatch-authority.sh, batch-deliver.sh, ceo-loop.sh, pm-liveness.sh, lint-commit-range.sh), the AI-vs-script split, and the behavioral invariants (INV-DM-1..6) that keep unattended delivery converging instead of burning tokens. Mode A has two equivalent operator surfaces: the typed `jaiship loop start|stop|status|log|reset` family, a composition profile over the delivered supervision engine, and the retained `scripts/ceo-loop.sh` fallback. Liveness is multi-signal: recursive session-tree message traffic (parent_id traversal of the current message store; opencode 1.19.3 keeps messages in message and parts in part, while session_message is a legacy table that is empty on the reference store) PLUS git/worktree activity; a race-free delivering marker tells ceo-loop.sh the CEO is blocked on a delivery, while the typed loop reads the delivered dispatch/daemon lane records as its corroborator. deliver-ticket.sh does not merge. Since GH-148, deliver-ticket.sh and batch-deliver.sh are platform-aware: they auto-detect GitHub vs GitLab (env override > git remote > glab auth > default github) and route tracker/MR operations through a dispatch seam with JSON normalization, so GitLab deliveries report accurate results and populated PR URLs; ceo-loop.sh is unchanged (it delegates delivery and merges, so needs no platform detection)."
 links:
-  related_changes: ["GH-435", "GH-142", "GH-108", "GH-146", "GH-148", "GH-150", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-242", "GH-239", "GH-280", "GH-286", "GH-288", "GH-268", "GH-313", "GH-293", "GH-348", "GH-354", "GH-365", "GH-386", "GH-412", "GH-413", "GH-416", "GH-418", "GH-436"]
-  decisions: ["TDR-0002", "TDR-0056", "TDR-0057", "TDR-0058"]
+  related_changes: ["GH-435", "GH-142", "GH-108", "GH-146", "GH-148", "GH-150", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-242", "GH-239", "GH-280", "GH-286", "GH-288", "GH-268", "GH-313", "GH-293", "GH-348", "GH-354", "GH-365", "GH-386", "GH-412", "GH-413", "GH-416", "GH-418", "GH-436", "GH-542"]
+  decisions: ["TDR-0002", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0095"]
   guides:
     - "doc/guides/delivery-modes.md"
     - "doc/guides/autonomous-batch-delivery.md"
@@ -143,10 +143,12 @@ Autonomous Delivery is the unattended neighborhood of the delivery lifecycle: it
   carries the additive evidence-level `providers.evidence.ownerHold` member in
   its digest, and `queue list`, `queue plan`, `lanes`, and `queue watch` report
   the hold on their own production surfaces.
-  `doctor`, when
-  a `DoctorComposition` is supplied (the command-runtime/test-harness layer; the
-  production composer supplies none today), keeps the provider check `ok` with
-  the `owner-hold` annotation reason and an appended bounded detail. There is
+  `doctor` is mounted in production as the forty-second and last
+  prompt-required family with the complete `DoctorComposition`, including the
+  owner-hold reader and the shared state-service verdict reader, so its provider
+  check stays `ok` with the `owner-hold` annotation reason and an appended
+  bounded detail while its state check reports the resident state service and
+  shard facts and names the start or migrate fix. There is
   **no** new park cause, state record
   kind, seventh queue-ready condition, tenth status section, status reason,
   doctor verdict, doctor summary count, or doctor condition; `queue ready` is
@@ -300,6 +302,10 @@ The guiding principle is the **AI-vs-script split**: the expensive, stateless, j
 | CI guard | Mutation sandbox | `scripts/.tests/test-delivery-mutation-sandbox.sh` breaks the result emission in a temp copy and asserts the harness fails on `TC-DT-SF-12` while the unmutated copy passes and no tracked file changes |
 
 ## Operational & Support
+
+### PR-gate host verification for daemon and state-service upgrades
+
+When a change alters the daemon unit or the resident state service lifecycle, host verification of the install-to-daemon-restart chain is an answered CEO-owned PR-gate host verification action under delegated autonomous authority — a delegated CEO action at the PR gate, not a human wait. After the PR is ready, at a quiet window the CEO builds and installs the PR-head candidate, confirms `state service status` reports `running=true` and `shards=migrated` without manual start, restarts the daemon unit on the new build and confirms the service runs on it, stops the daemon in `drain` and `immediate` modes with an in-flight lane confirming the service stops cleanly while the lane keeps running, records the observed command output as PR/change evidence, and restores the prior install on failure. The PM keeps the action visible at the PR gate until the observed host evidence lands; in-repo post-install and daemon-lifecycle tests remain the runnable in-repo evidence and are never claimed as host proof.
 
 ### Configuration
 
