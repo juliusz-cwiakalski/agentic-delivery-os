@@ -439,6 +439,25 @@ const isOperatorForm = (value: string | undefined): value is OperatorForm =>
 const isCanonicalRef = (value: string | undefined): value is string =>
   value !== undefined && REF_PATTERN.test(value);
 
+/**
+ * A command-position shell-source invocation of an `env.sh` script: `source` or
+ * `.` at the start or after a shell command boundary, followed by an optionally
+ * quoted path whose basename is `env.sh`.
+ */
+const SHELL_SOURCE_ENV_SH =
+  /(?:^|[\s"'`;&|()])(?:source|\.)\s+(?:"([^"]*)"|'([^']*)'|([^\s"'`;&|()]+))/gu;
+
+const hasShellSourceEnvInvocation = (prompt: string): boolean => {
+  for (const match of prompt.matchAll(SHELL_SOURCE_ENV_SH)) {
+    const path = match[1] ?? match[2] ?? match[3] ?? "";
+    if (path.slice(path.lastIndexOf("/") + 1) === "env.sh") return true;
+  }
+  return false;
+};
+
+const SHELL_SOURCE_PROMPT_REFUSAL =
+  "--resume-prompt must not prescribe a shell source/. env.sh prefix; the lane environment already provides the variables";
+
 /** The parsed operator request, or the grammar's refusal summary. */
 type OperatorRequest =
   | { readonly ok: true; readonly ref: string | undefined }
@@ -733,6 +752,9 @@ export const createDispatchCommandDefinition = (
       const harness = typeof flags["--harness"] === "string" ? flags["--harness"] : undefined;
       const resumePrompt =
         typeof flags["--resume-prompt"] === "string" ? flags["--resume-prompt"] : undefined;
+      if (resumePrompt !== undefined && hasShellSourceEnvInvocation(resumePrompt)) {
+        return failure("input.value.rejected", SHELL_SOURCE_PROMPT_REFUSAL);
+      }
       const result = await runtime.run.run({
         ref: first,
         ...(harness === undefined ? {} : { harness }),

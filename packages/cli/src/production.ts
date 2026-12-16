@@ -29,7 +29,6 @@ import { basename, dirname, isAbsolute, join, relative as relativePath } from "n
 import {
   type ChildRunner,
   createCredentialResolver,
-  createEnvironmentCredentialPort,
   createSpawnChildRunner,
   credentialSourceIdentity,
   type HarnessStoreFacts,
@@ -41,6 +40,7 @@ import { createNodeProcessPort, createUnixTransport } from "@delivery-os/adapter
 import {
   acquireFileConfig,
   changeLockFilePath,
+  commitlintExecFileRunner,
   createChangeLockPort,
   createChangeOpenItemsStore,
   createContractFileStore,
@@ -68,7 +68,6 @@ import {
   readDispatchAuthorityFact,
   readDispatchIdentityMarkerText,
   readHostIndexFile,
-  commitlintExecFileRunner,
   readLocalPmContext,
   readOwnerHoldMarker,
   readPmNotesText,
@@ -185,16 +184,17 @@ import {
   buildPrepWavePrompt,
   bundleReadReport,
   CHANGE_SECRET_PATTERNS,
-  changeFolderRecoveryGuidance,
   type ChangeRegisterGrammarValue,
   type ContextBundleTicket,
   type CoordinatorSettings,
   type CoverageFileFact,
+  changeFolderRecoveryGuidance,
   claimDispatchLease,
   classifyHarnessEvidence,
   classifyProjectStateLocation,
   classifyVerifyDocument,
   compareSeatBinding,
+  composeMessage,
   computeDeliveryOrder,
   computeSpendReport,
   contractConflictFlagsOf,
@@ -250,8 +250,8 @@ import {
   harnessAgentIdentityViolation,
   isAsyncEffectIntent,
   isLargeChange,
-  isLegacyChangeFolder,
   isLeaseStale,
+  isLegacyChangeFolder,
   isRunInFlight,
   joinFigures,
   joinSpendByRunId,
@@ -275,6 +275,7 @@ import {
   logByteLength,
   MAX_CHANGED_LITERALS,
   MAX_PATH_LITERALS,
+  MESSAGE_TRAILER_KEYS,
   type MergeContractMetadataRead,
   type MergeCredentialFacts,
   type MergeRecordAtHeadRead,
@@ -284,12 +285,17 @@ import {
   measurementSeats,
   measurementStatus,
   mergeWorkflowTransitions,
+  messageLayerSources,
+  messageMetaOf,
   migrationBackupRoot,
   migrationRoots,
   newestLanePerRef,
   normalizeDispatchRepositoryKey,
   normalizeRepositoryKey,
   normalizeRepositoryRemote,
+  type OpenSyncCandidate,
+  type OpenSyncCandidateList,
+  type OpenSyncPorts,
   orderProjectEntries,
   ownerAddOnsOf,
   PREFLIGHT_GATE_SET,
@@ -343,6 +349,7 @@ import {
   recoverQueueParks,
   releaseLandedPeakParks,
   releaseQueueLease,
+  renderedCommitBody,
   renderLogLine,
   renewDispatchLease,
   reposHandoverGateOf,
@@ -371,16 +378,16 @@ import {
   runDispatchTrackerLadder,
   runGateRun,
   runLaneSync,
-  runOpenSync,
   runObservationOf,
+  runOpenSync,
   runPreflight,
   runStateApply,
-  scopeProjectKey,
   type SeatBindingCoverage,
   type SpendJoinEvent,
   type SpendJoinRecord,
   type SupervisionEconomicsWritePort,
   type SupervisionRestartAdmission,
+  scopeProjectKey,
   seatBindingVerificationView,
   selectDaemonReachability,
   selectProjectGroups,
@@ -405,17 +412,9 @@ import {
   type WorkflowGuardFact,
   type WorkflowGuardFacts,
   type WorkspaceLocatedMember,
-  type OpenSyncCandidate,
-  type OpenSyncCandidateList,
-  type OpenSyncPorts,
   workflowFactSourceOf,
   workflowStateOf,
   workflowTransitionsOf,
-  messageLayerSources,
-  composeMessage,
-  messageMetaOf,
-  MESSAGE_TRAILER_KEYS,
-  renderedCommitBody,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
@@ -439,11 +438,11 @@ import {
   CLOSEOUT_OPERATION_TIMEOUT_MS,
   type CloseoutMilestoneFacts,
   COMMIT_TYPES,
-  type CompactionBoundarySeam,
   CONTRACT_FILE_PATTERN,
   CONTRACT_MILESTONE_NONE,
   CONTRACT_SCHEMA_ID,
   type CommandFailureHarnessDetail,
+  type CompactionBoundarySeam,
   type ConfigErrorCode,
   type ConfigFailure,
   type ConfigNodeOrigins,
@@ -457,7 +456,6 @@ import {
   type CredentialPort,
   type CredentialReference,
   type DaemonReachability,
-  type MessageContext,
   type DaemonSettings,
   DELIVERY_RESULT_TOKENS,
   type DeliveryRequest,
@@ -516,6 +514,7 @@ import {
   MERGE_GATE_SET_SCHEMA_VERSION,
   MERGE_MERGED_READ_FALLBACK_LIMIT,
   type MergeDeliveryRequestInput,
+  type MessageContext,
   type MilestoneReadObservation,
   mergeLandingStatusClass,
   type OwnerHoldFact,
@@ -3750,7 +3749,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           },
         };
       })();
-    const harnessCredentials = createEnvironmentCredentialPort({ environment, brand });
     const instance = facts.githubInstance ?? githubInstance(trackerReference);
     const truthReadReference =
       instance.authMethod.mechanism === "credential-reference"
@@ -5642,10 +5640,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ? {
               kind: "credential" as const,
               name: entry.name,
-              reference: {
-                referenceName: entry.credentialRef,
-                sourceKey: { style: "literal" as const, name: entry.credentialRef },
-              },
+              reference:
+                entry.credentialRef === githubReadReference.referenceName
+                  ? trackerReference
+                  : {
+                      referenceName: entry.credentialRef,
+                      sourceKey: { style: "literal" as const, name: entry.credentialRef },
+                    },
             }
           : {
               kind: "variable" as const,
@@ -5655,25 +5656,54 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             },
       );
 
+    /** The absolute temporary directory a session environment records; created mode 0700. */
+    const ensureHarnessTemporaryDirectory = (): string | undefined => {
+      const directory =
+        activeLaneEnvironment === undefined
+          ? temporaryRoot
+          : activeLaneEnvironment.gateTemporaryDirectory;
+      try {
+        mkdirSync(directory, { recursive: true, mode: 0o700 });
+      } catch {
+        return undefined;
+      }
+      return directory;
+    };
+
     /** The bound deny-by-default environment builder over the injected parent environment. */
     const buildHarnessEnvironment: HarnessEnvironmentBuilder = (descriptor) => {
       // F-5 (review): a worktree lane's session receives the composed
       // environment — the worktree's dependency binaries lead PATH and TMPDIR
       // anchors inside the worktree (declared entries take precedence over the
-      // parent). Undefined keeps the delivered record byte-for-byte.
+      // parent). Every session carries an absolute TMPDIR, created 0700.
+      const harnessTemporaryDirectory = ensureHarnessTemporaryDirectory();
+      if (harnessTemporaryDirectory === undefined) {
+        return {
+          ok: false,
+          error: {
+            kind: "harness",
+            code: "harness.spawn.refused",
+            summary: `the harness temporary directory ${
+              activeLaneEnvironment === undefined
+                ? temporaryRoot
+                : activeLaneEnvironment.gateTemporaryDirectory
+            } could not be created`,
+          },
+        };
+      }
       const worktreeEnvironment =
         activeLaneEnvironment === undefined
           ? {}
           : {
               PATH: `${activeLaneEnvironment.pathLeadingBin}:${environment.PATH ?? ""}`,
-              TMPDIR: activeLaneEnvironment.gateTemporaryDirectory,
             };
       return buildHarnessSpawnEnvironment({
         descriptor,
         parentEnvironment: environment,
-        credentials: harnessCredentials,
+        credentials,
         record: {
           DELIVERY_WORK_PATH: descriptor.workDirectory,
+          TMPDIR: harnessTemporaryDirectory,
           ...worktreeEnvironment,
           ...(dispatchSeatBindingValues === undefined ? {} : dispatchSeatBindingValues.variables),
         },
@@ -6678,14 +6708,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const built = buildHarnessSpawnEnvironment({
         descriptor,
         parentEnvironment: environment,
-        credentials: harnessCredentials,
+        credentials,
         record: { DELIVERY_WORK_PATH: cwd },
       });
       if (!built.ok) {
         return {
           ok: false as const,
           error: {
-            kind: "harness" as const,
+            kind: built.error.kind,
             code: built.error.code,
             ...(built.error.field === undefined ? {} : { field: built.error.field }),
             ...(built.error.summary === undefined ? {} : { summary: built.error.summary }),

@@ -62,6 +62,7 @@ const invokeLoop = async (input: {
     HOME: home,
     PATH: process.env.PATH ?? "/usr/bin:/bin",
     DELIVERY_WORK_PATH: input.root,
+    GITHUB_TOKEN: "synthetic-gh541-github-token",
   };
   const facts = {
     environment,

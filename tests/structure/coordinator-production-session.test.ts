@@ -74,6 +74,7 @@ const invokeCoordinator = async (input: {
     HARNESS_MODEL: "synthetic/model-large",
     HARNESS_SMALL_MODEL: "synthetic/model-small",
     DELIVERY_WORK_PATH: input.root,
+    GITHUB_TOKEN: "synthetic-gh541-github-token",
   };
   const facts = {
     environment,

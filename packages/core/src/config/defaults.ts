@@ -101,6 +101,7 @@ export const PRODUCTION_DEFAULTS = {
       { name: "HOME" },
       { name: "TMPDIR", optional: true },
       { name: "DELIVERY_WORK_PATH" },
+      { name: "GITHUB_TOKEN", credentialRef: "github-read" },
     ],
   },
   lane: {
