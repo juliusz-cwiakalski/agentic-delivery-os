@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-576"
-revision: 2
-generatedBy: "contract set@0.1.0"
+revision: 3
+generatedBy: "contract add@0.1.0"
 title: "Resolve a document's last_updated and related_changes merge conflict by rule in sync"
 kind: "feature"
 changeType: "feat"
@@ -232,7 +232,12 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "A hunk parser too loose could auto-resolve a conflict on another line or a malformed list and silently accept a bad document.", mitigation: "Validate every hunk in every conflicted file before mutating; require exact one-line same-key hunks, strict valid YYYY-MM-DD dates and work-item-key entries only; all-or-nothing abort; real-git tests cover third hunk, other file, malformed entry, invalid date and untouched head/tree."}
+    - {id: "RSK-02", statement: "Adding resolved fields could exceed the 1024-byte lane-sync record bound or break answer/renderer bounds and existing pins.", mitigation: "Fit resolved to the largest whole-entry prefix within 1024 bytes with resolvedTotal, validate shape and bound, keep human render within 16 lines/2KiB, and keep all existing sync/bounds/record suites green."}
+    - {id: "RSK-03", statement: "A resolved merge commit could lose two-parent ordering or leave conflict state if git staging/commit or abort misbehaves.", mitigation: "Use git add on resolved files and git commit --no-edit preserving MERGE_HEAD with fixed argv; real-git tests assert two-parent order with lane head first, clean status, and head unchanged on abort."}
+    - {id: "RSK-04", statement: "Documentation edits could contradict pinned sync behavior or miss one of the three current-truth files.", mitigation: "PH-03 reconciles the three docs and PH-04 pins required and absent statements in doc-conformance; cmd-doc-conformance and ts-aggregate run before merge."}
+    - {id: "RSK-05", statement: "The .changeset path is an irreversible owner-only surface and source paths trigger thin-coverage, first-of-a-kind and contract flags.", mitigation: "Rollback plan is reverting the single change commit with no persisted data/state/schema change; the owner answers the irreversible gate at PR/dod; history-only data, security, protected-path and environment-bound proposals are not confirmed as facts record."}
 notes:
   - {name: "resolution-rule-exact", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "Resolution applies only when every conflict hunk in every conflicted document is a two-sided one-line hunk on the same key: last_updated with both values strict valid calendar dates YYYY-MM-DD, or related_changes with both values an inline flow list of tokens each matching ^[A-Z][A-Z0-9]*-[0-9]+$, at most one hunk per key per file. Write the later date (equal keeps it) and the deduplicated union preserving lane (ours) list order then base-only (theirs) entries in base order, serialized as a double-quoted inline flow sequence preserving indentation. On success write all conflicted files, git add them and complete the merge with git commit --no-edit keeping two parents (lane head first, base head second). Any other hunk, non-resolvable file, multiline list, invalid date or non-key entry aborts the merge and returns conflicted with all conflicted paths and head/tree untouched. Outcome stays synced with iteration 1; resolved/resolvedTotal are additive fields on record/answer present only on synced resolved merges, echoed by --check, with resolved sorted by path and fit to the 1024-byte record with resolvedTotal full count, rendered as resolved=path:line+line;... and resolvedTotal=n within 16 lines/2KiB."}
   - {name: "verify-and-preflight", readBy: ["coder", "readiness-reviewer", "reviewer"], text: "Preflight executes every cited command on base, so all six commands cite existing base test files or pnpm typecheck: cmd-sync-real-git (tests/behaviour/dispatch-sync-real-git.test.ts), cmd-sync-command (dispatch-sync-command.test.ts), cmd-sync-bounds (dispatch-sync-bounds.test.ts), cmd-sync-record (dispatch-lane-sync-record.test.ts), cmd-doc-conformance (tests/checks/doc-conformance.test.ts) and cmd-typecheck. pnpm check is proven only through the ts-aggregate gate because it is off the merge-base command allowlist. Every proof test path exists on base and is extended in place; no new test or source file is added, and the changeset is declared edit:add."}
