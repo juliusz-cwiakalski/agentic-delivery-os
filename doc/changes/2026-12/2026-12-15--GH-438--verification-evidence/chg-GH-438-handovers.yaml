@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-438"
-revision: 6
+revision: 7
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -90,4 +90,17 @@ handovers:
       - "Commit-guard seam in edge.ts remains deferred."
     nextInputs:
       - "DoD status input and quality-gates evidence check"
+    evidence: []
+  - phase: "PH-07"
+    done:
+      - "PH-07-S01: mounted evidence and obligation run in edge."
+      - "Evidence after message; M6 page, coverage and alias pins."
+      - "PH-07-S02: regenerated .ados-claude; updated pins."
+    deviations:
+      - "Path-sync added help-guide-coverage.ts."
+      - "Path-sync commit absorbed toolsmith prompt edits."
+    openRisks:
+      - "Older unlisted pin suites still assert 41 families."
+    nextInputs:
+      - "Mounted CLI families, inventory, reference pages and plugin"
     evidence: []
