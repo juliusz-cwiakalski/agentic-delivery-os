@@ -371,6 +371,7 @@ import {
   runDispatchTrackerLadder,
   runGateRun,
   runLaneSync,
+  runOpenSync,
   runObservationOf,
   runPreflight,
   runStateApply,
@@ -404,6 +405,9 @@ import {
   type WorkflowGuardFact,
   type WorkflowGuardFacts,
   type WorkspaceLocatedMember,
+  type OpenSyncCandidate,
+  type OpenSyncCandidateList,
+  type OpenSyncPorts,
   workflowFactSourceOf,
   workflowStateOf,
   workflowTransitionsOf,
@@ -3884,14 +3888,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const verify = resolved.value.values.verify;
       return isRecord(verify) ? verify[key] : undefined;
     };
-    const gateRunTree = createGitTreeReadPort({ cwd });
     const gateRunCapsule = createCapsuleProducerPort({ changesDirectory, nowIso });
-    const readToolchainPins = ():
-      | { bunVersion: string; packageManager: string; lockfileSha: string }
-      | undefined => {
+    const readToolchainPinsFor = (
+      gateCwd: string,
+    ): { bunVersion: string; packageManager: string; lockfileSha: string } | undefined => {
       try {
-        const bunVersion = readFileSync(join(cwd, ".bun-version"), "utf8").trim();
-        const manifest: unknown = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
+        const bunVersion = readFileSync(join(gateCwd, ".bun-version"), "utf8").trim();
+        const manifest: unknown = JSON.parse(readFileSync(join(gateCwd, "package.json"), "utf8"));
         const packageManager =
           isRecord(manifest) && typeof manifest.packageManager === "string"
             ? manifest.packageManager
@@ -3901,7 +3904,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           bunVersion,
           packageManager,
           lockfileSha: createHash("sha256")
-            .update(readFileSync(join(cwd, "pnpm-lock.yaml")))
+            .update(readFileSync(join(gateCwd, "pnpm-lock.yaml")))
             .digest("hex"),
         };
       } catch {
@@ -3932,54 +3935,59 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // forwards 0 (execFile timeout 0 means no per-step kill), so a full-tier
     // step may legitimately run the whole battery.
     const GATE_RUN_SPAWN_REFUSED_EXIT_CODE = 1;
-    const gateRunPorts: GateRunPorts = {
-      readHead: () => {
-        const result = processGitRunner("git", ["rev-parse", "HEAD"], { cwd });
-        return result.status === 0 ? result.stdout.trim() : undefined;
-      },
-      readMergeBase: () => {
-        const result = processGitRunner(
-          "git",
-          ["merge-base", `origin/${VERIFY_GATES_INTEGRATION_BASE}`, "HEAD"],
-          { cwd },
-        );
-        return result.status === 0 ? result.stdout.trim() : undefined;
-      },
-      readTree: gateRunTree,
-      readToolchainPins,
-      readDirtyPaths: () => {
-        const result = processGitRunner("git", ["status", "--porcelain"], { cwd });
-        if (result.status !== 0) return ["."];
-        return result.stdout
-          .split("\n")
-          .filter((line) => line.length > 0)
-          .map((line) => {
-            const raw = line.slice(3);
-            const arrow = raw.indexOf(" -> ");
-            return arrow < 0 ? raw : raw.slice(arrow + 4);
+    const createGateRunPortsFor = (gateCwd: string): GateRunPorts => {
+      const gateRunTree = createGitTreeReadPort({ cwd: gateCwd });
+      return {
+        readHead: () => {
+          const result = processGitRunner("git", ["rev-parse", "HEAD"], { cwd: gateCwd });
+          return result.status === 0 ? result.stdout.trim() : undefined;
+        },
+        readMergeBase: () => {
+          const result = processGitRunner(
+            "git",
+            ["merge-base", `origin/${VERIFY_GATES_INTEGRATION_BASE}`, "HEAD"],
+            { cwd: gateCwd },
+          );
+          return result.status === 0 ? result.stdout.trim() : undefined;
+        },
+        readTree: gateRunTree,
+        readToolchainPins: () => readToolchainPinsFor(gateCwd),
+        readDirtyPaths: () => {
+          const result = processGitRunner("git", ["status", "--porcelain"], { cwd: gateCwd });
+          if (result.status !== 0) return ["."];
+          return result.stdout
+            .split("\n")
+            .filter((line) => line.length > 0)
+            .map((line) => {
+              const raw = line.slice(3);
+              const arrow = raw.indexOf(" -> ");
+              return arrow < 0 ? raw : raw.slice(arrow + 4);
+            });
+        },
+        readRecordedOutcomes: readGateRunRecorded,
+        readTiers: () => verifyConfigurationNode("tiers"),
+        readEvidencePaths: () => verifyConfigurationNode("evidence-paths"),
+        isCommittedDirectory: (prefix) =>
+          processGitRunner("git", ["cat-file", "-e", `HEAD:${prefix}`], { cwd: gateCwd }).status ===
+          0,
+        changeFolderOf: readChangeFolder,
+        appendOutcome: gateRunCapsule,
+        redactOutput: (text) => text.split(gateCwd).join("<repo>").split(homeDirectory).join("~"),
+        spawnStep: async (argv, context) => {
+          const [file, ...args] = argv;
+          if (file === undefined) return { exitCode: GATE_RUN_SPAWN_REFUSED_EXIT_CODE };
+          const result = await commitlintExecFileRunner(file, args, {
+            cwd: gateCwd,
+            timeout: context.timeoutMs ?? 0,
           });
-      },
-      readRecordedOutcomes: readGateRunRecorded,
-      readTiers: () => verifyConfigurationNode("tiers"),
-      readEvidencePaths: () => verifyConfigurationNode("evidence-paths"),
-      isCommittedDirectory: (prefix) =>
-        processGitRunner("git", ["cat-file", "-e", `HEAD:${prefix}`], { cwd }).status === 0,
-      changeFolderOf: readChangeFolder,
-      appendOutcome: gateRunCapsule,
-      redactOutput: (text) => text.split(cwd).join("<repo>").split(homeDirectory).join("~"),
-      spawnStep: async (argv, context) => {
-        const [file, ...args] = argv;
-        if (file === undefined) return { exitCode: GATE_RUN_SPAWN_REFUSED_EXIT_CODE };
-        const result = await commitlintExecFileRunner(file, args, {
-          cwd,
-          timeout: context.timeoutMs ?? 0,
-        });
-        return {
-          exitCode: result.status,
-          output: `${result.stdout}\n${result.stderr}`,
-        };
-      },
+          return {
+            exitCode: result.status,
+            output: `${result.stdout}\n${result.stderr}`,
+          };
+        },
+      };
     };
+    const gateRunPorts = createGateRunPortsFor(cwd);
     const verifyRuntime = {
       ...createVerifyCommandRuntime({
         store,
@@ -9590,6 +9598,216 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           },
           { ref, check },
         );
+      },
+      // GH-541 — open-lane sync after a landing: candidates are the union of
+      // active dispatch lanes with a recorded worktree path and one bounded
+      // provider open-request page mapped through the branch convention; each
+      // synced head is verified at full tier in its lane worktree and then
+      // published through the delivered lane push use case.
+      open: async () => {
+        const refOfOpenSource = (sourceRef: string): string | undefined => {
+          const match = /^[a-z][a-z0-9-]*\/([A-Z][A-Z0-9]*-\d+)\/.+$/u.exec(sourceRef);
+          if (match === null) return undefined;
+          const ref = match[1];
+          if (ref === undefined) return undefined;
+          return branchConvention(ref).test(sourceRef) ? ref : undefined;
+        };
+        const lanesForCandidates = readDispatchLanes(store);
+        const worktreesForCandidates = readDispatchLaneWorktrees(store);
+        const latestLaneByRef = new Map<
+          string,
+          NonNullable<ReturnType<typeof latestDispatchLaneFor>>
+        >();
+        if (lanesForCandidates.ok) {
+          for (const record of lanesForCandidates.records) {
+            const latest = latestDispatchLaneFor(lanesForCandidates.records, record.ref);
+            if (latest === undefined) continue;
+            latestLaneByRef.set(record.ref, latest);
+          }
+        }
+        const recordedWorktreePathFor = (target: string): string | undefined => {
+          const latest = latestLaneByRef.get(target);
+          if (latest?.worktreePath !== undefined && latest.worktreePath.length > 0) {
+            return latest.worktreePath;
+          }
+          if (!worktreesForCandidates.ok) return undefined;
+          const worktree = latestDispatchLaneWorktreeFor(worktreesForCandidates.records, target);
+          return worktree?.worktreePath;
+        };
+        const ports: OpenSyncPorts = {
+          listCandidates: async (): Promise<OpenSyncCandidateList> => {
+            const candidates: OpenSyncCandidate[] = [];
+            for (const [ref, latest] of latestLaneByRef) {
+              if (latest.state !== "active") continue;
+              const recordedPath = recordedWorktreePathFor(ref);
+              if (recordedPath === undefined) continue;
+              candidates.push({ ref, laneWorktreePath: recordedPath });
+            }
+            const openRead = await client.listDeliveryRequests(TRUTH_PROVIDER_LIMIT, {
+              includeGateFacts: true,
+            });
+            if (!openRead.ok) {
+              return {
+                ok: false,
+                code: mergeReadCodeOf(openRead),
+                summary: "the open delivery-request page could not be read",
+              };
+            }
+            for (const request of openRead.value.items) {
+              const ref = refOfOpenSource(request.sourceRef);
+              if (ref === undefined) continue;
+              const recordedPath = recordedWorktreePathFor(ref);
+              candidates.push({
+                ref,
+                ...(recordedPath === undefined ? {} : { laneWorktreePath: recordedPath }),
+              });
+            }
+            return {
+              ok: true,
+              candidates,
+              saturated: openRead.value.pageItemCount >= TRUTH_PROVIDER_LIMIT,
+            };
+          },
+          sync: async ({ ref: target, worktreePath, mode }) => {
+            const lanes = readDispatchLanes(store);
+            const laneRecord = lanes.ok ? latestDispatchLaneFor(lanes.records, target) : undefined;
+            const family = readDispatchLaneSyncs(store);
+            const fetchSeam = createGitFetchSeam({
+              cwd: worktreePath,
+              ...(facts.gitPushRunner === undefined ? {} : { childRunner: facts.gitPushRunner }),
+            });
+            const mergeSeam = createGitMergeSeam({ cwd: worktreePath });
+            return runLaneSync(
+              {
+                repository:
+                  resolveProductionRepository(undefined, { persist: false }) ??
+                  laneRecord?.repository ??
+                  "",
+                nowIso,
+                compositionBaseRef: dispatchBaseBranch,
+                readLane: (laneTarget) => {
+                  if (!lanes.ok) return undefined;
+                  const latest = latestDispatchLaneFor(lanes.records, laneTarget);
+                  if (latest === undefined) return undefined;
+                  const branch = readChangeBranchDeclaration(laneTarget);
+                  return {
+                    ...(latest.baseRef === undefined ? {} : { baseRef: latest.baseRef }),
+                    ...(branch === undefined ? {} : { branch }),
+                    attemptId: latest.attemptId,
+                    sessionId: latest.sessionId,
+                    ...(latest.worktreePath === undefined
+                      ? {}
+                      : { worktreePath: latest.worktreePath }),
+                  };
+                },
+                readFamily: (familyTarget) => {
+                  if (!family.ok) return { ok: false, code: family.code };
+                  return {
+                    ok: true,
+                    records: family.records.filter((record) => record.ref === familyTarget),
+                  };
+                },
+                fetchBase: (input) => fetchSeam.fetchBase(input),
+                mergeBase: (input) => mergeSeam.syncMerge(input),
+                isContained: (sha, refName) => mergeSeam.isContained(sha, refName),
+                readHead: () => mergeSeam.head(),
+                appendRecord: (record) => {
+                  const appended = appendDispatchLaneSync(store, newFenceToken(), record);
+                  return appended.ok
+                    ? { recorded: true, recordedAt: record.recordedAt }
+                    : { recorded: false };
+                },
+              },
+              { ref: target, check: false, mode },
+            );
+          },
+          verify: async ({ ref: target, worktreePath, head, tier }) => {
+            const result = await runGateRun(
+              { changeRef: target, tier, headSha: head },
+              createGateRunPortsFor(worktreePath),
+            );
+            return result.ok
+              ? { ok: true, mode: result.data.mode, passed: result.data.overall === "pass" }
+              : { ok: false, code: result.code, summary: result.summary };
+          },
+          publish: async ({ ref: target, worktreePath, head }) => {
+            const laneGit = createGitBranchSeam({
+              cwd: worktreePath,
+              ...(facts.gitChildRunner === undefined ? {} : { childRunner: facts.gitChildRunner }),
+            });
+            const worktreePushSeam = createGitPushSeam({
+              cwd: worktreePath,
+              ...(facts.gitPushRunner === undefined ? {} : { childRunner: facts.gitPushRunner }),
+            });
+            const lanes = readDispatchLanes(store);
+            const laneRecord = lanes.ok ? latestDispatchLaneFor(lanes.records, target) : undefined;
+            const published = await runDispatchLanePush(
+              {
+                repository:
+                  resolveProductionRepository(undefined, { persist: false }) ??
+                  laneRecord?.repository ??
+                  "",
+                readBranchDeclaration: readChangeBranchDeclaration,
+                listBranches: (input) => laneGit.listBranches({ workItemRef: input.workItemRef }),
+                readCheckoutHead: async (branch) => {
+                  const checkout = await laneGit.readCheckout({
+                    baseRef: CLOSEOUT_INTEGRATION_BASE,
+                    deliveryBranch: branch,
+                  });
+                  return checkout.head;
+                },
+                readLaneIdentity: (laneRef) => {
+                  const latestRead = readDispatchLanes(store);
+                  if (!latestRead.ok) return undefined;
+                  const latest = latestDispatchLaneFor(latestRead.records, laneRef);
+                  return latest === undefined
+                    ? undefined
+                    : { attemptId: latest.attemptId, sessionId: latest.sessionId };
+                },
+                pushChangeBranch: (input) =>
+                  worktreePushSeam.pushChangeBranch({ branch: input.branch }),
+                appendRecord: (record) => {
+                  const appended = appendDispatchLanePush(store, newFenceToken(), record);
+                  return { ok: appended.ok };
+                },
+                nowIso,
+              },
+              { ref: target },
+            );
+            if (published.kind === "refused") {
+              const cause =
+                published.reason === "protected-ref"
+                  ? "protected-ref"
+                  : published.reason === "unsafe-branch"
+                    ? "unsafe-branch"
+                    : "unclassified";
+              return {
+                ok: false,
+                cause,
+                reason: published.reason,
+                summary: published.detail,
+              };
+            }
+            const fact = published.data.lanePush;
+            if (fact.verdict === "pushed" && fact.head === head) {
+              return { ok: true, head: fact.head };
+            }
+            if (fact.verdict === "pushed") {
+              return {
+                ok: false,
+                cause: "unclassified",
+                reason: "head-mismatch",
+                summary: `the lane push reported head ${fact.head} instead of the verified head ${head}`,
+              };
+            }
+            return {
+              ok: false,
+              ...(fact.cause === undefined ? {} : { cause: fact.cause }),
+              summary: `the lane push for ${target} failed`,
+            };
+          },
+        };
+        return runOpenSync(ports);
       },
     };
 
