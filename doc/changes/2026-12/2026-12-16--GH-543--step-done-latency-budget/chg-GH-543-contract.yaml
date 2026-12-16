@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-543"
-revision: 18
+revision: 19
 generatedBy: "contract add@0.1.0"
 title: "Bound step done latency with recorded-outcome admission and duration telemetry"
 kind: "fix"
@@ -66,6 +66,7 @@ criteria:
   - {id: "AC-10", type: "example", statement: "Given the completed change branch, when CI ts-aggregate runs, then it exits 0 with pnpm check green, changeset-precheck satisfied by the added minor lockstep changeset .changeset/gh-543-step-done-latency-budget-minor.md naming the five fixed @delivery-os packages, and prompt-conformance, help-guide-coverage, exports-parity, lint, format, typecheck, boundaries and tests green."}
   - {id: "AC-11", type: "example", statement: "probe wrapped criterion"}
   - {id: "AC-12", type: "example", statement: "Given a state shard whose fence is held by another writer, when jaiship step done performs its at most two fenced appendBatch state writes with the step-done invoking store fence wait clamped to STEP_DONE_FENCE_WAIT_MS 2500 ms per acquisition, then each acquisition waits at most 2500 ms, contention beyond the bound refuses state.lock.busy naming the bound within stateWriteMs 6000 ms without retry loop or partial state or commit write, a fence released within the bound proceeds, and telemetry stateWriteMs includes both fence waits and appends."}
+  - {id: "AC-13", type: "example", statement: "Given the active security and data flags, when acceptance-author phase PH-01 runs before any coder phase, then tests/acceptance/step-done-latency-budget.acceptance.test.ts exists and covers command-level security and data acceptance: recorded green, red and absent admission with no cited command execution and actionable refusal naming gate detail and jaiship preflight <ref>; bounded fence wait refusal state.lock.busy within 2500 ms with no partial write; a host-local delivery.command.telemetry.v1 record with eight part durations, bounds and breaches and no injected secret, credential or absolute host path; and a concurrency rehearsal where 12 concurrent child writers append step-done-style fenced appendBatch closures to one scratch shard with every writer succeeding, unique records, contiguous sequences 1..12 and no state.lock.busy or state.permission.denied; the suite is expected-red on base and passes after the coder phases, PH-02-S01 records the green characterization baseline of the existing suites and names cmd-inventory as the consumer check."}
 facts:
   - {id: "VFACT-01", statement: "Production step done admission runs the full preflight inline on every call and doneHandler invokes it before the already-done check.",
      check: {kind: "read", target: ["packages/cli/src/production.ts#admission", "packages/cli/src/commands/step.ts#doneHandler"], observed: "production admission awaits runPreflight(preflightRuntime, ref) and maps a miss to code, detail and finding; doneHandler awaits runtime.admission before reading events and checking foldStepState(before.events).done.includes(step)."}}
