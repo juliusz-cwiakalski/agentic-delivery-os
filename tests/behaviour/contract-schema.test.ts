@@ -8,8 +8,9 @@
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
-import { parseDocument, stringify } from "yaml";
+import { parse as parseYaml, parseDocument, stringify } from "yaml";
 import { renderContractShowText } from "../../packages/cli/src/output/contract-text";
 import {
   CONTRACT_DEFAULT_EXECUTOR,
@@ -515,7 +516,7 @@ describe("TC-CONTRACT-011 work.impactAnswers is a closed optional typed answer (
     expect(emitContractDocument(reparsed.document)).toBe(emitted);
   });
 
-  test("a closed-shape, non-array, empty-reason or multi-line entry is refused by field", () => {
+  test("a closed-shape, non-array, empty, blank, untrimmed or multi-line entry is refused by field", () => {
     const nonArray = parseContractDocument(withAnswers("not affected"), port, {
       milestone: { required: false },
     });
@@ -531,7 +532,13 @@ describe("TC-CONTRACT-011 work.impactAnswers is a closed optional typed answer (
       [[{ reason: "a reason" }], "work.impactAnswers[0].path"],
       [[{ path: "tests/x.test.ts" }], "work.impactAnswers[0].reason"],
       [[{ path: "tests/x.test.ts", reason: "" }], "work.impactAnswers[0].reason"],
+      [[{ path: "tests/x.test.ts", reason: "   " }], "work.impactAnswers[0].reason"],
+      [[{ path: "tests/x.test.ts", reason: "\t" }], "work.impactAnswers[0].reason"],
+      [[{ path: "tests/x.test.ts", reason: " a reason" }], "work.impactAnswers[0].reason"],
+      [[{ path: "tests/x.test.ts", reason: "a reason " }], "work.impactAnswers[0].reason"],
+      [[{ path: "tests/x.test.ts", reason: "\ta reason" }], "work.impactAnswers[0].reason"],
       [[{ path: "tests/x.test.ts", reason: "line one\nline two" }], "work.impactAnswers[0].reason"],
+      [[{ path: "tests/x.test.ts", reason: "line one\rline two" }], "work.impactAnswers[0].reason"],
       [
         [{ path: "tests/x.test.ts\nsecond line", reason: "a reason" }],
         "work.impactAnswers[0].path",
@@ -551,6 +558,50 @@ describe("TC-CONTRACT-011 work.impactAnswers is a closed optional typed answer (
       expect(result.failures.find((failure) => failure.field === field)?.code, field).toBe(
         "change.schema.invalid",
       );
+    }
+  });
+
+  test("the machine schema enforces the trimmed non-empty reason pattern", () => {
+    const coreRequire = createRequire(
+      new URL("../../packages/core/package.json", import.meta.url),
+    );
+    type SchemaError = { readonly instancePath?: string; readonly keyword?: string };
+    const Ajv2020 = coreRequire("ajv/dist/2020.js") as new (options: {
+      allErrors: boolean;
+      strict: boolean;
+      unicodeRegExp?: boolean;
+    }) => {
+      compile: (schema: object) => ((data: unknown) => boolean) & {
+        errors?: readonly SchemaError[] | null;
+      };
+    };
+    const validate = new Ajv2020({
+      allErrors: true,
+      strict: false,
+      unicodeRegExp: false,
+    }).compile(JSON.parse(read("schemas/contract.schema.json")) as object);
+    const base = parseYaml(minimal(), { schema: "core", uniqueKeys: true }) as Record<
+      string,
+      unknown
+    >;
+    const withReason = (reason: unknown): Record<string, unknown> => {
+      const copy = JSON.parse(JSON.stringify(base)) as Record<string, unknown>;
+      const work = copy.work as Record<string, unknown>;
+      work.impactAnswers = [{ path: "tests/x.test.ts", reason }];
+      return copy;
+    };
+    expect(validate(withReason("the test quotes an older fixture unchanged"))).toBe(true);
+    for (const reason of ["", "   ", " leading", "trailing ", "\ttabbed", "line one\nline two"]) {
+      expect(validate(withReason(reason)), reason).toBe(false);
+      const errors = validate.errors ?? [];
+      expect(
+        errors.some(
+          (error) =>
+            error.instancePath === "/work/impactAnswers/0/reason" &&
+            error.keyword === "pattern",
+        ),
+        reason,
+      ).toBe(true);
     }
   });
 });

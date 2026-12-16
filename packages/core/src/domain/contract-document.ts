@@ -169,6 +169,7 @@ type ValidatorMethod = {
     optional?: readonly string[],
   ) => Record<string, unknown> | undefined;
   line: (value: unknown, field: string) => string | undefined;
+  trimmedLine: (value: unknown, field: string) => string | undefined;
   text: (value: unknown, field: string) => string | undefined;
   lines: (value: unknown, field: string, minItems?: number) => readonly string[] | undefined;
   list: (value: unknown, field: string) => readonly unknown[] | undefined;
@@ -217,6 +218,19 @@ const createValidator = (): ValidatorMethod => {
             ? "expected a non-empty string"
             : "a one-line field carries a newline",
       );
+    }
+    return value;
+  };
+
+  const trimmedLine = (value: unknown, field: string): string | undefined => {
+    if (typeof value !== "string") return fail(field, "expected a string");
+    if (value.length === 0) return fail(field, "expected a non-empty string");
+    if (value.includes("\n") || value.includes("\r")) {
+      return fail(field, "a one-line field carries a newline");
+    }
+    if (value.trim().length === 0) return fail(field, "expected a non-whitespace character");
+    if (value !== value.trim()) {
+      return fail(field, "leading or trailing whitespace is not allowed");
     }
     return value;
   };
@@ -383,6 +397,7 @@ const createValidator = (): ValidatorMethod => {
     fail,
     object,
     line,
+    trimmedLine,
     text,
     lines,
     list,
@@ -1109,7 +1124,7 @@ const parseWork = (
         const record = validator.object(item, field, ["path", "reason"]);
         if (record === undefined) continue;
         const path = validator.line(record.path, `${field}.path`);
-        const reason = validator.line(record.reason, `${field}.reason`);
+        const reason = validator.trimmedLine(record.reason, `${field}.reason`);
         if (path && reason) impactAnswers.push({ path, reason });
       }
     }

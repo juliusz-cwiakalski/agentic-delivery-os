@@ -473,13 +473,17 @@
       }
     },
     "impactAnswer": {
-      "description": "One explicit not-affected answer for a pinning path: a one-line path and a non-empty one-line reason (GH-544 DEC-02).",
+      "description": "One explicit not-affected answer for a pinning path: a one-line path and a trimmed non-empty one-line reason (GH-544 DEC-02).",
       "type": "object",
       "additionalProperties": false,
       "required": ["path", "reason"],
       "properties": {
         "path": { "$ref": "#/$defs/line" },
-        "reason": { "$ref": "#/$defs/line" }
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+        }
       }
     },
     "commandDefinition": {
