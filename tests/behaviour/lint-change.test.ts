@@ -11,6 +11,7 @@ import {
   type ImpactFacts,
   LINT_CHANGE_FAILURE_CODES,
   LINT_CHANGE_GATE_SET,
+  LINT_CHANGE_WARNING_KINDS,
   type LintChangeOutcome,
   lintChange,
   parseContractValue,
@@ -808,5 +809,108 @@ describe("TC-LINT-001 an unreadable milestone source is disclosed and applies no
     expect(unread.report.disclosures).toEqual([
       "the milestone source is unreadable; the milestone rule was not applied",
     ]);
+  });
+});
+
+
+describe("TC-14 GH-544 lint change reports corpus bounds as a non-gating change.impact.bounded warning", () => {
+  const noPinsFacts = (
+    diagnostics?: {
+      readonly scannedFiles: number;
+      readonly truncated: boolean;
+      readonly skippedOversize: readonly string[];
+    },
+  ): ImpactFacts => ({
+    sourceText: (path) =>
+      path === IMPACT_SOURCE ? `export const ${IMPACT_IDENTIFIER} = 1;\n` : undefined,
+    referencesOf: () => [],
+    ...(diagnostics === undefined ? {} : { diagnostics: () => diagnostics }),
+  });
+
+  test("truncation and oversized corpus skips emit one non-gating warning keeping findings and steps", async () => {
+    expect(LINT_CHANGE_WARNING_KINDS).toContain("change.impact.bounded");
+    const variants: readonly [
+      string,
+      { readonly scannedFiles: number; readonly truncated: boolean; readonly skippedOversize: readonly string[] },
+      readonly string[],
+    ][] = [
+      [
+        "truncated",
+        { scannedFiles: 5000, truncated: true, skippedOversize: [] },
+        ["truncated", "5000"],
+      ],
+      [
+        "oversized",
+        { scannedFiles: 2, truncated: false, skippedOversize: ["tests/big.json", "doc/big.md"] },
+        ["tests/big.json", "doc/big.md"],
+      ],
+      [
+        "both",
+        { scannedFiles: 5000, truncated: true, skippedOversize: ["tests/big.json"] },
+        ["truncated", "tests/big.json"],
+      ],
+    ];
+    for (const [name, diagnostics, phrases] of variants) {
+      const target = createHarness({
+        contract: impactContract(),
+        diff: [IMPACT_SOURCE],
+        impact: noPinsFacts(),
+        diagnostics,
+      });
+      try {
+        const outcome = lintChange(target.runtime, CHANGE_REF);
+        expect(outcome.ok, name).toBe(true);
+        if (!outcome.ok) continue;
+        expect(outcome.report.reachedStep, name).toBe("measures");
+        expect(outcome.report.steps.map((step) => step.id), name).toEqual([
+          ...CONTRACT_LINT_STEP_IDS,
+        ]);
+        expect(outcome.report.findings, name).toEqual([]);
+        const warning = outcome.report.warnings.find(
+          (entry) => entry.kind === "change.impact.bounded",
+        );
+        expect(warning, name).toMatchObject({ kind: "change.impact.bounded", field: "work" });
+        for (const phrase of phrases) expect(String(warning?.detail), name).toContain(phrase);
+
+        const run = await target.run(["change", CHANGE_REF]);
+        expect(run.exitCode, name).toBe(0);
+        const data = run.envelope?.data as {
+          readonly verdict?: unknown;
+          readonly warnings?: readonly { readonly kind?: unknown }[];
+        };
+        expect(data.verdict, name).toBe("pass");
+        expect(
+          data.warnings?.some((entry) => entry.kind === "change.impact.bounded"),
+          name,
+        ).toBe(true);
+      } finally {
+        target.dispose();
+      }
+    }
+  });
+
+  test("clean or absent diagnostics emit no change.impact.bounded warning", () => {
+    for (const [name, diagnostics] of [
+      ["clean", { scannedFiles: 2, truncated: false, skippedOversize: [] }],
+      ["absent", undefined],
+    ] as const) {
+      const target = createHarness({
+        contract: impactContract(),
+        diff: [IMPACT_SOURCE],
+        impact: noPinsFacts(),
+        ...(diagnostics === undefined ? {} : { diagnostics }),
+      });
+      try {
+        const outcome = lintChange(target.runtime, CHANGE_REF);
+        expect(outcome.ok, name).toBe(true);
+        if (!outcome.ok) continue;
+        expect(
+          outcome.report.warnings.some((entry) => entry.kind === "change.impact.bounded"),
+          name,
+        ).toBe(false);
+      } finally {
+        target.dispose();
+      }
+    }
   });
 });

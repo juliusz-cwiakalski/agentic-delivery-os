@@ -5,7 +5,16 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { evaluateImpactPins, type ImpactFacts, sourceIdentifiersOf } from "@delivery-os/core";
+import {
+  evaluateImpactPins,
+  type ContractImpactAnswer,
+  type ImpactAnswer,
+  type ImpactFacts,
+  impactInputOf,
+  impactPinDetail,
+  parseContractDocument,
+  sourceIdentifiersOf,
+} from "@delivery-os/core";
 import {
   CHANGE_REF,
   CONTRACT_V1,
@@ -545,5 +554,114 @@ describe("TC-01 GH-544 sourceIdentifiersOf and evaluateImpactPins follow DEC-01"
         identifier: "scriptScopeSymbol",
       },
     ]);
+  });
+});
+
+
+describe("TC-01 GH-544 reverse index cutoff, trimmed reasons and shared helpers", () => {
+  test("an identifier matching more than three corpus files is suppressed before declaration clearing", () => {
+    const source = "export const ubiquitousProbe = 1;\n";
+    const facts = (files: readonly string[]): ImpactFacts => ({
+      sourceText: (path) =>
+        path === "packages/core/src/domain/ubiquity-probe.ts" ? source : undefined,
+      referencesOf: (identifiers) =>
+        identifiers.includes("ubiquitousProbe")
+          ? files.map((path) => ({ path, identifier: "ubiquitousProbe" }))
+          : [],
+    });
+    const workPaths = [{ path: "packages/core/src/domain/ubiquity-probe.ts" }];
+    expect(
+      evaluateImpactPins({
+        workPaths,
+        facts: facts([
+          "tests/a.test.ts",
+          "tests/b.test.ts",
+          "tests/c.test.ts",
+          "tests/d.test.ts",
+        ]),
+      }),
+    ).toEqual([]);
+    expect(
+      evaluateImpactPins({
+        workPaths,
+        facts: facts(["tests/a.test.ts", "tests/b.test.ts", "tests/c.test.ts"]),
+      }),
+    ).toHaveLength(3);
+  });
+
+  test("re-export barrels, JSON/YAML keys, comments and prose are never identifiers", () => {
+    expect(
+      sourceIdentifiersOf(
+        "packages/core/src/index.ts",
+        'export { impactSymbol, impactType } from "./impact.js";\n',
+      ),
+    ).toEqual([]);
+    expect(
+      sourceIdentifiersOf(
+        "schemas/probe.json",
+        '{"impactKey":"behaviour.probe.literal","nested":{"otherKey":"behaviour.probe.literal"}}',
+      ),
+    ).toEqual(["behaviour.probe.literal"]);
+    expect(
+      sourceIdentifiersOf("schemas/probe.yaml", "impactKey: behaviour.probe.literal\notherKey: 1\n"),
+    ).toEqual(["behaviour.probe.literal"]);
+    expect(
+      sourceIdentifiersOf(
+        "packages/core/src/domain/prose-probe.ts",
+        '// export const commentedProbe = 1;\n/* export const blockProbe = 1; */\nconst prose = "not a contractual code";\nexport const realProbe = 1;\n',
+      ),
+    ).toEqual(["realProbe"]);
+  });
+
+  test("whitespace-only, untrimmed and multi-line answers are refused change.schema.invalid", async () => {
+    const reasons = ["   ", " padded reason", "trailing reason ", "first line\nsecond line"];
+    for (const [index, reason] of reasons.entries()) {
+      const target = createHarness({ impact: impactFacts() });
+      try {
+        const document = setDocument(withImpactSource());
+        (document.work as Record<string, unknown>).impactAnswers = [{ path: IMPACT_PIN, reason }];
+        const outcome = await write(target, {
+          verb: "set",
+          idempotencyKey: `idem-fffffffffffffffffffffffffffff${String(index)}`,
+          form: { document },
+        });
+        expect(outcome.ok, reason).toBe(false);
+        if (!outcome.ok) {
+          expect(outcome.code, reason).toBe("change.schema.invalid");
+          expect(outcome.field, reason).toBe("work.impactAnswers[0].reason");
+          expect(outcome.writtenBytes, reason).toBe(0);
+        }
+        expect(target.readContractFile(), reason).toBeUndefined();
+        expect(target.events(), reason).toHaveLength(0);
+        expect(target.commits, reason).toHaveLength(0);
+      } finally {
+        target.dispose();
+      }
+    }
+  });
+
+  test("impactInputOf, impactPinDetail and one answer shape are shared", () => {
+    const parsed = parseContractDocument(CONTRACT_V1, yaml);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const input = impactInputOf(parsed.document);
+    expect(input.workPaths.length).toBeGreaterThan(0);
+    expect(input.workPaths[0]).toMatchObject({ path: "packages/core/src/index.ts" });
+    expect(input.declaredPaths).toEqual(
+      parsed.document.proofs.tests.map((test) => test.path),
+    );
+    expect(input.answers).toEqual([]);
+    const pin = {
+      sourcePath: IMPACT_SOURCE,
+      path: IMPACT_PIN,
+      identifier: IMPACT_IDENTIFIER,
+    };
+    expect(impactPinDetail(pin)).toBe(
+      `the declared source path ${IMPACT_SOURCE} is referenced by ${IMPACT_PIN} through identifier ${IMPACT_IDENTIFIER}`,
+    );
+    const answer: ImpactAnswer = { path: IMPACT_PIN, reason: "the test only asserts the symbol" };
+    const contractAnswer: ContractImpactAnswer = answer;
+    const roundTrip: ImpactAnswer = contractAnswer;
+    expect(roundTrip).toEqual(answer);
   });
 });

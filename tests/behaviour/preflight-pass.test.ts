@@ -363,3 +363,71 @@ describe("TC-04 GH-544 preflight runs impact as the eighth check and reports und
     }
   });
 });
+
+
+describe("TC-04 GH-544 preflight impact check discloses corpus truncation and oversized skips", () => {
+  const noPinsFacts = (): ImpactFacts => ({
+    sourceText: (path) =>
+      path === IMPACT_SOURCE ? `export const ${IMPACT_IDENTIFIER} = 1;\n` : undefined,
+    referencesOf: () => [],
+  });
+
+  test("truncation and skipped oversized files appear in the impact check detail", async () => {
+    const variants: readonly [
+      string,
+      { readonly scannedFiles: number; readonly truncated: boolean; readonly skippedOversize: readonly string[] },
+      readonly string[],
+    ][] = [
+      [
+        "truncated",
+        { scannedFiles: 5000, truncated: true, skippedOversize: [] },
+        ["truncated", "5000"],
+      ],
+      [
+        "oversized",
+        { scannedFiles: 2, truncated: false, skippedOversize: ["tests/big.json", "doc/big.md"] },
+        ["tests/big.json", "doc/big.md"],
+      ],
+      [
+        "both",
+        { scannedFiles: 5000, truncated: true, skippedOversize: ["tests/big.json"] },
+        ["truncated", "tests/big.json"],
+      ],
+    ];
+    for (const [name, diagnostics, phrases] of variants) {
+      const target = createPreflightHarness({
+        contract: canonical(impactValue()),
+        impact: noPinsFacts(),
+        diagnostics,
+      });
+      try {
+        const outcome = await runPreflight(target.runtime, CHANGE_REF);
+        expect(outcome.ok, name).toBe(true);
+        if (!outcome.ok) continue;
+        const impactCheck = outcome.report.checks[6];
+        expect(impactCheck, name).toMatchObject({ id: "impact", status: "pass" });
+        for (const phrase of phrases) expect(String(impactCheck?.detail), name).toContain(phrase);
+        expect(outcome.report.checks[7]?.id, name).toBe("typed-block");
+      } finally {
+        target.dispose();
+      }
+    }
+  });
+
+  test("clean diagnostics keep the impact check pass without a bounds detail", async () => {
+    const target = createPreflightHarness({
+      contract: canonical(impactValue()),
+      impact: noPinsFacts(),
+      diagnostics: { scannedFiles: 2, truncated: false, skippedOversize: [] },
+    });
+    try {
+      const outcome = await runPreflight(target.runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      expect(outcome.report.checks[6]).toMatchObject({ id: "impact", status: "pass", checked: 1 });
+      expect(outcome.report.checks[6]?.detail).toBeUndefined();
+    } finally {
+      target.dispose();
+    }
+  });
+});

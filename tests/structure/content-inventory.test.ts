@@ -3709,6 +3709,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "composeProductionStateStore",
     "createLaneLogSweep",
     "createProductionComposer",
+    "createProductionImpactFacts",
     "laneSeatSessionIds",
     "createProductionProviderComposition",
     "isMergeCompositionFamilyInstance",
