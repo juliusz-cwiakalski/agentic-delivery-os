@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-543"
-revision: 16
+revision: 17
 generatedBy: "contract add@0.1.0"
 title: "Bound step done latency with recorded-outcome admission and duration telemetry"
 kind: "fix"
@@ -64,6 +64,7 @@ criteria:
   - {id: "AC-08", type: "example", statement: "Given the state ledger and outbox reads for one step done commit, when the pre-commit and post-commit closures run, then the commit-effect accepted and in-flight states land in one fenced state batch, the command receipt, applied state and telemetry intent land in a second fenced state batch, no more than two fence acquisitions occur for the commit-effect lifecycle, the git tree is read once for the commit baseline, and DM-18 crash safety and redrive semantics stay green."}
   - {id: "AC-09", type: "example", statement: "Given the completed change, when the seven current-truth documents (five feature pages, the M6 step reference page and the change-lifecycle guide) and tests/checks/doc-conformance.test.ts are inspected, then each states recorded-outcome admission with no inline cited command execution, alreadyDone before admission, the delivery.command.telemetry.v1 split and bounds, commitlint 10000 ms, zero hook and signing bypass durations, async commit telemetry and two-batch state closure with no contradicting sentence, and the doc conformance suite exits 0."}
   - {id: "AC-10", type: "example", statement: "Given the completed change branch, when CI ts-aggregate runs, then it exits 0 with pnpm check green, changeset-precheck satisfied by the added minor lockstep changeset .changeset/gh-543-step-done-latency-budget-minor.md naming the five fixed @delivery-os packages, and prompt-conformance, help-guide-coverage, exports-parity, lint, format, typecheck, boundaries and tests green."}
+  - {id: "AC-11", type: "example", statement: "probe wrapped criterion"}
 facts:
   - {id: "VFACT-01", statement: "Production step done admission runs the full preflight inline on every call and doneHandler invokes it before the already-done check.",
      check: {kind: "read", target: ["packages/cli/src/production.ts#admission", "packages/cli/src/commands/step.ts#doneHandler"], observed: "production admission awaits runPreflight(preflightRuntime, ref) and maps a miss to code, detail and finding; doneHandler awaits runtime.admission before reading events and checking foldStepState(before.events).done.includes(step)."}}
