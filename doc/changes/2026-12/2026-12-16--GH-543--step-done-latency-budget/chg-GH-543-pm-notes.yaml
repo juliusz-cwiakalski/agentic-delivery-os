@@ -1,0 +1,24 @@
+change_id: GH-543
+title: "step done takes about three minutes per call whether or not the state service is running"
+branch: fix/GH-543/step-done-latency-budget
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Intake. Ticket GH-543 is OPEN with labels `bug`, `priority:medium` and milestone `M6: Efficient change delivery` attached. No change folder, branch or PR existed; the GH-543 worktree was detached at main-tools tip b9a28c425 (equal to origin/main-tools), and branch `fix/GH-543/step-done-latency-budget` was created from that tip. Ticket: `jaiship step done` takes a median ~3 minutes per call (41 calls with state service, 46 stopped; p90 up to 5.4 min; 5.3 agent-hours in 24h over 126 calls) independent of the state service, so not the state fence. Scope: record a command-telemetry duration split for `step done` (step record, state write, commit hooks, commit lint, signing, telemetry record); bound each part and move anything not part of the step record out of the call or behind the async outbox; cover the timed-out-suite and signing cases that make lanes rerun the call. Acceptance: median step done under 30s and p90 under 90s on a five-lane host; telemetry of one step done reports each part's duration; `pnpm check` passes. Spec cross-check: feature-workflow-family.md owns the `step done` write and its gating admission; feature-commit-primitive.md owns commitlint probe, hooks, staging and commit telemetry; feature-state-layer.md owns the state write, resident service and telemetry records; feature-telemetry-v2.md owns telemetry shape; feature-command-policy.md may govern allowed commands; docs/spec and doc/guides likely impacted in system_spec_update. No blocking question found; requirements are complete enough to delegate the contract."
+    type: info
+    date: "2026-12-16"
+  - text: "Contract authored by @contract-author as change.contract.v1 revision 2 (commits ada2c5064, 929340d11): changeType fix, milestone M6: Efficient change delivery, 10 criteria AC-01..10, 14 facts VFACT-01..14, 7 decisions DEC-01..07, 2 open questions OQ-01..02, 10 obligations PROOF-01..10, 9 tests TC-01..09, 6 phases PH-01..06, NG-01..05. Approach: admission reuses latest recorded change.preflight.v1 gate outcome instead of executing cited commands; delivery.command.telemetry.v1 six-part duration split with declared bounds (admission 2000ms, stepRecord 5000ms, stateWrite 8000ms, hooks 0ms, commitLint 10000ms, signing 0ms, telemetryRecord 2000ms, total 27000ms); commit telemetry deferred to async outbox; batched state writes; hooks/signing bypassed and proven; rerun alreadyDone before admission; commitlint default timeout 10s. Flags proposed by classify on the contract's declared paths and confirmed --role pm: contract, thin-coverage, first-of-a-kind, environment-bound, irreversible, protected-path, data, security (commit 517fef599). Shape phased. Intake fold completed; `lint change GH-543` pass with warnings; `plan validate` valid/full/readyForDevelopment=true. Preflight launched and running in background."
+    type: info
+    date: "2026-12-16"
