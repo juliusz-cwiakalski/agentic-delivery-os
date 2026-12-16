@@ -3236,11 +3236,13 @@ export type QueueParkRecoveryResult =
   | QueueLeaseFailure;
 
 /**
- * Mutating park pass: for every latest park whose condition evaluated clear,
- * append the durable clear-observed marker first, then attempt recovery with a
- * `park-auto-recovery` incident. If the recovery append is refused, the marker
- * persists and the pass returns `queue.park-condition-stuck`. Reads never call
- * this; a park seen only by a read is reported, never recovered.
+ * Mutating park pass: a clear-condition parked record appends the durable
+ * clear-observed marker, then the recovered record with a `park-auto-recovery`
+ * incident; a clear-observed record whose condition is clear appends the
+ * recovered record and incident directly without a second marker, preserving
+ * `clearObservedAt`. A not-clear marker stays stuck, and a refused recovery
+ * append reports the ref stuck while the prior marker remains latest. Reads
+ * never call this; a park seen only by a read is reported, never recovered.
  */
 export const recoverQueueParks = (
   store: StateStorePort,

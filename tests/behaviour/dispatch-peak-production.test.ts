@@ -305,7 +305,7 @@ describe("GH-545 TC-05 production dispatch recovers an expired clear-observed pe
           conditionType: "provider-window",
           condition: { type: "provider-window", expiresAt: "2026-11-07T09:00:00.000Z" },
           recheckMs: 60_000,
-          evaluatedAt: "2026-11-07T08:00:00.000Z",
+          evaluatedAt: "2026-11-07T09:00:00.000Z",
           recoveryState: "clear-observed",
           clearObservedAt: "2026-11-07T09:00:00.000Z",
           providerProfile: "delivery",
@@ -340,6 +340,33 @@ describe("GH-545 TC-05 production dispatch recovers an expired clear-observed pe
         expect(shardAppend.ok).toBe(true);
         seedStore.releaseFence(shardFence.value.handle);
 
+        const spawnObservations: {
+          readonly latestState: string | undefined;
+          readonly recoveryIncidents: number;
+        }[] = [];
+        Object.defineProperty(harness.spawns, "push", {
+          configurable: true,
+          value: (...items: unknown[]) => {
+            const observer = createStateStore(identity, {
+              driver: "jsonl",
+              edge: createNodeStateEdge(),
+            });
+            const parksAtSpawn = readQueueParks(observer);
+            const incidentsAtSpawn = readQueueIncidents(observer);
+            spawnObservations.push({
+              latestState: parksAtSpawn.ok
+                ? parksAtSpawn.records[parksAtSpawn.records.length - 1]?.recoveryState
+                : undefined,
+              recoveryIncidents: incidentsAtSpawn.ok
+                ? incidentsAtSpawn.records.filter(
+                    (incident) => incident.type === "park-auto-recovery",
+                  ).length
+                : -1,
+            });
+            return Reflect.apply(Array.prototype.push, harness.spawns, items);
+          },
+        });
+
         const first = await harness.run(["dispatch", "GH-413", "--json"]);
         const firstEnvelope = first.envelope as
           | {
@@ -349,6 +376,9 @@ describe("GH-545 TC-05 production dispatch recovers an expired clear-observed pe
           | undefined;
         expect(firstEnvelope?.error?.code).not.toBe("queue.park-condition-stuck");
         expect(firstEnvelope?.data?.error?.code).not.toBe("queue.park-condition-stuck");
+        expect(harness.spawns.length).toBeGreaterThan(0);
+        expect(spawnObservations[0]?.latestState).toBe("recovered");
+        expect(spawnObservations[0]?.recoveryIncidents).toBe(1);
 
         const reopened = createStateStore(identity, {
           driver: "jsonl",

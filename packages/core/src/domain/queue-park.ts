@@ -8,8 +8,9 @@
  * `provider-quota`, `preempted-for-close-item`), with the declared one-to-one
  * pairing. A window clears at its absolute expiry; quota clears when the
  * provider is observed available; preemption clears when the preempting lease is
- * released and the entry is ready again. A durable `clear-observed` marker with
- * no later `recovered` record is the stuck condition; reads never append.
+ * released and the entry is ready again. A durable `clear-observed` marker is
+ * re-evaluated immediately: a clear condition is resumable on the next mutating
+ * pass, while a not-clear condition is the stuck class; reads never append.
  */
 
 import {
@@ -104,9 +105,10 @@ export const hasDuplicateActiveParks = (records: readonly QueueParkRecord[]): bo
 /**
  * The active park per ref under the delivered duplicate-active-park semantics
  * (DEC-9(e)): a `parked` record occupies the ref until a `recovered` or
- * `released` record clears it; a `clear-observed` marker leaves the existing
- * occupancy standing (the stuck class), so the fold's notion of "occupied"
- * agrees with the validator that runs on every read.
+ * `released` record clears it; a `clear-observed` marker keeps the standing
+ * occupancy until recovery lands, whether its condition is clear or not, so
+ * the fold's notion of "occupied" agrees with the validator that runs on every
+ * read.
  *
  * This is the ONE occupancy home; the supervision fold and any future writer
  * gate consult it instead of re-deriving a latest-record-wins answer.
@@ -125,8 +127,8 @@ export const activeParkRecords = <
     if (record.recoveryState === "recovered" || record.recoveryState === "released") {
       active.delete(record.ref);
     }
-    // `clear-observed` keeps the standing occupancy: the validator treats it
-    // as the stuck marker, not as a clearing record.
+    // `clear-observed` keeps the standing occupancy until recovery or release
+    // lands; a not-clear marker is the stuck class.
   }
   return [...active.values()].sort((left, right) =>
     left.ref < right.ref ? -1 : left.ref > right.ref ? 1 : 0,
@@ -137,6 +139,32 @@ export const activeParkRecords = <
 export type QueueParkContext = {
   readonly providerAvailable: boolean;
   readonly leaseHeldRepositories: readonly string[];
+};
+
+const assertNever = (value: never): never => {
+  throw new Error(`unreachable park condition type: ${String(value)}`);
+};
+
+/** Whether one park record's recorded condition is clear at the pass instant. */
+const parkConditionCleared = (
+  record: QueueParkRecord,
+  nowMs: number,
+  context: QueueParkContext,
+): boolean => {
+  switch (record.conditionType) {
+    case "provider-window": {
+      const expiry = Date.parse(
+        record.condition.type === "provider-window" ? record.condition.expiresAt : "",
+      );
+      return Number.isFinite(expiry) && nowMs >= expiry;
+    }
+    case "provider-quota":
+      return context.providerAvailable;
+    case "preemption":
+      return !context.leaseHeldRepositories.includes(record.repository ?? "");
+    default:
+      return assertNever(record.conditionType);
+  }
 };
 
 /** Evaluate one latest park record; reads never append. */
@@ -152,22 +180,7 @@ export const evaluateParkRecord = (
     // A durable clear-observed marker is re-evaluated immediately without the
     // recheck delay: a cleared condition is resumable, a not-clear one stays
     // the stuck class (GH-545 AC-03, AC-04).
-    let cleared: boolean;
-    switch (record.conditionType) {
-      case "provider-window": {
-        const expiry = Date.parse(
-          record.condition.type === "provider-window" ? record.condition.expiresAt : "",
-        );
-        cleared = Number.isFinite(expiry) && nowMs >= expiry;
-        break;
-      }
-      case "provider-quota":
-        cleared = context.providerAvailable;
-        break;
-      case "preemption":
-        cleared = !context.leaseHeldRepositories.includes(record.repository ?? "");
-        break;
-    }
+    const cleared = parkConditionCleared(record, nowMs, context);
     return {
       state: cleared ? "resumable" : "stuck",
       cause: record.cause,
@@ -196,22 +209,7 @@ export const evaluateParkRecord = (
   if (elapsedMs < record.recheckMs) {
     return { state: "active", ...base };
   }
-  let cleared: boolean;
-  switch (record.conditionType) {
-    case "provider-window": {
-      const expiry = Date.parse(
-        record.condition.type === "provider-window" ? record.condition.expiresAt : "",
-      );
-      cleared = Number.isFinite(expiry) && nowMs >= expiry;
-      break;
-    }
-    case "provider-quota":
-      cleared = context.providerAvailable;
-      break;
-    case "preemption":
-      cleared = !context.leaseHeldRepositories.includes(record.repository ?? "");
-      break;
-  }
+  const cleared = parkConditionCleared(record, nowMs, context);
   return cleared ? { state: "resumable", ...base } : { state: "active", ...base };
 };
 

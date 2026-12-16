@@ -31,7 +31,13 @@ import {
 } from "../../packages/core/src/domain/index";
 import { createNodeStateEdge, createStateStore } from "../../packages/core/src/state/index";
 import { makeFacts, REPO_A } from "../fixtures/queue/schedule/harness";
-import { makeAuditStore, makeIdentity, makeTempRoot, removeRoot } from "../fixtures/state/harness";
+import {
+  armAppendFailure,
+  makeAuditStore,
+  makeIdentity,
+  makeTempRoot,
+  removeRoot,
+} from "../fixtures/state/harness";
 
 const NOW_ISO = "2026-11-07T10:00:00Z";
 const NOW_MS = Date.parse(NOW_ISO);
@@ -151,7 +157,7 @@ describe("TC-PARK-001 park resumes exactly when its condition clears", () => {
   });
 });
 
-describe("TC-PARK-002 a clear-observed marker without recovery is stuck", () => {
+describe("TC-PARK-002 a not-clear clear-observed marker without recovery is stuck", () => {
   test("reads report the report-only finding and never recover", () => {
     const fixture = makeAuditStore("queue-park-stuck");
     seedEntry(fixture.store);
@@ -516,7 +522,6 @@ describe("GH-280 owner hold skips the mutating park pass", () => {
 });
 
 const CLEAR_OBSERVED_AT = "2026-11-07T09:30:00Z";
-const MARKER_EVALUATED_AT = "2026-11-07T09:00:00Z";
 
 type ParkVectorType = "provider-window" | "provider-quota" | "preemption";
 
@@ -545,14 +550,14 @@ const clearObservedPark = (
     cause,
     condition,
     recheckMs: 60_000,
-    evaluatedAt: MARKER_EVALUATED_AT,
-    recordedAt: MARKER_EVALUATED_AT,
+    evaluatedAt: CLEAR_OBSERVED_AT,
+    recordedAt: CLEAR_OBSERVED_AT,
   });
   return {
     ...record,
     recoveryState: "clear-observed",
     clearObservedAt: CLEAR_OBSERVED_AT,
-    evaluatedAt: MARKER_EVALUATED_AT,
+    evaluatedAt: CLEAR_OBSERVED_AT,
     recordedAt: CLEAR_OBSERVED_AT,
   };
 };
@@ -725,8 +730,7 @@ describe("GH-545 TC-03 a clear-observed park whose condition is clear completes 
   const vectors = [
     {
       name: "provider-window",
-      seeded: () =>
-        clearObservedPark("provider-window", { expiresAt: "2026-11-07T09:00:00Z" }),
+      seeded: () => clearObservedPark("provider-window", { expiresAt: "2026-11-07T09:00:00Z" }),
       context: { providerAvailable: true, leaseHeldRepositories: [] as string[] },
     },
     {
@@ -787,7 +791,7 @@ describe("GH-545 TC-03 a clear-observed park whose condition is clear completes 
           expect(evidence.get("evaluatedAt")).toBe(NOW_ISO);
           expect(evidence.get("observationGapMs")).toMatch(/^\d+$/u);
           expect(evidence.get("observationGapMs")).toBe(
-            String(NOW_MS - Date.parse(MARKER_EVALUATED_AT)),
+            String(NOW_MS - Date.parse(CLEAR_OBSERVED_AT)),
           );
         }
       } finally {
@@ -795,14 +799,57 @@ describe("GH-545 TC-03 a clear-observed park whose condition is clear completes 
       }
     });
   }
+
+  test("a failed recovery append reports the ref stuck and leaves the seeded clear-observed marker latest", () => {
+    const fixture = makeAuditStore("gh545-clear-recovery-append-failed");
+    try {
+      seedEntry(fixture.store);
+      const seeded = clearObservedPark("provider-window", {
+        expiresAt: "2026-11-07T09:00:00Z",
+      });
+      seedPark(fixture.store, seeded);
+      const armed = armAppendFailure(fixture.edge, 1);
+      try {
+        const result = recoverQueueParks(fixture.store, {
+          nowIso: NOW_ISO,
+          nowMs: NOW_MS,
+          context,
+          fenceToken: "recover-clear-observed-append-failed",
+        });
+        expect(result.ok).toBe(true);
+        if (!result.ok) return;
+        expect(result.value.recovered).toEqual([]);
+        expect(result.value.stuck).toEqual([REF]);
+      } finally {
+        armed.restore();
+      }
+      const parks = readQueueParks(fixture.store);
+      expect(parks.ok).toBe(true);
+      if (parks.ok) {
+        expect(parks.records.map((record) => record.recoveryState)).toEqual(["clear-observed"]);
+        const latest = parks.records[parks.records.length - 1];
+        expect(latest?.recoveryState).toBe("clear-observed");
+        expect(latest?.clearObservedAt).toBe(CLEAR_OBSERVED_AT);
+        expect(latest?.evaluatedAt).toBe(CLEAR_OBSERVED_AT);
+      }
+      const incidents = readQueueIncidents(fixture.store);
+      expect(incidents.ok).toBe(true);
+      if (incidents.ok) {
+        expect(
+          incidents.records.filter((incident) => incident.type === "park-auto-recovery"),
+        ).toHaveLength(0);
+      }
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
 });
 
 describe("GH-545 TC-04 a clear-observed park whose condition is not clear stays stuck", () => {
   const vectors = [
     {
       name: "provider-window",
-      seeded: () =>
-        clearObservedPark("provider-window", { expiresAt: "2026-11-07T11:00:00Z" }),
+      seeded: () => clearObservedPark("provider-window", { expiresAt: "2026-11-07T11:00:00Z" }),
       context: { providerAvailable: true, leaseHeldRepositories: [] as string[] },
     },
     {
@@ -830,8 +877,7 @@ describe("GH-545 TC-04 a clear-observed park whose condition is not clear stays 
           expect(pass.pass.evaluations[REF]?.state).toBe("stuck");
           expect(
             pass.pass.findings.some(
-              (finding) =>
-                finding.code === "queue.park-condition-stuck" && finding.ref === REF,
+              (finding) => finding.code === "queue.park-condition-stuck" && finding.ref === REF,
             ),
           ).toBe(true);
         }
