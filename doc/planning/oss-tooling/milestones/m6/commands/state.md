@@ -372,7 +372,7 @@ snapshot is rebuilt), or `result=dry-run` without writing a snapshot, marker or
 backup. The migration's identity is the sidecar marker; no ledger record kind is
 added, a second run over a migrated store writes neither marker nor backup, and
 an interrupted run leaves the ledger untouched for the next run. `install status`
-and the production-mounted `doctor` read that one status verdict read-only (one
+and the production-mounted `doctor` read one shared read-only verdict read (one
 composed-source verification to the recorded extent plus at most one backup
 hash, no state write) and report the service and shard facts from it.
 
