@@ -6,12 +6,31 @@
  * is one the delivered commit-range gate ignores.
  */
 import { describe, expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { createGitMergeSeam } from "../../packages/adapters/src/git/merge";
+import { execFile, execFileSync } from "node:child_process";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import {
+  createGitMergeSeam,
+  type MergeChildRunner,
+  type MergeChildRunnerResult,
+} from "../../packages/adapters/src/git/merge";
+import { runLaneSync } from "../../packages/core/src/app/dispatch-lane-sync";
+import { isDispatchLaneSyncRecord } from "../../packages/core/src/app/dispatch-ledger";
+import type { DispatchLaneSyncRecord } from "../../packages/core/src/contracts/index";
 import { MERGE_GIT_OPERATIONS } from "../../packages/core/src/contracts/merge";
 import { createFetchLandscape } from "../fixtures/dispatch/parity/fetch-remote";
+import {
+  FIXTURE_GIT_IDENTITY,
+  isolateGitConfiguration,
+} from "../fixtures/dispatch/parity/temp-repo";
 import { createCommitlintRepo } from "../fixtures/lint/commitlint-repo";
 
 describe("TC-SYNCTAIL-009 the append-only sync merge", () => {
@@ -145,6 +164,799 @@ describe("GH-412 R34 an in-progress rebase is an unmet sync precondition", () =>
       expect((await seam.syncMerge({ branch: landscape.branch, baseHead })).outcome).toBe("merged");
     } finally {
       landscape.dispose();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-576 — front-matter-only sync merge conflict resolution                 */
+/* ------------------------------------------------------------------------- */
+
+const GH576_DOC = "doc.md";
+const GH576_BRANCH = "feat/GH-576/sync-conflict";
+
+const frontMatterDoc = (input: {
+  readonly lastUpdated: string;
+  readonly related: string;
+  readonly body?: string;
+  readonly indent?: string;
+  readonly wrapper?: string;
+}): string => {
+  const indent = input.indent ?? "";
+  const lines = input.wrapper === undefined
+    ? [
+        `last_updated: ${input.lastUpdated}`,
+        `related_changes: ${input.related}`,
+      ]
+    : [
+        `${input.wrapper}:`,
+        `${indent}last_updated: ${input.lastUpdated}`,
+        `${indent}related_changes: ${input.related}`,
+      ];
+  const padded = lines.map((line) => (input.wrapper === undefined ? line : line.startsWith(" ") || line.endsWith(":") ? line : `${indent}${line}`));
+  return `---\n${padded.join("\n")}\n---\n${input.body ?? "body\n"}`;
+};
+
+type ConflictRepo = {
+  readonly root: string;
+  readonly checkout: string;
+  readonly branch: string;
+  readonly laneHead: string;
+  readonly baseHead: string;
+  readonly run: (args: readonly string[]) => string;
+  readonly dispose: () => void;
+};
+
+type RepoChanges = Readonly<Record<string, string | null>>;
+
+const applyRepoChanges = (checkout: string, changes: RepoChanges): void => {
+  for (const [relative, content] of Object.entries(changes)) {
+    const absolute = join(checkout, relative);
+    if (content === null) {
+      rmSync(absolute, { force: true });
+      continue;
+    }
+    mkdirSync(dirname(absolute), { recursive: true });
+    writeFileSync(absolute, content);
+  }
+};
+
+const createConflictRepo = (input: {
+  readonly label: string;
+  readonly branch?: string;
+  readonly ancestor: RepoChanges;
+  readonly lane: RepoChanges;
+  readonly base: RepoChanges;
+}): ConflictRepo => {
+  const isolation = isolateGitConfiguration();
+  const root = mkdtempSync(join(tmpdir(), `gh576-${input.label}-`));
+  const checkout = join(root, "repo");
+  const branch = input.branch ?? GH576_BRANCH;
+  const runIn = (directory: string, args: readonly string[]): string =>
+    execFileSync("git", [...args], {
+      cwd: directory,
+      encoding: "utf8",
+      env: { ...process.env, ...FIXTURE_GIT_IDENTITY },
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+  runIn(root, ["init", "--quiet", "--initial-branch", "main-tools", checkout]);
+  applyRepoChanges(checkout, input.ancestor);
+  runIn(checkout, ["add", "-A"]);
+  runIn(checkout, ["commit", "--quiet", "-m", "ancestor"]);
+  runIn(checkout, ["checkout", "--quiet", "-b", branch]);
+  applyRepoChanges(checkout, input.lane);
+  runIn(checkout, ["add", "-A"]);
+  runIn(checkout, ["commit", "--quiet", "-m", "lane"]);
+  const laneHead = runIn(checkout, ["rev-parse", "HEAD"]);
+  runIn(checkout, ["checkout", "--quiet", "main-tools"]);
+  applyRepoChanges(checkout, input.base);
+  runIn(checkout, ["add", "-A"]);
+  runIn(checkout, ["commit", "--quiet", "-m", "base"]);
+  const baseHead = runIn(checkout, ["rev-parse", "HEAD"]);
+  runIn(checkout, ["checkout", "--quiet", branch]);
+  return {
+    root,
+    checkout,
+    branch,
+    laneHead,
+    baseHead,
+    run: (args) => runIn(checkout, args),
+    dispose: () => {
+      rmSync(root, { recursive: true, force: true });
+      isolation.restore();
+    },
+  };
+};
+
+const createScriptedRunner = (
+  intercept?: (
+    args: readonly string[],
+    real: () => Promise<MergeChildRunnerResult>,
+  ) => Promise<MergeChildRunnerResult>,
+): MergeChildRunner => {
+  const realCall = (
+    file: string,
+    args: readonly string[],
+    options: Parameters<MergeChildRunner>[2],
+  ): Promise<MergeChildRunnerResult> =>
+    new Promise((resolve) => {
+      execFile(
+        file,
+        [...args],
+        {
+          timeout: options.timeout,
+          killSignal: options.killSignal,
+          encoding: "utf8",
+          maxBuffer: 8 * 1024 * 1024,
+          ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+        },
+        (error, stdout, stderr) => {
+          const status =
+            error === null
+              ? 0
+              : typeof (error as { readonly code?: unknown }).code === "number"
+                ? (error as { readonly code: number }).code
+                : 1;
+          resolve({
+            stdout,
+            stderr,
+            status,
+            timedOut: error !== null && (error as { readonly killed?: boolean }).killed === true,
+          });
+        },
+      );
+    });
+  return (file, args, options) =>
+    intercept === undefined
+      ? realCall(file, args, options)
+      : intercept(args, () => realCall(file, args, options));
+};
+
+const isAbortCall = (args: readonly string[]): boolean =>
+  args.includes("merge") && args.includes("--abort");
+const isConflictMergeCall = (args: readonly string[]): boolean =>
+  args.includes("merge") && args.includes("--no-ff");
+
+const readRepoDoc = (repo: ConflictRepo, path = GH576_DOC): string =>
+  readFileSync(join(repo.checkout, path), "utf8");
+
+describe("GH-576 TC-01 the front-matter conflict resolves to the later date and union list", () => {
+  test("two fixture branches complete a two-parent merge commit with resolved naming both lines", async () => {
+    const repo = createConflictRepo({
+      label: "gh576-tc01",
+      ancestor: {
+        [GH576_DOC]: frontMatterDoc({
+          lastUpdated: "2026-12-14",
+          related: '["GH-100"]',
+        }),
+      },
+      lane: {
+        [GH576_DOC]: frontMatterDoc({
+          lastUpdated: "2026-12-15",
+          related: '["GH-100", "GH-467"]',
+        }),
+      },
+      base: {
+        [GH576_DOC]: frontMatterDoc({
+          lastUpdated: "2026-12-16",
+          related: '["GH-100", "GH-561"]',
+        }),
+      },
+    });
+    try {
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome.outcome).toBe("merged");
+      if (outcome.outcome !== "merged") return;
+      expect(outcome.headBefore).toBe(repo.laneHead);
+      expect(outcome.headAfter).toBe(repo.run(["rev-parse", "HEAD"]));
+      expect(outcome.resolved).toEqual([
+        { path: GH576_DOC, lines: ["last_updated", "related_changes"] },
+      ]);
+      const doc = readRepoDoc(repo);
+      expect(doc).toContain("last_updated: 2026-12-16");
+      expect(doc).toContain('related_changes: ["GH-100", "GH-467", "GH-561"]');
+      expect(doc).not.toContain("<<<<<<<");
+      const parents = repo.run(["rev-list", "--parents", "-n", "1", "HEAD"]).split(" ");
+      expect(parents).toHaveLength(3);
+      expect(parents[1]).toBe(repo.laneHead);
+      expect(parents[2]).toBe(repo.baseHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+    } finally {
+      repo.dispose();
+    }
+  });
+});
+
+describe("GH-576 TC-02 the date and list resolution vectors", () => {
+  const vectors: readonly {
+    readonly name: string;
+    readonly ancestor: string;
+    readonly lane: string;
+    readonly base: string;
+    readonly expectDate?: string;
+    readonly expectRelated?: string;
+    readonly lines: readonly ("last_updated" | "related_changes")[];
+  }[] = [
+    {
+      name: "lane earlier date base later date",
+      ancestor: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+      lane: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }),
+      base: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }),
+      expectDate: "2026-12-16",
+      expectRelated: '["GH-100", "GH-467", "GH-561"]',
+      lines: ["last_updated", "related_changes"],
+    },
+    {
+      name: "lane later date base earlier date",
+      ancestor: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+      lane: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-467"]' }),
+      base: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-561"]' }),
+      expectDate: "2026-12-16",
+      expectRelated: '["GH-100", "GH-467", "GH-561"]',
+      lines: ["last_updated", "related_changes"],
+    },
+    {
+      name: "identical date resolves only related_changes",
+      ancestor: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100"]' }),
+      lane: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-467"]' }),
+      base: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }),
+      expectDate: "2026-12-16",
+      expectRelated: '["GH-100", "GH-467", "GH-561"]',
+      lines: ["related_changes"],
+    },
+    {
+      name: "union dedupes while preserving lane then base order",
+      ancestor: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+      lane: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100", "GH-200"]' }),
+      base: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100", "GH-300", "GH-200"]' }),
+      expectRelated: '["GH-100", "GH-200", "GH-300"]',
+      lines: ["related_changes"],
+    },
+    {
+      name: "empty lane list yields base entries",
+      ancestor: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+      lane: frontMatterDoc({ lastUpdated: "2026-12-14", related: "[]" }),
+      base: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-561"]' }),
+      expectRelated: '["GH-561"]',
+      lines: ["related_changes"],
+    },
+    {
+      name: "empty base list yields lane entries",
+      ancestor: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+      lane: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-467"]' }),
+      base: frontMatterDoc({ lastUpdated: "2026-12-14", related: "[]" }),
+      expectRelated: '["GH-467"]',
+      lines: ["related_changes"],
+    },
+  ];
+
+  for (const [index, vector] of vectors.entries()) {
+    test(vector.name, async () => {
+      const repo = createConflictRepo({
+        label: `gh576-tc02-${String(index)}`,
+        ancestor: { [GH576_DOC]: vector.ancestor },
+        lane: { [GH576_DOC]: vector.lane },
+        base: { [GH576_DOC]: vector.base },
+      });
+      try {
+        const seam = createGitMergeSeam({ cwd: repo.checkout });
+        const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+        expect(outcome.outcome).toBe("merged");
+        if (outcome.outcome !== "merged") return;
+        expect(outcome.resolved).toEqual([{ path: GH576_DOC, lines: [...vector.lines] }]);
+        const doc = readRepoDoc(repo);
+        if (vector.expectDate !== undefined) {
+          expect(doc).toContain(`last_updated: ${vector.expectDate}`);
+        }
+        if (vector.expectRelated !== undefined) {
+          expect(doc).toContain(`related_changes: ${vector.expectRelated}`);
+        }
+      } finally {
+        repo.dispose();
+      }
+    });
+  }
+
+  test("preserves leading indentation of the resolved lines", async () => {
+    const indented = (lastUpdated: string, related: string): string =>
+      frontMatterDoc({
+        lastUpdated,
+        related,
+        indent: "  ",
+        wrapper: "meta",
+      });
+    const repo = createConflictRepo({
+      label: "gh576-tc02-indent",
+      ancestor: { [GH576_DOC]: indented("2026-12-14", '["GH-100"]') },
+      lane: { [GH576_DOC]: indented("2026-12-15", '["GH-100", "GH-467"]') },
+      base: { [GH576_DOC]: indented("2026-12-16", '["GH-100", "GH-561"]') },
+    });
+    try {
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome.outcome).toBe("merged");
+      if (outcome.outcome !== "merged") return;
+      const doc = readRepoDoc(repo);
+      expect(doc).toContain("  last_updated: 2026-12-16");
+      expect(doc).toContain('  related_changes: ["GH-100", "GH-467", "GH-561"]');
+    } finally {
+      repo.dispose();
+    }
+  });
+});
+
+describe("GH-576 TC-04 non-resolvable conflicts fail closed with untouched tree", () => {
+  test("a third conflicting hunk on another line stays conflicted", async () => {
+    const repo = createConflictRepo({
+      label: "gh576-tc04-third",
+      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]', body: "body\n" }) },
+      lane: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]', body: "lane body\n" }) },
+      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]', body: "base body\n" }) },
+    });
+    try {
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome.outcome).toBe("conflicted");
+      if (outcome.outcome !== "conflicted") return;
+      expect(outcome.paths).toContain(GH576_DOC);
+      expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+      expect(readRepoDoc(repo)).not.toContain("<<<<<<<");
+    } finally {
+      repo.dispose();
+    }
+  });
+
+  test("another conflicted file that does not resolve by rule fails the whole merge", async () => {
+    const repo = createConflictRepo({
+      label: "gh576-tc04-other",
+      ancestor: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+        "other.txt": "ancestor\n",
+      },
+      lane: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }),
+        "other.txt": "lane\n",
+      },
+      base: {
+        [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }),
+        "other.txt": "base\n",
+      },
+    });
+    try {
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome.outcome).toBe("conflicted");
+      if (outcome.outcome !== "conflicted") return;
+      expect(outcome.paths).toContain(GH576_DOC);
+      expect(outcome.paths).toContain("other.txt");
+      expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+      expect(readRepoDoc(repo)).not.toContain("<<<<<<<");
+      expect(readFileSync(join(repo.checkout, "other.txt"), "utf8")).toBe("lane\n");
+    } finally {
+      repo.dispose();
+    }
+  });
+
+  test("a markerless modify/delete unmerged path stays conflicted", async () => {
+    const repo = createConflictRepo({
+      label: "gh576-tc04-delete",
+      ancestor: { "victim.txt": "ancestor\n" },
+      lane: { "victim.txt": "lane\n" },
+      base: { "victim.txt": null },
+    });
+    try {
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome.outcome).toBe("conflicted");
+      if (outcome.outcome !== "conflicted") return;
+      expect(outcome.paths).toContain("victim.txt");
+      expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+    } finally {
+      repo.dispose();
+    }
+  });
+
+  test("an unrecognised multiline related_changes conflict stays conflicted", async () => {
+    const repo = createConflictRepo({
+      label: "gh576-tc04-shape",
+      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }) },
+      lane: {
+        [GH576_DOC]:
+          '---\nlast_updated: 2026-12-15\nrelated_changes:\n  - "GH-100"\n  - "GH-467"\n---\nbody\n',
+      },
+      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }) },
+    });
+    try {
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome.outcome).toBe("conflicted");
+      if (outcome.outcome !== "conflicted") return;
+      expect(outcome.paths).toContain(GH576_DOC);
+      expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+    } finally {
+      repo.dispose();
+    }
+  });
+});
+
+describe("GH-576 TC-05 malformed front-matter entries fail resolution closed", () => {
+  const malformedDocs: readonly {
+    readonly name: string;
+    readonly ancestor: string;
+    readonly lane: string;
+    readonly base: string;
+  }[] = [
+    {
+      name: "non-work-item related_changes entry GH-abc",
+      ancestor: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100"]' }),
+      lane: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-abc"]' }),
+      base: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }),
+    },
+    {
+      name: "non-work-item related_changes entry not-a-key",
+      ancestor: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100"]' }),
+      lane: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["not-a-key"]' }),
+      base: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }),
+    },
+    {
+      name: "empty related_changes token",
+      ancestor: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100"]' }),
+      lane: frontMatterDoc({ lastUpdated: "2026-12-16", related: '[""]' }),
+      base: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }),
+    },
+    {
+      name: "invalid calendar date 2026-02-30",
+      ancestor: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+      lane: frontMatterDoc({ lastUpdated: "2026-02-30", related: '["GH-100"]' }),
+      base: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100"]' }),
+    },
+    {
+      name: "non-date last_updated value",
+      ancestor: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+      lane: frontMatterDoc({ lastUpdated: "not-a-date", related: '["GH-100"]' }),
+      base: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100"]' }),
+    },
+  ];
+
+  for (const [index, vector] of malformedDocs.entries()) {
+    test(vector.name, async () => {
+      const repo = createConflictRepo({
+        label: `gh576-tc05-${String(index)}`,
+        ancestor: { [GH576_DOC]: vector.ancestor },
+        lane: { [GH576_DOC]: vector.lane },
+        base: { [GH576_DOC]: vector.base },
+      });
+      try {
+        const seam = createGitMergeSeam({ cwd: repo.checkout });
+        const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+        expect(outcome.outcome).toBe("conflicted");
+        if (outcome.outcome !== "conflicted") return;
+        expect(outcome.paths).toContain(GH576_DOC);
+        expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+        expect(repo.run(["status", "--porcelain"])).toBe("");
+        expect(readRepoDoc(repo)).toBe(vector.lane);
+      } finally {
+        repo.dispose();
+      }
+    });
+  }
+});
+
+describe("GH-576 TC-09 runLaneSync over the real merge seam", () => {
+  test("records and answers synced resolved/resolvedTotal for a production-length document path", async () => {
+    const productionPath = "doc/spec/features/feature-dispatch-engine.md";
+    const repo = createConflictRepo({
+      label: "gh576-tc09",
+      ancestor: {
+        [productionPath]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }),
+      },
+      lane: {
+        [productionPath]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }),
+      },
+      base: {
+        [productionPath]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }),
+      },
+    });
+    try {
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const records: DispatchLaneSyncRecord[] = [];
+      const result = await runLaneSync(
+        {
+          repository: "github.com/acme/widgets",
+          nowIso: () => "2026-11-28T10:00:00.000Z",
+          compositionBaseRef: "main-tools",
+          readLane: () => ({
+            baseRef: "main-tools",
+            branch: repo.branch,
+            attemptId: "attempt-1",
+            sessionId: "ses-1",
+          }),
+          readFamily: () => ({ ok: true, records: [] }),
+          fetchBase: async () => ({ outcome: "fetched", head: repo.baseHead }),
+          mergeBase: (input) => seam.syncMerge(input),
+          isContained: (sha, ref) => seam.isContained(sha, ref),
+          readHead: () => seam.head(),
+          appendRecord: (record) => {
+            records.push(record);
+            return { recorded: true, recordedAt: record.recordedAt };
+          },
+        },
+        { ref: "GH-576", check: false },
+      );
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.data.laneSync).toMatchObject({
+        outcome: "synced",
+        iteration: 1,
+        consumed: true,
+        headAfter: repo.run(["rev-parse", "HEAD"]),
+        resolved: [{ path: productionPath, lines: ["last_updated", "related_changes"] }],
+        resolvedTotal: 1,
+      });
+      expect(records).toHaveLength(1);
+      const record = records[0];
+      expect(record).toBeDefined();
+      if (record === undefined) return;
+      expect(isDispatchLaneSyncRecord(record)).toBe(true);
+      expect(record.resolved).toEqual([
+        { path: productionPath, lines: ["last_updated", "related_changes"] },
+      ]);
+      expect(record.resolvedTotal).toBe(1);
+      expect(new TextEncoder().encode(JSON.stringify(record)).length).toBeLessThanOrEqual(1024);
+      const parents = repo.run(["rev-list", "--parents", "-n", "1", "HEAD"]).split(" ");
+      expect(parents[1]).toBe(repo.laneHead);
+      expect(parents[2]).toBe(repo.baseHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+    } finally {
+      repo.dispose();
+    }
+  });
+});
+
+describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity", () => {
+  test("local rerere replay is ignored under fixed-argv isolation", async () => {
+    const repo = createConflictRepo({
+      label: "gh576-tc10-rerere",
+      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }) },
+      lane: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }) },
+      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }) },
+    });
+    try {
+      repo.run(["config", "rerere.enabled", "true"]);
+      let manualConflict = false;
+      try {
+        repo.run(["merge", "--no-ff", "--no-edit", repo.baseHead]);
+      } catch {
+        manualConflict = true;
+      }
+      expect(manualConflict).toBe(true);
+      writeFileSync(join(repo.checkout, GH576_DOC), "pre-recorded rerere resolution\n");
+      repo.run(["add", "--", GH576_DOC]);
+      repo.run(["rerere"]);
+      repo.run(["commit", "--no-edit"]);
+      repo.run(["reset", "--hard", repo.laneHead]);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome.outcome).toBe("merged");
+      if (outcome.outcome !== "merged") return;
+      expect(outcome.resolved).toEqual([
+        { path: GH576_DOC, lines: ["last_updated", "related_changes"] },
+      ]);
+      const doc = readRepoDoc(repo);
+      expect(doc).toContain("last_updated: 2026-12-16");
+      expect(doc).toContain('related_changes: ["GH-100", "GH-467", "GH-561"]');
+      expect(doc).not.toContain("pre-recorded");
+    } finally {
+      repo.dispose();
+    }
+  });
+
+  test("local merge.conflictStyle=diff3 is overridden to standard two-sided markers", async () => {
+    const repo = createConflictRepo({
+      label: "gh576-tc10-diff3",
+      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }) },
+      lane: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }) },
+      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }) },
+    });
+    try {
+      repo.run(["config", "merge.conflictStyle", "diff3"]);
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome.outcome).toBe("merged");
+      if (outcome.outcome !== "merged") return;
+      const doc = readRepoDoc(repo);
+      expect(doc).toContain("last_updated: 2026-12-16");
+      expect(doc).not.toContain("|||||||");
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+    } finally {
+      repo.dispose();
+    }
+  });
+
+  test("an oversized conflicted file over 1048576 bytes stays conflicted", async () => {
+    const hugeBody = `${"x".repeat(1_048_600)}\n`;
+    const repo = createConflictRepo({
+      label: "gh576-tc10-oversize",
+      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]', body: hugeBody }) },
+      lane: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]', body: hugeBody }) },
+      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]', body: hugeBody }) },
+    });
+    try {
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome.outcome).toBe("conflicted");
+      if (outcome.outcome !== "conflicted") return;
+      expect(outcome.paths).toContain(GH576_DOC);
+      expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+    } finally {
+      repo.dispose();
+    }
+  });
+
+  test("an unreadable conflicted file stays conflicted", async () => {
+    const repo = createConflictRepo({
+      label: "gh576-tc10-unreadable",
+      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }) },
+      lane: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }) },
+      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }) },
+    });
+    try {
+      const docPath = join(repo.checkout, GH576_DOC);
+      const runner = createScriptedRunner((args, real) =>
+        real().then((result) => {
+          if (isConflictMergeCall(args) && result.status !== 0) chmodSync(docPath, 0o000);
+          return result;
+        }),
+      );
+      const seam = createGitMergeSeam({ cwd: repo.checkout, childRunner: runner });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      chmodSync(docPath, 0o644);
+      expect(outcome.outcome).toBe("conflicted");
+      if (outcome.outcome !== "conflicted") return;
+      expect(outcome.paths).toContain(GH576_DOC);
+      expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+    } finally {
+      try {
+        chmodSync(join(repo.checkout, GH576_DOC), 0o644);
+      } catch {
+        // the temp tree may already be gone
+      }
+      repo.dispose();
+    }
+  });
+
+  test("a resolved-file write error aborts once and returns failed merge-failed", async () => {
+    const repo = createConflictRepo({
+      label: "gh576-tc10-write",
+      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }) },
+      lane: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }) },
+      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }) },
+    });
+    let abortCalls = 0;
+    try {
+      const docPath = join(repo.checkout, GH576_DOC);
+      const runner = createScriptedRunner((args, real) => {
+        if (isAbortCall(args)) abortCalls += 1;
+        return real().then((result) => {
+          if (isConflictMergeCall(args) && result.status !== 0) chmodSync(docPath, 0o444);
+          return result;
+        });
+      });
+      const seam = createGitMergeSeam({ cwd: repo.checkout, childRunner: runner });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      chmodSync(docPath, 0o644);
+      expect(outcome).toEqual({ outcome: "failed", code: "merge-failed" });
+      expect(abortCalls).toBe(1);
+      expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+    } finally {
+      try {
+        chmodSync(join(repo.checkout, GH576_DOC), 0o644);
+      } catch {
+        // the temp tree may already be gone
+      }
+      repo.dispose();
+    }
+  });
+
+  test("a failing git add after resolution aborts once and returns failed merge-failed", async () => {
+    const repo = createConflictRepo({
+      label: "gh576-tc10-add",
+      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }) },
+      lane: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }) },
+      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }) },
+    });
+    let abortCalls = 0;
+    try {
+      const runner = createScriptedRunner((args, real) => {
+        if (isAbortCall(args)) abortCalls += 1;
+        if (args[0] === "add" && args[1] === "--") {
+          return Promise.resolve({
+            stdout: "",
+            stderr: "forced add failure",
+            status: 1,
+            timedOut: false,
+          });
+        }
+        return real();
+      });
+      const seam = createGitMergeSeam({ cwd: repo.checkout, childRunner: runner });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome).toEqual({ outcome: "failed", code: "merge-failed" });
+      expect(abortCalls).toBe(1);
+      expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+      expect(readRepoDoc(repo)).toBe(
+        frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }),
+      );
+    } finally {
+      repo.dispose();
+    }
+  });
+
+  test("a post-staging git commit failure aborts once and returns failed merge-failed", async () => {
+    const repo = createConflictRepo({
+      label: "gh576-tc10-commit",
+      ancestor: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-14", related: '["GH-100"]' }) },
+      lane: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-15", related: '["GH-100", "GH-467"]' }) },
+      base: { [GH576_DOC]: frontMatterDoc({ lastUpdated: "2026-12-16", related: '["GH-100", "GH-561"]' }) },
+    });
+    let abortCalls = 0;
+    try {
+      const runner = createScriptedRunner((args, real) => {
+        if (isAbortCall(args)) abortCalls += 1;
+        if (args[0] === "commit") {
+          return Promise.resolve({
+            stdout: "",
+            stderr: "forced commit failure",
+            status: 1,
+            timedOut: false,
+          });
+        }
+        return real();
+      });
+      const seam = createGitMergeSeam({ cwd: repo.checkout, childRunner: runner });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome).toEqual({ outcome: "failed", code: "merge-failed" });
+      expect(abortCalls).toBe(1);
+      expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+    } finally {
+      repo.dispose();
+    }
+  });
+
+  test("resolved bytes preserve BOM, CRLF line endings and trailing newline", async () => {
+    const crlfDoc = (lastUpdated: string, related: string): string =>
+      `\uFEFF---\r\n${`last_updated: ${lastUpdated}\r\nrelated_changes: ${related}\r\n`}---\r\nline one\r\nline two\r\n`;
+    const repo = createConflictRepo({
+      label: "gh576-tc10-bytes",
+      ancestor: { [GH576_DOC]: crlfDoc("2026-12-14", '["GH-100"]') },
+      lane: { [GH576_DOC]: crlfDoc("2026-12-15", '["GH-100", "GH-467"]') },
+      base: { [GH576_DOC]: crlfDoc("2026-12-16", '["GH-100", "GH-561"]') },
+    });
+    try {
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome.outcome).toBe("merged");
+      const bytes = readFileSync(join(repo.checkout, GH576_DOC));
+      expect(bytes[0]).toBe(0xef);
+      expect(bytes[1]).toBe(0xbb);
+      expect(bytes[2]).toBe(0xbf);
+      const text = bytes.toString("utf8");
+      expect(text).toBe(crlfDoc("2026-12-16", '["GH-100", "GH-467", "GH-561"]'));
+      expect(text.replace(/\r\n/gu, "")).not.toContain("\n");
+      expect(text.endsWith("\r\n")).toBe(true);
+    } finally {
+      repo.dispose();
     }
   });
 });
