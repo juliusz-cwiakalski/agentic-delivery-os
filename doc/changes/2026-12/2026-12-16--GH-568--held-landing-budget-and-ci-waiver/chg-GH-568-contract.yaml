@@ -1,0 +1,436 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-568"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "A held landing has a time budget and a non-own CI failure can be waived with a fix-ticket record"
+kind: "feature"
+changeType: "feat"
+deliveryRequest:
+  title: "feat(GH-568): held landing budget and CI failure waiver"
+  description: "A red pull request is never left waiting: a held landing gets a declared time budget, a red CI failure is classified from evidence, and a non-own failure can be waived with an audited fix-ticket listing.\n\nWhat lands:\n- new typed merge.held-landing-budget setting (seconds, default 1800, at-bound comparator >=) and an injected clock for held age\n- a merge.held-landing change-shard record holding the first red instant, failing checks, failure class, status and the one wake reference\n- a closed CI failure class own|systemic|flaky|infrastructure with deterministic evidence precedence and own fallback when evidence is unavailable\n- board HELD section and lanes show state held with failing checks, class and age\n- merge --waive ci-green accepts systemic, flaky and infrastructure failures with principal, reason and fix-ticket reference, refuses own, audits the waiver record and lists it as one bounded comment on the fix ticket\n- the budget wakes the merge authority once with one decision-needed blocker question naming checks, class and the three actions\n- retro report --level window lists each held landing episode with age and class while change report and collect level boundaries stay intact\n\nCharacterisation coverage: AC-01..AC-12 with one proof obligation per criterion, each discharged by an existing suite extended in place. Machine gates: jaiship lint change GH-568, jaiship preflight GH-568 and jaiship plan validate GH-568.\n"
+squash:
+  commitTitle: "feat(GH-568): bound held landings and waive non-own CI failures"
+  commitMessage: "Give every red pull request a held landing record bound by merge.held-landing-budget (default 1800 s, at-bound >=), classify the failed checks into own, systemic, flaky or infrastructure from bounded evidence with an own fallback, and project the held state on the board and in lanes show with failing checks, class and age.\n\nAllow merge --waive ci-green only for a non-own class with a principal, a reason and a fix ticket, refuse class own through the existing merge.waiver-unauthorized row, record checks, class and fixTicket on the waiver record, and list the waiver as one bounded comment on the fix ticket before the waiver is recorded. Once the budget is reached, append one deterministic decision-needed blocker question naming the checks, class and the three merge-authority actions so the wake lands once.\n\nAdd the scoped held-landing listing to retro report --level window with each episode's age and class while change reports keep their four keys and window collect still refuses with the owning story hint.\n"
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "A red pull request at delivery-request state is held against a declared time budget and projected with its failing checks, evidence-proposed failure class and age on the board and in lanes show; a non-own failure can be waived with an audited record and a fix-ticket listing, the budget wakes the merge authority exactly once with the checks, class and three actions, and the window retro report lists each held landing with age and class."
+  docs:
+    - "doc/spec/features/feature-merge-verify-deploy.md"
+    - "doc/spec/features/feature-verify-gates.md"
+    - "doc/spec/features/feature-board.md"
+    - "doc/spec/features/feature-scheduling-engine.md"
+    - "doc/spec/features/feature-retro-pipeline.md"
+    - "doc/spec/features/feature-state-layer.md"
+    - "doc/spec/features/feature-result-contract.md"
+    - "doc/spec/features/feature-config-layer.md"
+    - "doc/spec/features/feature-coordinator-supervision.md"
+    - "doc/spec/features/feature-autonomous-delivery.md"
+    - "doc/planning/oss-tooling/milestones/m1/commands/merge.md"
+    - "doc/planning/oss-tooling/milestones/m1/commands/lanes.md"
+    - "doc/planning/oss-tooling/milestones/m1/commands/retro.md"
+    - "doc/planning/oss-tooling/milestones/m2/commands/board.md"
+  scope:
+    in:
+      - "A new typed configuration key merge.held-landing-budget in seconds with default 1800 and at-bound comparator >=, validated as a finite non-negative number and applied only when absent, with held age measured from the first red observation at the current head by an injected clock"
+      - "One change-shard record kind merge.held-landing (delivery.merge.held-landing.v1) carrying changeRef, headSha, heldSince, observedAt, ageMs, budgetSeconds, bounded failingChecks, failureClass, classification basis, status held or cleared, optional single wake reference and recordedAt; the newest record per change and head decides current state and a new head starts a new episode"
+      - "A closed CI failure class vocabulary own|systemic|flaky|infrastructure determined by one pure classifier from a bounded evidence bundle: workflow-start failure gives infrastructure, any failing check matching an integration-branch or other-open-PR failure gives systemic, a rerun passing gives flaky, otherwise own; unreadable or absent evidence yields own and never upgrades the class"
+      - "Board delivery.board.v1 gains an additive HELD section after LANES listing each held landing with repository, ref, state held, headSha, heldSince, ageMs, budgetSeconds, bounded failingChecks, failureClass and optional wakeQuestionId, with its cap, omission counter and human render while the delivered sections keep their order and semantics"
+      - "lanes gains the closed state held and a bounded optional held detail block carrying headSha, heldSince, ageMs, budgetSeconds, bounded failingChecks, failureClass and optional wakeQuestionId, with counts.held; lanes show returns it and a green CI or a new head returns the lane to its prior state"
+      - "merge --waive ci-green with --waived-by, non-empty --waive-reason and --waive-fix-ticket accepts failureClass systemic, flaky or infrastructure and refuses class own for every principal through merge.waiver-unauthorized, records optional checks, failureClass and fixTicket on the additive delivery.merge.waiver.v1 record, and writes one bounded listing comment on the fix ticket through a declared write-comment capability before the waiver record is appended; owner-gate waiver semantics stay unchanged"
+      - "At the first evaluation whose held age is at or past the budget, one deterministic decision-needed blocker question is appended with the merge authority audience, the failing checks, the class and exactly three actions (resume lane with CI result, waive with fix ticket as reference, wait for named fix), recorded once in the held landing wake reference and delivered once by the delivered coordinator wake path where the audience is coordinator"
+      - "retro report --level window gains an additive heldLandings listing of every held landing episode with ref, headSha, heldSince, ageMs, failureClass, bounded failingChecks, status and optional wakeQuestionId; change-level report keys stay unchanged and retro collect --level window keeps its owning-story refusal"
+      - "The reconciled current-truth pages naming the budget, classifier, projections, waiver policy, wake, record routing and window report, with a minor changeset"
+    interfaces:
+      - {id: "API-01", surface: "merge configuration branch", impact: "modified", contract: "merge gains the leaf merge.held-landing-budget typed as number seconds; absent means default 1800, a non-finite or negative value is refused config.value.invalid, and the comparator is >= so an age equal to the budget is due; existing merge.gate-freshness, merge.gates and merge.deploy-expectations are unchanged"}
+      - {id: "API-02", surface: "CI failure classification", impact: "added", contract: "one pure classifier over a bounded evidence bundle carrying failingChecks, sameFailuresOnIntegrationBranch, sameFailuresOnOtherOpenPrs, rerunPassedChecks and workflowStartFailed answers a closed CI_FAILURE_CLASSES value own|systemic|flaky|infrastructure plus class-basis observed or unavailable-own; precedence is infrastructure then systemic then flaky then own, comparisons are by bounded check name, and unavailable evidence yields own"}
+      - {id: "API-03", surface: "merge.held-landing state record and ledger", impact: "added", contract: "record kind merge.held-landing with payload schema delivery.merge.held-landing.v1 under key prefix merge.held-landing: in the change shard; fields schema, changeRef, headSha, heldSince, observedAt, ageMs, budgetSeconds, failingChecks, failureClass, classificationBasis, status held|cleared, optional wake {questionId, wokenAt} and recordedAt; validators close the key set and bound checks; a changed head starts a new heldSince, a repeated green evaluation appends nothing after the cleared record, and the routed kind count becomes 63 with 15 change-shard kinds"}
+      - {id: "API-04", surface: "board delivery.board.v1", impact: "modified", contract: "additive held row array inserted after lanes in section order, each row {repository, ref, state: held, headSha, heldSince, ageMs, budgetSeconds, failingChecks, failureClass, wakeQuestionId?}; omittedBySection gains held, the held section has a declared row cap and human cap and joins the byte-guard drop order; existing lanes, gates, asks, actions and parked rows and their order stay intact"}
+      - {id: "API-05", surface: "lanes payload and lanes show", impact: "modified", contract: "QUEUE_LANE_STATES gains held; QueueLane gains optional held {headSha, heldSince, ageMs, budgetSeconds, failingChecks, failureClass, wakeQuestionId?}; counts gains held; a held record for the lane ref at the current head overrides in-review or merge-ready to state held without overriding failed, parked or delivering; green CI or a new head returns the lane to its prior state; the list and show forms carry the bounded held block"}
+      - {id: "API-06", surface: "merge waiver declaration, record and flags", impact: "modified", contract: "merge gains --waive-fix-ticket with a value; a ci-green declaration requires --waived-by, non-empty --waive-reason and non-empty --waive-fix-ticket; MergeWaiverDeclaration gains optional fixTicket; MergeWaiverRecord gains optional checks, failureClass and fixTicket while schema stays delivery.merge.waiver.v1 and existing owner-gate records validate unchanged; MergeWaiverRefusalReason adds own-failure-class, fix-ticket-required, reason-required and fix-ticket-listing-unsupported under the existing merge.waiver-unauthorized code; listing comment is written through the declared write-comment capability before the waiver append and a failed or unsupported listing refuses with no waiver record and no landing"}
+      - {id: "API-07", surface: "held landing wake", impact: "added", contract: "at age at or past budget the evaluator appends exactly one decision-needed blocker question with deterministic id q-held-<changeRef>-<headSha12>, audience coordinator for autonomous delivery and owner otherwise, question naming ref, class and bounded checks, and ordered options resume lane with CI result, waive with fix ticket as reference, wait for named fix; the held landing record carries wake {questionId, wokenAt}; a repeat or crash between question append and record never appends a second question because the deterministic id is refused as duplicate; audience coordinator is consumed once by the delivered coordinator wake path and audience owner surfaces as an owner ask on board and status"}
+      - {id: "API-08", surface: "retro report window level", impact: "modified", contract: "RetroReportData gains optional heldLandings only for level window, each entry {ref, headSha, heldSince, ageMs, failureClass, failingChecks, status, wakeQuestionId?} sorted by heldSince then ref; report level validation accepts window while RETRO_IMPLEMENTED_LEVELS for collect stays change and collect --level window keeps input.value.rejected with owning story; change report keeps exactly level, findings, followThrough, evidenceRefs plus optional spend"}
+      - {id: "API-09", surface: "error row and config/state baselines", impact: "modified", contract: "merge.waiver-unauthorized row is reused with its existing code, kind, category, projection and exit; its remediation names the non-own CI class and fix-ticket listing; no new error row or domain kind is added; operator contract baseline configurationKeyCount moves from 134 to 135, routed kind count 62 to 63 and change-shard count 14 to 15 with spec and inventory fixtures synchronized"}
+  nonGoals:
+    - {id: "NG-01", statement: "No automatic merge, no automatic CI rerun, no lane resume and no new landing path; the merge authority still chooses among the three actions"}
+    - {id: "NG-02", statement: "No new capsule event kind and no new merge transaction result; held landing state is a state record only"}
+    - {id: "NG-03", statement: "No new failure class value and no caller-supplied class: the class is always the classifier output from bounded evidence"}
+    - {id: "NG-04", statement: "No change to owner-gate waiver authorization policy, the two owner-gate classes or the existing owner-gate waiver record semantics"}
+    - {id: "NG-05", statement: "No full R4 window retro implementation: no window collector, no sidecar collector source and no registry record kind; only the held-landing listing on retro report --level window is in scope"}
+    - {id: "NG-06", statement: "No comment-write implementation for adapters that declare no write-comment capability; an undeclared capability refuses a CI waiver instead of falling back"}
+    - {id: "NG-07", statement: "No absorption of tickets GH-565, GH-541 or GH-561, and no cloud, private or host-specific content"}
+    - {id: "NG-08", statement: "No new dependency, package subpath or network surface beyond the bounded existing provider reads used for classification evidence"}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given the merge configuration with merge.held-landing-budget absent or set, when the held-landing budget is resolved and an episode is evaluated, then absent resolves to 1800 seconds, a finite non-negative number is accepted, a negative or non-finite value is refused config.value.invalid, an age equal to the budget is due at the >= boundary, the first red observation at a head sets heldSince, a later observation at the same head preserves heldSince and grows age, a changed head starts a new episode, and a green CI observation appends one cleared status and makes further green evaluations append nothing."}
+  - id: "AC-02"
+    type: "table"
+    statement: "Given the closed CI failure classifier and its bounded evidence bundle, when each evidence vector is evaluated, then the resulting class and basis are exactly the expected cell and unavailable evidence never upgrades the class."
+    vectors:
+      - {input: "workflowStartFailed true with any failingChecks", expected: "infrastructure, basis observed"}
+      - {input: "workflowStartFailed false and a failing check name matches a failure on the integration branch", expected: "systemic, basis observed"}
+      - {input: "workflowStartFailed false and a failing check name matches a failure on another open pull request", expected: "systemic, basis observed"}
+      - {input: "no infrastructure or systemic evidence and a failing check is in rerunPassedChecks", expected: "flaky, basis observed"}
+      - {input: "failing checks with no matching infrastructure, systemic or flaky evidence", expected: "own, basis observed"}
+      - {input: "evidence read unavailable or truncated with no positive non-own evidence", expected: "own, basis unavailable-own"}
+      - {input: "infrastructure and systemic evidence both present", expected: "infrastructure, basis observed"}
+  - {id: "AC-03", type: "example", statement: "Given a change at delivery-request state with a latest held-landing record of status held, when board renders, then the additive HELD section after LANES lists the row with repository, ref, state held, headSha, heldSince, ageMs, budgetSeconds, bounded failing checks, failure class and optional wakeQuestionId, its omission counter and cap hold, the delivered LANES, GATES, ASKS, ACTIONS and PARKED sections keep their order and semantics, and a cleared or absent held record removes the row."}
+  - {id: "AC-04", type: "example", statement: "Given a lane whose latest held-landing record for its ref is held and a recorded clock, when lanes show <ref> runs, then the lane has state held, counts.held counts it, and its bounded held block carries headSha, heldSince, ageMs, budgetSeconds, failingChecks, failureClass and optional wakeQuestionId, while a failed, parked or delivering lane keeps its state, a cleared record or new head returns it to its prior state, and lanes list carries the same state without inventing a held block."}
+  - {id: "AC-05", type: "example", statement: "Given a recorded ci-green failure classified systemic, flaky or infrastructure, when merge --waive ci-green --waived-by <principal> --waive-reason <text> --waive-fix-ticket <ref> runs, then the waiver is authorized for any resolvable principal, its additive delivery.merge.waiver.v1 record carries authorizer, authorizedAt, reason, checks, failureClass and fixTicket, and the gate passes under it; given class own or unavailable-own evidence, a missing principal, empty reason or missing fix ticket, the run refuses with merge.waiver-unauthorized and records no waiver; an owner-gate waiver declaration and record keep their delivered shape and policy."}
+  - {id: "AC-06", type: "example", statement: "Given an authorized CI-failure waiver and a tracker adapter whose capability declaration includes write-comment, when the waiver transaction runs, then exactly one bounded comment listing change ref, authorizer, authorizedAt, failureClass, failing checks, fixTicket and reason is written to the fix ticket before the waiver record is appended and before any landing; an adapter that declares no write-comment capability refuses merge.waiver-unauthorized with reason fix-ticket-listing-unsupported and writes no waiver record, and a failed comment write refuses with no waiver record and no landing mutation."}
+  - {id: "AC-07", type: "example", statement: "Given a held landing record whose age has reached the budget, when the wake evaluation runs, then exactly one decision-needed blocker question is appended with the merge authority audience, the failing checks, the failure class and exactly the three ordered options resume lane with CI result, waive with fix ticket as reference and wait for named fix, the held-landing record carries the wake question id and time, a repeat evaluation or restart appends no second question, the coordinator audience is woken once with one coordinator.wake record through the delivered wake path, the owner audience appears once as an owner ask, and a green CI before the budget appends no wake."}
+  - {id: "AC-08", type: "example", statement: "Given recorded held-landing episodes with age and class, when retro report --level window runs, then its additive heldLandings listing contains one entry per episode with ref, headSha, heldSince, ageMs, failureClass, bounded failingChecks, status and optional wakeQuestionId sorted by heldSince then ref, and a change-level report keeps exactly level, findings, followThrough and evidenceRefs (plus optional spend)."}
+  - {id: "AC-09", type: "example", statement: "Given the delivered retro level boundary, when retro collect --level window runs, then it still refuses input.value.rejected before any collector read with the owning story hint, report level validation accepts only change and window with window reporting only the held-landing listing, and no retro registry record kind or sidecar collector is added."}
+  - {id: "AC-10", type: "example", statement: "Given the new merge.held-landing record kind and extended waiver record, when validators and shard routing run, then a held-landing record validates only with its closed key set, routes to the change shard under merge.held-landing:, a legacy waiver record validates unchanged, a record with the additive checks, failureClass and fixTicket validates, routed kind count is 63, change-shard kind count is 15, and the operator configuration key count is 135."}
+  - {id: "AC-11", type: "example", statement: "Given the refusal and error contract, when merge refuses a CI waiver for class own or a missing fix ticket, then the code is the delivered merge.waiver-unauthorized row with its existing kind, category, projection and exit, the closed refusal tokens add own-failure-class, fix-ticket-required, reason-required and fix-ticket-listing-unsupported, no new error row or domain kind exists, error row count stays unchanged, and the documented remediation names the non-own class and fix-ticket listing."}
+  - {id: "AC-12", type: "example", statement: "Given the reconciled current truth and release artifact, when the documentation conformance suite runs, then the merge, verify-gates, board, scheduling-engine, retro-pipeline, state-layer, result-contract, config-layer, coordinator-supervision and autonomous-delivery pages and the merge, lanes, retro and board command references state the budget, classifier, held projections, waiver policy and listing, wake, record routing and window report exactly as declared, and a minor changeset names the changed packages."}
+facts:
+  - {id: "VFACT-01", statement: "The shipped ci-green gate is a built-in with no declared owner-gate class, so the delivered waiver policy refuses it as non-waivable.",
+     check: {kind: "read", target: "packages/core/src/contracts/merge.ts#MERGE_DEFAULT_GATE_ENTRIES", observed: "MERGE_DEFAULT_GATE_ENTRIES declares ci-green with recipe ci-green, surface both and no class field, while owner-gate alone carries class owner-review."}}
+  - {id: "VFACT-02", statement: "Waiver authorization requires a declared gate class with a matching policy row before a record is built.",
+     check: {kind: "read", target: "packages/core/src/domain/merge-waiver.ts#authorizeMergeWaiver", observed: "authorizeMergeWaiver refuses missing gateClass or missing policy row with merge.waiver-unauthorized reason non-waivable-gate, checks a non-empty authorizer and the owner-authored equality rule, and only then returns a record."}}
+  - {id: "VFACT-03", statement: "The delivered waiver record carries only schema, changeRef, gateId, gateClass, authorizer, authorizedAt and optional reason, and its state validator closes that key set.",
+     check: {kind: "read", target: ["packages/core/src/contracts/merge.ts#MergeWaiverRecord", "packages/core/src/state/merge.ts#MERGE_WAIVER_RECORD_KEY_PREFIX"], observed: "MergeWaiverRecord declares the seven fields with optional reason and MERGE_WAIVER_SCHEMA delivery.merge.waiver.v1; state/merge.ts validates waivers against the closed WAIVER_KEYS list and routes the family under merge.waiver:."}}
+  - {id: "VFACT-04", statement: "The delivered merge command accepts only paired --waive and --waived-by with optional --waive-reason and has no fix-ticket flag.",
+     check: {kind: "read", target: "packages/cli/src/commands/merge.ts#createMergeCommandDefinition", observed: "createMergeCommandDefinition declares flags --dry-run, --waive-reason and --reland, requires values for --waive, --waived-by and --waive-reason, validates a paired --waive and --waived-by, and builds a MergeWaiverDeclaration from gate id, authorizer and optional reason only."}}
+  - {id: "VFACT-05", statement: "The state routing table pins exactly 62 routed kinds with 14 change-shard kinds, and the merge record families route to the change shard.",
+     check: {kind: "read", target: ["packages/core/src/contracts/state-shard.ts#STATE_CHANGE_SHARD_KINDS", "packages/core/src/contracts/state-shard.ts#STATE_ROUTED_KIND_COUNT"], observed: "STATE_CHANGE_SHARD_KINDS lists fourteen change-shard kinds including merge.gate-verification, merge.waiver and merge.transaction, STATE_ROUTED_KIND_COUNT is derived from the list, and state shard tests pin 62 and 14."}}
+  - {id: "VFACT-06", statement: "The merge configuration branch has exactly three keys and the catalog key count is pinned at 134.",
+     check: {kind: "read", target: ["packages/core/src/config/catalog.ts#PRODUCTION_CATALOG", "tests/fixtures/dispatch/operator/contract-baseline.ts#CONTRACT_BASELINE"], observed: "MERGE_BRANCH declares gate-freshness, gates and deploy-expectations under PRODUCTION_CATALOG, and CONTRACT_BASELINE.configurationKeyCount is 134 re-derived by the operator invariance suite."}}
+  - {id: "VFACT-07", statement: "The board payload has five delivered sections with fixed order, lane states delivering and failed only, and a closed omission counter.",
+     check: {kind: "read", target: ["packages/core/src/contracts/owner-gate-sla.ts#BOARD_LANE_STATES", "packages/core/src/contracts/owner-gate-sla.ts#BoardRepositoryFacts"], observed: "BOARD_LANE_STATES is delivering and failed, BoardRepositoryFacts carries lanes, gates, asks, parks, decisions, optional actions and actionsSource, and board tests pin the five labels LANES, GATES, ASKS, ACTIONS and PARKED."}}
+  - {id: "VFACT-08", statement: "The lane projection has six closed states and optional additive fields joined on existing rows, with no held landing state.",
+     check: {kind: "read", target: ["packages/core/src/contracts/queue.ts#QUEUE_LANE_STATES", "packages/core/src/contracts/queue.ts#QueueLane"], observed: "QUEUE_LANE_STATES is delivering, idle-with-reason, parked, merge-ready, in-review and failed; QueueLane carries additive optional worktreePath, behind, seatBounds, seats and seatVerification beside required fields; foldLanes projects only delivered lane facts."}}
+  - {id: "VFACT-09", statement: "The delivered blocker question channel supports decision-needed with bounded question and options and the coordinator wake consumes one coordinator question once.",
+     check: {kind: "read", target: ["packages/core/src/contracts/blockers.ts#BLOCKER_QUESTION_TYPES", "packages/core/src/domain/coordinator-wake.ts#evaluateWake", "packages/core/src/state/blockers.ts#appendBlockerQuestion"], observed: "decision-needed is a closed type with choice answers, question cap 120 and option cap 60; evaluateWake wakes only rank-1 open coordinator questions and persists a wake keyed by coordinator, question and askedAt; appendBlockerQuestion refuses a duplicate question id."}}
+  - {id: "VFACT-10", statement: "Only the change retro level is implemented for collection and report, the report data has four delivered keys plus optional spend, and the window level is declared with an owning story.",
+     check: {kind: "read", target: ["packages/core/src/contracts/retro.ts#RETRO_IMPLEMENTED_LEVELS", "packages/core/src/contracts/retro.ts#RetroReportData"], observed: "RETRO_IMPLEMENTED_LEVELS is change only, RETRO_LEVELS marks R4 window declared with schedule daily, RetroReportData declares level, findings, followThrough, evidenceRefs and optional spend, and reportRetro validates the level before reading."}}
+  - {id: "VFACT-11", statement: "The merge error table has fifteen concrete rows including merge.waiver-unauthorized and the refusal row projection is user-validation exit 1.",
+     check: {kind: "read", target: ["packages/core/src/contracts/error-table.ts#ERROR_TABLE", "doc/spec/features/feature-merge-verify-deploy.md#Error identities"], observed: "ERROR_TABLE carries merge.waiver-unauthorized as domainKind merge, category user, retryable false, consequence not_landed, projectionClass user-validation, and the merge-verify-deploy page states fifteen concrete merge rows plus the gate family."}}
+  - {id: "VFACT-12", statement: "The GitHub adapter declares write-comment and its client exposes a carrier-free writeComment while GitLab and Jira declare gaps for write-comment.",
+     check: {kind: "read", target: ["packages/adapters/src/github/capabilities.ts#GITHUB_ADAPTER_CONTRACT", "packages/adapters/src/github/client.ts#writeComment", "packages/adapters/src/gitlab/capabilities.ts#GITLAB_ADAPTER_CONTRACT"], observed: "GITHUB_ADAPTER_CONTRACT lists write-comment among supportedOperations with no gap, its client writeComment posts one issue comment and returns commentId, and GITLAB and JIRA declarations record write-comment gaps."}}
+  - {id: "VFACT-13", statement: "Verify gates reads check-run evidence and appends one merge.gate-verification record, and the merge transaction reads recorded gates plus check runs before landing.",
+     check: {kind: "read", target: ["packages/core/src/domain/verify-gates.ts#evaluateHeadCi", "packages/core/src/domain/merge-transaction.ts#MergeTransactionPorts"], observed: "evaluateHeadCi evaluates check-run facts into the ci-green verdict with failed job names, verify gates records the verification, and MergeTransactionPorts exposes readVerification, readCheckRuns, appendVerification, appendWaiver and appendTransaction today."}}
+  - {id: "VFACT-14", statement: "The retro registry defines three record kinds and no held-landing evidence source, and the retro report command validates implemented levels before any runtime read.",
+     check: {kind: "read", target: ["packages/core/src/contracts/retro.ts#RETRO_EVIDENCE_SOURCES", "packages/cli/src/commands/retro.ts#createRetroCommandDefinition"], observed: "RETRO_EVIDENCE_SOURCES lists seven delivered sources with no held-landing source and three retro registry kinds; createRetroCommandDefinition checks the declared level against RETRO_IMPLEMENTED_LEVELS before calling runtime."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "How is the held landing time budget declared, validated and clocked?", choice: "Add one typed leaf merge.held-landing-budget as a finite non-negative number of seconds in the merge branch with shipped default 1800 (30 minutes) and comparator >=, so at-bound is due. The evaluator takes an injected nowMs and nowIso; held age is nowMs minus the episode heldSince, the first recorded red observation at the current head, and a changed head starts a new episode. A non-finite or negative value is refused config.value.invalid, never silently defaulted.",
+   why: "merge.gate-freshness is already a seconds-valued bounded threshold with default 1800 and >= comparator, so the same shape keeps the configuration layer uniform and testable; injecting time keeps evaluation deterministic and out of board reads.", consequences: ["The configuration key count pin grows from 134 to 135 and feature-config-layer.md documents the key.", "Board and lanes age is computed from heldSince and the injected clock, never from a read side effect.", "An absent key keeps the delivered 30 minute budget."], status: "accepted"}
+  - {id: "DEC-02", question: "Where is held landing state stored and how is it projected on board and lanes?", choice: "Add one change-shard record kind merge.held-landing with payload schema delivery.merge.held-landing.v1 and key prefix merge.held-landing:; the newest record per change and head is the current state. Board delivery.board.v1 gains an additive held section after lanes with bounded rows and its own omission counter and byte-guard slot. lanes adds the closed state held to QUEUE_LANE_STATES, counts.held and an optional bounded held block on the lane row, returned by lanes show; failed, parked and delivering keep precedence and green CI or a new head returns the lane to its prior state.",
+   why: "Held state needs a durable first-red anchor, classification and the one wake reference, and the change shard already owns merge records; additive board and lane fields preserve delivered payload shapes without inventing a second lane vocabulary.", consequences: ["Routed kind count becomes 63 with 15 change-shard kinds and state-layer, shard-routing and scope-boundary tests update.", "Existing board section order and row semantics stay unchanged for repositories with no held landing.", "A lanes list with no held records renders byte-identically to today."], status: "accepted"}
+  - {id: "DEC-03", question: "How is a CI failure classified from evidence, and what happens when evidence is missing?", choice: "Declare CI_FAILURE_CLASSES own|systemic|flaky|infrastructure and one pure classifier over a closed evidence bundle: failingChecks, sameFailuresOnIntegrationBranch, sameFailuresOnOtherOpenPrs, rerunPassedChecks and workflowStartFailed. Precedence is infrastructure when workflowStartFailed, systemic when any failing check name matches an integration-branch or other-open-PR failure, flaky when a failing check is in rerunPassedChecks, otherwise own. A failed, timed-out or truncated evidence read yields own with basis unavailable-own and never upgrades the class. Evidence comes from the same bounded check-run and pipeline reads verify gates and merge already use, with no new provider protocol.",
+   why: "The ticket names these exact evidence signals and requires the class be proposed rather than asserted; own is the only safe fallback because it refuses waiver, and a fixed precedence makes the result deterministic.", consequences: ["Check-name comparison is bounded to the declared check-name cap.", "A flaky class needs positive rerun-pass evidence; missing rerun data leaves own.", "The classifier is pure and shared by verify gates, merge waiver and the held projection."], status: "accepted"}
+  - {id: "DEC-04", question: "How does merge --waive accept a CI failure without weakening the delivered gate-class policy?", choice: "Keep ci-green a built-in with no owner-gate class. A ci-green waiver declaration must name a principal, a non-empty reason and a fix-ticket reference; authorization consults the classifier output for the failing checks instead of a policy row, accepts systemic, flaky and infrastructure for any resolvable principal, and refuses own or unavailable-own for every principal with merge.waiver-unauthorized reason own-failure-class. Extra refusals use additive tokens fix-ticket-required, reason-required and fix-ticket-listing-unsupported on the same existing row; no new error row or domain kind is added. The waiver record gains optional checks, failureClass and fixTicket under the existing delivery.merge.waiver.v1 schema and legacy owner-gate records validate unchanged.",
+   why: "The delivered policy refuses ci-green because it has no gate class, and the ticket explicitly waives non-own failures with principal and reason while refusing own; extending the record additively keeps audit and state compatibility and reusing the row avoids changing the merge error surface.", consequences: ["merge --waive ci-green grammar requires --waive-fix-ticket and a non-empty --waive-reason.", "The refusal token set grows but the error row count stays fifteen.", "Owner-gate waiver authorization remains unchanged."], status: "accepted"}
+  - {id: "DEC-05", question: "How is the waiver listed on the fix ticket and audited?", choice: "After authorization and before the waiver record is appended, write one bounded plain-text comment to the fix ticket through the composed tracker adapter declared write-comment capability; the comment carries the change ref, authorizer, authorizedAt, failureClass, failing checks, fixTicket and reason. The waiver record itself is the audit record. If the adapter declares no write-comment capability the run refuses merge.waiver-unauthorized reason fix-ticket-listing-unsupported before recording; if the comment write fails the run refuses with the provider refusal or merge.transaction-aborted and appends no waiver record and no landing.",
+   why: "The ticket requires the waiver audited and listed on the fix ticket; GitHub already declares write-comment and exposes a carrier-free writeComment, and requiring the declaration keeps unsupported adapters honest rather than silently skipping the listing.", consequences: ["GitLab and Jira refuse a CI waiver until their adapters declare write-comment.", "A comment failure never leaves a waiver record without its listing.", "One comment per authorized CI waiver, bounded in size."], status: "accepted"}
+  - {id: "DEC-06", question: "How does the budget wake the merge authority exactly once with checks, class and three actions?", choice: "At the first evaluation with held age at or past budget, append one decision-needed blocker question with deterministic id q-held-<changeRef>-<headSha12>, audience coordinator for autonomous delivery and owner otherwise, question text naming change ref, class and bounded failing checks, and exactly the three ordered options resume lane with CI result, waive with fix ticket as reference and wait for named fix. Record the question id and wokenAt in the held-landing record. The existing duplicate-question refusal and deterministic id make a repeat or crash recovery append no second question; the delivered coordinator wake path consumes a coordinator-audience question once and appends one coordinator.wake record, while an owner-audience question surfaces once as an owner ask on board and status.",
+   why: "The blocker ledger already carries durable typed questions, bounded options and a one-wake-per-question coordinator path, so reusing it gives exactly-once delivery and audit without a new notification consumer.", consequences: ["The wake reuses blocker.question and coordinator.wake records with no new kinds.", "Question text is capped at the delivered 120 characters and options at 60 characters, so the full bounded checks list stays on the held-landing record.", "A green CI before the budget appends no question."], status: "accepted"}
+  - {id: "DEC-07", question: "What is the scoped testable interpretation of the retro window report requirement?", choice: "Keep R4 window declared for collection and keep retro collect --level window refused input.value.rejected with its owning-story hint. Implement a scoped report path: retro report --level window is accepted and returns the delivered report keys plus an additive heldLandings array listing every recorded held-landing episode with ref, headSha, heldSince, ageMs, failureClass, bounded failingChecks, status and optional wakeQuestionId, sorted by heldSince then ref. Change-level report keeps exactly its four keys plus optional spend, and no new window collector, sidecar source or registry record kind is added.",
+   why: "The ticket done-when asks only for each held landing with age and class in the window report, while full R4 collection is owned by another story; a read-only scoped listing is testable today and does not falsely claim window collection is implemented.", consequences: ["RETRO_IMPLEMENTED_LEVELS stays change for collection; report validation gains a separate window allowance.", "RetroReportData gains optional heldLandings present only at window level.", "Existing retro-levels collect refusal and change report shape tests stay true."], status: "accepted"}
+  - {id: "DEC-08", question: "Which existing rows, counts and documents must move with the additive contract changes?", choice: "Reuse merge.waiver-unauthorized with updated remediation naming the non-own class and fix-ticket listing; add no error row. Move operator configurationKeyCount 134 to 135; move routed kind count 62 to 63 and change-shard kind count 14 to 15; register the new domain and app files and exports in the content inventory and port-contract inventory fixtures; ship a minor changeset before the aggregate gate; reconcile the ten named spec pages and four command references in a doc-syncer phase confined to doc paths.",
+   why: "Every pinned baseline in the repository fails closed on a drift, so the contract names each one; a minor changeset matches additively visible config, state, CLI and report surfaces.", consequences: ["All pinned baseline edits are declared in phases and proven by named suites.", "No new error row or domain kind is introduced.", "Docs land in a doc-syncer phase after the tests and changeset exist."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Which exact shape must the fix-ticket reference have for --waive-fix-ticket?",
+   default: "A canonical work-item ref matching the delivered QUEUE_REF_PATTERN (uppercase prefix, hyphen, digits); empty, whitespace, URL or slug values are refused input.value.rejected at grammar time, and the tracker adapter resolves the numeric entity id the same way merge resolves its own change ref."}
+  - {id: "OQ-02", question: "Should an unsupported comment-write adapter allow recording a waiver without a listing?",
+   default: "No: the waiver is refused with merge.waiver-unauthorized reason fix-ticket-listing-unsupported before any record is appended, and no fallback local listing is invented."}
+  - {id: "OQ-03", question: "Should classification evidence reads block the held projection when provider reads are slow or unavailable?",
+   default: "No: evidence reads are bounded and a failed, timed-out or truncated read yields class own with basis unavailable-own; the held projection still shows checks and age from the recorded evidence."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "The held landing budget is a typed merge key with default 1800 seconds and at-bound >=, and held episodes anchor at first red per head and clear once on green.", observable: "Configuration resolution of merge.held-landing-budget absent, valid and invalid values and a held-landing evaluation over injected clock facts.", predicate: "Absent resolves to 1800, a finite non-negative value is accepted, a negative or non-finite value refuses config.value.invalid, age equal to budget is due, heldSince is set on first red and preserved at the same head while age grows, a changed head starts a new episode, and green appends one cleared record with no further append.", method: "test", notProven: "Clock skew between the evaluator host and the provider, which the injected clock rule bounds rather than detects.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "The closed classifier returns exactly the expected class and basis for every declared evidence vector.", observable: "The pure classifier output over the seven AC-02 evidence vectors.", predicate: "Each vector yields the expected class and basis cell, infrastructure precedes systemic and flaky, and unavailable or truncated evidence yields own with basis unavailable-own and never a non-own class.", method: "test", notProven: "Provider check-run data that labels a failure with a cause no evidence field exposes, which falls to own by construction.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "The board projects held landings in an additive HELD section with checks, class and age while delivered sections keep order and semantics.", observable: "The board machine payload and human render over repository facts with and without a held-landing record.", predicate: "HELD follows LANES and carries repository, ref, state held, headSha, heldSince, ageMs, budgetSeconds, failingChecks, failureClass and optional wakeQuestionId; caps and omittedBySection.held hold; LANES, GATES, ASKS, ACTIONS and PARKED keep their delivered order and rows; a cleared or absent record yields no held row.", method: "test", notProven: "Rendering performance on a very large repository population beyond the declared caps, which the cap tests bound only to the declared maxima.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "lanes show and lanes list project a held landing as state held with its bounded detail block and counts.held.", observable: "The lanes machine payload for a held lane, a cleared lane, a new head and delivered failed, parked and delivering lanes.", predicate: "A held record yields state held, counts.held 1 and the held block with headSha, heldSince, ageMs, budgetSeconds, failingChecks, failureClass and optional wakeQuestionId; failed, parked and delivering keep precedence; cleared or new head returns the prior state; no held record renders exactly as today.", method: "test", notProven: "Provider-side CI state changes between the recorded held-landing record and the read, which the recorded-state contract intentionally does not poll.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "merge --waive ci-green accepts non-own classes with principal, reason and fix ticket, refuses own, and records the additive audited waiver fields while owner-gate behavior is unchanged.", observable: "The merge command result and the persisted delivery.merge.waiver.v1 records over non-own and own classification fixtures, missing principal, reason or fix ticket, and an owner-gate waiver fixture.", predicate: "Each non-own class authorizes any resolvable principal and stores checks, failureClass, fixTicket, authorizer, authorizedAt and reason; own or unavailable-own, missing principal, empty reason or missing fix ticket refuses merge.waiver-unauthorized with no waiver record; the owner-gate declaration and record shape and policy are unchanged.", method: "test", notProven: "A provider check-run page truncated past the declared bound, which is classified as unavailable-own and refused rather than proven complete.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "An authorized CI waiver writes one bounded listing comment to the fix ticket before the waiver record and landing, and an unsupported or failed write refuses with no record and no landing.", observable: "The composed merge production path with a recording tracker comment writer and capability declarations that include or omit write-comment.", predicate: "The comment body carries change ref, authorizer, authorizedAt, failureClass, failing checks, fixTicket and reason; the comment write precedes append-waiver and landing; capability omission refuses merge.waiver-unauthorized reason fix-ticket-listing-unsupported; a writer failure leaves zero waiver records, zero transaction records and zero landing calls.", method: "test", notProven: "Formatting or visibility behavior of a tracker that accepts the comment write but hides it from a reader, which is outside the adapter contract.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "The budget wake appends exactly one decision-needed question naming checks, class and the three actions, and the coordinator wake path delivers it once.", observable: "The blocker ledger contents and coordinator wake outcome after one evaluation at budget, a repeat evaluation, a crash recovery between question and record, a green-before-budget evaluation and an owner-audience evaluation.", predicate: "Exactly one question with deterministic id is appended with the audience, class, bounded checks and three ordered options; repeat and recovery append no second question; the held record carries the wake reference; the coordinator audience appends one coordinator.wake record; the owner audience yields one owner ask; green before budget appends none.", method: "test", notProven: "A coordinator host that never runs a tick after the question lands, which delays delivery but cannot duplicate the question.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "retro report --level window lists every held landing episode with age and class sorted as declared while change reports keep their four keys.", observable: "The retro report data for window and change levels over recorded held-landing episodes with multiple heads, statuses and classes.", predicate: "The window report carries heldLandings with one entry per episode containing ref, headSha, heldSince, ageMs, failureClass, failingChecks, status and optional wakeQuestionId sorted by heldSince then ref; the change report has exactly level, findings, followThrough and evidenceRefs plus optional spend.", method: "test", notProven: "Held landings recorded by a binary whose state shard is unreadable, which the verified state read reports rather than listing.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-09", establishes: "The retro level boundary keeps window collection refused and adds no collector or registry kind for the scoped window listing.", observable: "The retro collect command result for --level window, the report level acceptance and the declared retro contract vocabularies.", predicate: "collect --level window refuses input.value.rejected before any source read with the owning story hint; report accepts change and window only; no retro registry kind or evidence source is added; the change level report remains four-key.", method: "test", notProven: "A later change that promotes full R4 collection, which this contract only keeps out of this change's scope.", test: "TC-09", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-10", criterion: "AC-10", establishes: "The new record kind and additive waiver fields validate and route to the change shard with route counts moved to 63 and 15 and config count 135.", observable: "The state store append and read of a held-landing record and a legacy and extended waiver record, the shard routing counts, and the operator contract baseline capture.", predicate: "The held-landing record validates only with its closed key set and lands in the change shard under merge.held-landing:; a legacy waiver record validates unchanged and the extended waiver validates; STATE_ROUTED_KIND_COUNT is 63, STATE_CHANGE_SHARD_KINDS has length 15, and configurationKeyCount is 135.", method: "test", notProven: "Cross-version downgrade reads of a new shard record by an older binary, which the additive contract records as a residual rather than proves.", test: "TC-10", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-11", criterion: "AC-11", establishes: "CI class refusal reuses the delivered merge.waiver-unauthorized row with additive closed tokens and no new row or domain kind.", observable: "The error table row, the merge refusal envelope for class own and missing fix ticket, and the documented row remediation.", predicate: "The emitted code is merge.waiver-unauthorized with its delivered row fields and exit, the refusal reason set adds own-failure-class, fix-ticket-required, reason-required and fix-ticket-listing-unsupported, error row count is unchanged, and the documented remediation names non-own class and fix-ticket listing.", method: "test", notProven: "A caller that reads only the exit code and ignores the reason token, which the closed token contract cannot prevent.", test: "TC-11", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-12", criterion: "AC-12", establishes: "The reconciled current truth and minor changeset state the budget, classifier, projections, waiver policy, wake and window report.", observable: "The documentation conformance suite over the ten named spec pages, four command references and the changeset file.", predicate: "Each page and reference carries its assigned statement and vocabulary; the changeset names a minor release; the conformance suite exits 0.", method: "test", notProven: "A future page contradicting this one without a change record, which the conformance suite cannot pre-empt.", test: "TC-12", expectedOnBase: "red", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/structure/config-contract.test.ts", case: "merge.held-landing-budget is typed as number seconds, absent resolves to 1800, negative and non-finite values are refused config.value.invalid, and a held episode anchors heldSince at first red per head and clears once on green"}
+    - {id: "TC-02", path: "tests/behaviour/merge-classification.test.ts", case: "the closed CI failure classifier returns the expected class and basis for every AC-02 vector, applies infrastructure then systemic then flaky then own precedence, and falls back to own with basis unavailable-own when evidence is absent or truncated"}
+    - {id: "TC-03", path: "tests/behaviour/board-lanes.test.ts", case: "the board renders the HELD section after LANES with state held, headSha, heldSince, ageMs, budgetSeconds, failingChecks, failureClass and optional wakeQuestionId, honors its caps and omittedBySection.held, keeps the five delivered section labels and rows, and omits cleared or absent held records"}
+    - {id: "TC-04", path: "tests/behaviour/lanes.test.ts", case: "lanes show and lanes list project a held landing as state held with the bounded held block and counts.held, keep failed, parked and delivering precedence, return the prior state on a cleared record or new head, and render byte-identically with no held record"}
+    - {id: "TC-05", path: "tests/behaviour/merge-waivers.test.ts", case: "merge --waive ci-green accepts systemic, flaky and infrastructure with a resolvable principal, non-empty reason and fix ticket, records checks, failureClass and fixTicket, refuses own with merge.waiver-unauthorized own-failure-class, refuses missing principal, reason or fix ticket with no record, and keeps owner-gate waiver shape and policy unchanged"}
+    - {id: "TC-06", path: "tests/behaviour/merge-production-composition.test.ts", case: "an authorized CI waiver writes one bounded fix-ticket listing comment carrying change ref, authorizer, authorizedAt, failureClass, failing checks, fixTicket and reason before the waiver record and landing, an adapter without write-comment refuses fix-ticket-listing-unsupported, and a failed comment write leaves no waiver record and no landing"}
+    - {id: "TC-07", path: "tests/behaviour/coordinator-tick.test.ts", case: "at budget one deterministic decision-needed question is appended with class, bounded checks and the three ordered actions, repeat or recovery appends no second question, the held record carries the wake reference, the coordinator audience yields one coordinator.wake record, the owner audience yields one owner ask, and green before budget appends none"}
+    - {id: "TC-08", path: "tests/behaviour/retro-report.test.ts", case: "retro report --level window returns heldLandings with one entry per episode carrying ref, headSha, heldSince, ageMs, failureClass, failingChecks, status and optional wakeQuestionId sorted by heldSince then ref, while a change report keeps exactly the four delivered keys plus optional spend"}
+    - {id: "TC-09", path: "tests/behaviour/retro-levels.test.ts", case: "retro collect --level window still refuses input.value.rejected with the owning story hint before any read, report accepts change and window only, and no retro registry kind or evidence source is added"}
+    - {id: "TC-10", path: "tests/structure/state-shard-routing.test.ts", case: "a merge.held-landing record validates only with its closed key set and routes to the change shard under merge.held-landing:, a legacy and an extended waiver record validate, STATE_ROUTED_KIND_COUNT is 63, STATE_CHANGE_SHARD_KINDS has length 15, and the operator configuration key count is 135"}
+    - {id: "TC-11", path: "tests/structure/merge-refusal-rows.test.ts", case: "merge.refusal uses the delivered merge.waiver-unauthorized row fields and exit, the closed refusal token set adds the four CI tokens, no new error row or domain kind exists, and the documented remediation names non-own class and fix-ticket listing"}
+    - {id: "TC-12", path: "tests/checks/doc-conformance.test.ts", case: "the ten named spec pages and four command references state the budget, classifier, held projections, waiver policy and listing, wake, record routing and window report, and the minor changeset names the changed packages"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Declare the held landing budget and failure classes"
+      goal: "The merge configuration branch carries merge.held-landing-budget, the state layer routes the new merge.held-landing change-shard kind with its closed validator, the closed CI failure class vocabulary and pure held-landing helpers exist as data-only contracts with a pure classification function, and the pinned config, shard, export and inventory baselines move."
+      criteria: ["AC-01", "AC-10"]
+      paths:
+        - "packages/core/src/contracts/merge.ts"
+        - "packages/core/src/contracts/state-shard.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/config/catalog.ts"
+        - "packages/core/src/config/defaults.ts"
+        - {path: "packages/core/src/domain/merge-held-landing.ts", edit: "add"}
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/core/src/state/merge.ts"
+        - "packages/core/src/state/shard/routing.ts"
+        - "packages/core/src/state/index.ts"
+        - "tests/structure/merge-contract.test.ts"
+        - "tests/structure/config-contract.test.ts"
+        - "tests/behaviour/config-schema.test.ts"
+        - "tests/structure/state-shard-routing.test.ts"
+        - "tests/structure/state-shard-scope-boundaries.test.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - {path: "tests/structure/port-contract-inventory.test.ts", access: "read"}
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
+        - "tests/checks/operator-contract-invariance.test.ts"
+      steps:
+        - id: "PH-01-S01"
+          action: "Declare merge.held-landing-budget with default 1800 seconds in the merge contract and typed catalog, validate it as a finite non-negative number at merge config read, and raise the operator configuration key count pin to 135"
+          verify: [{cite: "cmd-config"}, {cite: "cmd-merge-contract"}]
+        - id: "PH-01-S02"
+          action: "Declare the closed CI failure classes, the held-landing record kind and schema, and the additive waiver fields and refusal tokens in the merge contract, register the merge.held-landing key prefix and validator in the merge ledger and shard routing, and move the routed kind count to 63 and change-shard count to 15"
+          verify: [{cite: "cmd-shard"}, {cite: "cmd-merge-contract"}]
+        - id: "PH-01-S03"
+          action: "Add the pure classification function and held budget evaluation helpers in one new domain module, register the exports at the domain and package roots, and update the content and port-contract inventories and operator baseline"
+          verify: [{cite: "cmd-shard"}, {gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-config"}, {cite: "cmd-merge-contract"}, {cite: "cmd-shard"}, {gate: "ts-typecheck"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Derive held landing state and failure classification"
+      goal: "One held-landing evaluation service appends and reads merge.held-landing records with the injected clock and bounded evidence, verify gates records held state and classification on a failing ci-green and clears it on green, and classification evidence degrades to own without blocking."
+      criteria: ["AC-01", "AC-02"]
+      paths:
+        - "packages/core/src/contracts/merge.ts"
+        - "packages/core/src/domain/merge-held-landing.ts"
+        - {path: "packages/core/src/app/merge-held-landing.ts", edit: "add"}
+        - "packages/core/src/app/index.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/core/src/state/merge.ts"
+        - "packages/cli/src/commands/verify-gates.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "tests/behaviour/merge-classification.test.ts"
+        - "tests/behaviour/verify-gates-ci.test.ts"
+        - "tests/fixtures/merge/harness.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - {path: "tests/structure/port-contract-inventory.test.ts", access: "read"}
+      steps:
+        - id: "PH-02-S01"
+          action: "Implement the held-landing evaluation service over injected clock, store and evidence ports so first red anchors heldSince per head, same-head observations advance age, a new head starts an episode and green appends one cleared record"
+          verify: [{cite: "cmd-held"}]
+        - id: "PH-02-S02"
+          action: "Implement the bounded classification evidence reader and wire it into the shared classifier so each AC-02 vector yields the declared class and unavailable or truncated evidence yields own with basis unavailable-own"
+          verify: [{cite: "cmd-held"}]
+        - id: "PH-02-S03"
+          action: "Wire the held-landing evaluation into the verify gates runtime and production composition after a recorded ci-green failure and on a green ci-green, appending no wake at this phase"
+          verify: [{cite: "cmd-held"}, {gate: "ts-typecheck"}]
+        - id: "PH-02-S04"
+          action: "Add the new app and domain files to the content inventory and exports fixtures and keep the pure domain module free of I/O, clock, randomness and environment access"
+          verify: [{gate: "ts-invariants"}, {cite: "cmd-held"}]
+      verify: [{cite: "cmd-held"}, {gate: "ts-typecheck"}, {gate: "ts-test"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Implement board and lanes held landing projections"
+      goal: "The board gains its additive HELD section and lanes gains the closed held state with its bounded detail block and count, both folding the recorded held-landing state with live age from the injected clock and preserving every delivered section and state."
+      criteria: ["AC-03", "AC-04"]
+      paths:
+        - "packages/core/src/contracts/owner-gate-sla.ts"
+        - "packages/core/src/domain/owner-gate-sla.ts"
+        - "packages/core/src/contracts/queue.ts"
+        - "packages/core/src/domain/queue-lanes.ts"
+        - "packages/cli/src/commands/board.ts"
+        - "packages/cli/src/commands/lanes.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "tests/behaviour/board-lanes.test.ts"
+        - "tests/behaviour/board-sections.test.ts"
+        - "tests/behaviour/board-bounds.test.ts"
+        - "tests/behaviour/board-byte-guard.test.ts"
+        - "tests/behaviour/board-rows.test.ts"
+        - "tests/behaviour/lanes.test.ts"
+        - "tests/structure/board-contract.test.ts"
+        - "tests/structure/owner-gate-sla-contract.test.ts"
+        - "tests/structure/queue-scheduling-contract.test.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
+      steps:
+        - id: "PH-03-S01"
+          action: "Add the additive board held row and section after lanes with its row cap, human cap, omission counter and byte-guard drop slot, keeping every delivered section label, order and row shape"
+          verify: [{cite: "cmd-board"}]
+        - id: "PH-03-S02"
+          action: "Wire held-landing records into the board repository facts with live age computed from heldSince and the injected clock, and keep cleared or absent records row-free"
+          verify: [{cite: "cmd-board"}]
+        - id: "PH-03-S03"
+          action: "Add the closed held lane state, counts.held and bounded optional held block, fold the held join onto existing lane rows with failed, parked and delivering precedence, and update lanes render and show handling"
+          verify: [{cite: "cmd-lanes"}]
+        - id: "PH-03-S04"
+          action: "Extend the board and lanes suites for the held rows, caps, byte guard, human render and state precedence, and keep board write discipline unchanged with no new board write"
+          verify: [{cite: "cmd-board"}, {cite: "cmd-lanes"}, {gate: "ts-test"}]
+      verify: [{cite: "cmd-board"}, {cite: "cmd-lanes"}, {gate: "ts-test"}, {gate: "ts-typecheck"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Implement CI-failure waiver and fix-ticket listing"
+      goal: "The merge command accepts CI-failure waivers for non-own classes with principal, reason and fix-ticket reference, refuses own through the delivered row with additive tokens, records the audited waiver fields, and writes one bounded listing comment to the fix ticket before the waiver record and landing."
+      criteria: ["AC-05", "AC-06", "AC-11"]
+      paths:
+        - "packages/core/src/contracts/merge.ts"
+        - "packages/core/src/contracts/error-table.ts"
+        - "packages/core/src/domain/merge-waiver.ts"
+        - "packages/core/src/domain/merge-transaction.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/core/src/state/merge.ts"
+        - "packages/cli/src/commands/merge.ts"
+        - "packages/cli/src/output/merge-text.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "tests/behaviour/merge-waivers.test.ts"
+        - "tests/behaviour/merge-refusal-surface.test.ts"
+        - "tests/behaviour/merge-refusal-taxonomy.test.ts"
+        - "tests/behaviour/merge-production-composition.test.ts"
+        - "tests/fixtures/merge/harness.ts"
+        - "tests/structure/merge-refusal-rows.test.ts"
+        - "tests/structure/merge-contract.test.ts"
+        - "tests/structure/error-table.test.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - {path: "tests/structure/port-contract-inventory.test.ts", access: "read"}
+      steps:
+        - id: "PH-04-S01"
+          action: "Extend the waiver declaration, record and refusal vocabulary with fixTicket, checks, failureClass, the four additive refusal tokens and the ci-green class policy, reusing the existing merge.waiver-unauthorized row and updating its remediation without adding a row or domain kind"
+          verify: [{cite: "cmd-waivers"}]
+        - id: "PH-04-S02"
+          action: "Add the --waive-fix-ticket flag and ci-green requirement grammar, carry the classifier result and failing checks into waiver authorization and recording, and refuse own for every principal with no record"
+          verify: [{cite: "cmd-waivers"}]
+        - id: "PH-04-S03"
+          action: "Add one bounded fix-ticket comment write port and production wiring over the composed adapter declared write-comment capability, writing the listing before the waiver append and refusing unsupported or failed writes with no record and no landing"
+          verify: [{cite: "cmd-waivers"}]
+        - id: "PH-04-S04"
+          action: "Prove the non-own accept, own refusal, missing-field refusals, additive record validation, legacy owner-gate compatibility, listing order and unsupported or failed listing paths in the named suites"
+          verify: [{cite: "cmd-waivers"}, {gate: "ts-test"}]
+      verify: [{cite: "cmd-waivers"}, {gate: "ts-test"}, {gate: "ts-typecheck"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-05"
+      title: "Implement the budget wake and retro window listing"
+      goal: "A held landing at or past budget appends exactly one deterministic decision-needed wake question with checks, class and three actions delivered once through the existing wake path, and retro report --level window lists every held landing episode with age and class while collect and change report boundaries stay intact; the minor changeset lands before any aggregate gate."
+      criteria: ["AC-07", "AC-08", "AC-09", "AC-12"]
+      paths:
+        - "packages/core/src/contracts/retro.ts"
+        - "packages/core/src/domain/merge-held-landing.ts"
+        - "packages/core/src/domain/retro.ts"
+        - "packages/core/src/state/merge.ts"
+        - "packages/cli/src/commands/coordinator-loop.ts"
+        - "packages/cli/src/commands/retro.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - {path: ".changeset/gh-568-held-landing-budget-minor.md", edit: "add"}
+        - "tests/behaviour/coordinator-tick.test.ts"
+        - "tests/behaviour/merge-classification.test.ts"
+        - "tests/behaviour/retro-report.test.ts"
+        - "tests/behaviour/retro-levels.test.ts"
+        - "tests/structure/retro-contract.test.ts"
+        - "tests/checks/doc-conformance.test.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/inventory.json"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - {path: "tests/structure/port-contract-inventory.test.ts", access: "read"}
+      steps:
+        - id: "PH-05-S01"
+          action: "Implement the deterministic wake question composition and held-landing wake recording, wire the evaluation into the coordinator tick and owner audience surface, and prove one question and one coordinator wake across repeat, recovery and green-before-budget cases"
+          verify: [{cite: "cmd-wake"}]
+        - id: "PH-05-S02"
+          action: "Extend the retro report level validation for window, add the additive heldLandings listing sorted by heldSince then ref, keep change report four keys plus optional spend, and keep collect window refusal and the owning story hint"
+          verify: [{cite: "cmd-retro"}]
+        - id: "PH-05-S03"
+          action: "Add the minor changeset naming the changed packages and update the documentation conformance expectations for the reconciled pages in the test file, leaving doc edits to the doc-syncer phase"
+          verify: [{cite: "cmd-retro"}, {gate: "ts-test"}]
+        - id: "PH-05-S04"
+          action: "Update content, export and port-contract inventory fixtures for the new retro report field and exports and run the aggregate dry gate only after the changeset and tests are in place"
+          verify: [{gate: "ts-invariants"}, {gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-wake"}, {cite: "cmd-retro"}, {gate: "ts-test"}, {gate: "ts-typecheck"}]
+      dependsOn: ["PH-03", "PH-04"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-06"
+      title: "Reconcile the current truth and publish the release"
+      goal: "The ten current-truth spec pages and four command references state the budget, classifier, held projections, waiver policy and listing, wake, record routing and window report exactly as implemented, and the documentation conformance gate passes on the reconciled tree."
+      criteria: ["AC-12"]
+      paths:
+        - "doc/spec/features/feature-merge-verify-deploy.md"
+        - "doc/spec/features/feature-verify-gates.md"
+        - "doc/spec/features/feature-board.md"
+        - "doc/spec/features/feature-scheduling-engine.md"
+        - "doc/spec/features/feature-retro-pipeline.md"
+        - "doc/spec/features/feature-state-layer.md"
+        - "doc/spec/features/feature-result-contract.md"
+        - "doc/spec/features/feature-config-layer.md"
+        - "doc/spec/features/feature-coordinator-supervision.md"
+        - "doc/spec/features/feature-autonomous-delivery.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/merge.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/lanes.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/retro.md"
+        - "doc/planning/oss-tooling/milestones/m2/commands/board.md"
+      steps:
+        - id: "PH-06-S01"
+          action: "State the held budget, classifier precedence, held record routing and additive waiver refusal tokens and fields in the merge, verify-gates, state-layer, result-contract and config-layer pages and the merge command reference"
+          verify: [{cite: "cmd-docs"}]
+        - id: "PH-06-S02"
+          action: "State the board HELD section, lanes held state and detail block, merge-authority wake behavior and scoped retro window listing in the board, scheduling-engine, retro-pipeline, coordinator-supervision and autonomous-delivery pages and the lanes, retro and board command references"
+          verify: [{cite: "cmd-docs"}]
+        - id: "PH-06-S03"
+          action: "Run the documentation conformance gate and confirm the changeset already names a minor release with no deliverable page contradicting the implemented behavior"
+          verify: [{cite: "cmd-docs"}, {gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-docs"}, {gate: "ts-aggregate"}]
+      dependsOn: ["PH-05"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+  commands:
+    - {name: "cmd-merge-contract", spec: {argv: ["bun", "test", "tests/structure/merge-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-config", spec: {argv: ["bun", "test", "tests/structure/config-contract.test.ts", "tests/behaviour/config-schema.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-shard", spec: {argv: ["bun", "test", "tests/structure/state-shard-routing.test.ts", "tests/structure/state-shard-scope-boundaries.test.ts", "tests/structure/content-inventory.test.ts", "tests/checks/operator-contract-invariance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-held", spec: {argv: ["bun", "test", "tests/behaviour/merge-classification.test.ts", "tests/behaviour/verify-gates-ci.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-board", spec: {argv: ["bun", "test", "tests/behaviour/board-lanes.test.ts", "tests/behaviour/board-sections.test.ts", "tests/behaviour/board-bounds.test.ts", "tests/behaviour/board-byte-guard.test.ts", "tests/behaviour/board-rows.test.ts", "tests/structure/board-contract.test.ts", "tests/structure/owner-gate-sla-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-lanes", spec: {argv: ["bun", "test", "tests/behaviour/lanes.test.ts", "tests/structure/queue-scheduling-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-waivers", spec: {argv: ["bun", "test", "tests/behaviour/merge-waivers.test.ts", "tests/behaviour/merge-refusal-surface.test.ts", "tests/behaviour/merge-refusal-taxonomy.test.ts", "tests/behaviour/merge-production-composition.test.ts", "tests/structure/merge-refusal-rows.test.ts", "tests/structure/error-table.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-wake", spec: {argv: ["bun", "test", "tests/behaviour/coordinator-tick.test.ts", "tests/behaviour/merge-classification.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-retro", spec: {argv: ["bun", "test", "tests/behaviour/retro-report.test.ts", "tests/behaviour/retro-levels.test.ts", "tests/structure/retro-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: []
+  removed: []
+  risks: []
+notes:
+  - {name: "budget-and-classification", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "The budget key is merge.held-landing-budget in seconds with default 1800 and >= at-bound. Held age is nowMs minus the persisted heldSince at the current head; a changed head starts a new episode and a green observation appends one cleared record and no further green records. Classification is pure over a bounded evidence bundle: workflowStartFailed gives infrastructure; a failing check matching an integration-branch or other-open-PR same-name failure gives systemic; a failing check in rerunPassedChecks gives flaky; otherwise own. Precedence is infrastructure then systemic then flaky then own. A failed, timed-out or truncated evidence read yields own with basis unavailable-own and never upgrades the class. Check names are bounded by the declared check-name cap and provider reads use only the bounded existing pipeline and check-run surfaces."}
+  - {name: "surfaces-and-baselines", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "The new record kind merge.held-landing is a change-shard kind with payload delivery.merge.held-landing.v1 and key prefix merge.held-landing:, moving routed kind count 62 to 63 and change-shard count 14 to 15; update the state-layer page, shard routing and scope-boundary suites and the content and port-contract inventories. The board keeps delivery.board.v1 and adds only the held array, cap, omission counter and drop slot after lanes; lanes adds closed state held, counts.held and an optional bounded held block while keeping failed, parked and delivering precedence. The merge waiver record stays delivery.merge.waiver.v1 with additive checks, failureClass and fixTicket, refusal reuses merge.waiver-unauthorized with four additive tokens, and no error row or domain kind is added. Configuration key count moves 134 to 135. A minor changeset lands in the coder phase before any aggregate gate; the doc-syncer phase edits only doc paths after tests and changeset exist."}
+  - {name: "test-extension-rule", readBy: ["coder", "reviewer"], text: "Every proof test path exists on the base and this change adds its cases to that file; no new test suite file is cited. The cited commands run the exact existing paths and pass on the base before the change. The wake question text is bounded to the delivered 120 characters and options to 60, so the full bounded checks list lives on the merge.held-landing record while the question names class and bounded checks; options are exactly resume lane with CI result, waive with fix ticket as reference and wait for named fix. Window collect keeps its owning-story refusal while report --level window lists held landings only."}
