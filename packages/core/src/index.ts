@@ -2378,6 +2378,44 @@ export {
 // GH-422 DEC-3/DM-2: the agent-keyed binding variable derivation (the same
 // token rule the seat-keyed name uses), exported at the package root for the
 // invariant and the composition.
+export {
+  type CiFailureClassification,
+  type CiFailureEvidenceBundle,
+  classifyCiFailure,
+  heldLandingAgeMs,
+  heldLandingBudgetMs,
+  heldLandingWakeQuestionId,
+  isCiFailureEvidenceIncomplete,
+  isHeldBudgetDue,
+  isHeldEvidenceFresh,
+  MERGE_EVIDENCE_READ_ORDER,
+  type MergeEvidenceRequestPlan,
+  mergeEvidenceRequestPlan,
+  resolveHeldLandingBudgetSeconds,
+} from "./domain/merge-held-landing.js";
+export {
+  CI_EVIDENCE_BASE_FAILURE_LIMIT,
+  CI_EVIDENCE_PEER_PR_LIMIT,
+  CI_FAILURE_CLASSES,
+  CI_FAILURE_CLASSIFIER_BASES,
+  HELD_EVIDENCE_REFRESH_MS,
+  MERGE_EVIDENCE_ATTEMPT_LIMIT,
+  MERGE_EVIDENCE_MAX_REQUESTS,
+  MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET,
+  MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT,
+  MERGE_HELD_LANDING_BUDGET_DEFAULT_SECONDS,
+  MERGE_HELD_LANDING_BUDGET_KEY,
+  MERGE_HELD_LANDING_RECORD_KIND,
+  MERGE_HELD_LANDING_SCHEMA,
+  MERGE_HELD_LANDING_STATUSES,
+  MERGE_WAIVER_REFUSAL_REASONS,
+  RETRO_MAX_HELD_EPISODES,
+  type CiFailureClass,
+  type CiFailureClassifierBasis,
+  type MergeHeldLandingRecord,
+  type MergeHeldLandingStatus,
+  type MergeHeldLandingWake,
+} from "./contracts/index.js";
 export { envRecordNameForAgent } from "./provider/profile-env-record.js";
 // GH-299: the verified metrics read composition over the delivered seams.
 export {

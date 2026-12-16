@@ -368,6 +368,8 @@ const MERGE_BRANCH = {
         artifacts: { type: "array", items: { type: "string" } },
       },
     },
+    // GH-568: the held-landing budget in seconds; defaults to 1800.
+    "held-landing-budget": { type: "number" },
   },
 } as const satisfies CatalogField;
 

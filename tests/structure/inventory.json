@@ -163,8 +163,8 @@
     "src/domain/commit-safety.ts",
     "src/domain/commit-skeleton.ts",
     "src/domain/commit-staging.ts",
-    "src/domain/compaction.ts",
     "src/domain/commit-transport.ts",
+    "src/domain/compaction.ts",
     "src/domain/context-bundle.ts",
     "src/domain/contract-compact-form.ts",
     "src/domain/contract-compatibility.ts",
@@ -258,6 +258,7 @@
     "src/domain/merge-contract-metadata.ts",
     "src/domain/merge-freshness.ts",
     "src/domain/merge-gate-set.ts",
+    "src/domain/merge-held-landing.ts",
     "src/domain/merge-landing-subject.ts",
     "src/domain/merge-probe.ts",
     "src/domain/merge-transaction.ts",
@@ -629,7 +630,11 @@
     "src/output/protocol.ts",
     "src/serve.ts"
   ],
-  "opencode": ["src/commands/index.ts", "src/index.ts", "src/output/index.ts"],
+  "opencode": [
+    "src/commands/index.ts",
+    "src/index.ts",
+    "src/output/index.ts"
+  ],
   "testkit": [
     "src/commit/git-repo.ts",
     "src/commit/index.ts",

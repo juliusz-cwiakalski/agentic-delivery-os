@@ -9,8 +9,13 @@
  * existing record kind, read, or schema version is touched.
  */
 import {
+  CI_FAILURE_CLASSES,
+  CI_FAILURE_CLASSIFIER_BASES,
   MERGE_GATE_VERIFICATION_RECORD_KIND,
   MERGE_GATE_VERIFICATION_SCHEMA,
+  MERGE_HELD_LANDING_RECORD_KIND,
+  MERGE_HELD_LANDING_SCHEMA,
+  MERGE_HELD_LANDING_STATUSES,
   MERGE_POST_LANDING_STATUSES,
   MERGE_POST_LANDING_STEP_IDS,
   MERGE_TRANSACTION_RECORD_KIND,
@@ -20,6 +25,7 @@ import {
   MERGE_WAIVER_SCHEMA,
   type MergeGateVerdictRecord,
   type MergeGateVerificationRecord,
+  type MergeHeldLandingRecord,
   type MergeLandingEvidence,
   type MergePostLandingStatus,
   type MergeRefreshEvidence,
@@ -41,6 +47,8 @@ export const MERGE_GATE_VERIFICATION_RECORD_KEY_PREFIX = "merge.gate-verificatio
 export const MERGE_WAIVER_RECORD_KEY_PREFIX = "merge.waiver:" as const;
 /** The transaction ledger's declared record-key prefix (per change ref). */
 export const MERGE_TRANSACTION_RECORD_KEY_PREFIX = "merge.transaction:" as const;
+/** The held-landing ledger's declared record-key prefix (per change ref). */
+export const MERGE_HELD_LANDING_RECORD_KEY_PREFIX = "merge.held-landing:" as const;
 
 /** One idempotent append outcome: the landed record plus release evidence. */
 export type MergeStateAppend = {
@@ -104,7 +112,42 @@ const WAIVER_KEYS = [
   "authorizer",
   "authorizedAt",
   "reason",
+  "checks",
+  "failureClass",
+  "fixTicket",
 ] as const;
+const HELD_LANDING_KEYS = [
+  "schema",
+  "changeRef",
+  "headSha",
+  "heldSince",
+  "observedAt",
+  "ageMs",
+  "budgetSeconds",
+  "failingChecks",
+  "failureClass",
+  "classificationBasis",
+  "status",
+  "recordedAt",
+  "wakeQuestionId",
+  "wake",
+  "wokenAt",
+] as const;
+const HELD_LANDING_REQUIRED_KEYS = [
+  "schema",
+  "changeRef",
+  "headSha",
+  "heldSince",
+  "observedAt",
+  "ageMs",
+  "budgetSeconds",
+  "failingChecks",
+  "failureClass",
+  "classificationBasis",
+  "status",
+  "recordedAt",
+] as const;
+const HELD_WAKE_KEYS = ["questionId", "wokenAt"] as const;
 const TRANSACTION_KEYS = [
   "schema",
   "changeRef",
@@ -183,7 +226,63 @@ const isWaiver = (value: unknown): value is MergeWaiverRecord => {
   if (!isNonEmptyString(value.gateClass)) return false;
   if (!isNonEmptyString(value.authorizer)) return false;
   if (!isNonEmptyString(value.authorizedAt)) return false;
-  return value.reason === undefined || typeof value.reason === "string";
+  if (value.reason !== undefined && typeof value.reason !== "string") return false;
+  if (value.checks !== undefined && !stringList(value.checks)) return false;
+  if (
+    value.failureClass !== undefined &&
+    (typeof value.failureClass !== "string" ||
+      !(CI_FAILURE_CLASSES as readonly string[]).includes(value.failureClass))
+  )
+    return false;
+  return value.fixTicket === undefined || isNonEmptyString(value.fixTicket);
+};
+
+const isHeldWake = (value: unknown): boolean =>
+  isRecord(value) &&
+  hasOnlyKeys(value, HELD_WAKE_KEYS) &&
+  isNonEmptyString(value.questionId) &&
+  isNonEmptyString(value.wokenAt);
+
+const isHeldLanding = (value: unknown): value is MergeHeldLandingRecord => {
+  if (!isRecord(value) || !hasOnlyKeys(value, HELD_LANDING_KEYS)) return false;
+  if (!hasEveryKey(value, HELD_LANDING_REQUIRED_KEYS)) return false;
+  if (value.schema !== MERGE_HELD_LANDING_SCHEMA) return false;
+  if (!isNonEmptyString(value.changeRef)) return false;
+  if (!isNonEmptyString(value.headSha)) return false;
+  if (!isNonEmptyString(value.heldSince)) return false;
+  if (!isNonEmptyString(value.observedAt)) return false;
+  if (
+    typeof value.ageMs !== "number" ||
+    !Number.isFinite(value.ageMs) ||
+    value.ageMs < 0
+  )
+    return false;
+  if (
+    typeof value.budgetSeconds !== "number" ||
+    !Number.isFinite(value.budgetSeconds) ||
+    value.budgetSeconds < 0
+  )
+    return false;
+  if (!stringList(value.failingChecks)) return false;
+  if (
+    typeof value.failureClass !== "string" ||
+    !(CI_FAILURE_CLASSES as readonly string[]).includes(value.failureClass)
+  )
+    return false;
+  if (
+    typeof value.classificationBasis !== "string" ||
+    !(CI_FAILURE_CLASSIFIER_BASES as readonly string[]).includes(value.classificationBasis)
+  )
+    return false;
+  if (
+    typeof value.status !== "string" ||
+    !(MERGE_HELD_LANDING_STATUSES as readonly string[]).includes(value.status)
+  )
+    return false;
+  if (!isNonEmptyString(value.recordedAt)) return false;
+  if (value.wakeQuestionId !== undefined && !isNonEmptyString(value.wakeQuestionId)) return false;
+  if (value.wake !== undefined && !isHeldWake(value.wake)) return false;
+  return value.wokenAt === undefined || isNonEmptyString(value.wokenAt);
 };
 
 /**
@@ -256,6 +355,9 @@ const waiverPayload = (record: MergeWaiverRecord): StateJsonValue =>
   record as unknown as StateJsonValue;
 
 const transactionPayload = (record: MergeTransactionRecord): StateJsonValue =>
+  record as unknown as StateJsonValue;
+
+const heldLandingPayload = (record: MergeHeldLandingRecord): StateJsonValue =>
   record as unknown as StateJsonValue;
 
 type ReadSpec<T> = {
@@ -365,6 +467,10 @@ export const mergeWaiverRecordKey = (changeRef: string): string =>
 export const mergeTransactionRecordKey = (changeRef: string): string =>
   `${MERGE_TRANSACTION_RECORD_KEY_PREFIX}${changeRef}`;
 
+/** The store-scoped held-landing key (one append-only history per change ref). */
+export const mergeHeldLandingRecordKey = (changeRef: string): string =>
+  `${MERGE_HELD_LANDING_RECORD_KEY_PREFIX}${changeRef}`;
+
 /** Read every verified gate-verification record for one change ref, oldest first. */
 export const readMergeGateVerifications = (
   store: StateStorePort,
@@ -429,6 +535,48 @@ export const readMergeTransactions = (
     isRecord: isTransaction,
   });
 
+/** Read every verified held-landing record for one change ref, oldest first. */
+export const readMergeHeldLandings = (
+  store: StateStorePort,
+  changeRef: string,
+): MergeStateRead<MergeHeldLandingRecord> =>
+  readMergeRecords(store, changeRef, {
+    prefix: MERGE_HELD_LANDING_RECORD_KEY_PREFIX,
+    kind: MERGE_HELD_LANDING_RECORD_KIND,
+    schema: MERGE_HELD_LANDING_SCHEMA,
+    isRecord: isHeldLanding,
+  });
+
+/** Read every verified held-landing record across all change refs. */
+export const readAllMergeHeldLandings = (
+  store: StateStorePort,
+): MergeStateRead<MergeHeldLandingRecord> => {
+  const verified = store.readRecords();
+  if (!verified.ok) {
+    return {
+      ok: false,
+      reason: stateFailureReason(verified.error.code),
+      code: verified.error.code,
+    };
+  }
+  const records: MergeHeldLandingRecord[] = [];
+  for (const ledgerRecord of verified.value.records) {
+    if (!ledgerRecord.key.startsWith(MERGE_HELD_LANDING_RECORD_KEY_PREFIX)) continue;
+    if (ledgerRecord.kind !== MERGE_HELD_LANDING_RECORD_KIND) return torn();
+    const payload = ledgerRecord.payload;
+    if (!isRecord(payload)) return torn();
+    if (payload.schema !== MERGE_HELD_LANDING_SCHEMA) return incompatible();
+    if (!isHeldLanding(payload)) return torn();
+    records.push(payload);
+  }
+  return {
+    ok: true,
+    verifiedEmpty: records.length === 0,
+    records,
+    evidence: verified.value.evidence,
+  };
+};
+
 /** Append one fenced, post-append-verified gate-verification record. */
 export const appendMergeGateVerification = (
   store: StateStorePort,
@@ -455,6 +603,20 @@ export const appendMergeWaiver = (
     payload: waiverPayload(request.record),
     fenceToken: request.fenceToken,
     equals: isWaiver,
+  });
+
+/** Append one fenced, post-append-verified held-landing record. */
+export const appendMergeHeldLanding = (
+  store: StateStorePort,
+  request: { readonly record: MergeHeldLandingRecord; readonly fenceToken: string },
+): StateResult<MergeStateAppend> =>
+  appendMergeRecord(store, {
+    kind: MERGE_HELD_LANDING_RECORD_KIND,
+    recordKey: mergeHeldLandingRecordKey(request.record.changeRef),
+    record: request.record,
+    payload: heldLandingPayload(request.record),
+    fenceToken: request.fenceToken,
+    equals: isHeldLanding,
   });
 
 /** Append one fenced, post-append-verified transaction record. */

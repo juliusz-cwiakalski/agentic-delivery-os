@@ -176,7 +176,7 @@ describe("TC-ENGINE-050 the production dry run is real, declared, and honest", (
     }
   });
 
-  test("the configuration branch exposes exactly the three declared keys", async () => {
+  test("the configuration branch exposes exactly the four declared keys", async () => {
     const { readFileSync } = await import("node:fs");
     const catalog = readFileSync(
       join(process.cwd(), "packages/core/src/config/catalog.ts"),
@@ -188,7 +188,12 @@ describe("TC-ENGINE-050 the production dry run is real, declared, and honest", (
         .slice(0, branch.indexOf("} as const satisfies"))
         .matchAll(/^\s{4}"?([a-z-]+)"?: \{/gmu),
     ].map((match) => match[1]);
-    expect(keys).toEqual(["gate-freshness", "gates", "deploy-expectations"]);
+    expect(keys).toEqual([
+      "gate-freshness",
+      "gates",
+      "deploy-expectations",
+      "held-landing-budget",
+    ]);
     for (const forbidden of ["owner-principal", "branch-name", "base-ref"]) {
       expect(catalog).not.toContain(forbidden);
     }

@@ -122,6 +122,60 @@ export const MERGE_GATE_FRESHNESS_KEY = "merge.gate-freshness" as const;
 /** The shipped freshness bound: 1800 seconds (30 minutes). */
 export const MERGE_GATE_FRESHNESS_DEFAULT_SECONDS = 1800 as const;
 
+/** The held-landing budget configuration key (GH-568 AC-01). */
+export const MERGE_HELD_LANDING_BUDGET_KEY = "merge.held-landing-budget" as const;
+
+/** The shipped held-landing budget default: 1800 seconds (30 minutes). */
+export const MERGE_HELD_LANDING_BUDGET_DEFAULT_SECONDS = 1800 as const;
+
+/** The closed CI failure class vocabulary, in precedence order (GH-568 AC-02). */
+export const CI_FAILURE_CLASSES = ["own", "systemic", "flaky", "infrastructure"] as const;
+export type CiFailureClass = (typeof CI_FAILURE_CLASSES)[number];
+
+/** The two classification bases: observed evidence, or unavailable own fallback. */
+export const CI_FAILURE_CLASSIFIER_BASES = ["observed", "unavailable-own"] as const;
+export type CiFailureClassifierBasis = (typeof CI_FAILURE_CLASSIFIER_BASES)[number];
+
+/** The held-landing record kind (GH-568 AC-01, EVT). */
+export const MERGE_HELD_LANDING_RECORD_KIND = "merge.held-landing" as const;
+/** The held-landing payload schema identifier (GH-568 AC-01). */
+export const MERGE_HELD_LANDING_SCHEMA = "delivery.merge.held-landing.v1" as const;
+/** The two held-landing episode statuses. */
+export const MERGE_HELD_LANDING_STATUSES = ["held", "cleared"] as const;
+export type MergeHeldLandingStatus = (typeof MERGE_HELD_LANDING_STATUSES)[number];
+
+/** The per-pass bounded evidence request budget (GH-568 AC-02). */
+export const MERGE_EVIDENCE_MAX_REQUESTS = 16 as const;
+/** The base failure reads reserved before peer reads (GH-568 AC-02). */
+export const CI_EVIDENCE_BASE_FAILURE_LIMIT = 4 as const;
+/** The peer open-PR check-run page limit (GH-568 AC-02). */
+export const CI_EVIDENCE_PEER_PR_LIMIT = 3 as const;
+/** The workflow-run/attempt/job request share of the 16-request budget. */
+export const MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET = 9 as const;
+/** The workflow runs a single evidence pass may inspect. */
+export const MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT = 10 as const;
+/** The rerun attempts a single evidence pass may inspect. */
+export const MERGE_EVIDENCE_ATTEMPT_LIMIT = 5 as const;
+/** The same-head observedAt cache and budget-wait refresh interval. */
+export const HELD_EVIDENCE_REFRESH_MS = 300_000 as const;
+/** The retro window held-landing listing cap. */
+export const RETRO_MAX_HELD_EPISODES = 100 as const;
+
+/**
+ * The closed waiver refusal vocabulary, including the four CI-failure waiver
+ * tokens (GH-568 AC-11). The existing three remain the owner-gate vocabulary.
+ */
+export const MERGE_WAIVER_REFUSAL_REASONS = [
+  "non-waivable-gate",
+  "unresolvable-principal",
+  "unauthorized-principal",
+  "own-failure-class",
+  "fix-ticket-required",
+  "reason-required",
+  "fix-ticket-listing-unsupported",
+] as const;
+export type MergeWaiverRefusalReason = (typeof MERGE_WAIVER_REFUSAL_REASONS)[number];
+
 /** The declared boundary comparator: at-bound is stale (NFR-5). */
 export const MERGE_FRESHNESS_COMPARATOR = ">=" as const satisfies OwnerGateSlaComparator;
 
@@ -241,6 +295,12 @@ export type MergeGateVerificationRecord = {
   readonly trackerPosture: MergeTrackerPosture;
 };
 
+/** The optional wake reference a held episode carries once the budget woke. */
+export type MergeHeldLandingWake = {
+  readonly questionId: string;
+  readonly wokenAt: string;
+};
+
 /** The EVT-2 waiver payload (DM-2). */
 export type MergeWaiverRecord = {
   readonly schema: typeof MERGE_WAIVER_SCHEMA;
@@ -250,6 +310,31 @@ export type MergeWaiverRecord = {
   readonly authorizer: string;
   readonly authorizedAt: string;
   readonly reason?: string;
+  /** GH-568 AC-05: the bounded failing-check names carried by a CI waiver. */
+  readonly checks?: readonly string[];
+  /** GH-568 AC-05: the classified CI failure class carried by a CI waiver. */
+  readonly failureClass?: CiFailureClass;
+  /** GH-568 AC-05: the fix ticket that tracks the non-own failure. */
+  readonly fixTicket?: string;
+};
+
+/** The held-landing episode payload (GH-568 AC-01). */
+export type MergeHeldLandingRecord = {
+  readonly schema: typeof MERGE_HELD_LANDING_SCHEMA;
+  readonly changeRef: string;
+  readonly headSha: string;
+  readonly heldSince: string;
+  readonly observedAt: string;
+  readonly ageMs: number;
+  readonly budgetSeconds: number;
+  readonly failingChecks: readonly string[];
+  readonly failureClass: CiFailureClass;
+  readonly classificationBasis: CiFailureClassifierBasis;
+  readonly status: MergeHeldLandingStatus;
+  readonly recordedAt: string;
+  readonly wakeQuestionId?: string;
+  readonly wake?: MergeHeldLandingWake;
+  readonly wokenAt?: string;
 };
 
 /** One post-landing step outcome (EVT-3, DM-3). */
@@ -327,6 +412,12 @@ export type MergeWaiverDeclaration = {
   readonly gateId: string;
   readonly authorizer: string;
   readonly reason?: string;
+  /** GH-568 AC-05: the required tracking ticket for a non-own CI waiver. */
+  readonly fixTicket?: string;
+  /** GH-568 AC-05: the observed failing check names. */
+  readonly checks?: readonly string[];
+  /** GH-568 AC-05: the classified failure class. */
+  readonly failureClass?: CiFailureClass;
 };
 
 /** The machine `data` payload of a merged transaction (F-8, SC-M1-01). */

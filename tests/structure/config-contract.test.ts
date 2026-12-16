@@ -334,5 +334,8 @@ describe("GH-568 PH-02-S00 characterization: delivered merge configuration branc
     expect(values["gate-freshness"]).toBe(1800);
     expect(values.gates).toBeUndefined();
     expect(values["deploy-expectations"]).toBeUndefined();
+    // GH-568 PH-02-S01: the delivered keys stay unchanged before the additive
+    // held-landing budget key, which defaults to 1800 seconds.
+    expect(values["held-landing-budget"]).toBe(1800);
   });
 });

@@ -20,9 +20,18 @@ import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { verifyLedger } from "../../packages/core/src/state/ledger";
 import {
+  STATE_CHANGE_SHARD_KINDS,
   STATE_ROUTED_KIND_COUNT,
   STATE_ROUTED_KINDS,
 } from "../../packages/core/src/contracts/state-shard";
+import {
+  appendMergeHeldLanding,
+  appendMergeWaiver,
+  mergeHeldLandingRecordKey,
+  readMergeHeldLandings,
+  readMergeWaivers,
+} from "../../packages/core/src/state/merge";
+import { routeRecord } from "../../packages/core/src/state/shard/routing";
 import {
   acquire,
   append,
@@ -113,7 +122,7 @@ describe("AC-24 a change-scoped record lands only in its own shard and a group r
 });
 
 describe("AC-08 an async intent follows its canonical ref and the external form stays group-scoped", () => {
-  test("outbox.async lands in the change shard, the external intent in the group store, and 62 kinds stand", () => {
+  test("outbox.async lands in the change shard, the external intent in the group store, and 63 kinds stand", () => {
     const root = makeRoot("outbox-async");
     try {
       const store = openStore(root);
@@ -181,7 +190,7 @@ describe("AC-08 an async intent follows its canonical ref and the external form 
           },
         }).ok,
       ).toBe(true);
-      expect(STATE_ROUTED_KIND_COUNT).toBe(62);
+      expect(STATE_ROUTED_KIND_COUNT).toBe(63);
       expect(STATE_ROUTED_KINDS).not.toContain("outbox.async");
     } finally {
       removeRoot(root);
@@ -367,6 +376,113 @@ describe("AC-27 a shard is 0700/0600 and a widened shard refuses state.permissio
       if (!denied.ok) {
         expect(denied.error.code).toBe("state.permission.denied");
         expect(denied.error.consequence).toBe("not_landed");
+      }
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+describe("GH-568 TC-10 held-landing and waiver record validation and routing", () => {
+  const heldRecord = (overrides: Record<string, unknown> = {}) => ({
+    schema: "delivery.merge.held-landing.v1",
+    changeRef: REF,
+    headSha: "a".repeat(40),
+    heldSince: "2026-12-16T10:00:00.000Z",
+    observedAt: "2026-12-16T10:00:00.000Z",
+    ageMs: 0,
+    budgetSeconds: 1800,
+    failingChecks: ["CI / test"],
+    failureClass: "own",
+    classificationBasis: "observed",
+    status: "held",
+    recordedAt: "2026-12-16T10:00:00.000Z",
+    ...overrides,
+  });
+
+  test("merge.held-landing routes to the change shard under merge.held-landing: and validates its closed key set", () => {
+    expect(STATE_ROUTED_KIND_COUNT).toBe(63);
+    expect(STATE_CHANGE_SHARD_KINDS).toHaveLength(15);
+    expect(STATE_CHANGE_SHARD_KINDS).toContain("merge.held-landing");
+    expect(
+      routeRecord({
+        kind: "merge.held-landing",
+        recordKey: `merge.held-landing:${REF}`,
+        workItemRef: REF,
+      }),
+    ).toEqual({ ok: true, target: { class: "change", key: REF } });
+    const root = makeRoot("held-record");
+    try {
+      const store = openStore(root);
+      const appended = appendMergeHeldLanding(store, {
+        record: heldRecord() as never,
+        fenceToken: "held-record-fence",
+      });
+      expect(appended.ok).toBe(true);
+      const read = readMergeHeldLandings(store, REF);
+      expect(read.ok).toBe(true);
+      if (read.ok) expect(read.records).toHaveLength(1);
+      // An extra key outside the closed key set reads as torn, never truth.
+      const badStore = openStore(makeRoot("held-bad"));
+      const badHandle = acquire(badStore, "held-bad");
+      expect(
+        append(badStore, badHandle, {
+          kind: "merge.held-landing",
+          recordKey: mergeHeldLandingRecordKey(REF),
+          payload: heldRecord({ unexpected: true }) as never,
+          workItemRef: REF,
+        }).ok,
+      ).toBe(true);
+      const bad = readMergeHeldLandings(badStore, REF);
+      expect(bad.ok).toBe(false);
+      if (!bad.ok) expect(bad.reason).toBe("torn");
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("a legacy waiver and an extended waiver with additive fields both validate", () => {
+    const root = makeRoot("waiver-records");
+    try {
+      const store = openStore(root);
+      const legacy = appendMergeWaiver(store, {
+        record: {
+          schema: "delivery.merge.waiver.v1",
+          changeRef: REF,
+          gateId: "owner-gate",
+          gateClass: "owner-review",
+          authorizer: "owner-principal",
+          authorizedAt: "2026-12-16T10:00:00.000Z",
+        } as never,
+        fenceToken: "waiver-legacy",
+      });
+      expect(legacy.ok).toBe(true);
+      const extended = appendMergeWaiver(store, {
+        record: {
+          schema: "delivery.merge.waiver.v1",
+          changeRef: REF,
+          gateId: "ci-green",
+          gateClass: "ci-failure",
+          authorizer: "reviewer-principal",
+          authorizedAt: "2026-12-16T10:00:00.000Z",
+          reason: "tracked flake",
+          checks: ["CI / test"],
+          failureClass: "systemic",
+          fixTicket: "GH-900",
+        } as never,
+        fenceToken: "waiver-extended",
+      });
+      expect(extended.ok).toBe(true);
+      const read = readMergeWaivers(store, REF);
+      expect(read.ok).toBe(true);
+      if (read.ok) {
+        expect(read.records).toHaveLength(2);
+        expect(read.records[1]).toMatchObject({
+          gateId: "ci-green",
+          checks: ["CI / test"],
+          failureClass: "systemic",
+          fixTicket: "GH-900",
+        });
       }
     } finally {
       removeRoot(root);

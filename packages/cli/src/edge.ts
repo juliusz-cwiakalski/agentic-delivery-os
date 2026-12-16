@@ -2020,6 +2020,22 @@ export const createMergeCommandRuntime = (
           detail: "merge.gate-freshness must be a finite non-negative number of seconds",
         };
       }
+      const heldLandingBudget =
+        typeof merge === "object" && merge !== null && !Array.isArray(merge)
+          ? (merge as Record<string, unknown>)["held-landing-budget"]
+          : undefined;
+      if (
+        heldLandingBudget !== undefined &&
+        (typeof heldLandingBudget !== "number" ||
+          !Number.isFinite(heldLandingBudget) ||
+          heldLandingBudget < 0)
+      ) {
+        return {
+          ok: false as const,
+          code: "config.value.invalid",
+          detail: "merge.held-landing-budget must be a finite non-negative number of seconds",
+        };
+      }
       return {
         ok: true as const,
         config: {
