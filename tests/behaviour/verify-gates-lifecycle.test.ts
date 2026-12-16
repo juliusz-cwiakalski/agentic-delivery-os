@@ -4,13 +4,17 @@ import type {
   VerifyGatesPmNotesRead,
   VerifyGatesRegistryRead,
 } from "../../packages/cli/src/commands/verify-gates";
-import type {
-  CapsuleProducerPort,
-  CapsuleProducerRequest,
-  VerifyGatesQualityObligationEvidence,
+import {
+  CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
+  type CapsuleProducerPort,
+  type CapsuleProducerRequest,
+  QUALITY_GATES_GATE_SET,
+  type VerifyGatesQualityObligationEvidence,
 } from "../../packages/core/src/contracts/index";
 import {
   evaluateVerifyGates,
+  isGreenGateOutcome,
+  recordedGateOutcomeOf,
   verifyGatesUnknownIdentity,
 } from "../../packages/core/src/domain/index";
 import { baseFacts, CHANGE_REF, clone, lifecycle } from "../fixtures/verify-gates/cases/facts";
@@ -297,6 +301,7 @@ describe("GH-438 AC-13 quality gates consume execution evidence", () => {
   const harness = (
     stdout: string,
     obligations: readonly VerifyGatesQualityObligationEvidence[],
+    suites: readonly string[] = ["tests"],
   ): {
     readonly runtime: Parameters<typeof runVerify>[0];
     readonly requests: CapsuleProducerRequest[];
@@ -305,6 +310,16 @@ describe("GH-438 AC-13 quality gates consume execution evidence", () => {
     const capsule: CapsuleProducerPort = {
       append: (request) => {
         requests.push(request);
+        if (
+          new TextEncoder().encode(JSON.stringify(request.payload)).length >
+          CAPSULE_MAX_EVENT_PAYLOAD_BYTES
+        ) {
+          return {
+            ok: false,
+            code: "capsule.payload-cap",
+            detail: `the payload exceeds ${CAPSULE_MAX_EVENT_PAYLOAD_BYTES} bytes`,
+          };
+        }
         return {
           ok: true,
           appended: true,
@@ -335,7 +350,7 @@ describe("GH-438 AC-13 quality gates consume execution evidence", () => {
               status: 0,
               timedOut: false,
             }),
-            readLocalSuites: () => ["tests"],
+            readLocalSuites: () => suites,
             readHeadSha: async () => "0".repeat(40),
             capsule,
             readExecutionEvidence: async () => obligations,
@@ -378,5 +393,78 @@ describe("GH-438 AC-13 quality gates consume execution evidence", () => {
     const text = JSON.stringify(result.envelope).toLowerCase();
     expect(text).toContain("proof-01");
     expect(text).toMatch(/missing|absent|body/u);
+  });
+
+  test("many declared suites and required proofs keep the gate.outcome payload under the capsule cap and green", async () => {
+    const suites = [
+      "unit",
+      "boundaries",
+      "structure",
+      "behaviour",
+      "checks",
+      "golden",
+      "conformance",
+      "gate",
+    ];
+    const obligations = Array.from(
+      { length: 20 },
+      (_, index): VerifyGatesQualityObligationEvidence => {
+        const ordinal = index + 1;
+        return {
+          ...freshPass(),
+          proofId: `PROOF-${String(ordinal).padStart(2, "0")}`,
+          criterion: `AC-${String((index % 13) + 1).padStart(2, "0")}`,
+          evidence: ordinal.toString(16).padStart(64, "0"),
+        };
+      },
+    );
+    const { runtime, requests } = harness(
+      "2 pass\n0 fail\n\nRan 2 tests across 1 file.\n",
+      obligations,
+      suites,
+    );
+    const result = await runVerify(runtime, ["gates", "GH-438", "--quality-gates"]);
+    expect(result.exitCode).toBe(0);
+    expect(requests).toHaveLength(1);
+    const payload = requests[0]?.payload;
+    if (payload === undefined)
+      throw new Error("the quality gates appended no gate.outcome payload");
+    const serialized = JSON.stringify(payload);
+    expect(new TextEncoder().encode(serialized).length).toBeLessThanOrEqual(
+      CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
+    );
+    expect(serialized).not.toContain("capsule.payload-cap");
+    const disclosure = (result.envelope?.data as Record<string, unknown> | undefined)?.capsule as
+      | { readonly appended?: boolean; readonly code?: string }
+      | undefined;
+    expect(disclosure?.appended).toBe(true);
+    expect(disclosure?.code).toBeUndefined();
+    expect(String(payload.gateSet)).toStartWith(`${QUALITY_GATES_GATE_SET}:`);
+    const gates = payload.gates as readonly Record<string, unknown>[];
+    expect(gates).toHaveLength(suites.length);
+    expect(gates.map((gate) => gate.gateId)).toEqual(suites);
+    for (const gate of gates) expect(gate.verdict).toBe("pass");
+    for (const obligation of obligations) {
+      expect(obligation.evidence).toBeDefined();
+      if (obligation.evidence !== undefined) expect(serialized).toContain(obligation.evidence);
+    }
+    // The repeated detailed reason per suite would have exceeded the cap.
+    const detailedReason = gates[0]?.reason;
+    if (typeof detailedReason !== "string") throw new Error("the first gate carries no reason");
+    const repeatedPayload = {
+      gateSet: payload.gateSet,
+      headSha: payload.headSha,
+      gates: gates.map((gate) => ({
+        gateId: gate.gateId,
+        verdict: gate.verdict,
+        reason: detailedReason,
+      })),
+    };
+    expect(new TextEncoder().encode(JSON.stringify(repeatedPayload)).length).toBeGreaterThan(
+      CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
+    );
+    const outcome = recordedGateOutcomeOf(payload);
+    expect(outcome).toBeDefined();
+    if (outcome !== undefined) expect(isGreenGateOutcome(outcome)).toBe(true);
   });
 });

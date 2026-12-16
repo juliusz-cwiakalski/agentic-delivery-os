@@ -41,6 +41,7 @@ import {
   verifyGatesUnknownIdentity,
 } from "@delivery-os/core";
 import {
+  CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
   type CapsuleDisclosure,
   type CapsuleProducerPort,
   type CrossRepositoryVerifyGatesReport,
@@ -52,14 +53,14 @@ import {
   type PmNotesParseFailure,
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_PAYLOAD_CAP_BYTES,
-  type VerifyGatesQualityEvidenceEvaluation,
-  type VerifyGatesQualityObligationEvidence,
   type ReviewObservation,
   type StateFailure,
   VERIFY_GATES_CI_RUN_LIMIT,
   VERIFY_GATES_MAX_MEMBERS,
   VERIFY_GATES_OPEN_PR_LIMIT,
   VERIFY_GATES_SCHEMA_VERSION,
+  type VerifyGatesQualityEvidenceEvaluation,
+  type VerifyGatesQualityObligationEvidence,
   type VerifySuiteMap,
   type VerifySuiteMapRead,
   type WorkflowShape,
@@ -214,6 +215,72 @@ export type VerifyGatesCommandRuntime = {
   readonly qualityGates?: VerifyGatesQualityRuntime;
 };
 
+const SHARED_GATE_REASON = "shared: see first gate";
+
+const utf8JsonBytes = (value: unknown): number =>
+  new TextEncoder().encode(JSON.stringify(value)).length;
+
+/**
+ * Bound a `gate.outcome` payload under the capsule event cap while keeping
+ * `gateSet`, `headSha`, one entry per gate with its id and verdict, and the
+ * detailed reason text (including cited evidence references) at least once.
+ * When repeating the same detailed reason per gate would breach the cap, the
+ * first gate carries the detailed reason and the remaining gates share a
+ * marker; when even one copy is too large, the first reason is truncated to
+ * fit the cap. A payload already within the cap is returned unchanged.
+ */
+const boundedGatePayload = (input: {
+  readonly gateSet: string;
+  readonly headSha: string;
+  readonly gates: readonly {
+    readonly id: string;
+    readonly verdict: string;
+    readonly reason: string;
+  }[];
+}): {
+  readonly gateSet: string;
+  readonly headSha: string;
+  readonly gates: readonly Readonly<Record<string, unknown>>[];
+} => {
+  const gateList = input.gates;
+  const payloadOf = (
+    reasons: readonly string[],
+  ): {
+    readonly gateSet: string;
+    readonly headSha: string;
+    readonly gates: readonly Readonly<Record<string, unknown>>[];
+  } => ({
+    gateSet: input.gateSet,
+    headSha: input.headSha,
+    gates: gateList.map((gate, index) => ({
+      gateId: gate.id,
+      verdict: gate.verdict,
+      reason: reasons[index] ?? "",
+    })),
+  });
+  const full = payloadOf(gateList.map((gate) => gate.reason));
+  if (utf8JsonBytes(full) <= CAPSULE_MAX_EVENT_PAYLOAD_BYTES) return full;
+  const reasonsWithShared = (firstReason: string): readonly string[] =>
+    gateList.map((_, index) => (index === 0 ? firstReason : SHARED_GATE_REASON));
+  const firstReason = gateList[0]?.reason ?? "";
+  const shared = payloadOf(reasonsWithShared(firstReason));
+  if (utf8JsonBytes(shared) <= CAPSULE_MAX_EVENT_PAYLOAD_BYTES) return shared;
+  let low = 0;
+  let high = firstReason.length;
+  let best = payloadOf(reasonsWithShared(""));
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const candidate = payloadOf(reasonsWithShared(firstReason.slice(0, mid)));
+    if (utf8JsonBytes(candidate) <= CAPSULE_MAX_EVENT_PAYLOAD_BYTES) {
+      best = candidate;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return best;
+};
+
 /** Append one `gate.outcome` event; never changes the primary outcome (F-2). */
 const appendGateCapsule = (
   capsule: CapsuleProducerPort | undefined,
@@ -232,7 +299,6 @@ const appendGateCapsule = (
 ): CapsuleDisclosure | undefined => {
   if (capsule === undefined) return undefined;
   const eventKey = input.eventKey ?? capsuleGateEventKey(input.gateSet, input.headSha);
-  const gates = input.gates;
   try {
     return capsuleDisclosureOf(
       capsule.append({
@@ -240,15 +306,11 @@ const appendGateCapsule = (
         writer: "verify",
         kind: "gate.outcome",
         eventKey,
-        payload: {
+        payload: boundedGatePayload({
           gateSet: input.gateSet,
           headSha: input.headSha,
-          gates: gates.map((gate) => ({
-            gateId: gate.id,
-            verdict: gate.verdict,
-            reason: gate.reason,
-          })),
-        },
+          gates: input.gates,
+        }),
       }),
       eventKey,
     );
