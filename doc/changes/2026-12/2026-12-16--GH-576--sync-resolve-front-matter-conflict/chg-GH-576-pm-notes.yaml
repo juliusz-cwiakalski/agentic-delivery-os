@@ -34,3 +34,6 @@ notes:
   - text: "Retro: @contract-author wrote PH-01 step actions up to 2073 chars, exceeding the step-done commit body 1200-char cap; coder hit refusal at PH-01-S02 after code was already committed. Prevent recurrence: contract-author keeps each step action bounded well under the 1200-char commit body cap (author concise actions; details belong in decisions/notes)."
     type: retro
     date: "2026-12-16"
+  - text: "Plan phase PH-01 complete: contract revision 8 shortened step actions to <=700 chars (commit 06c1cb536); code commit de664312c, steps PH-01-S01 873d38bc6, PH-01-S02 b58393652, PH-01-S03 7fcfd3d3b, PH-01-S04 4d4a91cfb; handover PH-01 committed (4 done lines). Verification: dispatch-sync-real-git 6 pass/0 fail, dispatch-sync-command + dispatch-lane-sync-record 34 pass/0 fail, dispatch-sync-bounds 3 pass/0 fail, pnpm typecheck pass, port-contract-inventory pass."
+    type: info
+    date: "2026-12-16"
