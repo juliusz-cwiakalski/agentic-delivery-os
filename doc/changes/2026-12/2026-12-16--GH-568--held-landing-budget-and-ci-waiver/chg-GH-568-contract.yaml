@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-568"
 revision: 15
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "A held landing has a time budget and a non-own CI failure can be waived with a fix-ticket record"
 kind: "feature"
 changeType: "feat"
@@ -541,7 +541,7 @@ work:
     - {name: "cmd-ph07", spec: {argv: ["bun", "test", "--timeout=60000", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-acceptance", spec: {argv: ["bun", "test", "--timeout=60000", "tests/acceptance"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["contract", "thin-coverage", "data", "irreversible"]
+  active: ["contract", "thin-coverage", "data", "irreversible", "protected-path"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Classification evidence can be unavailable or truncated, which would wrongly waive a failure the change caused if it defaulted to a non-own class.", mitigation: "Unavailable evidence always falls to own with basis unavailable-own and class own is refused for every principal; a waiver also needs a reason and a fix-ticket listing."}
