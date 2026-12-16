@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 47
-generatedBy: "contract add@0.1.0"
+revision: 48
+generatedBy: "contract set@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
 changeType: "feat"
@@ -1103,6 +1103,21 @@ work:
       handover:
         required: false
         nextInputs: []
+    - id: "PH-17"
+      title: "Align revert scope with live smoke paths"
+      goal: "Add the three PH-16 live-smoke test paths (tests/behaviour/queue-ready-live.test.ts, tests/behaviour/status-live.test.ts, tests/behaviour/verify-gates-live.test.ts) to EXPECTED_REVERT_SCOPE in tests/checks/t5-additive-rollback.test.ts so the recorded revert scope equals the complete set of declared work paths and PROOF-19 (AC-18) passes."
+      criteria: ["AC-18"]
+      paths:
+        - "tests/checks/t5-additive-rollback.test.ts"
+      steps:
+        - id: "PH-17-S01"
+          action: "Add the three PH-16 live-smoke test paths tests/behaviour/queue-ready-live.test.ts, tests/behaviour/status-live.test.ts and tests/behaviour/verify-gates-live.test.ts to EXPECTED_REVERT_SCOPE in tests/checks/t5-additive-rollback.test.ts, keeping the list sorted, and change no production source"
+          verify: [{cite: "rollback-scope-tests"}, {gate: "ts-typecheck"}]
+      verify: [{cite: "rollback-scope-tests"}, {gate: "ts-typecheck"}]
+      dependsOn: ["PH-16"]
+      handover:
+        required: false
+        nextInputs: []
   commands:
     - {name: "typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "contract-tests", spec: {argv: ["bun", "test", "tests/checks/contract-schema-examples.test.ts", "tests/checks/contract-prompt-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
@@ -1112,6 +1127,7 @@ work:
     - {name: "characterization-baseline", spec: {argv: ["bun", "test", "tests/checks/contract-schema-examples.test.ts", "tests/checks/contract-error-table.test.ts", "tests/checks/contract-prompt-inventory.test.ts", "tests/behaviour/contract-cli-entrypoint.test.ts", "tests/behaviour/capsule-verify-producer.test.ts", "tests/structure/capsule-contract.test.ts", "tests/structure/content-inventory.test.ts", "tests/behaviour/definition-of-done-findings.test.ts", "tests/behaviour/verify-gates-lifecycle.test.ts", "tests/behaviour/obligation-mutate.test.ts", "tests/behaviour/preflight-pass.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "owner-gate-tests", spec: {argv: ["bun", "test", "tests/behaviour/blockers-owner-gate.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "live-smoke-suites", spec: {argv: ["bun", "test", "tests/behaviour/queue-ready-live.test.ts", "tests/behaviour/status-live.test.ts", "tests/behaviour/verify-gates-live.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "rollback-scope-tests", spec: {argv: ["bun", "test", "tests/checks/t5-additive-rollback.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["contract", "thin-coverage", "first-of-a-kind", "data", "irreversible", "protected-path"]
   removed: []
