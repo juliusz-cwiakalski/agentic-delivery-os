@@ -134,6 +134,7 @@ import {
   createHostSpawnRunner,
   createHostSpawnStarter,
   createMutationPolicyRunner,
+  createNodeCommandTelemetryStore,
   createNodeCompactionTelemetryStore,
   createNodeMutationStore,
   createNodeMutationTree,
@@ -390,6 +391,7 @@ import {
   spendChangeOutboxGapIsEmpty,
   spendChangeOutboxMissingSource,
   stateScopeEnvironmentName,
+  STEP_DONE_FENCE_WAIT_MS,
   stateScopeRoots,
   stateServiceLockLive,
   suiteMapReadOfDocument,
@@ -626,6 +628,7 @@ import type {
 } from "./commands/projects.js";
 import type { PushCommandRuntime } from "./commands/push.js";
 import type { ReposRuntimeRead } from "./commands/repos.js";
+import type { StepCommitOptions } from "./commands/step.js";
 import type { SyncCommandRuntime } from "./commands/sync.js";
 import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
 import {
@@ -865,15 +868,23 @@ const productionStateOptions = (
   additions: {
     readonly indexed?: boolean;
     readonly fenceWaitMs?: number;
+    /** The effective ceiling this invocation's store fence wait is clamped to. */
+    readonly maxFenceWaitMs?: number;
     readonly telemetry?: (entry: StateTelemetryEntry) => void;
   } = {},
-) => ({
-  driver:
-    additions.indexed === true && edge.indexAvailable() ? ("sqlite" as const) : ("jsonl" as const),
-  edge,
-  ...(additions.fenceWaitMs === undefined ? {} : { fenceWaitMs: additions.fenceWaitMs }),
-  ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
-});
+) => {
+  const requestedFenceWaitMs =
+    additions.maxFenceWaitMs === undefined
+      ? additions.fenceWaitMs
+      : Math.min(additions.fenceWaitMs ?? additions.maxFenceWaitMs, additions.maxFenceWaitMs);
+  return {
+    driver:
+      additions.indexed === true && edge.indexAvailable() ? ("sqlite" as const) : ("jsonl" as const),
+    edge,
+    ...(requestedFenceWaitMs === undefined ? {} : { fenceWaitMs: requestedFenceWaitMs }),
+    ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
+  };
+};
 
 /** The bounded provider page the truth read addresses. */
 const TRUTH_PROVIDER_LIMIT = STATUS_SOURCE_ITEM_LIMIT;
@@ -3437,6 +3448,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ...(invocation?.fenceWaitMs === undefined
               ? {}
               : { fenceWaitMs: invocation.fenceWaitMs }),
+            ...(invocation?.command === "step" ? { maxFenceWaitMs: STEP_DONE_FENCE_WAIT_MS } : {}),
             telemetry: telemetrySink,
           }),
         ),
@@ -3999,6 +4011,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       cwd,
       phaseCommit: true,
       nowIso,
+      nowMs,
       newFenceToken,
       readChangeFolder,
       // GH-436 F-8: the shipped `commit --from-phase` reads the stored phase's
@@ -9668,16 +9681,19 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         artifacts,
       };
     };
-    const commitRenderedRequest = async (request: {
-      readonly files: readonly string[];
-      readonly subject: string;
-      readonly body?: string;
-      readonly message?: {
-        readonly templateId: string;
-        readonly templateVersion: string;
-        readonly contextHash: string;
-      };
-    }): Promise<
+    const commitRenderedRequest = async (
+      request: {
+        readonly files: readonly string[];
+        readonly subject: string;
+        readonly body?: string;
+        readonly message?: {
+          readonly templateId: string;
+          readonly templateVersion: string;
+          readonly contextHash: string;
+        };
+      },
+      options?: StepCommitOptions,
+    ): Promise<
       | { readonly ok: true; readonly sha: string }
       | { readonly ok: false; readonly code: string; readonly detail: string }
     > => {
@@ -9729,8 +9745,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           breaking: false,
           ...(request.message === undefined ? {} : { message: request.message }),
         },
+        ...(options?.deferTelemetry === true ? { deferTelemetry: true } : {}),
+        ...(options?.observeTiming === undefined ? {} : { observeTiming: options.observeTiming }),
       });
       if (outcome.kind === "failure") {
+        if (outcome.stateFailure !== undefined) {
+          return {
+            ok: false,
+            code: outcome.stateFailure.code,
+            detail: outcome.detail ?? outcome.stateFailure.code,
+          };
+        }
         return { ok: false, code: outcome.code, detail: outcome.detail ?? "the primitive refused" };
       }
       if (outcome.kind === "no-pending-work") {
@@ -9742,10 +9767,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * The typed-write seam (GH-521 PH-05, AC-09). A producer hands over the
      * context it built; a bare subject string is refused, never rendered here.
      */
-    const commitTypedWrite = async (request: {
-      readonly files: readonly string[];
-      readonly message: MessageContext;
-    }): Promise<
+    const commitTypedWrite = async (
+      request: {
+        readonly files: readonly string[];
+        readonly message: MessageContext;
+      },
+      options?: StepCommitOptions,
+    ): Promise<
       | { readonly ok: true; readonly sha: string }
       | { readonly ok: false; readonly code: string; readonly detail: string }
     > => {
@@ -9801,8 +9829,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             contextHash: rendered.contextHash,
           },
         },
+        ...(options?.deferTelemetry === true ? { deferTelemetry: true } : {}),
+        ...(options?.observeTiming === undefined ? {} : { observeTiming: options.observeTiming }),
       });
       if (outcome.kind === "failure") {
+        if (outcome.stateFailure !== undefined) {
+          return {
+            ok: false,
+            code: outcome.stateFailure.code,
+            detail: outcome.detail ?? outcome.stateFailure.code,
+          };
+        }
         return { ok: false, code: outcome.code, detail: outcome.detail ?? "the primitive refused" };
       }
       if (outcome.kind === "no-pending-work") {
@@ -9817,14 +9854,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       files: readonly string[],
       message: string | MessageContext,
       body?: string,
+      options?: StepCommitOptions,
     ) =>
       typeof message === "string"
-        ? commitRenderedRequest({
-            files,
-            subject: message,
-            ...(body === undefined ? {} : { body }),
-          })
-        : commitTypedWrite({ files, message });
+        ? commitRenderedRequest(
+            {
+              files,
+              subject: message,
+              ...(body === undefined ? {} : { body }),
+            },
+            options,
+          )
+        : commitTypedWrite({ files, message }, options);
     const commitRuntime = createCommitCommandRuntime(commitOptions);
     const changeArm: import("./commands/blockers.js").ChangeArmRuntime = {
       clockIso: nowIso,
@@ -11509,6 +11550,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       commit: commitWritePort,
       messageMeta,
       nowIso,
+      nowMs,
+      commandTelemetry: {
+        append: (record) =>
+          createNodeCommandTelemetryStore(stateDirectory, record.changeRef).append(record),
+      },
       runId: "step-write",
       compaction: compactionBoundarySeam,
     };

@@ -115,11 +115,10 @@ import {
   addQueueDependency,
   admitDispatchRestart,
   appendCloseoutWithEffects,
-  appendCommandReceipt,
+  appendCommitEffectClose,
+  appendCommitEffectStart,
   appendEffectsOnly,
-  appendOutboxEffect,
   appendWithEffects,
-  beginCommitEffect,
   boardNeedsDecisionHistory,
   buildCeremonyRegistry,
   buildCloseoutPlan,
@@ -927,6 +926,8 @@ export type CommitRuntimeOptions = {
   readonly sessionFacts: CommitSessionFacts | (() => CommitSessionFacts);
   readonly phaseCommit: boolean;
   readonly nowIso: () => string;
+  /** Optional millisecond clock for commit timing observation; absent yields zero. */
+  readonly nowMs?: () => number;
   readonly newFenceToken: () => string;
   /** The repository-relative change folder for a ref (staging scope input). */
   readonly readChangeFolder?: (changeRef: string) => string | undefined;
@@ -1198,11 +1199,60 @@ const commitActPorts = (options: CommitRuntimeOptions): Parameters<typeof runCom
   transports: options.transports,
   availability: options.availability,
   nowIso: options.nowIso,
+  ...(options.nowMs === undefined ? {} : { nowMs: options.nowMs }),
   appendTelemetry: async (record: CommitTelemetryRecord) => {
     const appended = appendCommitTelemetry(options.store, options.newFenceToken(), record);
     return appended.ok ? { ok: true } : { ok: false, detail: appended.error.code };
   },
 });
+
+/** The metadata-only commit telemetry content an async intent carries. */
+const commitTelemetryContent = (
+  record: CommitTelemetryRecord,
+): Record<string, StateJsonValue> => ({
+  schemaId: record.schemaId,
+  changeRef: record.changeRef,
+  ...(record.phaseId === undefined ? {} : { phaseId: record.phaseId }),
+  commitSha: record.commitSha,
+  messageSource: record.messageSource,
+  transport: record.transport,
+  tokenSpend: {
+    inputTokens: record.tokenSpend.inputTokens,
+    outputTokens: record.tokenSpend.outputTokens,
+  },
+  landedAt: record.landedAt,
+  ...(record.transitionId === undefined ? {} : { transitionId: record.transitionId }),
+  ...(record.failover === undefined
+    ? {}
+    : {
+        failover: record.failover.map((entry) => ({
+          transport: entry.transport,
+          reason: entry.reason,
+        })),
+      }),
+  ...(record.message === undefined
+    ? {}
+    : {
+        message: {
+          templateId: record.message.templateId,
+          templateVersion: record.message.templateVersion,
+          contextHash: record.message.contextHash,
+        },
+      }),
+});
+
+/** A bounded refusal detail for one classified state batch failure. */
+const stateBatchDetail = (failure: StateFailure): string => {
+  const facts: string[] = [failure.code];
+  if (failure.location.bound !== undefined) facts.push(`bound ${String(failure.location.bound)}`);
+  if (failure.location.elapsedMs !== undefined) {
+    facts.push(`waited ${String(failure.location.elapsedMs)} ms`);
+  }
+  if (failure.location.attempts !== undefined) {
+    facts.push(`attempts ${String(failure.location.attempts)}`);
+  }
+  return facts.join("; ");
+};
 
 /**
  * The TDR-0014 owner-side commit-effect wrapper (INV-1..INV-4).
@@ -1232,38 +1282,66 @@ const createCommitActRunner = (
       scopeSource: request.scope.source,
     });
     const stagedPaths = normalizeStagedPaths(staging.include.map((entry) => entry.path));
+    let stateWriteMs = 0;
+    const measureBatch = <T>(run: () => T): T => {
+      const startedAt = options.nowMs?.();
+      const result = run();
+      const finishedAt = options.nowMs?.();
+      if (startedAt !== undefined && finishedAt !== undefined) {
+        const elapsed = finishedAt - startedAt;
+        if (Number.isFinite(elapsed) && elapsed > 0) stateWriteMs += Math.trunc(elapsed);
+      }
+      return result;
+    };
+    let deferredRecord: CommitTelemetryRecord | undefined;
+    const callerObserve = request.observeTiming;
+    const runPorts: Parameters<typeof runCommitAct>[1] = {
+      ...ports,
+      git: { ...ports.git, readTree: async () => tree },
+      ...(request.deferTelemetry === true
+        ? {
+            queueTelemetry: (record: CommitTelemetryRecord) => {
+              deferredRecord = record;
+              return { ok: true } as const;
+            },
+          }
+        : {}),
+    };
     let effectId: string | undefined;
     if (stagedPaths.length > 0) {
-      effectId = `commit:${context.changeRef}:${context.phase}:${head}`;
-      const intent = beginCommitEffect({
-        store: options.store,
-        fenceToken: options.newFenceToken(),
-        effectId,
-        intentId: effectId,
-        ref: request.skeleton.ref,
-        changeRef: context.changeRef,
-        phase: context.phase,
-        baselineHead: head,
-        stagedPaths,
-        payloadDigest: sha256Hex(JSON.stringify({ effectId, baselineHead: head, stagedPaths })),
-        nowIso: options.nowIso(),
-      });
+      const startedEffectId = `commit:${context.changeRef}:${context.phase}:${head}`;
+      effectId = startedEffectId;
+      const intent = measureBatch(() =>
+        appendCommitEffectStart({
+          store: options.store,
+          fenceToken: options.newFenceToken(),
+          effectId: startedEffectId,
+          intentId: startedEffectId,
+          ref: request.skeleton.ref,
+          changeRef: context.changeRef,
+          phase: context.phase,
+          baselineHead: head,
+          stagedPaths,
+          payloadDigest: sha256Hex(
+            JSON.stringify({
+              effectId: startedEffectId,
+              baselineHead: head,
+              stagedPaths,
+            }),
+          ),
+          nowIso: options.nowIso(),
+        }),
+      );
       if (!intent.ok) {
-        return { kind: "failure", code: "commit.atomic-abort", detail: intent.code };
-      }
-      // Appendix I: the effect is `in-flight` while the primitive runs. A kill in
-      // the commit window therefore leaves the daemon something to detect.
-      const dispatched = appendOutboxEffect(options.store, options.newFenceToken(), {
-        ...intent.record,
-        state: "in-flight",
-        attempts: Math.max(1, intent.record.attempts),
-        recordedAt: options.nowIso(),
-      });
-      if (!dispatched.ok) {
-        return { kind: "failure", code: "commit.atomic-abort", detail: dispatched.code };
+        return {
+          kind: "failure",
+          code: "commit.atomic-abort",
+          detail: intent.failure === undefined ? intent.code : stateBatchDetail(intent.failure),
+          ...(intent.failure === undefined ? {} : { stateFailure: intent.failure }),
+        };
       }
     }
-    const outcome = await runCommitAct({ ...request, baselineHead: head }, ports);
+    const outcome = await runCommitAct({ ...request, baselineHead: head }, runPorts);
     if (
       effectId !== undefined &&
       (outcome.kind === "landed" ||
@@ -1271,11 +1349,13 @@ const createCommitActRunner = (
         outcome.kind === "no-pending-work")
     ) {
       // The act returned (no kill): close the effect with a per-attempt receipt
-      // and its terminal state. A failed closure leaves it `in-flight`, which is
-      // safe: detection resolves it from the bounded log read.
+      // and its terminal state in one second fenced batch. A failed closure
+      // leaves it `in-flight`, which is safe: detection resolves it from the
+      // bounded log read. The commit object already landed before this batch;
+      // a refusal here never unlands it.
       const applied = outcome.kind === "landed" && outcome.commitSha !== undefined;
       const appliedSha = applied ? outcome.commitSha : undefined;
-      appendCommandReceipt(options.store, options.newFenceToken(), {
+      const receipt: Parameters<typeof appendCommitEffectClose>[0]["receipt"] = {
         schema: COMMAND_RECEIPT_PAYLOAD_SCHEMA,
         effectId,
         attempt: 1,
@@ -1285,18 +1365,47 @@ const createCommitActRunner = (
         ...(appliedSha === undefined ? {} : { discoveredSha: appliedSha }),
         baselineHead: head,
         recordedAt: options.nowIso(),
-      });
-      const effects = readOutboxEffects(options.store);
-      const prior = effects.ok ? effects.latest.get(effectId) : undefined;
-      if (prior !== undefined) {
-        appendOutboxEffect(options.store, options.newFenceToken(), {
-          ...prior,
-          state: applied ? "applied" : "failed",
-          attempts: 1,
-          recordedAt: options.nowIso(),
-        });
+      };
+      const intents =
+        request.deferTelemetry === true &&
+        deferredRecord !== undefined &&
+        outcome.kind === "landed" &&
+        deferredRecord.commitSha === outcome.commitSha
+          ? [
+              telemetryAsyncIntent({
+                ref: context.changeRef,
+                phaseId: context.phase,
+                commitSha: deferredRecord.commitSha,
+                ...(deferredRecord.transitionId === undefined
+                  ? {}
+                  : { transitionId: deferredRecord.transitionId }),
+                recordedAt: deferredRecord.landedAt,
+                content: commitTelemetryContent(deferredRecord),
+              }),
+            ]
+          : [];
+      const closed = measureBatch(() =>
+        appendCommitEffectClose({
+          store: options.store,
+          fenceToken: options.newFenceToken(),
+          fenceWorkItemRef: context.changeRef,
+          receipt,
+          effectId,
+          effectState: applied ? "applied" : "failed",
+          nowIso: options.nowIso(),
+          ...(intents.length === 0 ? {} : { intents }),
+        }),
+      );
+      callerObserve?.({ stateWriteMs });
+      if (closed.ok && intents.length > 0 && outcome.kind === "landed") {
+        return {
+          ...outcome,
+          effects: { queued: [...closed.queued], dropped: [...closed.dropped] },
+        };
       }
+      return outcome;
     }
+    callerObserve?.({ stateWriteMs });
     return outcome;
   };
 };
@@ -1592,6 +1701,7 @@ export type ProductionCommitRuntimeOptions = {
   readonly cwd: string;
   readonly phaseCommit: boolean;
   readonly nowIso: () => string;
+  readonly nowMs?: () => number;
   readonly newFenceToken: () => string;
   readonly readChangeFolder?: (changeRef: string) => string | undefined;
   readonly readPhaseMessageFacts?: (
@@ -1619,6 +1729,7 @@ export const createProductionCommitRuntimeOptions = (
   sessionFacts: { insideDeliverySession: false },
   phaseCommit: options.phaseCommit,
   nowIso: options.nowIso,
+  ...(options.nowMs === undefined ? {} : { nowMs: options.nowMs }),
   newFenceToken: options.newFenceToken,
   readRedriveEvidence: createRedriveEvidenceReader(options.store),
   ...(options.readChangeFolder === undefined ? {} : { readChangeFolder: options.readChangeFolder }),

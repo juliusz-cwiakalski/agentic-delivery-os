@@ -1428,22 +1428,154 @@ export const createSingleStateStore = (
     requests: readonly StateAppendRequest[],
   ): StateResult<readonly StateAppendOutcome[]> => {
     if (failure !== undefined) return { ok: false, error: failure };
-    // One fence covers the whole batch: the caller has already acquired it, so
-    // every request lands under the same handle. The first failure refuses and
-    // no later record is attempted.
+    // One fence covers the whole batch: the caller has already acquired it. A
+    // batch is atomic: every record is built and validated before any byte
+    // lands, and the whole run is written in one append call, so a refused
+    // batch leaves no partial record in the ledger.
     const fence = requireFence(handle);
     if (!fence.ok) return fence;
-    const outcomes: StateAppendOutcome[] = [];
-    for (const request of requests) {
-      const record = appendRecord(handle, request.kind, request.recordKey, request.payload);
-      if (!record.ok) return record;
-      outcomes.push({
-        sequence: record.value.sequence,
-        checksum: record.value.checksum,
+    if (requests.length === 0) return ok([]);
+    const header = readHeader();
+    if (!header.ok) return header;
+    const sealed = listSealedSegments(edge, stateDirectory);
+    const base = derivedSegmentBase(sealed);
+    const { text: tail, atStart } = edge.exists(ledgerPath)
+      ? readVerifiableTail(edge, ledgerPath, APPEND_TAIL_WINDOW_BYTES)
+      : { text: "", atStart: true };
+    const verification = verifyLedgerTail(tail, identity.schemaVersion, atStart, base);
+    if (verification.status === "schema") {
+      return fail("state.schema.mismatch", { path: ledgerPath, record: verification.position });
+    }
+    if (verification.status === "torn") {
+      return torn(ledgerPath, verification.position);
+    }
+    let sequence = verification.status === "empty" ? base : verification.lastSequence + 1;
+    const encoder = new TextEncoder();
+    const buildPlanned = () =>
+      requests.map((request, offset) => {
+        const record = buildRecord(
+          request.kind,
+          request.recordKey,
+          sequence + offset,
+          request.payload,
+          identity.schemaVersion,
+        );
+        const line = serializeRecord(record);
+        return { record, line, bytes: encoder.encode(line).length };
+      });
+    let planned = buildPlanned();
+    const oversized = planned.find((entry) => entry.bytes > STATE_SHARD_LIVE_BOUND_BYTES);
+    if (oversized !== undefined) {
+      return fail("state.write.failed", {
         path: ledgerPath,
+        record: oversized.record.sequence,
+        encodedSize: oversized.bytes,
       });
     }
-    return ok(outcomes);
+    let totalBytes = planned.reduce((sum, entry) => sum + entry.bytes, 0);
+    if (totalBytes > STATE_SHARD_LIVE_BOUND_BYTES) {
+      return fail("state.write.failed", {
+        path: ledgerPath,
+        record: sequence,
+        encodedSize: totalBytes,
+      });
+    }
+    let activePreAppendBytes = edge.exists(ledgerPath) ? edge.byteSize(ledgerPath) : 0;
+    if (
+      activePreAppendBytes > 0 &&
+      activePreAppendBytes + totalBytes > STATE_SHARD_LIVE_BOUND_BYTES
+    ) {
+      // Seal the current active segment before writing so the whole batch
+      // lands together in one fresh segment and no partial batch can cross.
+      const sealedNow = sealActiveSegment({
+        edge,
+        storeDirectory: stateDirectory,
+        workspaceId: identity.workspaceId,
+        shard: stateDirectory.split("/").at(-1) ?? stateDirectory,
+        reason: "bound",
+        schemaVersion: identity.schemaVersion,
+        ...(atStart ? { verifiedText: tail } : {}),
+      });
+      if ("refused" in sealedNow) {
+        return fail("state.write.failed", { path: ledgerPath, record: sequence });
+      }
+      if (sealedNow.sealed) {
+        sequence = sealedNow.segment.to + 1;
+        planned = buildPlanned();
+        const afterSealOversized = planned.find(
+          (entry) => entry.bytes > STATE_SHARD_LIVE_BOUND_BYTES,
+        );
+        if (afterSealOversized !== undefined) {
+          return fail("state.write.failed", {
+            path: ledgerPath,
+            record: afterSealOversized.record.sequence,
+            encodedSize: afterSealOversized.bytes,
+          });
+        }
+        totalBytes = planned.reduce((sum, entry) => sum + entry.bytes, 0);
+        activePreAppendBytes = 0;
+      }
+    }
+    const combined = planned.map((entry) => entry.line).join("");
+    const appendStartedAt = telemetrySink === undefined ? 0 : edge.now();
+    try {
+      ensureRoot();
+      edge.raiseFault("append-before-flush");
+      edge.appendFile(ledgerPath, combined);
+    } catch (error) {
+      return writeFailure(error, ledgerPath, sequence);
+    }
+    if (telemetrySink !== undefined) {
+      telemetryAppendMs += Math.max(0, edge.now() - appendStartedAt);
+      telemetryAppendCount += planned.length;
+    }
+    edge.raiseFault("append-after-flush");
+    let cursor = activePreAppendBytes;
+    for (const entry of planned) {
+      const postAppendBytes = cursor + entry.bytes;
+      if (strategy.kind === "indexed") {
+        strategy.afterAppend(
+          {
+            indexPath,
+            schemaVersion: identity.schemaVersion,
+            sequence: entry.record.sequence,
+            preAppendBytes: cursor,
+            postAppendBytes,
+            row: {
+              sequence: entry.record.sequence,
+              key: entry.record.key,
+              kind: entry.record.kind,
+              checksum: entry.record.checksum,
+              payload: JSON.stringify(entry.record.payload),
+            },
+          },
+          edge,
+        );
+      } else {
+        strategy.afterAppend();
+      }
+      cursor = postAppendBytes;
+    }
+    if (requests.some((request) => request.kind === "closeout.operation")) {
+      const all = verifiedAllState();
+      if (all.ok && isShardClosed(all.value.records)) {
+        sealActiveSegment({
+          edge,
+          storeDirectory: stateDirectory,
+          workspaceId: identity.workspaceId,
+          shard: stateDirectory.split("/").at(-1) ?? stateDirectory,
+          reason: "closeout",
+          schemaVersion: identity.schemaVersion,
+        });
+      }
+    }
+    return ok(
+      planned.map((entry) => ({
+        sequence: entry.record.sequence,
+        checksum: entry.record.checksum,
+        path: ledgerPath,
+      })),
+    );
   };
 
   /**

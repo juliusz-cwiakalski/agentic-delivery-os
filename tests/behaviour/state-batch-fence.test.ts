@@ -117,7 +117,7 @@ describe("AC-05 one fence covers a batch and payloads are pre-built", () => {
       }
       // Exactly one acquisition for the whole batch; every record landed.
       expect(counter.fenceAcquisitions).toBe(1);
-      expect(counter.ledgerAppends).toBe(2);
+      expect(counter.ledgerAppends).toBe(1);
     } finally {
       removeRoot(root);
     }
@@ -156,7 +156,7 @@ describe("AC-05 one fence covers a batch and payloads are pre-built", () => {
       // One acquisition, several records: the intent pair plus the derived graph
       // document, all built before the acquisition and landed under one handle.
       expect(counter.fenceAcquisitions).toBe(1);
-      expect(counter.ledgerAppends).toBe(3);
+      expect(counter.ledgerAppends).toBe(1);
       expect(counter.landedKinds).toEqual([
         QUEUE_ENTRY_RECORD_KIND,
         QUEUE_DEPENDENCY_RECORD_KIND,

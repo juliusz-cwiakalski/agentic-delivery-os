@@ -14,6 +14,7 @@ import {
   type CommitEnvelopeData,
   type CommitErrorCode,
   type CommitGitPort,
+  type CommitlintOutcome,
   type CommitlintPort,
   type CommitMessageDraft,
   type CommitMessageIdentity,
@@ -27,6 +28,7 @@ import {
   type CommitTransport,
   type CommitTransportAvailability,
   type CommitTransportRequest,
+  type StateFailure,
 } from "#contracts";
 import { buildCommitBundle } from "./commit-bundle.js";
 import {
@@ -71,6 +73,19 @@ export type CommitActRequest = {
   /** Present when an existing transition is the durable identity (convergence). */
   readonly existingTransitionId?: string;
   /**
+   * GH-543 API-4: when true the act skips its synchronous `appendTelemetry`
+   * and hands the row to the queue seam, so step done can land it as an async
+   * outbox intent in its second fenced state batch. Absent keeps the delivered
+   * synchronous emission.
+   */
+  readonly deferTelemetry?: boolean;
+  /**
+   * GH-543 API-4: optional timing observation. `commitLintMs` is reported by
+   * this act after message resolution; `stateWriteMs` is reported by the
+   * composition's commit-effect batching seam. Absent keeps timing at zero.
+   */
+  readonly observeTiming?: (timing: CommitActTimingObservation) => void;
+  /**
    * The phase record append; its failure aborts the whole act. The landed
    * commit SHA is passed so the record itself carries durable commit evidence
    * (the append follows commit-object creation, so the SHA is known here).
@@ -104,6 +119,12 @@ export type CommitActRequest = {
 };
 
 /** The injected seams; every one is a port, never a concrete implementation. */
+/** The timing facts one commit act observes (GH-543 API-4). */
+export type CommitActTimingObservation = {
+  readonly commitLintMs?: number;
+  readonly stateWriteMs?: number;
+};
+
 export type CommitActPorts = {
   readonly git: CommitGitPort;
   readonly safety: CommitSafetyPort;
@@ -113,6 +134,16 @@ export type CommitActPorts = {
   readonly appendTelemetry: (
     record: CommitTelemetryRecord,
   ) => Promise<{ readonly ok: true } | { readonly ok: false; readonly detail: string }>;
+  /** Optional millisecond clock for the commitlint duration; absent yields zero. */
+  readonly nowMs?: () => number;
+  /**
+   * When `CommitActRequest.deferTelemetry` is true the row is handed here
+   * instead of awaited through `appendTelemetry`. Absent means the deferred
+   * row has no sink and the primitive reports no synchronous append.
+   */
+  readonly queueTelemetry?: (
+    record: CommitTelemetryRecord,
+  ) => { readonly ok: true } | { readonly ok: false; readonly detail: string };
   readonly nowIso: () => string;
 };
 
@@ -166,6 +197,8 @@ export type CommitActFailure = {
   readonly detail?: string;
   readonly findings?: readonly string[];
   readonly excluded?: CommitExcluded;
+  /** The underlying classified state failure when a state batch refused. */
+  readonly stateFailure?: StateFailure;
 };
 
 export type CommitActOutcome = CommitActSuccess | CommitActNoPending | CommitActFailure;
@@ -234,6 +267,7 @@ const resolveMessage = async (
   bundle: ReturnType<typeof buildCommitBundle>["bundle"],
   staging: CommitStagingPlan,
   topPath: string | undefined,
+  checkCommitlint: (message: CommitMessageDraft) => Promise<CommitlintOutcome>,
 ): Promise<
   | {
       readonly ok: true;
@@ -259,7 +293,7 @@ const resolveMessage = async (
       request.draft.message === undefined
         ? sanitized
         : { ...sanitized, message: request.draft.message };
-    const lint = await ports.commitlint.check(message);
+    const lint = await checkCommitlint(message);
     const validationSkeleton =
       message.message === undefined
         ? request.skeleton
@@ -308,7 +342,7 @@ const resolveMessage = async (
     if (generated.source === "template") break;
     spend = addSpend(spend, generated.tokenSpend);
     const sanitized = sanitizeCommitMessage(generated.message, request.skeleton);
-    const lint = await ports.commitlint.check(sanitized);
+    const lint = await checkCommitlint(sanitized);
     const validation = validateCommitMessage({
       draft: sanitized,
       skeleton: request.skeleton,
@@ -333,7 +367,7 @@ const resolveMessage = async (
     ...(request.planSummary === undefined ? {} : { planSummary: request.planSummary }),
     ...(topPath === undefined ? {} : { topPath }),
   });
-  const lint = await ports.commitlint.check(template);
+  const lint = await checkCommitlint(template);
   const templateValidation = validateCommitMessage({
     draft: template,
     skeleton: request.skeleton,
@@ -404,7 +438,30 @@ export const runCommitAct = async (
   });
   const excluded = excludedOf(staging, bundleResult.noiseStripped);
   const topPath = staging.include[0]?.path;
-  const resolved = await resolveMessage(request, ports, bundleResult.bundle, staging, topPath);
+  let commitLintMs = 0;
+  const checkCommitlint = async (
+    message: CommitMessageDraft,
+  ): Promise<CommitlintOutcome> => {
+    const startedAt = ports.nowMs?.();
+    const lint = await ports.commitlint.check(message);
+    if (startedAt !== undefined && lint.status !== "absent") {
+      const finishedAt = ports.nowMs?.();
+      if (finishedAt !== undefined) {
+        const elapsed = finishedAt - startedAt;
+        if (Number.isFinite(elapsed) && elapsed > 0) commitLintMs += Math.trunc(elapsed);
+      }
+    }
+    return lint;
+  };
+  const resolved = await resolveMessage(
+    request,
+    ports,
+    bundleResult.bundle,
+    staging,
+    topPath,
+    checkCommitlint,
+  );
+  request.observeTiming?.({ commitLintMs });
   if (!resolved.ok) {
     return { kind: "failure", code: resolved.code, detail: resolved.detail, excluded };
   }
@@ -485,9 +542,13 @@ export const runCommitAct = async (
   // row stays the durable read the delivered suites fold; the queued intent is
   // then a no-op for the idempotent consumer (same transition identity), so no
   // duplicate appears when a service later drains it.
-  const emitted = telemetryDeferred
-    ? ({ ok: true } as const)
-    : await ports.appendTelemetry(telemetryOf(transitionId));
+  const telemetryRecord = telemetryOf(transitionId);
+  const emitted: { readonly ok: true } | { readonly ok: false; readonly detail: string } =
+    telemetryDeferred
+      ? { ok: true }
+      : request.deferTelemetry === true
+        ? (ports.queueTelemetry?.(telemetryRecord) ?? { ok: true })
+        : await ports.appendTelemetry(telemetryRecord);
   return {
     kind: "landed",
     ...successBase,

@@ -287,6 +287,7 @@ export {
   type CommitActRequest,
   type CommitActScope,
   type CommitActSuccess,
+  type CommitActTimingObservation,
   type CommitExcluded,
   messageText,
   runCommitAct,

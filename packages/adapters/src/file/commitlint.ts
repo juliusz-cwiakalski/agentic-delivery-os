@@ -26,6 +26,10 @@ export type CommitlintProbeChildResult = {
    * the child never executed; a lint rejection reports its output instead.
    */
   readonly spawnCode?: string;
+  /** True when the child was killed by the configured probe timeout. */
+  readonly timedOut?: boolean;
+  /** True when the child was killed (timeout mapping accepts either signal). */
+  readonly killed?: boolean;
 };
 
 /** The injectable child seam (production default: `execFile`). */
@@ -82,11 +86,21 @@ const execFileRunner: CommitlintProbeRunner = (file, args, options) =>
         }
         const code = (error as { readonly code?: unknown }).code;
         const spawnCode = typeof code === "string" ? code : undefined;
+        const signal = (error as { readonly signal?: unknown }).signal;
+        const killed =
+          (error as { readonly killed?: unknown }).killed === true ||
+          (typeof signal === "string" && signal.length > 0);
+        const timedOut =
+          (error as { readonly timedOut?: unknown }).timedOut === true ||
+          killed ||
+          spawnCode === "ETIMEDOUT";
         resolve({
           stdout,
           stderr,
           status: typeof code === "number" ? code : 1,
           ...(spawnCode === undefined ? {} : { spawnCode }),
+          ...(timedOut ? { timedOut: true } : {}),
+          ...(killed ? { killed: true } : {}),
         });
       },
     );
@@ -148,10 +162,21 @@ export const createCommitlintProbe = (options: CommitlintProbeOptions): Commitli
           path,
           message.body === undefined ? message.subject : `${message.subject}\n\n${message.body}`,
         );
+        const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
         const result = await runner(commitlintBinary(options.cwd), ["--edit", path], {
           cwd: options.cwd,
-          timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+          timeout: timeoutMs,
         });
+        if (
+          result.timedOut === true ||
+          result.killed === true ||
+          result.spawnCode === "ETIMEDOUT"
+        ) {
+          return {
+            status: "invalid",
+            errors: executionFailure(`timeout after ${String(timeoutMs)} ms`),
+          };
+        }
         if (result.status === 0) return { status: "valid", errors: [] };
         if (result.spawnCode !== undefined) {
           return { status: "invalid", errors: executionFailure(result.spawnCode) };

@@ -201,9 +201,13 @@ export {
 } from "./app/dispatch-stop.js";
 export {
   appendCommandReceipt,
+  appendCommitEffectClose,
+  appendCommitEffectStart,
   appendOutboxEffect,
   type BeginCommitEffectInput,
   beginCommitEffect,
+  type CommitEffectBatchFailure,
+  type CommitEffectCloseInput,
   type DaemonEffectDetectionInput,
   detectDaemonEffects,
   type EffectAppendResult,
@@ -1268,6 +1272,7 @@ export {
   type CommitActRequest,
   type CommitActScope,
   type CommitActSuccess,
+  type CommitActTimingObservation,
   type CommitExcluded,
   type CommitGeneration,
   type CommitSkeletonInput,
