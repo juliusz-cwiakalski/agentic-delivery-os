@@ -330,6 +330,11 @@ const resolveConflictDocument = (
         const laneLine = laneSide[sideIndex];
         const baseLine = baseSide[sideIndex];
         if (laneLine === undefined || baseLine === undefined) return undefined;
+        const eol = sideIndex === laneSide.length - 1 ? endLine.eol : laneLine.eol;
+        if (laneLine.content === baseLine.content) {
+          output.push(`${laneLine.content}${eol}`);
+          continue;
+        }
         const lane = parseFrontMatterLine(laneLine.content);
         const base = parseFrontMatterLine(baseLine.content);
         if (lane === undefined || base === undefined || lane.key !== base.key) return undefined;
@@ -337,7 +342,6 @@ const resolveConflictDocument = (
         const resolvedValue = resolveFrontMatterValue(lane, base);
         if (resolvedValue === undefined) return undefined;
         resolvedKeys.add(lane.key);
-        const eol = sideIndex === laneSide.length - 1 ? endLine.eol : laneLine.eol;
         output.push(`${lane.indent}${lane.key}: ${resolvedValue}${eol}`);
       }
       hunkCount += 1;
@@ -557,7 +561,12 @@ export const createGitMergeSeam = (options: GitMergeSeamOptions = {}): GitMergeS
         resolvedByRule = false;
         break;
       }
-      const resolved = resolveConflictDocument(read.bytes.toString("utf8"));
+      const original = read.bytes.toString("utf8");
+      if (!Buffer.from(original, "utf8").equals(read.bytes)) {
+        resolvedByRule = false;
+        break;
+      }
+      const resolved = resolveConflictDocument(original);
       if (resolved === undefined) {
         resolvedByRule = false;
         break;
@@ -580,7 +589,7 @@ export const createGitMergeSeam = (options: GitMergeSeamOptions = {}): GitMergeS
       await git(["merge", "--abort"]);
       return { outcome: "failed", code: "merge-failed" };
     }
-    const commit = await git(["commit", "--no-edit"]);
+    const commit = await git(["-c", "commit.cleanup=strip", "commit", "--no-edit"]);
     if (commit.status !== 0) {
       await git(["merge", "--abort"]);
       return { outcome: "failed", code: "merge-failed" };

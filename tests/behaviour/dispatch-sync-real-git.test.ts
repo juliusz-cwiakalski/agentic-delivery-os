@@ -995,7 +995,7 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
     try {
       const runner = createScriptedRunner((args, real) => {
         if (isAbortCall(args)) abortCalls += 1;
-        if (args[0] === "commit") {
+        if (args[0] === "-c" && args[1] === "commit.cleanup=strip" && args[2] === "commit") {
           return Promise.resolve({
             stdout: "",
             stderr: "forced commit failure",
