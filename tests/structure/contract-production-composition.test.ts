@@ -2460,6 +2460,58 @@ describe("TC-12..17 GH-544 production impact scan bounds, diagnostics, caching a
     for (const file of corpusFiles) expect(reads.get(file), file).toBe(1);
   });
 
+  test("every committed pnpm-lock.yaml semver resolution is at least 7.8.6 with no moderate semver advisory accepted", () => {
+    const root = process.cwd();
+    const lockText = readFileSync(join(root, "pnpm-lock.yaml"), "utf8");
+    const lock = parseYaml(lockText) as {
+      readonly packages?: Readonly<Record<string, unknown>>;
+      readonly snapshots?: Readonly<Record<string, unknown>>;
+    };
+    const snapshotKeys = [
+      ...Object.keys(lock.packages ?? {}),
+      ...Object.keys(lock.snapshots ?? {}),
+    ].filter((key) => key.startsWith("semver@"));
+    expect(snapshotKeys.length).toBeGreaterThan(0);
+    const atLeast = (version: string): boolean => {
+      const [major = 0, minor = 0, patch = 0] = version
+        .split("-")[0]
+        ?.split(".")
+        .map((part) => Number.parseInt(part, 10)) ?? [];
+      if (major !== 7) return major > 7;
+      if (minor !== 8) return minor > 8;
+      return patch >= 6;
+    };
+    for (const key of snapshotKeys) {
+      const version = key.slice("semver@".length).replace(/\(.*\)$/u, "");
+      expect(atLeast(version), key).toBe(true);
+    }
+    const references = [...lockText.matchAll(/^\s+semver:\s+([0-9]+\.[0-9]+\.[0-9]+)/gmu)].map(
+      (match) => match[1] ?? "",
+    );
+    expect(references.length).toBeGreaterThan(0);
+    for (const version of references) expect(atLeast(version), version).toBe(true);
+    expect(lockText).not.toContain("semver@7.8.5");
+    expect(lockText).not.toContain("semver: 7.8.5");
+
+    const accepted = JSON.parse(
+      readFileSync(join(root, "scripts/checks/vulnerability-accepted.json"), "utf8"),
+    ) as { readonly accepted?: readonly { readonly package?: unknown; readonly title?: unknown }[] };
+    expect(accepted.accepted ?? []).toHaveLength(1);
+    expect((accepted.accepted ?? [])[0]?.package).toBe("picomatch");
+    expect(
+      (accepted.accepted ?? []).some(
+        (entry) =>
+          entry.package === "semver" || String(entry.title).includes("GHSA-rfgr-cjwv-66j6"),
+      ),
+    ).toBe(false);
+    const gateSource = readFileSync(
+      join(root, "scripts/checks/vulnerability-gate.ts"),
+      "utf8",
+    );
+    expect(gateSource).not.toContain("semver");
+    expect(gateSource).not.toContain("GHSA-rfgr-cjwv-66j6");
+  });
+
   test("write, lint and preflight share impactInputOf, impactPinDetail and one answer type", () => {
     const root = process.cwd();
     for (const seam of [
