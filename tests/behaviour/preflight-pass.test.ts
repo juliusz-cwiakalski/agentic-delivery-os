@@ -417,6 +417,63 @@ describe("TC-04 GH-544 preflight impact check discloses corpus truncation and ov
     }
   });
 
+  test("diagnostics are lazy and skipped when no source path is scanned", async () => {
+    let calls = 0;
+    const facts: ImpactFacts = {
+      sourceText: () => undefined,
+      referencesOf: () => [],
+      diagnostics: () => {
+        calls += 1;
+        return { scannedFiles: 2, truncated: true, skippedOversize: ["tests/big.json"] };
+      },
+    };
+    const target = createPreflightHarness({
+      contract: canonical(baseValue()),
+      impact: facts,
+    });
+    try {
+      const outcome = await runPreflight(target.runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      expect(calls).toBe(0);
+      const impactCheck = outcome.report.checks[6];
+      expect(impactCheck).toMatchObject({ id: "impact", status: "pass" });
+      expect(impactCheck?.detail).toBeUndefined();
+    } finally {
+      target.dispose();
+    }
+  });
+
+  test("the impact detail uses the shared helper and injected corpus file cap", async () => {
+    const facts: ImpactFacts = {
+      sourceText: (path) =>
+        path === IMPACT_SOURCE ? `export const ${IMPACT_IDENTIFIER} = 1;\n` : undefined,
+      referencesOf: () => [],
+      corpusFileCap: 4321,
+      diagnostics: () => ({
+        scannedFiles: 4321,
+        truncated: true,
+        skippedOversize: ["tests/big.json"],
+      }),
+    };
+    const target = createPreflightHarness({
+      contract: canonical(impactValue()),
+      impact: facts,
+    });
+    try {
+      const outcome = await runPreflight(target.runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      const impactCheck = outcome.report.checks[6];
+      expect(impactCheck).toMatchObject({ id: "impact", status: "pass" });
+      expect(String(impactCheck?.detail)).toContain("4321-file cap");
+      expect(String(impactCheck?.detail)).toContain("tests/big.json");
+      expect(String(impactCheck?.detail)).not.toContain("5000");
+    } finally {
+      target.dispose();
+    }
+  });
+
   test("clean diagnostics keep the impact check pass without a bounds detail", async () => {
     const target = createPreflightHarness({
       contract: canonical(impactValue()),

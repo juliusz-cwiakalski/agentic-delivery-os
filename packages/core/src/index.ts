@@ -1462,6 +1462,7 @@ export {
   evaluateHarnessVersion,
   evaluateHeadCi,
   evaluateImpactPins,
+  impactBoundsDetail,
   impactInputOf,
   impactPinDetail,
   type ContractImpactAnswer,

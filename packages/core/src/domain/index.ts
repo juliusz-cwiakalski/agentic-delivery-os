@@ -829,6 +829,7 @@ export {
 } from "./harness-version-window.js";
 export {
   evaluateImpactPins,
+  impactBoundsDetail,
   impactInputOf,
   impactPinDetail,
   type ContractImpactAnswer,

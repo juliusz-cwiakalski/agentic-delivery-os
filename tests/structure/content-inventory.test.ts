@@ -2547,6 +2547,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/domain/impact-scan.ts": [
     "evaluateImpactPins",
+    "impactBoundsDetail",
     "impactInputOf",
     "impactPinDetail",
     "sourceIdentifiersOf",

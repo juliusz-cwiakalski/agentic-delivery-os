@@ -28,8 +28,13 @@ export type ImpactFacts = {
   readonly sourceText: (path: string) => string | undefined;
   /** The corpus paths whose whole-token text names one of the identifiers. */
   readonly referencesOf: (identifiers: readonly string[]) => readonly ImpactReference[];
-  /** Optional corpus-bound diagnostics read by lint and preflight (DEC-04). */
-  readonly diagnostics?: () => ImpactScanDiagnostics;
+  /**
+   * Optional corpus-bound diagnostics read by lint and preflight (DEC-04),
+   * derived lazily from the first lookup and skipped when nothing was scanned.
+   */
+  readonly diagnostics?: () => ImpactScanDiagnostics | undefined;
+  /** The injectable corpus file cap used when rendering diagnostics (DEC-09). */
+  readonly corpusFileCap?: number;
 };
 
 /** One undeclared, unanswered pin: a referring file, its source and linking identifier. */
@@ -472,6 +477,23 @@ export const impactInputOf = (document: ContractDocument): Omit<ImpactPinsInput,
 /** The one shared detail sentence naming source, referring file and identifier (DEC-09). */
 export const impactPinDetail = (pin: ImpactUndeclaredPin): string =>
   `the declared source path ${pin.sourcePath} is referenced by ${pin.path} through identifier ${pin.identifier}`;
+
+/** The one shared corpus-bounds detail sentence using the injectable file cap (DEC-09). */
+export const impactBoundsDetail = (
+  diagnostics: ImpactScanDiagnostics,
+  corpusFileCap: number | undefined = 5000,
+): string => {
+  const bounds: string[] = [];
+  if (diagnostics.truncated) {
+    bounds.push(
+      `the impact corpus walk reached the ${String(corpusFileCap)}-file cap and was truncated`,
+    );
+  }
+  if (diagnostics.skippedOversize.length > 0) {
+    bounds.push(`oversized corpus files were skipped: ${diagnostics.skippedOversize.join(", ")}`);
+  }
+  return bounds.join("; ");
+};
 
 /**
  * Evaluate the undeclared, unanswered pins of a change over injected facts

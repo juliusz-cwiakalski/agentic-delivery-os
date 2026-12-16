@@ -29,6 +29,7 @@ import { changeFolderRecoveryGuidance } from "./contract-compatibility.js";
 import {
   evaluateImpactPins,
   type ImpactFacts,
+  impactBoundsDetail,
   impactInputOf,
   impactPinDetail,
 } from "./impact-scan.js";
@@ -907,9 +908,18 @@ const pathStep = (
     }
   }
   if (runtime.impact !== undefined) {
+    const impact = runtime.impact;
+    let lookedUp = false;
+    const observed: ImpactFacts = {
+      ...impact,
+      referencesOf: (identifiers) => {
+        lookedUp = true;
+        return impact.referencesOf(identifiers);
+      },
+    };
     for (const pin of evaluateImpactPins({
       ...impactInputOf(document),
-      facts: runtime.impact,
+      facts: observed,
     })) {
       findings.push({
         code: "change.impact.undeclared",
@@ -918,22 +928,14 @@ const pathStep = (
         detail: impactPinDetail(pin),
       });
     }
-    const diagnostics = runtime.impact.diagnostics?.();
+    const diagnostics = lookedUp ? impact.diagnostics?.() : undefined;
     if (diagnostics !== undefined) {
-      const bounds: string[] = [];
-      if (diagnostics.truncated) {
-        bounds.push("the impact corpus walk reached the 5000-file cap and was truncated");
-      }
-      if (diagnostics.skippedOversize.length > 0) {
-        bounds.push(
-          `oversized corpus files were skipped: ${diagnostics.skippedOversize.join(", ")}`,
-        );
-      }
-      if (bounds.length > 0) {
+      const detail = impactBoundsDetail(diagnostics, impact.corpusFileCap);
+      if (detail.length > 0) {
         warnings.push({
           kind: "change.impact.bounded",
           field: "work",
-          detail: bounds.join("; "),
+          detail,
         });
       }
     }

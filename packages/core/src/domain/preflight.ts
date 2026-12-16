@@ -45,6 +45,7 @@ import { mechanicalFinding } from "./contract-write.js";
 import {
   evaluateImpactPins,
   type ImpactFacts,
+  impactBoundsDetail,
   impactInputOf,
   impactPinDetail,
 } from "./impact-scan.js";
@@ -872,7 +873,15 @@ const impactCheck = (
     };
   }
   const input = impactInputOf(document);
-  const pins = evaluateImpactPins({ ...input, facts: impact });
+  let lookedUp = false;
+  const observed: ImpactFacts = {
+    ...impact,
+    referencesOf: (identifiers) => {
+      lookedUp = true;
+      return impact.referencesOf(identifiers);
+    },
+  };
+  const pins = evaluateImpactPins({ ...input, facts: observed });
   const checked = new Set(input.workPaths.map((entry) => entry.path)).size;
   const misses = pins.map((pin) =>
     miss({
@@ -883,21 +892,16 @@ const impactCheck = (
       detail: impactPinDetail(pin),
     }),
   );
-  const diagnostics = impact.diagnostics?.();
-  const bounds: string[] = [];
-  if (diagnostics?.truncated === true) {
-    bounds.push("the impact corpus walk reached the 5000-file cap and was truncated");
-  }
-  if (diagnostics !== undefined && diagnostics.skippedOversize.length > 0) {
-    bounds.push(`oversized corpus files were skipped: ${diagnostics.skippedOversize.join(", ")}`);
-  }
+  const diagnostics = lookedUp ? impact.diagnostics?.() : undefined;
+  const detail =
+    diagnostics === undefined ? "" : impactBoundsDetail(diagnostics, impact.corpusFileCap);
   return {
     id: "impact",
     status: misses.length > 0 ? "miss" : "pass",
     checked,
     subject: `${String(checked)} declared work paths`,
     misses,
-    ...(bounds.length > 0 ? { detail: bounds.join("; ") } : {}),
+    ...(detail.length > 0 ? { detail } : {}),
   };
 };
 

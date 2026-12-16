@@ -3293,6 +3293,7 @@ export const createProductionImpactFacts = (options: ProductionImpactFactsOption
     return impactIndexCache;
   };
   return {
+    corpusFileCap: fileCap,
     sourceText: (path) => readImpactDeclaredSource(path),
     referencesOf: (identifiers) => {
       const index = impactCorpusIndex();
@@ -3315,7 +3316,7 @@ export const createProductionImpactFacts = (options: ProductionImpactFactsOption
                 : 0,
       );
     },
-    diagnostics: () => impactCorpusIndex().diagnostics,
+    diagnostics: () => impactIndexCache?.diagnostics,
   };
 };
 

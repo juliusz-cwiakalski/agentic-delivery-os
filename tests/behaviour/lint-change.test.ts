@@ -891,6 +891,65 @@ describe("TC-14 GH-544 lint change reports corpus bounds as a non-gating change.
     }
   });
 
+  test("diagnostics are lazy and skipped when no source path is scanned", () => {
+    let calls = 0;
+    const facts: ImpactFacts = {
+      sourceText: () => undefined,
+      referencesOf: () => [],
+      diagnostics: () => {
+        calls += 1;
+        return { scannedFiles: 2, truncated: true, skippedOversize: ["tests/big.json"] };
+      },
+    };
+    const target = createHarness({
+      contract: canonical(baseValue()),
+      impact: facts,
+    });
+    try {
+      const outcome = lintChange(target.runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      expect(calls).toBe(0);
+      expect(outcome.report.warnings.some((entry) => entry.kind === "change.impact.bounded")).toBe(
+        false,
+      );
+    } finally {
+      target.dispose();
+    }
+  });
+
+  test("the bounds warning uses the shared helper and injected corpus file cap", () => {
+    const facts: ImpactFacts = {
+      sourceText: (path) =>
+        path === IMPACT_SOURCE ? `export const ${IMPACT_IDENTIFIER} = 1;\n` : undefined,
+      referencesOf: () => [],
+      corpusFileCap: 1234,
+      diagnostics: () => ({
+        scannedFiles: 1234,
+        truncated: true,
+        skippedOversize: ["tests/big.json"],
+      }),
+    };
+    const target = createHarness({
+      contract: impactContract(),
+      diff: [IMPACT_SOURCE],
+      impact: facts,
+    });
+    try {
+      const outcome = lintChange(target.runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      const warning = outcome.report.warnings.find(
+        (entry) => entry.kind === "change.impact.bounded",
+      );
+      expect(String(warning?.detail)).toContain("1234-file cap");
+      expect(String(warning?.detail)).toContain("tests/big.json");
+      expect(String(warning?.detail)).not.toContain("5000");
+    } finally {
+      target.dispose();
+    }
+  });
+
   test("clean or absent diagnostics emit no change.impact.bounded warning", () => {
     for (const [name, diagnostics] of [
       ["clean", { scannedFiles: 2, truncated: false, skippedOversize: [] }],
