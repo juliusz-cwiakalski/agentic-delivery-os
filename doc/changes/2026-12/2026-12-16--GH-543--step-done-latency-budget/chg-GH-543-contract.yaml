@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-543"
 revision: 2
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Bound step done latency with recorded-outcome admission and duration telemetry"
 kind: "fix"
 changeType: "fix"
@@ -343,7 +343,7 @@ work:
     - {name: "cmd-doc", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["contract", "thin-coverage", "first-of-a-kind", "environment-bound", "irreversible", "protected-path", "data", "security"]
   removed: []
   risks: []
 notes:
