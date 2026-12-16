@@ -40,6 +40,18 @@ const INSTALL_LIFECYCLE = "doc/spec/features/feature-install-lifecycle.md";
 const DOCTOR = "doc/spec/features/feature-doctor.md";
 const CHANGESET_GH_542 = ".changeset/gh-542-resident-state-service-lifecycle-minor.md";
 const DOCTOR_PAGE = "doc/planning/oss-tooling/milestones/m1/commands/doctor.md";
+const CONTRACT =
+  "doc/changes/2026-12/2026-12-15--GH-542--resident-state-service-lifecycle/chg-GH-542-contract.yaml";
+const DELIVERY_MODES = "doc/guides/delivery-modes.md";
+
+const collapseWhitespace = (text: string): string => text.replace(/\s+/gu, " ");
+
+const expectWrappedTokens = (page: string, text: string, tokens: readonly string[]): void => {
+  const normalized = collapseWhitespace(text);
+  for (const token of tokens) {
+    expect(normalized, `${page}: ${token}`).toContain(collapseWhitespace(token));
+  }
+};
 
 const read = (relative: string): string => {
   const path = join(ROOT, relative);
@@ -118,7 +130,8 @@ describe("PH-05 the current truth states the resident state service", () => {
       "Read p99 below 10 ms",
       "sync write acknowledgement p99 below 100 ms",
       "twenty concurrent clients",
-      "restart replay below 1 s",
+      "restart to the first served read below 1 s when the last snapshot is fresh — measured from lock acquisition to the first served read and including the start's verdict read, which at that depth is the migration marker and the store's file sizes and never the leading extent or the backup (TDR-0095 D-2.2, D-2.5); a start that reads the whole composed source — a first migration, or a full verified load because the snapshot is absent or stale — is outside this bound and is measured and disclosed on the reference host as its own figure",
+      "`state-service-restart.test.ts` (its runtime-level start pin: zero whole-ledger reads and zero backup reads on a fresh-snapshot start over a migrated store)",
     ]);
   });
 
@@ -468,12 +481,13 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
   test("the resident-daemon and state-layer pages state TDR-0095 D-1 daemon-owned lifecycle and immediate stop", () => {
     const daemon = read(RESIDENT_DAEMON);
     expectTokens(RESIDENT_DAEMON, daemon, [
-      "under TDR-0095 D-1 the dispatch daemon also owns its lifecycle",
+      "The process stays in the foreground (`state service start --foreground`) under its own unit and stops with `state service stop`",
+      "under TDR-0095 D-1 the dispatch daemon start triggers it and owns its lifecycle",
       "The daemon ensures the service on its own build at start and stops it cleanly on drain and on immediate stop",
       "a live same-build service is left alone",
       "a live different-build service receives one pid-targeted `SIGTERM`",
       "The daemon stop in either mode stops the service after its own terminal work",
-      "one pid-targeted `SIGTERM` to the service lock holder",
+      "one pid-targeted `SIGTERM` to the service lock holder only when that holder serves the daemon's own project root and is alive by pid and process start time",
       "The lifecycle never signals a process group, never addresses a lane's pid, cannot signal a lane, and names no escalation past `SIGTERM`",
       "a lane stop or a lane kill signals no service process",
       "The install-to-restart chain is stated honestly",
@@ -481,23 +495,34 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
       "The daemon unit is then brought up by something outside the product",
       "the daemon start ensures the service on the new build with no manual start",
     ]);
+    expect(daemon).not.toContain("explicit foreground act");
 
     const state = read(STATE_LAYER);
     expectTokens(STATE_LAYER, state, [
+      "The process stays in the foreground (`state service start --foreground`) under its own unit and stops with `state service stop`",
       "under TDR-0095 D-1 the dispatch daemon owns its lifecycle",
       "ensuring a service on its own build at daemon start",
       "a live same-build service is left alone, a live different-build service receives one pid-targeted `SIGTERM` and a bounded wait before the daemon build starts",
-      "stopping it cleanly with one pid-targeted `SIGTERM` and a bounded wait after the daemon's terminal work on drain and immediate stop, signalling no lane",
-      "an ensure that cannot make the service ready fails the daemon start, releases its lock and names the remedy",
+      "The daemon stops it cleanly with one pid-targeted `SIGTERM` and a bounded wait after the daemon's terminal work on drain and immediate stop, signalling no lane",
+      "An ensure that cannot make the service ready fails the daemon start, releases its lock and names the remedy",
     ]);
+    expect(state).not.toContain("explicit foreground act");
   });
 
-  test("the pages state TDR-0095 D-1.2 readiness, the fail-closed rule and the operator remedies", () => {
+  test("the pages state TDR-0095 D-1.2 readiness, wait classes, stop outcome, the fail-closed rule and the operator remedies", () => {
     const daemon = read(RESIDENT_DAEMON);
     expectTokens(RESIDENT_DAEMON, daemon, [
-      "Readiness means a live lock whose holder pid is alive and whose build id matches the daemon's AND the service answering a status probe over its socket on that build",
-      "when the store was read not-migrated before spawn, readiness additionally requires the status verdict `migrated`",
-      "A lock alone is not readiness.",
+      "At daemon start, the adapter reads the real `state-service.lock` record and the socket status probe only — no pre-spawn or post-listen full status verdict read and no backup hash",
+      "The lock record carries an optional `scope` digest of the served project root; liveness requires the holder pid alive with the process port's observed start time equal to the recorded `processStartMs`, and classification is own (scope equal to the daemon project root's digest), foreign (different scope) or unknown (no scope or unobservable or mismatched start time).",
+      "a foreign or unknown holder is never signalled, adopted or replaced and no service is spawned beside it — ensure fails with `state.lock.busy` naming the holder's pid and build, stating that the host lock is held by a state service for another project root or by one this daemon cannot identify, with the remedy stop that project's daemon or run `state service stop` then retry, and the daemon lock is released",
+      "Readiness means an own-root live lock (scope equal, alive pid with matching `processStartMs`, and build id equal to the daemon's) AND the service answering a status probe over its socket on that build whose status reply root equals the daemon's project root",
+      "a lock alone is not readiness, and readiness reads no migration verdict or backup",
+      "Wait classes: a spawned service that is alive and holds the lock is waited without `SERVICE_START_TIMEOUT_MS` until readiness, process exit or lock release",
+      "the 5,000 ms `SERVICE_START_TIMEOUT_MS` bound applies only to a pre-existing same-build own-root holder that never answers",
+      "a same-build service whose live lock never answers within the bound fails the ensure with the remedy `state service stop` then retry, without signalling or replacing that service",
+      "A reused pid (alive pid with a different start time) is not addressed and is refused with that remedy.",
+      "The detached daemon start child readiness window is derived from the child lifecycle, settled on expiry and repeats cleanly across repeated starts.",
+      "a foreign or unknown holder is left running and reported, and a SIGTERM whose lock does not release within the bound is reported as a bounded stop failure without escalation",
       "An ensure that cannot make the service ready fails daemon start: the runtime releases its instance and daemon lock and returns failure carrying the service's own refusal and the operator remedy",
       "`state service migrate` once the cause is removed",
       "moving a corrupt or foreign backup aside first then `state service migrate`",
@@ -506,20 +531,24 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
     ]);
 
     const ref = read(STATE_REF);
-    expectTokens(STATE_REF, ref, [
-      "lock alone is not readiness: readiness requires a live lock whose holder pid is",
-      "alive and build id matches the daemon's AND a socket status answer on that build",
-      "ready fails daemon start, which releases its instance lock and returns the",
-      "service's refusal with the remedy",
+    expectWrappedTokens(STATE_REF, ref, [
+      "A lock alone is not readiness: readiness reads only the lock record and the socket status probe and means an own-root live lock (scope equal, alive pid with matching `processStartMs`, build id equal) AND a status answer over the socket on that build whose root equals the daemon project root; no migration verdict or backup is read.",
+      "Each readiness poll reads only the lock record and the socket status probe, not a full composed verdict or backup hash.",
+      "a foreign or unknown holder is never signalled, adopted or replaced and fails the daemon start with `state.lock.busy` naming the holder's pid and build and the remedy stop that project's daemon or run `state service stop` then retry, with the daemon lock released",
+      "the 5,000 ms bound applies only to a pre-existing same-build own-root holder that never answers, failing ensure and daemon start with the remedy `state service stop` then retry, without signalling or replacing that service; a reused pid is not addressed and is refused with that remedy.",
+      "An ensure that cannot make the service ready fails daemon start, which releases its instance lock and returns the service's refusal with the remedy (`state service migrate`, moving a corrupt or foreign backup aside first then `state service migrate`, or `state verify` and `state salvage` for an unverifiable store).",
+      "then sends one pid-targeted `SIGTERM` only to an own-root service lock holder (alive by pid and `processStartMs`, scope equal) and waits up to 5,000 ms polling every 50 ms for lock release; a foreign or unknown holder is left running and reported, a bounded stop failure is reported without escalation, and it never signals a lane, a process group or an escalation.",
     ]);
   });
 
-  test("the pages state TDR-0095 D-2 marker-consistency, extent-named backup and snapshot rebuild separation", () => {
+  test("the pages state TDR-0095 D-2 two-depth marker-consistency, extent-named backup and snapshot rebuild separation", () => {
     const daemon = read(RESIDENT_DAEMON);
     expectTokens(RESIDENT_DAEMON, daemon, [
-      "the migration verdict (TDR-0095 D-2) is one function read by `state service status`, `state service ensure`, the first-start trigger in `start --foreground`, `install status` and the doctor",
-      "is present, parsable, declares schema `delivery.state.migration.v1`, carries its required members and is consistent with the composed source",
-      "never by snapshot presence or freshness",
+      "the migration verdict (TDR-0095 D-2, D-2.2 and D-2.5) is one rule read at two depths",
+      "the bounded marker gate — the `migration.<workspace>.json` sidecar marker present, parsable, declaring schema `delivery.state.migration.v1`, carrying its required members and `byteCount` not greater than the composed source's byte size read from the sealed segments' and active ledger's file sizes alone (no store bytes, snapshot or backup) — read by the first-start trigger in `start --foreground` after the lock and before loading or listening",
+      "the full consistency verdict — the leading `byteCount` bytes of the composed source yield its record count and source digest, a byte digest and record count rather than two verified chain loads, and when backup facts are present the relative backup file exists and hashes to the recorded digest — read by `state service status`, `state service ensure`, `install status` and the doctor; neither depth consults snapshot presence or freshness",
+      "On a gate-migrated start `loadStateServiceShard` loads and evaluates the extent depth only when it reports `usedSnapshot === false` before listening, migrating once when that answers not-migrated; the backup check never runs inside `runForeground`.",
+      "The marker's `perRootCounts` is keyed by a workspace identifier and never an absolute host path, and marker text contains neither hostRoot nor stateRoot.",
       "An append after migration leaves the store `migrated`, re-runs no migration and rewrites neither backup nor marker",
       "snapshot freshness governs snapshot rebuild only",
       "a stale snapshot rebuild reports `snapshotsWritten` only with `result=already-current`, never `result=migrated`",
@@ -534,8 +563,12 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
     const state = read(STATE_LAYER);
     expectTokens(STATE_LAYER, state, [
       "Its identity is a sidecar marker (`migration.<workspace>.json`, schema `delivery.state.migration.v1`)",
-      "consistent with the composed source",
-      "never by snapshot presence or freshness",
+      "per-root counts keyed by a workspace identifier and never an absolute host path (marker text contains neither hostRoot nor stateRoot)",
+      "The migrated verdict is one rule read at two depths: the bounded marker gate",
+      "read by the first-start trigger in `start --foreground` after the lock and before loading or listening",
+      "a byte digest and record count rather than two verified chain loads",
+      "read by status, ensure, `install status` and the doctor; neither depth consults snapshot presence or freshness",
+      "On a gate-migrated start, `loadStateServiceShard` loads and evaluates the extent depth only when it reports `usedSnapshot === false` before listening, migrating once when that answers not-migrated; the backup check never runs inside `runForeground`.",
       "An append extends the composed source beyond the recorded extent without changing what the marker describes, so the store stays `migrated` and re-runs no migration",
       "snapshot freshness governs snapshot rebuild only",
       "a stale snapshot rebuild reports `snapshotsWritten` only with `result=already-current`, never `result=migrated`",
@@ -548,28 +581,35 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
     ]);
 
     const ref = read(STATE_REF);
-    expectTokens(STATE_REF, ref, [
-      "The migration verdict is one function based on the marker's presence and",
-      "consistency with the composed source, never snapshot presence or freshness",
+    expectWrappedTokens(STATE_REF, ref, [
+      "The migration verdict is one rule read at two depths, never by snapshot presence or freshness",
+      "per-root counts keyed by a workspace identifier and never an absolute host path",
+      "marker text contains neither hostRoot nor stateRoot",
+      "The bounded marker gate requires the marker to parse with its required members and its `byteCount` not greater than the composed source's byte size read from the sealed segments' and active ledger's file sizes alone (no store bytes, snapshot or backup)",
+      "the full consistency verdict additionally requires the leading byte count of the composed source (sealed segments in order then active ledger) to yield its record count and source digest — a byte digest and record count rather than two verified chain loads",
+      "`status`, `ensure`, `install status` and the doctor read the full depth and the first-start trigger reads the marker gate",
+      "A start the gate or a whole-source load reads `not-migrated` migrates once",
+      "A pre-GH-542 marker without backup facts is consistent on presence and extent alone, reads `migrated` and writes no backup",
+      "Snapshot freshness governs snapshot rebuild only",
+      "pre-GH-542 marker without backup facts is consistent on presence and extent alone, reads `migrated` and writes no backup",
       "extent-named relative",
       "migration-backup.<encoded workspace>.<sourceDigest>.jsonl",
       "readback-verified",
-      "pre-GH-542 marker without backup facts is consistent on",
-      "presence and extent alone, reads `migrated` and writes no backup",
-      "Snapshot freshness governs snapshot rebuild only",
-      "`backupPath` and",
-      "`backupDigest`",
+      "`backupPath` and `backupDigest`",
     ]);
   });
 
-  test("install status reports service and shard groups from one bounded read-only verdict", () => {
+  test("install status reports per-root service and shard groups from one bounded full-depth read-only verdict", () => {
     const install = read(INSTALL_LIFECYCLE);
     expectTokens(INSTALL_LIFECYCLE, install, [
       "additive service and shard groups derived from one bounded read-only state service verdict",
       "it also reports the additive `service` and `shard` groups",
       "one human service line (`service: <state>[ — next <next>][ (pid <pid>)]`) and shard line (`shard: <state>[ — next <next>]`)",
       "the groups are absent when the reader is not supplied, so the absent-fact payload and exit code are unchanged",
-      "The facts come from one shared read-only verdict read — one composed-source verification to the recorded extent plus at most one backup hash — that writes no state, never starts a service, never migrates, and leaves the exit code unchanged",
+      "The facts come from one shared read-only full-depth verdict read — one leading-extent byte digest and record count plus at most one backup byte count and digest, not two verified chain loads — that writes no state, never starts a service, never migrates, and leaves the exit code unchanged",
+      "The running fact is per project root: under a live holder serving another project root the service group is `{ state: \"not-running\" }` without `pid` and the next hint is unchanged",
+      "with optional `pid` when running and no `pid` when not running for this root",
+      "records the cross-project vectors",
     ]);
   });
 
@@ -578,30 +618,33 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
     expectTokens(DOCTOR, doctor, [
       "It is the forty-second and last prompt-required family, composed unconditionally by the production composer with the complete `DoctorComposition`",
       "the shared state-service verdict reader",
-      "when service and shard facts are present the service is `running` and the shard is `migrated`",
-      "a store verdict that is otherwise ok but service not running (`state.service-not-running`)",
-      "shard not migrated (`state.shard-not-migrated`)",
+      "when service and shard facts are present the service is `running` for this project root and the shard is `migrated`",
+      "under a live holder serving another project root the service fact for this root is not running",
+      "a store verdict that is otherwise ok but service not running for this project root (`state.service-not-running`); shard not migrated (`state.shard-not-migrated`)",
       "start the state service with state service start (or start the daemon), then re-run doctor",
       "migrate the state shard with state service migrate, then re-run doctor",
       "the state check appends `service running` and/or `shard migrated` once each when those facts are present",
+      "The service fact is per project root: under a live holder serving another project root the check fails `state.service-not-running` with its existing fix hint and no shape or next-hint change.",
       "absent facts keep the delivered detail and verdict byte-identical",
-      "one shared read-only verdict read for the additive service and shard facts: one composed-source verification to the recorded extent plus at most one backup hash read of the named backup file, no state write, and never a service start or migration",
+      "one shared read-only full-depth verdict read for the additive service and shard facts: one leading-extent byte digest and record count plus at most one backup byte count and digest read of the named backup file, not two verified chain loads, with the running fact per project root, no state write, and never a service start or migration, within the doctor read budget and the 200-character detail and hint caps",
       "the state check reads the verdict within its one bounded read-only read",
       "the production composer supplies the complete `DoctorComposition`",
       "production binary registers `doctor` and annotates the provider check",
     ]);
+    expectWrappedTokens(DOCTOR_PAGE, read(DOCTOR_PAGE), [
+      "The state check reports the per-root resident state service and the group shard condition from one bounded read-only full-depth verdict read — one leading-extent byte digest and record count plus at most one backup byte count and digest, not two verified chain loads, writing nothing and never starting or migrating a service",
+      "The service fact is per project root: under a live holder serving another project root the state check reports `state.service-not-running` with its existing fix hint and no shape or next-hint change.",
+    ]);
 
     expectTokens(STATE_LAYER, read(STATE_LAYER), [
-      "the state check also receives the service and shard facts from one shared read-only verdict read (one composed-source verification to the recorded extent plus at most one backup hash, no state write)",
+      "the state check also receives the per-root service and shard facts from one shared read-only full-depth verdict read (one leading-extent byte digest and record count plus at most one backup byte count and digest, not two verified chain loads, no state write)",
     ]);
 
     const nonfunctional = read(NONFUNCTIONAL);
-    expectTokens(NONFUNCTIONAL, nonfunctional, [
-      "one shared read-only verdict read for the additive service and shard facts — one composed-source verification to the recorded extent plus at most one backup hash",
-      "doctor derive their service and shard facts from one shared read-only verdict",
-      "file untouched under the delivered non-retryable platform identity",
-      "`state.schema.mismatch`, with detail naming the file, expected byte count and",
-      "digest and the remedy move it aside then `state service migrate`",
+    expectWrappedTokens(NONFUNCTIONAL, nonfunctional, [
+      "one shared read-only full-depth verdict read for the additive service and shard facts — one leading-extent byte digest and record count plus at most one backup byte count and digest, not two chain verifications, with the running fact per project root",
+      "doctor derive their service and shard facts from one shared read-only",
+      "file untouched under the delivered non-retryable platform identity `state.schema.mismatch`, with detail naming the file, expected byte count and digest and the remedy move it aside then `state service migrate`",
     ]);
   });
 
@@ -646,22 +689,23 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
     ]);
   });
 
-  test("the pages pin lock-and-socket-only readiness polling and the same-build stop then retry remedy", () => {
+  test("the pages pin lock-and-socket-only own-root readiness polling, stop outcome and the same-build stop then retry remedy", () => {
     expectTokens(RESIDENT_DAEMON, read(RESIDENT_DAEMON), [
-      "For an empty or migrated store each readiness poll reads only the lock record and the socket status probe, not a full composed verdict or backup hash",
+      "Each readiness poll reads only the lock record and the socket status probe, not a full composed verdict or backup hash.",
       "a same-build service whose live lock never answers within the bound fails the ensure with the remedy `state service stop` then retry, without signalling or replacing that service",
+      "a foreign or unknown holder is left running and reported, and a SIGTERM whose lock does not release within the bound is reported as a bounded stop failure without escalation",
     ]);
-    expectTokens(NONFUNCTIONAL, read(NONFUNCTIONAL), [
-      "migrated readiness poll reads only the lock record and the socket status probe",
+    expectWrappedTokens(NONFUNCTIONAL, read(NONFUNCTIONAL), [
+      "daemon build with readiness that reads only the lock record and the socket status probe — an own-root live lock (optional lock-record `scope` equal to the daemon project root's digest, pid alive with matching `processStartMs`, build id equal) plus a socket status answer on that build whose root equals the daemon project root",
+      "a foreign or unknown holder is refused `state.lock.busy` and never signalled or replaced",
+      "reports a bounded stop failure without escalation",
       "without signalling any lane",
     ]);
-    expectTokens(STATE_REF, read(STATE_REF), [
-      "readiness requires a live lock whose holder pid is",
-      "alive and build id matches the daemon's AND a socket status answer on that build",
-      "each readiness poll reads only",
-      "the lock record and the socket status probe, not a full composed verdict or",
-      "with the remedy `state service stop`",
-      "then retry, without signalling or replacing that service",
+    expectWrappedTokens(STATE_REF, read(STATE_REF), [
+      "readiness reads only the lock record and the socket status probe and means an own-root live lock (scope equal, alive pid with matching `processStartMs`, build id equal) AND a status answer over the socket on that build whose root equals the daemon project root; no migration verdict or backup is read.",
+      "Each readiness poll reads only the lock record and the socket status probe, not a full composed verdict or backup hash.",
+      "failing ensure and daemon start with the remedy `state service stop` then retry, without signalling or replacing that service",
+      "a foreign or unknown holder is left running and reported, a bounded stop failure is reported without escalation",
     ]);
   });
 
@@ -713,6 +757,104 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
       "install status",
       "doctor",
       "TDR-0095",
+    ]);
+  });
+});
+
+describe("PH-11 the pins match the review-round-one revised truth", () => {
+  test("the lock's optional scope, ownership classification and stop outcome are pinned on the pages", () => {
+    expectTokens(STATE_LAYER, read(STATE_LAYER), [
+      "The lock record carries the served root's optional `scope` digest; a daemon owns (adopts, replaces or stops) only the holder that serves its own project root and is alive by pid and process start time, a foreign or unknown holder is neither adopted nor signalled, and the lock refuses a second start while its holder is alive and is replaced only when the recorded process is gone.",
+      "a daemon owns only the holder that serves its own project root",
+      "a foreign or unknown holder is left running and reported, and a bounded stop failure is reported without escalation",
+    ]);
+    expectWrappedTokens(STATE_REF, read(STATE_REF), [
+      "The lock record carries an optional `scope` digest of the served project root; liveness requires the holder pid alive with the observed process start time equal to the recorded `processStartMs`, and classification against the daemon project root's digest is own, foreign or unknown (no scope, or unobservable or mismatched start time).",
+      "The process stays foreground: the unit runs it with `ExecStart=<binary> state service start --foreground`, `KillMode=process` and no `PartOf`/`BindsTo`/`Requires`, and the daemon start triggers it.",
+      "At daemon start it leaves a live own same-build service alone; an absent or dead lock spawns `start --foreground` with the daemon's `<PREFIX>_STATE_DIR` binding and working directory; a live own different-build service receives one pid-targeted `SIGTERM` and must release its lock within 5,000 ms polling every 50 ms before the daemon build starts; a foreign or unknown holder is never signalled, adopted or replaced and fails the daemon start with `state.lock.busy` naming the holder's pid and build and the remedy stop that project's daemon or run `state service stop` then retry, with the daemon lock released.",
+    ]);
+  });
+
+  test("the foreign-root file-path arbitration and per-root not-running status, install status and doctor are pinned", () => {
+    expectWrappedTokens(STATE_LAYER, read(STATE_LAYER), [
+      "the running fact is per project root, so under a live holder serving another project root it reports `running=false` for this root",
+      "A live lock whose service answers for another project root leaves the invoking root on the O(1) file path with that same warning line, because such a service writes nothing to this root (TDR-0095 D-1.8; TDR-0090 D6 amended for that case); a live lock whose holder's root cannot be established is read as unreachable.",
+      "With a live lock of this root whose socket is unreachable, a gating write and an unreadable read are refused `state.service.unavailable` and never fall back, because two writers must never share one shard.",
+    ]);
+    expectWrappedTokens(NONFUNCTIONAL, read(NONFUNCTIONAL), [
+      "when the live lock is this root's own holder but its socket is unreachable, or when the holder's served root cannot be established, is refused `state.service.unavailable` rather than falling back, so two writers never share one shard, while a live holder that serves another project root is not this root's writer and leaves the invoking composition on the O(1) file path behind the same warning line (TDR-0095 D-1.8; TDR-0090 D6 amended for that case)",
+    ]);
+    expectWrappedTokens(STATE_REF, read(STATE_REF), [
+      "the running fact is per project root, so under a live holder serving another project root it reports `running=false` for this root",
+      "**A live lock whose service answers for another project root** leaves this root on the O(1) file path behind the same warning line, because such a service writes nothing to this root (TDR-0095 D-1.8; TDR-0090 D6 amended for that case); a live lock whose holder's root cannot be established is read as unreachable.",
+      "**A live lock of this root with an unreachable socket, or a live lock whose holder's root cannot be established** refuses a gating write and an unreadable read with `state.service.unavailable` and never falls back, because two writers must never share one shard.",
+    ]);
+    expectWrappedTokens(INSTALL_LIFECYCLE, read(INSTALL_LIFECYCLE), [
+      "The running fact is per project root: under a live holder serving another project root the service group is `{ state: \"not-running\" }` without `pid` and the next hint is unchanged.",
+      "with optional `pid` when running and no `pid` when not running for this root",
+    ]);
+    expectWrappedTokens(DOCTOR, read(DOCTOR), [
+      "The service fact is per project root: under a live holder serving another project root the check fails `state.service-not-running` with its existing fix hint and no shape or next-hint change.",
+    ]);
+    expectWrappedTokens(DOCTOR_PAGE, read(DOCTOR_PAGE), [
+      "The service fact is per project root: under a live holder serving another project root the state check reports `state.service-not-running` with its existing fix hint and no shape or next-hint change.",
+    ]);
+  });
+
+  test("the marker perRootCounts workspace identifier and absence of host paths are pinned", () => {
+    expectTokens(RESIDENT_DAEMON, read(RESIDENT_DAEMON), [
+      "The marker's `perRootCounts` is keyed by a workspace identifier and never an absolute host path, and marker text contains neither hostRoot nor stateRoot.",
+    ]);
+    expectTokens(STATE_LAYER, read(STATE_LAYER), [
+      "per-root counts keyed by a workspace identifier and never an absolute host path (marker text contains neither hostRoot nor stateRoot)",
+      "| `migration.<workspace>.json` | the service's sidecar migration marker (`delivery.state.migration.v1`): source digest, byte count, record count, per-root counts keyed by a workspace identifier and never an absolute host path, optional relative `backupPath` and `backupDigest`, and completion instant, `0600`",
+    ]);
+    expectWrappedTokens(STATE_REF, read(STATE_REF), [
+      "per-root counts keyed by a workspace identifier and never an absolute host path, completion instant, optional relative `backupPath` and `backupDigest`; marker text contains neither hostRoot nor stateRoot",
+    ]);
+    expectWrappedTokens(NONFUNCTIONAL, read(NONFUNCTIONAL), [
+      "The marker's `perRootCounts` is keyed by a workspace identifier and never an absolute host path.",
+    ]);
+  });
+
+  test("the revised TDR-0095 index prose and register sentences are pinned", () => {
+    expectWrappedTokens(DECISION_INDEX, read(DECISION_INDEX), [
+      "Revised at review round 1: RFIND-25 gives the verdict one rule and two depths — a start reads the bounded marker gate (the marker and the store's file sizes), the extent depth only when its load already reads the whole source, and never the backup, so a fresh-snapshot start stays snapshot-bounded while `status`, `ensure`, `install status`, the doctor and `migrate` read the full depth — and adds the constraint that such a start reads neither the extent nor the backup; RFIND-29 records that the service lock and socket are the host root's, that a daemon owns the holder only when it serves the daemon's own project root and is alive by pid and process start time, that a foreign or unknown holder is neither adopted nor signalled and fails the daemon start with the named conflict, and that a live holder serving another project root is not that root's writer — the invoking composition takes the O(1) file path behind the absent-service warning line, TDR-0090 D6's refusal and C-2's refusal clause being amended for that one case while the refusal stands for a live holder of this root that cannot be reached",
+    ]);
+    expectWrappedTokens(REGISTER, read(REGISTER), [
+      "review round 1 adds `C-9`, `D-1.8`, the two verdict depths of `D-2.2` and `D-2.5`, and the amendment of TDR-0090 D6's refusal for a live holder that serves another project root",
+      "Revised at review round 1 it also decides the verdict's two depths (`C-9`, `D-2.2`, `D-2.5`) and the host-root lock's ownership (`D-1.8`), and supersedes TDR-0090 D6's refusal and C-2's refusal clause for a live holder that serves another project root only (D-1.8, D-3); every other case of D6 stands.",
+      "Revised at review round 1: the verdict is one rule read at two depths — a start reads the bounded marker gate, the extent depth only when its load already reads the whole source, and never the backup, so a fresh-snapshot start stays snapshot-bounded while the reported surfaces read the full depth — and the host-root service lock is owned by served root: the lock record names the root its holder serves, a daemon adopts, replaces or stops only the holder of its own project root that is alive by pid and process start time, and a foreign or unknown holder is never signalled and fails the daemon start with the named conflict; a live holder that serves another project root is not that root's writer, so the invoking composition takes the O(1) file path behind the absent-service warning line — TDR-0090 D6's refusal and C-2's refusal clause amended for that one case, and the refusal kept for a live holder of this root that cannot be reached.",
+    ]);
+  });
+
+  test("the contract pins PATH-free readiness and the DEC-07 vulnerability-gate fail-closed decision", () => {
+    const contract = read(CONTRACT);
+    expectTokens(CONTRACT, contract, [
+      "through a readiness probe that requires no bun or node on PATH and encodes its request as a StateServiceFrame without a cast",
+      'id: "DEC-07"',
+      "Restore the fail-closed predicate in scripts/checks/vulnerability-gate.ts",
+      "fail closed whenever pnpm audit exits non-zero and the parsed report's own vulnerability counts are absent or sum to zero",
+      "fail closed on unparseable output",
+      "keep accepting a parsed report whose non-zero exit names only below-high (moderate/low) or accepted advisories",
+    ]);
+  });
+
+  test("the CLI entrypoint, autonomous-delivery page and delivery-modes guide state the per-root doctor and cross-project vectors", () => {
+    expectWrappedTokens("doc/spec/features/feature-cli-entrypoint.md", read("doc/spec/features/feature-cli-entrypoint.md"), [
+      "mounted as the forty-second and last family",
+      "its state check reports the per-root resident state service running fact and shard migrated fact and names the start or migrate fix from one shared read-only full-depth verdict read",
+    ]);
+    const crossProject =
+      "with a daemon and its service live for one project, a read-only command in a second project answers on the file path behind the one warning line and not `state.service.unavailable`, the served project's command answers over the socket with no warning, the second project's `state service status` and `install status` report the service not running and its doctor reports `state.service-not-running` with its existing fix hint, and the second project's daemon start is refused with the named conflict while the first service is untouched";
+    expectWrappedTokens("doc/spec/features/feature-autonomous-delivery.md", read("doc/spec/features/feature-autonomous-delivery.md"), [
+      "its state check reports the per-root resident state service running fact and shard facts from one shared read-only full-depth verdict read and names the start or migrate fix",
+      "observes the cross-project check with a daemon and its service live for one project (a read-only command in a second project answers on the file path behind the one warning line and not `state.service.unavailable`, the served project's command answers over the socket with no warning, the second project's `state service status` and `install status` report the service not running and its doctor reports `state.service-not-running` with its existing fix hint, and the second project's daemon start is refused with the named conflict while the first service is untouched)",
+    ]);
+    expectWrappedTokens(DELIVERY_MODES, read(DELIVERY_MODES), [
+      "the per-root resident state service running fact and shard facts from one bounded read-only full-depth verdict read",
+      "a foreign or unknown holder is left running and reported",
+      "with a daemon and its service live for one project (a read-only command in a second project answers on the file path behind the one warning line and not `state.service.unavailable`, the served project's command answers over the socket with no warning, the second project's `state service status` and `install status` report the service not running and its doctor reports `state.service-not-running` with its existing fix hint, and the second project's daemon start is refused with the named conflict while the first service is untouched)",
     ]);
   });
 });

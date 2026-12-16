@@ -52,6 +52,32 @@ describe("PH-06 TDR-0095 is a scoped successor with its anchors", () => {
     expect(record).toContain("TDR-0090 is not edited");
   });
 
+  test("the review-round-one revision pins its added constraints, depths and ownership rules", () => {
+    const record = read(RECORD);
+    expect(record).toContain("### C-9: A start on a fresh snapshot stays snapshot-bounded");
+    expect(record).toContain("One rule, two depths (review round 1, RFIND-25)");
+    expect(record).toContain("The lock's scope and the daemon's ownership");
+    expect(record).toContain("Addressable means alive twice.");
+    expect(record).toContain(
+      "The arbitration under a foreign holder (TDR-0090 D6, amended for this case; D-3)",
+    );
+    expect(record).toContain("**Superseded as to a live holder that serves another project root**");
+    expect(record).toContain("takes the O(1) file path behind the absent-service warning line");
+    expect(record).toContain("D6's refusal and C-2's refusal clause");
+    expect(record).toContain(
+      "D1's two sentences and C-10's daemon-stop clause are scoped-superseded here, D6's refusal and C-2's refusal clause are superseded for a live holder that serves another project root (D-1.8), and the record is not edited.",
+    );
+    expect(record).toContain("**GH-518 DEC-04 — amended, in the body only.**");
+    expect(record).toContain("**The GH-542 contract's revision 27 start and lock — amended by D-2.5 and D-1.8.**");
+    expect(record).toContain("**TDR-0090 is not fully superseded.**");
+    expect(record).toContain(
+      "Revised at review round 1 (RFIND-25, RFIND-29): the verdict has one rule and two depths — a start reads the bounded marker gate (the marker and the store's file sizes), the extent depth only when its load already reads the whole source, and never the backup, so a fresh-snapshot start stays snapshot-bounded and the whole-source verification belongs to status, ensure, install status, the doctor and migrate",
+    );
+    expect(record).toContain(
+      "A live holder that serves another project root is not that root's writer: the invoking composition takes the O(1) file path behind the absent-service warning line, and the delivered refusal stays for a live holder of this root that cannot be reached",
+    );
+  });
+
   test("the record states the production doctor mounting and the OQ-02 to OQ-08 wording", () => {
     const record = read(RECORD);
     expect(record).toContain("GH-542 mounts the production composer's doctor");
@@ -82,6 +108,15 @@ describe("PH-06 TDR-0095 is a scoped successor with its anchors", () => {
     );
     expect(register).toContain("amends GH-518 DEC-04 in its body only");
     expect(register).toContain("TDR-0090 is not edited and every other clause of it stands");
+    expect(register).toContain(
+      "review round 1 adds `C-9`, `D-1.8`, the two verdict depths of `D-2.2` and `D-2.5`, and the amendment of TDR-0090 D6's refusal for a live holder that serves another project root",
+    );
+    expect(register).toContain(
+      "Revised at review round 1 it also decides the verdict's two depths (`C-9`, `D-2.2`, `D-2.5`) and the host-root lock's ownership (`D-1.8`), and supersedes TDR-0090 D6's refusal and C-2's refusal clause for a live holder that serves another project root only (D-1.8, D-3); every other case of D6 stands.",
+    );
+    expect(register).toContain(
+      "TDR-0090 D6's refusal and C-2's refusal clause amended for that one case, and the refusal kept for a live holder of this root that cannot be reached.",
+    );
   });
 
   test("the index carries the TDR-0095 row and its prose paragraph", () => {
@@ -101,6 +136,15 @@ describe("PH-06 TDR-0095 is a scoped successor with its anchors", () => {
     );
     expect(index).toContain(
       "RFIND-16 corrects the record to the contract's revision 6, which mounts the production doctor and numbers its open questions OQ-02 to OQ-08",
+    );
+    expect(index).toContain(
+      "Revised at review round 1: RFIND-25 gives the verdict one rule and two depths",
+    );
+    expect(index).toContain(
+      "RFIND-29 records that the service lock and socket are the host root's",
+    );
+    expect(index).toContain(
+      "the invoking composition takes the O(1) file path behind the absent-service warning line, TDR-0090 D6's refusal and C-2's refusal clause being amended for that one case while the refusal stands for a live holder of this root that cannot be reached",
     );
   });
 
