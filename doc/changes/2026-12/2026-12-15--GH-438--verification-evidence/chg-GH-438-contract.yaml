@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 21
+revision: 22
 generatedBy: "contract path-sync@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -449,6 +449,7 @@ work:
         - "tests/behaviour/capsule-fold-inputs.test.ts"
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
+        - "packages/core/src/domain/capsule-fold.ts"
       steps:
         - id: "PH-04-S01"
           action: "Implement the two-leg runner: materialize the merge-base tree by digest with the change's test files added once for the acceptance set, run on the candidate for the candidate leg, classify status/redKind and counts, compute the environment fingerprint, enforce staleness and run every command through the delivered command policy"
