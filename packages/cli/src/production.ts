@@ -578,6 +578,7 @@ import {
 import {
   bindZoneFacts,
   effectivePeakRulesOf,
+  evaluateEffectivePeakWindow,
   nominateProviderProfile,
   normaliseZoneName,
   parseAndValidateProfileConfiguration,
@@ -1442,6 +1443,12 @@ export type ProductionCompositionFacts = {
   readonly coordinatorCollectionIntervalMs?: number;
   /** The injected loop wait override (GH-348 NFR-1); production binds the timer. */
   readonly loopDelay?: LoopDelay;
+  /**
+   * The injected pre-spawn peak-clearance wait (GH-541 AC-03). Production binds
+   * an unref'd timer; tests and embedders inject a recorder that advances a
+   * moving clock, so no case waits on a wall clock.
+   */
+  readonly sessionPeakDelay?: (ms: number) => Promise<void>;
   /**
    * The observability-only host-index access counters. They accept no root, no
    * key, and no path, so a composition test reads the bound without injecting
@@ -3287,6 +3294,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       ((ms) =>
         new Promise<void>((resolve) => {
           setTimeout(resolve, ms);
+        }));
+    const sessionPeakDelay: (ms: number) => Promise<void> =
+      facts.sessionPeakDelay ??
+      ((ms) =>
+        new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, ms);
+          const unref = (timer as { readonly unref?: () => void }).unref;
+          if (typeof unref === "function") unref.call(timer);
         }));
     const newFenceToken = (): string => globalThis.crypto.randomUUID();
     const workspaceId = "default";
@@ -7151,6 +7166,66 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       cachedPeakRules ??= readPeakRules();
       return cachedPeakRules.get(profile);
     };
+    /**
+     * The configured base profile's effective peak rules, read directly from
+     * project configuration (GH-541 AC-03): `resolveProfileContext` would
+     * refuse an open-window profile, so the pre-spawn clearance cannot use it.
+     * Disabled, absent, or rule-less base profiles answer undefined and the
+     * clearance is immediate.
+     */
+    const readBaseProfilePeakRules = (): ProviderProfilePeakRules | undefined => {
+      const acquired = acquireProjectConfiguration(gitRootForConfig());
+      if (!acquired.ok) return undefined;
+      const resolvedConfig = resolveConfig({ sources: acquired.sources });
+      if (!resolvedConfig.ok) return undefined;
+      const providerParsed = parseAndValidateProviderConfiguration(resolvedConfig.value.values);
+      if (!providerParsed.ok) return undefined;
+      const profileParsed = parseAndValidateProfileConfiguration(
+        resolvedConfig.value.values,
+        providerParsed.config,
+      );
+      if (!profileParsed.ok) return undefined;
+      const baseName = profileParsed.config.preferenceChain?.base;
+      if (baseName === undefined) return undefined;
+      const baseProfile = profileParsed.config.profiles[baseName];
+      if (baseProfile === undefined) return undefined;
+      return baseProfile.effectivePeakPolicy !== undefined
+        ? effectivePeakRulesOf(baseProfile.effectivePeakPolicy)
+        : baseProfile.peakWindows;
+    };
+    /** The buffer-inclusive open window end over the delivered single-window evaluator. */
+    const sessionPeakWindowOpenAt = (
+      rules: ProviderProfilePeakRules,
+      atMs: number,
+      zoneFactsFor: (zone: string) => ProviderZoneFacts | undefined,
+    ): { readonly open: boolean; readonly windowEnd: string } => {
+      for (const window of rules.windows) {
+        const facts = zoneFactsFor(window.timezone);
+        if (facts === undefined) continue;
+        const decision = evaluateEffectivePeakWindow(window, atMs, facts);
+        if (decision.open) {
+          return { open: true, windowEnd: new Date(decision.windowEndMs).toISOString() };
+        }
+      }
+      return { open: false, windowEnd: "" };
+    };
+    /**
+     * Pre-spawn peak clearance for non-lane sessions (GH-541 AC-03, DEC-05):
+     * wait until the configured base profile's effective window end, then
+     * re-evaluate. Pre-spawn only: an already-running session is never watched,
+     * parked, or recorded here, and no queue park record is written.
+     */
+    const clearSessionPeak = async (): Promise<void> => {
+      const zoneFactsFor = productionZoneFactsFor();
+      for (;;) {
+        const rules = readBaseProfilePeakRules();
+        if (rules === undefined) return;
+        const window = sessionPeakWindowOpenAt(rules, nowMs(), zoneFactsFor);
+        if (!window.open) return;
+        const delayMs = Math.max(1, Date.parse(window.windowEnd) - nowMs());
+        await sessionPeakDelay(delayMs);
+      }
+    };
     /** The nominated profile's declared grace default in milliseconds. */
     const peakProfileGraceMsFor = (profile: string | undefined): number | undefined => {
       if (profile === undefined) return undefined;
@@ -8061,6 +8136,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ? coordinatorHarness(harnessKindOf(facts.harnessKind))
             : coordinatorHarness();
         if (!resolvedHarness.ok) return { ok: false, code: resolvedHarness.code };
+        await clearSessionPeak();
         const lane = laneFact();
         if (effect === "resume") {
           let sessionId = coordinatorHandle?.sessionId ?? facts.sessionId ?? null;
@@ -8456,6 +8532,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           spawn: async ({ title, prompt }) => {
             const resolved = harnessForLoop();
             if (!resolved.ok) return { ok: false, code: resolved.code };
+            await clearSessionPeak();
             const spawned = await resolved.port.spawn({
               workItemRef: loopId,
               prompt,
@@ -8479,6 +8556,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           resume: async ({ sessionId, prompt }) => {
             const resolved = harnessForLoop();
             if (!resolved.ok) return { ok: false, code: resolved.code };
+            await clearSessionPeak();
             const resumable: HarnessSessionHandle = handle ?? {
               harnessKind: recorded.harnessKind as HarnessKind,
               sessionId,

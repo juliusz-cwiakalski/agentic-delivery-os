@@ -4,7 +4,7 @@
  * resume effects. No capability-gap is returned for a delivered capability.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   CLAUDE_CAPABILITIES,
@@ -13,10 +13,13 @@ import {
 import type { CoordinatorSessionFacts } from "../../packages/cli/src/commands/coordinator-loop";
 import { runEntrypoint } from "../../packages/cli/src/entrypoint";
 import { createProductionComposer } from "../../packages/cli/src/production";
+import { readQueueParks } from "../../packages/core/src/app/index";
+import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
 import type {
   HarnessSpawnRunnerResult,
   HarnessSpawnStarter,
   HarnessSpawnStream,
+  StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import { assembleHarnessLiveness, classifyHarnessEvidence } from "../../packages/core/src/index";
 import { makeTempRoot, removeRoot } from "../fixtures/state/harness";
@@ -44,6 +47,64 @@ const streamFor = (sessionId: string): HarnessSpawnStream => {
 const runner = (): Promise<HarnessSpawnRunnerResult> =>
   Promise.resolve({ stdout: "[]", stderr: "", status: 0, timedOut: false });
 
+const weekdayPeakConfig = `provider:
+  defaultChain: default
+  credentials:
+    provider-a:
+      sourceKey:
+        style: literal
+        name: PROVIDER_A_KEY
+  entries:
+    provider-a:
+      class: subscription
+  chains:
+    default:
+      entries:
+        - provider-a
+      allowPaidFallback: false
+  profiles:
+    tiers:
+      build: {}
+    profiles:
+      base:
+        tier: build
+        providers:
+          - provider-a
+        seats:
+          pm:
+            model: provider-a/model-large
+            pacingClass: judgment
+            capability: text-only
+        peakWindows:
+          graceSeconds: 20
+          windows:
+            - { timezone: UTC, startSecondsOfDay: 3600, endSecondsOfDay: 3660, multiplier: 2, bufferBeforeSeconds: 60, bufferAfterSeconds: 300, days: [mon, tue, wed, thu, fri] }
+    preferenceChain:
+      base: base
+      fallbacks: []
+`;
+
+const movingClock = (startIso: string) => {
+  let nowMs = Date.parse(startIso);
+  const waits: number[] = [];
+  const clock = { nowMs: () => nowMs, nowIso: () => new Date(nowMs).toISOString() };
+  return {
+    clock,
+    waits,
+    sessionPeakDelay: async (ms: number) => {
+      waits.push(ms);
+      nowMs += ms;
+    },
+  };
+};
+
+const queueParksOf = (store: StateStorePort | undefined) => {
+  if (store === undefined) throw new Error("the composed store was not observed");
+  const read = readQueueParks(store);
+  if (!read.ok) throw new Error(read.code);
+  return read.records;
+};
+
 const invokeCoordinator = async (input: {
   readonly root: string;
   readonly argv?: readonly string[];
@@ -54,10 +115,14 @@ const invokeCoordinator = async (input: {
     readonly removeListener: (event: "SIGINT" | "SIGTERM", listener: () => void) => void;
   };
   readonly collectionIntervalMs?: number;
+  readonly config?: string;
+  readonly clock?: { readonly nowMs: () => number; readonly nowIso: () => string };
+  readonly sessionPeakDelay?: (ms: number) => Promise<void>;
 }): Promise<{
   readonly code: number;
   readonly data: Record<string, unknown> | undefined;
   readonly stderr: string;
+  readonly store: StateStorePort | undefined;
 }> => {
   const stdout = bufferSink();
   const stderr = bufferSink();
@@ -68,6 +133,13 @@ const invokeCoordinator = async (input: {
   const checkout = join(input.root, "checkout");
   mkdirSync(join(checkout, ".git"), { recursive: true });
   mkdirSync(home, { recursive: true });
+  if (input.config !== undefined) {
+    const brand = resolveBrandIdentity({ workingName: "delivery-os" });
+    if (!brand.ok) throw new Error("brand resolution failed");
+    const configDirectory = join(checkout, brand.value.configDirectoryName);
+    mkdirSync(configDirectory, { recursive: true });
+    writeFileSync(join(configDirectory, "config.yaml"), input.config);
+  }
   const environment = {
     HOME: home,
     PATH: process.env.PATH ?? "/usr/bin:/bin",
@@ -76,6 +148,7 @@ const invokeCoordinator = async (input: {
     DELIVERY_WORK_PATH: input.root,
     GITHUB_TOKEN: "synthetic-gh541-github-token",
   };
+  let capturedStore: StateStorePort | undefined;
   const facts = {
     environment,
     cwd: checkout,
@@ -89,13 +162,19 @@ const invokeCoordinator = async (input: {
     ...(input.collectionIntervalMs === undefined
       ? {}
       : { coordinatorCollectionIntervalMs: input.collectionIntervalMs }),
+    ...(input.clock === undefined ? {} : { clock: input.clock }),
+    ...(input.sessionPeakDelay === undefined ? {} : { sessionPeakDelay: input.sessionPeakDelay }),
+    stateStoreWrap: (store: StateStorePort): StateStorePort => {
+      capturedStore = store;
+      return store;
+    },
   };
   const code = await runEntrypoint([...(input.argv ?? ["coordinator", "tick", "--json"])], {
     streams: { stdout, stderr },
     environment,
     configuredWorkingName: "delivery-os",
     composeProgram: createProductionComposer(facts),
-    clock: { now: () => 1_000_000 },
+    clock: { now: () => input.clock?.nowMs() ?? 1_000_000 },
     newRunId: () => "run-coordinator-production",
   });
   let data: Record<string, unknown> | undefined;
@@ -104,7 +183,7 @@ const invokeCoordinator = async (input: {
   } catch {
     data = undefined;
   }
-  return { code, data, stderr: stderr.value };
+  return { code, data, stderr: stderr.value, store: capturedStore };
 };
 
 describe("coordinator production session effects", () => {
@@ -234,6 +313,158 @@ describe("coordinator production session effects", () => {
       );
       expect((data?.fence as { action?: string } | undefined)?.action).toBe("released");
       expect(invocations).toHaveLength(1);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("TC-09 coordinator spawn waits 360000 ms at Monday 01:00Z and starts only at 01:06Z", async () => {
+    const root = makeTempRoot("gh541-coordinator-peak-spawn");
+    try {
+      const moving = movingClock("2026-12-14T01:00:00.000Z");
+      const starterTimes: number[] = [];
+      const starter: HarnessSpawnStarter = () => {
+        starterTimes.push(moving.clock.nowMs());
+        return streamFor("ses-peak-spawn");
+      };
+      const { code, data, stderr, store } = await invokeCoordinator({
+        root,
+        starter,
+        config: weekdayPeakConfig,
+        clock: moving.clock,
+        sessionPeakDelay: moving.sessionPeakDelay,
+      });
+      expect(code, stderr).toBe(0);
+      expect(moving.waits).toEqual([360000]);
+      expect(starterTimes).toEqual([Date.parse("2026-12-14T01:06:00.000Z")]);
+      expect((data?.decision as { kind?: string } | undefined)?.kind).toBe("spawn-fresh");
+      expect((data?.session as { sessionId?: string } | undefined)?.sessionId).toBe(
+        "ses-peak-spawn",
+      );
+      expect(queueParksOf(store)).toEqual([]);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("TC-09 coordinator resume waits 360000 ms at Monday 01:00Z and starts only at 01:06Z", async () => {
+    const root = makeTempRoot("gh541-coordinator-peak-resume");
+    try {
+      const moving = movingClock("2026-12-14T01:00:00.000Z");
+      const starterTimes: number[] = [];
+      const starter: HarnessSpawnStarter = () => {
+        starterTimes.push(moving.clock.nowMs());
+        return streamFor("ses-peak-resume");
+      };
+      const sessionFacts = () => ({
+        sessionId: "ses-peak-resume",
+        liveness: "absent" as const,
+        contextTokens: 1_000,
+        harnessKind: "opencode",
+        completedCleanly: false,
+        resumable: true,
+        resumeDeclared: true,
+        pid: 4242,
+        processStartTimeMs: 2_000,
+      });
+      const { code, data, stderr, store } = await invokeCoordinator({
+        root,
+        starter,
+        sessionFacts,
+        config: weekdayPeakConfig,
+        clock: moving.clock,
+        sessionPeakDelay: moving.sessionPeakDelay,
+      });
+      expect(code, stderr).toBe(0);
+      expect(moving.waits).toEqual([360000]);
+      expect(starterTimes).toEqual([Date.parse("2026-12-14T01:06:00.000Z")]);
+      expect((data?.decision as { kind?: string } | undefined)?.kind).toBe("resume-context");
+      expect((data?.session as { sessionId?: string } | undefined)?.sessionId).toBe(
+        "ses-peak-resume",
+      );
+      expect(queueParksOf(store)).toEqual([]);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("TC-09 coordinator starts immediately with zero waits outside the window or with no rules", async () => {
+    const cases = [
+      {
+        label: "gh541-coordinator-peak-saturday",
+        start: "2026-12-19T01:00:00.000Z",
+        config: weekdayPeakConfig,
+      },
+      {
+        label: "gh541-coordinator-peak-monday-end",
+        start: "2026-12-14T01:06:00.000Z",
+        config: weekdayPeakConfig,
+      },
+      {
+        label: "gh541-coordinator-peak-no-rules",
+        start: "2026-12-14T01:00:00.000Z",
+        config: undefined,
+      },
+    ] as const;
+    for (const entry of cases) {
+      const root = makeTempRoot(entry.label);
+      try {
+        const moving = movingClock(entry.start);
+        const starterTimes: number[] = [];
+        const starter: HarnessSpawnStarter = () => {
+          starterTimes.push(moving.clock.nowMs());
+          return streamFor("ses-peak-control");
+        };
+        const { code, stderr, store } = await invokeCoordinator({
+          root,
+          starter,
+          ...(entry.config === undefined ? {} : { config: entry.config }),
+          clock: moving.clock,
+          sessionPeakDelay: moving.sessionPeakDelay,
+        });
+        expect(code, stderr).toBe(0);
+        expect(moving.waits).toEqual([]);
+        expect(starterTimes).toEqual([Date.parse(entry.start)]);
+        expect(queueParksOf(store)).toEqual([]);
+      } finally {
+        removeRoot(root);
+      }
+    }
+  });
+
+  test("TC-09 coordinator attach and liveness stay un-gated while the window is open", async () => {
+    const root = makeTempRoot("gh541-coordinator-peak-attach");
+    try {
+      const moving = movingClock("2026-12-14T01:00:00.000Z");
+      const invocations: unknown[] = [];
+      const starter: HarnessSpawnStarter = (file, args) => {
+        invocations.push({ file, args });
+        return streamFor("ses-peak-attach");
+      };
+      const sessionFacts = () => ({
+        sessionId: "ses-peak-live",
+        liveness: "alive" as const,
+        contextTokens: 1_000,
+        harnessKind: "opencode",
+        completedCleanly: false,
+        resumable: true,
+        resumeDeclared: true,
+        pid: 4242,
+        processStartTimeMs: 2_000,
+      });
+      const { code, data, stderr, store } = await invokeCoordinator({
+        root,
+        starter,
+        sessionFacts,
+        config: weekdayPeakConfig,
+        clock: moving.clock,
+        sessionPeakDelay: moving.sessionPeakDelay,
+      });
+      expect(code, stderr).toBe(0);
+      expect(moving.waits).toEqual([]);
+      expect(invocations).toHaveLength(0);
+      expect((data?.decision as { kind?: string } | undefined)?.kind).toBe("join-live");
+      expect(queueParksOf(store)).toEqual([]);
     } finally {
       removeRoot(root);
     }
