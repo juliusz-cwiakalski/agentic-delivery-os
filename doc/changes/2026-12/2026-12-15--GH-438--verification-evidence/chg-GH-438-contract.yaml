@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 50
+revision: 51
 generatedBy: "contract revise@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -1119,6 +1119,29 @@ work:
           verify: [{cite: "rollback-scope-tests"}, {gate: "ts-typecheck"}]
       verify: [{cite: "rollback-scope-tests"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-16"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-18"
+      title: "Bound quality-gates gate.outcome payload to capsule cap"
+      goal: "Fix the AC-13 quality-gates capsule blocker: the 8-suite, 20-proof gate.outcome payload serializes to 13580 bytes because the full 1613-character evidence reason is repeated per suite, exceeding the 4096-byte capsule event cap (capsule.payload-cap) and leaving workflow gatesGreen unknown; bound the recorded payload under the cap while keeping gateSet, headSha, one gate entry per declared suite with its verdict, and the cited evidence references so the real green aggregate appends and the workflow gates guard sees green."
+      criteria: ["AC-13"]
+      paths:
+        - "packages/cli/src/commands/verify-gates.ts"
+        - "tests/behaviour/verify-gates-lifecycle.test.ts"
+      steps:
+        - id: "PH-18-S01"
+          action: "In packages/cli/src/commands/verify-gates.ts bound the quality-gates gate.outcome payload appended through appendGateCapsule under CAPSULE_MAX_EVENT_PAYLOAD_BYTES (4096 bytes) for repositories with many declared suites and many required proofs: keep gateSet and headSha, one gate entry per declared suite with its id and verdict, and the cited evidence references, and bound or share the detailed reason per suite so the serialized payload is at most 4096 bytes while zero, partial and failing outcomes still name the evidence reason, a one-suite one-proof green payload still contains the evidence reference, and a multiple-suite many-proof green payload appends successfully; do not change the gate.outcome capsule payload schema or vocabulary"
+          paths:
+            - "packages/cli/src/commands/verify-gates.ts"
+          verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+        - id: "PH-18-S02"
+          action: "Extend tests/behaviour/verify-gates-lifecycle.test.ts with a regression using multiple declared local suites and enough required proof obligations that the repeated detailed reason exceeds 4096 bytes: run verify gates GH-438 --quality-gates through a capsule append that enforces the real 4096-byte payload cap, assert the gate.outcome append succeeds (appended true, no capsule.payload-cap), JSON.stringify(payload) length is at most 4096 bytes, every declared suite has a gate entry with verdict pass, the evidence references are cited, and the recorded gateSet carries delivery.quality-gates.v1 so the workflow gateVerdict reads gates green; keep the existing zero-executed, missing-evidence and one-suite green assertions passing, then run the relevant bun test suites and ts-typecheck green"
+          paths:
+            - "tests/behaviour/verify-gates-lifecycle.test.ts"
+          verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+      verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+      dependsOn: ["PH-17"]
       handover:
         required: false
         nextInputs: []
