@@ -547,8 +547,8 @@ const doneHandler = async (
     };
   }
   // GH-543 DEC-01: an open step is admitted from the latest recorded
-  // change.preflight.v1 gate outcome; a red or absent outcome refuses before
-  // any write and executes no cited command. An already-done step returned above.
+  // preflight gate outcome; a red or absent outcome refuses before any write
+  // and executes no cited command. An already-done step returned above.
   if (runtime.admission !== undefined) {
     const admitted = await runtime.admission(changeRef);
     if (!admitted.ok) {

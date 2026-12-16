@@ -11431,8 +11431,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       };
       return total(located.folder);
     };
-    // GH-543 DEC-01: step done admission reads the latest recorded
-    // change.preflight.v1 gate.outcome from the capsule events and never runs
+    // GH-543 DEC-01: step done admission reads the latest recorded preflight
+    // gate.outcome from the capsule events and never runs
     // preflight or executes a cited command. alreadyDone is checked in step.ts
     // before this admission callback runs.
     const admission = async (
