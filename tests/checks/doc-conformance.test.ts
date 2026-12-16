@@ -5089,7 +5089,10 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "derived lazily through `impactBoundsDetail`",
       "one answer type declaration is aliased `ContractImpactAnswer`/`ImpactAnswer`",
     ],
-    stale: gh544Stale(["carries twenty-five rows in all", "the twenty-five `change` refusal codes"]),
+    stale: gh544Stale([
+      "carries twenty-five rows in all",
+      "the twenty-five `change` refusal codes",
+    ]),
   },
   {
     page: "doc/spec/features/feature-open-items-store.md",
