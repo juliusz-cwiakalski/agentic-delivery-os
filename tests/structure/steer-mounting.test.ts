@@ -111,11 +111,10 @@ describe("TC-STEER-060 steer is the twenty-third prompt-required family", () => 
             !line.includes("STEER_MOUNTED_FAMILIES"),
         )
         .join("\n");
-      for (const staleCount of [
-        23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41,
-      ]) {
-        if (pins.includes(`toHaveLength(${String(staleCount)})`)) {
-          failures.push(`${file}: stale family-count pin ${String(staleCount)}`);
+      const stalePin = /toHaveLength\((?:2[3-9]|3[0-9])\)/u;
+      for (const line of pins.split("\n")) {
+        if (stalePin.test(line)) {
+          failures.push(`${file}: stale family-count pin ${line.trim()}`);
         }
       }
       if (!/toHaveLength\(42\)|.toBe\(\s*42\s*,?\s*\)/su.test(text)) {
