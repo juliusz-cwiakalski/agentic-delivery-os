@@ -617,6 +617,10 @@ import {
   type DispatchStatusRuntime,
 } from "./commands/dispatch.js";
 import { createDoctorCommandDefinition, type DoctorCommandRuntime } from "./commands/doctor.js";
+import {
+  createEvidenceCommandDefinition,
+  type EvidenceCommandRuntime,
+} from "./commands/evidence.js";
 import { createEventsCommandDefinition, type EventsCommandRuntime } from "./commands/events.js";
 import {
   type CoordinatorCommandRuntime,
@@ -945,6 +949,28 @@ export type CommitRuntimeOptions = {
   >;
   /** The non-gating capsule producer port (GH-240 F-2). */
   readonly capsule?: CapsuleProducerPort;
+  /**
+   * The acceptance-path guard facts (GH-438 PH-05/PH-07; AC-08, DEC-08): the
+   * acting agent identity, the declared acceptance test paths and the staged
+   * or touched paths. Absent leaves the guard uncomposed.
+   */
+  readonly readAcceptancePathGuard?: (
+    changeRef: string,
+  ) =>
+    | Promise<
+        | {
+            readonly identity?: string;
+            readonly changedPaths: readonly string[];
+            readonly acceptancePaths: readonly string[];
+          }
+        | undefined
+      >
+    | {
+        readonly identity?: string;
+        readonly changedPaths: readonly string[];
+        readonly acceptancePaths: readonly string[];
+      }
+    | undefined;
   /**
    * Additive redrive evidence source (TDR-0014 INV-8): the durable DM-18 receipt
    * for the change ref and phase, supplying the proven discovered SHA.
@@ -1601,6 +1627,7 @@ export type ProductionCommitRuntimeOptions = {
     changeRef: string,
     phaseId: string,
   ) => Promise<PhaseCommitFacts | undefined> | PhaseCommitFacts | undefined;
+  readonly readAcceptancePathGuard?: CommitRuntimeOptions["readAcceptancePathGuard"];
   readonly transports?: CommitTransportPorts;
   readonly availability?: CommitTransportAvailability;
 };
@@ -1628,6 +1655,9 @@ export const createProductionCommitRuntimeOptions = (
   ...(options.readPhaseMessageFacts === undefined
     ? {}
     : { readPhaseMessageFacts: options.readPhaseMessageFacts }),
+  ...(options.readAcceptancePathGuard === undefined
+    ? {}
+    : { readAcceptancePathGuard: options.readAcceptancePathGuard }),
 });
 
 /** Compose the standalone `commit` surface (GH-227 F-1..F-5). */
@@ -1664,6 +1694,9 @@ export const createCommitCommandRuntime = (
   })),
   currentHead: () => options.git.head(),
   ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
+  ...(options.readAcceptancePathGuard === undefined
+    ? {}
+    : { readAcceptancePathGuard: options.readAcceptancePathGuard }),
 });
 
 /** Compose the read-only verify runtime from injected I/O and the state port. */
@@ -5287,6 +5320,8 @@ export type ConfigProgramOptions = {
   readonly review?: ReviewCommandRuntime;
   /** GH-437 F-06: the reviewer's mutation in a copy of the tree. */
   readonly obligation?: ObligationCommandRuntime;
+  /** GH-438 PH-03/PH-07: the host-level evidence vault family. */
+  readonly evidence?: EvidenceCommandRuntime;
   readonly merge?: MergeCommandRuntime;
   readonly daemon?: DaemonCommandRuntime;
   readonly coordinator?: CoordinatorComposition;
@@ -6845,6 +6880,9 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
   }
   if (options.obligation !== undefined) {
     commands.obligation = createObligationCommandDefinition(options.obligation);
+  }
+  if (options.evidence !== undefined) {
+    commands.evidence = createEvidenceCommandDefinition(options.evidence);
   }
   if (options.merge !== undefined) {
     commands.merge = createMergeCommandDefinition(options.merge);

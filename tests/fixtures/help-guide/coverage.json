@@ -48,7 +48,8 @@
     "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
     "doc/planning/oss-tooling/milestones/m6/commands/review.md",
     "doc/planning/oss-tooling/milestones/m6/commands/obligation.md",
-    "doc/planning/oss-tooling/milestones/m6/commands/message.md"
+    "doc/planning/oss-tooling/milestones/m6/commands/message.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/evidence.md"
   ],
   "commands": [
     "status",
@@ -91,7 +92,8 @@
     "workflow",
     "review",
     "obligation",
-    "message"
+    "message",
+    "evidence"
   ],
   "targets": [
     {

@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 20
+revision: 21
 generatedBy: "contract path-sync@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -621,6 +621,7 @@ work:
         - "tests/checks/help-guide-coverage.test.ts"
         - "tests/checks/reference-page-parity.test.ts"
         - "tests/checks/contract-plugin-current.test.ts"
+        - "scripts/checks/help-guide-coverage.ts"
       steps:
         - id: "PH-07-S01"
           action: "Wire the evidence family and obligation run into the edge, production composition and help, append evidence after message in the prompt-required set, and add the reference page, registry row, coverage fixture and alias baseline pins"

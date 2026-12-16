@@ -224,6 +224,7 @@ import {
   type DispatchTruthReads,
   decideCommandPolicy,
   decideStateServiceComposition,
+  declaredAcceptanceTestPaths,
   declaredBindingEntries,
   declaredPathsOfScope,
   deriveChangedLiteralsReport,
@@ -4090,6 +4091,38 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           revision: read.document.revision,
           meta: messageMetaOf({ toolName: brand.binaryName, toolVersion: "0.0.0" }),
           operationAt: nowIso(),
+        };
+      },
+      // GH-438 PH-05/PH-07: the acceptance-path guard reads the acting identity,
+      // the contract's declared acceptance test paths and every changed path
+      // (committed since the merge base plus staged/unstaged working changes).
+      readAcceptancePathGuard: async (changeRef) => {
+        const read = contractRead(changeRef);
+        if (!read.ok) return undefined;
+        const base = await mergeBaseOf();
+        if (base === undefined) return undefined;
+        const committed = await gitBranches.changedPathsSince({ ref: base });
+        if (committed === undefined) return undefined;
+        const workingPaths = (args: readonly string[]): readonly string[] => {
+          const result = processGitRunner("git", args, { cwd });
+          return result.status === 0
+            ? result.stdout
+                .split("\n")
+                .map((line) => line.trim())
+                .filter((line) => line.length > 0)
+            : [];
+        };
+        const identity = resolveAgentIdentity(environment, brand.environmentPrefix)?.value;
+        return {
+          ...(identity === undefined ? {} : { identity }),
+          changedPaths: [
+            ...new Set([
+              ...committed,
+              ...workingPaths(["diff", "--cached", "--name-only"]),
+              ...workingPaths(["diff", "--name-only"]),
+            ]),
+          ],
+          acceptancePaths: declaredAcceptanceTestPaths(read.document),
         };
       },
     });
@@ -12271,6 +12304,58 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       messageMeta,
       nowIso,
     };
+    // GH-438 PH-03/PH-07: the evidence family over the one host-level vault
+    // beside telemetry. The checkout identity, current commit/tree, branch
+    // metadata and the capsule closeout instant are read at each invocation.
+    const evidenceRuntime: import("./commands/evidence.js").EvidenceCommandRuntime = {
+      repositoryId: cloneKey,
+      environmentFingerprint: obligationRunEnvironment,
+      toolVersion: "0.0.0",
+      attemptId: invocation?.runId ?? globalThis.crypto.randomUUID(),
+      nowMs,
+      nowIso,
+      readChange: (changeRef) => {
+        const read = contractRead(changeRef);
+        if (!read.ok) return { ok: false, code: read.code, summary: read.detail };
+        const commit = candidateHeadOf();
+        const tree = candidateTreeDigestOf();
+        if (commit === undefined || tree === undefined) {
+          return {
+            ok: false,
+            code: "change.ref.unresolved",
+            summary: `the checkout commit and tree for ${changeRef} are unreadable`,
+          };
+        }
+        const symbolic = processGitRunner("git", ["symbolic-ref", "-q", "HEAD"], { cwd });
+        const ref = symbolic.status === 0 ? symbolic.stdout.trim() : undefined;
+        const branch = ref?.startsWith("refs/heads/") === true ? ref.slice("refs/heads/".length) : undefined;
+        const eventsRead = readChangeEvents(changeRef);
+        const closed =
+          eventsRead.ok === true
+            ? [...eventsRead.events].reverse().find((event) => event.kind === "capsule.closed")
+            : undefined;
+        return {
+          ok: true,
+          commit,
+          tree,
+          ...(branch === undefined ? {} : { branch }),
+          ...(ref === undefined ? {} : { ref }),
+          ...(closed?.occurredAt === undefined ? {} : { closeoutAt: closed.occurredAt }),
+        };
+      },
+      readBodyFile: (path) => {
+        try {
+          return { ok: true, bytes: readFileSync(path) };
+        } catch {
+          return {
+            ok: false,
+            code: "change.ref.unresolved",
+            summary: `the evidence body file ${path} cannot be read`,
+          };
+        }
+      },
+      vault: obligationEvidenceVault,
+    };
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
       environment,
@@ -12337,6 +12422,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       workflow: workflowRuntime,
       review: reviewRuntime,
       obligation: obligationRuntime,
+      evidence: evidenceRuntime,
       state: {
         store,
         // GH-487 API-07: the one-time split, its in-window rollback and the
