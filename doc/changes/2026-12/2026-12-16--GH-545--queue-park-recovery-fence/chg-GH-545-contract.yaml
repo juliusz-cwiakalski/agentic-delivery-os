@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-545"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Fence queue park recovery on sharded stores and complete clear-observed parks"
 kind: "fix"
 changeType: "fix"
@@ -58,7 +58,7 @@ criteria:
   - {id: "AC-07", type: "example", statement: "Given the completed change branch, when the ts-aggregate CI job runs the repository aggregate check battery, then it exits 0 including changeset-precheck satisfied by .changeset/gh-545-queue-park-recovery-fence-minor.md naming the five fixed-group packages at minor and the doc conformance suite green."}
 facts:
   - {id: "VFACT-01", statement: "At the base a no-arg acquireFence on a sharded root takes no root fence when the changes/ container exists, while an explicit workItemRef acquires that change shard's fence.",
-     check: {kind: "read", target: "packages/core/src/state/shard/composition.ts#acquireFence", observed: "The acquireFence implementation acquires the root directory fence only when changesDirectory(root) does not exist; once it exists it stores an aggregate handle with an empty dirs map, and a defined workItemRef acquires only shardDirectory(root, workItemRef)."}}
+     check: {kind: "read", target: "packages/core/src/state/shard/composition.ts", observed: "The acquireFence implementation acquires the root directory fence only when changesDirectory(root) does not exist; once it exists it stores an aggregate handle with an empty dirs map, and a defined workItemRef acquires only shardDirectory(root, workItemRef)."}}
   - {id: "VFACT-02", statement: "The StateStorePort contract declares that acquireFence without a workItemRef takes the repository group store's fence.",
      check: {kind: "read", target: "packages/core/src/contracts/state.ts#acquireFence", observed: "The acquireFence declaration at line 420 accepts an optional workItemRef; its port documentation states the absent workItemRef takes the repository group store's fence exactly as delivered and a named change ref takes that change shard's fence."}}
   - {id: "VFACT-03", statement: "Each queue park append performed through the sharded capability handle acquires only a transient group-store fence, and appendLeaseRecords verifies the queue record count outside a held fence.",
