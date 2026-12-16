@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-576"
-revision: 1
+revision: 2
 generatedBy: "contract set@0.1.0"
 title: "Resolve a document's last_updated and related_changes merge conflict by rule in sync"
 kind: "feature"
@@ -140,20 +140,20 @@ work:
           action: "In packages/adapters/src/git/merge.ts extend MergeGitSyncResult's merged arm with optional resolved entries matching the core shape and add private helpers used by syncMerge: after a non-zero `git merge --no-ff --no-edit`, read conflicted paths with `git diff --name-only --diff-filter=U`, read each conflicted file, parse every two-sided conflict hunk and require every hunk in every conflicted file to be an exact one-line same-key hunk on last_updated (strict valid calendar YYYY-MM-DD on both sides) or related_changes (single-line inline flow list with every entry matching ^[A-Z][A-Z0-9]*-[0-9]+$ on both sides, at most one hunk per key per file); resolve last_updated to the later date and related_changes to the deduplicated union preserving lane list order then base-only entries in base order and serialize as a double-quoted inline flow sequence preserving indentation; if all files resolve, write them, stage with `git add -- <paths>`, run `git commit --no-edit`, read the new head and return merged with resolved entries sorted by path; on any failed condition run `git merge --abort` and return conflicted with the conflicted paths; keep preconditions and clean merge behavior unchanged and use fixed argv with no shell."
           paths:
             - "packages/adapters/src/git/merge.ts"
-          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-sync-real-git"}]
+          verify: [{cite: "cmd-sync-real-git"}]
         - id: "PH-01-S03"
           action: "In packages/core/src/app/dispatch-lane-sync.ts extend LaneSyncMergeOutcome's merged arm with optional resolved entries, add a private fit helper that sorts resolved by path and cuts to the largest whole-entry prefix whose serialized record fits DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES while keeping resolvedTotal as the total, carry resolved and resolvedTotal onto the synced record and answer (absent for clean merges), and echo both on --check from the newest record; extend laneSyncFact accordingly. In packages/core/src/app/dispatch-ledger.ts extend isDispatchLaneSyncRecord to accept resolved/resolvedTotal only on synced records, enforce sorted unique paths, non-empty lines subset [last_updated, related_changes] in order, and resolvedTotal integer >= resolved.length present exactly with resolved; keep all existing presence checks and the 1024-byte bound."
           paths:
             - "packages/core/src/app/dispatch-lane-sync.ts"
             - "packages/core/src/app/dispatch-ledger.ts"
-          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-sync-command"}, {cite: "cmd-sync-record"}]
+          verify: [{cite: "cmd-sync-command"}, {cite: "cmd-sync-record"}]
         - id: "PH-01-S04"
           action: "In packages/cli/src/output/sync-text.ts render `resolved=<path>:<line>+<line>;...` when resolved is present and `resolvedTotal=<n>` when resolvedTotal is present within the existing 16-line and 2048-byte bounds. Read packages/cli/src/commands/sync.ts to confirm its grammar, --check handling and exit projection need no change (synced exits 0, conflicted exits 1). Extend tests/fixtures/dispatch/sync-harness.ts makeSyncPorts with an optional resolved entries option on the merged outcome."
           paths:
             - "packages/cli/src/output/sync-text.ts"
             - "tests/fixtures/dispatch/sync-harness.ts"
-          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-sync-bounds"}]
-      verify: [{cite: "cmd-typecheck"}, {cite: "cmd-sync-command"}, {cite: "cmd-sync-real-git"}, {cite: "cmd-sync-bounds"}, {cite: "cmd-sync-record"}]
+          verify: [{cite: "cmd-sync-bounds"}]
+      verify: [{cite: "cmd-sync-command"}, {cite: "cmd-sync-real-git"}, {cite: "cmd-sync-bounds"}, {cite: "cmd-sync-record"}]
       dependsOn: []
       handover:
         required: false
@@ -171,16 +171,16 @@ work:
       steps:
         - id: "PH-02-S01"
           action: "Extend tests/behaviour/dispatch-sync-real-git.test.ts with GH-576 cases: two fixture branches conflicting only on last_updated and related_changes resolve in a two-parent merge commit (lane head first, base head second) with the later date and union list and resolved entry naming path and both lines; table vectors for later/equal dates, list union/dedupe order and empty lists; a third hunk on any other line or another non-resolvable conflict returns conflicted with paths and leaves head and clean tree untouched; malformed related_changes entries (GH-abc, not-a-key) and invalid last_updated dates fail resolution and return conflicted with head and tree untouched."
-          verify: [{cite: "cmd-sync-real-git"}, {cite: "cmd-typecheck"}]
+          verify: [{cite: "cmd-sync-real-git"}]
         - id: "PH-02-S02"
           action: "Extend tests/behaviour/dispatch-sync-command.test.ts with merged-with-resolved outcome cases asserting synced outcome, iteration 1, consumed true, resolved/resolvedTotal on record and answer, --check echo without fetching/merging, renderSyncText resolved/resolvedTotal lines, record validation, and absence on a clean merge; extend tests/behaviour/dispatch-sync-bounds.test.ts with many resolved docs asserting resolved truncation to whole entries within 1024 bytes, resolvedTotal total, and human answer <=16 non-empty lines and <=2048 bytes; extend tests/behaviour/dispatch-lane-sync-record.test.ts with resolver presence/shape acceptance and rejection cases."
-          verify: [{cite: "cmd-sync-command"}, {cite: "cmd-sync-bounds"}, {cite: "cmd-sync-record"}, {cite: "cmd-typecheck"}]
+          verify: [{cite: "cmd-sync-command"}, {cite: "cmd-sync-bounds"}, {cite: "cmd-sync-record"}]
         - id: "PH-02-S03"
           action: "Add .changeset/gh-576-sync-resolve-front-matter-conflict-minor.md with a minor bump for @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode and a concise summary of the front-matter-only sync conflict resolution and additive resolved fields."
           paths:
             - {path: ".changeset/gh-576-sync-resolve-front-matter-conflict-minor.md", edit: "add"}
           verify: [{cite: "cmd-typecheck"}]
-      verify: [{cite: "cmd-sync-real-git"}, {cite: "cmd-sync-command"}, {cite: "cmd-sync-bounds"}, {cite: "cmd-sync-record"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-sync-real-git"}, {cite: "cmd-sync-command"}, {cite: "cmd-sync-bounds"}, {cite: "cmd-sync-record"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
@@ -197,7 +197,7 @@ work:
         - id: "PH-03-S01"
           action: "Reconcile doc/spec/features/feature-dispatch-engine.md (Sync record field table and prose), doc/guides/engine-first-operations.md (Where a sync is read) and doc/planning/oss-tooling/milestones/m4/commands/sync.md (Answer, Exits, The record, Bounds) to state: a conflict whose every conflicted hunk in every conflicted document differs only on a same-key last_updated line of valid YYYY-MM-DD dates or related_changes line of work-item-key inline lists resolves by rule (later date; deduplicated union preserving lane order then base-only order) and completes the two-parent merge as outcome synced; resolved/resolvedTotal are additive fields present only when resolution occurred, echoed by --check, rendered as resolved/resolvedTotal human lines, and bounded by 1024-byte record fit with whole-entry truncation; any other hunk or file or malformed date/entry stays conflicted with paths/pathsTotal and aborted merge leaving tree untouched; outcome values, grammar, exit projection and merge method stay unchanged."
           verify: [{cite: "cmd-doc-conformance"}]
-      verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-doc-conformance"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
@@ -213,11 +213,11 @@ work:
       steps:
         - id: "PH-04-S01"
           action: "Extend tests/checks/doc-conformance.test.ts with GH-576 cases asserting feature-dispatch-engine, engine-first-operations and m4/commands/sync.md carry the resolution rule, resolved/resolvedTotal presence and echo/render statements, unchanged conflicted behavior for other hunks and malformed entries, unchanged outcome/grammar/exit projection, and that .changeset/gh-576-sync-resolve-front-matter-conflict-minor.md places the five fixed packages at minor; run doc conformance and typecheck."
-          verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-typecheck"}]
+          verify: [{cite: "cmd-doc-conformance"}]
         - id: "PH-04-S02"
           action: "Confirm the release boundary is the PH-02 .changeset/gh-576-sync-resolve-front-matter-conflict-minor.md for the five fixed packages, confirm the rollback plan in the scope-flags-and-boundaries note, and confirm the aggregate gate ts-aggregate passes with changeset-precheck, typecheck, lint, format, boundaries and tests green."
           verify: [{cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
-      verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-doc-conformance"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-03"]
       handover:
         required: false
@@ -236,4 +236,4 @@ flags:
 notes:
   - {name: "resolution-rule-exact", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "Resolution applies only when every conflict hunk in every conflicted document is a two-sided one-line hunk on the same key: last_updated with both values strict valid calendar dates YYYY-MM-DD, or related_changes with both values an inline flow list of tokens each matching ^[A-Z][A-Z0-9]*-[0-9]+$, at most one hunk per key per file. Write the later date (equal keeps it) and the deduplicated union preserving lane (ours) list order then base-only (theirs) entries in base order, serialized as a double-quoted inline flow sequence preserving indentation. On success write all conflicted files, git add them and complete the merge with git commit --no-edit keeping two parents (lane head first, base head second). Any other hunk, non-resolvable file, multiline list, invalid date or non-key entry aborts the merge and returns conflicted with all conflicted paths and head/tree untouched. Outcome stays synced with iteration 1; resolved/resolvedTotal are additive fields on record/answer present only on synced resolved merges, echoed by --check, with resolved sorted by path and fit to the 1024-byte record with resolvedTotal full count, rendered as resolved=path:line+line;... and resolvedTotal=n within 16 lines/2KiB."}
   - {name: "verify-and-preflight", readBy: ["coder", "readiness-reviewer", "reviewer"], text: "Preflight executes every cited command on base, so all six commands cite existing base test files or pnpm typecheck: cmd-sync-real-git (tests/behaviour/dispatch-sync-real-git.test.ts), cmd-sync-command (dispatch-sync-command.test.ts), cmd-sync-bounds (dispatch-sync-bounds.test.ts), cmd-sync-record (dispatch-lane-sync-record.test.ts), cmd-doc-conformance (tests/checks/doc-conformance.test.ts) and cmd-typecheck. pnpm check is proven only through the ts-aggregate gate because it is off the merge-base command allowlist. Every proof test path exists on base and is extended in place; no new test or source file is added, and the changeset is declared edit:add."}
-  - {name: "scope-flags-and-boundaries", readBy: ["pm", "readiness-reviewer", "reviewer"], text: "Active flags: thin-coverage (packages/**/src/**), first-of-a-kind (packages/adapters/src/**), contract (packages/core/src/contracts/**) and irreversible (.changeset/**); history-only proposals data, security, protected-path and environment-bound are not path-matched and are not confirmed (recorded in VFACT-08/11). The irreversible owner gate is materialized and signed by the owner at PR/dod. Rollback plan: revert the single change commit (source types/seam/use-case/validator/renderer, extended tests, changeset and three doc edits); no persisted state format, schema version, data migration or merge-method change. The sync command grammar, exit projection, outcome values, error table, document contents, merge method, protection rule, GH-541 and GH-573 are out of scope and unchanged."}
+  - {name: "scope-flags-and-boundaries", readBy: ["pm", "readiness-reviewer", "reviewer"], text: "Declared-path surface-map classification proposals are thin-coverage (packages/**/src/**), first-of-a-kind (packages/adapters/src/**), contract (packages/core/src/contracts/**) and irreversible (.changeset/**); PM confirms the three PM flags and the owner signs the irreversible owner gate at PR/dod. History-only proposals data, security, protected-path and environment-bound are not path-matched and are not confirmed (recorded in VFACT-08/11). Rollback plan: revert the single change commit (source types/seam/use-case/validator/renderer, extended tests, changeset and three doc edits); no persisted state format, schema version, data migration or merge-method change. The sync command grammar, exit projection, outcome values, error table, document contents, merge method, protection rule, GH-541 and GH-573 are out of scope and unchanged."}
