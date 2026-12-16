@@ -5519,3 +5519,77 @@ describe("GH-549 TC-DOCREC-005 the current truth states the recorded-lane resume
     expect(normalized).toContain("`lane:<ref>; iteration:<n>`");
   });
 });
+
+const expectGh571DocPhrases = (
+  page: string,
+  required: readonly string[],
+  stale: readonly string[] = [],
+): void => {
+  const normalized = flatDocText(read(page));
+  for (const phrase of required) {
+    expect(normalized, `${page}: ${phrase}`).toContain(flatDocText(phrase));
+  }
+  for (const phrase of stale) {
+    expect(normalized, `${page}: stale ${phrase}`).not.toContain(flatDocText(phrase));
+  }
+};
+
+describe("GH-571 TC-DOCREC-006 the current truth states the per-child-step provisioning bound and refusal contract", () => {
+  test("feature-dispatch-engine.md pins the key, per-child-step worst case, elapsed, timedOut-gated retry and lease-ttl guidance", () => {
+    expectGh571DocPhrases(
+      "doc/spec/features/feature-dispatch-engine.md",
+      [
+        "`lane.provisioning-bound` (integer milliseconds greater than `0`, default `120 000` ms; the shipped default is `120000`)",
+        "The one resolved bound is applied per child step: it is the per-child-step bound for both install and build children rather than one bound per attempt, so the default worst case is about 2 x bound plus worktree add (~240 s default)",
+        "| Worktree provisioning child timeout | `lane.provisioning-bound` (integer milliseconds greater than `0`, default `120000` ms / `120 000` ms), applied as the per-child-step bound for both install and build children; default worst case about 2 x bound plus worktree add (~240 s default) |",
+        "the elapsed time (`elapsed <elapsedMs> ms`, measured on the injected composition clock `nowMs()` from the start of the fresh provisioning attempt)",
+        "a retry path naming re-running `jaiship dispatch <ref>`",
+        "The advice to raise `lane.provisioning-bound` is timedOut-gated: it appears only when the child's `ran.timedOut` is true and is omitted for a non-timeout exit failure.",
+        "The lane lease is claimed before provisioning and is not renewed between claim and the first post-spawn wake",
+        "Operators must set `queue.lease-ttl` above that provisioning worst case",
+        "A lease renewal after fresh provisioning is recorded as a proposed follow-up only, with no ticket created in this change; core dispatch lease behaviour is unchanged and `packages/core/src/app/dispatch.ts` stays unchanged.",
+      ],
+      [
+        "each bounded at 30 000 ms",
+        "30 000 ms per install and build child",
+        "fixed 30 000 ms",
+        "CLOSEOUT_OPERATION_TIMEOUT_MS",
+      ],
+    );
+  });
+
+  test("feature-config-layer.md lists the eleventh lane key, its default and both config.value.invalid paths", () => {
+    expectGh571DocPhrases("doc/spec/features/feature-config-layer.md", [
+      "resume-start bound, and the fresh-lane provisioning bound as policy data. All eleven keys are policy-as-data.",
+      "| `lane.provisioning-bound` | integer milliseconds | `120000` |",
+      "The per-child-step bound applied to each fresh lane worktree provisioning child — the lockfile install and the workspace gate build — so the bound is per child step, not per attempt, with a default worst case of about 2 x bound plus worktree add (~240 s).",
+      "an integer-domain violation (zero, negative, or non-integer) is `config.value.invalid` naming `lane.provisioning-bound`",
+      "a non-number value such as the string `'120000'` is refused at the configuration schema layer as `config.value.invalid` without a leaf key (branch-named)",
+      "`lane.provisioning-bound` (default `120000` ms) as the per-child-step bound applied to each fresh lane provisioning child (the install and the build)",
+    ]);
+  });
+
+  test("feature-doctor.md keeps the doctor configuration key, check and hint surface unchanged", () => {
+    expectGh571DocPhrases("doc/spec/features/feature-doctor.md", [
+      "Doctor adds no configuration key and no doctor configuration branch.",
+      "The `lane.provisioning-bound` lane key adds no doctor configuration key, check, or hint; doctor's tolerant configuration read and its five checks stay unchanged.",
+    ]);
+  });
+
+  test("test-spec-dispatch-engine.md carries the GH-571 provisioning-bound and config cases", () => {
+    expectGh571DocPhrases("doc/quality/test-specs/test-spec-dispatch-engine.md", [
+      "GH-571 contracts under test: the declared `lane.provisioning-bound` lane key (integer milliseconds greater than `0`, shipped default `120000` ms, exposed as `LaneSettings.provisioningBoundMs`",
+      "integer-domain violations refused `config.value.invalid` naming the key while a non-number string value is refused at the schema layer as `config.value.invalid` without a leaf key, branch-named",
+      "the production-composition provisioning bound applied per child step to both the install-dependencies and build-gate-prerequisites spawn timeouts with default worst case about 2 x bound plus worktree add (~240 s default)",
+      "the `worktree-provision-refused` detail reporting the applied bound, injected-clock elapsed time (`elapsed <elapsedMs> ms`) and a retry path naming `jaiship dispatch <ref>` whose raise-`lane.provisioning-bound` advice is timedOut-gated (present only when `ran.timedOut` is true and omitted for a non-timeout exit failure)",
+      "with rollback, the error identity, core dispatch lease behaviour and `CLOSEOUT_OPERATION_TIMEOUT_MS` unchanged",
+      "GH-571 adds to these suites:",
+      "`tests/behaviour/dispatch-worktree-lifecycle.test.ts` (AC-01, AC-02, AC-03, AC-04) — the production-composition provisioning-bound cases",
+      "a fresh lane build simulated at 35000 ms succeeds under the default 120000 ms `lane.provisioning-bound`",
+      "`tests/checks/config-default-positions.test.ts` (AC-02) — the resolved-configuration cases",
+      "an absent `lane.provisioning-bound` resolves `provisioningBoundMs` 120000 with defaults origin",
+      "the string `'120000'` is refused at the schema layer as `config.value.invalid` without a leaf key",
+      "`tests/checks/doc-conformance.test.ts` (AC-06) — the GH-571 statements on the dispatch engine, configuration layer and doctor pages and this test spec.",
+    ]);
+  });
+});
