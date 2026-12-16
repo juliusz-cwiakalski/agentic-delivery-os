@@ -15,8 +15,10 @@ import {
   QUEUE_MAX_HUMAN_BYTES,
   QUEUE_MAX_HUMAN_LINES,
   QUEUE_MAX_LANES,
+  type CiFailureClass,
   type QueueDegradationReason,
   type QueueLane,
+  type QueueLaneHeld,
   type QueueLaneIdleReason,
   type QueueLaneState,
   type QueueLanesData,
@@ -70,6 +72,16 @@ export type QueueLaneFoldInput = {
    * never mints one; a member-less lane renders exactly as today.
    */
   readonly seatFactsByLane?: Readonly<Record<string, QueueLaneSeatFacts>>;
+  /**
+   * The held-landing join source (GH-568 API-05): the newest held-landing
+   * record per change ref from the repository's ledger, as a map or a list.
+   * Only an active held record overrides an in-review or merge-ready lane;
+   * failed, parked and delivering keep precedence, and a cleared record
+   * contributes nothing.
+   */
+  readonly heldLandings?: Readonly<Record<string, unknown>> | readonly unknown[];
+  /** Live clock used to recompute held age from heldSince when supplied. */
+  readonly nowMs?: number;
 };
 
 const UNDERIVABLE_WARNING = "economics-underivable" as const;
@@ -122,12 +134,125 @@ const laneStateFor = (
 const weightClassOf = (entry: QueueSchedule["entries"][number]): QueueWeightClass =>
   entry.weightClass;
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const HELD_JOIN_KEYS = [
+  "heldLandings",
+  "held",
+  "heldLandingsByRef",
+  "heldLandingsByLane",
+  "heldLandingByRef",
+  "heldLandingsByChangeRef",
+  "heldByRef",
+  "heldByLane",
+  "heldByChangeRef",
+  "heldRecords",
+  "heldLandingRecords",
+] as const;
+
+type HeldJoinRecord = {
+  readonly changeRef?: string;
+  readonly ref?: string;
+  readonly state?: string;
+  readonly status?: string;
+  readonly headSha?: string;
+  readonly heldSince?: string;
+  readonly ageMs?: number;
+  readonly budgetSeconds?: number;
+  readonly failingChecks?: readonly string[];
+  readonly failureClass?: CiFailureClass;
+  readonly wakeQuestionId?: string;
+  readonly wake?: { readonly questionId?: string; readonly wokenAt?: string };
+};
+
+const normalizeHeldJoin = (input: QueueLaneFoldInput): Map<string, HeldJoinRecord> => {
+  const rawInput = input as unknown as Record<string, unknown>;
+  const raw = HELD_JOIN_KEYS.map((key) => rawInput[key]).find((value) => value !== undefined);
+  const byRef = new Map<string, HeldJoinRecord>();
+  const add = (keyHint: string | undefined, entry: unknown): void => {
+    if (!isRecord(entry)) return;
+    let record: Record<string, unknown> = entry;
+    let hint = keyHint;
+    if (isRecord(entry.record)) {
+      hint = typeof entry.ref === "string" ? entry.ref : hint;
+      record = entry.record;
+    }
+    const key =
+      (typeof record.changeRef === "string" && record.changeRef.length > 0
+        ? record.changeRef
+        : undefined) ??
+      (typeof record.ref === "string" && record.ref.length > 0 ? record.ref : undefined) ??
+      hint;
+    if (key === undefined || key.length === 0) return;
+    const state = record.status ?? record.state ?? "held";
+    if (state === "cleared" || state !== "held") {
+      byRef.delete(key);
+      return;
+    }
+    byRef.set(key, record as HeldJoinRecord);
+  };
+  if (Array.isArray(raw)) {
+    for (const entry of raw) {
+      const hint =
+        isRecord(entry) && typeof entry.ref === "string" ? entry.ref : undefined;
+      add(hint, entry);
+    }
+  } else if (isRecord(raw)) {
+    for (const [key, entry] of Object.entries(raw)) add(key, entry);
+  }
+  return byRef;
+};
+
+const heldBlockOf = (
+  record: HeldJoinRecord | undefined,
+  nowMs: number | undefined,
+): QueueLaneHeld | undefined => {
+  if (record === undefined) return undefined;
+  if (typeof record.headSha !== "string" || record.headSha.length === 0) return undefined;
+  const heldSince = typeof record.heldSince === "string" ? record.heldSince : "";
+  const parsed = Date.parse(heldSince);
+  const ageMs =
+    nowMs !== undefined && Number.isFinite(parsed)
+      ? Math.max(0, nowMs - parsed)
+      : Math.max(0, Math.trunc(typeof record.ageMs === "number" ? record.ageMs : 0));
+  const failingChecks = Array.isArray(record.failingChecks)
+    ? record.failingChecks.filter((check): check is string => typeof check === "string")
+    : [];
+  const failureClass: CiFailureClass =
+    record.failureClass === "own" ||
+    record.failureClass === "systemic" ||
+    record.failureClass === "flaky" ||
+    record.failureClass === "infrastructure"
+      ? record.failureClass
+      : "own";
+  const wakeQuestionId =
+    typeof record.wakeQuestionId === "string"
+      ? record.wakeQuestionId
+      : typeof record.wake?.questionId === "string"
+        ? record.wake.questionId
+        : undefined;
+  return {
+    headSha: record.headSha,
+    heldSince,
+    ageMs,
+    budgetSeconds:
+      typeof record.budgetSeconds === "number" && Number.isFinite(record.budgetSeconds)
+        ? Math.max(0, Math.trunc(record.budgetSeconds))
+        : 0,
+    failingChecks,
+    failureClass,
+    ...(wakeQuestionId === undefined ? {} : { wakeQuestionId }),
+  };
+};
+
 /**
  * Fold the schedule and economics into the bounded `lanes` payload. The lane
  * count is bounded at 200; every drop sets `truncated`.
  */
 export const foldLanes = (input: QueueLaneFoldInput): QueueLanesData => {
   const entries = input.schedule.entries.slice(0, QUEUE_MAX_LANES);
+  const heldByRef = normalizeHeldJoin(input);
   // GH-412 F-1/DM-1: the lease join keys per lane, so `leaseScope` and
   // `leaseHolder` are the lane's own. A pre-change store's one lease per
   // repository still matches its entry.
@@ -163,6 +288,16 @@ export const foldLanes = (input: QueueLaneFoldInput): QueueLanesData => {
       resolved.state = "parked";
       resolved.reason = "parked:preempted-for-close-item";
     }
+    const candidateHeld = heldBlockOf(heldByRef.get(entry.ref), input.nowMs);
+    const heldBlock =
+      candidateHeld !== undefined &&
+      (resolved.state === "in-review" || resolved.state === "merge-ready")
+        ? candidateHeld
+        : undefined;
+    if (heldBlock !== undefined) {
+      resolved.state = "held";
+      delete resolved.reason;
+    }
     const amplificationWarning =
       economics?.amplificationWarning ??
       (economics === undefined || economics.restarts === null || economics.amplification === null
@@ -173,6 +308,7 @@ export const foldLanes = (input: QueueLaneFoldInput): QueueLanesData => {
       ref: entry.ref,
       state: resolved.state,
       ...(resolved.reason === undefined ? {} : { reason: resolved.reason }),
+      ...(heldBlock === undefined ? {} : { held: heldBlock }),
       ...(lease === undefined ? {} : { lease: lease.leaseId }),
       ...(lease === undefined ? {} : { leaseScope: lease.scope }),
       ...(lease === undefined ? {} : { leaseHolder: lease.holder }),
@@ -232,6 +368,7 @@ export const foldLanes = (input: QueueLaneFoldInput): QueueLanesData => {
       idle: lanes.filter((lane) => lane.state === "idle-with-reason").length,
       parked: lanes.filter((lane) => lane.state === "parked").length,
       failed: lanes.filter((lane) => lane.state === "failed").length,
+      held: lanes.filter((lane) => lane.state === "held").length,
     },
     peakEnforcement: input.peakEnforcement ?? {
       mode: "iteration-start-gating",
@@ -274,9 +411,13 @@ const verdictLineRank = (verdict: string): number =>
  */
 export const renderLanesHuman = (data: QueueLanesData): string => {
   const rowLines = data.lanes.map((lane) => {
+    const heldPart =
+      lane.held === undefined
+        ? ""
+        : ` held=${lane.held.headSha.slice(0, 12)} class=${lane.held.failureClass} age=${String(lane.held.ageMs)}ms checks=${lane.held.failingChecks.join(",") || "none"}`;
     const head = `${lane.id} ${lane.state}${lane.reason === undefined ? "" : ` ${lane.reason}`}${
       lane.behind === undefined ? "" : ` behind=${String(lane.behind)}`
-    }`;
+    }${heldPart}`;
     if (lane.seatBounds === undefined) return head;
     // GH-422 DM-9: the bounded summary rides the lane's own line; the per-seat
     // list and the stored entries never do — they are the single-lane detail.

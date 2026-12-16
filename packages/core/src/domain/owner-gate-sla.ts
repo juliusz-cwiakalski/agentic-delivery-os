@@ -10,11 +10,13 @@
 import {
   BOARD_ACTIONS_LABEL,
   BOARD_COLLECTOR_ERROR_PREFIX,
+  BOARD_HELD_SECTION_LABEL,
   BOARD_COLLECTOR_ERROR_SUFFIX,
   BOARD_HUMAN_SECTION_CAPS,
   BOARD_MAX_ACTIONS,
   BOARD_MAX_ASKS,
   BOARD_MAX_GATES,
+  BOARD_MAX_HELD,
   BOARD_MAX_HUMAN_BYTES,
   BOARD_MAX_HUMAN_LINE_BYTES,
   BOARD_MAX_HUMAN_LINES,
@@ -39,6 +41,8 @@ import {
   type BoardData,
   type BoardGateRecord,
   type BoardGateRow,
+  type BoardHeldFact,
+  type BoardHeldRow,
   type BoardLaneFact,
   type BoardLaneRow,
   type BoardParkedFact,
@@ -334,6 +338,7 @@ export const toBoardData = (
     selection: "current",
     repositories: [],
     lanes: [],
+    held: [],
     gates: evaluation.gates.map((record) => ({
       ...record,
       repository: "",
@@ -352,6 +357,7 @@ export const toBoardData = (
     omittedBySection: {
       repositories: 0,
       lanes: 0,
+      held: 0,
       gates: evaluation.omitted,
       asks: 0,
       actions: 0,
@@ -479,6 +485,52 @@ const parkedRow = (repository: string, fact: BoardParkedFact): BoardParkedRow =>
   ownerSource: "park-control",
 });
 
+const MAX_HELD_CHECKS = 8;
+const MAX_HELD_CHECK_CHARS = 160;
+
+const heldChecks = (checks: readonly string[]): readonly string[] => {
+  const seen = new Set<string>();
+  const bounded: string[] = [];
+  for (const raw of checks) {
+    const clamped = boundedText(raw, MAX_HELD_CHECK_CHARS);
+    if (clamped.length === 0 || seen.has(clamped)) continue;
+    seen.add(clamped);
+    if (bounded.length < MAX_HELD_CHECKS) bounded.push(clamped);
+  }
+  return bounded;
+};
+
+const heldRow = (
+  repository: string,
+  fact: BoardHeldFact,
+  nowMs: number,
+): BoardHeldRow => {
+  const ref = fact.ref ?? fact.changeRef ?? "";
+  const heldSince = boundedText(fact.heldSince, BOARD_MAX_UNTIL_CHARS);
+  const parsed = Date.parse(heldSince);
+  const ageMs = Number.isFinite(parsed)
+    ? Math.max(0, nowMs - parsed)
+    : Math.max(0, Math.trunc(fact.ageMs ?? 0));
+  const wakeQuestionId = fact.wakeQuestionId ?? fact.wake?.questionId;
+  const budgetSeconds = Number.isFinite(fact.budgetSeconds)
+    ? Math.max(0, Math.trunc(fact.budgetSeconds))
+    : 0;
+  return {
+    repository,
+    ref: boundedText(ref, BOARD_MAX_REF_CHARS),
+    state: "held",
+    headSha: boundedText(fact.headSha, BOARD_MAX_REF_CHARS),
+    heldSince,
+    ageMs,
+    budgetSeconds,
+    failingChecks: heldChecks(fact.failingChecks),
+    failureClass: fact.failureClass,
+    ...(wakeQuestionId === undefined || wakeQuestionId.length === 0
+      ? {}
+      : { wakeQuestionId: boundedText(wakeQuestionId, BOARD_MAX_ID_CHARS) }),
+  };
+};
+
 const laneRow = (
   repository: string,
   fact: BoardLaneFact,
@@ -588,6 +640,14 @@ const repositoryFieldsClamped = (repository: BoardRepositoryFacts): boolean =>
       overCap(park.until ?? undefined, BOARD_MAX_UNTIL_CHARS) ||
       overCap(park.providerProfile, BOARD_MAX_KIND_CHARS) ||
       overCap(park.owner ?? undefined, BOARD_MAX_OWNER_CHARS),
+  ) ||
+  [...(repository.heldLandings ?? []), ...(repository.held ?? [])].some(
+    (held) =>
+      overCap(held.ref ?? held.changeRef, BOARD_MAX_REF_CHARS) ||
+      overCap(held.headSha, BOARD_MAX_REF_CHARS) ||
+      overCap(held.heldSince, BOARD_MAX_UNTIL_CHARS) ||
+      held.failingChecks.some((check) => overCap(check, MAX_HELD_CHECK_CHARS)) ||
+      overCap(held.wakeQuestionId ?? held.wake?.questionId, BOARD_MAX_ID_CHARS),
   );
 
 /**
@@ -599,6 +659,7 @@ export const projectBoard = (input: BoardProjectionInput): BoardProjection => {
     .map((repository) => repository)
     .sort((left, right) => compareText(left.key, right.key));
   const lanes: BoardLaneRow[] = [];
+  const held: BoardHeldRow[] = [];
   const gates: BoardGateRow[] = [];
   const asks: BoardAskRow[] = [];
   const actions: BoardActionRow[] = [];
@@ -608,6 +669,7 @@ export const projectBoard = (input: BoardProjectionInput): BoardProjection => {
   const omittedBySection = {
     repositories: input.omittedRepositories,
     lanes: 0,
+    held: 0,
     gates: 0,
     asks: 0,
     actions: 0,
@@ -633,6 +695,26 @@ export const projectBoard = (input: BoardProjectionInput): BoardProjection => {
       lanes.push(laneRow(repository.key, fact, input.dispatchWorktreePaths, input.behindByLane));
     omittedBySection.lanes +=
       (repository.omittedLanes ?? 0) + Math.max(0, laneFacts.length - BOARD_MAX_LANES);
+
+    const currentHeld = new Map<string, BoardHeldFact>();
+    for (const fact of repository.heldLandings ?? repository.held ?? []) {
+      const key = fact.ref ?? fact.changeRef ?? "";
+      if (key.length === 0) continue;
+      const state = fact.status ?? fact.state ?? "held";
+      if (state === "cleared") {
+        currentHeld.delete(key);
+        continue;
+      }
+      if (state !== "held") continue;
+      currentHeld.set(key, fact);
+    }
+    const heldFacts = [...currentHeld.values()].sort(
+      compareTextBy((fact) => fact.ref ?? fact.changeRef ?? ""),
+    );
+    for (const fact of heldFacts.slice(0, BOARD_MAX_HELD)) {
+      held.push(heldRow(repository.key, fact, input.nowMs));
+    }
+    omittedBySection.held += Math.max(0, heldFacts.length - BOARD_MAX_HELD);
 
     const ownerAsks = repository.asks.filter(
       (ask) => ask.audience === undefined || ask.audience === "owner",
@@ -673,6 +755,7 @@ export const projectBoard = (input: BoardProjectionInput): BoardProjection => {
   const omitted =
     omittedBySection.repositories +
     omittedBySection.lanes +
+    omittedBySection.held +
     omittedBySection.gates +
     omittedBySection.asks +
     omittedBySection.actions +
@@ -684,6 +767,7 @@ export const projectBoard = (input: BoardProjectionInput): BoardProjection => {
     selection: input.selection,
     repositories: repositories.map((repository) => repository.key),
     lanes,
+    held,
     gates,
     asks,
     actions,
@@ -698,7 +782,7 @@ export const projectBoard = (input: BoardProjectionInput): BoardProjection => {
   return { data: boundMachine(base), decisionsToApply };
 };
 
-type BoardSectionKey = "parked" | "actions" | "asks" | "lanes" | "gates";
+type BoardSectionKey = "parked" | "actions" | "asks" | "lanes" | "held" | "gates";
 
 /** Drop rows tail-first in the declared order until the payload fits (DM-11). */
 const boundMachine = (data: BoardData): BoardData => {
@@ -717,6 +801,7 @@ const boundMachine = (data: BoardData): BoardData => {
       if (section === "actions") current = { ...current, actions: current.actions.slice(0, -1) };
       if (section === "asks") current = { ...current, asks: current.asks.slice(0, -1) };
       if (section === "lanes") current = { ...current, lanes: current.lanes.slice(0, -1) };
+      if (section === "held") current = { ...current, held: current.held.slice(0, -1) };
       if (section === "gates") current = { ...current, gates: current.gates.slice(0, -1) };
       current = {
         ...current,
@@ -756,6 +841,7 @@ export const renderBoardHuman = (data: BoardData, brand: BrandIdentity): string 
   const evidence = collectorEvidence(data);
   const empty =
     data.lanes.length === 0 &&
+    data.held.length === 0 &&
     data.gates.length === 0 &&
     data.asks.length === 0 &&
     data.actions.length === 0 &&
@@ -769,6 +855,12 @@ export const renderBoardHuman = (data: BoardData, brand: BrandIdentity): string 
     (row) =>
       `${row.repository}  ${row.ref}  state=${row.state}  phase=${row.phase ?? row.phaseUnknownReason ?? "null"}  holder=${row.holder ?? "null"}${
         row.behind === undefined ? "" : `  behind=${String(row.behind)}`
+      }`,
+  );
+  const heldLines = data.held.map(
+    (row) =>
+      `${row.repository}  ${row.ref}  state=held  head=${row.headSha}  heldSince=${row.heldSince}  age=${ageMsLabel(row.ageMs)}  budget=${String(row.budgetSeconds)}s  class=${row.failureClass}  checks=${row.failingChecks.join(",") || "null"}${
+        row.wakeQuestionId === undefined ? "" : `  wake=${row.wakeQuestionId}`
       }`,
   );
   const gateLines = data.gates.map(
@@ -790,6 +882,7 @@ export const renderBoardHuman = (data: BoardData, brand: BrandIdentity): string 
 
   const humanDropped: Record<BoardSectionKey, number> = {
     lanes: 0,
+    held: 0,
     gates: 0,
     asks: 0,
     actions: 0,
@@ -803,6 +896,13 @@ export const renderBoardHuman = (data: BoardData, brand: BrandIdentity): string 
       BOARD_HUMAN_SECTION_CAPS.lanes,
       data.omittedBySection.lanes,
       humanDropped.lanes,
+    ),
+    ...sectionLine(
+      BOARD_HELD_SECTION_LABEL,
+      heldLines.slice(0, heldLines.length - humanDropped.held),
+      BOARD_HUMAN_SECTION_CAPS.held,
+      data.omittedBySection.held,
+      humanDropped.held,
     ),
     ...sectionLine(
       "GATES",
@@ -841,6 +941,7 @@ export const renderBoardHuman = (data: BoardData, brand: BrandIdentity): string 
   for (const section of dropOrder) {
     const total = {
       lanes: laneLines.length,
+      held: heldLines.length,
       gates: gateLines.length,
       asks: askLines.length,
       actions: actionLines.length,

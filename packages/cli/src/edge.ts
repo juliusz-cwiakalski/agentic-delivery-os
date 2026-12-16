@@ -320,6 +320,7 @@ import {
   BOARD_MAX_LANES,
   BOARD_MAX_REPOSITORIES,
   type BoardActionFact,
+  type BoardHeldFact,
   type BoardAskFact,
   type BoardLaneFact,
   type BoardOwnerHold,
@@ -396,6 +397,7 @@ import {
   type HarnessSeatBinding,
   type HarnessSessionPort,
   type HarnessTruncation,
+  type MergeHeldLandingRecord,
   type MergeDeliveryRequestInput,
   type MetricsReadSeams,
   type MetricsStateRead,
@@ -538,6 +540,7 @@ import {
   type MetricsLedgerComposition,
   phaseTransitionRecordKey,
   readActionRegistry,
+  readAllMergeHeldLandings,
   readAllMergeWaivers,
   readAuditLedger,
   readBlockerLedger,
@@ -4906,6 +4909,31 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
       });
     }
 
+    const heldRead = readAllMergeHeldLandings(store);
+    const heldByRef = new Map<string, MergeHeldLandingRecord>();
+    if (heldRead.ok) {
+      for (const record of heldRead.records) heldByRef.set(record.changeRef, record);
+    }
+    const heldLandings: BoardHeldFact[] = [];
+    for (const [changeRef, record] of heldByRef) {
+      if (record.status !== "held") continue;
+      const wakeQuestionId = record.wakeQuestionId ?? record.wake?.questionId;
+      heldLandings.push({
+        ref: changeRef,
+        changeRef,
+        state: "held",
+        status: record.status,
+        headSha: record.headSha,
+        heldSince: record.heldSince,
+        ageMs: record.ageMs,
+        budgetSeconds: record.budgetSeconds,
+        failingChecks: record.failingChecks,
+        failureClass: record.failureClass,
+        ...(wakeQuestionId === undefined ? {} : { wakeQuestionId }),
+        ...(record.wake === undefined ? {} : { wake: record.wake }),
+      });
+    }
+
     let records: readonly OwnerGateSlaDecisionRecord[] = [];
     if (
       boardNeedsDecisionHistory({
@@ -4928,6 +4956,7 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
         gates: tracker.gates,
         lanes,
         ...(omittedLanes > 0 ? { omittedLanes } : {}),
+        heldLandings,
         asks,
         actions: actionFacts.ok ? actionFacts.facts : [],
         actionsSource: actionFacts.ok ? "available" : "unavailable",
@@ -8777,12 +8806,19 @@ export const createLanesCommandRuntime = (
       parksRead.records.some(
         (record) => record.cause === "peak-window" && record.recoveryState === "parked",
       );
+    const heldRead = readAllMergeHeldLandings(composition.store);
+    const heldLandings: Record<string, MergeHeldLandingRecord> = {};
+    if (heldRead.ok) {
+      for (const record of heldRead.records) heldLandings[record.changeRef] = record;
+    }
     return {
       ok: true as const,
       data: foldLanes({
         schedule,
         economics: composition.economics ?? {},
         degraded,
+        heldLandings,
+        nowMs: composition.nowMs(),
         ...(daemon.ok ? { daemonLanes: daemon.records } : {}),
         // The (repository, ref)-keyed worktree-path join source (GH-404 F-7,
         // TC-SURFACES-002; review F-7): the NEWEST dispatch.lane record per

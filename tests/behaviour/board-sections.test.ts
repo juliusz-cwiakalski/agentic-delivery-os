@@ -37,16 +37,17 @@ describe("TC-BOARD-001 four-section board", () => {
       const text = await board.run([], { json: false });
       const lines = text.stdout.trimEnd().split("\n");
       expect(lines[0]?.startsWith("example-product board")).toBe(true);
-      const labels = lines.filter((line) => /^(LANES|GATES|ASKS|ACTIONS|PARKED)/u.test(line));
+      const labels = lines.filter((line) => /^(LANES|HELD|GATES|ASKS|ACTIONS|PARKED)/u.test(line));
       expect(labels.map((line) => line.split(" ")[0])).toEqual([
         "LANES",
+        "HELD",
         "GATES",
         "ASKS",
         "ACTIONS",
         "PARKED",
       ]);
       for (const line of lines.slice(1)) {
-        if (/^(LANES|GATES|ASKS|ACTIONS|PARKED)/u.test(line)) continue;
+        if (/^(LANES|HELD|GATES|ASKS|ACTIONS|PARKED)/u.test(line)) continue;
         expect(line).toContain(BOARD_REPOSITORY);
       }
     } finally {
@@ -69,9 +70,9 @@ describe("TC-BOARD-001 four-section board", () => {
         expect(run.exitCode).toBe(0);
         const labels = run.stdout
           .split("\n")
-          .filter((line) => /^(LANES|GATES|ASKS|ACTIONS|PARKED)/u.test(line))
+          .filter((line) => /^(LANES|HELD|GATES|ASKS|ACTIONS|PARKED)/u.test(line))
           .map((line) => line.split(" ")[0]);
-        expect(labels).toEqual(["LANES", "GATES", "ASKS", "ACTIONS", "PARKED"]);
+        expect(labels).toEqual(["LANES", "HELD", "GATES", "ASKS", "ACTIONS", "PARKED"]);
       } finally {
         board.cleanup();
       }
@@ -86,8 +87,8 @@ describe("TC-BOARD-001 four-section board", () => {
       const run = await board.run([], { json: false });
       expect(run.stdout).toContain("observed-empty");
       expect(
-        run.stdout.split("\n").filter((line) => /^(LANES|GATES|ASKS|ACTIONS|PARKED)/u.test(line)),
-      ).toHaveLength(5);
+        run.stdout.split("\n").filter((line) => /^(LANES|HELD|GATES|ASKS|ACTIONS|PARKED)/u.test(line)),
+      ).toHaveLength(6);
     } finally {
       board.cleanup();
     }

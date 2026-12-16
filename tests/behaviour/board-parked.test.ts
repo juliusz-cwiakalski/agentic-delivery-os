@@ -60,6 +60,7 @@ describe("TC-BOARD-033/034 parked work and owner hold", () => {
       expect(boardData(run)?.omittedBySection).toEqual({
         repositories: 0,
         lanes: 0,
+        held: 0,
         gates: 0,
         asks: 0,
         actions: 0,

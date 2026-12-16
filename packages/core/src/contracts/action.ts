@@ -272,10 +272,10 @@ export const BOARD_ACTIONS_LABEL = "ACTIONS" as const;
 export const BOARD_MAX_ACTIONS = 8 as const;
 
 /** The declared section render order under the kept payload identity. */
-export const BOARD_SECTION_ORDER = ["lanes", "gates", "asks", "actions", "parked"] as const;
+export const BOARD_SECTION_ORDER = ["lanes", "held", "gates", "asks", "actions", "parked"] as const;
 
 /** The declared byte-guard drop order; every drop is counted (NFR-2). */
-export const BOARD_SECTION_DROP_ORDER = ["parked", "asks", "actions", "lanes", "gates"] as const;
+export const BOARD_SECTION_DROP_ORDER = ["parked", "asks", "actions", "lanes", "held", "gates"] as const;
 
 /* -------------------------------- types ----------------------------------- */
 
