@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-541"
-revision: 12
+revision: 13
 generatedBy: "contract revise@0.1.0"
 title: "Re-sync open lanes through the engine, deliver the lane environment, and park non-lane sessions in peak"
 kind: "feature"
@@ -131,8 +131,12 @@ decisions:
    default: "The configured base profile `provider.profiles.preferenceChain.base`; fallback-profile-only windows are not enforced for non-lane sessions in this change and can be a declared follow-up."}
   - {id: "OQ-04", question: "Should internal OpenCode task-tool subagent sessions spawned inside an already-running harness session be individually peak-gated?",
    default: "No. The product gates coordinator and loop harness spawn/resume seams; internal harness subagent sessions have no product spawn seam and inherit the parent session's timing after the parent is admitted."}
-  - {id: "OQ-05", question: "Should external onboarding templates and blueprints that document GITHUB_API_TOKEN be changed to GITHUB_TOKEN?",
-   default: "No. Only this repository's `.opencode/opencode.jsonc` MCP server env is unified on `{env:GITHUB_TOKEN}` to match the declared `github-read` source key; onboarding blueprints remain general external examples."}
+  - {id: "OQ-05", question: "Should external onboarding templates and blueprints that document `GITHUB_API_TOKEN` be changed to `GITHUB_TOKEN`?",
+   default: "Yes. Because every installation's shipped default now requires the `github-read` credential as `GITHUB_TOKEN` at spawn and dispatch admission and MCP reads `{env:GITHUB_TOKEN}`, `doc/guides/onboarding-existing-project.md` and `doc/templates/blueprints/pr-instructions--github-mcp.md` are reconciled to `GITHUB_TOKEN`, and the minor changeset summary carries a migration note telling adopters to set `GITHUB_TOKEN` instead of `GITHUB_API_TOKEN`; other external examples remain project-specific."}
+  - {id: "OQ-06", question: "Who runs `jaiship sync --open` after a CEO or human landing, and who pushes synced heads?",
+   default: "The CEO coordinated iteration in `.opencode/agents/ceo.md` (and its generated `.ados-claude/agents/ceo.md`) invokes `jaiship sync --open` after each `jaiship merge`; a human or engine session may also run it after a landing. `sync --open` never pushes: each synced lane's own pr_creation tail runs `push <ref>` on its synced head, or an operator pushes it, so the provider request may stay behind until that tail or push runs."}
+  - {id: "OQ-07", question: "Should non-lane sessions already running when a weekday peak window opens be parked or stopped by the same in-flight rules as lanes?",
+   default: "No in this change. Non-lane clearance is pre-spawn only on coordinator `runSessionEffect` spawn/resume and loop spawn/resume; an already-running non-lane session is not watched, parked, or recorded, and the ticket's telemetry (1,093 turns, 100 seat refusals, 234 in-window turns, about 0.31 USD) is unreproduced by this lane's admitted commands; in-flight non-lane watching is a declared follow-up."}
 proofs:
   obligations:
     - {id: "PROOF-01", criterion: "AC-01", establishes: "Open-lane sync orchestration selects open candidates deterministically, runs bounded sync per lane worktree, re-verifies only synced refs through the full tier and green reuse, isolates failures and records outcomes.", observable: "runOpenSync results, per-ref sync and verify call records and recorded outcomes over injected ports in tests/behaviour/dispatch-sync-command.test.ts.", predicate: "With candidate refs from active lanes and open requests (including duplicates and an unsorted list): candidates are deduped and sorted by ref, capped at 100 with truncated true only above 100 and saturated propagated; a candidate without a lane worktree is skipped with reason no-lane-worktree and triggers no sync or verify; each remaining ref calls sync like runLaneSync; only entries whose sync outcome is synced call verify with tier full; a synced entry receives verification mode reuse when green reuse matches identities or run otherwise; up-to-date/conflicted/failed/sync-budget-exhausted entries do not verify; one per-ref refusal does not prevent later refs; the summary counts match entries and outcomes are recorded through the delivered append ports.", method: "test", notProven: "It does not prove a live provider list or a live gate execution latency; production provider read and gate reuse are covered by PROOF-04 and the delivered gate-reuse suite.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
