@@ -393,10 +393,12 @@ describe("TC-01 GH-544 contract set and revise refuse an undeclared pin and land
 });
 
 describe("TC-01 GH-544 sourceIdentifiersOf and evaluateImpactPins follow DEC-01", () => {
-  test("sourceIdentifiersOf extracts declared symbols, literals and backticked identifiers, skipping short and generic tokens", () => {
+  test("sourceIdentifiersOf extracts only locally exported symbols and dotted contractual-code literals", () => {
     const code = [
       'export const impactProbeSymbol = "behaviour.probe.literal";',
       "export function handleProbeEvent() { return 1; }",
+      'const localProbe = "arbitrary quoted string";',
+      "// export const commentedProbe = 1;",
       "const xy = 1;",
       "",
     ].join("\n");
@@ -404,6 +406,9 @@ describe("TC-01 GH-544 sourceIdentifiersOf and evaluateImpactPins follow DEC-01"
     expect(fromCode).toContain("impactProbeSymbol");
     expect(fromCode).toContain("behaviour.probe.literal");
     expect(fromCode).toContain("handleProbeEvent");
+    expect(fromCode).not.toContain("localProbe");
+    expect(fromCode).not.toContain("commentedProbe");
+    expect(fromCode).not.toContain("arbitrary quoted string");
     expect(fromCode).not.toContain("xy");
     expect(fromCode).not.toContain("const");
 
@@ -411,15 +416,18 @@ describe("TC-01 GH-544 sourceIdentifiersOf and evaluateImpactPins follow DEC-01"
       "doc/guides/guide.md",
       "The `impactProbeSymbol` and `behaviour.probe.literal` appear in prose.\n",
     );
-    expect(fromMarkdown).toContain("impactProbeSymbol");
     expect(fromMarkdown).toContain("behaviour.probe.literal");
+    expect(fromMarkdown).not.toContain("impactProbeSymbol");
 
-    expect(sourceIdentifiersOf("schemas/probe.yaml", "impactKey: impactValue\n")).toContain(
-      "impactValue",
+    const fromYaml = sourceIdentifiersOf("schemas/probe.yaml", "impactKey: behaviour.probe.literal\n");
+    expect(fromYaml).toContain("behaviour.probe.literal");
+    expect(fromYaml).not.toContain("impactKey");
+    const fromJson = sourceIdentifiersOf(
+      "schemas/probe.json",
+      '{"impactKey":"behaviour.probe.literal"}',
     );
-    expect(sourceIdentifiersOf("schemas/probe.json", '{"impactKey":"impactValue"}')).toContain(
-      "impactKey",
-    );
+    expect(fromJson).toContain("behaviour.probe.literal");
+    expect(fromJson).not.toContain("impactKey");
   });
 
   test("evaluateImpactPins collapses to one pin per source and referring file and skips undeclared roots", () => {
@@ -467,8 +475,8 @@ describe("TC-01 GH-544 sourceIdentifiersOf and evaluateImpactPins follow DEC-01"
     const sourceTexts: Readonly<Record<string, string>> = {
       "packages/core/src/domain/scope-probe.ts": "export const packageScopeSymbol = 1;\n",
       "scripts/scope-probe.ts": "export const scriptScopeSymbol = 1;\n",
-      "schemas/scope-probe.yaml": "schemaScopeSymbol: present\n",
-      ".opencode/skills/scope/SKILL.md": "The skill quotes `skillScopeSymbol`.\n",
+      "schemas/scope-probe.yaml": "schemaProbe: scope.probe.schema\n",
+      ".opencode/skills/scope/SKILL.md": "The skill quotes `scope.probe.skill`.\n",
       "tools/scope-probe": "export const toolsScopeSymbol = 1;\n",
       "README.md": "The root quotes `readmeScopeSymbol`.\n",
       "packages/core/src/domain/scope-probe.css": "export const cssScopeSymbol = 1;\n",
@@ -486,8 +494,8 @@ describe("TC-01 GH-544 sourceIdentifiersOf and evaluateImpactPins follow DEC-01"
       { path: "doc/inception/scope.md", identifier: "packageScopeSymbol" },
       { path: "tests/node_modules/pkg/scope.test.ts", identifier: "packageScopeSymbol" },
       { path: "tests/behaviour/a.test.ts", identifier: "scriptScopeSymbol" },
-      { path: "tests/behaviour/a.test.ts", identifier: "schemaScopeSymbol" },
-      { path: "tests/behaviour/a.test.ts", identifier: "skillScopeSymbol" },
+      { path: "tests/behaviour/a.test.ts", identifier: "scope.probe.schema" },
+      { path: "tests/behaviour/a.test.ts", identifier: "scope.probe.skill" },
       { path: "tests/behaviour/a.test.ts", identifier: "toolsScopeSymbol" },
       { path: "tests/behaviour/a.test.ts", identifier: "readmeScopeSymbol" },
       { path: "tests/behaviour/a.test.ts", identifier: "cssScopeSymbol" },
@@ -509,7 +517,7 @@ describe("TC-01 GH-544 sourceIdentifiersOf and evaluateImpactPins follow DEC-01"
       {
         sourcePath: ".opencode/skills/scope/SKILL.md",
         path: "tests/behaviour/a.test.ts",
-        identifier: "skillScopeSymbol",
+        identifier: "scope.probe.skill",
       },
       {
         sourcePath: "packages/core/src/domain/scope-probe.ts",
@@ -529,7 +537,7 @@ describe("TC-01 GH-544 sourceIdentifiersOf and evaluateImpactPins follow DEC-01"
       {
         sourcePath: "schemas/scope-probe.yaml",
         path: "tests/behaviour/a.test.ts",
-        identifier: "schemaScopeSymbol",
+        identifier: "scope.probe.schema",
       },
       {
         sourcePath: "scripts/scope-probe.ts",

@@ -831,6 +831,7 @@ export {
   evaluateImpactPins,
   impactInputOf,
   impactPinDetail,
+  type ContractImpactAnswer,
   type ImpactAnswer,
   type ImpactDeclaredPath,
   type ImpactFacts,
