@@ -450,6 +450,10 @@ export type StateServiceMigrationMarker = {
   readonly recordCount: number;
   readonly perRootCounts: Readonly<Record<string, number>>;
   readonly completedAt: string;
+  /** The extent-named backup's relative file name (GH-542 D-2.5). */
+  readonly backupPath?: string;
+  /** The source digest the backup file still hashes to (GH-542 D-2.5). */
+  readonly backupDigest?: string;
 };
 
 /* --------------------------- composition names --------------------------- */

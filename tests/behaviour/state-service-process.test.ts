@@ -469,6 +469,11 @@ describe("GH-518 AC-04 status guidance, idempotent ensure and the stopped-servic
       expect(existsSync(markerPath)).toBe(true);
       const snapshotBytes = readFileSync(snapshotPath);
       const markerBytes = readFileSync(markerPath);
+      const markerBefore = JSON.parse(markerBytes.toString("utf8")) as {
+        readonly backupPath: string;
+      };
+      const backupPath = join(stateRoot, markerBefore.backupPath);
+      const backupBytes = readFileSync(backupPath);
       // ensure never starts the resident service: no lock, no process.
       expect(fileNamesUnder(root).filter((name) => name === "state-service.lock")).toEqual([]);
 
@@ -480,25 +485,27 @@ describe("GH-518 AC-04 status guidance, idempotent ensure and the stopped-servic
       expect(secondData["alreadyFresh"]).toBe(true);
       expect(readFileSync(snapshotPath).equals(snapshotBytes)).toBe(true);
       expect(readFileSync(markerPath).equals(markerBytes)).toBe(true);
+      expect(readFileSync(backupPath).equals(backupBytes)).toBe(true);
 
       // The status line follows the marker: the shard now reads migrated.
       const status = await runComposed(root, ["state", "service", "status", "--json"]);
       expect(dataOfRun(status)["shard"]).toEqual({ state: "migrated" });
 
-      // A post-migration append moves the ledger head, so both `status` and
-      // `ensure` must agree that the shard is stale (GH-518 RFIND-13).
+      // TDR-0095 D-2 re-pin: a post-migration append extends the composed
+      // source beyond the marker's recorded extent. The store stays migrated;
+      // ensure re-migrates nothing and rewrites neither marker nor backup, and
+      // only the stale snapshot projection rebuilds (already-current).
       const appended = await runComposed(root, storeWriteArgv("window-gh518-ensure-2"));
       expect(appended.exitCode).toBe(0);
       const staleStatus = await runComposed(root, ["state", "service", "status", "--json"]);
-      expect(dataOfRun(staleStatus)["shard"]).toEqual({
-        state: "not-migrated",
-        next: `${BINARY} state service migrate`,
-      });
+      expect(dataOfRun(staleStatus)["shard"]).toEqual({ state: "migrated" });
       const reEnsured = await runComposed(root, ["state", "service", "ensure", "--json"]);
       expect(reEnsured.exitCode).toBe(0);
-      expect(dataOfRun(reEnsured)["result"]).toBe("migrated");
+      expect(dataOfRun(reEnsured)["result"]).toBe("already-current");
       expect(dataOfRun(reEnsured)["snapshotsWritten"]).toBe(1);
       expect(dataOfRun(reEnsured)["shard"]).toEqual({ state: "migrated" });
+      expect(readFileSync(markerPath).equals(markerBytes)).toBe(true);
+      expect(readFileSync(backupPath).equals(backupBytes)).toBe(true);
       const freshStatus = await runComposed(root, ["state", "service", "status", "--json"]);
       expect(dataOfRun(freshStatus)["shard"]).toEqual({ state: "migrated" });
     } finally {

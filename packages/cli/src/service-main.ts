@@ -400,6 +400,7 @@ type ComposedShardInspection =
       readonly sourceDigest: string;
       readonly byteCount: number;
       readonly recordCount: number;
+      readonly sourceText: string;
       readonly snapshot: ReturnType<typeof parseStateServiceSnapshot>;
       readonly alreadyFresh: boolean;
     }
@@ -446,11 +447,12 @@ const inspectComposedShard = (composition: StateServiceComposition): ComposedSha
   const sealedText = listSealedSegments(stateEdge, storeDirectory)
     .map((segment) => edge.readText(segment.path) ?? "")
     .join("");
+  const sourceText = `${sealedText}${composed.activeText}`;
   const verified = loadComposedStateServiceEngine({
     records: composed.records,
     activeText: composed.activeText,
     activeOffset: composed.activeOffset,
-    sourceText: `${sealedText}${composed.activeText}`,
+    sourceText,
     schemaVersion: STATE_SCHEMA_VERSION,
   });
   if (!verified.ok) {
@@ -474,6 +476,7 @@ const inspectComposedShard = (composition: StateServiceComposition): ComposedSha
     sourceDigest: verified.sourceDigest,
     byteCount: verified.byteCount,
     recordCount: verified.recordCount,
+    sourceText,
     snapshot,
     // Freshness is the current composed head, never the marker alone: an append
     // after the migration makes the snapshot stale (GH-518 RFIND-13).
@@ -485,17 +488,234 @@ const inspectComposedShard = (composition: StateServiceComposition): ComposedSha
   };
 };
 
+const utf8Length = (text: string): number => new TextEncoder().encode(text).length;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const parseMigrationMarker = (text: string): StateServiceMigrationMarker | undefined => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(parsed)) return undefined;
+  if (parsed.schema !== STATE_SERVICE_MIGRATION_SCHEMA) return undefined;
+  const sourceDigest = parsed.sourceDigest;
+  const byteCount = parsed.byteCount;
+  const recordCount = parsed.recordCount;
+  const perRootCounts = parsed.perRootCounts;
+  const completedAt = parsed.completedAt;
+  if (typeof sourceDigest !== "string" || sourceDigest.length === 0) return undefined;
+  if (typeof byteCount !== "number" || !Number.isInteger(byteCount) || byteCount < 0) {
+    return undefined;
+  }
+  if (typeof recordCount !== "number" || !Number.isInteger(recordCount) || recordCount < 0) {
+    return undefined;
+  }
+  if (typeof completedAt !== "string" || completedAt.length === 0) return undefined;
+  if (!isRecord(perRootCounts)) return undefined;
+  const counts: Record<string, number> = {};
+  for (const [key, value] of Object.entries(perRootCounts)) {
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 0) return undefined;
+    counts[key] = value;
+  }
+  const backupPath = parsed.backupPath;
+  const backupDigest = parsed.backupDigest;
+  if (backupPath !== undefined && typeof backupPath !== "string") return undefined;
+  if (backupDigest !== undefined && typeof backupDigest !== "string") return undefined;
+  return {
+    schema: STATE_SERVICE_MIGRATION_SCHEMA,
+    sourceDigest,
+    byteCount,
+    recordCount,
+    perRootCounts: counts,
+    completedAt,
+    ...(backupPath === undefined ? {} : { backupPath }),
+    ...(backupDigest === undefined ? {} : { backupDigest }),
+  };
+};
+
+const composedSourceText = (composition: StateServiceComposition): string => {
+  const stateEdge = composedStateEdge(composition);
+  const storeDirectory = storeDirectoryOf(composition.ledgerPath);
+  const sealedText = listSealedSegments(stateEdge, storeDirectory)
+    .map((segment) => composition.edge.readText(segment.path) ?? "")
+    .join("");
+  const activeText = composition.edge.exists(composition.ledgerPath)
+    ? (composition.edge.readText(composition.ledgerPath) ?? "")
+    : "";
+  return `${sealedText}${activeText}`;
+};
+
+/**
+ * The one migration verdict (TDR-0095 D-2, GH-542 API-2): present, parsable
+ * marker with its required members, consistent with the leading extent of the
+ * composed source (prefix byteCount yields recordCount and sourceDigest), and
+ * when backup facts are present the relative backup file exists and still
+ * hashes to backupDigest. Snapshot presence and freshness are never consulted.
+ */
+const shardActivation = (composition: StateServiceComposition): "migrated" | "not-migrated" => {
+  const markerText = composition.edge.exists(composition.migrationPath)
+    ? composition.edge.readText(composition.migrationPath)
+    : undefined;
+  if (markerText === undefined) return "not-migrated";
+  const marker = parseMigrationMarker(markerText);
+  if (marker === undefined) return "not-migrated";
+  const sourceBytes = new TextEncoder().encode(composedSourceText(composition));
+  if (marker.byteCount > sourceBytes.length) return "not-migrated";
+  let prefixText: string;
+  try {
+    prefixText = new TextDecoder("utf-8", { fatal: true }).decode(
+      sourceBytes.slice(0, marker.byteCount),
+    );
+  } catch {
+    return "not-migrated";
+  }
+  const prefix = loadVerifiedStateServiceEngine({
+    text: prefixText,
+    schemaVersion: STATE_SCHEMA_VERSION,
+  });
+  if (
+    !prefix.ok ||
+    prefix.recordCount !== marker.recordCount ||
+    prefix.sourceDigest !== marker.sourceDigest
+  ) {
+    return "not-migrated";
+  }
+  if (marker.backupPath !== undefined || marker.backupDigest !== undefined) {
+    if (marker.backupPath === undefined || marker.backupDigest === undefined) {
+      return "not-migrated";
+    }
+    const backupPath = marker.backupPath;
+    if (
+      backupPath.length === 0 ||
+      backupPath.startsWith("/") ||
+      backupPath.includes("/") ||
+      backupPath.includes("\\") ||
+      backupPath === "." ||
+      backupPath === ".."
+    ) {
+      return "not-migrated";
+    }
+    const backupAbs = `${composition.primaryRoot}/${backupPath}`;
+    const backupText = composition.edge.exists(backupAbs)
+      ? composition.edge.readText(backupAbs)
+      : undefined;
+    if (backupText === undefined) return "not-migrated";
+    const backupLoaded = loadVerifiedStateServiceEngine({
+      text: backupText,
+      schemaVersion: STATE_SCHEMA_VERSION,
+    });
+    if (!backupLoaded.ok || backupLoaded.sourceDigest !== marker.backupDigest) {
+      return "not-migrated";
+    }
+  }
+  return "migrated";
+};
+
 const migrateShard = (composition: StateServiceComposition, dryRun: boolean): MigrationOutcome => {
   const edge = composition.edge;
+  const activation = shardActivation(composition);
   const inspected = inspectComposedShard(composition);
   if (!inspected.ok) return inspected;
   const { engine, alreadyFresh } = inspected;
   let snapshotsWritten = 0;
-  if (!alreadyFresh && !dryRun) {
+  const writeSnapshot = (): void => {
     edge.writeSnapshotAtomically(
       composition.snapshotPath,
       encodeStateServiceSnapshot(engine.snapshot()),
     );
+    snapshotsWritten = 1;
+  };
+  if (activation === "migrated") {
+    if (!dryRun && !alreadyFresh) writeSnapshot();
+    return {
+      ok: true,
+      data: {
+        root: composition.primaryRoot,
+        snapshot: composition.snapshotPath,
+        seq: engine.currentSeq(),
+        byteOffset: engine.currentByteOffset(),
+        records: inspected.recordCount,
+        snapshotsWritten,
+        alreadyFresh,
+        result: dryRun ? "dry-run" : "already-current",
+      },
+    };
+  }
+
+  const workspaceEncoded = encodeURIComponent(composition.workspaceId);
+  const backupPath = `migration-backup.${workspaceEncoded}.${inspected.sourceDigest}.jsonl`;
+  const backupAbs = `${composition.primaryRoot}/${backupPath}`;
+  if (edge.exists(backupAbs)) {
+    const existingText = edge.readText(backupAbs);
+    if (existingText === undefined || existingText !== inspected.sourceText) {
+      return {
+        ok: false,
+        code: "state.schema.mismatch",
+        summary:
+          `the migration backup ${backupPath} (expected ${inspected.byteCount} bytes, ` +
+          `digest ${inspected.sourceDigest}) differs from this store extent; ` +
+          "move it aside, then run state service migrate",
+      };
+    }
+  } else if (!dryRun) {
+    const cleanupBackupAttempt = (): void => {
+      try {
+        for (const name of readdirSync(composition.primaryRoot)) {
+          if (name.startsWith(`${backupPath}.tmp-`)) {
+            composition.edge.remove(`${composition.primaryRoot}/${name}`);
+          }
+        }
+      } catch {
+        // Best-effort cleanup of a same-directory temporary partial.
+      }
+      if (composition.edge.exists(backupAbs)) composition.edge.remove(backupAbs);
+    };
+    try {
+      edge.writeSnapshotAtomically(backupAbs, inspected.sourceText);
+    } catch {
+      cleanupBackupAttempt();
+      return {
+        ok: false,
+        code: "state.write.failed",
+        summary:
+          `the migration backup ${backupPath} could not be written; ` +
+          "run state service migrate once the cause is removed",
+      };
+    }
+    const readbackText = edge.readText(backupAbs);
+    const readback = readbackText === undefined
+      ? undefined
+      : loadVerifiedStateServiceEngine({
+          text: readbackText,
+          schemaVersion: STATE_SCHEMA_VERSION,
+        });
+    if (
+      readbackText === undefined ||
+      readbackText !== inspected.sourceText ||
+      utf8Length(readbackText) !== inspected.byteCount ||
+      readback === undefined ||
+      !readback.ok ||
+      readback.recordCount !== inspected.recordCount ||
+      readback.byteCount !== inspected.byteCount ||
+      readback.sourceDigest !== inspected.sourceDigest
+    ) {
+      cleanupBackupAttempt();
+      return {
+        ok: false,
+        code: "state.write.failed",
+        summary:
+          `the migration backup ${backupPath} failed readback verification; ` +
+          "run state service migrate once the cause is removed",
+      };
+    }
+  }
+
+  if (!dryRun) {
+    if (!alreadyFresh) writeSnapshot();
     const marker: StateServiceMigrationMarker = {
       schema: STATE_SERVICE_MIGRATION_SCHEMA,
       sourceDigest: inspected.sourceDigest,
@@ -503,9 +723,10 @@ const migrateShard = (composition: StateServiceComposition, dryRun: boolean): Mi
       recordCount: inspected.recordCount,
       perRootCounts: { [composition.primaryRoot]: inspected.recordCount },
       completedAt: new Date(edge.now()).toISOString(),
+      backupPath,
+      backupDigest: inspected.sourceDigest,
     };
     edge.writeSnapshotAtomically(composition.migrationPath, `${JSON.stringify(marker)}\n`);
-    snapshotsWritten = 1;
   }
   return {
     ok: true,
@@ -517,31 +738,9 @@ const migrateShard = (composition: StateServiceComposition, dryRun: boolean): Mi
       records: inspected.recordCount,
       snapshotsWritten,
       alreadyFresh,
-      result: dryRun ? "dry-run" : alreadyFresh ? "already-current" : "migrated",
+      result: dryRun ? "dry-run" : "migrated",
     },
   };
-};
-
-/**
- * The shard's activation verdict (GH-518 DEC-04, RFIND-13): the sidecar marker
- * and snapshot must be present and consistent, and the snapshot must still be
- * the current composed head. An append after the migration makes it stale, so
- * `status` and `ensure` agree and the guidance names `migrate` again.
- */
-const shardActivation = (composition: StateServiceComposition): "migrated" | "not-migrated" => {
-  const markerText = composition.edge.exists(composition.migrationPath)
-    ? composition.edge.readText(composition.migrationPath)
-    : undefined;
-  if (markerText === undefined) return "not-migrated";
-  try {
-    const marker = JSON.parse(markerText) as Partial<StateServiceMigrationMarker>;
-    const inspected = inspectComposedShard(composition);
-    if (!inspected.ok || inspected.snapshot === undefined) return "not-migrated";
-    if (marker.recordCount !== inspected.snapshot.seq) return "not-migrated";
-    return inspected.alreadyFresh ? "migrated" : "not-migrated";
-  } catch {
-    return "not-migrated";
-  }
 };
 
 /** The exact command that fixes one missing condition, brand-derived. */
@@ -581,6 +780,18 @@ const runForeground = async (
       code: "state.lock.busy",
       summary: `another state service holds the lock (pid ${acquired.holder.pid})`,
     };
+  }
+
+  // The first-start trigger (TDR-0095 D-2.5): after acquiring the lock and
+  // before loading or listening, decide the one verdict and migrate once when
+  // the store is not migrated. A refusal releases the lock and starts no
+  // listener; a migrated store loads without migration.
+  if (shardActivation(composition) === "not-migrated") {
+    const migrated = migrateShard(composition, false);
+    if (!migrated.ok) {
+      releaseStateServiceLock(edge, composition.lockPath, record.token);
+      return { ok: false, code: migrated.code, summary: migrated.summary };
+    }
   }
 
   // Start loads the fresh snapshot plus only the ledger suffix; an absent or
