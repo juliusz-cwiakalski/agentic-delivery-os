@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 33
+revision: 34
 generatedBy: "contract path-sync@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -276,7 +276,6 @@ work:
         - "packages/core/src/domain/lint-change.ts"
         - "packages/core/src/domain/preflight.ts"
         - "packages/core/src/domain/index.ts"
-        - "packages/core/src/contracts/error-table.ts"
         - "packages/core/src/index.ts"
         - {path: "packages/core/src/domain/obligation-status.ts", edit: "add"}
         - {path: "tests/checks/obligation-guard.test.ts", edit: "add"}
@@ -329,7 +328,6 @@ work:
             - "packages/core/src/domain/contract-write.ts"
             - "packages/core/src/domain/lint-change.ts"
             - "packages/core/src/domain/preflight.ts"
-            - "packages/core/src/contracts/error-table.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S03"
           action: "Update the contract schema, examples and pinned error/inventory suites and add the obligation guard and status/red-kind tests"
