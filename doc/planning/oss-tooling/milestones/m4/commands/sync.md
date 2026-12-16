@@ -63,30 +63,49 @@ The append-only sync merge invokes git with fixed-argv
 `-c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>`,
 so local `rerere` cache and `diff3` conflict style cannot alter the markers. When
 it conflicts, each conflicted file is read once through a bounded read (at most
-1048576 bytes) and must carry at least one recognized two-sided one-line hunk;
-every hunk in every conflicted file must be a two-sided one-line same-key hunk on
-`last_updated` (both sides a strict valid `YYYY-MM-DD` calendar date, resolved to
-the later date; an identical date edit produces no `last_updated` hunk) or
-`related_changes` (both sides an inline flow list whose entries match the work
-item key grammar `^[A-Z][A-Z0-9]*-[0-9]+$`, resolved to the deduplicated union
-preserving the lane list order first and then base-only entries in base order,
-serialized as a double-quoted inline flow sequence joined by `, `), with at most
-one hunk per key per file. Only each recognized conflict-hunk block is replaced,
-preserving every other byte (BOM, line endings, trailing newline, indentation);
-the resolved files are staged with `git add -- <paths>` and the two-parent merge
-commit completes with `git commit --no-edit`. Every other conflict — another
-hunk line, another conflicted file, a markerless or modify/delete path, a
-`diff3` `|||||||` section or unrecognised marker shape, an unreadable or
-over-1048576-byte conflicted file, a multiline list, or a malformed date or
-non-work-item `related_changes` entry — stays `conflicted` with
+1048576 bytes) and must be strict UTF-8 (a decode/re-encode mismatch fails);
+every standard two-sided merge-style conflict hunk (`<<<<<<<` / `=======` /
+`>>>>>>>`) is parsed line-wise with equal-length sides paired by index.
+Identical pair lines (including identical intervening context lines inside a
+folded multi-line hunk) are preserved verbatim; every differing pair must be a
+same-key front-matter line on `last_updated` (both sides a strict valid
+`YYYY-MM-DD` calendar date, resolved to the later date; an identical date edit
+produces no differing pair) or `related_changes` (both sides a single-line inline
+flow list whose entries match the work item key grammar
+`^[A-Z][A-Z0-9]*-[0-9]+$`, resolved to the deduplicated union preserving the
+lane list order first and then base-only entries in base order, serialized as a
+double-quoted inline flow sequence joined by `, `), with leading indentation
+preserved, at least one recognized differing pair per conflicted file, and at
+most one differing pair per key. Single-line, adjacent-key multi-line, and
+folded multi-line hunks resolve this way; only differing pair lines are
+replaced, preserving every other byte (BOM, line endings, trailing newline,
+indentation) except that a resolvable hunk at EOF whose source lacked a trailing
+newline ends the file with one newline. The resolved files are staged with
+`git add -- <paths>` and the two-parent merge commit completes with fixed-argv
+`git -c commit.cleanup=strip commit --no-edit`, whose message carries only git's
+generated merge subject with no `# Conflicts:` or `#\t<path>` commentary. Every
+other conflict — another hunk line, another conflicted file, a markerless or
+modify/delete path, a `diff3` `|||||||` section or unrecognised marker shape, an
+unreadable or over-1048576-byte conflicted file, a multiline list, or a
+malformed date or non-work-item `related_changes` entry — stays `conflicted` with
 `paths`/`pathsTotal`, the merge aborted, and the head and tree untouched, with no
-resolved fields. A failure writing a resolved file, a non-zero `git add -- <paths>`,
-or a non-zero `git commit --no-edit` after staging runs `git merge --abort` once
-and reports the existing `failed` arm with code `merge-failed` (never
-`conflicted`), restoring head and clean tree. The outcome vocabulary, command
-grammar, exit projection, and `MERGE_GIT_OPERATIONS` union stay unchanged; the
-conflict-path staging, commit, and abort belong to the existing declared
-`append-only-merge` member.
+resolved fields. The declared parser fault set fails closed the same way: a
+markerless/modify-delete path or zero recognized differing pairs; a marker-like
+line outside a hunk; a missing or unterminated start, separator, or end marker; a
+`diff3` `|||||||` section; a surplus marker line inside a hunk side; unequal hunk
+side line counts or an empty side; a differing pair that is not a recognized
+front-matter line, has different keys, or carries a malformed date or list
+value; a repeated differing pair for the same key (a second hunk or pair); a
+multiline list or non-key differing line; and a missing, unreadable,
+over-1048576-byte, or non-UTF-8 conflicted file. A failure writing a resolved
+file, a non-zero `git add -- <paths>`, or a non-zero
+`git -c commit.cleanup=strip commit --no-edit` after staging runs
+`git merge --abort` once and reports the existing `failed` arm with code
+`merge-failed` (never `conflicted`), restoring head and clean tree. The outcome
+vocabulary, command grammar, exit projection, and `MERGE_GIT_OPERATIONS` union
+stay unchanged; the conflict-path staging, commit, and abort belong to the
+existing declared `append-only-merge` member, fixed-argv with no shell and no
+network.
 
 ## Exits
 
@@ -101,9 +120,10 @@ Exit `0` for `up-to-date` and `synced`; exit `1` for `conflicted`, `failed`, and
   `recorded: false` and no `recordedAt` at exit `1`, so the conflicted paths or the
   failure `cause` stay visible and are never masked behind `state.write.failed`.
 
-A resolved merge reports outcome `synced` and exits `0`. A post-resolution
-file-write, staging, or commit failure maps through the existing
-`merge.transaction-aborted` error at exit `1` with summary
+A resolved merge reports outcome `synced` and exits `0`, and its two-parent
+merge commit carries only git's generated merge subject with no `# Conflicts:`
+commentary. A post-resolution file-write, staging, or commit failure maps
+through the existing `merge.transaction-aborted` error at exit `1` with summary
 `sync merge failed: merge-failed`; no new verb, flag, CLI error identity,
 error-table row, or exit value is added.
 
