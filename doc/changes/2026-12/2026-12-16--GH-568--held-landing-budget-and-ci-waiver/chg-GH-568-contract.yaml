@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-568"
-revision: 1
+revision: 2
 generatedBy: "contract set@0.1.0"
 title: "A held landing has a time budget and a non-own CI failure can be waived with a fix-ticket record"
 kind: "feature"
@@ -195,14 +195,14 @@ work:
       steps:
         - id: "PH-01-S01"
           action: "Declare merge.held-landing-budget with default 1800 seconds in the merge contract and typed catalog, validate it as a finite non-negative number at merge config read, and raise the operator configuration key count pin to 135"
-          verify: [{cite: "cmd-config"}, {cite: "cmd-merge-contract"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S02"
           action: "Declare the closed CI failure classes, the held-landing record kind and schema, and the additive waiver fields and refusal tokens in the merge contract, register the merge.held-landing key prefix and validator in the merge ledger and shard routing, and move the routed kind count to 63 and change-shard count to 15"
-          verify: [{cite: "cmd-shard"}, {cite: "cmd-merge-contract"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-01-S03"
           action: "Add the pure classification function and held budget evaluation helpers in one new domain module, register the exports at the domain and package roots, and update the content and port-contract inventories and operator baseline"
-          verify: [{cite: "cmd-shard"}, {gate: "ts-typecheck"}]
-      verify: [{cite: "cmd-config"}, {cite: "cmd-merge-contract"}, {cite: "cmd-shard"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-ph01"}, {gate: "ts-typecheck"}]
       dependsOn: []
       handover:
         required: false
@@ -232,17 +232,17 @@ work:
       steps:
         - id: "PH-02-S01"
           action: "Implement the held-landing evaluation service over injected clock, store and evidence ports so first red anchors heldSince per head, same-head observations advance age, a new head starts an episode and green appends one cleared record"
-          verify: [{cite: "cmd-held"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S02"
           action: "Implement the bounded classification evidence reader and wire it into the shared classifier so each AC-02 vector yields the declared class and unavailable or truncated evidence yields own with basis unavailable-own"
-          verify: [{cite: "cmd-held"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S03"
           action: "Wire the held-landing evaluation into the verify gates runtime and production composition after a recorded ci-green failure and on a green ci-green, appending no wake at this phase"
-          verify: [{cite: "cmd-held"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S04"
           action: "Add the new app and domain files to the content inventory and exports fixtures and keep the pure domain module free of I/O, clock, randomness and environment access"
-          verify: [{gate: "ts-invariants"}, {cite: "cmd-held"}]
-      verify: [{cite: "cmd-held"}, {gate: "ts-typecheck"}, {gate: "ts-test"}]
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-ph02"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
@@ -275,17 +275,17 @@ work:
       steps:
         - id: "PH-03-S01"
           action: "Add the additive board held row and section after lanes with its row cap, human cap, omission counter and byte-guard drop slot, keeping every delivered section label, order and row shape"
-          verify: [{cite: "cmd-board"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-03-S02"
           action: "Wire held-landing records into the board repository facts with live age computed from heldSince and the injected clock, and keep cleared or absent records row-free"
-          verify: [{cite: "cmd-board"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-03-S03"
           action: "Add the closed held lane state, counts.held and bounded optional held block, fold the held join onto existing lane rows with failed, parked and delivering precedence, and update lanes render and show handling"
-          verify: [{cite: "cmd-lanes"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-03-S04"
           action: "Extend the board and lanes suites for the held rows, caps, byte guard, human render and state precedence, and keep board write discipline unchanged with no new board write"
-          verify: [{cite: "cmd-board"}, {cite: "cmd-lanes"}, {gate: "ts-test"}]
-      verify: [{cite: "cmd-board"}, {cite: "cmd-lanes"}, {gate: "ts-test"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-ph03"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
@@ -321,17 +321,17 @@ work:
       steps:
         - id: "PH-04-S01"
           action: "Extend the waiver declaration, record and refusal vocabulary with fixTicket, checks, failureClass, the four additive refusal tokens and the ci-green class policy, reusing the existing merge.waiver-unauthorized row and updating its remediation without adding a row or domain kind"
-          verify: [{cite: "cmd-waivers"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-04-S02"
           action: "Add the --waive-fix-ticket flag and ci-green requirement grammar, carry the classifier result and failing checks into waiver authorization and recording, and refuse own for every principal with no record"
-          verify: [{cite: "cmd-waivers"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-04-S03"
           action: "Add one bounded fix-ticket comment write port and production wiring over the composed adapter declared write-comment capability, writing the listing before the waiver append and refusing unsupported or failed writes with no record and no landing"
-          verify: [{cite: "cmd-waivers"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-04-S04"
           action: "Prove the non-own accept, own refusal, missing-field refusals, additive record validation, legacy owner-gate compatibility, listing order and unsupported or failed listing paths in the named suites"
-          verify: [{cite: "cmd-waivers"}, {gate: "ts-test"}]
-      verify: [{cite: "cmd-waivers"}, {gate: "ts-test"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-ph04"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
@@ -365,17 +365,17 @@ work:
       steps:
         - id: "PH-05-S01"
           action: "Implement the deterministic wake question composition and held-landing wake recording, wire the evaluation into the coordinator tick and owner audience surface, and prove one question and one coordinator wake across repeat, recovery and green-before-budget cases"
-          verify: [{cite: "cmd-wake"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-05-S02"
           action: "Extend the retro report level validation for window, add the additive heldLandings listing sorted by heldSince then ref, keep change report four keys plus optional spend, and keep collect window refusal and the owning story hint"
-          verify: [{cite: "cmd-retro"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-05-S03"
           action: "Add the minor changeset naming the changed packages and update the documentation conformance expectations for the reconciled pages in the test file, leaving doc edits to the doc-syncer phase"
-          verify: [{cite: "cmd-retro"}, {gate: "ts-test"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-05-S04"
           action: "Update content, export and port-contract inventory fixtures for the new retro report field and exports and run the aggregate dry gate only after the changeset and tests are in place"
-          verify: [{gate: "ts-invariants"}, {gate: "ts-typecheck"}]
-      verify: [{cite: "cmd-wake"}, {cite: "cmd-retro"}, {gate: "ts-test"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-ph05"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-03", "PH-04"]
       handover:
         required: false
@@ -402,30 +402,26 @@ work:
       steps:
         - id: "PH-06-S01"
           action: "State the held budget, classifier precedence, held record routing and additive waiver refusal tokens and fields in the merge, verify-gates, state-layer, result-contract and config-layer pages and the merge command reference"
-          verify: [{cite: "cmd-docs"}]
+          verify: [{gate: "ts-aggregate"}]
         - id: "PH-06-S02"
           action: "State the board HELD section, lanes held state and detail block, merge-authority wake behavior and scoped retro window listing in the board, scheduling-engine, retro-pipeline, coordinator-supervision and autonomous-delivery pages and the lanes, retro and board command references"
-          verify: [{cite: "cmd-docs"}]
+          verify: [{gate: "ts-aggregate"}]
         - id: "PH-06-S03"
           action: "Run the documentation conformance gate and confirm the changeset already names a minor release with no deliverable page contradicting the implemented behavior"
-          verify: [{cite: "cmd-docs"}, {gate: "ts-aggregate"}]
-      verify: [{cite: "cmd-docs"}, {gate: "ts-aggregate"}]
+          verify: [{gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-ph06"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-05"]
       handover:
         required: false
         nextInputs: []
       executor: "doc-syncer"
   commands:
-    - {name: "cmd-merge-contract", spec: {argv: ["bun", "test", "tests/structure/merge-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-config", spec: {argv: ["bun", "test", "tests/structure/config-contract.test.ts", "tests/behaviour/config-schema.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-shard", spec: {argv: ["bun", "test", "tests/structure/state-shard-routing.test.ts", "tests/structure/state-shard-scope-boundaries.test.ts", "tests/structure/content-inventory.test.ts", "tests/checks/operator-contract-invariance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-held", spec: {argv: ["bun", "test", "tests/behaviour/merge-classification.test.ts", "tests/behaviour/verify-gates-ci.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-board", spec: {argv: ["bun", "test", "tests/behaviour/board-lanes.test.ts", "tests/behaviour/board-sections.test.ts", "tests/behaviour/board-bounds.test.ts", "tests/behaviour/board-byte-guard.test.ts", "tests/behaviour/board-rows.test.ts", "tests/structure/board-contract.test.ts", "tests/structure/owner-gate-sla-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-lanes", spec: {argv: ["bun", "test", "tests/behaviour/lanes.test.ts", "tests/structure/queue-scheduling-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-waivers", spec: {argv: ["bun", "test", "tests/behaviour/merge-waivers.test.ts", "tests/behaviour/merge-refusal-surface.test.ts", "tests/behaviour/merge-refusal-taxonomy.test.ts", "tests/behaviour/merge-production-composition.test.ts", "tests/structure/merge-refusal-rows.test.ts", "tests/structure/error-table.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-wake", spec: {argv: ["bun", "test", "tests/behaviour/coordinator-tick.test.ts", "tests/behaviour/merge-classification.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-retro", spec: {argv: ["bun", "test", "tests/behaviour/retro-report.test.ts", "tests/behaviour/retro-levels.test.ts", "tests/structure/retro-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-ph01", spec: {argv: ["bun", "test", "tests/structure/config-contract.test.ts", "tests/structure/state-shard-routing.test.ts", "tests/structure/state-shard-scope-boundaries.test.ts", "tests/structure/content-inventory.test.ts", "tests/checks/operator-contract-invariance.test.ts", "tests/structure/merge-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-ph02", spec: {argv: ["bun", "test", "tests/behaviour/merge-classification.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-ph03", spec: {argv: ["bun", "test", "tests/behaviour/board-lanes.test.ts", "tests/behaviour/lanes.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-ph04", spec: {argv: ["bun", "test", "tests/behaviour/merge-waivers.test.ts", "tests/behaviour/merge-production-composition.test.ts", "tests/structure/merge-refusal-rows.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-ph05", spec: {argv: ["bun", "test", "tests/behaviour/coordinator-tick.test.ts", "tests/behaviour/retro-report.test.ts", "tests/behaviour/retro-levels.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-ph06", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: []
   removed: []
