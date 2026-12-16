@@ -494,9 +494,7 @@ export const createDaemonRuntime = (ports: DaemonRuntimePorts): DaemonRuntime =>
       if (!appended.ok) return { ok: false, code: appended.code, detail: appended.path };
       await server?.stop();
       server = undefined;
-      let serviceStopFailure:
-        | { readonly code?: string; readonly detail?: string }
-        | undefined;
+      let serviceStopFailure: { readonly code?: string; readonly detail?: string } | undefined;
       if (ports.stateService !== undefined) {
         try {
           const stopped = await ports.stateService.stop();
@@ -517,9 +515,7 @@ export const createDaemonRuntime = (ports: DaemonRuntimePorts): DaemonRuntime =>
         return {
           ok: false,
           code: serviceStopFailure.code ?? "daemon.state-recovery-failed",
-          ...(serviceStopFailure.detail === undefined
-            ? {}
-            : { detail: serviceStopFailure.detail }),
+          ...(serviceStopFailure.detail === undefined ? {} : { detail: serviceStopFailure.detail }),
         };
       }
       return { ok: true, result: mode === "drain" ? "draining" : "stopped", detachedLanes };

@@ -814,7 +814,8 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         ...base,
         buildId: LIFECYCLE_BUILD,
         serviceRuntime: counted.runtime,
-        socketProbe: async () => (socketReady ? { ok: true, root: base.serviceRoot } : { ok: false }),
+        socketProbe: async () =>
+          socketReady ? { ok: true, root: base.serviceRoot } : { ok: false },
         clock: steppingClock(),
         processPort: processPort.port,
       });
@@ -887,9 +888,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       expect(counted.statusCalls()).toBe(0);
       expect(counted.migrateCalls()).toBe(0);
       expect(serviceLockOf(serviceComposition)?.token).toBe("same-token");
-      expect(serviceLockOf(serviceComposition)?.scope).toBe(
-        daemonScopeDigest(base.serviceRoot),
-      );
+      expect(serviceLockOf(serviceComposition)?.scope).toBe(daemonScopeDigest(base.serviceRoot));
       const stopped = await runtime.stop({ mode: "immediate" });
       expect("data" in stopped).toBe(true);
       expect(processPort.signals).toEqual([{ pid: 5_002, signal: "SIGTERM" }]);
@@ -1559,7 +1558,12 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
 
   test("foreign, scope-less and process-identity-unknown live holders are refused state.lock.busy with no signal, no spawn and the daemon lock released", async () => {
     const cases = [
-      { label: "foreign", buildId: LIFECYCLE_BUILD, scope: "foreign" as const, unobservable: false },
+      {
+        label: "foreign",
+        buildId: LIFECYCLE_BUILD,
+        scope: "foreign" as const,
+        unobservable: false,
+      },
       {
         label: "foreign-build",
         buildId: "other-build",
@@ -1584,7 +1588,12 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
           processStartMs: 1,
           buildId: entry.buildId,
           acquiredAtMs: 1,
-          scope: entry.scope === "foreign" ? "another-project-root-scope" : entry.scope === null ? null : undefined,
+          scope:
+            entry.scope === "foreign"
+              ? "another-project-root-scope"
+              : entry.scope === null
+                ? null
+                : undefined,
         });
         const processPort = recordingProcess({
           spawn: () => ({ code: "daemon.state-recovery-failed" }),
@@ -1896,7 +1905,6 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       removeRoot(base.root);
     }
   });
-
 
   test("a detached daemon start whose child never acquires wait its lifecycle window, settles the child with one SIGTERM and reports the timeout", async () => {
     const base = newLifecycleBase("gh542-detached-settle");

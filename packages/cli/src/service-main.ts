@@ -704,7 +704,9 @@ const composedSourceByteSize = (composition: StateServiceComposition): number =>
  */
 const markerGate = (
   composition: StateServiceComposition,
-): { readonly status: "migrated"; readonly marker: StateServiceMigrationMarker } | { readonly status: "not-migrated" } => {
+):
+  | { readonly status: "migrated"; readonly marker: StateServiceMigrationMarker }
+  | { readonly status: "not-migrated" } => {
   const markerText = composition.edge.exists(composition.migrationPath)
     ? composition.edge.readText(composition.migrationPath)
     : undefined;
@@ -754,10 +756,7 @@ const extentMatches = (
     return false;
   }
   const recordCount = prefixText.split("\n").filter((line) => line.length > 0).length;
-  return (
-    recordCount === marker.recordCount &&
-    ledgerTextDigest(prefixText) === marker.sourceDigest
-  );
+  return recordCount === marker.recordCount && ledgerTextDigest(prefixText) === marker.sourceDigest;
 };
 
 /** Whether the marker's named backup still exists with its byte count and digest. */
@@ -879,16 +878,16 @@ const runForeground = async (
     ? edge.readText(composition.snapshotPath)
     : undefined;
   const snapshot = snapshotText === undefined ? undefined : parseStateServiceSnapshot(snapshotText);
-  const ledgerSize = edge.exists(composition.ledgerPath) ? edge.byteSize(composition.ledgerPath) : 0;
+  const ledgerSize = edge.exists(composition.ledgerPath)
+    ? edge.byteSize(composition.ledgerPath)
+    : 0;
   const loadPort: StateServiceEdgePort =
     snapshot === undefined || snapshot.byteLength === ledgerSize
       ? edge
       : {
           ...edge,
-          exists: (path) =>
-            path === composition.snapshotPath ? false : edge.exists(path),
-          readText: (path) =>
-            path === composition.snapshotPath ? undefined : edge.readText(path),
+          exists: (path) => (path === composition.snapshotPath ? false : edge.exists(path)),
+          readText: (path) => (path === composition.snapshotPath ? undefined : edge.readText(path)),
         };
   const loaded = loadStateServiceShard({
     port: loadPort,

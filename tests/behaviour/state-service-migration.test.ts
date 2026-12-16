@@ -553,7 +553,9 @@ describe("GH-542 PH-03 one verdict and extent-named verified backup", () => {
       expect(marker.sourceDigest).toBe(digest);
       expect(marker.byteCount).toBe(Buffer.byteLength(text));
       expect(marker.recordCount).toBe(records.length);
-      expect((marker.perRootCounts as Record<string, number>)[composition.workspaceId]).toBe(records.length);
+      expect((marker.perRootCounts as Record<string, number>)[composition.workspaceId]).toBe(
+        records.length,
+      );
       const markerText = readFileSync(composition.migrationPath, "utf8");
       expect(markerText).not.toContain(composition.hostRoot);
       expect(markerText).not.toContain(root);

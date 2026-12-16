@@ -68,7 +68,9 @@ describe("PH-06 TDR-0095 is a scoped successor with its anchors", () => {
       "D1's two sentences and C-10's daemon-stop clause are scoped-superseded here, D6's refusal and C-2's refusal clause are superseded for a live holder that serves another project root (D-1.8), and the record is not edited.",
     );
     expect(record).toContain("**GH-518 DEC-04 — amended, in the body only.**");
-    expect(record).toContain("**The GH-542 contract's revision 27 start and lock — amended by D-2.5 and D-1.8.**");
+    expect(record).toContain(
+      "**The GH-542 contract's revision 27 start and lock — amended by D-2.5 and D-1.8.**",
+    );
     expect(record).toContain("**TDR-0090 is not fully superseded.**");
     expect(record).toContain(
       "Revised at review round 1 (RFIND-25, RFIND-29): the verdict has one rule and two depths — a start reads the bounded marker gate (the marker and the store's file sizes), the extent depth only when its load already reads the whole source, and never the backup, so a fresh-snapshot start stays snapshot-bounded and the whole-source verification belongs to status, ensure, install status, the doctor and migrate",

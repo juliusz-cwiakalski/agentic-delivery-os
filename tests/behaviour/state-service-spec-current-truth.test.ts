@@ -607,7 +607,7 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
       "one human service line (`service: <state>[ — next <next>][ (pid <pid>)]`) and shard line (`shard: <state>[ — next <next>]`)",
       "the groups are absent when the reader is not supplied, so the absent-fact payload and exit code are unchanged",
       "The facts come from one shared read-only full-depth verdict read — one leading-extent byte digest and record count plus at most one backup byte count and digest, not two verified chain loads — that writes no state, never starts a service, never migrates, and leaves the exit code unchanged",
-      "The running fact is per project root: under a live holder serving another project root the service group is `{ state: \"not-running\" }` without `pid` and the next hint is unchanged",
+      'The running fact is per project root: under a live holder serving another project root the service group is `{ state: "not-running" }` without `pid` and the next hint is unchanged',
       "with optional `pid` when running and no `pid` when not running for this root",
       "records the cross-project vectors",
     ]);
@@ -790,7 +790,7 @@ describe("PH-11 the pins match the review-round-one revised truth", () => {
       "**A live lock of this root with an unreachable socket, or a live lock whose holder's root cannot be established** refuses a gating write and an unreadable read with `state.service.unavailable` and never falls back, because two writers must never share one shard.",
     ]);
     expectWrappedTokens(INSTALL_LIFECYCLE, read(INSTALL_LIFECYCLE), [
-      "The running fact is per project root: under a live holder serving another project root the service group is `{ state: \"not-running\" }` without `pid` and the next hint is unchanged.",
+      'The running fact is per project root: under a live holder serving another project root the service group is `{ state: "not-running" }` without `pid` and the next hint is unchanged.',
       "with optional `pid` when running and no `pid` when not running for this root",
     ]);
     expectWrappedTokens(DOCTOR, read(DOCTOR), [
@@ -841,16 +841,24 @@ describe("PH-11 the pins match the review-round-one revised truth", () => {
   });
 
   test("the CLI entrypoint, autonomous-delivery page and delivery-modes guide state the per-root doctor and cross-project vectors", () => {
-    expectWrappedTokens("doc/spec/features/feature-cli-entrypoint.md", read("doc/spec/features/feature-cli-entrypoint.md"), [
-      "mounted as the forty-second and last family",
-      "its state check reports the per-root resident state service running fact and shard migrated fact and names the start or migrate fix from one shared read-only full-depth verdict read",
-    ]);
+    expectWrappedTokens(
+      "doc/spec/features/feature-cli-entrypoint.md",
+      read("doc/spec/features/feature-cli-entrypoint.md"),
+      [
+        "mounted as the forty-second and last family",
+        "its state check reports the per-root resident state service running fact and shard migrated fact and names the start or migrate fix from one shared read-only full-depth verdict read",
+      ],
+    );
     const crossProject =
       "with a daemon and its service live for one project, a read-only command in a second project answers on the file path behind the one warning line and not `state.service.unavailable`, the served project's command answers over the socket with no warning, the second project's `state service status` and `install status` report the service not running and its doctor reports `state.service-not-running` with its existing fix hint, and the second project's daemon start is refused with the named conflict while the first service is untouched";
-    expectWrappedTokens("doc/spec/features/feature-autonomous-delivery.md", read("doc/spec/features/feature-autonomous-delivery.md"), [
-      "its state check reports the per-root resident state service running fact and shard facts from one shared read-only full-depth verdict read and names the start or migrate fix",
-      "observes the cross-project check with a daemon and its service live for one project (a read-only command in a second project answers on the file path behind the one warning line and not `state.service.unavailable`, the served project's command answers over the socket with no warning, the second project's `state service status` and `install status` report the service not running and its doctor reports `state.service-not-running` with its existing fix hint, and the second project's daemon start is refused with the named conflict while the first service is untouched)",
-    ]);
+    expectWrappedTokens(
+      "doc/spec/features/feature-autonomous-delivery.md",
+      read("doc/spec/features/feature-autonomous-delivery.md"),
+      [
+        "its state check reports the per-root resident state service running fact and shard facts from one shared read-only full-depth verdict read and names the start or migrate fix",
+        "observes the cross-project check with a daemon and its service live for one project (a read-only command in a second project answers on the file path behind the one warning line and not `state.service.unavailable`, the served project's command answers over the socket with no warning, the second project's `state service status` and `install status` report the service not running and its doctor reports `state.service-not-running` with its existing fix hint, and the second project's daemon start is refused with the named conflict while the first service is untouched)",
+      ],
+    );
     expectWrappedTokens(DELIVERY_MODES, read(DELIVERY_MODES), [
       "the per-root resident state service running fact and shard facts from one bounded read-only full-depth verdict read",
       "a foreign or unknown holder is left running and reported",

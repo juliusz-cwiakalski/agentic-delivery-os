@@ -362,9 +362,10 @@ const spawnSilentProcess = (
   ws: Workspace,
   options: { readonly ignoreTerm?: boolean } = {},
 ): ChildProcess => {
-  const source = options.ignoreTerm === true
-    ? 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000);'
-    : "setInterval(() => {}, 1000);";
+  const source =
+    options.ignoreTerm === true
+      ? 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000);'
+      : "setInterval(() => {}, 1000);";
   const child = spawn(process.execPath, ["-e", source], {
     cwd: ws.repo,
     env: ws.environment,
@@ -582,7 +583,9 @@ const buildCountingRuntime = (ws: Workspace) => {
   };
 };
 
-type RuntimeStartResult = Awaited<ReturnType<ReturnType<typeof createStateServiceRuntime>["start"]>>;
+type RuntimeStartResult = Awaited<
+  ReturnType<ReturnType<typeof createStateServiceRuntime>["start"]>
+>;
 
 const startRuntimeToListening = async (
   harness: ReturnType<typeof buildCountingRuntime>,
@@ -2083,9 +2086,7 @@ describe("AC-07 security — readiness probe needs no bun or node on PATH and ow
       expect(started.exitCode, `${started.stdout}\n${started.stderr}`).toBe(0);
       ws.trackPid(daemonStartPid(started) ?? 0);
       const productionSource = readFileSync(join(ROOT, "packages/cli/src/production.ts"), "utf8");
-      expect(productionSource).not.toMatch(
-        /operation:\s*"status",[\s\S]{0,160}?\}\s*as\s+never/u,
-      );
+      expect(productionSource).not.toMatch(/operation:\s*"status",[\s\S]{0,160}?\}\s*as\s+never/u);
 
       const ready = await waitForServiceReady(ws, 5_000);
       const lock = ready.lock as LockRecordView;
@@ -2227,7 +2228,9 @@ describe("AC-07 data — the start verdict depths and the read budget on a start
         );
         expect(ordinals).toEqual(recordsB.map((record) => record.payload.priority));
         const status = await runJson(ws, ["state", "service", "status"]);
-        expect(isObject(dataOf(status.envelope).shard) ? dataOf(status.envelope).shard.state : undefined).toBe("migrated");
+        expect(
+          isObject(dataOf(status.envelope).shard) ? dataOf(status.envelope).shard.state : undefined,
+        ).toBe("migrated");
       } finally {
         await service.stop();
       }
@@ -2266,7 +2269,9 @@ describe("AC-07 data — the marker gate vectors and the lazy deleted-backup ver
         expectMarkerBackup(ws, digest, records.length, Buffer.byteLength(seeded.text));
         const status = await runJson(ws, ["state", "service", "status"]);
         expect(status.run.exitCode, `${status.run.stdout}\n${status.run.stderr}`).toBe(0);
-        expect(isObject(dataOf(status.envelope).shard) ? dataOf(status.envelope).shard.state : undefined).toBe("migrated");
+        expect(
+          isObject(dataOf(status.envelope).shard) ? dataOf(status.envelope).shard.state : undefined,
+        ).toBe("migrated");
       } finally {
         await service.stop();
       }
@@ -2299,7 +2304,9 @@ describe("AC-07 data — the marker gate vectors and the lazy deleted-backup ver
         const marker = expectMarkerBackup(ws, digest, records.length, byteLength);
         expect(marker.marker.byteCount).toBe(byteLength);
         const status = await runJson(ws, ["state", "service", "status"]);
-        expect(isObject(dataOf(status.envelope).shard) ? dataOf(status.envelope).shard.state : undefined).toBe("migrated");
+        expect(
+          isObject(dataOf(status.envelope).shard) ? dataOf(status.envelope).shard.state : undefined,
+        ).toBe("migrated");
       } finally {
         await service.stop();
       }
@@ -2337,7 +2344,9 @@ describe("AC-07 data — the marker gate vectors and the lazy deleted-backup ver
         );
         expect(ordinals).toEqual([1, 2, 3, 4]);
         const status = await runJson(ws, ["state", "service", "status"]);
-        expect(isObject(dataOf(status.envelope).shard) ? dataOf(status.envelope).shard.state : undefined).toBe("migrated");
+        expect(
+          isObject(dataOf(status.envelope).shard) ? dataOf(status.envelope).shard.state : undefined,
+        ).toBe("migrated");
       } finally {
         await service.stop();
       }
@@ -2362,15 +2371,24 @@ describe("AC-07 data — the marker gate vectors and the lazy deleted-backup ver
         const status = await runJson(ws, ["state", "service", "status"]);
         expect(status.run.exitCode, `${status.run.stdout}\n${status.run.stderr}`).toBe(0);
         expect(dataOf(status.envelope).running).toBe(true);
-        expect(existsSync(backupPath), "a fresh-snapshot start must not re-migrate or recreate the backup").toBe(false);
-        expect(isObject(dataOf(status.envelope).shard) ? dataOf(status.envelope).shard.state : undefined).toBe("not-migrated");
-        expect(String(isObject(dataOf(status.envelope).shard) ? dataOf(status.envelope).shard.next : "")).toContain("state service migrate");
+        expect(
+          existsSync(backupPath),
+          "a fresh-snapshot start must not re-migrate or recreate the backup",
+        ).toBe(false);
+        expect(
+          isObject(dataOf(status.envelope).shard) ? dataOf(status.envelope).shard.state : undefined,
+        ).toBe("not-migrated");
+        expect(
+          String(isObject(dataOf(status.envelope).shard) ? dataOf(status.envelope).shard.next : ""),
+        ).toContain("state service migrate");
 
         const install = await runJson(ws, ["install", "status"]);
         expect(install.run.exitCode, `${install.run.stdout}\n${install.run.stderr}`).toBe(0);
         const installShard = dataOf(install.envelope).shard;
         expect(isObject(installShard) ? installShard.state : undefined).toBe("not-migrated");
-        expect(String(isObject(installShard) ? installShard.next : "")).toContain("state service migrate");
+        expect(String(isObject(installShard) ? installShard.next : "")).toContain(
+          "state service migrate",
+        );
 
         const doctor = await runProductionDoctor(ws);
         expect(doctor.state.verdict).toBe("fail");
@@ -2397,7 +2415,11 @@ describe("AC-07 data — the marker gate vectors and the lazy deleted-backup ver
       expect(existsSync(backupPath)).toBe(true);
       expect(readFileSync(backupPath, "utf8")).toBe(seeded.text);
       const statusAfter = await runJson(ws, ["state", "service", "status"]);
-      expect(isObject(dataOf(statusAfter.envelope).shard) ? dataOf(statusAfter.envelope).shard.state : undefined).toBe("migrated");
+      expect(
+        isObject(dataOf(statusAfter.envelope).shard)
+          ? dataOf(statusAfter.envelope).shard.state
+          : undefined,
+      ).toBe("migrated");
       expectMarkerBackup(ws, digest, records.length, Buffer.byteLength(seeded.text));
     } finally {
       ws.dispose();
@@ -2524,15 +2546,11 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
     const ws = makeWorkspace("stop-unreleased");
     try {
       seedLedger(ws, [queueEntryRecord(1), queueEntryRecord(2)]);
-      const child = spawn(
-        process.execPath,
-        [BIN, "--json", "daemon", "start", "--foreground"],
-        {
-          cwd: ws.repo,
-          env: ws.environment,
-          stdio: ["ignore", "pipe", "pipe"],
-        },
-      );
+      const child = spawn(process.execPath, [BIN, "--json", "daemon", "start", "--foreground"], {
+        cwd: ws.repo,
+        env: ws.environment,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
       ws.trackChild(child);
       if (child.pid === undefined) throw new Error("fixture: foreground daemon spawn failed");
       ws.trackPid(child.pid);
@@ -2612,7 +2630,7 @@ describe("AC-07 security/data — foreign-root arbitration, per-root running and
       const service = await startProductionService(wsA);
       try {
         const readyA = await waitForServiceReady(wsA, 3_000);
-        expect(((readyA.lock as LockRecordView).scope)).toBe(daemonScopeDigest(wsA.stateRoot));
+        expect((readyA.lock as LockRecordView).scope).toBe(daemonScopeDigest(wsA.stateRoot));
         const lockABefore = readFileSync(lockPathOf(wsA));
         const servicePid = readyA.lock.pid;
 
@@ -2631,7 +2649,9 @@ describe("AC-07 security/data — foreign-root arbitration, per-root running and
 
         const bRead = await runJson(wsB, ["queue", "list"]);
         expect(bRead.run.exitCode, `${bRead.run.stdout}\n${bRead.run.stderr}`).toBe(0);
-        expect(`${bRead.run.stdout}\n${bRead.run.stderr}`).not.toContain("state.service.unavailable");
+        expect(`${bRead.run.stdout}\n${bRead.run.stderr}`).not.toContain(
+          "state.service.unavailable",
+        );
 
         const ledgerBBefore = existsSync(ledgerPathOf(wsB))
           ? readFileSync(ledgerPathOf(wsB), "utf8")
@@ -2666,7 +2686,9 @@ describe("AC-07 security/data — foreign-root arbitration, per-root running and
         expect(isObject(bInstallData.service) ? bInstallData.service.state : undefined).toBe(
           "not-running",
         );
-        expect(isObject(bInstallData.service) ? bInstallData.service.pid : "absent").toBeUndefined();
+        expect(
+          isObject(bInstallData.service) ? bInstallData.service.pid : "absent",
+        ).toBeUndefined();
         expect(isObject(bInstallData.shard) ? bInstallData.shard.state : undefined).toBe(
           "migrated",
         );
@@ -2766,7 +2788,10 @@ describe("AC-07 security/data — foreign-root arbitration, per-root running and
         code: "state.service.unavailable",
       });
       const unknownCli = await runJson(wsB, ["queue", "list"]);
-      expect(unknownCli.run.exitCode, `${unknownCli.run.stdout}\n${unknownCli.run.stderr}`).not.toBe(0);
+      expect(
+        unknownCli.run.exitCode,
+        `${unknownCli.run.stdout}\n${unknownCli.run.stderr}`,
+      ).not.toBe(0);
       expect(errorOf(unknownCli.envelope ?? {}).code).toBe("state.service.unavailable");
 
       rmSync(lockPathOf(wsA), { force: true });

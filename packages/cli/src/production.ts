@@ -915,8 +915,7 @@ export const composeProductionStateStore = (
   const serviceSocketPath = `${facts.hostRoot}/${STATE_SERVICE_SOCKET_NAME}`;
   const serviceEdge = createNodeServiceEdge();
   const lockRecord = readStateServiceLock(serviceEdge, serviceLockPath);
-  const serviceLockLive =
-    lockRecord !== undefined && serviceEdge.isProcessAlive(lockRecord.pid);
+  const serviceLockLive = lockRecord !== undefined && serviceEdge.isProcessAlive(lockRecord.pid);
   const ownScope = daemonScopeDigest(facts.identity.stateDirectory);
   const lockServedRoot: "own" | "foreign" | "unknown" | undefined =
     lockRecord === undefined || !serviceLockLive
@@ -941,9 +940,7 @@ export const composeProductionStateStore = (
                 root: facts.hostRoot,
                 socketPath: serviceSocketPath,
                 environment: facts.environment,
-                ...(facts.daemonEntry === undefined
-                  ? {}
-                  : { daemonEntry: facts.daemonEntry }),
+                ...(facts.daemonEntry === undefined ? {} : { daemonEntry: facts.daemonEntry }),
               })
             );
           } catch {
@@ -3528,8 +3525,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }),
     });
     const stateServiceSocketProbe = async (): Promise<
-      | { readonly ok: true; readonly root: string }
-      | { readonly ok: false }
+      { readonly ok: true; readonly root: string } | { readonly ok: false }
     > => {
       const hello = encodeStateServiceFrame({
         frame: "hello",

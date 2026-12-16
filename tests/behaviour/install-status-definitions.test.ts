@@ -691,7 +691,8 @@ describe("TC-GH542-STS-001 install status carries service and shard from the one
       expect(freshText).toContain("shard: not-migrated");
       expect(freshText).toContain("state service migrate");
 
-      const observedStart = createNodeProcessPort().startTimeMs?.(process.pid) ?? edge.processStartMs();
+      const observedStart =
+        createNodeProcessPort().startTimeMs?.(process.pid) ?? edge.processStartMs();
       const acquired = acquireStateServiceLock(edge, composition.lockPath, {
         token: "live",
         pid: process.pid,

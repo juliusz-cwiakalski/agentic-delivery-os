@@ -623,7 +623,6 @@ describe("GH-518 AC-04 status guidance, idempotent ensure and the stopped-servic
   });
 });
 
-
 /* ---------------- GH-542 S04 foreign-root arbitration and per-root running - */
 
 const tempHostRoot = (label: string): string => {
@@ -666,10 +665,8 @@ const failingOfflineStore = (_identity: StateStoreIdentity): never => {
 };
 
 describe("GH-542 composition arbitration under a live host lock", () => {
-  const ABSENT_WARNING =
-    "no resident state service is live: using the offline O(1) file path";
-  const DISABLED_WARNING =
-    "state service disabled (--no-service): using the offline file path";
+  const ABSENT_WARNING = "no resident state service is live: using the offline O(1) file path";
+  const DISABLED_WARNING = "state service disabled (--no-service): using the offline file path";
 
   const withTwoRoots = async (
     label: string,

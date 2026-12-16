@@ -236,8 +236,7 @@ export type DaemonComposition = {
    * only beside `stateServiceRuntime` and `buildId`.
    */
   readonly stateServiceSocketProbe?: () => Promise<
-    | { readonly ok: true; readonly root: string }
-    | { readonly ok: false; readonly root?: string }
+    { readonly ok: true; readonly root: string } | { readonly ok: false; readonly root?: string }
   >;
   /**
    * The dispatch lane composition (GH-239 F-10): the harness session port, the
