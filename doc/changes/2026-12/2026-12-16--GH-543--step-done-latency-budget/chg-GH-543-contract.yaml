@@ -1,0 +1,352 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-543"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Bound step done latency with recorded-outcome admission and duration telemetry"
+kind: "fix"
+changeType: "fix"
+deliveryRequest:
+  title: "fix(GH-543): bound step done latency with telemetry and recorded admission"
+  description: "## Problem\n\n`jaiship step done` takes a median about three minutes per call whether or not the state service is running because admission runs preflight inline and executes every cited command under a 120000 ms timeout, the commit path performs repeated fenced state writes and synchronous commit telemetry, and hooks and signing reruns repeat the call.\n\n## What changes\n\n- Admission reads the latest recorded `change.preflight.v1` gate outcome (green admits, red refuses with recorded reason and RFIND-, absent refuses naming preflight) and never executes cited commands; already-done is checked before admission.\n- `step done` records a `delivery.command.telemetry.v1` host-local JSONL record and additive `data.telemetry` split with admission, step record, state write, commit hooks, commit lint, signing and telemetry record durations plus declared bounds: admission 2000 ms, step record 5000 ms, state write 8000 ms, hooks 0 ms, commit lint 10000 ms (commitlint probe default timeout), signing 0 ms, telemetry record 2000 ms, total 27000 ms.\n- Step done commit telemetry is deferred as one async outbox telemetry intent and commit-effect state closure lands in at most two fenced batches with one tree read.\n- Hooks and signing stay bypassed with zero reported duration, a rerun returns alreadyDone without admission or commit work, docs are reconciled, and a five-package minor changeset is added.\n\n## Verification\n\n`bun test` over the extended admission, step done, state telemetry, commitlint, commit telemetry, commit act, inventory, production composition and doc conformance suites, `pnpm typecheck`, and the `ts-aggregate` CI gate (`pnpm check`)."
+squash:
+  commitTitle: "fix(GH-543): bound step done latency with telemetry and recorded admission"
+  commitMessage: "Reuse the recorded preflight gate outcome in step done admission instead of executing cited commands, record a bounded delivery.command.telemetry.v1 duration split, defer commit telemetry to the async outbox, batch commit state writes, bound commitlint at 10s, and prove hook and signing bypasses plus docs reconciliation and changeset."
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "Make jaiship step done complete within a declared per-part latency budget by reusing the recorded preflight gate outcome instead of executing cited commands, recording a six-part duration split, bounding commitlint, bypassing hooks and signing, batching state writes and moving commit telemetry behind the async outbox."
+  docs:
+    - "doc/spec/features/feature-workflow-family.md"
+    - "doc/spec/features/feature-commit-primitive.md"
+    - "doc/spec/features/feature-state-layer.md"
+    - "doc/spec/features/feature-telemetry-v2.md"
+    - "doc/spec/features/feature-command-policy.md"
+    - "doc/planning/oss-tooling/milestones/m6/commands/step.md"
+    - "doc/guides/change-lifecycle.md"
+  scope:
+    in:
+      - "step done admission reads the latest recorded change.preflight.v1 gate.outcome and never executes cited commands or runs preflight inline; an already-done step returns before admission"
+      - "step done records a delivery.command.telemetry.v1 duration split reporting admissionMs, stepRecordMs, stateWriteMs, commitHooksMs, commitLintMs, signingMs, telemetryRecordMs and totalMs with the declared bounds"
+      - "per-part bounds are admissionMs 2000, stepRecordMs 5000, stateWriteMs 8000, commitHooksMs 0, commitLintMs 10000, signingMs 0 and telemetryRecordMs 2000, total 27000 ms, and the commitlint probe default timeout becomes 10000 ms"
+      - "commit hooks and signing stay bypassed by --no-verify and --no-gpg-sign with zero reported duration; a rerun of a done step returns alreadyDone without admission, commitlint, hook, signing or commit"
+      - "step done commit telemetry is queued as one async outbox telemetry intent; pre-commit accepted plus in-flight states and post-commit receipt plus applied state plus telemetry intent use at most two fenced state write batches and one tree read"
+      - "the five affected feature pages, the M6 step reference page and the change-lifecycle guide are reconciled, one minor lockstep changeset is added, and the aggregate pnpm check gate stays green"
+    interfaces:
+      - {id: "API-1", surface: "step done success data telemetry member", impact: "added", contract: "Additive data.telemetry object {schemaId: delivery.command.telemetry.v1, command, changeRef, step, phase, recordedAt, totalMs, parts:{admissionMs, stepRecordMs, stateWriteMs, commitHooksMs, commitLintMs, signingMs, telemetryRecordMs}, bounds:{same part keys plus totalMs}, recorded:boolean, disclosure?:string}; no existing data member changes."}
+      - {id: "API-2", surface: "host-local command telemetry store", impact: "added", contract: "New adapter module packages/adapters/src/host/command-telemetry-store.ts exports COMMAND_TELEMETRY_DIRECTORY, commandTelemetryDirectory, commandTelemetryFilePath and createNodeCommandTelemetryStore; it appends and verifies delivery.command.telemetry.v1 JSONL records under <projectStateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl with mode 0600 and returns a disclosed failure without gating."}
+      - {id: "API-3", surface: "core step telemetry contract and pure decisions", impact: "added", contract: "packages/core/src/contracts/step.ts exports COMMAND_TELEMETRY_SCHEMA_ID, COMMAND_TELEMETRY_PARTS, STEP_DONE_PART_BOUNDS_MS, STEP_DONE_TOTAL_BOUND_MS and types CommandTelemetryPart, CommandTelemetryParts, CommandTelemetryRecord; domain step-state adds the pure record builder and preflight adds the pure recorded-outcome admission decision; both are exported through the existing index barrels."}
+      - {id: "API-4", surface: "step done and commit timing seams", impact: "modified", contract: "StepCommandRuntime gains optional nowMs and command telemetry recorder fields; CommitActRequest gains optional deferTelemetry and commit timing observation delegates through CommitActPorts and CommitRuntimeOptions; absent fields keep delivered behavior and timings default to zero."}
+      - {id: "API-5", surface: "state write batching and async commit telemetry", impact: "modified", contract: "Step done commits reuse the existing telemetry async outbox class with a commit.telemetry content schemaId and StateStorePort.appendBatch under one held fence per batch; no new state record kind, outbox class, schema version or error code is added."}
+  nonGoals:
+    - {id: "NG-01", statement: "No change to runPreflight checks, verdicts, thresholds, command policy allowlist or the preflight command; a preflight invocation still runs cited commands under policy."}
+    - {id: "NG-02", statement: "No new error-table code, event kind, capsule schema change, state schema version, migration, prompt, agent or command definition edit, or protected configuration edit."}
+    - {id: "NG-03", statement: "No new async outbox class or state ledger record kind; command telemetry is host-local JSONL and commit telemetry reuses the existing telemetry async class."}
+    - {id: "NG-04", statement: "No change to commit messages, staging, safety scanning or landing behavior, and no removal of the delivered hook or signing bypass flags."}
+    - {id: "NG-05", statement: "No wall-clock multi-lane benchmark test; the budget is proven by declared part bounds, injected-clock exact durations and absence of inline cited command execution, with median under 30s and p90 under 90s as the operational target."}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given an open declared step in a change whose capsule records the latest change.preflight.v1 gate.outcome green and whose contract cites a slow or noisy command, when jaiship step done runs that step, then admission admits from the recorded outcome without invoking runPreflight, the command-policy runner or any cited command, one step.done event lands with one commit, and data.telemetry is returned."}
+  - {id: "AC-02", type: "example", statement: "Given a change whose latest recorded change.preflight.v1 gate.outcome is red, when step done runs an open step, then it refuses with a change error naming the recorded non-passing gate, its reason and a deterministic mechanical RFIND-; with no recorded outcome it refuses change.ref.unresolved naming jaiship preflight <ref>; in both cases no cited command runs, no step.done event appends and no commit lands."}
+  - {id: "AC-03", type: "example", statement: "Given one step done call completed under an injected clock that advances a known amount per part, when it returns and is read back, then data.telemetry and one host-local delivery.command.telemetry.v1 JSONL record report exact non-negative integer durations for admissionMs, stepRecordMs, stateWriteMs, commitHooksMs, commitLintMs, signingMs, telemetryRecordMs and totalMs plus the declared bounds, and an unwritable store yields success with recorded false and a disclosure without changing exit code or landing outcome."}
+  - id: "AC-04"
+    type: "table"
+    statement: "The declared step done part bounds equal the table, the commitlint probe uses the commitLint 10000 ms bound as its default timeout, and the sum of part bounds equals the declared total bound below 30000 ms."
+    vectors:
+      - {input: "admissionMs", expected: "2000"}
+      - {input: "stepRecordMs", expected: "5000"}
+      - {input: "stateWriteMs", expected: "8000"}
+      - {input: "commitHooksMs", expected: "0"}
+      - {input: "commitLintMs", expected: "10000"}
+      - {input: "signingMs", expected: "0"}
+      - {input: "telemetryRecordMs", expected: "2000"}
+      - {input: "totalMs", expected: "27000 and less than 30000"}
+  - {id: "AC-05", type: "example", statement: "Given a repository configured with commit.gpgsign=true, an executable pre-commit hook that touches a marker and sleeps, and a fake gpg binary on PATH that touches a marker, when step done first lands a step and is then invoked again for the same step, then the first call bypasses hook and signing with commitHooksMs 0 and signingMs 0 and neither marker exists, and the second call returns alreadyDone true appended false with no admission, commitlint, hook, gpg or commit invocation."}
+  - {id: "AC-06", type: "example", statement: "Given a commitlint-configured repository whose commitlint child does not exit within the configured timeout, when step done commits, then the probe is invoked with timeout 10000 ms and the timeout becomes a bounded commit.commitlint-failed refusal with one mechanical error naming the timeout and no retry loop; an absent commitlint configuration returns absent with zero commitLintMs."}
+  - {id: "AC-07", type: "example", statement: "Given a step done commit lands, when its state writes are observed, then runCommitAct appends no commit.telemetry ledger row synchronously, exactly one queued async outbox telemetry intent carrying the commit.telemetry row is durable after the commit, draining applies that row exactly once idempotently, and other commit command paths keep the delivered synchronous telemetry behavior."}
+  - {id: "AC-08", type: "example", statement: "Given the state ledger and outbox reads for one step done commit, when the pre-commit and post-commit closures run, then the commit-effect accepted and in-flight states land in one fenced state batch, the command receipt, applied state and telemetry intent land in a second fenced state batch, no more than two fence acquisitions occur for the commit-effect lifecycle, the git tree is read once for the commit baseline, and DM-18 crash safety and redrive semantics stay green."}
+  - {id: "AC-09", type: "example", statement: "Given the completed change, when the seven current-truth documents (five feature pages, the M6 step reference page and the change-lifecycle guide) and tests/checks/doc-conformance.test.ts are inspected, then each states recorded-outcome admission with no inline cited command execution, alreadyDone before admission, the delivery.command.telemetry.v1 split and bounds, commitlint 10000 ms, zero hook and signing bypass durations, async commit telemetry and two-batch state closure with no contradicting sentence, and the doc conformance suite exits 0."}
+  - {id: "AC-10", type: "example", statement: "Given the completed change branch, when CI ts-aggregate runs, then it exits 0 with pnpm check green, changeset-precheck satisfied by the added minor lockstep changeset .changeset/gh-543-step-done-latency-budget-minor.md naming the five fixed @delivery-os packages, and prompt-conformance, help-guide-coverage, exports-parity, lint, format, typecheck, boundaries and tests green."}
+facts:
+  - {id: "VFACT-01", statement: "Production step done admission runs the full preflight inline on every call and doneHandler invokes it before the already-done check.",
+     check: {kind: "read", target: ["packages/cli/src/production.ts#admission", "packages/cli/src/commands/step.ts#doneHandler"], observed: "production admission awaits runPreflight(preflightRuntime, ref) and maps a miss to code, detail and finding; doneHandler awaits runtime.admission before reading events and checking foldStepState(before.events).done.includes(step)."}}
+  - {id: "VFACT-02", statement: "The delivered step done success data carries arm, changeRef, step, phase, status, appended, commitSha, optional handover, optional compaction and nextCommand, with no telemetry member.",
+     check: {kind: "read", target: "packages/cli/src/commands/step.ts#doneHandler", observed: "doneHandler appends step.done, reads events, builds a delivery.message.context.v1 message, awaits runtime.commit, optionally evaluates compaction and returns data with arm step, changeRef, step, phase, status done, appended, commitSha, conditional handover and compaction and nextCommand."}}
+  - {id: "VFACT-03", statement: "Preflight executes every cited command under the command policy runner with no dedupe or cache, and citedCommands spans definitions, phase and step verify slots and proof obligation commands.",
+     check: {kind: "read", target: ["packages/core/src/domain/preflight.ts#commandCheck", "packages/core/src/domain/command-policy.ts#citedCommands"], observed: "runPreflight calls commandCheck which iterates citedCommands and awaits runtime.runCommand per cited vector; citedCommands emits every work.commands definition, every phase.verify and step.verify cited slot and every proof obligation command slot, including gate slots resolving to specs."}}
+  - {id: "VFACT-04", statement: "The command policy runner timeout is 120000 ms, so one cited suite can consume minutes inside step done admission.",
+     check: {kind: "read", target: ["packages/adapters/src/host/command-policy-runner.ts#COMMAND_POLICY_RUN_TIMEOUT_MS", "packages/adapters/src/host/command-policy-runner.ts#createCommandPolicyRunner"], observed: "COMMAND_POLICY_RUN_TIMEOUT_MS is 120_000 as const and createCommandPolicyRunner uses options.timeoutMs ?? COMMAND_POLICY_RUN_TIMEOUT_MS for the child process timeout."}}
+  - {id: "VFACT-05", statement: "The git commit seam already passes --no-verify and --no-gpg-sign, and the commitlint probe default timeout is 15000 ms.",
+     check: {kind: "read", target: ["packages/adapters/src/git/commit.ts#createGitCommitSeam", "packages/adapters/src/file/commitlint.ts#createCommitlintProbe"], observed: "git commit invocation includes --no-verify and --no-gpg-sign with DEFAULT_TIMEOUT_MS 30_000; createCommitlintProbe runs the resolved commitlint binary with timeout options.timeoutMs ?? DEFAULT_TIMEOUT_MS where DEFAULT_TIMEOUT_MS is 15_000."}}
+  - {id: "VFACT-06", statement: "runCommitAct appends commit telemetry synchronously after a landed standalone commit because no appendTransition supplies telemetryDeferred.",
+     check: {kind: "read", target: "packages/core/src/domain/commit-act.ts#runCommitAct", observed: "after git stage and commit, runCommitAct emits telemetryOf through appendTransition when supplied, sets telemetryDeferred only from that callback, otherwise awaits ports.appendTelemetry(telemetryOf(transitionId)); standalone step done calls runCommitAct without appendTransition."}}
+  - {id: "VFACT-07", statement: "createCommitActRunner performs repeated fenced state writes and duplicate tree reads around the single commit act.",
+     check: {kind: "read", target: "packages/cli/src/edge.ts#createCommitActRunner", observed: "for non-dry-run requests the runner reads head and git.readTree, computes staging, calls beginCommitEffect, appendOutboxEffect in-flight, runCommitAct, appendCommandReceipt, readOutboxEffects and appendOutboxEffect applied; each append helper acquires its own fence and runCommitAct calls git.readTree again."}}
+  - {id: "VFACT-08", statement: "The state store already offers appendBatch under one held fence, and the async outbox already has a telemetry class whose drainer writes commit.telemetry rows idempotently.",
+     check: {kind: "read", target: ["packages/core/src/contracts/state.ts#StateStorePort", "packages/core/src/contracts/outbox.ts#OUTBOX_ASYNC_CLASSES", "packages/core/src/app/outbox-drainer.ts#createOutboxConsumer", "packages/core/src/domain/outbox-async.ts#telemetryAsyncIntent"], observed: "StateStorePort declares optional appendBatch under an acquired handle; OUTBOX_ASYNC_CLASSES includes telemetry and read-telemetry; createOutboxConsumer writes commit.telemetry rows when content schemaId is delivery.commit.telemetry.v1, dedupes by key and transition or commitSha and returns already-applied; telemetryAsyncIntent derives a telemetry class intent."}}
+  - {id: "VFACT-09", statement: "The delivered per-command state telemetry records only fence wait, fence hold and append durations in a host-local JSONL artifact, not step done part durations.",
+     check: {kind: "read", target: ["packages/core/src/state/index.ts#StateTelemetryEntry", "packages/cli/src/production.ts#createProductionComposer"], observed: "StateTelemetryEntry has fenceWaitMs, fenceHoldMs, appendMs, appendCount and attempts; the production sink writes {command, recordedAt, ...entry} to telemetry.<workspace>.jsonl beside the ledger; no admission, step record, commitlint, hook, signing or telemetry-record split exists."}}
+  - {id: "VFACT-10", statement: "Production already injects a deterministic clock and composes the step runtime with no telemetry port or millisecond clock.",
+     check: {kind: "read", target: ["packages/cli/src/production.ts#createProductionComposer"], observed: "production derives nowIso from facts.clock?.nowIso() and nowMs from facts.clock?.nowMs() with system defaults; stepRuntime passes admission, read, events, append, snapshot, restore, handover, commitWritePort, messageMeta, nowIso, runId and compaction but no nowMs or command telemetry recorder."}}
+  - {id: "VFACT-11", statement: "The host-local read telemetry store establishes the additive JSONL store pattern for command telemetry without writing ledger records or capsule events.",
+     check: {kind: "read", target: ["packages/adapters/src/host/read-telemetry-store.ts#createNodeReadTelemetryStore", "tests/structure/inventory.json", "tests/structure/content-inventory.test.ts"], observed: "createNodeReadTelemetryStore scopes a JSONL file under the project state root by change ref, validates schemaVersion and record fields on read, returns state.root.missing or state.write.failed without gating, and never writes ledger records or capsule events; inventory.json lists source modules and content-inventory.test.ts pins executable exports per module."}}
+  - {id: "VFACT-12", statement: "The merge-base allowlist admits bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries and git diff, not pnpm check, and the surface map marks the planned paths.",
+     check: {kind: "read", target: [".jaiship/config.yaml#commandPolicy.allow", ".jaiship/config.yaml#surfaceMap", ".github/workflows/ci.yml"], observed: "commandPolicy.allow lists [bun,test], [bun,run,scripts/checks], [pnpm,typecheck], [pnpm,test], [pnpm,check:boundaries] and [git,diff]; surfaceMap marks packages/**/src/** thin-coverage, packages/adapters/src/** first-of-a-kind, packages/core/src/contracts/** contract and .changeset/** irreversible; ci.yml job ts-aggregate runs pnpm check."}}
+  - {id: "VFACT-13", statement: "Existing tests pin admission refusal and pass behavior, standalone commit telemetry semantics, crash safety of commit effects and commitlint binary resolution.",
+     check: {kind: "read", target: ["tests/behaviour/admission-preflight.test.ts", "tests/behaviour/commit-telemetry.test.ts", "tests/behaviour/commit-act.test.ts", "tests/behaviour/commitlint-probe-resolution.test.ts"], observed: "admission-preflight pins red admission refusal with finding and green admission landing one append; commit-telemetry pins one full commit.telemetry row per standalone, atomic and converged commit plus non-gating failure; commit-act pins intent durability and production wrapper recovery; commitlint-probe-resolution pins resolved local binary spawning, bare name fallback and named execution failure."}}
+  - {id: "VFACT-14", statement: "The current-truth documents describe step done, admission, commit telemetry and state/outbox behavior but none states recorded-outcome admission reuse, alreadyDone-before-admission, a command telemetry duration split or per-part bounds.",
+     check: {kind: "read", target: ["doc/spec/features/feature-workflow-family.md", "doc/spec/features/feature-commit-primitive.md", "doc/spec/features/feature-state-layer.md", "doc/spec/features/feature-telemetry-v2.md", "doc/spec/features/feature-command-policy.md", "doc/planning/oss-tooling/milestones/m6/commands/step.md", "doc/guides/change-lifecycle.md"], observed: "feature-workflow-family states step done keeps its declared admission guard and describes step.done; feature-commit-primitive describes commit.telemetry and commitlint; feature-state-layer lists state and outbox records; feature-telemetry-v2 describes telemetry shapes; feature-command-policy and preflight describe cited command policy; the M6 step page and change-lifecycle guide describe step done; none declares a delivery.command.telemetry.v1 split, per-part bounds or recorded-outcome admission."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "How does step done admission avoid executing cited commands while preserving the preflight gate?", choice: "Read the latest recorded change.preflight.v1 gate.outcome from capsule events: all checks pass or skipped admits; a recorded non-passing gate refuses with the recorded gate id, its reason and a deterministic mechanical RFIND- derived from the recorded gate; an absent outcome refuses change.ref.unresolved naming jaiship preflight <ref>. The already-done check runs before admission; admission never calls runPreflight or the command-policy runner.",
+   why: "The base admission calls runPreflight inline and commandCheck executes every cited command with a 120000 ms timeout, causing minute-scale step done; the recorded gate outcome already exists and is the same source workflow next uses.", consequences: ["Every open step done call consults only capsule events and the stored contract, so no cited suite runs inside step done.", "Red and absent recorded outcomes fail closed with actionable deterministic details and zero state or git writes.", "runPreflight and the preflight command keep their delivered behavior and remain the producer of change.preflight.v1 outcomes."], status: "accepted"}
+  - {id: "DEC-02", question: "What per-part latency bounds and timeout constants apply to step done?", choice: "Declare STEP_DONE_PART_BOUNDS_MS admissionMs 2000, stepRecordMs 5000, stateWriteMs 8000, commitHooksMs 0, commitLintMs 10000, signingMs 0 and telemetryRecordMs 2000; declare STEP_DONE_TOTAL_BOUND_MS 27000 below the 30000 ms median budget and the 90000 ms p90 target; lower the commitlint probe default timeout to 10000 ms.",
+   why: "The bounds cover the six ticket parts plus admission, sum to a worst case below 30 seconds, and bound commitlint at a value that cannot consume the budget; hooks and signing are zero because the git seam already passes --no-verify and --no-gpg-sign.", consequences: ["Telemetry reports each part duration beside the declared bound and total bound.", "A commitlint timeout is a bounded commit.commitlint-failed refusal instead of an unbounded wait.", "Tests assert exact bounds and injected-clock durations rather than host load."], status: "accepted"}
+  - {id: "DEC-03", question: "What telemetry record shape, storage and failure behavior does step done use?", choice: "Add delivery.command.telemetry.v1 with fields schemaId, command, changeRef, step, phase, recordedAt, totalMs, parts and bounds; return it additively as data.telemetry and append it best-effort to <projectStateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl through a new adapter store modeled on the host-local read telemetry store; telemetryRecordMs measures record assembly and append with the injected nowMs clock; telemetry failures return recorded false with a disclosure and never change exit code or landing outcome.",
+   why: "Host-local JSONL matches the read and compaction telemetry precedent, keeps the record out of the committed change folder and state ledger, and an additive data member preserves every existing step done envelope consumer.", consequences: ["One step done call yields one verified host-local command telemetry record and the same split in data.telemetry.", "An unwritable or missing state root never fails the step or its commit.", "No new capsule event, ledger record kind or state schema version is added."], status: "accepted"}
+  - {id: "DEC-04", question: "How are commit telemetry and state writes moved out of the synchronous step done call?", choice: "Step done commits pass deferTelemetry on the commit act request; runCommitAct skips ports.appendTelemetry and the edge runner queues one async outbox telemetry intent carrying the commit.telemetry row content. Pre-commit commit effect accepted plus in-flight records share one fenced appendBatch and post-commit command receipt plus outbox applied state plus telemetry intent share a second fenced appendBatch; createCommitActRunner reuses one git tree read for both staging and the act. Non-step commit paths keep delivered synchronous telemetry.",
+   why: "The delivered standalone path appends commit telemetry synchronously and performs repeated fenced state writes and tree reads; the delivered async outbox telemetry class and StateStorePort.appendBatch already support the deferred, idempotent form without a new class.", consequences: ["Step done performs at most two fenced state write batches and one tree read for its commit lifecycle.", "One commit.telemetry row is drained idempotently exactly once after the synchronous call.", "Existing standalone commit tests and atomic completion behavior stay unchanged."], status: "accepted"}
+  - {id: "DEC-05", question: "How are hook execution, signing and repeated-call reruns handled?", choice: "Keep the git commit seam flags --no-verify and --no-gpg-sign and report commitHooksMs 0 and signingMs 0 because neither hook nor signing process runs; move the already-done check before admission so a rerun returns alreadyDone true appended false without admission, commitlint, hook, signing or commit. Prove it with a scratch repository configured commit.gpgsign=true, a sleeping pre-commit hook marker and a fake gpg marker on PATH.",
+   why: "The ticket names signing reruns and hook cost; the seam already bypasses both, so the fix is explicit zero reporting, proof of no process invocation and a cheap idempotent rerun.", consequences: ["No hook or gpg process is spawned on first or repeat step done.", "A retry of a completed step is a pure event fold read with no admission or git work.", "The hook warning-only contract and commit primitive flags are unchanged."], status: "accepted"}
+  - {id: "DEC-06", question: "Where do the new telemetry vocabulary, pure logic and adapter store live?", choice: "Add constants, bounds and types to existing packages/core/src/contracts/step.ts and export them through contracts/index.ts; add the pure command telemetry record builder to existing packages/core/src/domain/step-state.ts and the pure recorded-outcome admission decision to existing packages/core/src/domain/preflight.ts, exporting through domain/index.ts and core indices; add the one new adapter module packages/adapters/src/host/command-telemetry-store.ts exporting the store helpers and register it in packages/adapters/src/host/index.ts, tests/structure/inventory.json and the executable allowances in tests/structure/content-inventory.test.ts.",
+   why: "Existing step and preflight modules own the relevant vocabulary and pure decisions, one new host adapter mirrors the read telemetry store, and the repository inventory test pins every source module and executable export.", consequences: ["Only one new source module is added and all other production changes are edits to existing modules.", "Inventory and content-inventory stay green with explicit allowances for new exports.", "Core remains runtime-neutral with no filesystem or clock access."], status: "accepted"}
+  - {id: "DEC-07", question: "How are tests, documentation, phases and the release boundary structured?", choice: "Extend existing test suites only: tests/behaviour/admission-preflight.test.ts, step-done-event.test.ts, state-telemetry.test.ts, commitlint-probe-resolution.test.ts, commit-telemetry.test.ts, commit-act.test.ts, tests/structure/content-inventory.test.ts, contract-production-composition.test.ts and tests/checks/doc-conformance.test.ts. Reconcile feature-workflow-family.md, feature-commit-primitive.md, feature-state-layer.md, feature-telemetry-v2.md, feature-command-policy.md, the M6 step reference page and change-lifecycle.md. Add .changeset/gh-543-step-done-latency-budget-minor.md with minor bumps for the five fixed @delivery-os packages. Use six phases: PH-01 contracts and store, PH-02 admission, PH-03 timing/outbox/commitlint, PH-04 production proofs, PH-05 doc-syncer docs, PH-06 coder doc-conformance assertions and release confirmation; cite commands as bun test over existing paths and pnpm typecheck, with pnpm check proven only through the ts-aggregate gate.",
+   why: "Preflight executes declared commands on the base tree under the merge-base allowlist, so extending existing suites keeps commands green on base while giving each criterion a concrete proof; six phases yield a phased change shape and a final phase that owns release and reconciliation obligations.", consequences: ["No new test file path is needed and every proof test path exists on base.", "The final phase declares release, changeset and doc-conformance obligations as scope.", "Protected prompts, agents, command definitions and .jaiship/config.yaml are untouched."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Should the host-local command telemetry JSONL append also move behind an async outbox intent later?",
+   default: "No for this change: the append is a bounded best-effort 2000 ms local write and the result must disclose recorded status synchronously; commit.telemetry ledger emission is the async outbox move, and a follow-up may add an async command-telemetry intent if local append cost ever becomes material."}
+  - {id: "OQ-02", question: "When no change.preflight.v1 gate outcome is recorded, should admission run non-command preflight checks instead of refusing?",
+   default: "No: an absent outcome refuses naming jaiship preflight <ref> so the full preflight gate stays authoritative without any cited command execution in step done; the preflight command records the outcome and a later change may add a lightweight non-command admission if workflow friction appears."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "Step done admission admits an open step from a recorded green change.preflight.v1 gate outcome without executing any cited command, including a slow or noisy cited suite.", observable: "Admission decision and step done result, appended capsule events, commit count and cited-command marker or invocation count over a recorded green gate outcome with a contract citing a slow marker command.", predicate: "The call exits 0, appends exactly one step.done event, lands one commit, returns data.telemetry, never invokes runPreflight or command-policy runner, and leaves the slow cited command marker absent.", method: "test", notProven: "A real five-lane host wall-clock median or p90 measurement; the proof establishes the bounded synchronous parts and absence of cited command execution, with operational targets declared in AC-04.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "Recorded red preflight outcome and absent preflight outcome both refuse before any write or cited command with deterministic details.", observable: "Error code and summary, mechanical RFIND-, capsule event list and git commit count from step done over the latest red change.preflight.v1 gate.outcome and over a capsule with no preflight outcome.", predicate: "A red outcome exits 1 with a change error naming the recorded non-passing gate id, reason and an RFIND-; an absent outcome exits 1 with change.ref.unresolved naming jaiship preflight <ref>; both append no event, land no commit and execute no cited command.", method: "test", notProven: "A malformed gate.outcome payload repair path beyond treating it as not green; only the declared red, green and absent cases are proven.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "One step done call reports and persists the exact duration split and stays non-gating when telemetry storage fails.", observable: "data.telemetry object, host-local delivery.command.telemetry.v1 JSONL record and exit code from step done under an injected clock advancing a known amount per part, plus the same call with a missing or unwritable store.", predicate: "data.telemetry and the JSONL line carry schemaId delivery.command.telemetry.v1, changeRef, step, phase, command, recordedAt, totalMs, all seven part keys as non-negative integers equal to injected clock deltas and bounds equal to the declared constants; unwritable store leaves exit 0, event and commit intact with recorded false and a disclosure.", method: "test", notProven: "Real wall-clock variance or filesystem durability under power loss.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "Declared part bounds, total bound and host-local command telemetry store validation match the table.", observable: "Exported STEP_DONE_PART_BOUNDS_MS and STEP_DONE_TOTAL_BOUND_MS values, command telemetry record bounds emitted by the builder, and the host-local store append and read results over valid, malformed and unwritable fixtures.", predicate: "Bounds equal 2000, 5000, 8000, 0, 10000, 0, 2000 and total 27000 less than 30000; the store round-trips a valid record, rejects wrong schemaId, missing part, negative or non-integer duration, and returns disclosed failure without gating on missing root or write error.", method: "test", notProven: "A host-load percentile test; the p90 target is declared as an operational budget, not proven by wall-clock sampling.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "Hooks and signing are bypassed with zero durations and a rerun of a done step short-circuits before admission and commit work.", observable: "Commit count, hook marker file, gpg marker file, git signature status, telemetry commitHooksMs and signingMs, and second-call alreadyDone result in a scratch repository configured with commit.gpgsign=true, a sleeping pre-commit hook and a fake gpg on PATH.", predicate: "First call exits 0 with commitHooksMs 0 and signingMs 0, creates one commit with no signature, and neither marker exists; second call exits 0 with alreadyDone true appended false, adds no commit, and invokes no admission, commitlint, hook or gpg process.", method: "test", notProven: "A host whose git ignores --no-verify or --no-gpg-sign due to wrapper configuration outside the scratch repository.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "Commitlint probing is bounded at 10000 ms and a timeout becomes one bounded commit.commitlint-failed outcome with no retry loop.", observable: "Runner received timeout option and probe outcome for a configured scratch directory, a successful runner, an absent configuration and a runner reporting timeout or spawn failure.", predicate: "The probe passes timeout 10000 ms to the runner, absent configuration returns status absent with zero duration, a timeout returns invalid status with one commitlint could not be executed detail naming the timeout, and no second runner call occurs for the same message.", method: "test", notProven: "A real commitlint process hung for exactly the timeout on a five-lane host; the injected runner asserts the passed timeout and outcome mapping.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "Step done defers commit telemetry to one idempotent async outbox intent while other commit paths keep delivered synchronous telemetry.", observable: "State ledger records after a deferred step-done commit, queued async outbox intent payload, drainer apply results and existing standalone commit telemetry rows.", predicate: "The deferred call leaves zero commit.telemetry ledger rows before drain and exactly one queued telemetry intent carrying schemaId delivery.commit.telemetry.v1; first drain appends one commit.telemetry row and reports applied and second drain reports already-applied with no second row; non-deferred standalone commit still appends its delivered row synchronously.", method: "test", notProven: "A live resident daemon drain schedule or process crash between commit and drain beyond the existing outbox tests.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "Step done commit-effect state closure uses at most two fenced batches and one tree read while preserving DM-18 crash safety and redrive behavior.", observable: "Fence acquisition counter, appendBatch request counts, git readTree call count, outbox effect states, command receipts and existing crash-redrive test outcomes around one step done commit.", predicate: "Pre-commit batch contains accepted and in-flight commit effect records under one fence; post-commit batch contains command receipt, applied outbox effect and telemetry async intent under one second fence; no more than two fence acquisitions occur for the commit effect lifecycle, readTree is called once for baseline and staging, and existing intent-before-commit, reset, redrive and recovery assertions remain green.", method: "test", notProven: "Crash timing inside the narrow window between the two batches beyond the delivered DM-18 detection tests.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-09", establishes: "All seven current-truth documents state the reconciled step done admission, telemetry, bounds, commitlint and outbox behavior without contradiction.", observable: "Text of the five feature pages, the M6 step reference page and the change-lifecycle guide plus the GH-543 assertions in tests/checks/doc-conformance.test.ts.", predicate: "Each page states recorded-outcome admission with no inline cited command execution, alreadyDone before admission, the delivery.command.telemetry.v1 split and bounds, commitlint 10000 ms timeout, zero hook and signing bypass durations, async commit telemetry and two-batch state closure, with no sentence claiming step done re-runs cited commands or appends commit telemetry synchronously; the doc conformance suite exits 0.", method: "test", notProven: "External wiki, changelog prose outside the seven documents, or generated plugin docs.", test: "TC-09", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-10", criterion: "AC-10", establishes: "The aggregate CI ts-aggregate gate passes with the added minor lockstep changeset and all repository checks green.", observable: "The CI ts-aggregate job over the completed change branch and the local aggregate command.", predicate: "ts-aggregate exits 0 with pnpm check green including changeset-precheck satisfied by the added minor changeset naming the five fixed @delivery-os packages, prompt-conformance, help-guide-coverage, exports-parity, lint, format, typecheck, boundaries and tests green.", method: "command", notProven: "A flaky CI attempt not re-run or environment differences outside repository gates.", command: {gate: "ts-aggregate"}, expectedOnBase: "green", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/structure/contract-production-composition.test.ts", case: "the production step done admits an open step from a recorded green change.preflight.v1 gate outcome without running a cited slow marker command and returns the telemetry split"}
+    - {id: "TC-02", path: "tests/structure/contract-production-composition.test.ts", case: "the production step done refuses on a recorded red gate outcome with recorded gate reason and RFIND- and on an absent outcome naming preflight, appending no event, landing no commit and executing no cited command"}
+    - {id: "TC-03", path: "tests/behaviour/step-done-event.test.ts", case: "step done under an injected clock reports exact admission, step record, state write, commit hooks, commit lint, signing and telemetry record durations in data.telemetry and the host-local JSONL record and discloses an unwritable store non-gating"}
+    - {id: "TC-04", path: "tests/behaviour/state-telemetry.test.ts", case: "step done part bounds equal the declared table and total 27000 below 30000 and the host-local command telemetry store round-trips valid records, rejects malformed records and discloses failures non-gating"}
+    - {id: "TC-05", path: "tests/behaviour/commitlint-probe-resolution.test.ts", case: "the commitlint probe passes a 10000 ms default timeout, returns absent with zero duration when unconfigured, and maps a timeout to one bounded commitlint could not be executed outcome without a retry"}
+    - {id: "TC-06", path: "tests/structure/contract-production-composition.test.ts", case: "step done in a repository with commit.gpgsign true, a sleeping pre-commit hook and fake gpg bypasses hook and signing with zero durations and no markers, and a rerun returns alreadyDone without admission, commitlint, hook, gpg or commit"}
+    - {id: "TC-07", path: "tests/behaviour/commit-telemetry.test.ts", case: "a deferred step done commit queues exactly one telemetry async outbox intent for its commit.telemetry row, drains it once idempotently, and keeps non-deferred commit paths synchronous"}
+    - {id: "TC-08", path: "tests/behaviour/commit-act.test.ts", case: "the step done commit effect closure lands accepted plus in-flight in one fenced batch and receipt plus applied plus telemetry intent in one second fenced batch with one tree read while crash safety and redrive stay green"}
+    - {id: "TC-09", path: "tests/checks/doc-conformance.test.ts", case: "the seven current-truth documents state recorded-outcome admission, alreadyDone ordering, the command telemetry split and bounds, commitlint 10000 ms, zero hook and signing durations, async commit telemetry and two-batch state closure without contradiction"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Add step-done telemetry contract and store"
+      goal: "The delivery.command.telemetry.v1 schema, part bounds and pure record builder exist in core, the host-local command telemetry store exists in adapters with inventory entries, and their bounds and validation cases pass."
+      criteria: ["AC-03", "AC-04"]
+      paths:
+        - "packages/core/src/contracts/step.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/domain/step-state.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - {path: "packages/adapters/src/host/command-telemetry-store.ts", edit: "add"}
+        - "packages/adapters/src/host/index.ts"
+        - "tests/structure/inventory.json"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/behaviour/state-telemetry.test.ts"
+        - "tests/behaviour/step-done-event.test.ts"
+      steps:
+        - id: "PH-01-S01"
+          action: "Add COMMAND_TELEMETRY_SCHEMA_ID delivery.command.telemetry.v1, COMMAND_TELEMETRY_PARTS, STEP_DONE_PART_BOUNDS_MS, STEP_DONE_TOTAL_BOUND_MS and CommandTelemetryPart, CommandTelemetryParts, CommandTelemetryRecord to packages/core/src/contracts/step.ts, export them through packages/core/src/contracts/index.ts, add a pure buildCommandTelemetryRecord and bounds check to packages/core/src/domain/step-state.ts, and export through packages/core/src/domain/index.ts and packages/core/src/index.ts."
+          verify: [{cite: "cmd-typecheck"}, {cite: "cmd-state-telemetry"}]
+        - id: "PH-01-S02"
+          action: "Add packages/adapters/src/host/command-telemetry-store.ts modeled on read-telemetry-store.ts exporting COMMAND_TELEMETRY_DIRECTORY, commandTelemetryDirectory, commandTelemetryFilePath and createNodeCommandTelemetryStore with append and read outcomes validating schemaId and part durations under <stateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl; export through packages/adapters/src/host/index.ts; add the module to tests/structure/inventory.json and its executable exports to tests/structure/content-inventory.test.ts."
+          paths:
+            - {path: "packages/adapters/src/host/command-telemetry-store.ts", edit: "add"}
+            - "packages/adapters/src/host/index.ts"
+            - "tests/structure/inventory.json"
+            - "tests/structure/content-inventory.test.ts"
+          verify: [{cite: "cmd-inventory"}, {cite: "cmd-typecheck"}]
+        - id: "PH-01-S03"
+          action: "Extend tests/behaviour/state-telemetry.test.ts with the exact bound table, total 27000 below 30000 and command telemetry store round-trip, malformed-record rejection and unwritable-root non-gating cases; keep all existing per-command state telemetry cases green."
+          paths:
+            - "tests/behaviour/state-telemetry.test.ts"
+          verify: [{cite: "cmd-state-telemetry"}]
+      verify: [{cite: "cmd-state-telemetry"}, {cite: "cmd-step"}, {cite: "cmd-inventory"}, {cite: "cmd-typecheck"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Add recorded-outcome step-done admission"
+      goal: "Step done admission reads the latest recorded change.preflight.v1 gate outcome with green admit, red refusal carrying recorded gate reason and mechanical finding, and absent refusal naming preflight, executes no cited command, and checks already-done before admission."
+      criteria: ["AC-01", "AC-02", "AC-05"]
+      paths:
+        - "packages/core/src/domain/preflight.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/cli/src/commands/step.ts"
+        - "packages/cli/src/production.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/behaviour/admission-preflight.test.ts"
+        - "tests/behaviour/step-done-event.test.ts"
+      steps:
+        - id: "PH-02-S01"
+          action: "Add a pure recordedAdmissionDecision to packages/core/src/domain/preflight.ts that reads the latest change.preflight.v1 gate.outcome from capsule events: all gates pass or skipped admits, a non-passing gate refuses with its recorded gateId, reason and a deterministic mechanical RFIND-, and absent refuses change.ref.unresolved naming preflight; export through packages/core/src/domain/index.ts and packages/core/src/index.ts and update the preflight executable allowance in tests/structure/content-inventory.test.ts."
+          paths:
+            - "packages/core/src/domain/preflight.ts"
+            - "packages/core/src/domain/index.ts"
+            - "packages/core/src/index.ts"
+            - "tests/structure/content-inventory.test.ts"
+          verify: [{cite: "cmd-inventory"}, {cite: "cmd-admission"}]
+        - id: "PH-02-S02"
+          action: "Change packages/cli/src/production.ts admission to call recordedAdmissionDecision over the change events and stored contract instead of runPreflight(preflightRuntime, ref), executing no cited command, and change packages/cli/src/commands/step.ts doneHandler to read events and return alreadyDone before invoking admission; keep the refusal code, detail and optional finding mapping."
+          paths:
+            - "packages/cli/src/production.ts"
+            - "packages/cli/src/commands/step.ts"
+          verify: [{cite: "cmd-admission"}, {cite: "cmd-step"}, {cite: "cmd-typecheck"}]
+        - id: "PH-02-S03"
+          action: "Extend tests/behaviour/admission-preflight.test.ts with recorded green, recorded red and absent decision cases and an already-done step case asserting admission is not called, and extend tests/behaviour/step-done-event.test.ts with the already-done short-circuit case; keep existing red refusal and green landing cases green."
+          paths:
+            - "tests/behaviour/admission-preflight.test.ts"
+            - "tests/behaviour/step-done-event.test.ts"
+          verify: [{cite: "cmd-admission"}, {cite: "cmd-step"}]
+      verify: [{cite: "cmd-admission"}, {cite: "cmd-step"}, {cite: "cmd-inventory"}, {cite: "cmd-typecheck"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Add bounded step-done timing and outbox"
+      goal: "Step done instruments all duration parts, persists the command telemetry record, bounds commitlint at 10000 ms, defers standalone step-done commit telemetry to one async outbox intent, batches commit state writes into two fenced batches with one tree read, and proves these behaviors."
+      criteria: ["AC-03", "AC-04", "AC-05", "AC-06", "AC-07", "AC-08"]
+      paths:
+        - "packages/cli/src/commands/step.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/core/src/domain/commit-act.ts"
+        - "packages/core/src/app/effects.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/adapters/src/file/commitlint.ts"
+        - "tests/behaviour/step-done-event.test.ts"
+        - "tests/behaviour/commitlint-probe-resolution.test.ts"
+        - "tests/behaviour/commit-telemetry.test.ts"
+        - "tests/behaviour/commit-act.test.ts"
+      steps:
+        - id: "PH-03-S01"
+          action: "Add optional nowMs and command telemetry recorder to StepCommandRuntime and wire production stepRuntime with the injected nowMs clock, the host-local command telemetry store and a timing collector; in doneHandler measure admissionMs, stepRecordMs, stateWriteMs, commitLintMs, commitHooksMs 0 and signingMs 0 from the bypassed flags, and telemetryRecordMs, build the delivery.command.telemetry.v1 record and data.telemetry with bounds, append best-effort with recorded true or false plus disclosure, and leave exit code and commit unchanged on telemetry failure."
+          paths:
+            - "packages/cli/src/commands/step.ts"
+            - "packages/cli/src/production.ts"
+          verify: [{cite: "cmd-step"}, {cite: "cmd-typecheck"}]
+        - id: "PH-03-S02"
+          action: "Add optional deferTelemetry and timing observation to the commit act request and ports in packages/core/src/domain/commit-act.ts so step done skips synchronous appendTelemetry and reports commitLintMs; update packages/cli/src/edge.ts createCommitActRunner to queue one async telemetry intent with the commit.telemetry row content for deferred step-done commits, batch pre-commit accepted plus in-flight records under one fenced appendBatch and post-commit receipt plus applied plus telemetry intent under one second fenced appendBatch, reuse one git tree read for staging and the act, and preserve delivered behavior for non-deferred commit paths."
+          paths:
+            - "packages/core/src/domain/commit-act.ts"
+            - "packages/cli/src/edge.ts"
+            - "packages/core/src/app/effects.ts"
+            - "packages/core/src/domain/index.ts"
+            - "packages/core/src/index.ts"
+          verify: [{cite: "cmd-commit-act"}, {cite: "cmd-commit-telemetry"}, {cite: "cmd-typecheck"}]
+        - id: "PH-03-S03"
+          action: "Lower the commitlint probe default timeout in packages/adapters/src/file/commitlint.ts to 10000 ms and extend tests/behaviour/step-done-event.test.ts, commitlint-probe-resolution.test.ts, commit-telemetry.test.ts and commit-act.test.ts with exact injected-clock duration split, bounds, timeout mapping, deferred telemetry intent drain and two-batch one-tree-read cases."
+          paths:
+            - "packages/adapters/src/file/commitlint.ts"
+            - "tests/behaviour/step-done-event.test.ts"
+            - "tests/behaviour/commitlint-probe-resolution.test.ts"
+            - "tests/behaviour/commit-telemetry.test.ts"
+            - "tests/behaviour/commit-act.test.ts"
+          verify: [{cite: "cmd-step"}, {cite: "cmd-commitlint"}, {cite: "cmd-commit-telemetry"}, {cite: "cmd-commit-act"}]
+      verify: [{cite: "cmd-step"}, {cite: "cmd-commitlint"}, {cite: "cmd-commit-telemetry"}, {cite: "cmd-commit-act"}, {cite: "cmd-typecheck"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Test production step-done bounds and bypasses"
+      goal: "The production composition proves recorded-outcome admission with no cited command execution, red and absent refusal, telemetry return and host-local record, hook and signing bypass with zero durations, and alreadyDone rerun without admission or commit work."
+      criteria: ["AC-01", "AC-02", "AC-05", "AC-06"]
+      paths:
+        - "tests/structure/contract-production-composition.test.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/commands/step.ts"
+      steps:
+        - id: "PH-04-S01"
+          action: "Extend tests/structure/contract-production-composition.test.ts with scratch-checkout step done cases: a recorded green change.preflight.v1 gate outcome with a contract citing a slow marker command admits, appends one step.done event, lands one commit, reports data.telemetry and leaves the marker absent; a recorded red outcome refuses naming the gate reason and RFIND-; an absent outcome refuses naming preflight; neither red nor absent appends or commits."
+          paths:
+            - "tests/structure/contract-production-composition.test.ts"
+          verify: [{cite: "cmd-prod"}]
+        - id: "PH-04-S02"
+          action: "Extend tests/structure/contract-production-composition.test.ts with a scratch repository configured commit.gpgsign true, an executable sleeping pre-commit hook writing a marker and a fake gpg on PATH writing a marker: first step done lands one unsigned commit with commitHooksMs 0 and signingMs 0 and no markers, and a rerun of the same step returns alreadyDone true appended false with no admission, commitlint, hook, gpg or commit invocation; fix any production defect in packages/cli/src."
+          verify: [{cite: "cmd-prod"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-prod"}, {cite: "cmd-admission"}, {cite: "cmd-typecheck"}]
+      dependsOn: ["PH-03"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-05"
+      title: "Reconcile step-done and telemetry specs"
+      goal: "The five affected feature pages, the M6 step reference page and the change-lifecycle guide state the recorded-outcome admission, telemetry split and bounds, commitlint timeout, bypass durations, async commit telemetry and batched state closure without contradiction."
+      criteria: ["AC-09"]
+      paths:
+        - "doc/spec/features/feature-workflow-family.md"
+        - "doc/spec/features/feature-commit-primitive.md"
+        - "doc/spec/features/feature-state-layer.md"
+        - "doc/spec/features/feature-telemetry-v2.md"
+        - "doc/spec/features/feature-command-policy.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/step.md"
+        - "doc/guides/change-lifecycle.md"
+      steps:
+        - id: "PH-05-S01"
+          action: "Reconcile the five feature pages, M6 step reference page and change-lifecycle guide: state that step done admission reads the latest recorded change.preflight.v1 gate outcome with green admit, red refusal with recorded reason and RFIND-, absent refusal naming preflight and no cited command execution; state alreadyDone before admission, the delivery.command.telemetry.v1 part split and bounds, commitlint 10000 ms default timeout, zero hook and signing bypass durations, async commit telemetry intent, two fenced state batches and one tree read, with no stale sentence claiming inline cited commands or synchronous commit telemetry."
+          verify: [{cite: "cmd-doc"}]
+      verify: [{cite: "cmd-doc"}]
+      dependsOn: ["PH-04"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+    - id: "PH-06"
+      title: "Verify docs, changeset and aggregate gate"
+      goal: "The doc conformance suite asserts the reconciled statements on all seven documents, the minor lockstep changeset exists for the five fixed packages, the rollback boundary is recorded, and the ts-aggregate gate is green."
+      criteria: ["AC-09", "AC-10"]
+      paths:
+        - "tests/checks/doc-conformance.test.ts"
+        - {path: ".changeset/gh-543-step-done-latency-budget-minor.md", edit: "add"}
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/commands/step.ts"
+      steps:
+        - id: "PH-06-S01"
+          action: "Extend tests/checks/doc-conformance.test.ts with GH-543 assertions that each of the seven reconciled documents states recorded-outcome admission without inline cited commands, alreadyDone before admission, the delivery.command.telemetry.v1 split and bounds, commitlint 10000 ms, zero hook and signing durations, async commit telemetry and two-batch state closure, and that no stale sentence denies them; run the doc conformance and typecheck commands."
+          paths:
+            - "tests/checks/doc-conformance.test.ts"
+          verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}]
+        - id: "PH-06-S02"
+          action: "Add .changeset/gh-543-step-done-latency-budget-minor.md with minor bumps for @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode and a concise summary of recorded-outcome admission, duration telemetry, bounds, async commit telemetry and batched state closure; confirm the rollback plan in the scope note and confirm the ts-aggregate gate passes with changeset-precheck, prompt-conformance, help-guide-coverage, exports-parity, lint, format, typecheck, boundaries and tests green."
+          paths:
+            - {path: ".changeset/gh-543-step-done-latency-budget-minor.md", edit: "add"}
+          verify: [{cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
+      dependsOn: ["PH-05"]
+      handover:
+        required: false
+        nextInputs: []
+  commands:
+    - {name: "cmd-admission", spec: {argv: ["bun", "test", "tests/behaviour/admission-preflight.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-step", spec: {argv: ["bun", "test", "tests/behaviour/step-done-event.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-state-telemetry", spec: {argv: ["bun", "test", "tests/behaviour/state-telemetry.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-commitlint", spec: {argv: ["bun", "test", "tests/behaviour/commitlint-probe-resolution.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-commit-telemetry", spec: {argv: ["bun", "test", "tests/behaviour/commit-telemetry.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-commit-act", spec: {argv: ["bun", "test", "tests/behaviour/commit-act.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-inventory", spec: {argv: ["bun", "test", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-prod", spec: {argv: ["bun", "test", "tests/structure/contract-production-composition.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-doc", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: []
+  removed: []
+  risks: []
+notes:
+  - {name: "latency-budget-and-fields", readBy: ["coder", "readiness-reviewer", "reviewer"], text: "Telemetry schema is delivery.command.telemetry.v1 in packages/core/src/contracts/step.ts; record keys are schemaId, command, changeRef, step, phase, recordedAt, totalMs, parts and bounds plus data.telemetry recorded boolean and optional disclosure. Parts are admissionMs 2000, stepRecordMs 5000, stateWriteMs 8000, commitHooksMs 0, commitLintMs 10000, signingMs 0, telemetryRecordMs 2000; total bound is 27000 below the 30000 ms median budget, with 90000 ms p90 as operational target. commitlint probe default timeout becomes 10000 ms. Host-local record path is <projectStateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl; append and validation failures never gate. telemetryRecordMs measures assembly and append with injected nowMs; hooks and signing report 0 because --no-verify and --no-gpg-sign bypass both."}
+  - {name: "admission-and-outbox-shape", readBy: ["coder", "readiness-reviewer", "reviewer"], text: "Admission reads the latest change.preflight.v1 gate.outcome from capsule events: all pass or skipped admits; a non-passing gate refuses with gateId, reason and deterministic mechanical RFIND-; absent refuses change.ref.unresolved naming jaiship preflight <ref>. doneHandler checks foldStepState(before.events).done before admission so alreadyDone returns with no admission, commitlint, hook, signing or commit. Step done passes deferTelemetry so runCommitAct skips appendTelemetry and createCommitActRunner queues one async telemetry outbox intent with the commit.telemetry row content; pre-commit accepted plus in-flight and post-commit receipt plus applied plus telemetry intent each land in one fenced appendBatch (two fence acquisitions total) with one git tree read. Non-step commit paths keep delivered synchronous behavior."}
+  - {name: "docs-changeset-and-scope", readBy: ["pm", "doc-syncer", "readiness-reviewer", "reviewer"], text: "Active flags are contract, first-of-a-kind, thin-coverage and irreversible; removed and risks history is empty except RSK-01 and RSK-02. Seven docs are reconciled: feature-workflow-family.md, feature-commit-primitive.md, feature-state-layer.md, feature-telemetry-v2.md, feature-command-policy.md, the M6 step.md reference page and doc/guides/change-lifecycle.md. Changeset is .changeset/gh-543-step-done-latency-budget-minor.md with minor bumps for @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode. Rollback is a normal revert of the source, test, doc and changeset edits with no state schema or data migration; irreversible requires the materialized owner sign-off gate at PR-open. No prompt, agent, command definition or .jaiship/config.yaml edit. Tests extend existing suites only; commands are bun test over existing paths plus pnpm typecheck, and pnpm check is proven only through the ts-aggregate gate; inventory and content-inventory allowances cover the new adapter store and new exports. Proof obligations for AC-01 through AC-09 are expected red on base and the AC-10 ts-aggregate gate is expected green on base."}
