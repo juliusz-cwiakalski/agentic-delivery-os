@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-571"
-revision: 31
+revision: 32
 generatedBy: "contract revise@0.1.0"
 title: "Bound fresh lane provisioning by declared configuration"
 kind: "fix"
@@ -147,13 +147,13 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Wire lane provisioning bound and refusal summary"
-      goal: "Production dispatch provisioning passes the resolved lane.provisioningBoundMs as the single bound for both install-dependencies and build-gate-prerequisites instead of CLOSEOUT_OPERATION_TIMEOUT_MS, leaves that constant and every other use unchanged, keeps worktree-provision-refused and rollback semantics, and reports the applied bound, injected-clock elapsed time and a retry path in refusal detail."
+      goal: "Production dispatch provisioning passes the resolved lane.provisioningBoundMs as the per-child-step bound for install-dependencies and build-gate-prerequisites instead of CLOSEOUT_OPERATION_TIMEOUT_MS, leaves that constant, every other use, rollback semantics and core dispatch lease behavior unchanged, and reports the applied bound, injected-clock elapsed time and a retry path in refusal detail whose raise-the-bound advice appears only for a timedOut child."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
       paths:
         - "packages/cli/src/production.ts"
       steps:
         - id: "PH-02-S01"
-          action: "In packages/cli/src/production.ts update provisionWorktree inside dispatchComposition to pass timeoutMs: lane.provisioningBoundMs to provisionLaneWorktree and remove the now-unused CLOSEOUT_OPERATION_TIMEOUT_MS import; keep provisionLaneWorktree applying its one timeoutMs to both install-dependencies and build-gate-prerequisites spawn calls; capture provisioningStartedAtMs from nowMs() when fresh provisioning begins, compute elapsedMs = nowMs() - provisioningStartedAtMs on a child failure, and extend the worktree-provision-refused detail to include 'elapsed <elapsedMs> ms' and a retry path naming re-run of jaiship dispatch <ref> and raising lane.provisioning-bound while keeping the step label, timedOut/exit fact, '<timeoutMs> ms bound', bounded stderr tail, removeWorktree rollback for created worktrees and adopted-worktree exemption unchanged; touch no other CLOSEOUT_OPERATION_TIMEOUT_MS use and no core dispatch summary wrapper."
+          action: "In packages/cli/src/production.ts update provisionWorktree inside dispatchComposition to pass timeoutMs: lane.provisioningBoundMs to provisionLaneWorktree and remove the now-unused CLOSEOUT_OPERATION_TIMEOUT_MS import; keep provisionLaneWorktree applying its one timeoutMs to each of the install-dependencies and build-gate-prerequisites children (per child step, so the default worst case is about 2 x 120000 ms plus worktree add); capture provisioningStartedAtMs from nowMs() when fresh provisioning begins, compute elapsedMs = nowMs() - provisioningStartedAtMs on a child failure, and extend the worktree-provision-refused detail to include 'elapsed <elapsedMs> ms' and a retry path naming re-run of jaiship dispatch <ref> for every child failure, with the advice to raise lane.provisioning-bound included only when the child's ran.timedOut is true and omitted for a non-timeout exit failure, while keeping the step label, timedOut/exit fact, '<timeoutMs> ms bound', bounded stderr tail, removeWorktree rollback for created worktrees and adopted-worktree exemption unchanged; touch no other CLOSEOUT_OPERATION_TIMEOUT_MS use, no core dispatch lease behavior (packages/core/src/app/dispatch.ts stays unchanged) and no core dispatch summary wrapper."
           verify: [{cite: "cmd-typecheck"}, {cite: "cmd-lifecycle"}]
       verify: [{cite: "cmd-typecheck"}, {cite: "cmd-lifecycle"}]
       dependsOn: ["PH-01"]
