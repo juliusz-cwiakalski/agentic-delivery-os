@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-544"
-revision: 43
-generatedBy: "contract path-sync@0.1.0"
+revision: 44
+generatedBy: "contract revise@0.1.0"
 title: "Contract write-time impact scan names pinning tests and documents"
 kind: "feature"
 changeType: "feat"
@@ -310,7 +310,7 @@ work:
         - "doc/planning/oss-tooling/milestones/m1/commands/lint.md"
       steps:
         - id: "PH-03-S01"
-          action: "Reconcile the named pages: replace the broad stop-list derivation with the narrowed DEC-01 rule (locally declared exported symbols and three-or-more-segment dotted contractual-code literals from code, JSON/YAML values and backticked markdown, excluding local names/comments/prose/keys/re-export barrels, three-file ubiquity cutoff, measured 44-pin bound), state that declared source paths are read without the 256 KiB cap while corpus files keep 5000-file/256 KiB bounds, state ImpactScanDiagnostics rendered in the preflight impact detail and the non-gating change.impact.bounded lint warning, state the trimmed non-empty reason and shared impactInputOf/impactPinDetail helpers, retain work.impactAnswers, set/revise refusal change.impact.undeclared with zero bytes/no event/no commit, lint step 4 change.impact.undeclared and the eighth preflight impact check and impact category over the bounded offline corpus; update doc/00-index.md to eight ordered checks and the M1 lint page with change.impact.undeclared in the closed change rows; keep the prior required statements and count claims, including the 230/27/229 error table, consistent and preserve the count phrases landed in PH-02-S01."
+          action: "Reconcile named pages with narrowed DEC-01 (locally exported symbols + 3+-segment dotted contractual-code literals only; no locals/comments/prose/keys/re-export barrels; three-file cutoff; measured 44-pin bound), uncapped source reads with 5000-file/256 KiB corpus bounds, ImpactScanDiagnostics in preflight detail and non-gating change.impact.bounded lint warning, trimmed non-empty work.impactAnswers reasons, shared impactInputOf/impactPinDetail helpers, set/revise refusal change.impact.undeclared (zero bytes/no event/no commit), lint step 4 code, eighth preflight impact check/category; doc/00-index.md eight ordered checks, M1 lint closed change rows; keep prior claims and 230/27/229 counts."
           verify: [{cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-typecheck"}]
       dependsOn: ["PH-02"]

@@ -151,43 +151,26 @@ One pure validator runs inside the write transaction before commit for
   and checked with `validatePlanValue`).
 
 Every refusal writes zero bytes, appends no event and creates no commit. The
-gate reuses declared `change.*` codes and adds no schema field or error code of
-its own.
+invariant gate reuses declared `change.*` codes and adds no schema field or error
+code of its own; the separate impact hook declares `work.impactAnswers` and the
+one `change.impact.undeclared` row.
 
 ## Impact scan and typed answers
 
 For `contract set` and `contract revise` only, a second write-time hook after the
-invariant gate evaluates declared source paths against the bounded offline
-reverse index:
+invariant gate evaluates `impactInputOf(document)` with the injected `ImpactFacts`
+over the declared source paths and the bounded offline corpus:
 
 - A declared source path is an existing declared work path under `packages/`,
   `scripts/`, `schemas/` or `.opencode/` with a source-like extension (`.ts`,
   `.tsx`, `.js`, `.mjs`, `.cjs`, `.json`, `.yaml`, `.yml`, `.md`); absent or
   `edit: add` paths, shell or extensionless files and paths under `tests/` or
   `doc/` are skipped.
-- `sourceIdentifiersOf` extracts exported and declared symbols, code string
-  literals and dotted code literals, JSON/YAML keys and values, and backticked
-  markdown identifiers, excluding generic language and prose stop words and
-  tokens shorter than four characters.
-- Whole-token references are collected from `tests/**` and `doc/**` excluding
-  `doc/changes/**`, `doc/decisions/**`, `doc/inception/**` and
-  `doc/planning/**` except `doc/planning/oss-tooling/**`, bounded at 5000 files
-  and 256 KiB per file and skipping `node_modules`, `dist` and `.git`; pins sort
-  deterministically and collapse to one per source path and referring file named
-  by the lexicographically first linking identifier.
-- A pin is declared when its path appears in any effective phase or step work
-  path, any `proofs.tests` path or (for documents) `goal.docs`, and answered by
-  the optional closed `work.impactAnswers` array of `{ path, reason }` entries,
-  each a one-line path and a non-empty one-line reason (canonical emission emits
-  it after `work.phases` and `work.commands`, and `contract show` renders each
-  path and reason; an absent field leaves older contracts byte-identical and a
-  malformed entry is refused `change.schema.invalid` at its field).
-- An undeclared and unanswered pin refuses `change.impact.undeclared` with field
-  the pinning path and detail naming the declared source path and linking
-  identifier, writing zero bytes, appending no event and creating no commit.
-  `contract add`, `add-batch`, `classify`, `path-sync` and `state migrate` do not
-  run this refusal, lint change and preflight still check every stored contract,
-  and an absent impact fact skips only this check.
+- `sourceIdentifiersOf` derives only locally declared exported symbols (`export function`, `class`, `const`, `let`, `var`, `interface`, `type`, `enum` and local `export { ... }` lists without a `from` clause) from code files, and dotted contractual-code literals of three or more lowercase dot-separated segments from code string literals, JSON/YAML scalar values and backticked markdown outside fences; local names, comment text, prose, arbitrary quoted strings, arbitrary JSON/YAML keys and re-export barrel lists are never identifiers.
+- Whole-token references are collected from `tests/**` and `doc/**` excluding `doc/changes/**`, `doc/decisions/**`, `doc/inception/**` and `doc/planning/**` except `doc/planning/oss-tooling/**`; corpus files are bounded at 5000 files and 256 KiB per file while declared source paths are read without the 256 KiB cap, skipping `node_modules`, `dist` and `.git`; production tokenizes each corpus file once per composition into a cached token-to-files map; identifiers matching more than three corpus files are suppressed (the three-file ubiquity cutoff), and on this repository's 3,920-file corpus the measured bound is 44 pins across the fourteen declared source paths and at most 17 for any one path; pins sort deterministically and collapse to one per source path and referring file named by the lexicographically first linking identifier.
+- A pin is declared when its path appears in any effective phase or step work path, any `proofs.tests` path or (for documents) `goal.docs`, and answered by the optional closed `work.impactAnswers` array of `{ path, reason }` entries, each a one-line path and a trimmed non-empty one-line reason with no leading or trailing whitespace (the schema pattern requires a non-whitespace character without surrounding whitespace; empty, whitespace-only, leading/trailing-whitespace and multi-line reasons are refused `change.schema.invalid` at `work.impactAnswers[i].reason`; canonical emission emits the field after `work.phases` and `work.commands`, `contract show` renders each path and reason, and an absent field leaves older contracts byte-identical).
+- An undeclared and unanswered pin refuses `change.impact.undeclared` with field the pinning path and detail from the shared `impactPinDetail(pin)` helper naming the declared source path and linking identifier, writing zero bytes, appending no event and creating no commit. `contract add`, `add-batch`, `classify`, `path-sync` and `state migrate` do not run this refusal, lint change and preflight still check every stored contract, and an absent impact fact skips only this check.
+- The shared `impactInputOf`/`impactPinDetail` helpers and one answer type declaration aliased `ContractImpactAnswer`/`ImpactAnswer` keep the write refusal, lint finding and preflight miss identical. `ImpactFacts.diagnostics()` returns `ImpactScanDiagnostics { scannedFiles, truncated, skippedOversize }`; `lint change` renders truncation at the 5000-file cap and sorted oversized corpus skips as the non-gating `change.impact.bounded` warning at field `work`, and the preflight `impact` check renders the same bounds in its detail.
 
 ## Owner gates
 
