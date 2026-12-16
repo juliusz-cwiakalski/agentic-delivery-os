@@ -1,0 +1,72 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-549
+branch: fix/GH-549/dispatch-resume-after-consumed-sync
+base: main-tools
+status: FAIL
+summary: >-
+  The implementation itself matches AC-01..AC-03: claimQueueLease skips only the
+  consumed-iteration refusal when lane.resume is true, claimDispatchLease forwards it,
+  and createDispatchCommandRuntime/production derive resume from --resume-prompt plus a
+  resolved recorded lane; the four declared proof suites pass (21/21 and 106/106), typecheck
+  and doc-distribution pass. Two material gate failures stand: pnpm check fails at
+  format:check on two changed test files, and tests/structure/error-table.test.ts fails
+  five cases because the reconciled feature-result-contract error-table row no longer
+  matches the production ERROR_TABLE entry. One useful process finding records two
+  overview pages still stating the old unconditional refusal.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 1
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    finding_ref: RFIND-05
+    severity: high
+    confidence: high
+    category: format
+    location: tests/behaviour/dispatch-lane-sync-admission.test.ts:114
+    message: >-
+      pnpm check fails at format:check (biome format .) on tests/behaviour/dispatch-lane-sync-admission.test.ts:114
+      and tests/checks/doc-conformance.test.ts:4729/4734/4735, so the declared AC-05/PROOF-06
+      gate ts-aggregate exits 1 as delivered.
+    suggestion: >-
+      Run biome format --write on the two changed test files (by the coder through delivery)
+      and re-run pnpm check.
+    suppressed: false
+  - id: F-2
+    finding_ref: RFIND-06
+    severity: medium
+    confidence: high
+    category: process
+    location: doc/overview/architecture-overview.md:529
+    message: >-
+      Two current-truth overview pages outside the declared PH-02 scope still state the old
+      unconditional sync-iteration refusal: doc/overview/architecture-overview.md:529 and
+      doc/overview/glossary.md:588 contradict the new recorded-lane resume exemption.
+    suggestion: >-
+      Reconcile the two overview pages through doc-syncer or file a follow-up ticket naming
+      both files.
+    suppressed: false
+  - id: F-3
+    finding_ref: RFIND-07
+    severity: high
+    confidence: high
+    category: code
+    location: packages/core/src/contracts/error-table.ts:1560
+    message: >-
+      feature-result-contract.md changed the queue.sync-budget-exhausted row's hint and
+      summary, but ERROR_TABLE in packages/core/src/contracts/error-table.ts:1560-1563 still
+      has the old live-lane text; tests/structure/error-table.test.ts fails 5 cases with
+      hint/summary mismatch and the runtime row contradicts the reconciled spec.
+    suggestion: >-
+      Settle with PM/contract whether ERROR_TABLE moves to the fresh-dispatch wording or the
+      doc row is restored (NG-02 said no error-table row change), then make both sides agree
+      and re-run tests/structure/error-table.test.ts and pnpm check.
+    suppressed: false
+reviewed_at: 2026-12-15T20:55:00Z
+next_step: RETURN_TO_DELIVERY

@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import { type CliStreams, runCli } from "../../packages/cli/src/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
 import {
+  appendDispatchLaneSync,
   appendDispatchLaneWorktree,
   latestDispatchLaneWorktreeFor,
   readDispatchLanes,
@@ -322,6 +323,90 @@ describe("GH-495 TC-03 a worktree record recovers a dead CLI's lane and work", (
           ? latestDispatchLaneWorktreeFor(worktrees.records, ref)?.worktreePath
           : undefined,
       ).toBe(path);
+    } finally {
+      harness.dispose();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-549 TC-01 (AC-01) — a recorded-lane resume passes a consumed sync       */
+/* iteration while a fresh dispatch and a no-recorded-lane --resume-prompt    */
+/* stay refused.                                                              */
+/* ------------------------------------------------------------------------- */
+
+const laneSyncRecordFor = (ref: string) => ({
+  schema: "delivery.dispatch.lane-sync.v1" as const,
+  ref,
+  repository: "github.com/owner/repo",
+  branch: `feat/${ref}/x`,
+  baseRef: "main-tools",
+  baseHead: "1111111111111111111111111111111111111111",
+  headBefore: "2222222222222222222222222222222222222222",
+  outcome: "synced" as const,
+  headAfter: "3333333333333333333333333333333333333333",
+  iteration: 1,
+  recordedAt: DISPATCH_NOW,
+});
+
+describe("GH-549 TC-01 a consumed sync refuses fresh dispatch but admits a recorded-lane resume", () => {
+  test("fresh and no-recorded-lane refusals project lane:<ref>; iteration:1 and start no session, while recorded-lane resume resumes", async () => {
+    const ref = "GH-549";
+    const noLaneRef = "GH-551";
+    const harness = createParityHarness({
+      label: "gh549-resume-after-consumed-sync",
+      ref,
+      extraRefs: [noLaneRef],
+    });
+    try {
+      seedDispatchLane(harness.store, {
+        ref,
+        sessionId: "ses-549",
+        state: "terminal",
+        lastToken: "pr-open",
+        lastOutcome: "completed",
+      });
+      const firstSync = appendDispatchLaneSync(
+        harness.store,
+        "seed-gh549-sync",
+        laneSyncRecordFor(ref),
+      );
+      expect(firstSync.ok).toBe(true);
+      const secondSync = appendDispatchLaneSync(
+        harness.store,
+        "seed-gh551-sync",
+        laneSyncRecordFor(noLaneRef),
+      );
+      expect(secondSync.ok).toBe(true);
+
+      const fresh = await harness.run(["dispatch", ref, "--json"]);
+      expect(fresh.exit).toBe(1);
+      expect(fresh.envelope?.error?.code).toBe("queue.sync-budget-exhausted");
+      expect(fresh.envelope?.error?.summary).toBe(`lane:${ref}; iteration:1`);
+      expect(harness.guarded.spawns).toBe(0);
+      expect(harness.guarded.resumes).toBe(0);
+      expect(harness.observe().attempts).toHaveLength(0);
+
+      const noLane = await harness.run([
+        "dispatch",
+        noLaneRef,
+        "--resume-prompt",
+        "continue",
+        "--json",
+      ]);
+      expect(noLane.exit).toBe(1);
+      expect(noLane.envelope?.error?.code).toBe("queue.sync-budget-exhausted");
+      expect(String(noLane.envelope?.error?.summary ?? "")).toContain(`lane:${noLaneRef}`);
+      expect(harness.guarded.spawns).toBe(0);
+      expect(harness.guarded.resumes).toBe(0);
+      expect(harness.observe().attempts).toHaveLength(0);
+
+      const resumed = await harness.run(["dispatch", ref, "--resume-prompt", "continue", "--json"]);
+      expect(resumed.exit).toBe(0);
+      expect(resumed.envelope?.error?.code).not.toBe("queue.sync-budget-exhausted");
+      const observation = harness.observe();
+      expect(observation.resumes).toBeGreaterThan(0);
+      expect(observation.attempts.some((attempt) => attempt.ref === ref)).toBe(true);
     } finally {
       harness.dispose();
     }

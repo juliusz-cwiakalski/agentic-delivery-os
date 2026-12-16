@@ -2597,7 +2597,7 @@ describe("GH-350 phase 9 the remaining pages and the closed page set state the d
       }
       for (const phrase of row.required) {
         const injected = (page: string): string | undefined =>
-          page === row.page ? original.split(phrase).join("") : pageText(page);
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
         const found = gh350Phase9Violations(GH350_PHASE9_ROWS, injected).join("\n");
         if (!found.includes(`missing required phrase: ${phrase}`)) {
           failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
@@ -3607,7 +3607,7 @@ describe("GH-419 documentation truth: the live watch shapes and the currency key
       }
       for (const phrase of row.required) {
         const injected = (page: string): string | undefined =>
-          page === row.page ? original.split(phrase).join("") : pageText(page);
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
         const found = gh419Violations(GH419_ROWS, injected).join("\n");
         if (!found.includes(`missing required phrase: ${phrase}`)) {
           failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
@@ -4144,7 +4144,7 @@ describe("GH-517 TC-08 the current-truth surfaces state finalization durability"
       const original = pageText(row.page) ?? "";
       for (const phrase of row.required) {
         const injected = (page: string): string | undefined =>
-          page === row.page ? original.split(phrase).join("") : pageText(page);
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
         const found = gh517Violations(GH517_ROWS, injected).join("\n");
         if (!found.includes(`missing required phrase: ${phrase}`)) {
           failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
@@ -4238,7 +4238,7 @@ describe("GH-527 TC-08 current truth states additive capsule reads and seat ques
       const original = pageText(row.page) ?? "";
       for (const phrase of row.required) {
         const mutated = (page: string): string | undefined =>
-          page === row.page ? original.split(phrase).join("") : pageText(page);
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
         const found = gh527Violations(GH527_ROWS, mutated).join("\n");
         if (!found.includes(`missing required phrase: ${phrase}`)) {
           failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
@@ -4458,7 +4458,7 @@ describe("GH-526 TC-09 the current-truth surfaces state the write-time invariant
       const original = pageText(row.page) ?? "";
       for (const phrase of row.required) {
         const injected = (page: string): string | undefined =>
-          page === row.page ? original.split(phrase).join("") : pageText(page);
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
         const found = gh526Violations(GH526_ROWS, injected).join("\n");
         if (!found.includes(`missing required phrase: ${phrase}`)) {
           failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
@@ -5211,5 +5211,311 @@ describe("GH-467 TC-05 the current-truth pages state the twenty-five-job CI set"
       "does not place @delivery-os/mcp at minor",
     );
     expect(gh467ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+  });
+});
+
+type Gh549Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH549_PAGES = [
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/features/feature-queue-ready.md",
+  "doc/spec/features/feature-resident-daemon.md",
+  "doc/spec/nonfunctional.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/queue.md",
+  "doc/planning/oss-tooling/milestones/m2/commands/queue.md",
+  "doc/quality/test-specs/test-spec-dispatch-engine.md",
+  "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md",
+] as const;
+
+const GH549_ROWS: readonly Gh549Row[] = [
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "Recorded-lane resume predicate",
+      "`--resume-prompt` plus a resolved recorded lane carrying a session identity skips only the consumed-iteration refusal",
+      "a fresh dispatch keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` projected into `error.summary`",
+      "fresh dispatch of a ref that already consumed its own iteration is refused",
+      "unreadable-family fail-closed refusal",
+      "per-ref scope",
+      "unchanged error identity and table",
+      "no CLI help or grammar change",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-scheduling-engine.md",
+    required: [
+      "Recorded-lane resume predicate",
+      "the sync-iteration condition refuses a fresh dispatch when any record in the requesting ref's own",
+      "A recorded-lane resume skips only that consumed-iteration refusal",
+      "a fresh dispatch keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` projected into `error.summary`",
+      "unreadable-family fail-closed refusal",
+      "per-ref scope",
+      "unchanged error identity and table",
+      "no CLI help or grammar change",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: [
+      "| queue.sync-budget-exhausted | queue | user | false | not_landed | Wait for the named live lane's delivery to finish and its sync iteration to stop standing, or correct why it needed a second one, then retry; nothing was appended. | user-validation | A live lane already consumed its one sync iteration. |",
+      "`queue.sync-budget-exhausted` names the requesting ref with `lane:<ref>; iteration:<n>` projected into `error.summary` on a fresh dispatch whose requesting ref consumed its one sync iteration.",
+      "Recorded-lane resume predicate",
+      "unreadable-family fail-closed refusal",
+      "per-ref scope",
+      "unchanged error identity and table",
+      "no CLI help or grammar change",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-queue-ready.md",
+    required: [
+      "per-requesting-ref sync budget skipped only for a recorded-lane resume while a fresh dispatch keeps the refusal",
+      "`queue.sync-budget-exhausted` on a fresh dispatch, never another live ref's (a recorded-lane resume skips only that refusal)",
+      "Recorded-lane resume predicate",
+      "unreadable-family fail-closed refusal",
+      "per-ref scope",
+      "unchanged error identity and table",
+      "no CLI help or grammar change",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-resident-daemon.md",
+    required: [
+      "daemon and coordinator claims omit the resume fact and stay fresh",
+      "fresh dispatch whose requesting ref's own lane-sync family carries a consumed sync iteration",
+      "Recorded-lane resume predicate",
+      "unreadable-family fail-closed refusal",
+      "per-ref scope",
+      "unchanged error identity and table",
+      "no CLI help or grammar change",
+    ],
+  },
+  {
+    page: "doc/spec/nonfunctional.md",
+    required: [
+      "requesting ref's own sync iteration inside the claim",
+      "Recorded-lane resume predicate",
+      "unreadable-family fail-closed refusal",
+      "per-ref scope",
+      "unchanged error identity and table",
+      "no CLI help or grammar change",
+    ],
+  },
+  {
+    page: "doc/guides/engine-first-operations.md",
+    required: [
+      "A recorded-lane resume (`--resume-prompt` with a resolved recorded lane carrying a session identity) is admitted past the consumed sync iteration; a fresh dispatch keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` in `error.summary`.",
+      "The admission order, the unreadable-family fail-closed refusal, per-ref scope, and the error identity and table are unchanged, with no CLI help or grammar change.",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md",
+    required: [
+      "Recorded-lane resume predicate",
+      "on a fresh dispatch, never another live ref's (a recorded-lane resume skips only that refusal)",
+      "unreadable-family fail-closed refusal",
+      "per-ref scope",
+      "unchanged error identity and table",
+      "no CLI help or grammar change",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/queue.md",
+    required: [
+      "fresh dispatch detail `lane:<ref>; iteration:<n>`",
+      "the sync-iteration refusal applies to a fresh dispatch; a recorded-lane resume skips only that refusal",
+      "a fresh dispatch whose requesting ref consumed its own sync iteration (a recorded-lane resume skips only this refusal)",
+      "A recorded-lane resume predicate",
+      "no CLI help or grammar change",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m2/commands/queue.md",
+    required: [
+      "fresh dispatch's spent sync iteration refuse `queue.budget-unmet` and `queue.sync-budget-exhausted` (a recorded-lane resume skips only the consumed-iteration refusal",
+      "A fresh `dispatch <ref>` admission refused because the requesting ref already consumed its one sync iteration (a recorded-lane resume skips only this refusal)",
+      "no CLI help or grammar change",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-dispatch-engine.md",
+    required: [
+      "`queue.sync-budget-exhausted` on a fresh dispatch when any record in the requesting ref's own family carries `iteration`",
+      "the recorded-lane resume predicate (`--resume-prompt` plus a resolved recorded lane carrying a session identity) skipping only that refusal",
+      "unchanged admission order and per-ref scope",
+      "unchanged error identity and table with no CLI help or grammar change",
+    ],
+  },
+  {
+    page: "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md",
+    required: [
+      "Amended by GH-549: the sync-iteration refusal applies only to a fresh dispatch, keeping `queue.sync-budget-exhausted` with detail `lane:<ref>; iteration:<n>` projected into `error.summary`",
+      "recorded-lane resume (`--resume-prompt` plus a resolved recorded lane carrying a session identity) skips only that refusal",
+      "the error identity and table stay unchanged with no CLI help or grammar change",
+      "One completed merge per lane for its lifetime, and that bound is unchanged by GH-549",
+      "Amended by GH-549: a recorded-lane resume is admitted past a consumed sync iteration",
+      "the fresh-dispatch refusal is unchanged and still carries `lane:<ref>; iteration:<n>` in `error.summary`",
+      "GH-549 did not call this trigger",
+      "GH-549 leaves the one-completed-merge bound unchanged and does not call this trigger: there is no operator evidence",
+      "GH-549 keeps the one-completed-merge lifetime bound and records that the revisit trigger is not called for lack of operator evidence",
+    ],
+  },
+];
+
+const GH549_UNCONDITIONAL_CLAIMS: readonly RegExp[] = [
+  /a live lane (?:already )?consumed its (?:one )?sync iteration/i,
+  /a live lane that consumed its sync iteration refuses/i,
+  /the live lane that consumed its iteration/i,
+  /the sync iteration condition refuses a second lane when any record in a live lane/i,
+  /any record in a live lane's(?: `dispatch\.lane-sync`)? family carries/i,
+  /the requesting ref that already consumed its own iteration is refused a second lane/i,
+];
+
+const GH549_CROSS_REF_OVERCLAIMS: readonly RegExp[] = [
+  /consumed sync (?:iteration )?refuses another/i,
+  /any live (?:lane|ref)(?:'s)? consumed sync/i,
+  /another (?:live )?ref's consumed sync/i,
+  /a live lane's consumed sync refuses/i,
+];
+
+const flatDocText = (text: string): string => text.replace(/\s+/g, " ");
+
+const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const withoutPhrase = (text: string, phrase: string): string => {
+  const flexible = phrase
+    .split(/\s+/)
+    .map((part) => escapeRegex(part))
+    .join("\\s+");
+  return text.replace(new RegExp(flexible, "g"), "");
+};
+
+export const gh549Violations = (
+  rows: readonly Gh549Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH549_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-549 page set is not the declared twelve");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-549 TC-DOCREC-005 the current truth states the recorded-lane resume predicate and fresh-dispatch-only refusal", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the twelve declared pages are reconciled in both directions", () => {
+    expect(gh549Violations(GH549_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh549Violations(GH549_ROWS.slice(0, 11), pageText).join("\n")).toContain(
+      "is not the declared twelve",
+    );
+    const failures: string[] = [];
+    for (const row of GH549_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh549Violations(GH549_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("no declared page states an unconditional every-claim sync-iteration refusal or a cross-ref overclaim", () => {
+    for (const page of GH549_PAGES) {
+      const text = read(page)
+        .split("\n")
+        .filter((line) => !line.startsWith("| queue.sync-budget-exhausted |"))
+        .join("\n");
+      for (const pattern of GH549_UNCONDITIONAL_CLAIMS) {
+        expect(text, `${page}: ${pattern}`).not.toMatch(pattern);
+      }
+      for (const pattern of GH549_CROSS_REF_OVERCLAIMS) {
+        expect(text, `${page}: ${pattern}`).not.toMatch(pattern);
+      }
+    }
+  });
+
+  test("TDR-0080 D2 and D6 are amended with the unchanged one-completed-merge bound and revisit-trigger disposition", () => {
+    const text = read("doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md");
+    const d2 = text.slice(text.indexOf("### D2:"), text.indexOf("### D3:"));
+    const d6 = text.slice(text.indexOf("### D6:"), text.indexOf("### D7:"));
+    expect(d2).toContain(
+      "Amended by GH-549: the sync-iteration refusal applies only to a fresh dispatch",
+    );
+    expect(d2).toContain(
+      "a recorded-lane resume (`--resume-prompt` plus a resolved recorded lane carrying a session identity) skips only that refusal",
+    );
+    expect(d2).toContain("unchanged with no CLI help or grammar change");
+    expect(d6).toContain(
+      "One completed merge per lane for its lifetime, and that bound is unchanged by GH-549",
+    );
+    expect(d6).toContain(
+      "Amended by GH-549: a recorded-lane resume is admitted past a consumed sync iteration",
+    );
+    expect(d6).toContain(
+      "the fresh-dispatch refusal is unchanged and still carries `lane:<ref>; iteration:<n>` in `error.summary`",
+    );
+    expect(text).toContain("GH-549 did not call this trigger");
+    expect(text).toContain(
+      "GH-549 leaves the one-completed-merge bound unchanged and does not call this trigger: there is no operator evidence",
+    );
+    expect(text).toContain(
+      "GH-549 keeps the one-completed-merge lifetime bound and records that the revisit trigger is not called for lack of operator evidence",
+    );
+  });
+
+  test("the lockstep five-package minor changeset summarizes recorded-lane resume admission with unchanged fresh-dispatch refusal", () => {
+    const path = ".changeset/gh-549-dispatch-resume-after-consumed-sync-minor.md";
+    expect(existsSync(join(ROOT, path)), path).toBe(true);
+    const text = read(path);
+    for (const pkg of [
+      "@delivery-os/core",
+      "@delivery-os/adapters",
+      "@delivery-os/cli",
+      "@delivery-os/mcp",
+      "@delivery-os/opencode",
+    ]) {
+      expect(text, pkg).toContain(`"${pkg}": minor`);
+    }
+    const normalized = flatDocText(text);
+    expect(normalized).toContain("recorded lane to resume after its consumed sync iteration");
+    expect(normalized).toContain("fresh-dispatch refusal");
+    expect(normalized).toContain("queue.sync-budget-exhausted");
+    expect(normalized).toContain("`lane:<ref>; iteration:<n>`");
   });
 });

@@ -147,7 +147,7 @@ A refused second lane is one of four identities, and each names what to fix:
 | `queue.single-flight` (exit `1`) | The same work item already has a live lane; the envelope-root `detail.holder` names the holder. | Wait for that lane to end, or resume it instead of dispatching again. |
 | `queue.lease-conflict` (exit `1`) | The lane cap is full and this work item is not live. Above cap `1` the bounded detail reads `cap:<n>; live:<n>` and names the newest other-ref live lease. | Wait for a lane to end, raise `lane.max-concurrent-lanes` if the host can carry more, or close out a merged lane. |
 | `queue.budget-unmet` (exit `1`) | The declared budget cannot fund a further lane. The summary names the floor, the required total, and the declared balance or its absence. | Declare `lane.paid-balance` at least `lane.min-paid-balance-per-lane × (live + 1)`, or lower the floor. |
-| `queue.sync-budget-exhausted` (exit `1`) | A live lane already consumed its one sync iteration; the refusal names that lane. | Let that lane finish (its sync iteration is a whole-life fact), or correct why it needed a second one; there is no second merge per lane. |
+| `queue.sync-budget-exhausted` (exit `1`) | A fresh dispatch whose requesting ref already consumed its own sync iteration; the claim detail `lane:<ref>; iteration:<n>` projects into `error.summary`. | Resume the recorded lane with `--resume-prompt` (which skips only this refusal), or let the lane finish; there is no second merge per fresh lane claim. |
 
 At cap `1` no capacity text appears, so the delivered refusal is unchanged. Every
 refusal appends nothing, starts no session, and leaves no partial lease or
@@ -595,7 +595,13 @@ the paths and aborts the merge; an unmet merge precondition is the delivered
 `merge.transaction-aborted`; neither creates a pull request and neither consumes
 the lane's sync iteration. A lane whose tail stopped downstream re-enters at
 `sync <ref>`: a spent lane still fetches and answers `up-to-date` when its branch
-contains the base, and is refused only when a merge would be needed.
+contains the base, and is refused only when a merge would be needed. A
+recorded-lane resume (`--resume-prompt` with a resolved recorded lane carrying a
+session identity) is admitted past the consumed sync iteration; a fresh dispatch
+keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` in
+`error.summary`. The admission order, the unreadable-family fail-closed refusal,
+per-ref scope, and the error identity and table are unchanged, with no CLI help or
+grammar change.
 
 ## 6. Declared residuals
 
