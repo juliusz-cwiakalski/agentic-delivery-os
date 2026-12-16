@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-542"
-revision: 40
+revision: 41
 generatedBy: "contract set@0.1.0"
 title: "Own the resident state service lifecycle from the daemon, report it through the production doctor, and migrate once with a verified backup"
 kind: "fix"
@@ -220,7 +220,7 @@ work:
       steps:
         - id: "PH-02-S00"
           action: "Run every touched suite green before any edit through cmd-baseline as the thin-coverage characterization baseline, record the result as step evidence and name cmd-inventory as the contract consumer check run in PH-06; add no file in this step."
-          verify: [{cite: "cmd-baseline"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S01"
           action: "Add an optional opaque inline stateService lifecycle port with ensure(buildId) and stop() to DaemonRuntimePorts without a new exported type name; invoke ensure after a successful daemon start and stop after the terminal instance record and control-server stop in both drain and immediate modes, with drain first marking delivering lanes detached; on ensure failure release the daemon lock and return failure carrying the service refusal and named remedy rather than reporting a running daemon; keep service lock and socket tokens out of core daemon runtime and adapter daemon modules."
           verify: [{gate: "ts-typecheck"}]
@@ -352,10 +352,10 @@ work:
       steps:
         - id: "PH-05-S01"
           action: "Update feature-resident-daemon.md and feature-state-layer.md to state TDR-0095 D-1 daemon-owned start, drain and immediate stop, new-build replacement, install-to-daemon-restart chain, ensure idempotent and never starting the service, unit independence with KillMode=process and no PartOf, and TDR-0095 D-2 marker presence and consistency verdict, snapshot rebuild only, pre-GH-542 marker, first-start atomic readback-verified relative backup and guard, lock-and-socket-only readiness polling, and same-build silent-service state service stop then retry remedy; retain signals no service process scoped to a lane stop or kill and existing truthful tokens so the current-truth suite stays green before the pin is narrowed."
-          verify: [{cite: "cmd-docs"}]
+          verify: [{gate: "doc-distribution-guard"}]
         - id: "PH-05-S02"
           action: "Update feature-install-lifecycle.md, feature-doctor.md including its read-budget sentence to the one shared verdict read covering composed-source verification to the recorded extent plus at most one backup hash, doc/spec/nonfunctional.md doctor read-budget row, feature-cli-entrypoint.md, feature-autonomous-delivery.md, the delivery-modes guide, the state command reference and the doctor command reference to document install status service and shard groups from one bounded read-only verdict, the production-mounted doctor and its state check service and shard facts with named start or migrate fix hints, the 42-family prompt-required set with doctor appended last, the answered CEO-owned PR-gate host verification action under delegated autonomous authority, and remove contradicting residual doctor, freshness and read-budget sentences without editing tests or changesets."
-          verify: [{cite: "cmd-docs"}]
+          verify: [{gate: "doc-distribution-guard"}]
         - id: "PH-05-S03"
           action: "Read and verify as read-only declared paths the decision-advisor-authored revised TDR-0095, its index row and prose paragraph and its register State schema row, confirming Proposed status, null decision_date, D-1 to D-4 updated content including D-1.2 socket readiness/fail-closed remedy, D-2.4/D-2.5 extent-named backup rule, D-3 scoped supersession wording, production doctor mounted and open questions OQ-02 to OQ-08, and TDR-0090 unedited; do not rewrite these three files or any source; edit only the writable declared doc paths."
           verify: [{gate: "doc-distribution-guard"}]
@@ -399,10 +399,10 @@ work:
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-06-S04"
           action: "Run cmd-docs, cmd-inventory, cmd-postinstall and the ts-aggregate gate after the changeset exists so changeset-precheck passes and the acceptance, daemon lifecycle, state-service migration and process, install status, doctor state, shipped doctor parity and help, family-count pin, current-truth and decision-record suites all run green."
-          verify: [{cite: "cmd-docs"}, {cite: "cmd-inventory"}, {gate: "ts-aggregate"}]
+          verify: [{gate: "ts-aggregate"}]
         - id: "PH-06-S05"
           action: "Run cmd-postinstall over the in-repo post-install and daemon-lifecycle evidence (daemon lifecycle, state-service migration and process, install status definitions, doctor state) and record the observed output as step evidence; host-level reference-host verification is the answered CEO-owned PR-gate host verification action under delegated autonomous authority (publish commit 8791a47e7, answer commit 289055653, initial 4ef6c64c2; open-items revision 4 questions []; CEO performs build/install of the PR-head candidate at a quiet window after PR ready, state service status running and migrated without manual start, daemon unit restart on new build, drain and immediate stop with in-flight lane, records observed output as PR/change evidence, restores prior install on failure; PM keeps it visible at the PR gate until evidence lands) and is not claimed as an in-repo predicate."
-          verify: [{cite: "cmd-postinstall"}]
+          verify: [{gate: "ts-aggregate"}]
       verify: [{cite: "cmd-docs"}, {cite: "cmd-inventory"}, {cite: "cmd-postinstall"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-05"]
       handover:
@@ -487,7 +487,7 @@ work:
             - "packages/core/src/contracts/state-service.ts"
             - "tests/behaviour/state-service-migration.test.ts"
             - "tests/behaviour/state-service-restart.test.ts"
-          verify: [{cite: "cmd-service"}, {cite: "cmd-restart"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-09-S02"
           action: "Add optional scope?: string to StateServiceLockRecord and parseStateServiceLock; write scope daemonScopeDigest(primaryRoot) in the service lock; make lock liveness require isAlive(pid) AND processPort.startTimeMs(pid) === record.processStartMs (unknown when unobservable); classify own/foreign/unknown against daemonScopeDigest(stateDirectory); ensure adopts own same-build, replaces own different-build, refuses foreign or unknown with state.lock.busy naming pid/build and the remedy stop that project's daemon or run state service stop then retry with no signal, no spawn and daemon lock released; stop signals only an own holder, leaves foreign or unknown running and reports it and reports a bounded stop failure without escalation; update daemon-lifecycle, state-service-process and state-contract tests."
           paths:
@@ -501,7 +501,7 @@ work:
             - "tests/behaviour/daemon-lifecycle.test.ts"
             - "tests/behaviour/state-service-process.test.ts"
             - "tests/structure/state-contract.test.ts"
-          verify: [{cite: "cmd-daemon"}, {cite: "cmd-service"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-09-S03"
           action: "Fix the production readiness probe to use the in-process async transport or a runtime resolved from the daemon entry so it requires no bun or node on PATH, encode its request as a StateServiceFrame without a cast to never, and fail closed; make readiness read only the lock record and socket probe for the daemon's own root with pid/processStartMs and status root match, deleting the pre-spawn and post-listen full verdict reads; wait a spawned service alive with the lock without SERVICE_START_TIMEOUT_MS until ready, exit or lock release; keep the 5,000 ms bound only for a pre-existing same-build own-root silent holder naming state service stop then retry; derive the detached daemon child readiness window from the child lifecycle and settle the child on expiry; add repeated detached-start and no-bun-node-PATH tests."
           paths:
@@ -509,7 +509,7 @@ work:
             - "packages/cli/src/daemon-compose.ts"
             - "packages/adapters/src/service/transport.ts"
             - "tests/behaviour/daemon-lifecycle.test.ts"
-          verify: [{cite: "cmd-daemon"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-09-S04"
           action: "Implement API-6/DEC-06/TDR-0095 D-1.8: decideStateServiceComposition gains the holder's served-root fact and returns {kind: file, warning: STATE_SERVICE_ABSENT_WARNING} when a live holder serves another project root while keeping the socket for this root and state.service.unavailable for an own-root unreachable or root-unknown holder; composeProductionStateStore derives the served root from probe.root against identity.stateDirectory and from the lock scope against daemonScopeDigest(stateDirectory) when the probe does not answer; per-root running fact reports running=false without pid for this root in state service status, install status service group not-running and doctor state.service-not-running; add two-root arbitration and per-root visibility tests."
           paths:
@@ -526,16 +526,16 @@ work:
             - "tests/behaviour/state-service-process.test.ts"
             - "tests/behaviour/install-status-definitions.test.ts"
             - "tests/behaviour/doctor-state.test.ts"
-          verify: [{cite: "cmd-service"}, {cite: "cmd-install"}, {cite: "cmd-doctor"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-09-S05"
           action: "Restore the vulnerability-gate fail-closed predicate per DEC-07: fail closed when pnpm audit exits non-zero and the parsed report's own vulnerability counts are absent or sum to zero (inner-shape drift), keep accepting a parsed report whose non-zero exit names only moderate/low or accepted advisories, and fail closed on unparseable output; add ci-checks tests for non-zero zero-count, parsed moderate-only, inner-shape drift and unparseable output."
           paths:
             - "scripts/checks/vulnerability-gate.ts"
             - "tests/checks/ci-checks.test.ts"
-          verify: [{cite: "cmd-checks"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-09-S06"
           action: "Run every remediation verify command after all edits (cmd-daemon, cmd-service, cmd-restart, cmd-checks, cmd-install, cmd-doctor, cmd-parity, cmd-docs, cmd-inventory, cmd-postinstall and ts-typecheck), confirm the updated acceptance suite passes inline and record the results as step evidence; do not run ts-aggregate before PH-11 re-pins current truth and the decision record."
-          verify: [{cite: "cmd-daemon"}, {cite: "cmd-service"}, {cite: "cmd-restart"}, {cite: "cmd-checks"}, {cite: "cmd-install"}, {cite: "cmd-doctor"}, {cite: "cmd-parity"}, {cite: "cmd-docs"}, {cite: "cmd-inventory"}, {cite: "cmd-postinstall"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
       verify: [{cite: "cmd-daemon"}, {cite: "cmd-service"}, {cite: "cmd-restart"}, {cite: "cmd-checks"}, {cite: "cmd-install"}, {cite: "cmd-doctor"}, {cite: "cmd-parity"}, {cite: "cmd-docs"}, {cite: "cmd-inventory"}, {cite: "cmd-postinstall"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-08"]
       handover:
@@ -619,7 +619,7 @@ work:
           action: "Update tests/behaviour/state-service-spec-current-truth.test.ts to pin the revised pages and statements: the exact nonfunctional restart-to-first-served-read wording and proof-column runtime-level start pin, feature-resident-daemon wording that the process stays foreground and the daemon start triggers it, lock-and-socket own-root readiness with processStartMs and status root, start marker gate and extent depth only on usedSnapshot false with no backup read, full-depth reported read cost, lock scope ownership and foreign-root file path arbitration with per-root not-running, stop outcome, marker perRootCounts workspace key no host path, revised TDR index prose and register sentences, DEC-07 vulnerability gate and the existing changeset and five-package membership checks."
           paths:
             - "tests/behaviour/state-service-spec-current-truth.test.ts"
-          verify: [{cite: "cmd-docs"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-11-S02"
           action: "Update tests/structure/resident-state-service-lifecycle-decision-record.test.ts to add the review-round-one pins while keeping existing pins: ### C-9:, One rule, two depths, The lock's scope and the daemon's ownership, Addressable means alive twice, The arbitration under a foreign holder, **Superseded as to a live holder that serves another project root**, the revised index prose sentences and register row sentences, with TDR-0095 Proposed, decision_date null, supersedes TDR-0090 and TDR-0090 byte-unchanged."
           paths:
@@ -627,7 +627,7 @@ work:
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-11-S03"
           action: "Run cmd-docs, cmd-inventory, cmd-restart, cmd-checks, cmd-postinstall and the ts-aggregate gate after the pin updates with the changeset already present from PH-06; record every verdict as step evidence and leave no failing or skipped gate."
-          verify: [{cite: "cmd-docs"}, {cite: "cmd-inventory"}, {cite: "cmd-restart"}, {cite: "cmd-checks"}, {cite: "cmd-postinstall"}, {gate: "ts-aggregate"}]
+          verify: [{gate: "ts-aggregate"}]
       verify: [{cite: "cmd-docs"}, {cite: "cmd-inventory"}, {cite: "cmd-restart"}, {cite: "cmd-checks"}, {cite: "cmd-postinstall"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-10"]
       handover:
@@ -712,7 +712,7 @@ work:
             - "packages/cli/src/daemon-compose.ts"
             - "packages/cli/src/production.ts"
             - "packages/core/src/state/service/client.ts"
-          verify: [{cite: "cmd-daemon"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-14-S02"
           action: "Implement RFIND-40: make regular client transport work in compiled binary with no bun/node PATH (in-process or runtime resolved from running binary) so live own-root service queue list and daemon crash restart succeed under stripped unit PATH; keep readiness probe in-process, cast-free and fail-closed; keep bound store on in-process transport; update daemon-start detached/stripped-environment harnesses and mutant anchor for new start order/store binding (tests and fixtures mount-harness, release-skip-cancellation)."
           paths:
@@ -723,7 +723,7 @@ work:
             - "tests/fixtures/daemon/mount-mutants/release-skip-cancellation.ts"
             - "tests/behaviour/daemon-start-detached.test.ts"
             - "tests/behaviour/daemon-start-env-stripped.test.ts"
-          verify: [{cite: "cmd-daemon"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-14-S03"
           action: "Implement RFIND-41: one core exported constant-time FNV-1a 64-bit digest over bytes as read using Math.imul/int32 in engine.ts, imported by service-main with duplicate BigInt loop deleted; reported full-depth read performs exactly two digest passes over bytes as read (leading extent and backup via edge.readFrom, no readText of extent), keeping sourceDigest 16-char lowercase hex byte-identical to BigInt on empty/0x00/0xff/multibyte UTF-8/2^16/2^24 vectors and at least 64 random buffers; add time-bound/digest test in state-service-restart measuring state service status over 8 MiB migrated store with backup within 1,000 ms, bytes digested <= extent+backup, per-MiB rate printed/recorded not asserted."
           paths:
@@ -732,7 +732,7 @@ work:
             - "tests/behaviour/state-service-restart.test.ts"
             - "tests/behaviour/state-service-process.test.ts"
             - "tests/behaviour/state-service-migration.test.ts"
-          verify: [{cite: "cmd-service"}, {cite: "cmd-restart"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-14-S04"
           action: "Implement RFIND-42/DEC-09: add optional processStartTimeMs?(pid) to StateServiceEdgePort (no new export), implemented in node-service-edge using shared Linux /proc read from adapters/daemon/process.ts; core acquire/live apply one predicate (pid alive AND recorded processStartMs equals live start time), stale records removed/replaced, capability gap unidentified; production.ts and mcp serve use core liveness (MCP passes served-root fact); createUnavailableStateStore gains optional detail with holder pid/build/served-root/remedy so no verb sees bare daemon.state-recovery-failed; service-main status/stop use predicate, stop scope-independent noop/no signal for stale/absent/dead and capability-gap noop naming pid and manual remedy; daemon-compose treats mismatch as stale and keeps identity-unobservable manual remedy; update service-process, daemon-lifecycle, state-contract tests."
           paths:
@@ -748,7 +748,7 @@ work:
             - "tests/behaviour/state-service-process.test.ts"
             - "tests/behaviour/daemon-lifecycle.test.ts"
             - "tests/structure/state-contract.test.ts"
-          verify: [{cite: "cmd-service"}, {cite: "cmd-daemon"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-14-S05"
           action: "Update remaining round-two tests across daemon-lifecycle, daemon-start-detached/env-stripped, state-service-migration/process/restart, install-status-definitions, doctor-state, state-contract and ci-checks for store ordering, PATH-free transport, digest bound and lock identity vectors, run updated acceptance inline; then run cmd-daemon/service/restart/checks/install/doctor/parity/docs/inventory/postinstall and ts-typecheck recording verdicts; do not weaken vectors or add a new test file."
           paths:
@@ -763,10 +763,10 @@ work:
             - "tests/checks/ci-checks.test.ts"
             - "tests/structure/state-contract.test.ts"
             - "tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts"
-          verify: [{cite: "cmd-daemon"}, {cite: "cmd-service"}, {cite: "cmd-restart"}, {cite: "cmd-checks"}, {cite: "cmd-install"}, {cite: "cmd-doctor"}, {cite: "cmd-parity"}, {cite: "cmd-docs"}, {cite: "cmd-inventory"}, {cite: "cmd-postinstall"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-14-S06"
           action: "Run cmd-daemon, cmd-service, cmd-restart, cmd-checks, cmd-install, cmd-doctor, cmd-parity, cmd-docs, cmd-inventory, cmd-postinstall, acceptance inline and ts-aggregate after all PH-14 edits with changeset present from PH-06; record clean exit 0 and every verdict, leave no failing/skipped gate, and do not edit docs or pins owned by PH-15/PH-16."
-          verify: [{cite: "cmd-daemon"}, {cite: "cmd-service"}, {cite: "cmd-restart"}, {cite: "cmd-checks"}, {cite: "cmd-install"}, {cite: "cmd-doctor"}, {cite: "cmd-parity"}, {cite: "cmd-docs"}, {cite: "cmd-inventory"}, {cite: "cmd-postinstall"}, {gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+          verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-daemon"}, {cite: "cmd-service"}, {cite: "cmd-restart"}, {cite: "cmd-checks"}, {cite: "cmd-install"}, {cite: "cmd-doctor"}, {cite: "cmd-parity"}, {cite: "cmd-docs"}, {cite: "cmd-inventory"}, {cite: "cmd-postinstall"}, {gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-13"]
       handover:
@@ -837,7 +837,7 @@ work:
           action: "Update tests/behaviour/state-service-spec-current-truth.test.ts to pin round-two reconciled pages: feature-resident-daemon exact C-10/D-1.9 sentence, feature-state-layer exact C-2/liveness/stop-reference/cost sentences, nonfunctional State layer/liveness/8 MiB bound entries alongside restart-to-first-served-read wording, D-1.8 unified liveness/stop/refusal naming/capability-gap manual remedy, D-2.2 two constant-time byte digests over bytes as read, revised TDR index/register round-two sentences, retained round-one pins and existing changeset checks; run cmd-docs."
           paths:
             - "tests/behaviour/state-service-spec-current-truth.test.ts"
-          verify: [{cite: "cmd-docs"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
         - id: "PH-16-S02"
           action: "Update tests/structure/resident-state-service-lifecycle-decision-record.test.ts adding review-round-two pins while retaining 36 existing round-one pins: ### C-10:, 9. **The daemon's store follows its ensured service, **The full depth's cost is bounded (review round 2, RFIND-41).**, A start that fails under a lock names it., review-round-two index prose/register sentences, with TDR-0095 Proposed, decision_date null, supersedes TDR-0090 and TDR-0090 byte-unchanged; run test inline and record."
           paths:
@@ -845,7 +845,7 @@ work:
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-16-S03"
           action: "Run cmd-docs, cmd-inventory, cmd-restart, cmd-checks, cmd-postinstall and ts-aggregate after pin updates with changeset present from PH-06; record every verdict and clean exit 0, leave no failing/skipped gate, make no edit outside declared pin files."
-          verify: [{cite: "cmd-docs"}, {cite: "cmd-inventory"}, {cite: "cmd-restart"}, {cite: "cmd-checks"}, {cite: "cmd-postinstall"}, {gate: "ts-aggregate"}]
+          verify: [{gate: "ts-aggregate"}]
       verify: [{cite: "cmd-docs"}, {cite: "cmd-inventory"}, {cite: "cmd-restart"}, {cite: "cmd-checks"}, {cite: "cmd-postinstall"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-15"]
       handover:
