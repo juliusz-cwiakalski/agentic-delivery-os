@@ -2374,8 +2374,13 @@ describe("AC-07 data — the marker gate vectors and the lazy deleted-backup ver
 
         const doctor = await runProductionDoctor(ws);
         expect(doctor.state.verdict).toBe("fail");
-        expect(doctor.state.evidence.reasons).toContain("state.shard-not-migrated");
+        expect(doctor.state.detail).toContain("service running");
+        expect(doctor.state.detail).toContain("shard not-migrated");
         expect((doctor.state.fixHint ?? "").toLowerCase()).toContain("state service migrate");
+        expect(doctor.state.evidence.reasons).toContain("observed");
+        for (const reason of doctor.state.evidence.reasons) {
+          expect(DOCTOR_EVIDENCE_REASONS as readonly string[]).toContain(reason);
+        }
 
         const read = queryService(ws, {
           operation: "readRecords",
@@ -2668,8 +2673,13 @@ describe("AC-07 security/data — foreign-root arbitration, per-root running and
 
         const bDoctor = await runProductionDoctor(wsB);
         expect(bDoctor.state.verdict).toBe("fail");
-        expect(bDoctor.state.evidence.reasons).toContain("state.service-not-running");
+        expect(bDoctor.state.detail).toContain("service not-running");
+        expect(bDoctor.state.detail).toContain("shard migrated");
         expect((bDoctor.state.fixHint ?? "").toLowerCase()).toMatch(/state service start|daemon/u);
+        expect(bDoctor.state.evidence.reasons).toContain("observed");
+        for (const reason of bDoctor.state.evidence.reasons) {
+          expect(DOCTOR_EVIDENCE_REASONS as readonly string[]).toContain(reason);
+        }
 
         const bDaemon = await daemonStart(wsB);
         wsB.trackPid(daemonStartPid(bDaemon) ?? 0);
@@ -2696,7 +2706,7 @@ describe("AC-07 security/data — foreign-root arbitration, per-root running and
       const wsA = shared.wsA;
       const wsB = shared.wsB;
       seedLedger(wsA, [queueEntryRecord(1)]);
-      seedLedger(wsB, [queueEntryRecord(2)]);
+      seedLedger(wsB, [queueEntryRecord(1)]);
       const trap = spawnSilentProcess(wsA);
       if (trap.pid === undefined) throw new Error("fixture: silent holder spawn failed");
       const ownDigest = daemonScopeDigest(wsA.stateRoot);
