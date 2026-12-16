@@ -8,10 +8,27 @@
  * the two files stay separate.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  COMMAND_TELEMETRY_DIRECTORY,
+  commandTelemetryDirectory,
+  commandTelemetryFilePath,
+  createNodeCommandTelemetryStore,
+} from "../../packages/adapters/src/host/command-telemetry-store";
 import { runEntrypoint } from "../../packages/cli/src/entrypoint";
 import { createProductionComposer } from "../../packages/cli/src/production";
+import {
+  COMMAND_TELEMETRY_PARTS,
+  COMMAND_TELEMETRY_SCHEMA_ID,
+  STEP_DONE_FENCE_WAIT_MS,
+  STEP_DONE_PART_BOUNDS_MS,
+  STEP_DONE_TOTAL_BOUND_MS,
+} from "../../packages/core/src/contracts/index";
+import {
+  buildCommandTelemetryRecord,
+  evaluateCommandTelemetryBreaches,
+} from "../../packages/core/src/domain/step-state";
 import { makeTempRoot, removeRoot } from "../fixtures/state/harness";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
@@ -165,6 +182,166 @@ describe("AC-07 one telemetry entry per writing command; an unwritable artifact 
       expect(parsed.data).toBeDefined();
       // The artifact stayed a directory: the write failed harmlessly.
       expect(statSync(telemetryPath).isDirectory()).toBe(true);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+const commandTelemetryParts = {
+  admissionMs: 10,
+  stepRecordMs: 20,
+  stateWriteMs: 30,
+  commitHooksMs: 0,
+  commitLintMs: 40,
+  signingMs: 0,
+  remainderMs: 50,
+  telemetryRecordMs: 5,
+} as const;
+
+const commandTelemetryRecord = () =>
+  buildCommandTelemetryRecord({
+    command: "step done",
+    changeRef: "GH-999",
+    step: "PH-01-S01",
+    phase: "PH-01",
+    recordedAt: "2026-12-07T00:00:00.000Z",
+    parts: commandTelemetryParts,
+  });
+
+describe("GH-543 command telemetry bounds, record builder and host-local store", () => {
+  test("declared step done part bounds equal the table and sum to the total below 30000 ms", () => {
+    expect(COMMAND_TELEMETRY_SCHEMA_ID).toBe("delivery.command.telemetry.v1");
+    expect(COMMAND_TELEMETRY_PARTS).toEqual([
+      "admissionMs",
+      "stepRecordMs",
+      "stateWriteMs",
+      "commitHooksMs",
+      "commitLintMs",
+      "signingMs",
+      "remainderMs",
+      "telemetryRecordMs",
+    ]);
+    expect(STEP_DONE_PART_BOUNDS_MS).toEqual({
+      admissionMs: 2000,
+      stepRecordMs: 2000,
+      stateWriteMs: 6000,
+      commitHooksMs: 0,
+      commitLintMs: 15000,
+      signingMs: 0,
+      remainderMs: 3000,
+      telemetryRecordMs: 1000,
+    });
+    const sum = COMMAND_TELEMETRY_PARTS.reduce(
+      (total, part) => total + STEP_DONE_PART_BOUNDS_MS[part],
+      0,
+    );
+    expect(sum).toBe(STEP_DONE_TOTAL_BOUND_MS);
+    expect(STEP_DONE_TOTAL_BOUND_MS).toBe(29000);
+    expect(STEP_DONE_TOTAL_BOUND_MS).toBeLessThan(30000);
+    expect(STEP_DONE_FENCE_WAIT_MS).toBe(2500);
+    expect(STEP_DONE_FENCE_WAIT_MS * 2).toBeLessThanOrEqual(STEP_DONE_PART_BOUNDS_MS.stateWriteMs);
+  });
+
+  test("the builder computes totalMs, bounds and breaches over the eight parts", () => {
+    const within = commandTelemetryRecord();
+    expect(within.schemaId).toBe("delivery.command.telemetry.v1");
+    expect(within.command).toBe("step done");
+    expect(within.phase).toBe("PH-01");
+    expect(within.totalMs).toBe(155);
+    expect(within.bounds).toEqual({
+      ...STEP_DONE_PART_BOUNDS_MS,
+      totalMs: STEP_DONE_TOTAL_BOUND_MS,
+    });
+    expect(within.breaches).toEqual([]);
+    expect(
+      evaluateCommandTelemetryBreaches({ ...commandTelemetryParts, admissionMs: 2001 }, 2146),
+    ).toEqual(["admissionMs"]);
+    expect(evaluateCommandTelemetryBreaches(commandTelemetryParts, 29001)).toEqual(["totalMs"]);
+    const over = buildCommandTelemetryRecord({
+      command: "step done",
+      changeRef: "GH-999",
+      step: "PH-01-S01",
+      phase: "PH-01",
+      recordedAt: "2026-12-07T00:00:00.000Z",
+      parts: {
+        admissionMs: 0,
+        stepRecordMs: 0,
+        stateWriteMs: 0,
+        commitHooksMs: 1,
+        commitLintMs: 0,
+        signingMs: 1,
+        remainderMs: 0,
+        telemetryRecordMs: 0,
+      },
+    });
+    expect(over.breaches).toEqual(["commitHooksMs", "signingMs"]);
+  });
+
+  test("the host-local store round-trips a valid record and rejects malformed records", () => {
+    const root = makeTempRoot("command-telemetry-store");
+    try {
+      const store = createNodeCommandTelemetryStore(root, "GH-999");
+      expect(store.path).toBe(commandTelemetryFilePath(root, "GH-999"));
+      expect(commandTelemetryDirectory(root, "GH-999")).toBe(
+        join(root, COMMAND_TELEMETRY_DIRECTORY, "GH-999"),
+      );
+      const record = commandTelemetryRecord();
+      expect(store.append(record)).toEqual({ ok: true, path: store.path });
+      expect(statSync(store.path).mode & 0o777).toBe(0o600);
+      const read = store.read();
+      expect(read.ok).toBe(true);
+      if (!read.ok) return;
+      expect(read.records).toEqual([record]);
+
+      expect(store.append({ ...record, schemaId: "delivery.command.telemetry.v0" })).toMatchObject({
+        ok: false,
+        code: "command.telemetry.invalid",
+      });
+      const missingParts: Record<string, unknown> = { ...record.parts };
+      delete missingParts.admissionMs;
+      expect(store.append({ ...record, parts: missingParts })).toMatchObject({
+        ok: false,
+        code: "command.telemetry.invalid",
+      });
+      expect(
+        store.append({ ...record, parts: { ...record.parts, admissionMs: -1 } }),
+      ).toMatchObject({ ok: false, code: "command.telemetry.invalid" });
+      expect(
+        store.append({ ...record, parts: { ...record.parts, admissionMs: 1.5 } }),
+      ).toMatchObject({ ok: false, code: "command.telemetry.invalid" });
+      expect(store.append({ ...record, breaches: ["admissionMs"] })).toMatchObject({
+        ok: false,
+        code: "command.telemetry.invalid",
+      });
+      expect(
+        store.append({ ...record, bounds: { ...record.bounds, admissionMs: 1 } }),
+      ).toMatchObject({ ok: false, code: "command.telemetry.invalid" });
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("a missing state root or failed write is a disclosed non-gating refusal", () => {
+    const root = makeTempRoot("command-telemetry-failure");
+    try {
+      const record = commandTelemetryRecord();
+      const missingRoot = join(root, "missing-root");
+      const missingStore = createNodeCommandTelemetryStore(missingRoot, "GH-999");
+      expect(missingStore.append(record)).toMatchObject({
+        ok: false,
+        code: "state.root.missing",
+      });
+      expect(missingStore.read()).toMatchObject({ ok: false, code: "state.root.missing" });
+
+      const blockedRoot = join(root, "blocked-root");
+      mkdirSync(blockedRoot, { recursive: true });
+      writeFileSync(join(blockedRoot, COMMAND_TELEMETRY_DIRECTORY), "not a directory", "utf8");
+      const blockedStore = createNodeCommandTelemetryStore(blockedRoot, "GH-999");
+      expect(blockedStore.append(record)).toMatchObject({
+        ok: false,
+        code: "state.write.failed",
+      });
     } finally {
       removeRoot(root);
     }

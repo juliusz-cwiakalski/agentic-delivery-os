@@ -2470,6 +2470,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "citationParts",
     "deriveChangedLiterals",
     "deriveChangedLiteralsReport",
+    "recordedAdmissionDecision",
     "runPreflight",
     "typedBlockFactsOf",
   ],

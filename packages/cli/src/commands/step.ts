@@ -378,15 +378,6 @@ const doneHandler = async (
   }
   const read = runtime.read(changeRef);
   if (!read.ok) return refusalOf(read.code, read.detail);
-  // GH-436 DEC-15: the first step write of the delivery phase refuses while the
-  // admission preflight is red on the current base. A pass writes nothing.
-  if (runtime.admission !== undefined) {
-    const admitted = await runtime.admission(changeRef);
-    if (!admitted.ok) {
-      const finding = admitted.finding === undefined ? "" : `; finding ${admitted.finding}`;
-      return refusalOf(admitted.code, `${admitted.detail}${finding}`);
-    }
-  }
   const phaseId = phaseOfDeclaredStep(read.document, step);
   if (phaseId === undefined) {
     return refusalOf("change.schema.invalid", `the step ${step} is not declared by ${changeRef}`);
@@ -413,6 +404,16 @@ const doneHandler = async (
         nextCommand: nextAfter(changeRef, foldStepState(before.events).done, read.document),
       },
     };
+  }
+  // GH-543 DEC-01: an open step is admitted from the latest recorded
+  // change.preflight.v1 gate outcome; a red or absent outcome refuses before
+  // any write and executes no cited command. An already-done step returned above.
+  if (runtime.admission !== undefined) {
+    const admitted = await runtime.admission(changeRef);
+    if (!admitted.ok) {
+      const finding = admitted.finding === undefined ? "" : `; finding ${admitted.finding}`;
+      return refusalOf(admitted.code, `${admitted.detail}${finding}`);
+    }
   }
   const doneBefore = foldStepState(before.events).done;
   const doneSet = new Set(doneBefore);

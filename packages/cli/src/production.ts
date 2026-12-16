@@ -339,6 +339,7 @@ import {
   readQueueEntries,
   readQueueParks,
   readTelemetryAsyncIntent,
+  recordedAdmissionDecision,
   recordedGateOutcomeOf,
   recoverQueueParks,
   releaseLandedPeakParks,
@@ -372,7 +373,6 @@ import {
   runGateRun,
   runLaneSync,
   runObservationOf,
-  runPreflight,
   runStateApply,
   scopeProjectKey,
   type SeatBindingCoverage,
@@ -11388,9 +11388,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       };
       return total(located.folder);
     };
-    // GH-436 DEC-15: the admission guard runs the preflight again on the
-    // current base before the delivery state is reported and before the first
-    // step write. A pass writes no artifact byte; a miss carries its RFIND-.
+    // GH-543 DEC-01: step done admission reads the latest recorded
+    // change.preflight.v1 gate.outcome from the capsule events and never runs
+    // preflight or executes a cited command. alreadyDone is checked in step.ts
+    // before this admission callback runs.
     const admission = async (
       ref: string,
     ): Promise<
@@ -11402,15 +11403,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           readonly finding?: string;
         }
     > => {
-      const outcome = await runPreflight(preflightRuntime, ref);
-      return outcome.ok
-        ? { ok: true }
-        : {
-            ok: false,
-            code: outcome.code,
-            detail: outcome.detail,
-            ...(outcome.finding === undefined ? {} : { finding: outcome.finding }),
-          };
+      const events = readChangeEvents(ref);
+      if (!events.ok) return { ok: false, code: events.code, detail: events.detail };
+      return recordedAdmissionDecision({ changeRef: ref, events: events.events });
     };
     // GH-532 PH-03-S02 (API-4, OQ-01): resolve the compaction branch per
     // boundary scope and supply the host-local telemetry sink while leaving the

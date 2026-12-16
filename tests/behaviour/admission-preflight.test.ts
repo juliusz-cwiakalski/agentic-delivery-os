@@ -23,6 +23,7 @@ import type {
   ContractYamlPort,
 } from "../../packages/core/src/contracts/index";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
+import { recordedAdmissionDecision } from "../../packages/core/src/domain/preflight";
 import { SYNTHETIC_BRAND } from "../golden/helpers";
 
 const port: ContractYamlPort = {
@@ -100,6 +101,7 @@ const stepRuntime = (
         readonly finding?: string;
       },
   appends: string[],
+  events: readonly CapsuleEvent[] = [],
 ): StepCommandRuntime => {
   let counter = 0;
   return {
@@ -107,7 +109,7 @@ const stepRuntime = (
     read: () => ({ ok: true, ref: "GH-999", document: documentOf() }),
     events: () => ({
       ok: true,
-      events: [],
+      events: [...events],
       folder: "tmp/fixture",
       file: "tmp/fixture/events.jsonl",
     }),
@@ -218,5 +220,127 @@ describe("TC-22 admission preflight", () => {
 
     expect(outcome.error).toBeUndefined();
     expect(outcome.data?.state).toBe("preflight");
+  });
+});
+
+const gateOutcomeEvent = (
+  sequence: number,
+  gates: readonly Readonly<Record<string, unknown>>[],
+): CapsuleEvent => ({
+  schemaId: "delivery.capsule.event.v3",
+  sequence,
+  eventKey: `gate-outcome-${String(sequence)}`,
+  workItemRef: "GH-999",
+  runId: "preflight",
+  kind: "gate.outcome",
+  writer: "verify",
+  occurredAt: "2026-12-07T00:00:00.000Z",
+  payload: {
+    gateSet: "change.preflight.v1",
+    headSha: "abc123",
+    gates: [...gates],
+  },
+});
+
+describe("GH-543 recorded-outcome step done admission", () => {
+  test("green and skipped recorded gates admit without any cited command", () => {
+    const decision = recordedAdmissionDecision({
+      changeRef: "GH-999",
+      events: [
+        gateOutcomeEvent(1, [
+          { gateId: "citations", verdict: "pass", reason: "noted" },
+          { gateId: "commands", verdict: "pass", reason: "clean" },
+          { gateId: "typed-block", verdict: "skipped", reason: "noted" },
+        ]),
+      ],
+    });
+    expect(decision).toEqual({ ok: true });
+  });
+
+  test("a red recorded gate refuses naming gate id, reason, deterministic RFIND- and preflight next command", () => {
+    const events = [
+      gateOutcomeEvent(1, [
+        { gateId: "citations", verdict: "pass", reason: "noted" },
+        { gateId: "commands", verdict: "miss", reason: "cited command exited 1" },
+      ]),
+    ];
+    const first = recordedAdmissionDecision({ changeRef: "GH-999", events });
+    const second = recordedAdmissionDecision({ changeRef: "GH-999", events });
+    expect(first.ok).toBe(false);
+    if (first.ok) return;
+    expect(first.code).toBe("change.ref.unresolved");
+    expect(first.detail).toContain("commands");
+    expect(first.detail).toContain("cited command exited 1");
+    expect(first.detail).toContain("jaiship preflight GH-999");
+    expect(first.finding).toMatch(/^RFIND-[0-9]{2}$/u);
+    expect(second).toEqual(first);
+  });
+
+  test("the latest recorded preflight outcome decides over an earlier one", () => {
+    const greenThenRed = recordedAdmissionDecision({
+      changeRef: "GH-999",
+      events: [
+        gateOutcomeEvent(1, [{ gateId: "citations", verdict: "pass", reason: "noted" }]),
+        gateOutcomeEvent(2, [{ gateId: "gates", verdict: "miss", reason: "gate missing" }]),
+      ],
+    });
+    expect(greenThenRed.ok).toBe(false);
+
+    const redThenGreen = recordedAdmissionDecision({
+      changeRef: "GH-999",
+      events: [
+        gateOutcomeEvent(1, [{ gateId: "gates", verdict: "miss", reason: "gate missing" }]),
+        gateOutcomeEvent(2, [{ gateId: "gates", verdict: "pass", reason: "clean" }]),
+      ],
+    });
+    expect(redThenGreen).toEqual({ ok: true });
+  });
+
+  test("an absent recorded outcome refuses change.ref.unresolved naming preflight", () => {
+    const decision = recordedAdmissionDecision({
+      changeRef: "GH-999",
+      events: [event("intake"), event("contract")],
+    });
+    expect(decision.ok).toBe(false);
+    if (decision.ok) return;
+    expect(decision.code).toBe("change.ref.unresolved");
+    expect(decision.detail).toContain("jaiship preflight GH-999");
+  });
+
+  test("an already-done step returns alreadyDone before admission is invoked", async () => {
+    const appends: string[] = [];
+    let admissionCalls = 0;
+    const doneEvent: CapsuleEvent = {
+      schemaId: "delivery.capsule.event.v3",
+      sequence: 1,
+      eventKey: "PH-01-S01:done",
+      workItemRef: "GH-999",
+      runId: "step-write",
+      kind: "step.done",
+      writer: "step",
+      occurredAt: "2026-12-07T00:00:00.000Z",
+      payload: { step: "PH-01-S01", phase: "PH-01", role: "coder" },
+    };
+    const definition = createStepCommandDefinition(
+      stepRuntime(
+        async () => {
+          admissionCalls += 1;
+          return MISS;
+        },
+        appends,
+        [doneEvent],
+      ),
+    );
+    const outcome = (await definition.handler({
+      positionals: ["done", "GH-999", "PH-01-S01"],
+      flags: { "--role": "coder" },
+      brand: SYNTHETIC_BRAND,
+    })) as unknown as Outcome;
+
+    expect(outcome.error).toBeUndefined();
+    expect(outcome.data?.alreadyDone).toBe(true);
+    expect(outcome.data?.appended).toBe(false);
+    expect(admissionCalls).toBe(0);
+    expect(appends).toEqual([]);
   });
 });

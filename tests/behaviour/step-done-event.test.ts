@@ -179,6 +179,35 @@ describe("TC-08 a step done appends one event and leaves the contract byte-ident
     expect(data.appended).toBe(false);
   });
 
+  test("a done step short-circuits before admission and lands no commit or append", async () => {
+    const h = harness();
+    await run(h, "done");
+    const commitsBefore = h.commits.length;
+    const eventsBefore = h.events.length;
+    let admissionCalls = 0;
+    const withAdmission: Harness = {
+      ...h,
+      runtime: {
+        ...h.runtime,
+        admission: () => {
+          admissionCalls += 1;
+          return {
+            ok: false,
+            code: "change.ref.unresolved",
+            detail: "the recorded preflight outcome is red",
+            finding: "RFIND-01",
+          };
+        },
+      },
+    };
+    const again = await run(withAdmission, "done");
+    expect(again.error).toBeUndefined();
+    expect((again.data as Record<string, unknown>).alreadyDone).toBe(true);
+    expect(admissionCalls).toBe(0);
+    expect(h.commits).toHaveLength(commitsBefore);
+    expect(h.events).toHaveLength(eventsBefore);
+  });
+
   test("a reopen marks the step pending and the next done reuses the identifier", async () => {
     const h = harness();
     await run(h, "done");

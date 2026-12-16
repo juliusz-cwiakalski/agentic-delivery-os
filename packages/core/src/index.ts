@@ -1741,6 +1741,8 @@ export {
   type PreflightTypedBlockCheck,
   type PreflightTypedBlockFacts,
   type PreflightTypedBlockState,
+  type RecordedAdmissionDecision,
+  recordedAdmissionDecision,
   type ProjectedEvent,
   type ProjectionWatermarkEntry,
   type PruneCandidateDecision,

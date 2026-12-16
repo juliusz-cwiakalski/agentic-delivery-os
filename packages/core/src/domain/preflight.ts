@@ -23,6 +23,7 @@
  * module's.
  */
 import {
+  type CapsuleEvent,
   CONTRACT_MAX_BYTES,
   type ContractCommandSlot,
   type ContractDocument,
@@ -42,6 +43,7 @@ import {
   parseContractValue,
 } from "./contract-document.js";
 import { mechanicalFinding } from "./contract-write.js";
+import { type RecordedGateOutcome, recordedGateOutcomeOf } from "./gate-reuse.js";
 
 /** The one gate-set identity a `preflight` run records (EVT-GATE-OUTCOME). */
 export const PREFLIGHT_GATE_SET = "change.preflight.v1" as const;
@@ -273,6 +275,114 @@ export type PreflightOutcome =
       readonly writtenBytes: 0;
       readonly report: PreflightReport;
     };
+
+/** One recorded-outcome admission decision: admit or an actionable refusal. */
+export type RecordedAdmissionDecision =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly code: string;
+      readonly detail: string;
+      readonly finding?: string;
+    };
+
+const isRecordValue = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const gatePassesAdmission = (verdict: unknown): boolean =>
+  verdict === "pass" || verdict === "green" || verdict === "skipped";
+
+/**
+ * Decide step done admission from the latest recorded `change.preflight.v1`
+ * gate outcome only (GH-543 DEC-01, API-3).
+ *
+ * All recorded gates pass, are green or are skipped: admit. A non-passing gate
+ * refuses with its recorded gate id, its recorded reason, a deterministic
+ * mechanical RFIND- and the next command `jaiship preflight <ref>`. No matching
+ * recorded outcome refuses `change.ref.unresolved` naming that command. The
+ * decision reads capsule events alone and executes no cited command.
+ */
+export const recordedAdmissionDecision = (input: {
+  readonly changeRef: string;
+  readonly events: readonly CapsuleEvent[];
+}): RecordedAdmissionDecision => {
+  let latest: RecordedGateOutcome | undefined;
+  let malformed = false;
+  for (const event of input.events) {
+    if (event.kind !== "gate.outcome") continue;
+    if (!isRecordValue(event.payload)) continue;
+    if (event.payload.gateSet !== PREFLIGHT_GATE_SET) continue;
+    const outcome = recordedGateOutcomeOf(event.payload);
+    if (outcome === undefined || outcome.gateSet !== PREFLIGHT_GATE_SET) {
+      latest = undefined;
+      malformed = true;
+      continue;
+    }
+    latest = outcome;
+    malformed = false;
+  }
+  const nextCommand = `jaiship preflight ${input.changeRef}`;
+  if (malformed) {
+    const gateId = "gate.outcome";
+    const reason = "the recorded preflight outcome is malformed";
+    const finding = mechanicalFinding({
+      check: `${PREFLIGHT_GATE_SET}:admission`,
+      subject: gateId,
+      section: reason,
+    });
+    return {
+      ok: false,
+      code: "change.ref.unresolved",
+      detail: `the latest recorded preflight outcome for ${input.changeRef} is not green at gate ${gateId}: ${reason}; next: ${nextCommand}`,
+      finding,
+    };
+  }
+  if (latest === undefined) {
+    return {
+      ok: false,
+      code: "change.ref.unresolved",
+      detail: `no recorded ${PREFLIGHT_GATE_SET} gate outcome exists for ${input.changeRef}; next: ${nextCommand}`,
+    };
+  }
+  const nonPassing = latest.gates.find((gate) => !gatePassesAdmission(gate.verdict));
+  if (latest.gates.length === 0) {
+    const gateId = "gates";
+    const reason = "no gates were recorded";
+    const finding = mechanicalFinding({
+      check: `${PREFLIGHT_GATE_SET}:admission`,
+      subject: gateId,
+      section: reason,
+    });
+    return {
+      ok: false,
+      code: "change.ref.unresolved",
+      detail: `the latest recorded preflight outcome for ${input.changeRef} is red at gate ${gateId}: ${reason}; next: ${nextCommand}`,
+      finding,
+    };
+  }
+  if (nonPassing === undefined) return { ok: true };
+  const gateId =
+    typeof nonPassing.gateId === "string" && nonPassing.gateId.length > 0
+      ? nonPassing.gateId
+      : "gate";
+  const reason =
+    typeof nonPassing.reason === "string" && nonPassing.reason.length > 0
+      ? nonPassing.reason
+      : typeof nonPassing.verdict === "string"
+        ? nonPassing.verdict
+        : "non-passing verdict";
+  const finding = mechanicalFinding({
+    check: `${PREFLIGHT_GATE_SET}:admission`,
+    subject: gateId,
+    section: reason,
+  });
+  return {
+    ok: false,
+    code: "change.ref.unresolved",
+    detail: `the latest recorded preflight outcome for ${input.changeRef} is red at gate ${gateId}: ${reason}; next: ${nextCommand}`,
+    finding,
+  };
+};
 
 /** A literal nothing shorter than this is worth searching. */
 const MIN_LITERAL_LENGTH = 4;

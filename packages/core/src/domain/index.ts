@@ -1076,6 +1076,8 @@ export {
   type PreflightTypedBlockCheck,
   type PreflightTypedBlockFacts,
   type PreflightTypedBlockState,
+  type RecordedAdmissionDecision,
+  recordedAdmissionDecision,
   runPreflight,
   typedBlockFactsOf,
 } from "./preflight.js";
