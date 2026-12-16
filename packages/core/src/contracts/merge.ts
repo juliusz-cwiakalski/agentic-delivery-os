@@ -160,6 +160,38 @@ export const MERGE_EVIDENCE_ATTEMPT_LIMIT = 5 as const;
 export const HELD_EVIDENCE_REFRESH_MS = 300_000 as const;
 /** The retro window held-landing listing cap. */
 export const RETRO_MAX_HELD_EPISODES = 100 as const;
+/** The workflow-run attempts-list reads reserved inside the 9-request share. */
+export const MERGE_EVIDENCE_ATTEMPTS_LIST_READS = 3 as const;
+/** The workflow-run attempt jobs reads reserved inside the 9-request share. */
+export const MERGE_EVIDENCE_JOBS_READS = 5 as const;
+
+/** One normalized workflow-run attempt job/check state (GH-568 API-10). */
+export type MergeWorkflowRunJob = {
+  readonly name: string;
+  readonly status: string;
+  readonly conclusion?: string;
+};
+
+/** One normalized evaluated-head workflow-run attempt (GH-568 API-10). */
+export type MergeWorkflowRunAttempt = {
+  readonly workflowName: string;
+  readonly runId: string;
+  readonly runAttempt: number;
+  readonly status: string;
+  readonly conclusion?: string;
+  readonly jobs: readonly MergeWorkflowRunJob[];
+};
+
+/** The bounded normalized workflow-run/attempt evidence for one head (API-10). */
+export type MergeWorkflowRunEvidence = {
+  readonly runs: readonly MergeWorkflowRunAttempt[];
+  readonly workflowStartFailed: boolean;
+  readonly startupFailureWorkflows: readonly string[];
+  readonly rerunPassedChecks: readonly string[];
+  readonly pageItemCount: number;
+  readonly truncated: boolean;
+  readonly requestsUsed: number;
+};
 
 /**
  * The closed waiver refusal vocabulary, including the four CI-failure waiver

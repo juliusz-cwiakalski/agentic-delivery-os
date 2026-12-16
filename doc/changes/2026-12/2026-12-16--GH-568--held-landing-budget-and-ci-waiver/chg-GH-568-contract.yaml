@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-568"
-revision: 20
+revision: 21
 generatedBy: "contract path-sync@0.1.0"
 title: "A held landing has a time budget and a non-own CI failure can be waived with a fix-ticket record"
 kind: "feature"
@@ -326,6 +326,8 @@ work:
         - "packages/core/src/domain/merge-transaction.ts"
         - "tests/behaviour/workflow-next-output.test.ts"
         - "tests/behaviour/dispatch-lane-push-command.test.ts"
+        - "tests/fixtures/verify-gates/production-composition.ts"
+        - "tests/fixtures/merge/production-composition.ts"
       steps:
         - id: "PH-03-S01"
           action: "Implement the pure evaluator pass over injected clock, store, workflow-state, open-request and own evidence-read ports: evaluated head is open request sourceHeadSha, at PR tail equal to pushed dispatch.lane-push head; eligibility needs workflow state pr, open request at that head and observed red check-run or API-10 startup_failure; records are merge.gate-verification.v1 with matching headSha and ci-green fail, and workflow-start:<workflowName> with class infrastructure; first red anchors heldSince, unchanged red appends nothing, a new head starts an episode, green appends one cleared record, unavailable neither appends nor clears, and observedAt cache suppresses reads within 300000 ms."

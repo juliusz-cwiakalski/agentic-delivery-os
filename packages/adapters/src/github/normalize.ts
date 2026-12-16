@@ -279,6 +279,89 @@ export const normalizeCheckRuns = (
   return { ok: true, value: { items: runs, pageItemCount } };
 };
 
+/** One normalized workflow run from the GitHub actions runs surface. */
+export type NormalizedWorkflowRun = {
+  readonly id: string;
+  readonly name: string;
+  readonly runAttempt: number;
+  readonly status: string;
+  readonly conclusion?: string;
+  readonly headSha?: string;
+  readonly createdAt?: string;
+  readonly updatedAt?: string;
+};
+
+/** One normalized job/check from an attempt jobs page. */
+export type NormalizedWorkflowJob = {
+  readonly name: string;
+  readonly status: string;
+  readonly conclusion?: string;
+};
+
+export const normalizeWorkflowRunPage = (
+  payload: unknown,
+): ProviderReadResult<{ readonly items: readonly NormalizedWorkflowRun[]; readonly totalCount: number }> => {
+  if (!isRecord(payload) || !Array.isArray(payload.workflow_runs)) {
+    return providerPayloadFailure("GitHub workflow-runs payload has no workflow_runs array");
+  }
+  const items: NormalizedWorkflowRun[] = [];
+  for (const entry of payload.workflow_runs) {
+    if (!isRecord(entry)) return providerPayloadFailure("GitHub workflow run is not an object");
+    const id = identityField(entry, "id");
+    const name = stringField(entry, "name");
+    const status = stringField(entry, "status");
+    if (id === undefined || name === undefined || status === undefined) {
+      return providerPayloadFailure("GitHub workflow run is missing id/name/status");
+    }
+    const attemptNumber = typeof entry.run_attempt === "number" && Number.isFinite(entry.run_attempt)
+      ? Math.max(1, Math.trunc(entry.run_attempt))
+      : 1;
+    const conclusion = stringField(entry, "conclusion");
+    const headSha = stringField(entry, "head_sha");
+    const createdAt = stringField(entry, "created_at");
+    const updatedAt = stringField(entry, "updated_at");
+    items.push({
+      id,
+      name,
+      runAttempt: attemptNumber,
+      status,
+      ...(conclusion === undefined ? {} : { conclusion }),
+      ...(headSha === undefined ? {} : { headSha }),
+      ...(createdAt === undefined ? {} : { createdAt }),
+      ...(updatedAt === undefined ? {} : { updatedAt }),
+    });
+  }
+  const totalCount =
+    typeof payload.total_count === "number" && Number.isFinite(payload.total_count)
+      ? Math.max(0, Math.trunc(payload.total_count))
+      : items.length;
+  return { ok: true, value: { items, totalCount } };
+};
+
+export const normalizeWorkflowJobPage = (
+  payload: unknown,
+): ProviderReadResult<{ readonly items: readonly NormalizedWorkflowJob[]; readonly totalCount: number }> => {
+  if (!isRecord(payload) || !Array.isArray(payload.jobs)) {
+    return providerPayloadFailure("GitHub workflow jobs payload has no jobs array");
+  }
+  const items: NormalizedWorkflowJob[] = [];
+  for (const entry of payload.jobs) {
+    if (!isRecord(entry)) return providerPayloadFailure("GitHub workflow job is not an object");
+    const name = stringField(entry, "name");
+    const status = stringField(entry, "status");
+    if (name === undefined || status === undefined) {
+      return providerPayloadFailure("GitHub workflow job is missing name/status");
+    }
+    const conclusion = stringField(entry, "conclusion");
+    items.push({ name, status, ...(conclusion === undefined ? {} : { conclusion }) });
+  }
+  const totalCount =
+    typeof payload.total_count === "number" && Number.isFinite(payload.total_count)
+      ? Math.max(0, Math.trunc(payload.total_count))
+      : items.length;
+  return { ok: true, value: { items, totalCount } };
+};
+
 const relationKindFor = (nativeType: string): WorkItemRelation["relationKind"] | undefined => {
   switch (nativeType) {
     case "blocks":

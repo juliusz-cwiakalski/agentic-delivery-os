@@ -1728,6 +1728,8 @@ export type VerifyGatesRuntimeOptions = {
   readonly capsule?: CapsuleProducerPort;
   /** The lifecycle quality-gates recorder seam (GH-517 API-2). */
   readonly qualityGates?: VerifyGatesCommandRuntime["qualityGates"];
+  /** The non-gating held-landing evaluator hook (GH-568). */
+  readonly afterBatteryEvaluation?: VerifyGatesCommandRuntime["afterBatteryEvaluation"];
   /**
    * The additive cross-repository seam (GH-310 F-3, F-6): the declared member
    * read plus the injected landing/review observations. Absent keeps the
@@ -1910,6 +1912,9 @@ export const createVerifyGatesCommandRuntime = (
     ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
     ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
     ...(options.qualityGates === undefined ? {} : { qualityGates: options.qualityGates }),
+    ...(options.afterBatteryEvaluation === undefined
+      ? {}
+      : { afterBatteryEvaluation: options.afterBatteryEvaluation }),
     ...(options.members === undefined ? {} : { members: options.members }),
     ...(options.readSuiteMap === undefined ? {} : { readSuiteMap: options.readSuiteMap }),
     ...(options.readShape === undefined ? {} : { readShape: options.readShape }),

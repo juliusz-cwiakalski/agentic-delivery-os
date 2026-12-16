@@ -313,6 +313,16 @@ export type MergeTransactionPorts = {
    */
   readonly land: (input: MergeDeliveryRequestInput) => Promise<MergeLandResult>;
   readonly deleteBranch: (input: { readonly branch?: string }) => Promise<"ok" | "failed">;
+  /**
+   * The non-gating held-landing evaluator hook (GH-568 API-07): invoked when
+   * this merge observes a recorded `ci-green` gate-verification failure at the
+   * request head. Absent keeps the delivered behavior; a hook failure never
+   * changes the merge outcome.
+   */
+  readonly afterRecordedCiGreenFailure?: (input: {
+    readonly changeRef: string;
+    readonly headSha: string;
+  }) => Promise<void> | void;
 };
 
 /** The resolved configuration the transaction consumes. */
@@ -1478,6 +1488,13 @@ export const runMergeTransaction = async (input: {
   const recordedCiFailure =
     recordedCi !== undefined && recordedCi.verdict !== "pass" ? recordedCi : undefined;
   if (recordedCiFailure !== undefined) {
+    if (ports.afterRecordedCiGreenFailure !== undefined) {
+      try {
+        await ports.afterRecordedCiGreenFailure({ changeRef, headSha: head });
+      } catch {
+        // The held-landing evaluator hook is non-gating on the merge outcome.
+      }
+    }
     const entry = config.gateSet.enforcedMergeEntries.find(
       (candidate) => candidate.id === "ci-green",
     );

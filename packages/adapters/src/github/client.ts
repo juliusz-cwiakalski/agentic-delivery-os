@@ -16,8 +16,15 @@ import {
   type DeliveryRequest,
   type DeliveryStateAlias,
   type ExternalSystemInstance,
+  MERGE_EVIDENCE_ATTEMPT_LIMIT,
+  MERGE_EVIDENCE_ATTEMPTS_LIST_READS,
+  MERGE_EVIDENCE_JOBS_READS,
+  MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET,
+  MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT,
   type MergeDeliveryRequestInput,
   type MergeDeliveryRequestOutcome,
+  type MergeWorkflowRunAttempt,
+  type MergeWorkflowRunEvidence,
   type MilestoneAttachedItem,
   type MilestoneRecord,
   type MilestoneState,
@@ -45,6 +52,8 @@ import {
   normalizePullRequest,
   normalizeReviewThreads,
   normalizeThreadResolution,
+  normalizeWorkflowJobPage,
+  normalizeWorkflowRunPage,
   normalizeWorkItemObservation,
 } from "./normalize.js";
 import {
@@ -136,6 +145,16 @@ export type GithubClient = {
   ) => Promise<
     ProviderReadResult<{ readonly items: readonly PipelineRun[]; readonly pageItemCount: number }>
   >;
+  /**
+   * The additive bounded workflow-run attempt evidence read (GH-568 API-10):
+   * one runs-list request, at most three prioritized-run attempts-list
+   * requests and at most five attempt jobs reads inside its nine-request share.
+   */
+  readonly readWorkflowRunEvidence: (
+    commitSha: string,
+    limit?: number,
+    options?: { readonly failingChecks?: readonly string[] },
+  ) => Promise<ProviderReadResult<MergeWorkflowRunEvidence>>;
   readonly listWorkItems: (
     limit: number,
   ) => Promise<
@@ -531,6 +550,190 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
     }
   };
 
+  const readWorkflowRunEvidence = async (
+    commitSha: string,
+    limit: number = MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT,
+    options?: { readonly failingChecks?: readonly string[] },
+  ): Promise<ProviderReadResult<MergeWorkflowRunEvidence>> => {
+    if (mapFailure !== undefined) return mapFailure;
+    const runLimit = Math.max(
+      1,
+      Math.min(
+        Number.isFinite(limit) ? Math.trunc(limit) : MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT,
+        MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT,
+      ),
+    );
+    let requestsUsed = 0;
+    const runsResponse = await get(
+      `${repositoryPath}/actions/runs?head_sha=${encodeURIComponent(commitSha)}&per_page=${encodeURIComponent(String(runLimit))}`,
+    );
+    requestsUsed += 1;
+    if (!runsResponse.ok) return runsResponse;
+    const runsPage = normalizeWorkflowRunPage(runsResponse.value.body);
+    if (!runsPage.ok) return runsPage;
+    const evaluatedRuns = runsPage.value.items.filter(
+      (run) => run.headSha === undefined || run.headSha === commitSha,
+    );
+    let truncated =
+      runsPage.value.totalCount > evaluatedRuns.length || evaluatedRuns.length > runLimit;
+    const boundedRuns = evaluatedRuns.slice(0, runLimit);
+    const failingNames = (options?.failingChecks ?? [])
+      .map((name) => name.trim())
+      .filter((name) => name.length > 0);
+    const priorityOf = (run: (typeof boundedRuns)[number]): number =>
+      failingNames.some(
+        (name) =>
+          name === run.name ||
+          name.startsWith(`${run.name} /`) ||
+          name.startsWith(`${run.name}/`) ||
+          name.startsWith(`${run.name} `),
+      )
+        ? 0
+        : 1;
+    const prioritized = boundedRuns
+      .map((run, index) => ({ run, index }))
+      .sort((left, right) => {
+        const priority = priorityOf(left.run) - priorityOf(right.run);
+        if (priority !== 0) return priority;
+        const leftAt = left.run.updatedAt ?? left.run.createdAt ?? "";
+        const rightAt = right.run.updatedAt ?? right.run.createdAt ?? "";
+        if (leftAt !== rightAt) return leftAt < rightAt ? 1 : -1;
+        return left.index - right.index;
+      })
+      .map((entry) => entry.run);
+    const startupNames = new Set<string>();
+    for (const run of boundedRuns) {
+      if (run.conclusion === "startup_failure") startupNames.add(run.name);
+    }
+    type AttemptFetch = {
+      readonly attempt: number;
+      readonly status: string;
+      readonly conclusion?: string;
+      readonly jobs: readonly {
+        readonly name: string;
+        readonly status: string;
+        readonly conclusion?: string;
+      }[];
+    };
+    const attemptsByRunId = new Map<string, AttemptFetch[]>();
+    let attemptsReads = 0;
+    let jobsReads = 0;
+    let stoppedOnBudget = false;
+    for (const run of prioritized) {
+      if (
+        attemptsReads >= MERGE_EVIDENCE_ATTEMPTS_LIST_READS ||
+        requestsUsed >= MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET
+      ) {
+        truncated = true;
+        break;
+      }
+      const attemptsResponse = await get(
+        `${repositoryPath}/actions/runs/${encodeURIComponent(run.id)}/attempts?per_page=${encodeURIComponent(String(MERGE_EVIDENCE_ATTEMPT_LIMIT))}`,
+      );
+      requestsUsed += 1;
+      attemptsReads += 1;
+      if (!attemptsResponse.ok) return attemptsResponse;
+      const attemptsPage = normalizeWorkflowRunPage(attemptsResponse.value.body);
+      if (!attemptsPage.ok) return attemptsPage;
+      if (attemptsPage.value.totalCount > MERGE_EVIDENCE_ATTEMPT_LIMIT) truncated = true;
+      const listedAttempts =
+        attemptsPage.value.items.length > 0 ? attemptsPage.value.items : [run];
+      for (const attempt of listedAttempts) {
+        if (attempt.conclusion === "startup_failure") startupNames.add(attempt.name);
+      }
+      const selectedAttempts = [...listedAttempts]
+        .sort((left, right) => right.runAttempt - left.runAttempt)
+        .slice(0, MERGE_EVIDENCE_ATTEMPT_LIMIT);
+      const fetched: AttemptFetch[] = [];
+      for (const attempt of selectedAttempts) {
+        if (
+          jobsReads >= MERGE_EVIDENCE_JOBS_READS ||
+          requestsUsed >= MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET
+        ) {
+          truncated = true;
+          stoppedOnBudget = true;
+          break;
+        }
+        const jobsResponse = await get(
+          `${repositoryPath}/actions/runs/${encodeURIComponent(run.id)}/attempts/${encodeURIComponent(String(attempt.runAttempt))}/jobs?per_page=100`,
+        );
+        requestsUsed += 1;
+        jobsReads += 1;
+        if (!jobsResponse.ok) return jobsResponse;
+        const jobsPage = normalizeWorkflowJobPage(jobsResponse.value.body);
+        if (!jobsPage.ok) return jobsPage;
+        if (jobsPage.value.totalCount > jobsPage.value.items.length) truncated = true;
+        fetched.push({
+          attempt: attempt.runAttempt,
+          status: attempt.status,
+          ...(attempt.conclusion === undefined ? {} : { conclusion: attempt.conclusion }),
+          jobs: jobsPage.value.items,
+        });
+      }
+      attemptsByRunId.set(run.id, fetched);
+      if (stoppedOnBudget) break;
+    }
+    if (prioritized.length > attemptsReads) truncated = true;
+    const rerunPassedChecks = new Set<string>();
+    for (const fetched of attemptsByRunId.values()) {
+      const ordered = [...fetched].sort((left, right) => left.attempt - right.attempt);
+      const firstFailure = new Map<string, number>();
+      for (const attempt of ordered) {
+        for (const job of attempt.jobs) {
+          if (
+            job.conclusion === "failure" ||
+            job.conclusion === "timed_out" ||
+            job.conclusion === "action_required"
+          ) {
+            if (!firstFailure.has(job.name)) firstFailure.set(job.name, attempt.attempt);
+          } else if (job.conclusion === "success") {
+            const failedAt = firstFailure.get(job.name);
+            if (failedAt !== undefined && attempt.attempt > failedAt) {
+              rerunPassedChecks.add(job.name);
+            }
+          }
+        }
+      }
+    }
+    const runs: MergeWorkflowRunAttempt[] = prioritized.flatMap((run) => {
+      const fetched = attemptsByRunId.get(run.id);
+      if (fetched === undefined || fetched.length === 0) {
+        return [
+          {
+            workflowName: run.name,
+            runId: run.id,
+            runAttempt: run.runAttempt,
+            status: run.status,
+            ...(run.conclusion === undefined ? {} : { conclusion: run.conclusion }),
+            jobs: [],
+          },
+        ];
+      }
+      return [...fetched]
+        .sort((left, right) => right.attempt - left.attempt)
+        .map((attempt) => ({
+          workflowName: run.name,
+          runId: run.id,
+          runAttempt: attempt.attempt,
+          status: attempt.status,
+          ...(attempt.conclusion === undefined ? {} : { conclusion: attempt.conclusion }),
+          jobs: attempt.jobs,
+        }));
+    });
+    return {
+      ok: true,
+      value: {
+        runs,
+        workflowStartFailed: startupNames.size > 0,
+        startupFailureWorkflows: [...startupNames],
+        rerunPassedChecks: [...rerunPassedChecks],
+        pageItemCount: runsPage.value.items.length,
+        truncated,
+        requestsUsed,
+      },
+    };
+  };
+
   const writer = (result: ProviderReadResult<unknown>): ProviderWriteResult =>
     result.ok ? { ok: true, value: undefined } : result;
 
@@ -559,6 +762,8 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
       if (!response.ok) return response;
       return normalizeCheckRuns(response.value.body, context, commitSha);
     },
+    readWorkflowRunEvidence: (commitSha, limit, options) =>
+      readWorkflowRunEvidence(commitSha, limit, options),
     listWorkItems: async (limit) => {
       if (mapFailure !== undefined) return mapFailure;
       const response = await get(

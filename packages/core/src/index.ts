@@ -378,6 +378,24 @@ export {
   sessionRecordFrom,
   stateServiceUnitName,
 } from "./app/index.js";
+export {
+  deriveCiFailureEvidence,
+  evaluateHeldLanding,
+  failingChecksOfPage,
+  isGreenCheckRunPage,
+  type HeldLandingAppendResult,
+  type HeldLandingCheckRunPage,
+  type HeldLandingCheckRunsRead,
+  type HeldLandingEvaluationInput,
+  type HeldLandingEvaluationOutcome,
+  type HeldLandingEvaluationPorts,
+  type HeldLandingEvaluationResult,
+  type HeldLandingEvidenceDerivation,
+  type HeldLandingOpenRequest,
+  type HeldLandingOpenRequestsRead,
+  type HeldLandingRecordsRead,
+  type HeldLandingWorkflowEvidenceRead,
+} from "./app/index.js";
 // The co-built sync-record-plus-async-intent seam (GH-490 API-3).
 export {
   type AppendWithEffectsInput,
@@ -2400,6 +2418,8 @@ export {
   CI_FAILURE_CLASSIFIER_BASES,
   HELD_EVIDENCE_REFRESH_MS,
   MERGE_EVIDENCE_ATTEMPT_LIMIT,
+  MERGE_EVIDENCE_ATTEMPTS_LIST_READS,
+  MERGE_EVIDENCE_JOBS_READS,
   MERGE_EVIDENCE_MAX_REQUESTS,
   MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET,
   MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT,
@@ -2415,6 +2435,9 @@ export {
   type MergeHeldLandingRecord,
   type MergeHeldLandingStatus,
   type MergeHeldLandingWake,
+  type MergeWorkflowRunAttempt,
+  type MergeWorkflowRunEvidence,
+  type MergeWorkflowRunJob,
 } from "./contracts/index.js";
 export { envRecordNameForAgent } from "./provider/profile-env-record.js";
 // GH-299: the verified metrics read composition over the delivered seams.

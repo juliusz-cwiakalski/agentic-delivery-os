@@ -197,6 +197,16 @@ export type VerifyGatesCommandRuntime = {
   readonly capsule?: CapsuleProducerPort;
   /** The lifecycle quality-gates recorder seam; absent means not composed. */
   readonly qualityGates?: VerifyGatesQualityRuntime;
+  /**
+   * The non-gating post-evaluation held-landing hook (GH-568): invoked once
+   * after the battery verification record is appended, on every outcome. A
+   * hook failure never changes the verify-gates outcome.
+   */
+  readonly afterBatteryEvaluation?: (input: {
+    readonly changeRef: string;
+    readonly headSha: string;
+    readonly overall: string;
+  }) => Promise<void> | void;
 };
 
 /** Append one `gate.outcome` event; never changes the primary outcome (F-2). */
@@ -624,6 +634,17 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
       headSha: record.headSha,
       gates: evaluated.gates,
     });
+    if (runtime.afterBatteryEvaluation !== undefined) {
+      try {
+        await runtime.afterBatteryEvaluation({
+          changeRef: ref,
+          headSha: record.headSha,
+          overall: evaluated.overall,
+        });
+      } catch {
+        // The held-landing evaluator is non-gating on the verify outcome.
+      }
+    }
     if (evaluated.overall === "pass") {
       const data: Record<string, unknown> = {
         schemaVersion: VERIFY_GATES_SCHEMA_VERSION,
