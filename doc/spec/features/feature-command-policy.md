@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-COMMAND-POLICY
 status: Current
 created: 2026-12-04
-last_updated: 2026-12-10
+last_updated: 2026-12-16
 owners: ["engineering"]
 service: delivery-os
-summary: "The command policy every cited command runs under: the per-repository argument-vector allowlist read from the merge base, no shell, a `cwd` confined to the worktree, a minimal credential-free environment, egress denied by default, no raw-API subcommand, a payload cap, the tracker hint that binds a tracker-origin command to a known gate or an existing test path, an origin on every command, and the reviewer's bundle of every command with its origin and result; the `change.command.not-allowed` refusal with its deterministic policy decision id, the checks that consume it, and the confined runner that executes an allowed vector once."
+summary: "The command policy every cited command runs under: the per-repository argument-vector allowlist read from the merge base, no shell, a `cwd` confined to the worktree, a minimal credential-free environment, egress denied by default, no raw-API subcommand, a payload cap, the tracker hint that binds a tracker-origin command to a known gate or an existing test path, an origin on every command, and the reviewer's bundle of every command with its origin and result; the `change.command.not-allowed` refusal with its deterministic policy decision id, the checks that consume it, the confined runner that executes an allowed vector once, and the recorded-outcome `step done` admission boundary that executes no cited command inline."
 links:
-  related_changes: ["GH-435", "GH-437"]
+  related_changes: ["GH-435", "GH-437", "GH-543"]
   decisions: ["ODR-0003"]
   contracts:
     - "packages/core/src/domain/command-policy.ts"
@@ -100,6 +100,14 @@ The policy is a pure function in the contracts-and-domain tier. It is consumed b
 
 Because one module decides and one runner executes, the policy has one home, the decision is testable without a process, and the executing adapter cannot drift from the decision it consumes.
 
+### Step done admission executes no cited command
+
+`step done` admission does not run the command-policy runner or any cited command inline. For an open step it reads the latest recorded `change.preflight.v1` `gate.outcome` from the capsule events: an outcome whose gates are all `pass` or `skipped` admits; a recorded non-passing gate refuses with the recorded gate id, its recorded reason, a deterministic mechanical `RFIND-` derived from the recorded gate and the next command `jaiship preflight <ref>`; an absent outcome refuses `change.ref.unresolved` naming `jaiship preflight <ref>`; a malformed outcome refuses naming `gate.outcome` and `jaiship preflight <ref>`. `alreadyDone` is checked before admission, so a rerun of a done step returns `alreadyDone: true` with `appended: false` and performs no admission, commitlint, hook, signing or commit work, and no cited suite runs. The cited commands of the contract run only when the caller invokes `preflight` or another declared consumer such as `obligation mutate`. The rendered step verify verdicts are executor-attested: verification is backed by the recorded preflight outcome, coder and step evidence including inline acceptance and verify runs recorded in step evidence and handovers, `verify gates` re-verification on a moved base, the merge transaction freshness rule, CI `ts-aggregate` and post-merge checks, and the workflow completion guards.
+
+That same `step done` call returns an additive `data.telemetry` record under `delivery.command.telemetry.v1` with the eight-part split `admissionMs` 2000, `stepRecordMs` 2000, `stateWriteMs` 6000, `commitHooksMs` 0, `commitLintMs` 15000, `signingMs` 0, `remainderMs` 3000 and `telemetryRecordMs` 1000, `totalMs` bounded at 29000 ms below the 30000 ms median budget and the 90000 ms p90 target, `bounds` and `breaches` naming any part or `totalMs` over its bound. The commitlint probe default timeout is 15000 ms with the timeout detail `commitlint could not be executed: timeout after 15000 ms` and no retry loop. Each step done fence acquisition waits at most `STEP_DONE_FENCE_WAIT_MS` 2500 ms within `stateWriteMs` 6000 ms; hooks and signing are bypassed with `--no-verify` and `--no-gpg-sign` and report zero duration; commit telemetry is deferred to one async outbox intent drained idempotently; and the commit effect closes in at most two fenced `appendBatch` state writes with one tree read. A pre-commit fence refusal leaves no partial state or commit; a post-commit fence refusal leaves the already-landed commit with the state closure atomic and recoverable. The record is appended best-effort to `<projectStateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl`; an append or validation failure is non-gating with `recorded: false` and a disclosure.
+
+**Step done boundary.** Recorded-outcome admission executes no inline cited command execution; `alreadyDone` is checked before admission; rendered step verify verdicts are executor-attested with preflight, coder/step evidence, verify gates and the merge transaction backing verification; the eight-part `delivery.command.telemetry.v1` split reports bounds and breaches; commitlint keeps its 15000 ms default timeout; the 2500 ms per-batch fence wait bound (`STEP_DONE_FENCE_WAIT_MS`) sits within `stateWriteMs` 6000 ms; hooks and signing are bypassed with zero hook and signing bypass durations; commit telemetry is async; and two-batch state closure lands in at most two fenced `appendBatch` state writes with one tree read.
+
 ### 4.2 Core Components & Directory Structure
 
 | Path | Component | Responsibility |
@@ -162,6 +170,7 @@ The refusal reason set is closed: `origin-absent`, `argv-empty`, `shell-vector`,
 ### 5.1 Security & Privacy
 
 - **No shell and no ambient environment.** The vector is never a command string and the child receives only the declared, credential-free names.
+- **Step done admission never starts a process.** It reads only the capsule events and the stored contract, so no cited suite or commitlint child runs unless the commit itself invokes the bounded commitlint probe; hooks and signing are bypassed with `--no-verify` and `--no-gpg-sign` with zero reported duration.
 - **The allowlist cannot be widened by the change under test.** It is read from the merge base, and an unresolvable base or absent declaration yields an empty list.
 - **Egress is denied by default.** A per-contract egress allowlist exists as a declared seam, and the repository declares none.
 - **No raw API and a capped payload.** An arbitrary endpoint/verb subcommand and a bare URL token are refused; the send size is capped rather than truncated.

@@ -82,14 +82,48 @@ Each state's exit guard is a set of named facts, including `flagsConfirmed` and
 red or unknown guard records nothing.
 
 A recorded completion is durable and is cleared by `workflow reopen` or the one late flag-confirmation reopen below.
-`workflow next` never re-runs `preflight <ref>`: at `preflight` it completes over
+`workflow next` never re-runs the check: at `preflight` it completes over
 the recorded `change.preflight.v1` outcome, so a passing preflight recorded
 before a base move still completes; at `gates` it completes over the recorded
 `delivery.quality-gates.v1` outcome and names
 `verify gates <ref> --quality-gates` while none is recorded; at `preflight` with
 an unconfirmed active flag it names `contract classify <ref> --confirm`. Only
-the `step done` write keeps its admission guard. Re-verification on a moved base
-belongs to `verify gates` and the merge transaction.
+the `step done` write keeps its declared admission guard: for an open step it
+reads the latest recorded `change.preflight.v1` gate outcome and executes no
+cited command inline, admitting all `pass` or `skipped` gates, refusing a
+recorded non-passing outcome with the recorded gate id, its reason, a
+deterministic mechanical `RFIND-` and `jaiship preflight <ref>`, and refusing
+an absent outcome `change.ref.unresolved` naming `jaiship preflight <ref>`.
+`alreadyDone` is checked before admission, so a done-step rerun returns
+`alreadyDone: true` with `appended: false` and performs no admission,
+commitlint, hook, signing or commit work. Rendered step verify verdicts are
+executor-attested and verification stays backed by the recorded preflight
+outcome, coder and step evidence including inline acceptance and verify runs
+recorded in step evidence and handovers, `verify gates` re-verification on a
+moved base, the merge transaction freshness rule, CI `ts-aggregate` and
+post-merge checks, and these workflow completion guards. Step done also returns
+an additive `delivery.command.telemetry.v1` record with the eight-part split
+`admissionMs` 2000, `stepRecordMs` 2000, `stateWriteMs` 6000, `commitHooksMs` 0,
+`commitLintMs` 15000, `signingMs` 0, `remainderMs` 3000 and
+`telemetryRecordMs` 1000, `totalMs` bounded at 29000 ms below the 30000 ms
+median budget and 90000 ms p90 target, `bounds` and a `breaches` array naming
+any part or `totalMs` over its bound. The commitlint default timeout is 15000 ms
+and a timeout reports `commitlint could not be executed: timeout after 15000 ms`
+as a bounded `commit.commitlint-failed` refusal with no retry loop. Each step
+done fence acquisition waits at most `STEP_DONE_FENCE_WAIT_MS` 2500 ms within
+`stateWriteMs` 6000 ms; hooks and signing are bypassed with `--no-verify` and
+`--no-gpg-sign` and report zero duration; commit telemetry is deferred to one
+async outbox intent drained idempotently; and step done closes its commit
+effect in at most two fenced `appendBatch` state writes with one tree read. A
+pre-commit fence refusal leaves no partial state or commit; a post-commit fence
+refusal leaves the already-landed commit with the state closure atomic and
+recoverable. The record is appended best-effort under
+`<projectStateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl`,
+and an append or validation failure is non-gating with `recorded: false` and a
+disclosure. **Step done boundary.** Recorded-outcome admission executes no inline cited command execution; `alreadyDone` is checked before admission; rendered step verify verdicts are executor-attested with preflight, coder/step evidence, verify gates and the merge transaction backing verification; the eight-part `delivery.command.telemetry.v1` split reports bounds and breaches; commitlint keeps its 15000 ms default timeout; the 2500 ms per-batch fence wait bound (`STEP_DONE_FENCE_WAIT_MS`) sits within `stateWriteMs` 6000 ms; hooks and signing are bypassed with zero hook and signing bypass durations; commit telemetry is async; and two-batch state closure lands in at most two fenced `appendBatch` state writes with one tree read.
+
+Re-verification on a moved base belongs to `verify gates` and the
+merge transaction.
 
 A flag confirmation that lands after a recorded `preflight` completion reopens
 `preflight` exactly once: the command appends one `phase.transition` with
