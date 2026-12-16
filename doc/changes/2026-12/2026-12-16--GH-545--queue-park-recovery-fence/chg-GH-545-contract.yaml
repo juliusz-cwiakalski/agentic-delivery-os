@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-545"
-revision: 3
+revision: 4
 generatedBy: "contract revise@0.1.0"
 title: "Fence queue park recovery on sharded stores and complete clear-observed parks"
 kind: "fix"
@@ -62,7 +62,7 @@ facts:
   - {id: "VFACT-02", statement: "The StateStorePort contract declares that acquireFence without a workItemRef takes the repository group store's fence.",
      check: {kind: "read", target: "packages/core/src/contracts/state.ts", observed: "The acquireFence declaration at line 420 accepts an optional workItemRef; its port documentation states the absent workItemRef takes the repository group store's fence exactly as delivered and a named change ref takes that change shard's fence."}}
   - {id: "VFACT-03", statement: "Each queue park append performed through the sharded capability handle acquires only a transient group-store fence, and appendLeaseRecords verifies the queue record count outside a held fence.",
-     check: {kind: "read", target: "packages/core/src/app/queue.ts#appendLeaseRecords", observed: "appendLeaseRecords reads queue. records, appends each request with the passed handle, and calls verifyAppends, which re-reads queue. and returns state.store.torn when the after count differs from before length plus appended length; composition appendOne takes heldHandleFor(root) and acquires a transient root fence when the aggregate handle holds no root directory."}}
+     check: {kind: "read", target: "packages/core/src/app/queue.ts", observed: "appendLeaseRecords reads queue. records, appends each request with the passed handle, and calls verifyAppends, which re-reads queue. and returns state.store.torn when the after count differs from before length plus appended length; composition appendOne takes heldHandleFor(root) and acquires a transient root fence when the aggregate handle holds no root directory."}}
   - {id: "VFACT-04", statement: "queue.park and queue.incident are group-shard record kinds stored in the repository group store at the root.",
      check: {kind: "read", target: "packages/core/src/contracts/state-shard.ts#STATE_GROUP_SHARD_KINDS", observed: "STATE_GROUP_SHARD_KINDS includes queue.park and queue.incident among the group-scoped kinds; composition routes group kinds to root and change kinds to changes/<canonicalRef>."}}
   - {id: "VFACT-05", statement: "At the base evaluateParkRecord classifies every clear-observed marker as stuck before evaluating its condition, while a parked record clears provider-window when nowMs is at or after expiresAt, provider-quota when providerAvailable is true, and preemption when the record repository is not in leaseHeldRepositories.",
