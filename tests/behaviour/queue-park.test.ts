@@ -4,7 +4,7 @@
  * report-only finding that never becomes a next action.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   declareQueueEntry,
@@ -29,8 +29,9 @@ import {
   evaluateParkRecord,
   recoveredRecord,
 } from "../../packages/core/src/domain/index";
+import { createNodeStateEdge, createStateStore } from "../../packages/core/src/state/index";
 import { makeFacts, REPO_A } from "../fixtures/queue/schedule/harness";
-import { makeAuditStore } from "../fixtures/state/harness";
+import { makeAuditStore, makeIdentity, makeTempRoot, removeRoot } from "../fixtures/state/harness";
 
 const NOW_ISO = "2026-11-07T10:00:00Z";
 const NOW_MS = Date.parse(NOW_ISO);
@@ -155,7 +156,7 @@ describe("TC-PARK-002 a clear-observed marker without recovery is stuck", () => 
     const fixture = makeAuditStore("queue-park-stuck");
     seedEntry(fixture.store);
     const marker = {
-      ...windowPark({ expiresAt: "2026-11-07T09:00:00Z" }),
+      ...windowPark({ expiresAt: "2026-11-07T11:00:00Z" }),
       recoveryState: "clear-observed" as const,
       clearObservedAt: "2026-11-07T09:30:00Z",
     };
@@ -176,7 +177,7 @@ describe("TC-PARK-002 a clear-observed marker without recovery is stuck", () => 
     const fixture = makeAuditStore("queue-park-stuck-claim");
     seedEntry(fixture.store);
     seedPark(fixture.store, {
-      ...windowPark({ expiresAt: "2026-11-07T09:00:00Z" }),
+      ...windowPark({ expiresAt: "2026-11-07T11:00:00Z" }),
       recoveryState: "clear-observed",
       clearObservedAt: "2026-11-07T09:30:00Z",
     });
@@ -512,4 +513,358 @@ describe("GH-280 owner hold skips the mutating park pass", () => {
     });
     expect(removed.ok && removed.value.recovered).toEqual([REF]);
   });
+});
+
+const CLEAR_OBSERVED_AT = "2026-11-07T09:30:00Z";
+const MARKER_EVALUATED_AT = "2026-11-07T09:00:00Z";
+
+type ParkVectorType = "provider-window" | "provider-quota" | "preemption";
+
+const clearObservedPark = (
+  type: ParkVectorType,
+  options: { readonly expiresAt?: string } = {},
+): QueueParkRecord => {
+  const cause =
+    type === "provider-window"
+      ? "provider-window"
+      : type === "provider-quota"
+        ? "provider-quota"
+        : "preempted-for-close-item";
+  const condition =
+    type === "provider-window"
+      ? ({
+          type: "provider-window",
+          expiresAt: options.expiresAt ?? "2026-11-07T09:00:00Z",
+        } as const)
+      : type === "provider-quota"
+        ? ({ type: "provider-quota" } as const)
+        : ({ type: "preemption" } as const);
+  const record = createParkRecord({
+    ref: REF,
+    repository: REPO,
+    cause,
+    condition,
+    recheckMs: 60_000,
+    evaluatedAt: MARKER_EVALUATED_AT,
+    recordedAt: MARKER_EVALUATED_AT,
+  });
+  return {
+    ...record,
+    recoveryState: "clear-observed",
+    clearObservedAt: CLEAR_OBSERVED_AT,
+    evaluatedAt: MARKER_EVALUATED_AT,
+    recordedAt: CLEAR_OBSERVED_AT,
+  };
+};
+
+type ParkRecoverOutcome = {
+  readonly ok?: boolean;
+  readonly recovered?: readonly string[];
+  readonly stuck?: readonly string[];
+  readonly code?: string;
+};
+
+const parseWorkerOutcome = (
+  exitCode: number,
+  stdout: string,
+  stderr: string,
+): ParkRecoverOutcome => {
+  if (exitCode !== 0) throw new Error(`recovery worker exited ${exitCode}: ${stderr}`);
+  const lines = stdout
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  const last = lines[lines.length - 1];
+  if (last === undefined) throw new Error(`recovery worker printed nothing: ${stderr}`);
+  try {
+    return JSON.parse(last) as ParkRecoverOutcome;
+  } catch {
+    throw new Error(`recovery worker printed no JSON outcome: ${stdout}`);
+  }
+};
+
+describe("GH-545 TC-02 two concurrent recoverQueueParks passes on a sharded store recover once", () => {
+  test("two spawned Bun processes yield one recovered record, one marker and one incident with a noop follow-up pass", async () => {
+    const root = makeTempRoot("gh545-park-concurrent");
+    try {
+      const identity = makeIdentity(root, { workspaceId: "default", fenceNamespace: "cli" });
+      const store = createStateStore(identity, {
+        driver: "jsonl",
+        edge: createNodeStateEdge(),
+      });
+      const declared = declareQueueEntry(store, {
+        ref: REF,
+        repository: REPO,
+        repositoryRoot: "/work/repo-alpha",
+        priority: 1,
+        recordedAt: NOW_ISO,
+        fenceToken: "seed-entry",
+      });
+      expect(declared.ok).toBe(true);
+      seedPark(
+        store,
+        windowPark({
+          expiresAt: "2026-11-07T09:00:00Z",
+          evaluatedAt: "2026-11-07T09:00:00Z",
+        }),
+      );
+      // Create one canonical change shard so the root is truly sharded.
+      const shardFence = store.acquireFence("seed-shard", REF);
+      expect(shardFence.ok).toBe(true);
+      if (!shardFence.ok) return;
+      const shardAppend = store.append(shardFence.value.handle, {
+        kind: "phase.transition",
+        recordKey: `phase.transitions:${REF}`,
+        payload: { changeRef: REF },
+        workItemRef: REF,
+      });
+      expect(shardAppend.ok).toBe(true);
+      store.releaseFence(shardFence.value.handle);
+
+      const stateModulePath = join(process.cwd(), "packages/core/src/state/index.ts");
+      const appModulePath = join(process.cwd(), "packages/core/src/app/index.ts");
+      const contractsModulePath = join(process.cwd(), "packages/core/src/contracts/index.ts");
+      const workerSource = [
+        `import { createStateStore, createNodeStateEdge } from ${JSON.stringify(stateModulePath)};`,
+        `import { recoverQueueParks } from ${JSON.stringify(appModulePath)};`,
+        `import { STATE_SCHEMA_VERSION } from ${JSON.stringify(contractsModulePath)};`,
+        "const [directory, startAt, token, workspaceId, fenceNamespace, nowIso, nowMs] = process.argv.slice(2);",
+        "const delay = Number(startAt) - Date.now();",
+        "if (delay > 0) Bun.sleepSync(delay);",
+        "const store = createStateStore(",
+        "  {",
+        '    level: "local",',
+        "    workspaceId,",
+        "    fenceNamespace,",
+        "    schemaVersion: STATE_SCHEMA_VERSION,",
+        "    stateDirectory: directory,",
+        "  },",
+        '  { driver: "jsonl", edge: createNodeStateEdge() },',
+        ");",
+        "const result = recoverQueueParks(store, {",
+        "  nowIso,",
+        "  nowMs: Number(nowMs),",
+        "  context: { providerAvailable: true, leaseHeldRepositories: [] },",
+        "  fenceToken: token,",
+        "});",
+        "console.log(JSON.stringify(result.ok",
+        "  ? { ok: true, recovered: result.value.recovered, stuck: result.value.stuck }",
+        "  : { ok: false, code: result.code }));",
+      ].join("\n");
+      const workerPath = join(root, "recover-worker.ts");
+      writeFileSync(workerPath, workerSource);
+
+      const parallelStart = Date.now() + 1500;
+      const spawnWorker = (token: string) =>
+        Bun.spawn(
+          [
+            process.execPath,
+            workerPath,
+            root,
+            String(parallelStart),
+            token,
+            "default",
+            "cli",
+            NOW_ISO,
+            String(NOW_MS),
+          ],
+          { cwd: root, stdout: "pipe", stderr: "pipe" },
+        );
+      const children = [spawnWorker("recover-child-a"), spawnWorker("recover-child-b")];
+      const outcomes = await Promise.all(
+        children.map(async (child) => {
+          const exitCode = await child.exited;
+          const stdout = await new Response(child.stdout).text();
+          const stderr = await new Response(child.stderr).text();
+          return parseWorkerOutcome(exitCode, stdout, stderr);
+        }),
+      );
+      for (const outcome of outcomes) {
+        expect(outcome.ok).toBe(true);
+        expect(outcome.stuck).toEqual([]);
+      }
+      expect(outcomes.flatMap((outcome) => outcome.recovered ?? [])).toEqual([REF]);
+
+      const reopened = createStateStore(identity, {
+        driver: "jsonl",
+        edge: createNodeStateEdge(),
+      });
+      const parks = readQueueParks(reopened);
+      expect(parks.ok).toBe(true);
+      if (parks.ok) {
+        const states = parks.records.map((record) => record.recoveryState);
+        expect(states.filter((state) => state === "clear-observed")).toHaveLength(1);
+        expect(states.filter((state) => state === "recovered")).toHaveLength(1);
+        expect(parks.records[parks.records.length - 1]?.recoveryState).toBe("recovered");
+      }
+      const incidents = readQueueIncidents(reopened);
+      expect(incidents.ok).toBe(true);
+      if (incidents.ok) {
+        expect(
+          incidents.records.filter((incident) => incident.type === "park-auto-recovery"),
+        ).toHaveLength(1);
+      }
+      const followUp = recoverQueueParks(reopened, {
+        nowIso: NOW_ISO,
+        nowMs: NOW_MS,
+        context,
+        fenceToken: "recover-follow-up",
+      });
+      expect(followUp.ok).toBe(true);
+      if (followUp.ok) {
+        expect(followUp.value.recovered).toEqual([]);
+        expect(followUp.value.stuck).toEqual([]);
+      }
+    } finally {
+      removeRoot(root);
+    }
+  }, 30_000);
+});
+
+describe("GH-545 TC-03 a clear-observed park whose condition is clear completes on the next pass", () => {
+  const vectors = [
+    {
+      name: "provider-window",
+      seeded: () =>
+        clearObservedPark("provider-window", { expiresAt: "2026-11-07T09:00:00Z" }),
+      context: { providerAvailable: true, leaseHeldRepositories: [] as string[] },
+    },
+    {
+      name: "provider-quota",
+      seeded: () => clearObservedPark("provider-quota"),
+      context: { providerAvailable: true, leaseHeldRepositories: [] as string[] },
+    },
+    {
+      name: "preemption",
+      seeded: () => clearObservedPark("preemption"),
+      context: { providerAvailable: true, leaseHeldRepositories: [] as string[] },
+    },
+  ] as const;
+
+  for (const vector of vectors) {
+    test(`${vector.name}: recovers without a second marker and preserves clearObservedAt with incident evidence`, () => {
+      const fixture = makeAuditStore(`gh545-clear-${vector.name}`);
+      try {
+        seedEntry(fixture.store);
+        const seeded = vector.seeded();
+        seedPark(fixture.store, seeded);
+        const result = recoverQueueParks(fixture.store, {
+          nowIso: NOW_ISO,
+          nowMs: NOW_MS,
+          context: vector.context,
+          fenceToken: `recover-clear-observed-${vector.name}`,
+        });
+        expect(result.ok).toBe(true);
+        if (!result.ok) return;
+        expect(result.value.recovered).toEqual([REF]);
+        expect(result.value.stuck).toEqual([]);
+        const parks = readQueueParks(fixture.store);
+        expect(parks.ok).toBe(true);
+        if (parks.ok) {
+          const states = parks.records.map((record) => record.recoveryState);
+          expect(states.filter((state) => state === "clear-observed")).toHaveLength(1);
+          expect(states).toEqual(["clear-observed", "recovered"]);
+          const marker = parks.records[0];
+          expect(marker?.clearObservedAt).toBe(CLEAR_OBSERVED_AT);
+          const latest = parks.records[parks.records.length - 1];
+          expect(latest?.recoveryState).toBe("recovered");
+          expect(latest?.clearObservedAt).toBe(CLEAR_OBSERVED_AT);
+          expect(latest?.clearedAt).toBe(CLEAR_OBSERVED_AT);
+          expect(latest?.recoveredAt).toBe(NOW_ISO);
+        }
+        const incidents = readQueueIncidents(fixture.store);
+        expect(incidents.ok).toBe(true);
+        if (incidents.ok) {
+          const recoveries = incidents.records.filter(
+            (incident) => incident.type === "park-auto-recovery",
+          );
+          expect(recoveries).toHaveLength(1);
+          const evidence = new Map(
+            (recoveries[0]?.evidence ?? []).map((entry) => [entry.key, entry.value]),
+          );
+          expect(evidence.get("condition")).toBe(seeded.conditionType);
+          expect(evidence.get("clearObservedAt")).toBe(CLEAR_OBSERVED_AT);
+          expect(evidence.get("evaluatedAt")).toBe(NOW_ISO);
+          expect(evidence.get("observationGapMs")).toMatch(/^\d+$/u);
+          expect(evidence.get("observationGapMs")).toBe(
+            String(NOW_MS - Date.parse(MARKER_EVALUATED_AT)),
+          );
+        }
+      } finally {
+        removeRoot(fixture.root);
+      }
+    });
+  }
+});
+
+describe("GH-545 TC-04 a clear-observed park whose condition is not clear stays stuck", () => {
+  const vectors = [
+    {
+      name: "provider-window",
+      seeded: () =>
+        clearObservedPark("provider-window", { expiresAt: "2026-11-07T11:00:00Z" }),
+      context: { providerAvailable: true, leaseHeldRepositories: [] as string[] },
+    },
+    {
+      name: "provider-quota",
+      seeded: () => clearObservedPark("provider-quota"),
+      context: { providerAvailable: false, leaseHeldRepositories: [] as string[] },
+    },
+    {
+      name: "preemption",
+      seeded: () => clearObservedPark("preemption"),
+      context: { providerAvailable: true, leaseHeldRepositories: [REPO] },
+    },
+  ] as const;
+
+  for (const vector of vectors) {
+    test(`${vector.name}: read evaluation is stuck with the finding, the pass appends nothing, and the claim is refused`, () => {
+      const fixture = makeAuditStore(`gh545-stuck-${vector.name}`);
+      try {
+        seedEntry(fixture.store);
+        const seeded = vector.seeded();
+        seedPark(fixture.store, seeded);
+        const pass = readQueueParkPass(fixture.store, NOW_MS, vector.context);
+        expect(pass.ok).toBe(true);
+        if (pass.ok) {
+          expect(pass.pass.evaluations[REF]?.state).toBe("stuck");
+          expect(
+            pass.pass.findings.some(
+              (finding) =>
+                finding.code === "queue.park-condition-stuck" && finding.ref === REF,
+            ),
+          ).toBe(true);
+        }
+        const before = readQueueParks(fixture.store);
+        expect(before.ok).toBe(true);
+        const beforeCount = before.ok ? before.records.length : -1;
+        const result = recoverQueueParks(fixture.store, {
+          nowIso: NOW_ISO,
+          nowMs: NOW_MS,
+          context: vector.context,
+          fenceToken: `recover-stuck-observed-${vector.name}`,
+        });
+        expect(result.ok).toBe(true);
+        if (result.ok) {
+          expect(result.value.stuck).toEqual([REF]);
+          expect(result.value.recovered).toEqual([]);
+        }
+        const after = readQueueParks(fixture.store);
+        expect(after.ok ? after.records.length : -1).toBe(beforeCount);
+        const facts = makeFacts([
+          {
+            ref: REF,
+            repository: REPO,
+            park: { state: "stuck", cause: seeded.cause },
+          },
+        ]);
+        expect(evaluateClaimPreconditions(facts, REF)).toMatchObject({
+          ok: false,
+          code: "queue.park-condition-stuck",
+        });
+      } finally {
+        removeRoot(fixture.root);
+      }
+    });
+  }
 });
