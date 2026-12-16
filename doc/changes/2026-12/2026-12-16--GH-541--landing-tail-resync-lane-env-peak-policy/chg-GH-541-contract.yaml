@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-541"
-revision: 16
+revision: 17
 generatedBy: "contract revise@0.1.0"
 title: "Re-sync open lanes through the engine, deliver the lane environment, and park non-lane sessions in peak"
 kind: "feature"
@@ -168,7 +168,7 @@ proofs:
     - {id: "TC-10", path: "tests/structure/loop-production-session.test.ts", case: "same weekday peak window: loop start spawn/resume at Monday 01:00Z waits 360000 ms via sessionPeakDelay and calls starter after 01:06Z; outside-window start has zero waits; loop exit/record contract preserved; no queue park record"}
     - {id: "TC-11", path: "tests/checks/pm-seat-permissions.test.ts", case: "pm.md denies source *, *source *, . * and git fetch*, golden expectedRules equals declaration, shellVerdict denies source/. env prefixes and git fetch while keeping lifecycles allowed and 14 edit rules; pm prompt body names refused prefixes and role-boundary wording"}
     - {id: "TC-12", path: "tests/checks/contract-plugin-current.test.ts", case: "generated .ados-claude plugin is current after .opencode/agents/pm.md change, regeneration changes no byte, generated pm.md carries updated help and fixed allowed-tools list, planted drift fails"}
-    - {id: "TC-13", path: "tests/checks/doc-conformance.test.ts", case: "GH-541 doc-conformance case asserts reconciled sentences across feature-dispatch-engine, feature-peak-pausing, feature-harness-adapters, feature-config-layer, feature-agents-and-commands, feature-merge-verify-deploy, feature-cli-entrypoint, feature-coordinator-supervision, feature-loop-supervision, feature-provider-profiles, engine-first-operations, M4 sync reference page, dispatch/coordinator/loop test specs and .opencode/README.md, absence of lane-only peak overclaim, and the five-package minor changeset with rollback plan"}
+    - {id: "TC-13", path: "tests/checks/doc-conformance.test.ts", case: "GH-541 doc-conformance case asserts reconciled sentences across feature-dispatch-engine, feature-scheduling-engine, feature-queue-ready, feature-resident-daemon, feature-result-contract, feature-peak-pausing, feature-harness-adapters (probe no longer credential-free minimal declaration), feature-config-layer, feature-agents-and-commands, feature-merge-verify-deploy, feature-cli-entrypoint, feature-coordinator-supervision, feature-loop-supervision, feature-provider-profiles, engine-first-operations, onboarding guide, GitHub MCP blueprint, M4 sync reference page, dispatch/coordinator/loop test specs and .opencode/README.md, absence of lane-only peak overclaim, PM lifecycle-argument allow control, pre-spawn-only non-lane parking residual, adopter docs GITHUB_TOKEN, and the five-package minor changeset with rollback plan and GITHUB_TOKEN migration note"}
 work:
   phases:
     - id: "PH-01"
