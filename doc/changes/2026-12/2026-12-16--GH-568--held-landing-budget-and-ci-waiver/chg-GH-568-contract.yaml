@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-568"
-revision: 10
+revision: 11
 generatedBy: "contract set@0.1.0"
 title: "A held landing has a time budget and a non-own CI failure can be waived with a fix-ticket record"
 kind: "feature"
@@ -131,7 +131,7 @@ facts:
   - {id: "VFACT-19", statement: "The blocker question channel has a closed owner|coordinator audience, decision-needed choice options, owner ask surfaces and an absent caller-audience default of owner.",
      check: {kind: "read", target: ["packages/core/src/contracts/blockers.ts#BLOCKER_AUDIENCES", "packages/core/src/domain/blockers.ts#resolveAnsweringAudience", "packages/core/src/domain/status.ts#typedQuestionsSection", "doc/spec/features/feature-blockers.md#Shared ranking"], observed: "BLOCKER_AUDIENCES is owner and coordinator; decision-needed uses choice answers with question cap 120 and option cap 60; resolveAnsweringAudience treats an absent fact as owner; status builds typed-questions from open questions and board, brief and blockers list surface asks; owner-audience questions are answerable by owner."}}
   - {id: "VFACT-20", statement: "The retro report reads only the verified sidecar and registry and the state shard composition reads a routed prefix across change shards.",
-     check: {kind: "read", target: ["doc/spec/features/feature-retro-pipeline.md#Overview", "packages/core/src/state/shard/composition.ts#readRecords", "packages/core/src/contracts/retro.ts#RETRO_EVIDENCE_SOURCES"], observed: "The retro pipeline lives on an independent sidecar and three-kind registry with seven sources and no held-landing source; report folds verified sidecar and registry reads; the sharded state store readRecords(prefix) routes a prefix and reads matching records across change shards, while no merge.held-landing prefix is read yet."}}
+     check: {kind: "read", target: ["doc/spec/features/feature-retro-pipeline.md#Overview", "packages/core/src/state/shard/composition.ts#createShardedStateStore", "packages/core/src/contracts/retro.ts#RETRO_EVIDENCE_SOURCES"], observed: "The retro pipeline lives on an independent sidecar and three-kind registry with seven sources and no held-landing source; report folds verified sidecar and registry reads; the sharded state store readRecords(prefix) routes a prefix and reads matching records across change shards, while no merge.held-landing prefix is read yet."}}
   - {id: "VFACT-21", statement: "The delivered held names are queue-entry scoped and lane entries have no held state.",
      check: {kind: "read", target: ["packages/core/src/contracts/queue.ts#QUEUE_ENTRY_STATES", "packages/core/src/contracts/queue.ts#QueueReadData", "packages/core/src/contracts/queue.ts#QUEUE_LANE_STATES"], observed: "QUEUE_ENTRY_STATES includes held for dependency-held entries, QueueReadData counts.held counts them, and lease-held is a delivered idle reason; QUEUE_LANE_STATES is delivering, idle-with-reason, parked, merge-ready, in-review and failed with no held lane state."}}
 decisions:
