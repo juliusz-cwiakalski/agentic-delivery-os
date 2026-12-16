@@ -63,6 +63,21 @@ const ENV_FACTS = {
   nodeVersion: "22.26.0",
 };
 const ENV_FP = evidenceEnvironmentFingerprint(ENV_FACTS);
+const CHARACTERIZATION_BASELINE_ARGV = [
+  "bun",
+  "test",
+  "tests/checks/contract-schema-examples.test.ts",
+  "tests/checks/contract-error-table.test.ts",
+  "tests/checks/contract-prompt-inventory.test.ts",
+  "tests/behaviour/contract-cli-entrypoint.test.ts",
+  "tests/behaviour/capsule-verify-producer.test.ts",
+  "tests/structure/capsule-contract.test.ts",
+  "tests/structure/content-inventory.test.ts",
+  "tests/behaviour/definition-of-done-findings.test.ts",
+  "tests/behaviour/verify-gates-lifecycle.test.ts",
+  "tests/behaviour/obligation-mutate.test.ts",
+  "tests/behaviour/preflight-pass.test.ts",
+] as const;
 
 const port: ContractYamlPort = {
   parse: (text) => {
@@ -110,12 +125,27 @@ proofs:
       test: TC-01
       expectedOnBase: red
       requiredForMerge: true
+    - id: PROOF-03
+      criterion: AC-02
+      establishes: "A cited command whose joined argv exceeds 256 chars runs and records PASS."
+      observable: "The candidate obligation run envelope, gate.run event and vault record."
+      predicate: "The candidate leg is PASS, appends a gate.run event and stores the 502-char joined argv as producer.command with no change.schema.invalid refusal."
+      method: command
+      notProven: "That every command over the producer bound is benign."
+      command: { cite: characterization-baseline }
+      expectedOnBase: green
+      requiredForMerge: true
   tests:
     - { id: TC-01, path: "tests/acceptance/probe.test.ts", case: "the probe observes value 2" }
 work:
   commands:
     - name: gate
       spec: { argv: ["bun", "test", "tests/acceptance/probe.test.ts"], cwd: ".", origin: tool }
+    - name: characterization-baseline
+      spec:
+        argv: ["bun", "test", "tests/checks/contract-schema-examples.test.ts", "tests/checks/contract-error-table.test.ts", "tests/checks/contract-prompt-inventory.test.ts", "tests/behaviour/contract-cli-entrypoint.test.ts", "tests/behaviour/capsule-verify-producer.test.ts", "tests/structure/capsule-contract.test.ts", "tests/structure/content-inventory.test.ts", "tests/behaviour/definition-of-done-findings.test.ts", "tests/behaviour/verify-gates-lifecycle.test.ts", "tests/behaviour/obligation-mutate.test.ts", "tests/behaviour/preflight-pass.test.ts"]
+        cwd: "."
+        origin: author
   phases:
     - id: PH-01
       title: "Prove the fixture"
@@ -550,6 +580,63 @@ describe("TC-02 base and candidate legs record complete fields and go stale", ()
           recordedStatus: "PASS",
         }).stale,
       ).toBe(false);
+    } finally {
+      facts.dispose();
+    }
+  });
+
+  test("a cited command whose joined argv exceeds 256 chars records candidate PASS, a gate.run event and vault evidence", async () => {
+    const facts = scratch();
+    try {
+      const runtime = runtimeOf(facts);
+      const expectedCommand = CHARACTERIZATION_BASELINE_ARGV.join(" ");
+      expect(expectedCommand.length).toBe(502);
+      expect(expectedCommand.length).toBeGreaterThan(256);
+
+      const result = await run(runtime, { "--leg": "candidate", "--id": "PROOF-03" });
+      expect(result.error).toBeUndefined();
+      expect(JSON.stringify(result)).not.toContain("change.schema.invalid");
+      const data = (result.data ?? {}) as Record<string, unknown>;
+      expect(data.leg).toBe("candidate");
+      expect(data.obligationId).toBe("PROOF-03");
+      expect(data.status).toBe("PASS");
+      expect(data.command).toEqual([...CHARACTERIZATION_BASELINE_ARGV]);
+      expect(String(data.evidence ?? "")).toMatch(/^[a-f0-9]{64}$/u);
+
+      const events = payloadsFrom(facts.eventsFile);
+      expect(events).toHaveLength(1);
+      expect(events[0]?.subject).toBe("PROOF-03");
+      expect(events[0]?.leg).toBe("candidate");
+      expect(events[0]?.status).toBe("PASS");
+      expect(events[0]?.command).toEqual([...CHARACTERIZATION_BASELINE_ARGV]);
+      expect(events[0]?.evidence).toBe(data.evidence);
+
+      const vault = createNodeEvidenceVaultStore({
+        stateRoot: facts.stateRoot,
+        rules: evidenceVaultRules,
+      });
+      const shown = vault.show({
+        context: {
+          repositoryId: "repo-1",
+          changeRef: REF,
+          changeId: "repo-1:GH-999",
+          branch: "feat/GH-438/fixture",
+          ref: "refs/heads/feat/GH-438/fixture",
+          commit: facts.candidateSha,
+          tree: String(data.tree ?? ""),
+          environmentFingerprint: ENV_FP,
+          attemptId: "run-legs",
+          nowMs: NOW_MS,
+          nowIso: FIXED_NOW,
+        },
+        ref: String(data.evidence ?? ""),
+      });
+      expect(shown.ok).toBe(true);
+      if (shown.ok) {
+        expect(shown.record.producer.command).toBe(expectedCommand);
+        expect(shown.record.producer.role).toBe("tool");
+        expect(shown.record.producer.toolVersion).toBe("0.1.0");
+      }
     } finally {
       facts.dispose();
     }

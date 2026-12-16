@@ -240,7 +240,7 @@ export const validateEvidencePut = (
   };
   if (
     !producerField("role", 128) ||
-    !producerField("command", 256) ||
+    !producerField("command", 4096) ||
     !producerField("toolVersion", 128)
   ) {
     return invalid("the evidence producer must name role, command and tool version");

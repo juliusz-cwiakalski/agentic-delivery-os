@@ -282,4 +282,83 @@ describe("TC-12 evidence provenance, trust levels and content-hash integrity", (
     ).toBeUndefined();
     expect(parseEvidenceRecord({ ...base, environmentFingerprint: "" })).toBeUndefined();
   });
+
+  test("the vault accepts a 502-char producer command while missing producer fields stay refused", () => {
+    const facts = scratch();
+    try {
+      const longCommand = [
+        "bun",
+        "test",
+        "tests/checks/contract-schema-examples.test.ts",
+        "tests/checks/contract-error-table.test.ts",
+        "tests/checks/contract-prompt-inventory.test.ts",
+        "tests/behaviour/contract-cli-entrypoint.test.ts",
+        "tests/behaviour/capsule-verify-producer.test.ts",
+        "tests/structure/capsule-contract.test.ts",
+        "tests/structure/content-inventory.test.ts",
+        "tests/behaviour/definition-of-done-findings.test.ts",
+        "tests/behaviour/verify-gates-lifecycle.test.ts",
+        "tests/behaviour/obligation-mutate.test.ts",
+        "tests/behaviour/preflight-pass.test.ts",
+      ].join(" ");
+      expect(longCommand.length).toBe(502);
+
+      const vault = createNodeEvidenceVaultStore({
+        stateRoot: facts.stateRoot,
+        rules: evidenceVaultRules,
+      });
+      const context = {
+        repositoryId: "repo-1",
+        changeRef: "GH-438",
+        changeId: "repo-1:GH-438",
+        branch: "feat/GH-438/verification-evidence",
+        ref: "refs/heads/feat/GH-438/verification-evidence",
+        commit: COMMIT,
+        tree: TREE,
+        environmentFingerprint: ENV_FP,
+        attemptId: "run-provenance",
+        nowMs: NOW,
+        nowIso: new Date(NOW).toISOString(),
+      };
+      const body = new TextEncoder().encode("the long producer command body");
+      const accepted = vault.put({
+        context,
+        kind: "test-execution",
+        summary: "the long producer command",
+        body,
+        trustLevel: "tool-observed",
+        producer: { role: "tool", command: longCommand, toolVersion: "0.1.0" },
+      });
+      expect(accepted.ok).toBe(true);
+      if (accepted.ok) {
+        const shown = vault.show({ context, ref: accepted.ref });
+        expect(shown.ok).toBe(true);
+        if (shown.ok) expect(shown.record.producer.command).toBe(longCommand);
+      }
+
+      for (const [label, producer] of [
+        ["role", { role: "", command: longCommand, toolVersion: "0.1.0" }],
+        ["command", { role: "tool", command: "", toolVersion: "0.1.0" }],
+        ["toolVersion", { role: "tool", command: longCommand, toolVersion: "" }],
+      ] as const) {
+        const refused = vault.put({
+          context,
+          kind: "test-execution",
+          summary: `missing ${label}`,
+          body,
+          trustLevel: "tool-observed",
+          producer,
+        });
+        expect(refused.ok, label).toBe(false);
+        if (!refused.ok) {
+          expect(refused.code, label).toBe("change.schema.invalid");
+          expect(refused.detail, label).toContain(
+            "the evidence producer must name role, command and tool version",
+          );
+        }
+      }
+    } finally {
+      facts.dispose();
+    }
+  });
 });
