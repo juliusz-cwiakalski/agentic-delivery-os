@@ -153,7 +153,7 @@ const scanCode = (text: string): CodeScan => {
     let cursor = start + 1;
     let value = "";
     while (cursor < length) {
-      const char = text[cursor]!;
+      const char = text[cursor] ?? "";
       if (char === "\\") {
         const escaped = text[cursor + 1];
         if (escaped === undefined) {
@@ -178,7 +178,7 @@ const scanCode = (text: string): CodeScan => {
     let cursor = start + 1;
     let inClass = false;
     while (cursor < length) {
-      const char = text[cursor]!;
+      const char = text[cursor] ?? "";
       if (char === "\\") {
         cursor += 2;
         continue;
@@ -187,7 +187,7 @@ const scanCode = (text: string): CodeScan => {
       else if (char === "]") inClass = false;
       else if (char === "/" && !inClass) {
         cursor += 1;
-        while (cursor < length && /[A-Za-z]/u.test(text[cursor]!)) cursor += 1;
+        while (cursor < length && /[A-Za-z]/u.test(text[cursor] ?? "")) cursor += 1;
         return cursor;
       } else if (char === "\n") {
         return cursor;
@@ -198,7 +198,7 @@ const scanCode = (text: string): CodeScan => {
   };
 
   while (index < length) {
-    const char = text[index]!;
+    const char = text[index] ?? "";
     const next = text[index + 1];
 
     if (char === "/" && next === "/") {
@@ -233,7 +233,7 @@ const scanCode = (text: string): CodeScan => {
     }
     if (/[A-Za-z_$]/u.test(char)) {
       let end = index + 1;
-      while (end < length && /[A-Za-z0-9_$]/u.test(text[end]!)) end += 1;
+      while (end < length && /[A-Za-z0-9_$]/u.test(text[end] ?? "")) end += 1;
       const word = text.slice(index, end);
       code.push(word);
       lastToken = REGEX_PRECEDING_TOKENS.has(word) ? word : "identifier";
@@ -242,7 +242,7 @@ const scanCode = (text: string): CodeScan => {
     }
     if (/[0-9]/u.test(char)) {
       let end = index + 1;
-      while (end < length && /[0-9A-Za-z._]/u.test(text[end]!)) end += 1;
+      while (end < length && /[0-9A-Za-z._]/u.test(text[end] ?? "")) end += 1;
       code.push(text.slice(index, end));
       lastToken = "number";
       index = end;
@@ -264,7 +264,7 @@ const scanCode = (text: string): CodeScan => {
 
 const extractExportedSymbols = (maskedCode: string, tokens: Set<string>): void => {
   const declarationPattern =
-    /\bexport\s+(?:(?:declare|async|abstract)\s+)*(function|class|const|let|var|interface|type|enum)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gu;
+    /\bexport\s+(?:(?:declare|async|abstract)\s+)*(function(?:\s*\*)?|class|const|let|var|interface|type|enum)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gu;
   for (const match of maskedCode.matchAll(declarationPattern)) {
     const name = match[2];
     if (name !== undefined) addSymbol(tokens, name);
@@ -325,7 +325,7 @@ const findMappingColon = (content: string): number => {
   let inSingle = false;
   let inDouble = false;
   for (let index = 0; index < content.length; index += 1) {
-    const char = content[index]!;
+    const char = content[index] ?? "";
     if (char === "'" && !inDouble) {
       inSingle = !inSingle;
       continue;

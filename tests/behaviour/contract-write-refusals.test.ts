@@ -3,7 +3,7 @@
  * observed revision and generation (AC-F7-2, AC-G1-8, NFR-1, DM-3).
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   evaluateImpactPins,
@@ -440,6 +440,21 @@ describe("TC-01 GH-544 sourceIdentifiersOf and evaluateImpactPins follow DEC-01"
     );
     expect(fromJson).toContain("behaviour.probe.literal");
     expect(fromJson).not.toContain("impactKey");
+  });
+
+  test("sourceIdentifiersOf accepts generator declarations and impact-scan carries no non-null assertions", () => {
+    const generators = [
+      "export function* watchLines() { yield 1; }",
+      "export async function* watchAsync() { yield 1; }",
+      "export function plainExport() { return 1; }",
+    ].join("\n");
+    expect(sourceIdentifiersOf("packages/core/src/app/watch.ts", generators)).toEqual([
+      "plainExport",
+      "watchAsync",
+      "watchLines",
+    ]);
+    const impactScan = readFileSync(join(process.cwd(), IMPACT_SOURCE), "utf8");
+    expect(impactScan).not.toMatch(/[\]A-Za-z0-9_$]!(?=[.;,)\s])/u);
   });
 
   test("evaluateImpactPins collapses to one pin per source and referring file and skips undeclared roots", () => {
