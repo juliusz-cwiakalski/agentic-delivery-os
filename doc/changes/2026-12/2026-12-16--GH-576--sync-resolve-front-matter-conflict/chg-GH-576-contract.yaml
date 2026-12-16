@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-576"
-revision: 14
+revision: 15
 generatedBy: "contract revise@0.1.0"
 title: "Resolve a document's last_updated and related_changes merge conflict by rule in sync"
 kind: "feature"
@@ -139,7 +139,7 @@ work:
   phases:
     - id: "PH-01"
       title: "Apply front-matter conflict resolution in sync merge"
-      goal: "The merge seam invokes git with fixed-argv rerere/conflict-style isolation, resolves a front-matter-only conflict by rule all-or-nothing with bounded reads and byte fidelity, fails closed as conflicted on markerless/diff3/modify-delete/unrecognised/oversized/unreadable states, classifies a post-staging commit failure as failed merge-failed after abort, core types/validator and the sync use case carry additive resolved/resolvedTotal (including the zero-fit form) on synced records and answers with --check echo, the renderer names them within bounds, the sync command grammar and exit projection stay unchanged, the v1 contract inventory stays green, and existing sync suites remain green."
+      goal: "The merge seam invokes git with fixed-argv rerere/conflict-style isolation, resolves front-matter-only conflicts line-wise inside git-produced single-line, adjacent-key and folded multi-line hunks preserving identical lines and byte fidelity with strict UTF-8 and bounded reads, fails closed as conflicted on the declared parser fault set (markerless/modify-delete, diff3 |||||||, surplus marker, same-key second hunk, unequal sides, non-UTF-8/over-cap/unreadable, non-key/malformed), classifies a post-resolution write/add/commit failure as failed merge-failed after abort, completes the merge with commit.cleanup=strip for a clean message, core types/validator and the sync use case carry additive resolved/resolvedTotal (including the zero-fit form) on synced records and answers with --check echo, the renderer names them within bounds, the sync command grammar and exit projection stay unchanged, the v1 contract inventory stays green, and existing sync suites remain green."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-09"]
       paths:
         - "packages/core/src/contracts/dispatch.ts"
@@ -156,7 +156,7 @@ work:
             - "packages/core/src/contracts/dispatch.ts"
           verify: [{cite: "cmd-contract-inventory"}]
         - id: "PH-01-S02"
-          action: "In packages/adapters/src/git/merge.ts add private syncMerge resolution helpers: invoke `git -c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>`; read each conflicted file once bounded at 1048576 bytes; require >=1 recognized two-sided one-line same-key hunk per file on last_updated or related_changes; reject markerless/modify-delete/diff3/surplus/unrecognised states; resolve later date and deduped lane-then-base union replacing only hunk blocks; git add -- and git commit --no-edit returning merged; abort to conflicted on validation failure or failed merge-failed on write/add/commit failure; MERGE_GIT_OPERATIONS unchanged (DEC-01, DEC-04, DEC-07)."
+          action: "Rewrite packages/adapters/src/git/merge.ts per DEC-01/DEC-04: fixed-argv merge; bound reads at 1048576 bytes with strict UTF-8; parse merge-style hunks line-wise preserving identical pairs and resolving each same-key front-matter differing pair per DEC-04; reject markerless/modify-delete, diff3 `|||||||`, surplus markers, repeated keys, unbalanced sides, non-key pairs; rewrite differing lines only preserving other bytes (EOF hunk lacking newline ends with one newline); stage `git add -- <paths>`, commit `git -c commit.cleanup=strip commit --no-edit` returning merged; abort conflicted on validation failure or failed merge-failed on write/add/commit failure; MERGE_GIT_OPERATIONS unchanged."
           paths:
             - "packages/adapters/src/git/merge.ts"
           verify: [{cite: "cmd-sync-real-git"}]
@@ -179,7 +179,7 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Test sync resolution outcomes and bounds"
-      goal: "The existing sync real-git, command, bounds and record suites prove the two-branch front-matter resolution, rule vectors including the identical-date case, other-hunk/markerless/diff3/malformed-entry/oversized/unreadable conflicts with untouched tree, rerere replay and diff3 isolation, post-staging commit failure as failed merge-failed, byte fidelity, runLaneSync over the real seam, recorded/echoed/rendered resolved fields including zero-fit, and bounds/validator rules, the v1 contract inventory stays green, and the five-package minor lockstep changeset exists."
+      goal: "The existing sync real-git, command, bounds and record suites prove repo-shaped two-hunk, folded identical-line and adjacent-key resolution, rule vectors including identical-date, the declared parser fault set (third hunk, folded differing non-key pair, another file, markerless modify-delete, diff3 |||||||, surplus marker, same-key second hunk, unbalanced sides, malformed entry/date) with untouched tree, rerere replay and diff3 isolation, over-cap/unreadable/non-UTF-8 conflicts and EOF no-newline normalization, post-resolution write/add/commit failures as failed merge-failed, cleaned merge commit message, byte fidelity, runLaneSync over the real seam, recorded/echoed/rendered resolved fields including zero-fit, bounds/validator rules, the .jaiship/mutation/default.yaml parser fault set, the v1 contract inventory staying green, and the five-package minor lockstep changeset."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-08", "AC-09"]
       paths:
         - "tests/behaviour/dispatch-sync-real-git.test.ts"
@@ -187,9 +187,10 @@ work:
         - "tests/behaviour/dispatch-sync-bounds.test.ts"
         - "tests/behaviour/dispatch-lane-sync-record.test.ts"
         - {path: ".changeset/gh-576-sync-resolve-front-matter-conflict-minor.md", edit: "add"}
+        - {path: ".jaiship/mutation/default.yaml", edit: "add"}
       steps:
         - id: "PH-02-S01"
-          action: "Extend tests/behaviour/dispatch-sync-real-git.test.ts with GH-576 real-git cases (TC-01, TC-02, TC-04, TC-05, TC-09, TC-10): two-branch front-matter resolution with two-parent commit and resolved entry; rule vectors including identical date and empty/union lists; third hunk, another file, malformed entry/date staying conflicted with untouched tree; local rerere replay and diff3 style resolving under fixed-argv isolation; markerless modify/delete and oversized/unreadable files conflicted; forced write/add/commit failures returning failed merge-failed after abort; byte fidelity; runLaneSync over real seam with production-length path (PROOF-01/02/04/05/10/11)."
+          action: "Extend tests/behaviour/dispatch-sync-real-git.test.ts with GH-576 real-git cases (TC-01/02/04/05/09/10): repo-shaped two-hunk, folded identical-line and adjacent-key resolution with cleaned merge commit message; date/list vectors; fail-closed third hunk, folded differing non-key pair, another file, malformed entry/date, markerless modify-delete, diff3 section, surplus marker, same-key second hunk and unbalanced sides; rerere replay and diff3 style isolation; over-cap/unreadable/non-UTF-8 files and EOF no-newline normalization; write/add/commit failures returning failed merge-failed after abort; BOM/CRLF/trailing-newline byte fidelity; runLaneSync real seam (PROOF-01/02/04/05/10/11)."
           verify: [{cite: "cmd-sync-real-git"}]
         - id: "PH-02-S02"
           action: "Extend tests/behaviour/dispatch-sync-command.test.ts, dispatch-sync-bounds.test.ts and dispatch-lane-sync-record.test.ts with GH-576 cases (TC-03, TC-06, TC-07): synced record/answer resolved/resolvedTotal, --check echo, renderer lines and zero-fit omission; 1024-byte whole-entry truncation with resolved: [] and resolvedTotal; 16-line/2048-byte human bounds; validator acceptance including zero-entry form and rejection of invalid presence/shape/count; clean merge absence and unchanged sync behavior."
@@ -199,6 +200,11 @@ work:
           paths:
             - {path: ".changeset/gh-576-sync-resolve-front-matter-conflict-minor.md", edit: "add"}
           verify: [{cite: "cmd-doc-conformance"}]
+        - id: "PH-02-S04"
+          action: "Add `.jaiship/mutation/default.yaml` declaring one deterministic mutation of a parser fail-closed literal in `packages/adapters/src/git/merge.ts` (e.g. the diff3/surplus-marker rejection) so `jaiship obligation mutate GH-576 --id PROOF-04 --role reviewer` kills PROOF-04 on the TC-04 vectors; keep cmd-sync-real-git as PROOF-04's cited command."
+          paths:
+            - {path: ".jaiship/mutation/default.yaml", edit: "add"}
+          verify: [{cite: "cmd-sync-real-git"}]
       verify: [{cite: "cmd-sync-real-git"}, {cite: "cmd-sync-command"}, {cite: "cmd-sync-bounds"}, {cite: "cmd-sync-record"}]
       dependsOn: ["PH-01"]
       handover:
@@ -206,7 +212,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Reconcile sync documentation and doc pins"
-      goal: "The five current-truth documents state the front-matter-only resolution rule (with configuration-independent merge input and fail-closed markerless/rerere/diff3/modify-delete states), additive resolved/resolvedTotal fields including the zero-fit form echoed by --check and rendered in the human answer, unchanged conflicted behavior for other conflicts and malformed entries, the failed merge-failed commit-failure arm, unchanged outcome/grammar/exit projection, the glossary row adds resolved/resolvedTotal without touching the out-of-scope 512-byte figure, the test-spec lists the extended sync suites, TDR-0080 D5/D7 carries the GH-576 amendment, and existing doc conformance stays green."
+      goal: "The five current-truth documents state the line-wise differing-pair resolution rule inside git single-line, adjacent-key and folded multi-line hunks with identical lines preserved (with configuration-independent merge input, strict UTF-8/EOF behavior and fail-closed parser fault set), additive resolved/resolvedTotal fields including the zero-fit form echoed by --check and rendered in the human answer, unchanged conflicted behavior for other conflicts and malformed entries, the failed merge-failed write/staging/commit failure arm, the cleaned merge commit message with no # Conflicts commentary, unchanged outcome/grammar/exit projection, the glossary row adds resolved/resolvedTotal without touching the out-of-scope 512-byte figure, the test-spec lists the extended sync suites, TDR-0080 D5/D7 carries the GH-576 amendment, and existing doc conformance stays green."
       criteria: ["AC-07"]
       paths:
         - "doc/spec/features/feature-dispatch-engine.md"
@@ -217,7 +223,7 @@ work:
         - "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md"
       steps:
         - id: "PH-03-S01"
-          action: "Reconcile feature-dispatch-engine.md, engine-first-operations.md, m4/commands/sync.md and test-spec-dispatch-engine.md, add resolved/resolvedTotal member names only to the glossary record row (leave 512-byte figure, RFIND-08), and amend TDR-0080 D5/D7 in place: fixed-argv rerere/conflictStyle isolation, later-date and union rule, fail-closed markerless/modify-delete/diff3/unrecognised and over-1048576-byte/malformed conflicts, resolved/resolvedTotal including zero-fit echoed by --check and rendered, write/staging/commit failures failed merge-failed after abort, unchanged outcome/grammar/exit/union (AC-07, DEC-06, DEC-07)."
+          action: "Reconcile feature-dispatch-engine.md, engine-first-operations.md, m4/commands/sync.md and test-spec-dispatch-engine.md, add resolved/resolvedTotal names only to the glossary row (leave 512-byte figure, RFIND-08), and amend TDR-0080 D5/D7 in place: line-wise differing-pair rule inside single-line/adjacent-key/folded hunks preserving identical lines, fixed-argv isolation, fail-closed parser fault set per DEC-04, strict UTF-8/EOF newline behavior, resolved/resolvedTotal incl zero-fit echoed/rendered, write/staging/commit failed merge-failed after abort, commit message only git's merge subject without # Conflicts, unchanged outcome/grammar/exit/union (AC-07, DEC-06, DEC-07)."
           verify: [{cite: "cmd-doc-conformance"}]
       verify: [{cite: "cmd-doc-conformance"}]
       dependsOn: ["PH-02"]
@@ -227,7 +233,7 @@ work:
       executor: "doc-syncer"
     - id: "PH-04"
       title: "Verify documentation pins and release gate"
-      goal: "The doc conformance suite asserts the GH-576 doc statements, TDR-0080 amendment and changeset shape, the v1 contract inventory stays green with its fixture unchanged, the release boundary is confirmed as the five-package minor lockstep changeset, and the aggregate ts-aggregate gate is green with spec-reconciliation and release obligations complete."
+      goal: "The doc conformance suite asserts the GH-576 per-document statements including the line-wise rule, parser fault set, cleaned merge commit message, TDR-0080 amendment and changeset shape, the v1 contract inventory stays green with its fixture unchanged, the release boundary is confirmed as the five-package minor lockstep changeset, and the aggregate ts-aggregate gate is green with spec-reconciliation and release obligations complete."
       criteria: ["AC-07", "AC-08"]
       paths:
         - "tests/checks/doc-conformance.test.ts"
@@ -238,7 +244,7 @@ work:
         - "tests/behaviour/dispatch-sync-real-git.test.ts"
       steps:
         - id: "PH-04-S01"
-          action: "Extend tests/checks/doc-conformance.test.ts with per-document GH-576 assertions (TC-08): four sync docs state the rule, isolation, resolved/resolvedTotal including zero-fit, unchanged conflicted behavior and failed merge-failed arm, unchanged outcome/grammar/exit and MERGE_GIT_OPERATIONS; glossary row names only resolved/resolvedTotal (no assertion on 512 bytes); TDR-0080 D5/D7 carries the amendment; changeset places the five packages at minor."
+          action: "Extend tests/checks/doc-conformance.test.ts with per-document GH-576 assertions (TC-08): four sync docs state the line-wise differing-pair rule, fixed-argv isolation, parser fault set, resolved/resolvedTotal including zero-fit, unchanged conflicted behavior and failed merge-failed arm, cleaned merge commit message with no # Conflicts commentary, unchanged outcome/grammar/exit and MERGE_GIT_OPERATIONS; glossary row names only resolved/resolvedTotal (no assertion on 512 bytes); TDR-0080 D5/D7 carries the amendment; changeset places five packages at minor."
           verify: [{cite: "cmd-doc-conformance"}]
         - id: "PH-04-S02"
           action: "Confirm the release boundary is the PH-02 .changeset/gh-576-sync-resolve-front-matter-conflict-minor.md for the five fixed packages, confirm the rollback plan in the scope-flags-and-boundaries note, and confirm the aggregate gate ts-aggregate passes with changeset-precheck, contract inventory (fixture unchanged), typecheck, lint, format, boundaries and tests green."
