@@ -4940,3 +4940,259 @@ describe("GH-530 TC-08 the seven current-truth pages state the read recovery gui
     expect(failures).toEqual([]);
   });
 });
+
+/**
+ * GH-544 TC-07 — the current-truth reconciliation for the contract write-time
+ * impact scan, `work.impactAnswers`, the lint step 4 and eighth preflight
+ * `impact` check, and the moved 230/27/229 error-table counts. A self-contained
+ * page-claim table in the GH-526/GH-530 idiom.
+ */
+type Gh544Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale?: readonly string[];
+};
+
+const GH544_PAGES = [
+  "doc/spec/features/feature-contract.md",
+  "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md",
+  "doc/spec/features/feature-preflight.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/features/feature-change-write-transaction.md",
+  "doc/spec/features/feature-open-items-store.md",
+  "doc/spec/features/feature-metrics.md",
+  "doc/spec/features/feature-ceremony-runner.md",
+  "doc/spec/features/feature-install-lifecycle.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/preflight.md",
+  "doc/planning/oss-tooling/cli-command-registry.md",
+  "doc/guides/change-lifecycle.md",
+  "doc/00-index.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/lint.md",
+] as const;
+
+const GH544_STALE_SEVEN_CHECKS = "seven ordered checks over injected facts" as const;
+
+const GH544_ROWS: readonly Gh544Row[] = [
+  {
+    page: "doc/spec/features/feature-contract.md",
+    required: [
+      "The write-time impact scan and typed answers.",
+      "`work.impactAnswers` is an optional array of closed `{ path, reason }` objects",
+      "refuses `change.impact.undeclared` with field the pinning path and detail naming the declared source path and linking identifier",
+      "Step 4 also reports each undeclared and unanswered impact pin as `change.impact.undeclared`, with field the pinning file path, identifier the linking identifier and detail naming the declared source path",
+      "bounded at 5000 files and 256 KiB per file",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md",
+    required: [
+      "with step 4 reporting `change.impact.undeclared` and the `contract set`/`contract revise` write-time impact refusal",
+      "Step 4 reports an undeclared and unanswered impact pin as `change.impact.undeclared`, with field the pinning file path, identifier the linking identifier and detail naming the declared source path",
+      "answered in the closed `work.impactAnswers` `{ path, reason }` field",
+      "the nine steps remain unchanged",
+      "no owner signature is recorded for this change yet (GH-526)",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-preflight.md",
+    required: [
+      "eight ordered checks over injected facts (cited paths and anchors",
+      'PREFLIGHT_CHECK_IDS: readonly ["citations", "versions", "commands", "literals", "gates", "obligations", "impact", "typed-block"]',
+      "an impact miss has category `impact`, field and subject the pinning path, and detail naming the declared source path and linking identifier",
+      "bounded at 5000 files and 256 KiB per file",
+      "The write-time invariant gate precedes preflight",
+      "no owner signature is recorded for this change yet (GH-526)",
+    ],
+    stale: [GH544_STALE_SEVEN_CHECKS, "preflight: seven ordered checks"],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: [
+      "| change.impact.undeclared | change | user | false | not_landed |",
+      "The table holds 230 identities across 27 change rows and 229 delivered rows, with 79 allowlisted two-segment codes and the sync-suite arithmetic `BASELINE_ROWS.length + 196`.",
+      "the documented table declares the same 230 identities",
+      "the twenty-seven `change` rows",
+      "`lint change` step 4 and the preflight impact check",
+    ],
+    stale: ["229 machine identities"],
+  },
+  {
+    page: "doc/spec/features/feature-change-write-transaction.md",
+    required: [
+      "the `set`/`revise` write-time impact refusal `change.impact.undeclared` and the closed `work.impactAnswers` answers",
+      "For `contract set` and `contract revise` only, a second hook after the invariant gate evaluates `evaluateImpactPins`",
+      "The `change` domain kind carries twenty-seven rows in all",
+      "| `change.impact.undeclared` | user | false | `not_landed` |",
+      "Eighteen are the contract, lint, preflight, event-time, migration and impact-scan rows",
+    ],
+    stale: ["carries twenty-five rows in all", "the twenty-five `change` refusal codes"],
+  },
+  {
+    page: "doc/spec/features/feature-open-items-store.md",
+    required: [
+      "the twenty-seven `change` codes (including `change.impact.undeclared` from the contract write-time impact scan and its closed `work.impactAnswers` answers)",
+      "the twenty-seven `change` rows in both error tables (including `change.impact.undeclared`)",
+    ],
+    stale: ["the twenty-five `change` codes", "the twenty-five `change` rows"],
+  },
+  {
+    page: "doc/spec/features/feature-metrics.md",
+    required: [
+      "including 27 change rows and the additive `change.impact.undeclared` row",
+      "230 entries, 229 delivered rows, and 79 allowlisted two-segment codes",
+      "`BASELINE_ROWS.length + 196`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-ceremony-runner.md",
+    required: [
+      "with 27 change rows including the additive `change.impact.undeclared` identity",
+      "230 identities and a 79-entry reserved two-segment allowlist",
+      "230 identities, 79-entry allowlist",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-install-lifecycle.md",
+    required: [
+      "across 27 change rows including `change.impact.undeclared`",
+      "closed two-segment allowlist at 79 declared identities and the declared table total at 230 machine identities",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
+    required: [
+      "## Impact scan and typed answers",
+      "For `contract set` and `contract revise` only, a second write-time hook after the",
+      "optional closed `work.impactAnswers` array of `{ path, reason }` entries",
+      "An undeclared and unanswered pin refuses `change.impact.undeclared`",
+      "bounded at 5000 files",
+      "`contract add`, `add-batch`, `classify`, `path-sync` and `state migrate` do not",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/preflight.md",
+    required: [
+      "Eight checks run in this declared order:",
+      "a miss of category `impact`, code `change.impact.undeclared`, field and subject the pinning path",
+      "eighth ordered check reports the impact category and the `change.impact.undeclared`",
+      "absent impact facts make the impact check report `skipped` visibly",
+    ],
+    stale: [GH544_STALE_SEVEN_CHECKS],
+  },
+  {
+    page: "doc/planning/oss-tooling/cli-command-registry.md",
+    required: [
+      "GH-544 adds `work.impactAnswers` and the set/revise impact refusal",
+      "GH-544 adds the eighth `impact` check",
+      "refusing an undeclared, unanswered pin `change.impact.undeclared`",
+      "bounded offline reverse index over `tests/**` and `doc/**`",
+    ],
+    stale: [GH544_STALE_SEVEN_CHECKS],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      "The write-time impact scan.",
+      "A pin is declared by a path in any effective phase or step work path, any `proofs.tests` path or (for documents) `goal.docs`, and answered by a closed `work.impactAnswers` `{ path, reason }` entry",
+      "preflight runs its eighth `impact` check with miss category `impact`",
+      "`lint change` step 4 reports an undeclared pin as `change.impact.undeclared`",
+      "no owner signature is recorded for this change yet (GH-526)",
+    ],
+  },
+  {
+    page: "doc/00-index.md",
+    required: [
+      "eight ordered checks over injected facts including the eighth `impact` check",
+      "closed `work.impactAnswers` answers and the `contract set`/`contract revise` write-time impact refusal `change.impact.undeclared`",
+    ],
+    stale: [GH544_STALE_SEVEN_CHECKS],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/lint.md",
+    required: [
+      "`change.impact.undeclared`, field the pinning file path, identifier the linking",
+      "`work.impactAnswers` `{ path, reason }` field clears the finding",
+      "The nine steps",
+      "and `change.impact.undeclared`",
+    ],
+  },
+];
+
+export const gh544Violations = (
+  rows: readonly Gh544Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH544_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-544 page set is not the declared fifteen");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    for (const phrase of row.stale ?? []) {
+      if (text.includes(phrase)) failures.push(`${row.page}: stale phrase present: ${phrase}`);
+    }
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`${row.page}: missing required phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-544 TC-07 the current-truth pages state the write-time impact scan and moved counts", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the fifteen declared pages carry every required phrase and no stale phrase", () => {
+    expect(gh544Violations(GH544_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every stale arm fails by name", () => {
+    expect(gh544Violations(GH544_ROWS.slice(0, 14), pageText).join("\n")).toContain(
+      "is not the declared fifteen",
+    );
+    const failures: string[] = [];
+    for (const row of GH544_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale ?? []) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh544Violations(GH544_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every required arm fails by name and prior GH-526 and GH-530 claims stay intact", () => {
+    const failures: string[] = [];
+    for (const row of GH544_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? original.split(phrase).join("") : pageText(page);
+        const found = gh544Violations(GH544_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+    expect(gh526Violations(GH526_ROWS, pageText)).toEqual([]);
+    expect(gh530Violations(GH530_ROWS, pageText)).toEqual([]);
+  });
+});
