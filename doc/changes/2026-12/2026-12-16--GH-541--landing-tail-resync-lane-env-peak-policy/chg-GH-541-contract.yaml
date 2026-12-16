@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-541"
-revision: 45
-generatedBy: "contract set@0.1.0"
+revision: 46
+generatedBy: "contract revise@0.1.0"
 title: "Re-sync open lanes through the engine, deliver the lane environment, and park non-lane sessions in peak"
 kind: "feature"
 changeType: "feat"
@@ -263,7 +263,6 @@ work:
         - "tests/behaviour/harness-spawn-credential.test.ts"
         - "tests/behaviour/dispatch-production-worktree.test.ts"
         - "tests/behaviour/dispatch-harness-default-spawn.test.ts"
-        - "tests/behaviour/dispatch-harness-default-detail.test.ts"
         - "tests/structure/harness-seat-binding-config.test.ts"
         - "tests/conformance/dispatch/dispatch-operator-grammar.test.ts"
         - "tests/behaviour/dispatch-resume-recovery.test.ts"
@@ -295,7 +294,6 @@ work:
             - "tests/behaviour/harness-spawn-credential.test.ts"
             - "tests/behaviour/dispatch-production-worktree.test.ts"
             - "tests/behaviour/dispatch-harness-default-spawn.test.ts"
-            - "tests/behaviour/dispatch-harness-default-detail.test.ts"
             - "tests/structure/harness-seat-binding-config.test.ts"
             - "tests/behaviour/seat-binding-admission.test.ts"
             - "tests/structure/coordinator-production-session.test.ts"
