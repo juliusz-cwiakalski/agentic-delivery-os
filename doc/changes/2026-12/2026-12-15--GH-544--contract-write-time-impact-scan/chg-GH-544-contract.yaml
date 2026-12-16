@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-544"
-revision: 41
+revision: 42
 generatedBy: "contract path-sync@0.1.0"
 title: "Contract write-time impact scan names pinning tests and documents"
 kind: "feature"
@@ -235,6 +235,7 @@ work:
         - "tests/behaviour/ceremony-nonregression.test.ts"
         - "tests/fixtures/dispatch/operator/contract-baseline.ts"
         - "tests/checks/doc-conformance.test.ts"
+        - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-02-S01"
           action: "Add the change.impact.undeclared row to ERROR_TABLE with the DEC-05 fields and summary, extend the write, lint and preflight runtimes with optional ImpactFacts and diagnostics, evaluate the write-time refusal for contract set and revise after writeInvariantViolation through impactInputOf(document) and impactPinDetail(pin), raise change.impact.undeclared in lint step 4 paths with the shared detail and add the non-gating change.impact.bounded warning kind for diagnostics, run the new eighth impact check between obligations and typed-block in preflight with the impact miss category, code and impactPinDetail plus diagnostics detail; move the documented row, count-bearing page phrases, count-pin suites, operator baseline fixture and affected doc-conformance count assertions to 230/27/229/+196."
