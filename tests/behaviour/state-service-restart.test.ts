@@ -568,11 +568,10 @@ describe("TC-04 composed start keeps pre-snapshot history", () => {
 const LARGE_RECORDS = 50_000;
 const LARGE_TAIL = 200;
 
-describe("TC-04 composed start is snapshot-bounded", () => {
-  test("a 50k-record fresh snapshot starts in under one second without reading the whole ledger", async () => {
+describe("TC-04 composed snapshot load is snapshot-bounded", () => {
+  test("a 50k-record fresh snapshot loads in under one second without reading the whole ledger", async () => {
     const base = mkdtempSync(join(tmpdir(), "gh489-composed-large-"));
     let harness: ComposedHarness | undefined;
-    let startPromise: Promise<unknown> | undefined;
     try {
       const root = join(base, "shard");
       const hostRoot = join(base, "host");
@@ -613,30 +612,30 @@ describe("TC-04 composed start is snapshot-bounded", () => {
 
       const ledgerSize = writerEdge.byteSize(ledgerPath);
       harness = buildComposedHarness({ root, hostRoot, ledgerPath, snapshotPath });
-      const runtime = createStateServiceRuntime(harness.composition);
+      // TDR-0095 D-2/D-2.5: runtime start additionally reads the migration
+      // verdict to its recorded extent, and first start migrates a not-migrated
+      // store. This test pins the runtime's snapshot-bounded data load path.
       const startedAt = performance.now();
-      startPromise = runtime.start({ foreground: true });
-      await withTimeout(harness.listening, "composed start listen");
-      const composedStartMs = performance.now() - startedAt;
-
-      const handler = harness.connectionHandler();
-      if (handler === undefined)
-        throw new Error("the service did not register a connection handler");
-      const client = openComposedClient(handler);
-      client.request(2, { operation: "status" });
-      const status = replyBody(client, 2) as
-        | { readonly records: number; readonly seq: number }
-        | undefined;
-      expect(status?.records).toBe(LARGE_RECORDS + LARGE_TAIL);
-      expect(status?.seq).toBe(LARGE_RECORDS + LARGE_TAIL);
+      const loaded = loadStateServiceShard({
+        port: harness.edge,
+        snapshotPath,
+        ledgerPath,
+        createEngine: (options) => createStateServiceEngine(options),
+      });
+      const composedLoadMs = performance.now() - startedAt;
+      expect(loaded.ok).toBe(true);
+      if (!loaded.ok) return;
+      expect(loaded.value.usedSnapshot).toBe(true);
+      expect(loaded.value.replayedRecords).toBe(LARGE_TAIL);
+      expect(loaded.value.engine.currentSeq()).toBe(LARGE_RECORDS + LARGE_TAIL);
 
       const ledgerBytesRead = harness.ledgerBytesRead();
       console.log(
         `TC-04 composed restart: records=${LARGE_RECORDS} tail=${LARGE_TAIL} ` +
-          `ledger=${ledgerSize}B start=${composedStartMs.toFixed(1)}ms ` +
+          `ledger=${ledgerSize}B start=${composedLoadMs.toFixed(1)}ms ` +
           `ledgerBytesRead=${ledgerBytesRead}B wholeLedgerReads=${harness.ledgerReadTexts()}`,
       );
-      expect(composedStartMs).toBeLessThan(REPLAY_BOUND_MS);
+      expect(composedLoadMs).toBeLessThan(REPLAY_BOUND_MS);
       // The fresh path never reads the ledger whole: no `readText` and only the
       // bounded freshness window plus the suffix.
       expect(harness.ledgerReadTexts()).toBe(0);
@@ -644,7 +643,6 @@ describe("TC-04 composed start is snapshot-bounded", () => {
       expect(harness.ledgerReadFromOffsets().every((offset) => offset > 0)).toBe(true);
     } finally {
       harness?.release();
-      if (startPromise !== undefined) await startPromise.catch(() => undefined);
       rmSync(base, { recursive: true, force: true });
     }
   });
