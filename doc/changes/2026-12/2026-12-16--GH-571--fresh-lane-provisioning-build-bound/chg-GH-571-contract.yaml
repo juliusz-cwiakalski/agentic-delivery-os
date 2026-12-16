@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-571"
-revision: 32
+revision: 33
 generatedBy: "contract revise@0.1.0"
 title: "Bound fresh lane provisioning by declared configuration"
 kind: "fix"
@@ -162,16 +162,16 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Add provisioning bound regression tests"
-      goal: "tests/behaviour/dispatch-worktree-lifecycle.test.ts adds production-composition regression cases with an injected spawn runner and injected clock proving the slow-build success under the default bound, the resolved bound received by both provisioning steps, the genuine-timeout refusal with rollback, and the refusal summary elapsed time and retry path, with zero real sleeps or timing assertions."
+      goal: "tests/behaviour/dispatch-worktree-lifecycle.test.ts adds production-composition regression cases with an injected spawn runner, injected clock and a declared queue.lease-ttl above every simulated duration proving the slow-build success under the default bound, the resolved bound received by both provisioning child steps, the genuine-timeout refusal with lease-record release and rollback, and the timeout versus non-timeout refusal summary elapsed time and retry path behavior, with zero real sleeps or timing assertions."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
       paths:
         - "tests/behaviour/dispatch-worktree-lifecycle.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Add a production-composition fixture in tests/behaviour/dispatch-worktree-lifecycle.test.ts modeled on the delivered dispatch-production-worktree harness: create a scratch git repo with default lane configuration (and an optional lane.provisioning-bound override), compose createProductionComposer with an injected harnessSpawnRunner that records each pnpm child's args, cwd, env and spawnOptions.timeout and with an injected clock whose nowMs the runner advances by a simulated duration, and add cases named for GH-571 TC-01 and TC-03: a 5000 ms install and 35000 ms build simulate success only when spawnOptions.timeout exceeds the simulated duration, proving the default 120000 ms bound lets the build succeed and the lane session spawns, and asserting both install-dependencies and build-gate-prerequisites receive timeout 120000 by default and 90000 when lane.provisioning-bound is declared 90000."
+          action: "Add production-composition fixture cases in tests/behaviour/dispatch-worktree-lifecycle.test.ts modeled on the delivered dispatch-production-worktree harness: create a scratch git repo with default lane configuration (and an optional lane.provisioning-bound override) plus a declared queue.lease-ttl 600000 ms above every simulated duration, compose createProductionComposer with an injected harnessSpawnRunner that records each pnpm child's args, cwd, env and spawnOptions.timeout and with an injected clock whose nowMs the runner advances by a simulated duration, and add cases named for GH-571 TC-01 and TC-03: a 5000 ms install and 35000 ms build simulate success only when spawnOptions.timeout exceeds the simulated duration, proving the default 120000 ms bound lets the build succeed and the lane session spawns while the 40000 ms simulated total stays under the declared lease TTL, and asserting both install-dependencies and build-gate-prerequisites each receive timeout 120000 by default and 90000 when lane.provisioning-bound is declared 90000."
           verify: [{cite: "cmd-lifecycle"}, {cite: "cmd-typecheck"}]
         - id: "PH-03-S02"
-          action: "Add the GH-571 never-ending-build cases to tests/behaviour/dispatch-worktree-lifecycle.test.ts: with a configured lane.provisioning-bound the injected build child advances the injected clock to the bound and returns timedOut true with a non-zero status; assert dispatch exits 1 with error.code dispatch.session.spawn-failed whose summary contains worktree-provision-refused, the applied '<bound> ms bound', 'elapsed <elapsedMs> ms' matching the clock advance, a retry path naming jaiship dispatch and lane.provisioning-bound, zero lane session spawns, no live lane lease and the created worktree path absent after rollback."
+          action: "Add the GH-571 never-ending-build and non-timeout exit cases to tests/behaviour/dispatch-worktree-lifecycle.test.ts with declared queue.lease-ttl 600000 ms: with lane.provisioning-bound declared 90000, the injected build child advances the injected clock 90000 ms to the bound (below the declared lease TTL) and returns timedOut true with a non-zero status; assert dispatch exits 1 with error.code dispatch.session.spawn-failed whose summary contains worktree-provision-refused, the applied '<bound> ms bound', 'elapsed <elapsedMs> ms' matching the clock advance, and a retry path naming jaiship dispatch and raising lane.provisioning-bound, zero lane session spawns, the lease record for this dispatch shows release (not merely absence of a live lease due to clock expiry) and the created worktree path absent after rollback; add a non-timeout exit failure child (timedOut false, non-zero status, short simulated duration under the declared lease TTL) and assert its summary contains the bound, elapsed and a retry path naming jaiship dispatch but does not name raising lane.provisioning-bound."
           verify: [{cite: "cmd-lifecycle"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-lifecycle"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-02"]
