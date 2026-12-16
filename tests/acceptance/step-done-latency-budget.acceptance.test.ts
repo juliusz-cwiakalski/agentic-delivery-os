@@ -41,10 +41,7 @@ import { dirname, join } from "node:path";
 
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
 import * as stepContracts from "../../packages/core/src/contracts/step";
-import {
-  STATE_SCHEMA_VERSION,
-  type BrandIdentity,
-} from "../../packages/core/src/contracts/index";
+import { STATE_SCHEMA_VERSION, type BrandIdentity } from "../../packages/core/src/contracts/index";
 import { productionStateRoot } from "../fixtures/daemon/mount-harness";
 import { independentChecksum } from "../fixtures/state/harness";
 import { createRepository, git } from "../fixtures/projects/temp-repos";
@@ -237,7 +234,10 @@ const greenGatePayload = (): Record<string, unknown> => ({
   gates: PREFLIGHT_CHECK_IDS.map((gateId) => ({ gateId, verdict: "pass", reason: "clean" })),
 });
 
-const redGatePayload = (gateId = "commands", reason = "cited-command-exited-non-zero"): Record<string, unknown> => ({
+const redGatePayload = (
+  gateId = "commands",
+  reason = "cited-command-exited-non-zero",
+): Record<string, unknown> => ({
   gateSet: "change.preflight.v1",
   headSha: "0".repeat(40),
   gates: PREFLIGHT_CHECK_IDS.map((entry) =>
@@ -388,11 +388,9 @@ const runStepDone = async (scratch: Scratch, step = STEP): Promise<CliRun> => {
   };
 };
 
-const dataOf = (run: CliRun): Record<string, unknown> =>
-  asRecord(run.envelope?.data) ?? {};
+const dataOf = (run: CliRun): Record<string, unknown> => asRecord(run.envelope?.data) ?? {};
 
-const errorOf = (run: CliRun): Record<string, unknown> | undefined =>
-  asRecord(run.envelope?.error);
+const errorOf = (run: CliRun): Record<string, unknown> | undefined => asRecord(run.envelope?.error);
 
 const errorText = (run: CliRun): string =>
   JSON.stringify(run.envelope?.error ?? {}) + `\n${run.stdout}\n${run.stderr}`;
@@ -665,7 +663,10 @@ describe("AC-13 data and security — host-local command telemetry record", () =
       const nested = asRecord(value);
       if (nested === undefined) return;
       for (const [key, item] of Object.entries(nested)) {
-        expect({ field: `${field}.${key}`, secretKey: /secret|password|token|credential/iu.test(key) }).toEqual({
+        expect({
+          field: `${field}.${key}`,
+          secretKey: /secret|password|token|credential/iu.test(key),
+        }).toEqual({
           field: `${field}.${key}`,
           secretKey: false,
         });
@@ -816,7 +817,10 @@ describe("AC-13 data — 12 concurrent child writers on one scratch shard", () =
     const keys = records.map((record) => String(record.key));
     expect(new Set(keys).size).toBe(WORKERS);
     expect([...keys].sort()).toEqual(
-      Array.from({ length: WORKERS }, (_, index) => `commit.telemetry:${REF}:writer-${String(index)}`).sort(),
+      Array.from(
+        { length: WORKERS },
+        (_, index) => `commit.telemetry:${REF}:writer-${String(index)}`,
+      ).sort(),
     );
     expect(
       outcomes
