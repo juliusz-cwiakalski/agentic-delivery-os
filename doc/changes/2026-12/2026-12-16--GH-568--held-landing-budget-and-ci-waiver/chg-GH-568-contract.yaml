@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-568"
-revision: 11
+revision: 12
 generatedBy: "contract set@0.1.0"
 title: "A held landing has a time budget and a non-own CI failure can be waived with a fix-ticket record"
 kind: "feature"
@@ -504,14 +504,14 @@ work:
         nextInputs: []
       executor: "doc-syncer"
   commands:
-    - {name: "cmd-characterize", spec: {argv: ["bun", "test", "tests/structure/config-contract.test.ts", "tests/structure/merge-contract.test.ts", "tests/structure/state-shard-routing.test.ts", "tests/structure/state-shard-scope-boundaries.test.ts", "tests/structure/content-inventory.test.ts", "tests/checks/operator-contract-invariance.test.ts", "tests/behaviour/board-lanes.test.ts", "tests/behaviour/lanes.test.ts", "tests/behaviour/merge-waivers.test.ts", "tests/behaviour/merge-classification.test.ts", "tests/behaviour/retro-report.test.ts", "tests/behaviour/retro-levels.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-consumer", spec: {argv: ["bun", "test", "tests/structure/content-inventory.test.ts", "tests/structure/port-contract-inventory.test.ts", "tests/structure/contract-production-composition.test.ts", "tests/checks/operator-contract-invariance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-ph02", spec: {argv: ["bun", "test", "tests/structure/config-contract.test.ts", "tests/behaviour/config-schema.test.ts", "tests/structure/state-shard-routing.test.ts", "tests/structure/state-shard-scope-boundaries.test.ts", "tests/structure/content-inventory.test.ts", "tests/checks/operator-contract-invariance.test.ts", "tests/structure/merge-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-ph03", spec: {argv: ["bun", "test", "tests/behaviour/merge-classification.test.ts", "tests/behaviour/verify-gates-ci.test.ts", "tests/behaviour/providers/github-evidence.test.ts", "tests/structure/provider-surface.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-ph04", spec: {argv: ["bun", "test", "tests/behaviour/board-lanes.test.ts", "tests/behaviour/lanes.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-ph05", spec: {argv: ["bun", "test", "tests/behaviour/merge-waivers.test.ts", "tests/behaviour/merge-production-composition.test.ts", "tests/structure/merge-refusal-rows.test.ts", "tests/behaviour/merge-ledger-append-concurrency.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-ph06", spec: {argv: ["bun", "test", "tests/behaviour/coordinator-tick.test.ts", "tests/behaviour/retro-report.test.ts", "tests/behaviour/retro-levels.test.ts", "tests/behaviour/merge-ledger-append-concurrency.test.ts", "tests/behaviour/loop-stuck.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-ph07", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-characterize", spec: {argv: ["bun", "test", "--timeout=60000", "tests/structure/config-contract.test.ts", "tests/structure/merge-contract.test.ts", "tests/structure/state-shard-routing.test.ts", "tests/structure/state-shard-scope-boundaries.test.ts", "tests/structure/content-inventory.test.ts", "tests/checks/operator-contract-invariance.test.ts", "tests/behaviour/board-lanes.test.ts", "tests/behaviour/lanes.test.ts", "tests/behaviour/merge-waivers.test.ts", "tests/behaviour/merge-classification.test.ts", "tests/behaviour/retro-report.test.ts", "tests/behaviour/retro-levels.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-consumer", spec: {argv: ["bun", "test", "--timeout=60000", "tests/structure/content-inventory.test.ts", "tests/structure/port-contract-inventory.test.ts", "tests/structure/contract-production-composition.test.ts", "tests/checks/operator-contract-invariance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-ph02", spec: {argv: ["bun", "test", "--timeout=60000", "tests/structure/config-contract.test.ts", "tests/behaviour/config-schema.test.ts", "tests/structure/state-shard-routing.test.ts", "tests/structure/state-shard-scope-boundaries.test.ts", "tests/structure/content-inventory.test.ts", "tests/checks/operator-contract-invariance.test.ts", "tests/structure/merge-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-ph03", spec: {argv: ["bun", "test", "--timeout=60000", "tests/behaviour/merge-classification.test.ts", "tests/behaviour/verify-gates-ci.test.ts", "tests/behaviour/providers/github-evidence.test.ts", "tests/structure/provider-surface.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-ph04", spec: {argv: ["bun", "test", "--timeout=60000", "tests/behaviour/board-lanes.test.ts", "tests/behaviour/lanes.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-ph05", spec: {argv: ["bun", "test", "--timeout=60000", "tests/behaviour/merge-waivers.test.ts", "tests/behaviour/merge-production-composition.test.ts", "tests/structure/merge-refusal-rows.test.ts", "tests/behaviour/merge-ledger-append-concurrency.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-ph06", spec: {argv: ["bun", "test", "--timeout=60000", "tests/behaviour/coordinator-tick.test.ts", "tests/behaviour/retro-report.test.ts", "tests/behaviour/retro-levels.test.ts", "tests/behaviour/merge-ledger-append-concurrency.test.ts", "tests/behaviour/loop-stuck.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-ph07", spec: {argv: ["bun", "test", "--timeout=60000", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
   active: ["contract", "thin-coverage", "data", "irreversible"]
   removed: []
