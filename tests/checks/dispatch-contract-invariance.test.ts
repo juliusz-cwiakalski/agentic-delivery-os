@@ -52,7 +52,7 @@ const exitOf = (token: string): number | undefined => {
 };
 
 describe("TC-TRACKER-004 the ladder adds no configuration key", () => {
-  test("the lane branch carries the delivered keys plus the GH-404 worktree settings, the GH-413 peak-pausing setting, and the GH-426 resume-start bound", () => {
+  test("the lane branch carries the delivered keys plus the GH-404 worktree settings, the GH-413 peak-pausing setting, the GH-426 resume-start bound, and the GH-571 provisioning bound", () => {
     expect(Object.keys(LANE_BRANCH.fields)).toEqual([
       "liveness-interval",
       "restart-budget",
@@ -64,6 +64,7 @@ describe("TC-TRACKER-004 the ladder adds no configuration key", () => {
       "paid-balance",
       "ci-wait",
       "resume-start-bound",
+      "provisioning-bound",
     ]);
     for (const forbidden of ["tracker", "ladder", "attempts", "base-ms", "cap-ms"]) {
       expect(Object.keys(LANE_BRANCH.fields)).not.toContain(forbidden);
@@ -82,7 +83,7 @@ describe("TC-TRACKER-004 the ladder adds no configuration key", () => {
     }
   });
 
-  test("the four consumed defaults are unchanged", () => {
+  test("the consumed lane, coordinator and queue defaults are unchanged", () => {
     const resolved = resolveConfig({ sources: [] });
     expect(resolved.ok).toBe(true);
     if (!resolved.ok) return;
@@ -91,6 +92,7 @@ describe("TC-TRACKER-004 the ladder adds no configuration key", () => {
       (values[name] ?? {}) as Readonly<Record<string, unknown>>;
     expect(branch("lane")["liveness-interval"]).toBe(30000);
     expect(branch("lane")["restart-budget"]).toBe(3);
+    expect(branch("lane")["provisioning-bound"]).toBe(120000);
     expect(branch("coordinator")["kill-grace"]).toBe(20000);
     expect(branch("queue")["lease-ttl"]).toBe(90000);
   });
