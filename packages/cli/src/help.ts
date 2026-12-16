@@ -1745,34 +1745,6 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> obligation mutate GH-437 --id PROOF-09 --removal --role reviewer",
     ],
   ),
-  // GH-438: the host-level evidence vault family.
-  m6PageEntry("evidence")(
-    ["evidence"],
-    "Store, inspect, read and pin verification evidence bodies in the host-level vault",
-    [
-      "<binary> evidence put <ref> --file <path> --kind <kind> [--trust <level>] [--role tool]",
-      "<binary> evidence show <ref> [<evidence-ref>]",
-      "<binary> evidence get <ref> <evidence-ref> [--ref <evidence-ref>]",
-      "<binary> evidence list <ref>",
-      "<binary> evidence keep <ref> <evidence-ref> --role pm|ceo",
-    ],
-    [
-      ["--file <path>", "The body file evidence put stores (also --from-file)"],
-      ["--kind <kind>", "The evidence kind; absent reads evidence"],
-      ["--trust <level>", "claimed, tool-observed or independently-verified"],
-      ["--role tool|pm|ceo", "put is tool-only; keep admits only pm or ceo"],
-      ["--summary <text>", "A one-line summary carried on the stored record"],
-      ["--ref <evidence-ref>", "The content-hash reference show/get/keep reads"],
-      ["--pin", "Pin the reference with keep (no expiry or release surface in T5)"],
-    ],
-    [
-      "<binary> evidence put GH-438 --file body.txt --kind test-execution --trust tool-observed",
-      "<binary> evidence show GH-438",
-      "<binary> evidence get GH-438 <content-hash>",
-      "<binary> evidence list GH-438",
-      "<binary> evidence keep GH-438 <content-hash> --role pm",
-    ],
-  ),
   // GH-521: the read-only message family renders, shows, lints and explains the
   // templates and prints the pull request and landing text.
   m6PageEntry("message")(
@@ -1802,6 +1774,34 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> message explain <sha>",
       "<binary> message pr GH-521",
       "<binary> message landing GH-521",
+    ],
+  ),
+  // GH-438: the host-level evidence vault family, appended after message.
+  m6PageEntry("evidence")(
+    ["evidence"],
+    "Store, inspect, read and pin verification evidence bodies in the host-level vault",
+    [
+      "<binary> evidence put <ref> --file <path> --kind <kind> [--trust <level>] [--role tool]",
+      "<binary> evidence show <ref> [<evidence-ref>]",
+      "<binary> evidence get <ref> <evidence-ref> [--ref <evidence-ref>]",
+      "<binary> evidence list <ref>",
+      "<binary> evidence keep <ref> <evidence-ref> --role pm|ceo",
+    ],
+    [
+      ["--file <path>", "The body file evidence put stores (also --from-file)"],
+      ["--kind <kind>", "The evidence kind; absent reads evidence"],
+      ["--trust <level>", "claimed, tool-observed or independently-verified"],
+      ["--role tool|pm|ceo", "put is tool-only; keep admits only pm or ceo"],
+      ["--summary <text>", "A one-line summary carried on the stored record"],
+      ["--ref <evidence-ref>", "The content-hash reference show/get/keep reads"],
+      ["--pin", "Pin the reference with keep (no expiry or release surface in T5)"],
+    ],
+    [
+      "<binary> evidence put GH-438 --file body.txt --kind test-execution --trust tool-observed",
+      "<binary> evidence show GH-438",
+      "<binary> evidence get GH-438 <content-hash>",
+      "<binary> evidence list GH-438",
+      "<binary> evidence keep GH-438 <content-hash> --role pm",
     ],
   ),
 ];
