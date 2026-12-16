@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-DISPATCH-ENGINE
 status: Current
 created: 2026-11-08
-last_updated: 2026-12-15
+last_updated: 2026-12-16
 owners: ["engineering"]
 service: delivery-os
 summary: "The typed per-ticket dispatch engine: the `dispatch` command family (`dispatch <ref>`, `dispatch attempts`, `dispatch dual-run summary|resolve`, `dispatch handover [--revert]`, and the four read-only per-ref operator queries `dispatch status`, `dispatch log`, `dispatch is-delivering`, and `dispatch last-message`, each with the global `--json`), the worktree-per-lane foundation (provisioning detached at the base tip after the lease claim and before the first phase at `<worktree-root>/<cloneKey>/<ref>` with the managed default root `<hostRoot>/worktrees` and explicit `lane.worktree-root` root, parent-directory creation before git creation, recorded paths authoritative, the worktree-scoped lane environment, resume verification of the recorded worktree, the additive lane-record worktree path, the append-only `dispatch.lane-worktree` record written before the first session with its reuse precedence and unrecorded-worktree adoption, the failed-dispatch cleanup that removes only a worktree this attempt created through the dirty-refusing seam and discloses the removal or its refusal, and the `lane.worktree-root`/`lane.disable-worktrees` worker settings), the operator lane view over the durable record with the tri-state advisory owner probe, the per-ref per-stream harness-stdout artifact family and its bounded stitched tail, the capability-gated transcript read seam behind `last-message`, harness resolution with the optional configured supported-version window (the shipped default with origin `shipped`, a declared `harness.versionWindow` with origin `configured`) and declared integration mode evaluated once before the lease, the effective window and its origin carried additively on the attempt record, the durable lane record, and `dispatch status`, the provider profile nomination recorded at admission on the attempt and lane records with the classified no-nomination pre-session refusal, the dispatch-owned durable per-ref `dispatch.lane` record appended at each session acquisition and at the terminal classification with latest-wins reads and recorded-attempt resume (a recorded `pr-open` attempt included), the lane lease (the `worktree` scope under the per-lane key `queue.leases:<repository>#<ref>`, folded one active lease per `(repository, work item)`) with the admission decided inside the claim in one declared order (single flight, declared-path overlap or the lane cap when no live-scope reader is composed, the declared budget, the requesting ref's own sync iteration (skipped only for a recorded-lane resume while a fresh dispatch keeps the refusal), then the claim) and its same-ref, capacity, budget, sync-iteration, and multi-repository refusals, and a bounded fence wait, spawn or resume through the harness session port with the caller agent identity `pm`, the single-seat binding, the deterministic `ticket-<REF>` title, and the ref-parameterized delivery-lifecycle prompt, handle acquisition before completion, the five-attempt tracker retry ladder, progress-based liveness with a bounded in-process restart loop that terminates a corroborated stall through the capability-gated `terminate` operation before any restart, the one total derivation ladder shared with the daemon path including the retired ledger no-work arm, the subsumed exit-0-no-artifact failure arm, the tracker-done `merged` arm, the artifact `partial` arm, the open-pull-request arm's parity precondition with its bounded fast-forward ensure-push act (the typed stack's first remote-write seam), and arm-aware corroboration, bash-continuity text and machine envelopes, the pinned failure-token mapping (including the identity-less lifecycle push failure row), the `push:<verdict>` evidence references and the additive machine-envelope push block, durable attempt/divergence/handover records including the locally resolvable delivered-evidence divergence, the derived per-repository authority view, evidence-class counting and the incident-exclusive four-condition handover gate, the production composition of the evidence gate, the rename-invariant identity resolver with its checkout-scoped first-use marker, the factory-proven daemon lane seam with the daemon-path attempt producer, the repository-scoped `dispatch attempts` read side over the durable attempt ledger, the published parity proof boundary, the CLI-independent bash fallback authority read, the offline parity battery that proves all eleven classes with no shell dependency, and the dispatch-owned profile-window watch that parks a one-shot lane inside its nominated profile's declared window (composed only for a harness that declares the terminate operation), keeps the lane's lease live through the pause at `min(lane.liveness-interval, queue.lease-ttl / 2)`, resumes it in the same invocation, and exposes the same bounded-grace stop as the `dispatch stop` operator command, the shipped production composition mounting that operator stop on the same `dispatch` runtime as the operator queries through one stop-composition factory, and the stop's repository resolved from the ref's own durable fact under the identity `dispatch status` reports (a lane record under that identity or a queued entry) with the unresolvable-identity refusal otherwise, plus the lane's own push as a durable fact: the append-only `dispatch.lane-push` record written by the prompt-required `push` command, its fold into the attempt's reserved `lane-push:<verdict>` and `lane-push-cause:<cause>` evidence references, and the additive `lanePush` member on `dispatch status`, and the lane's sync before the pull request: the prompt-required `sync <ref>` command (one bounded base fetch through the new fetch seam, one behind test, one append-only merge when the lane is behind and its one merge iteration is unspent), the append-only `dispatch.lane-sync` record, its fold into the attempt's reserved `sync:<outcome>` and `sync-cause:<cause>` evidence references, the `consumed` discriminator that keys the sync tail, the additive `behind` member on `dispatch status`, `lanes`, and `board`, and the per-lane seat binding: one binding set resolved at admission over the three-source roster, the `provider.profile.invalid` coverage refusal naming the profile and the unbound seats before any lease or session, the additive `seats` member on the durable lane record, the append-only `dispatch.seat-binding` verification record with its four closed verdicts and per-identity fold, and the additive `seats` and `seatVerification` members on `dispatch status`, and the resumed run's own persisted lifecycle binding a resume's completion: the reference instant captured before the resume call, the bounded start wait with its not-observed answer and closed `detail.reason`, the entry-anchored stall-ladder gate on a resumed iteration with its single post-act re-read routed by the end's own outcome, one terminal lane record only at an observed run end, the additive `observedRun` attempt member, the recovery arm for an active lane whose recorded worktree is gone and whose run is not in flight, the additive `sessionActivity` status fact, and the reconciled `final` truth."
 links:
-  related_changes: ["GH-239", "GH-275", "GH-277", "GH-279", "GH-280", "GH-286", "GH-288", "GH-289", "GH-292", "GH-294", "GH-293", "GH-335", "GH-347", "GH-354", "GH-377", "GH-386", "GH-394", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-472", "GH-475", "GH-480", "GH-495", "GH-497", "GH-528"]
+  related_changes: ["GH-239", "GH-275", "GH-277", "GH-279", "GH-280", "GH-286", "GH-288", "GH-289", "GH-292", "GH-294", "GH-293", "GH-335", "GH-347", "GH-354", "GH-377", "GH-386", "GH-394", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-472", "GH-475", "GH-480", "GH-495", "GH-497", "GH-528", "GH-576"]
   related_decisions: ["TDR-0015", "TDR-0005", "TDR-0010", "ADR-0008", "ADR-0014", "TDR-0016", "TDR-0019", "TDR-0020", "TDR-0021", "TDR-0024", "TDR-0026", "TDR-0027", "TDR-0028", "TDR-0031", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0049", "TDR-0050", "TDR-0051", "TDR-0052", "TDR-0053", "TDR-0054", "TDR-0058", "TDR-0076", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089", "TDR-0091"]
   contracts:
     - "packages/core/src/contracts/dispatch.ts"
@@ -673,10 +673,52 @@ the engine's use of it is stated here:
 | `headBefore`, `headAfter` | The lane head before the act, and after a merge; `headBefore` is present exactly when the lane's HEAD could be read before the act (absent, never an empty string or a fabricated SHA, when it could not), and `headAfter` is present exactly when the outcome is `synced`. |
 | `outcome` | `up-to-date`, `synced`, `conflicted`, or `failed`. |
 | `paths`, `pathsTotal` | The conflicted paths, present exactly when the outcome is `conflicted`, sorted and truncated to the largest whole-path prefix that fits the 1024-byte record and to at most the delivered `MERGE_MAX_CONFLICT_PATHS` bound of 8 entries, so no partial path is ever carried; `pathsTotal` is the additive integer total of conflicted paths detected before truncation, present exactly when the outcome is `conflicted`, so a wide conflict keeps its total beside the cut prefix. The merge is aborted. |
+| `resolved`, `resolvedTotal` | Additive fields present exactly when the outcome is `synced` and a front-matter conflict was resolved by rule, absent on a clean synced merge and on every other outcome. `resolved` lists `{path, lines}` entries sorted by unique path, each `lines` a non-empty subset of `last_updated` and `related_changes` in that order, truncated to the largest whole-entry prefix that fits the 1024-byte record; `resolvedTotal` is the additive integer total of resolved documents detected before truncation. The zero-fit form is `resolved: []` with `resolvedTotal >= 1`. `--check` echoes both fields from the newest record. |
 | `cause` | One closed cause token, present exactly when the outcome is `failed`. |
 | `iteration` | `1`, present exactly when the invocation that wrote the record completed a merge. |
 | `attemptId`, `sessionId` | The newest readable `dispatch.lane` record's identities; present exactly when a lane record was readable. |
 | `recordedAt` | The recorded instant. |
+
+### Front-matter conflict resolution
+
+The append-only sync merge invokes git with fixed-argv
+`-c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>`,
+so local `rerere` cache and `diff3` conflict style cannot alter the markers. When
+the merge conflicts, every conflicted file is read once through a bounded read
+(at most 1048576 bytes, matching `PLAN_MAX_DOCUMENT_BYTES`) and must carry at
+least one recognized two-sided one-line hunk; every hunk in every conflicted
+file must be a two-sided one-line same-key hunk on either `last_updated` (both
+sides a strict valid `YYYY-MM-DD` calendar date, resolved to the later date; an
+identical date edit produces no `last_updated` hunk) or `related_changes` (both
+sides an inline flow list whose entries match the work item key grammar
+`^[A-Z][A-Z0-9]*-[0-9]+$`, resolved to the deduplicated union preserving the
+lane (ours) list order first and then base-only (theirs) entries in base order,
+serialized as a double-quoted inline flow sequence joined by `, `), with at most
+one hunk per key per file. Only each recognized conflict-hunk block is replaced;
+every other byte (BOM, line endings, trailing newline, leading indentation) is
+preserved. The resolved files are staged with `git add -- <paths>` and the
+two-parent merge commit is completed with `git commit --no-edit`, keeping the
+lane head first and the base head second. A resolved merge completes as the
+existing `synced` outcome with `iteration: 1`, `headAfter`, `consumed: true`,
+and the additive `resolved`/`resolvedTotal` fields; the human answer renders
+`resolved=<path>:<line>+<line>;...` only when `resolved` is non-empty and
+`resolvedTotal=<n>` whenever present (including the zero-fit form), within the
+unchanged 16-line and 2048-byte bounds.
+
+Every other conflict — any conflict on another line of the same document, in
+another conflicted file, a markerless or modify/delete path, a `diff3`
+`|||||||` section or another unrecognised marker shape, an unreadable or
+over-1048576-byte conflicted file, a multiline list, or a malformed date or
+non-work-item `related_changes` entry — fails resolution and stays `conflicted`
+with `paths`/`pathsTotal`, the merge aborted, and the head and tree untouched,
+with no `resolved` or `resolvedTotal` fields; a `conflicted` outcome never
+records a resolution. A failure writing a resolved file, a non-zero
+`git add -- <paths>`, or a non-zero `git commit --no-edit` after staging runs
+`git merge --abort` once and reports the existing `failed` arm with code
+`merge-failed` (never `conflicted`), restoring head and clean tree on the abort
+path. The record outcome vocabulary, command grammar, exit projection, and
+`MERGE_GIT_OPERATIONS` union stay unchanged; the conflict-path staging, commit,
+and abort belong to the existing declared `append-only-merge` member.
 
 The payload carries identifiers, refs, and full-hex SHAs only and is bounded at
 1024 UTF-8 bytes, a bound that keeps production-length `attemptId`/`sessionId`
