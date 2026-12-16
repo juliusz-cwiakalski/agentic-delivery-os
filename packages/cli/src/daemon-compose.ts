@@ -1324,7 +1324,7 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
         const loop = runtime.loop();
         startSettled = true;
         if (stopMode !== undefined) beginStop(stopMode);
-        await Promise.race([loop, settled]);
+        await settled;
         await loop;
       } finally {
         host.removeListener("SIGINT", onInterrupt);
