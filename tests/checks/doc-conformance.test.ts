@@ -5519,3 +5519,221 @@ describe("GH-549 TC-DOCREC-005 the current truth states the recorded-lane resume
     expect(normalized).toContain("`lane:<ref>; iteration:<n>`");
   });
 });
+
+/**
+ * GH-576 TC-08 — the four sync documents state the front-matter resolution
+ * rule, isolation, resolved/resolvedTotal (including zero-fit), unchanged
+ * conflicted behaviour and the failed merge-failed arm, and unchanged outcome
+ * vocabulary, grammar, exits and MERGE_GIT_OPERATIONS; the glossary row names
+ * the two additive members; TDR-0080 D5/D7 carry the amendment; the five
+ * fixed-group packages sit at minor in the lockstep changeset.
+ */
+type Gh576Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH576_PAGES = [
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/planning/oss-tooling/milestones/m4/commands/sync.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/quality/test-specs/test-spec-dispatch-engine.md",
+] as const;
+
+const GH576_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH576_CHANGESET = ".changeset/gh-576-sync-resolve-front-matter-conflict-minor.md";
+
+const GH576_ROWS: readonly Gh576Row[] = [
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "-c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>",
+      "Additive fields present exactly when the outcome is `synced` and a front-matter conflict was resolved by rule",
+      "The zero-fit form is `resolved: []` with `resolvedTotal >= 1`.",
+      "Every other conflict — any conflict on another line of the same document, in another conflicted file, a markerless or modify/delete path, a `diff3` `|||||||` section or another unrecognised marker shape, an unreadable or over-1048576-byte conflicted file, a multiline list, or a malformed date or non-work-item `related_changes` entry — fails resolution and stays `conflicted`",
+      "reports the existing `failed` arm with code `merge-failed` (never `conflicted`), restoring head and clean tree on the abort path.",
+      "The record outcome vocabulary, command grammar, exit projection, and `MERGE_GIT_OPERATIONS` union stay unchanged",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m4/commands/sync.md",
+    required: [
+      "-c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>",
+      "`resolved` and `resolvedTotal` are additive fields present exactly when the outcome is `synced` and a front-matter conflict was resolved by rule",
+      "the zero-fit form is `resolved: []` with `resolvedTotal >= 1`",
+      "Every other conflict — another hunk line, another conflicted file, a markerless or modify/delete path, a `diff3` `|||||||` section or unrecognised marker shape, an unreadable or over-1048576-byte conflicted file, a multiline list, or a malformed date or non-work-item `related_changes` entry — stays `conflicted`",
+      "runs `git merge --abort` once and reports the existing `failed` arm with code `merge-failed` (never `conflicted`), restoring head and clean tree.",
+      "The outcome vocabulary, command grammar, exit projection, and `MERGE_GIT_OPERATIONS` union stay unchanged",
+      "no new verb, flag, CLI error identity, error-table row, or exit value is added.",
+    ],
+  },
+  {
+    page: "doc/guides/engine-first-operations.md",
+    required: [
+      "-c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>",
+      "fields present exactly when a resolution occurred (absent on a clean merge and on every other outcome)",
+      "the zero-fit form is `resolved: []` with `resolvedTotal >= 1`.",
+      "Any other conflict — another hunk line, another conflicted file, a markerless or modify/delete path, a `diff3` section or unrecognised marker shape, an unreadable or over-1048576-byte conflicted file, a multiline list, or a malformed date or non-work-item entry — stays `conflicted`",
+      "reports the existing `failed` arm with code `merge-failed`, never `conflicted`, restoring head and clean tree.",
+      "the outcome vocabulary, grammar, and exit projection are unchanged.",
+      "The `MERGE_GIT_OPERATIONS` union is unchanged",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-dispatch-engine.md",
+    required: [
+      "fixed-argv `-c rerere.enabled=false -c merge.conflictStyle=merge`",
+      "for GH-576 the additive `resolved`/`resolvedTotal` fields accepted only on a synced resolved record",
+      "the zero-entry form `resolved: []` only with `resolvedTotal >= 1`",
+      "including the zero-fit form `resolved: []` with `resolvedTotal >= 1`",
+      "the human answer naming `resolved=...` or omitting it when `resolved` is empty, and a clean synced merge carrying neither field.",
+      "fail-closed `conflicted` with merge aborted and tree untouched for a third hunk, another conflicted file, markerless/modify-delete, `diff3`/unrecognised markers, oversized/unreadable files, malformed dates and non-work-item entries",
+      "returning `failed` with code `merge-failed` after one abort with head and tree restored",
+      "The GH-576 doc-conformance assertions pin the reconciled feature, guide, sync reference, glossary row, test-spec, and TDR-0080 D5/D7 statements together with the unchanged outcome vocabulary, CLI grammar, exit projection, `MERGE_GIT_OPERATIONS` union, and five-package minor changeset.",
+    ],
+  },
+];
+
+export const gh576Violations = (
+  rows: readonly Gh576Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH576_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-576 page set is not the declared four sync documents");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh576ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH576_CHANGESET}`];
+  const parts = changesetText.split(/^---$/m);
+  const frontmatter = parts[1] ?? "";
+  const parsed = parseYaml(frontmatter) as Record<string, unknown>;
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH576_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH576_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  return failures;
+};
+
+describe("GH-576 TC-08 the current truth states front-matter resolution and the release boundary", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the four declared sync documents state the rule, isolation, resolved fields and unchanged posture", () => {
+    expect(gh576Violations(GH576_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh576Violations(GH576_ROWS.slice(0, 3), pageText).join("\n")).toContain(
+      "is not the declared four sync documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH576_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh576Violations(GH576_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the glossary row names resolved and resolvedTotal without asserting the 512-byte figure", () => {
+    const row = read("doc/overview/glossary.md")
+      .split("\n")
+      .find((line) => line.startsWith("| `dispatch.lane-sync` record |"));
+    expect(row).toBeDefined();
+    if (row === undefined) return;
+    const normalized = flatDocText(row);
+    expect(normalized).toContain("the additive `resolved` and `resolvedTotal` members");
+    expect(normalized).not.toContain("resolved=<path>");
+  });
+
+  test("TDR-0080 D5 and D7 carry the in-place GH-576 amendment", () => {
+    const text = read("doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md");
+    const d5 = text.slice(text.indexOf("### D5:"), text.indexOf("### D6:"));
+    const d7 = text.slice(text.indexOf("### D7:"), text.indexOf("### D8:"));
+    expect(d5).toContain(
+      "Amended by GH-576: the one append-only sync merge invokes git with fixed-argv `-c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>`",
+    );
+    expect(d5).toContain(
+      "resolves a conflict by rule when every conflicted file is readable within 1048576 bytes",
+    );
+    expect(d5).toContain("later valid `YYYY-MM-DD` date wins");
+    expect(d5).toContain(
+      "deduplicated union preserving lane list order then base-only entries in base order",
+    );
+    expect(d5).toContain("the zero-fit form `resolved: []` and `resolvedTotal >= 1`");
+    expect(d5).toContain(
+      "fails closed as `conflicted` with the merge aborted and head and tree untouched",
+    );
+    expect(d5).toContain(
+      "reports the existing `failed` arm with code `merge-failed`, never `conflicted`",
+    );
+    expect(d7).toContain(
+      "Amended by GH-576: the GH-576 front-matter conflict resolution's fixed-argv `git add -- <paths>`, `git commit --no-edit`, and failure `git merge --abort` are the conflict path of the existing declared `append-only-merge` member",
+    );
+    expect(d7).toContain(
+      "`MERGE_GIT_OPERATIONS` is unchanged with no new member, the merge seam keeps its no-network contract, and the sync command grammar, exit projection, and record/answer outcome vocabulary are unchanged.",
+    );
+  });
+
+  test("the five fixed packages sit at minor in the GH-576 changeset and testkit is absent", () => {
+    const changeset = existsSync(join(ROOT, GH576_CHANGESET)) ? read(GH576_CHANGESET) : undefined;
+    expect(gh576ChangesetViolations(changeset)).toEqual([]);
+    expect(gh576ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh576ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/mcp at minor");
+    expect(
+      gh576ChangesetViolations(
+        `${changeset ?? ""}`.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+  });
+});
