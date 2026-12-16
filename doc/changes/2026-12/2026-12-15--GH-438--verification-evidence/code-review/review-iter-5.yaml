@@ -1,0 +1,18 @@
+version: 1
+iteration: 5
+mode: local
+work_item_ref: GH-438
+branch: feat/GH-438/verification-evidence
+status: PASS
+summary: "Round 5 targeted re-review of the PH-15 remediation of RFIND-22 (contract revision 42). validateEvidencePut in packages/core/src/domain/evidence-vault.ts raises the producer command bound from 256 to 4096 chars while role and toolVersion stay 128 and the shared producerField guard still refuses empty, whitespace-only or missing fields; PH-15 added no guard weakening and touches only its three declared paths. Regressions in tests/behaviour/obligation-run-legs.test.ts and tests/behaviour/evidence-vault-provenance.test.ts genuinely exercise the 502-char characterization-baseline joined argv (asserted greater than 256) through the real obligation-run -> evidence port -> vault path, recording candidate PASS, one gate.run event with the full command and vault provenance, and refusing empty role/command/toolVersion with change.schema.invalid. RFIND-22 is fixed; no new material findings. Reproduced: targeted 6 pass/0 fail, related evidence/obligation suites 26 pass/6 files and 59 pass/10 files including acceptance, pnpm typecheck exit 0, plan validate valid, preflight pass checks=7 misses=0, lint change exit 0; pnpm check 16511 pass / 4 skip / 2 fail across 16517 tests in 1980 files (residual host-only: vulnerability-gate network; TC-PARITY-003 60s timeout at ~75s in an unrelated dispatch conformance suite) with static stages after the test stage re-run separately exit 0. AC-01..AC-19 and declared-path scope unchanged."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+reviewed_at: 2026-12-16T10:48:45Z
+next_step: PROCEED
