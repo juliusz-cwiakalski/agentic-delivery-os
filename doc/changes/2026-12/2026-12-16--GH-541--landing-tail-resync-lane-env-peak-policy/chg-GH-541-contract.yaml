@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-541"
-revision: 29
+revision: 30
 generatedBy: "contract revise@0.1.0"
 title: "Re-sync open lanes through the engine, deliver the lane environment, and park non-lane sessions in peak"
 kind: "feature"
@@ -202,7 +202,7 @@ work:
         - "tests/behaviour/merge-production-composition.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "In packages/core/src/app/dispatch-lane-sync.ts add `OPEN_SYNC_MAX_CANDIDATES = STATUS_SOURCE_ITEM_LIMIT` (100), the open-sync answer entry/summary types (including per-entry publication `pushed` | `failed` | `none` with delivered lane-push cause on failure) and `runOpenSync(ports)`: dedupe/sort candidates by ref, cap at 100 with truncated flag, skip no-lane-worktree candidates, run the bounded sync port per ref in engine re-sync mode, verify only synced entries through the full-tier verify port, call the publication port once with the verified head for each verified synced entry (publishing through the delivered lane push use case), mark only that entry failed on publication refusal without stopping other refs, isolate per-ref failures, and return summary/saturated/truncated; add an engine re-sync mode to `runLaneSync` that ignores the lane-owned `consumed` flag while keeping one bounded fetch/behind test/append-only merge per invocation, records synced/up-to-date acts with additive optional `trigger: \"open-sync\"` and no `iteration`, and preserves lane-owned behavior; add the optional `trigger` member to DispatchLaneSyncRecord in packages/core/src/contracts/dispatch.ts and its validator in packages/core/src/app/dispatch-ledger.ts; export from core index and app index, update the content-inventory executable allowances for new exports, and keep lane-owned `runLaneSync` behavior byte-identical."
+          action: "packages/core/src/app/dispatch-lane-sync.ts: add OPEN_SYNC_MAX_CANDIDATES=STATUS_SOURCE_ITEM_LIMIT (100), open-sync answer types (publication pushed|failed|none, lane-push cause), runOpenSync(ports): dedupe/sort refs, cap 100+truncated, skip no-lane-worktree, bounded sync per ref in engine mode, verify synced at full tier, publish verified heads once via delivered lane push, per-entry publication refusal, isolate failures, return summary/saturated/truncated; runLaneSync engine mode ignores consumed, keeps one bounded fetch/behind test/append-only merge, trigger:\"open-sync\", no iteration; trigger on DispatchLaneSyncRecord+validator; export core/app index; update content-inventory allowances; lane-owned runLaneSync byte-identical."
           paths:
             - "packages/core/src/app/dispatch-lane-sync.ts"
             - "packages/core/src/contracts/dispatch.ts"
