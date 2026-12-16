@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 40
+revision: 41
 generatedBy: "contract add@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -1017,6 +1017,29 @@ work:
           verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
       verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-12"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-14"
+      title: "Fix stale mount family-count guard"
+      goal: "Restore the steer-mounting stale family-count detector to cover 23 to 41 (including 40 and 41) and strengthen provider-mounting TC-MOUNT-007 to require the 4[01] range so the mounting guard is not weakened."
+      criteria: ["AC-14"]
+      paths:
+        - "tests/structure/steer-mounting.test.ts"
+        - "tests/structure/provider-mounting.test.ts"
+      steps:
+        - id: "PH-14-S01"
+          action: "RFIND-21: in tests/structure/steer-mounting.test.ts line 114 widen the stale family-count detector regex from (?:2[3-9]|3[0-9]) to (?:2[3-9]|3[0-9]|4[01]) so stale 40 and 41 pins fail again, matching the metrics-mounting and supervision-mounting suites pattern"
+          paths:
+            - "tests/structure/steer-mounting.test.ts"
+          verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+        - id: "PH-14-S02"
+          action: "RFIND-21: strengthen TC-MOUNT-007 in tests/structure/provider-mounting.test.ts so every stale-detector suite must name the 4[01] range as well as 2[3-9] and 3[0-9], and keep the file header comment naming the 23-to-41 widened class, then run the provider-mounting and steer-mounting suites green"
+          paths:
+            - "tests/structure/provider-mounting.test.ts"
+          verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+      verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+      dependsOn: ["PH-13"]
       handover:
         required: false
         nextInputs: []
