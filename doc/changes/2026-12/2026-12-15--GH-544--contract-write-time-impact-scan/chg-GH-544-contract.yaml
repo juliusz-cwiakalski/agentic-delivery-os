@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-544"
-revision: 49
-generatedBy: "contract set@0.1.0"
+revision: 50
+generatedBy: "contract revise@0.1.0"
 title: "Contract write-time impact scan names pinning tests and documents"
 kind: "feature"
 changeType: "feat"
@@ -317,7 +317,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Reconcile impact scan current-truth docs"
-      goal: "The current-truth spec pages including doc/00-index.md and doc/planning/oss-tooling/milestones/m1/commands/lint.md, the m6 contract and preflight reference pages, the CLI command registry and the change lifecycle guide state the narrowed DEC-01 derivation including generators, the three-file ubiquity cutoff and hermetic bounded-scan properties without repository-specific live measurements, unbounded declared-source reads with bounded corpus, diagnostics warning, trimmed reason answers, shared impactInputOf/impactPinDetail/impactBoundsDetail helpers, change.impact.bounded, work.impactAnswers, the set/revise refusal, lint step 4 code, eighth preflight check and moved error-table counts without contradicting prior required statements and count claims."
+      goal: "The current-truth spec pages including doc/00-index.md and doc/planning/oss-tooling/milestones/m1/commands/lint.md, the m6 contract and preflight reference pages, the CLI command registry and the change lifecycle guide state the narrowed DEC-01 derivation including generators, the three-file ubiquity cutoff and hermetic bounded-scan properties without repository-specific live measurements, and tests/checks/doc-conformance.test.ts TC-07 assertions match the updated hermetic wording in the same step, while unbounded declared-source reads with bounded corpus, diagnostics warning, trimmed reason answers, shared impactInputOf/impactPinDetail/impactBoundsDetail helpers, change.impact.bounded, work.impactAnswers, the set/revise refusal, lint step 4 code, eighth preflight check and moved error-table counts stay consistent without contradicting prior required statements and count claims."
       criteria: ["AC-05"]
       paths:
         - "doc/spec/features/feature-contract.md"
@@ -335,13 +335,14 @@ work:
         - "doc/guides/change-lifecycle.md"
         - "doc/00-index.md"
         - "doc/planning/oss-tooling/milestones/m1/commands/lint.md"
+        - "tests/checks/doc-conformance.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "Reconcile named pages with narrowed DEC-01 (locally exported symbols + 3+-segment dotted contractual-code literals only; no locals/comments/prose/keys/re-export barrels; three-file cutoff; measured 44-pin bound), uncapped source reads with 5000-file/256 KiB corpus bounds, ImpactScanDiagnostics in preflight detail and non-gating change.impact.bounded lint warning, trimmed non-empty work.impactAnswers reasons, shared impactInputOf/impactPinDetail helpers, set/revise refusal change.impact.undeclared (zero bytes/no event/no commit), lint step 4 code, eighth preflight impact check/category; doc/00-index.md eight ordered checks, M1 lint closed change rows; keep prior claims and 230/27/229 counts."
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-03-S02"
-          action: "Remediate RFIND-25 docs: remove repository-specific live measurements (3,920 corpus files, 44 pins, 17 per path) and accepted-list count claims from the fifteen named current-truth spec, reference, index and guide pages, stating hermetic narrowed-derivation, three-file cutoff, corpus-bound and shared-helper properties instead; keep the revision-46 measurement only in the change record and preserve prior required statements, counts and contracts."
-          verify: [{cite: "cmd-typecheck"}]
+          action: "Remediate RFIND-25 in one step: remove repository-specific live measurements (3,920 files, 44 pins, 17 per path, accepted-list counts) from the fifteen named current-truth pages and update tests/checks/doc-conformance.test.ts TC-07's 22 live-measurement phrases to hermetic derivation, cutoff, corpus-bound, lazy-diagnostics and impactBoundsDetail assertions; keep the revision-46 measurement in the change record only and preserve prior required claims, counts and contracts so cmd-doc passes."
+          verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-typecheck"}]
       dependsOn: ["PH-02"]
       handover:
@@ -377,10 +378,10 @@ work:
           action: "First declare the changeset path with contract path-sync, then add .changeset/gh-544-contract-write-time-impact-scan-minor.md with minor bumps for @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode and a concise summary; run typecheck and confirm the aggregate ts-aggregate gate passes including the green vulnerability gate with pnpm audit --audit-level high after the semver lockfile bump; record the AC-04 baseline and measurement method in GH-544 pm-notes and post a dated GH-544 tracker checklist comment naming the after-eight-post-landing-lane trigger for the tracker-comment measurement."
           verify: [{cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
         - id: "PH-04-S03"
-          action: "Remediate RFIND-25 doc-conformance claims: update GH-544 page-claim assertions in tests/checks/doc-conformance.test.ts to require the hermetic narrowed derivation, three-file cutoff, corpus bounds, lazy diagnostics, shared impactBoundsDetail helper and no repository-specific live measurement or accepted-list-count claims, while keeping count, error-table, preflight and GH-526/GH-530 assertions green."
+          action: "After PH-03-S02, confirm remaining GH-544 page-claim assertions, error-table, doc-conformance and count-pin commands stay green; add only any remaining fail-closed assertions not covered by PH-03-S02 without changing hermetic wording or count claims."
           paths:
             - "tests/checks/doc-conformance.test.ts"
-          verify: [{cite: "cmd-doc"}, {cite: "cmd-typecheck"}]
+          verify: [{cite: "cmd-doc"}, {cite: "cmd-error-table"}, {cite: "cmd-structure-error-table"}, {cite: "cmd-error-table-sync"}, {cite: "cmd-count-pins"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-doc"}, {cite: "cmd-error-table"}, {cite: "cmd-structure-error-table"}, {cite: "cmd-error-table-sync"}, {cite: "cmd-count-pins"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-03"]
       handover:

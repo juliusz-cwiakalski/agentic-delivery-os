@@ -54,10 +54,11 @@ and `doc/planning/**` except `doc/planning/oss-tooling/**` (5000 files and 256 K
 per file) for declared source paths under `packages/`, `scripts/`, `schemas/` or
 `.opencode/`. The scan takes only locally declared exported symbols and
 three-or-more-segment dotted contractual-code literals (local names, comments,
-prose, arbitrary strings or keys and re-export barrels are never identifiers),
+prose, arbitrary strings or keys and re-export barrels are never identifiers);
+`export function*` and async generator declarations are included. It
 suppresses any identifier matching more than three corpus files (three-file
-ubiquity cutoff, measured 44-pin bound across fourteen declared source paths on
-this repository's 3,920-file corpus, at most 17 for one path), reads declared
+ubiquity cutoff, bounding false positives without live corpus-count or
+exact-pin-total claims), reads declared
 source paths without the 256 KiB cap, and shares `impactInputOf(document)` and
 `impactPinDetail(pin)` with the write refusal and preflight (one answer type
 aliased `ContractImpactAnswer`/`ImpactAnswer`). An undeclared and unanswered pin
@@ -72,7 +73,8 @@ whitespace-only, leading/trailing-whitespace or multi-line reasons are
 reports truncation at the 5000-file cap or sorted oversized corpus skips, step 4
 records the non-gating `change.impact.bounded` warning at field `work` naming the
 truncation and each skipped path, and the preflight `impact` check detail renders
-the same bounds. The nine steps remain unchanged.
+the same bounds. Diagnostics are derived lazily and the shared
+`impactBoundsDetail` helper renders the same bounds. The nine steps remain unchanged.
 
 ### open-items target
 
@@ -157,9 +159,11 @@ and is never a gate. `change.impact.bounded` reports `ImpactScanDiagnostics`
 corpus truncation at the 5000-file cap and sorted oversized corpus skips at field
 `work` without changing the exit code; the impact scan shares the narrowed
 derivation (locally declared exported symbols and three-or-more-segment dotted
-contractual-code literals, three-file ubiquity cutoff, measured 44-pin bound),
+contractual-code literals, including generator declarations, three-file
+ubiquity cutoff, deterministic bounded scan without live corpus-count or
+exact-pin-total claims),
 uncapped declared-source reads, trimmed non-empty answer reasons and the
-`impactInputOf`/`impactPinDetail` helpers with the write refusal and preflight. `change.paths.unmodified` applies only once delivery has
+`impactInputOf`/`impactPinDetail` helpers with the write refusal and preflight. Diagnostics are derived lazily and the shared `impactBoundsDetail` helper renders the same bounds. `change.paths.unmodified` applies only once delivery has
 started (at least one declared write path is in the diff); before then the run
 reports `change.paths.not-started`. An unreadable milestone source applies no
 milestone rule and is disclosed as `the milestone source is unreadable; the

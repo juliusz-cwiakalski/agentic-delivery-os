@@ -43,13 +43,15 @@ the ordered checks.
   `schemas/` or `.opencode/` with a source-like extension. Declared source paths
   are read without the 256 KiB cap and production tokenizes corpus files once per
   composition into a cached token-to-files map; the scan derives only locally
-  declared exported symbols and three-or-more-segment dotted contractual-code
-  literals, suppresses identifiers matching more than three corpus files (the
-  three-file ubiquity cutoff) and yields the measured 44-pin bound on this
-  repository's 3,920-file corpus (at most 17 for one path).
+  declared exported symbols including generators and three-or-more-segment
+  dotted contractual-code literals, suppresses identifiers matching more than
+  three corpus files (the three-file ubiquity cutoff), bounding false positives
+  without live corpus-count or exact-pin-total claims.
   `ImpactFacts.diagnostics()` returns `ImpactScanDiagnostics { scannedFiles,
-  truncated, skippedOversize }` and its truncation and sorted oversized skips
-  render in the impact check detail. No network or model call is made, and
+  truncated, skippedOversize }`, derived lazily from the first lookup and
+  skipped when nothing is scanned, and its truncation and sorted oversized skips
+  render in the impact check detail through the shared `impactBoundsDetail`
+  helper. No network or model call is made, and
   absent impact facts make the impact check report `skipped` visibly.
 
 ## The ordered checks
@@ -85,13 +87,14 @@ Eight checks run in this declared order:
 - At admission the whole run repeats on the current base. The report names the
   tree it read, so a moved base is re-checked and never assumed.
 - The `impact` check shares `impactInputOf(document)` and `impactPinDetail(pin)`
-  with the write refusal and `lint change` step 4, and one answer type
+  with the write refusal and `lint change` step 4, plus the shared
+  `impactBoundsDetail(diagnostics, corpusFileCap)` helper, and one answer type
   declaration is aliased as `ContractImpactAnswer` and `ImpactAnswer`. When
   `ImpactScanDiagnostics` reports truncation at the 5000-file cap or sorted
   oversized corpus skips, the impact check detail renders the truncation and
   each skipped path; clean diagnostics omit the detail, and `lint change` reports
   the same bounds as the non-gating `change.impact.bounded` warning at field
-  `work`.
+  `work` through `impactBoundsDetail` using the injectable corpus file cap.
 
 ## Recording
 
