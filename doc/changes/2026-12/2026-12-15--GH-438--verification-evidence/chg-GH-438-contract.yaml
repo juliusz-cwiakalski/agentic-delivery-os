@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 43
+revision: 44
 generatedBy: "contract add@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -161,6 +161,8 @@ facts:
      check: {kind: "read", target: ["tests/behaviour/contract-cli-entrypoint.test.ts", "tests/behaviour/capsule-verify-producer.test.ts", "tests/structure/content-inventory.test.ts", "tests/checks/contract-schema-examples.test.ts", "tests/checks/contract-prompt-inventory.test.ts"], observed: "all five suites run together on the base with bun test and pass (29 pass, 0 fail across 5 files)"}}
   - {id: "VFACT-28", statement: "The eleven named characterization baseline suites exist on the base and pass together in one command.",
      check: {kind: "read", target: ["tests/checks/contract-schema-examples.test.ts", "tests/checks/contract-error-table.test.ts", "tests/checks/contract-prompt-inventory.test.ts", "tests/behaviour/contract-cli-entrypoint.test.ts", "tests/behaviour/capsule-verify-producer.test.ts", "tests/structure/capsule-contract.test.ts", "tests/structure/content-inventory.test.ts", "tests/behaviour/definition-of-done-findings.test.ts", "tests/behaviour/verify-gates-lifecycle.test.ts", "tests/behaviour/obligation-mutate.test.ts", "tests/behaviour/preflight-pass.test.ts"], observed: "all eleven suites run together on the base with bun test and pass (74 pass, 0 fail across 11 files)"}}
+  - {id: "VFACT-29", statement: "The three opt-in live-smoke suites register 4 skipped tests under default bun test (queue-ready-live 1, status-live 2, verify-gates-live 1); doc/spec/features/feature-status-digest.md and feature-verify-gates.md declare them opt-in and outside pnpm check and default CI, but Bun discovers them, so AC-13 quality gates sees selected 16517 greater than executed 16513 and refuses green even when the aggregate exits 0.",
+     check: {kind: "command", target: "bun test tests/behaviour/queue-ready-live.test.ts tests/behaviour/status-live.test.ts tests/behaviour/verify-gates-live.test.ts", observed: "2 pass, 4 skip, 0 fail, 6 tests across 3 files on the default environment; the aggregate selects 16517 and executes 16513 with 4 skipped, so verify gates --quality-gates fails verify.gates.failed solely on selected greater than executed"}}
 decisions:
   taken:
   - {id: "DEC-01", question: "How is an obligation kept from degenerating into a bare test reference?", choice: "Keep the stored obligation fields and require non-empty observable, predicate, method, notProven, expectedOnBase and requiredForMerge with a method-matching test or command slot; add optional mirrors on a command spec; enforce at schema, contract write, lint change and preflight with a field-naming refusal and zero bytes/events.",
