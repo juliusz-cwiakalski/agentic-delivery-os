@@ -35,7 +35,10 @@ import {
   readDispatchLaneWorktrees,
 } from "../../packages/core/src/app/dispatch-ledger";
 import { readQueueLeases } from "../../packages/core/src/app/queue";
-import { resolveLaneWorktreePlacement, scopeProjectKey } from "../../packages/core/src/app/state-scope";
+import {
+  resolveLaneWorktreePlacement,
+  scopeProjectKey,
+} from "../../packages/core/src/app/state-scope";
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
 import {
   DISPATCH_LANE_PAYLOAD_SCHEMA,
@@ -935,6 +938,269 @@ describe("GH-571 characterization baseline of the production provisioning refusa
     } finally {
       repo.remove();
       rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-571 provisioning bound regression cases through production composition  */
+/* ------------------------------------------------------------------------- */
+
+type Gh571ProvisioningSpawn = {
+  readonly args: readonly string[];
+  readonly cwd: string | undefined;
+  readonly timeout: number | undefined;
+};
+
+type Gh571ProvisioningOutcome = {
+  readonly status: number;
+  readonly timedOut: boolean;
+  readonly stderr?: string;
+};
+
+const makeGh571ProductionHarness = (input: {
+  readonly label: string;
+  readonly provisioningBound?: number;
+  readonly onProvisioningChild: (context: {
+    readonly args: readonly string[];
+    readonly timeout: number | undefined;
+    readonly clock: {
+      readonly nowMs: () => number;
+      readonly advance: (ms: number) => void;
+    };
+  }) => Gh571ProvisioningOutcome;
+}) => {
+  const repo = makeBaseRepo();
+  const home = mkdtempSync(join(tmpdir(), `gh571-prod-home-${input.label}-`));
+  const brandResult = resolveBrandIdentity({ workingName: "delivery-os" });
+  if (!brandResult.ok) throw new Error("brand resolution failed");
+  const brand = brandResult.value;
+  repo.run(["remote", "add", "origin", "https://github.com/owner/repo.git"]);
+  mkdirSync(join(repo.directory, brand.configDirectoryName), { recursive: true });
+  const laneConfig =
+    input.provisioningBound === undefined
+      ? ""
+      : `lane:\n  provisioning-bound: ${String(input.provisioningBound)}\n`;
+  writeFileSync(
+    join(repo.directory, brand.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE),
+    `${DEFAULT_MODE_PROVIDER_PROFILES_CONFIG}queue:\n  lease-ttl: 600000\n${laneConfig}`,
+  );
+  const hostRoot = join(home, brand.stateDirectoryName);
+  const scopeOutcome = cloneScopeFor({
+    cwd: repo.directory,
+    hostRoot,
+    home,
+    brand,
+  });
+  const stateDirectory = scopeOutcome.scope.stateLocation;
+  const cloneKey = scopeProjectKey(scopeOutcome);
+  const store: StateStorePort = createSingleStateStore(
+    {
+      level: "local",
+      workspaceId: "default",
+      fenceNamespace: "cli",
+      schemaVersion: STATE_SCHEMA_VERSION,
+      stateDirectory,
+    },
+    { driver: "jsonl", edge: createNodeStateEdge() },
+  );
+  const baseNowMs = Date.parse("2026-12-16T10:00:00.000Z");
+  let currentNowMs = baseNowMs;
+  const clock = {
+    nowMs: () => currentNowMs,
+    nowIso: () => new Date(currentNowMs).toISOString(),
+    advance: (ms: number) => {
+      currentNowMs += ms;
+    },
+  };
+  const provisioningSpawns: Gh571ProvisioningSpawn[] = [];
+  const sessionSpawns: { readonly file: string; readonly cwd: string | undefined }[] = [];
+  const spawnRunner: HarnessSpawnRunner = async (file, args, spawnOptions) => {
+    if (file === "pnpm") {
+      provisioningSpawns.push({
+        args: [...args],
+        cwd: spawnOptions.cwd,
+        timeout: spawnOptions.timeout,
+      });
+      const outcome = input.onProvisioningChild({
+        args: [...args],
+        timeout: spawnOptions.timeout,
+        clock,
+      });
+      return {
+        stdout: "",
+        stderr: outcome.stderr ?? "",
+        status: outcome.status,
+        timedOut: outcome.timedOut,
+      };
+    }
+    sessionSpawns.push({ file, cwd: spawnOptions.cwd });
+    return {
+      stdout: JSON.stringify({
+        session: { id: `session-gh571-${input.label}` },
+        result: { completion: "complete" },
+      }),
+      stderr: "",
+      status: 0,
+      timedOut: false,
+    };
+  };
+  const credentials: CredentialPort = {
+    resolve: () => ({ ok: true, material: { value: "synthetic-credential" } }),
+  };
+  const program = createProductionComposer({
+    harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    environment: {
+      HOME: home,
+      PATH: process.env.PATH ?? "",
+      HARNESS_MODEL: "synthetic/model-large",
+      HARNESS_SMALL_MODEL: "synthetic/model-small",
+    },
+    cwd: repo.directory,
+    homeDirectory: home,
+    workingName: "delivery-os",
+    processId: process.pid,
+    repositoryFacts: { originUrl: "https://github.com/owner/repo.git" },
+    dispatchDelay: async () => {},
+    clock,
+    harnessSpawnRunner: spawnRunner,
+    harnessSpawnStarter: streamStarterFromRunner(spawnRunner),
+    credentials,
+    githubTransport: {
+      send: async (request: { readonly url: string }) => {
+        if (request.url.includes("/issues?")) return { status: 200, body: [] };
+        if (request.url.includes("/issues/")) {
+          const number = Number(request.url.match(/issues\/(\d+)/u)?.[1] ?? 0);
+          return {
+            status: 200,
+            body: { number, title: "fixture", state: "open", labels: [] },
+          };
+        }
+        if (request.url.includes("/pulls?")) return { status: 200, body: [] };
+        return { status: 200, body: {} };
+      },
+    },
+  })(brand);
+  let ordinal = 0;
+  const run = async (argv: readonly string[]) => {
+    const out: string[] = [];
+    const streams: CliStreams = {
+      stdout: { write: (chunk: string) => out.push(chunk) },
+      stderr: { write: () => undefined },
+    };
+    ordinal += 1;
+    const exitCode = await runCli(argv, streams, {
+      brand,
+      clock: { now: () => clock.nowMs() },
+      newRunId: () => `run-gh571-${input.label}-${String(ordinal)}`,
+      secrets: [],
+      program,
+    });
+    const stdout = out.join("").trim();
+    const envelope =
+      stdout.startsWith("{") && stdout.endsWith("}")
+        ? (JSON.parse(stdout) as Record<string, unknown>)
+        : undefined;
+    return { exitCode, envelope };
+  };
+  return {
+    repo,
+    home,
+    store,
+    hostRoot,
+    cloneKey,
+    clock,
+    baseNowMs,
+    provisioningSpawns,
+    sessionSpawns,
+    run,
+    placement: (ref: string) =>
+      resolveLaneWorktreePlacement({
+        hostRoot,
+        cloneKey,
+        ref,
+      }),
+    dispose: () => {
+      repo.remove();
+      rmSync(home, { recursive: true, force: true });
+    },
+  };
+};
+
+describe("GH-571 production provisioning bound regression", () => {
+  const slowBuildSuccess = ({
+    args,
+    timeout,
+    clock,
+  }: {
+    readonly args: readonly string[];
+    readonly timeout: number | undefined;
+    readonly clock: {
+      readonly nowMs: () => number;
+      readonly advance: (ms: number) => void;
+    };
+  }): Gh571ProvisioningOutcome => {
+    const durationMs = args.includes("install") ? 5000 : 35000;
+    const timedOut = timeout === undefined || timeout <= durationMs;
+    clock.advance(durationMs);
+    return {
+      status: timedOut ? 1 : 0,
+      timedOut,
+      ...(timedOut ? { stderr: "synthetic provisioning timeout\n" } : {}),
+    };
+  };
+
+  test("TC-01 a 35000 ms build succeeds under the default 120000 ms bound and the lane session spawns", async () => {
+    const harness = makeGh571ProductionHarness({
+      label: "default-bound",
+      onProvisioningChild: slowBuildSuccess,
+    });
+    try {
+      const added = await harness.run(["queue", "add", "GH-571", "--json"]);
+      expect(added.exitCode).toBe(0);
+      const dispatched = await harness.run(["dispatch", "GH-571", "--json"]);
+      const error = dispatched.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).not.toBe("dispatch.session.spawn-failed");
+      expect(String(error?.summary ?? "")).not.toContain("worktree-provision-refused");
+      expect(harness.provisioningSpawns.map((child) => child.args)).toEqual([
+        ["install", "--frozen-lockfile"],
+        ["run", "build"],
+      ]);
+      expect(harness.provisioningSpawns.map((child) => child.timeout)).toEqual([120000, 120000]);
+      expect(harness.clock.nowMs() - harness.baseNowMs).toBe(40000);
+      expect(harness.sessionSpawns.length).toBeGreaterThan(0);
+      const placement = harness.placement("GH-571");
+      expect(existsSync(placement.worktreePath)).toBe(true);
+      for (const spawn of harness.sessionSpawns) {
+        expect(spawn.cwd).toBe(placement.worktreePath);
+      }
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("TC-03 both provisioning children receive the same resolved 90000 ms override", async () => {
+    const harness = makeGh571ProductionHarness({
+      label: "override-bound",
+      provisioningBound: 90000,
+      onProvisioningChild: slowBuildSuccess,
+    });
+    try {
+      const added = await harness.run(["queue", "add", "GH-571", "--json"]);
+      expect(added.exitCode).toBe(0);
+      const dispatched = await harness.run(["dispatch", "GH-571", "--json"]);
+      const error = dispatched.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).not.toBe("dispatch.session.spawn-failed");
+      expect(harness.provisioningSpawns.map((child) => child.args)).toEqual([
+        ["install", "--frozen-lockfile"],
+        ["run", "build"],
+      ]);
+      expect(harness.provisioningSpawns.map((child) => child.timeout)).toEqual([90000, 90000]);
+      expect(harness.clock.nowMs() - harness.baseNowMs).toBe(40000);
+      expect(harness.sessionSpawns.length).toBeGreaterThan(0);
+      expect(existsSync(harness.placement("GH-571").worktreePath)).toBe(true);
+    } finally {
+      harness.dispose();
     }
   });
 });
