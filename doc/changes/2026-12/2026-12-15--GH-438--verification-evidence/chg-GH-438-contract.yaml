@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 17
+revision: 18
 generatedBy: "contract path-sync@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -508,6 +508,8 @@ work:
         - {path: "tests/behaviour/obligation-watchlist.test.ts", edit: "add"}
         - {path: "tests/behaviour/acceptance-author-guard.test.ts", edit: "add"}
         - "packages/core/src/index.ts"
+        - "tests/structure/inventory.json"
+        - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-05-S01"
           action: "Extend blockers answer with --waiver --reason --expires for an authorized approver, appending an audited gate.run WAIVED event and refusing missing reason, expiry, approver or unauthorized role"

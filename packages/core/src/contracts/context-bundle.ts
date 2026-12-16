@@ -151,6 +151,33 @@ export type ContextBundleWarning = {
   readonly sections: readonly ContextBundleSection[];
 };
 
+/** The watchlist touch classes a reviewer report carries (GH-438 PH-05, AC-05). */
+export const CONTEXT_BUNDLE_WATCHLIST_CATEGORIES = [
+  "test",
+  "import",
+  "test-config",
+  "ci-workflow",
+  "command",
+] as const;
+
+/** One watchlist touch class. */
+export type ContextBundleWatchlistCategory =
+  (typeof CONTEXT_BUNDLE_WATCHLIST_CATEGORIES)[number];
+
+/** One changed watchlist path and the obligations it affects (AC-05). */
+export type ContextBundleWatchlistTouch = {
+  readonly path: string;
+  readonly category: ContextBundleWatchlistCategory;
+  readonly obligationIds: readonly string[];
+};
+
+/** The reviewer bundle's watchlist projection (GH-438 PH-05, AC-05). */
+export type ContextBundleWatchlist = {
+  readonly touches: readonly ContextBundleWatchlistTouch[];
+  readonly ownerGateRequired: boolean;
+  readonly ownerGatePaths: readonly string[];
+};
+
 /** One built bundle: the header, the ordered sections, the missing list and measures. */
 export type ContextBundleDocument = {
   readonly schemaVersion: typeof CONTEXT_BUNDLE_SCHEMA_ID;
@@ -169,4 +196,9 @@ export type ContextBundleDocument = {
     readonly check: string;
     readonly detail: string;
   };
+  /**
+   * The reviewer watchlist projection (GH-438 PH-05, AC-05): the changed
+   * watchlist paths and affected obligations, absent when no diff was read.
+   */
+  readonly watchlist?: ContextBundleWatchlist;
 };

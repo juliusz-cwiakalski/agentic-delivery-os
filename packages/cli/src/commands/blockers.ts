@@ -10,6 +10,7 @@
 import {
   addOpenItem,
   blockersAnsweredPayload,
+  buildObligationWaiverGateRunPayload,
   blockersPublishedPayload,
   buildBlockerAnswerData,
   buildBlockerListData,
@@ -26,6 +27,7 @@ import {
   projectBlockerLaneResume,
   type RankedOpenItem,
   rankedOpenItems,
+  obligationWaiverEventKey,
   removeOpenItem,
   renderBlockerAnswerHuman,
   renderBlockerPublishHuman,
@@ -34,6 +36,7 @@ import {
   resolveBlockerDelegation,
   validateBlockerAnswer,
   validateBlockerPublish,
+  validateObligationWaiver,
 } from "@delivery-os/core";
 import {
   type BlockerAnswerData,
@@ -45,6 +48,8 @@ import {
   type BlockerPublishData,
   type BlockerQuestionRecord,
   type BrandIdentity,
+  type CapsuleAppendResult,
+  type CapsuleProducerRequest,
   type ChangeOpenItemsDocument,
   COMMIT_MAX_BODY_CHARS,
   DOMAIN_KINDS,
@@ -92,6 +97,27 @@ export type ChangeArmRuntime = {
   readonly readOwnerAddOns?: (
     changeRef: string,
   ) => Promise<OwnerAddOnReport | undefined> | OwnerAddOnReport | undefined;
+  /**
+   * The watchlist-derived owner gates a sync materializes (GH-438 PH-05; AC-05,
+   * DEC-06): one no-default owner gate per CI workflow or test configuration
+   * touch, naming the touched path and its owner.
+   */
+  readonly readWatchlistOwnerGates?: (
+    changeRef: string,
+  ) => Promise<readonly WatchlistOwnerGate[] | undefined> | readonly WatchlistOwnerGate[] | undefined;
+  /**
+   * The capsule append seam for audited gate.run waiver events (GH-438 PH-05;
+   * AC-04, DEC-03/DEC-07): writer verify, kind gate.run.
+   */
+  readonly appendCapsule?: (request: CapsuleProducerRequest) => CapsuleAppendResult;
+};
+
+/** One watchlist-derived owner gate a sync materializes. */
+export type WatchlistOwnerGate = {
+  readonly key: string;
+  readonly text: string;
+  readonly path?: string;
+  readonly owner?: string;
 };
 
 /** The optional session port: recorded only, never called by this change (v0). */
@@ -329,7 +355,7 @@ const humanText = (data: unknown, brand: BrandIdentity): string | undefined => {
 export const createBlockersCommandDefinition = (
   runtime: BlockersCommandRuntime,
 ): CommandDefinition => ({
-  flags: ["--open", "--no-default"],
+  flags: ["--open", "--no-default", "--waiver"],
   requiresValue: [
     "--lane",
     "--options",
@@ -341,6 +367,8 @@ export const createBlockersCommandDefinition = (
     "--expires",
     "--default",
     "--flag",
+    "--reason",
+    "--role",
   ],
   positionals: { max: 4 },
   humanText,
@@ -674,16 +702,21 @@ const changeSyncHandler = async (
   const arm = runtime.change;
   if (arm === undefined) return invocationFailure("the change arm is not composed");
   const report = await arm.readOwnerAddOns?.(ref);
-  if (report === undefined) {
+  const watchlistGates = (await arm.readWatchlistOwnerGates?.(ref)) ?? [];
+  if (report === undefined && arm.readWatchlistOwnerGates === undefined) {
     return invocationFailure("the owner add-on read is not composed or is unreadable");
   }
-  if (report.missing.length === 0) {
+  const missing = [
+    ...(report?.missing ?? []).map((addOn) => ({ key: addOn.key, text: addOn.text })),
+    ...watchlistGates.map((gate) => ({ key: gate.key, text: gate.text })),
+  ];
+  if (missing.length === 0) {
     return { data: { arm: "change", ref, added: [], missing: [] } };
   }
   const read = arm.read(ref);
   if (!read.ok) return changeFailure(read.code, read.detail);
   const existingTexts = new Set(read.document.questions.map((question) => question.text));
-  const pending = report.missing.filter((addOn) => !existingTexts.has(addOn.text));
+  const pending = missing.filter((addOn) => !existingTexts.has(addOn.text));
   if (pending.length === 0) {
     return { data: { arm: "change", ref, added: [], missing: [] } };
   }
@@ -722,14 +755,69 @@ const changeSyncHandler = async (
   return { data: { ...result.data, added, missing: pending.map((addOn) => addOn.key) } };
 };
 
+const waiverAnswerHandler = (
+  runtime: BlockersCommandRuntime,
+  flags: Readonly<Record<string, string | true>>,
+  ref: string,
+  obligationId: string,
+): BlockerSuccess | BlockerFailure => {
+  const validated = validateObligationWaiver({
+    obligationId,
+    reason: stringFlag(flags, "--reason"),
+    expiresAt: stringFlag(flags, "--expires"),
+    approvedBy: stringFlag(flags, "--role"),
+  });
+  if (!validated.ok) return validationFailure(validated.code, validated.summary);
+  const arm = runtime.change;
+  if (arm === undefined) return invocationFailure("the change arm is not composed");
+  if (arm.appendCapsule === undefined) {
+    return invocationFailure("the capsule append seam is not composed for waiver recording");
+  }
+  const payload = buildObligationWaiverGateRunPayload({
+    changeRef: ref,
+    waiver: validated.value,
+  });
+  const eventKey = obligationWaiverEventKey({ changeRef: ref, waiver: validated.value });
+  const appended = arm.appendCapsule({
+    changeRef: ref,
+    writer: "verify",
+    kind: "gate.run",
+    eventKey,
+    payload: payload as unknown as Readonly<Record<string, unknown>>,
+  });
+  if (!appended.ok) return changeFailure(appended.code, appended.detail);
+  return {
+    data: {
+      arm: "change",
+      ref,
+      obligation: validated.value.obligationId,
+      status: "WAIVED",
+      waiver: {
+        reason: validated.value.reason,
+        expiresAt: validated.value.expiresAt,
+        approvedBy: validated.value.approvedBy,
+      },
+      eventKey: appended.eventKey,
+      appended: appended.appended,
+    },
+  };
+};
+
 const changeAnswerHandler = async (
   runtime: BlockersCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
   positionals: readonly string[],
 ): Promise<BlockerSuccess | BlockerFailure> => {
   const ref = positionals[1];
-  const itemRef = changeItemRef(positionals[2]);
-  if (!isChangeRef(ref) || itemRef === undefined) {
+  const rawItemRef = positionals[2];
+  if (!isChangeRef(ref) || rawItemRef === undefined) {
+    return invocationFailure("blockers answer requires: answer <ref> <item-ref> [--text <answer>]");
+  }
+  if (flags["--waiver"] === true) {
+    return waiverAnswerHandler(runtime, flags, ref, rawItemRef);
+  }
+  const itemRef = changeItemRef(rawItemRef);
+  if (itemRef === undefined) {
     return invocationFailure("blockers answer requires: answer <ref> <item-ref> [--text <answer>]");
   }
   const answer = stringFlag(flags, "--text");
@@ -801,7 +889,20 @@ const changeAnswerHandler = async (
       item: { ref: String(itemRef), question: rawAnswer },
       message: context,
       ...(flag === undefined
-        ? {}
+        ? item.default === undefined && item.expires === undefined
+          ? {
+              stateEvent: {
+                kind: "change.classified" as const,
+                eventKey: `change.classified:${ref}:owner-gate:${String(itemRef)}`,
+                payload: {
+                  flag: "owner-gate",
+                  reason: rawAnswer,
+                  changeRef: ref,
+                  reference: item.text,
+                },
+              },
+            }
+          : {}
         : {
             stateEvent: {
               kind: "change.classified",

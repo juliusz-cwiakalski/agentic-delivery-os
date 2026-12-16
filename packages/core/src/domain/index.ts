@@ -2033,3 +2033,38 @@ export {
   validateEvidenceContext,
   validateEvidencePut,
 } from "./evidence-vault.js";
+
+// GH-438 PH-05: waiver validation and audited gate.run payload helpers.
+export {
+  buildObligationWaiverGateRunPayload,
+  isWaiverApproverRole,
+  obligationWaiverEventKey,
+  type ObligationWaiverRequest,
+  type ObligationWaiverValidated,
+  type ObligationWaiverValidation,
+  validateObligationWaiver,
+  WAIVER_APPROVER_ROLES,
+  type WaiverApproverRole,
+} from "./blockers.js";
+
+// GH-438 PH-05: obligation watchlists, touched paths and owner gates (AC-05, DEC-06).
+export {
+  computeObligationWatchlist,
+  normalizeWatchlistPath,
+  OBLIGATION_WATCHLIST_CATEGORIES,
+  OBLIGATION_WATCHLIST_CI_WORKFLOW_PATHS,
+  OBLIGATION_WATCHLIST_TEST_CONFIG_PATHS,
+  type ObligationWatchlist,
+  type ObligationWatchlistCategory,
+  type ObligationWatchlistEntry,
+  type ObligationWatchlistInput,
+  type ObligationWatchlistPath,
+  type ObligationWatchlistReport,
+  type ObligationWatchlistTouch,
+  obligationWatchlistReport,
+  relativeImportSpecifiers,
+  type WatchedOwnerGate,
+  type WatchlistFileReader,
+  watchlistCategoryOfPath,
+  watchlistOwnerGatesOf,
+} from "./obligation-watchlist.js";

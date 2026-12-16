@@ -36,6 +36,7 @@ import {
   reviewRoundAllowedPayload,
   reviewRoundsAllowed,
   reviewVerdictPayload,
+  type ObligationWatchlistReport,
   type StateApplyOperation,
   type StateApplyOutcome,
   type StateApplyRequest,
@@ -148,6 +149,15 @@ export type ReviewCommandRuntime = {
   ) => { readonly ok: true; readonly value: unknown } | { readonly ok: false };
   /** The optional compaction boundary seam; absence preserves base behavior. */
   readonly compaction?: CompactionBoundarySeam;
+  /**
+   * The reviewer watchlist report over the change diff (GH-438 PH-05, AC-05,
+   * DEC-06): the touched watchlist paths with their affected obligations and
+   * any CI workflow or test configuration owner gate. Absent reports none.
+   */
+  readonly watchlist?: (
+    changeRef: string,
+    document: ContractDocument,
+  ) => Promise<ObligationWatchlistReport | undefined> | ObligationWatchlistReport | undefined;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -644,10 +654,70 @@ const nextReviewerRound = (events: readonly CapsuleEvent[], changeRef: string): 
   return latest + 1;
 };
 
-const listHandler = (runtime: ReviewCommandRuntime, changeRef: string): Record<string, unknown> => {
+/** One obligation waiver projected from the change's gate.run events (AC-04). */
+type WaiverProjection = {
+  readonly obligation: string;
+  readonly status: "WAIVED";
+  readonly reason?: string;
+  readonly expiresAt?: string;
+  readonly approvedBy?: string;
+  readonly open: boolean;
+  readonly eventKey: string;
+};
+
+const waiverExpiryEndMs = (expiresAt: string): number | undefined => {
+  const parsed = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/u.test(expiresAt)
+    ? Date.parse(`${expiresAt}T23:59:59.999Z`)
+    : Date.parse(expiresAt);
+  return Number.isFinite(parsed) ? parsed : undefined;
+};
+
+/**
+ * Project recorded WAIVED gate.run events for the DoD view (AC-04, DEC-07).
+ *
+ * WAIVED is never printed PASS; the view carries the reason, expiry and
+ * approver and reports whether the exception is still open at the clock.
+ */
+const waiversOf = (events: readonly CapsuleEvent[], nowIso: () => string): readonly WaiverProjection[] => {
+  const now = Date.parse(nowIso());
+  const waivers: WaiverProjection[] = [];
+  for (const event of events) {
+    if (event.kind !== "gate.run") continue;
+    const payload = event.payload;
+    if (payload.status !== "WAIVED") continue;
+    const expiresAt = typeof payload.waiverExpiresAt === "string" ? payload.waiverExpiresAt : undefined;
+    const reason =
+      typeof payload.waiverReason === "string"
+        ? payload.waiverReason
+        : typeof payload.reason === "string"
+          ? payload.reason
+          : undefined;
+    const approvedBy =
+      typeof payload.waiverApprovedBy === "string" ? payload.waiverApprovedBy : undefined;
+    const end = expiresAt === undefined ? undefined : waiverExpiryEndMs(expiresAt);
+    const open = end === undefined ? true : Number.isFinite(now) ? now <= end : true;
+    waivers.push({
+      obligation: typeof payload.subject === "string" ? payload.subject : "<unknown>",
+      status: "WAIVED",
+      ...(reason === undefined ? {} : { reason }),
+      ...(expiresAt === undefined ? {} : { expiresAt }),
+      ...(approvedBy === undefined ? {} : { approvedBy }),
+      open,
+      eventKey: event.eventKey,
+    });
+  }
+  return waivers;
+};
+
+const listHandler = async (
+  runtime: ReviewCommandRuntime,
+  changeRef: string,
+): Promise<Record<string, unknown>> => {
   const inputs = readInputs(runtime, changeRef);
   if (!inputs.ok) return refusalOf(inputs.code, inputs.detail);
   const findings = foldFindings(inputs.events);
+  const waivers = waiversOf(inputs.events, runtime.nowIso);
+  const watchlist = await runtime.watchlist?.(changeRef, inputs.document);
   return {
     data: {
       arm: "review-finding-list",
@@ -660,6 +730,9 @@ const listHandler = (runtime: ReviewCommandRuntime, changeRef: string): Record<s
           ...(finding.route === undefined ? {} : { route: finding.route }),
         })),
       ),
+      waivers,
+      openExceptions: waivers.filter((waiver) => waiver.open),
+      ...(watchlist === undefined ? {} : { watchlist }),
       nextCommand: `review verdict ${changeRef} --reader reviewer --round ${String(nextReviewerRound(inputs.events, changeRef))} --verdict pass`,
     },
   };

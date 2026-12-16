@@ -855,6 +855,7 @@ export {
   CONTEXT_BUNDLE_SECTION_ORDER,
   CONTEXT_BUNDLE_SHAPES,
   CONTEXT_BUNDLE_WARNING_LINES,
+  CONTEXT_BUNDLE_WATCHLIST_CATEGORIES,
   type ContextBundleDocument,
   type ContextBundleHeader,
   type ContextBundleMeasures,
@@ -863,6 +864,9 @@ export {
   type ContextBundleSection,
   type ContextBundleShape,
   type ContextBundleWarning,
+  type ContextBundleWatchlist,
+  type ContextBundleWatchlistCategory,
+  type ContextBundleWatchlistTouch,
 } from "./context-bundle.js";
 // The change-contract identity and stored-form vocabulary (GH-435 F-1, F-2, F-3;
 // DM-1, DM-2, DM-8): the schema identity, the seven sections, the closed header,

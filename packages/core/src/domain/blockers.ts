@@ -45,8 +45,10 @@ import {
   type BlockerQuestionType,
   type BlockerQuestionView,
   type BrandIdentity,
+  type ObligationGateRunPayload,
   STATUS_MAX_DETAIL_CHARS,
 } from "#contracts";
+import { deriveCapsuleEventKey } from "./capsule.js";
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
@@ -738,3 +740,112 @@ export const renderBlockerPublishHuman = (
   const question = data.question;
   return `${clampChars(brand.binaryName, 128)} blockers published ${question.id}  type=${question.type}  audience=${question.audience}  lane=${renderLane(question.lane)}\n`;
 };
+
+/* --------------------------- obligation waivers --------------------------- */
+
+/** The roles an authorized approver of a waiver may carry (AC-04, DEC-07). */
+export const WAIVER_APPROVER_ROLES = ["owner", "pm", "ceo"] as const;
+
+/** One authorized waiver approver role. */
+export type WaiverApproverRole = (typeof WAIVER_APPROVER_ROLES)[number];
+
+/** Whether a role may approve an obligation waiver. */
+export const isWaiverApproverRole = (value: string): value is WaiverApproverRole =>
+  (WAIVER_APPROVER_ROLES as readonly string[]).includes(value);
+
+/** The raw waiver request fields a caller supplies (any may be absent). */
+export type ObligationWaiverRequest = {
+  readonly obligationId?: string | undefined;
+  readonly reason?: string | undefined;
+  readonly expiresAt?: string | undefined;
+  readonly approvedBy?: string | undefined;
+};
+
+/** One validated waiver request. */
+export type ObligationWaiverValidated = {
+  readonly obligationId: string;
+  readonly reason: string;
+  readonly expiresAt: string;
+  readonly approvedBy: WaiverApproverRole;
+};
+
+/** The waiver validation result. */
+export type ObligationWaiverValidation =
+  | { readonly ok: true; readonly value: ObligationWaiverValidated }
+  | BlockerValidationFailure;
+
+const WAIVER_EXPIRY_PATTERN = /^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9:.+-]+Z?)?$/u;
+const OBLIGATION_ID_PATTERN = /^(?:PROOF-[0-9]+|[0-9]+)$/u;
+
+/**
+ * Validate a waiver request (AC-04, DEC-07).
+ *
+ * Missing reason, expiry or approver, an unauthorized approver role and a
+ * malformed obligation id or expiry are refused before any event is appended.
+ */
+export const validateObligationWaiver = (
+  request: ObligationWaiverRequest,
+): ObligationWaiverValidation => {
+  const obligationId = request.obligationId?.trim();
+  if (obligationId === undefined || !OBLIGATION_ID_PATTERN.test(obligationId)) {
+    return rejected("a waiver requires an obligation identifier (PROOF-<nn>)");
+  }
+  const reason = request.reason?.trim();
+  if (reason === undefined || reason.length === 0) {
+    return rejected("a waiver requires a non-empty --reason");
+  }
+  const expiresAt = request.expiresAt?.trim();
+  if (
+    expiresAt === undefined ||
+    expiresAt.length === 0 ||
+    !WAIVER_EXPIRY_PATTERN.test(expiresAt) ||
+    !Number.isFinite(Date.parse(expiresAt))
+  ) {
+    return rejected("a waiver requires a valid --expires date");
+  }
+  const approvedBy = request.approvedBy?.trim();
+  if (approvedBy === undefined || approvedBy.length === 0) {
+    return rejected("a waiver requires an authorized approver role; use --role <owner|pm|ceo>");
+  }
+  if (!isWaiverApproverRole(approvedBy)) {
+    return rejected(
+      `the role ${approvedBy} may not approve a waiver; authorized roles: ${WAIVER_APPROVER_ROLES.join(", ")}`,
+    );
+  }
+  return { ok: true, value: { obligationId, reason, expiresAt, approvedBy } };
+};
+
+/** Build the audited gate.run WAIVED payload from one validated waiver. */
+export const buildObligationWaiverGateRunPayload = (input: {
+  readonly changeRef: string;
+  readonly waiver: ObligationWaiverValidated;
+}): ObligationGateRunPayload => ({
+  subject: input.waiver.obligationId,
+  leg: "candidate",
+  tree: "waiver",
+  candidate: "waiver",
+  command: [],
+  status: "WAIVED",
+  counts: { selected: 0, executed: 0, passed: 0, failed: 0, skipped: 0 },
+  durationMs: 0,
+  environment: "waiver",
+  evidence: `waiver:${input.changeRef}:${input.waiver.obligationId}:${input.waiver.expiresAt}`,
+  waiverReason: input.waiver.reason,
+  waiverExpiresAt: input.waiver.expiresAt,
+  waiverApprovedBy: input.waiver.approvedBy,
+});
+
+/** The deterministic event key for one recorded waiver. */
+export const obligationWaiverEventKey = (input: {
+  readonly changeRef: string;
+  readonly waiver: ObligationWaiverValidated;
+}): string =>
+  deriveCapsuleEventKey([
+    input.changeRef,
+    "gate.run",
+    input.waiver.obligationId,
+    "waiver",
+    input.waiver.expiresAt,
+    input.waiver.reason,
+    input.waiver.approvedBy,
+  ]);
