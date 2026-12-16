@@ -52,3 +52,6 @@ notes:
   - text: "PH-05 complete (plan phase PH-05, phase commit derived through jaiship commit GH-438 --from-phase PH-05): steps PH-05-S01, PH-05-S02 and PH-05-S03 landed. Verification: pnpm typecheck exit 0; PH-05 behaviour suites 17 pass / 0 fail / 132 expects across 3 files (obligation-waiver, obligation-watchlist, acceptance-author-guard). Added waiver validation and audited gate.run WAIVED event, obligation watchlist computation/report and no-default owner gates, and the acceptance-path commit guard. Path-sync added core/src/index.ts and structure inventory files; production wiring of blockers appendCapsule/owner gates, review watchlist and commit guard seams remains for PH-06/PH-07."
     type: info
     date: "2026-12-16"
+  - text: "PH-06 complete (plan phase PH-06, phase commit derived through jaiship commit GH-438 --from-phase PH-06): steps PH-06-S01 and PH-06-S02 landed. Verification: pnpm typecheck exit 0; PH-06 behaviour suites 48 pass / 0 fail / 273 expects across 5 files; acceptance AC-07 and AC-13 pass. Added definition-of-done obligation proof readings and quality-gates execution-evidence enforcement."
+    type: info
+    date: "2026-12-16"
