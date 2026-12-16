@@ -1,10 +1,15 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-542"
-revision: 4
-generatedBy: "blockers publish@0.1.0"
+revision: 5
+generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-750b1446fb43a11846f3621b03708319"
+  key: "idem-09adc4525e10fc5cf259e392fc991ba8"
   outcome: "applied"
-blockers: []
+blockers:
+  - ref: 1
+    text: "PH-08 acceptance suite tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts blocks PH-09-S06: lines 2377 and 2671 expect doctor evidence.reasons to contain condition IDs state.shard-not-migrated / state.service-not-running while DEC-02/TDR-0095/API-4/NG-01 pin the closed 23-reason set (these conditions use reason observed); and the silent-lock test seeds wsB with single queueEntryRecord(2) (sequence gap -> state.store.torn) near line 2699. Correct those acceptance assertions/fixtures and rerun; all other PH-09 verify commands pass."
+    owner: "acceptance-author"
+    due: "PH-09"
+    raisedAt: "2026-12-16T12:41:44.732Z"
 questions: []
 decisions: []
