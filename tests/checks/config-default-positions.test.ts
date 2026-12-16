@@ -5,12 +5,14 @@ import {
   type DefaultPositionManifest,
   PRODUCTION_CATALOG,
   resolveConfig,
+  resolveLaneSettings,
 } from "../../packages/core/src/index";
 import {
   checkConfigArtifacts,
   configArtifacts,
   generateConfigArtifacts,
 } from "../../scripts/checks/exports-parity";
+import { fileFacts } from "../fixtures/config/facts";
 
 const ROOT = process.cwd();
 
@@ -151,6 +153,42 @@ describe("TC-CONFIG-017/025 deterministic packed config artifacts", () => {
       );
     } finally {
       rmSync(directory, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("GH-571 characterization baseline of the existing lane numeric keys", () => {
+  test("resolved lane defaults remain and a wrong-typed numeric lane key fails keylessly at the schema layer", () => {
+    const resolved = resolveConfig();
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    const lane = resolveLaneSettings(resolved.value.values, resolved.value.origins);
+    expect(lane.ok).toBe(true);
+    if (!lane.ok) return;
+    expect(lane.value.livenessIntervalMs).toBe(30000);
+    expect(lane.value.resumeStartBoundMs).toBe(120000);
+    expect(lane.value.maxConcurrentLanes).toBe(1);
+
+    const wrong = resolveConfig({
+      sources: [
+        fileFacts(
+          "repository-committed",
+          {
+            lane: {
+              "liveness-interval": 30000,
+              "restart-budget": 3,
+              "resume-start-bound": "120000",
+            },
+          },
+          21,
+        ),
+      ],
+    });
+    expect(wrong.ok).toBe(false);
+    if (!wrong.ok) {
+      expect(wrong.error.code).toBe("config.value.invalid");
+      expect(wrong.error.layer).toBe("repository-committed");
+      expect(wrong.error).not.toHaveProperty("key");
     }
   });
 });

@@ -21,6 +21,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createGitBranchSeam } from "@delivery-os/adapters/git";
+import { type CliStreams, runCli } from "../../packages/cli/src/index";
+import { createProductionComposer } from "../../packages/cli/src/production";
 import type { DispatchWorktreeProvisioning } from "../../packages/core/src/app/dispatch";
 import { runDispatch } from "../../packages/core/src/app/dispatch";
 import { newestDispatchLaneWorktreePaths } from "../../packages/core/src/app/dispatch-lane-view";
@@ -32,19 +34,36 @@ import {
   readDispatchLanes,
   readDispatchLaneWorktrees,
 } from "../../packages/core/src/app/dispatch-ledger";
-import { resolveLaneWorktreePlacement } from "../../packages/core/src/app/state-scope";
+import { readQueueLeases } from "../../packages/core/src/app/queue";
+import { resolveLaneWorktreePlacement, scopeProjectKey } from "../../packages/core/src/app/state-scope";
+import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
 import {
   DISPATCH_LANE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_WORKTREE_RECORD_KIND,
 } from "../../packages/core/src/contracts/dispatch";
 import { deriveLaneWorktreeEnvironment } from "../../packages/core/src/domain/lane-worktree-plan";
 import {
+  createNodeStateEdge,
+  createSingleStateStore,
+  STATE_SCHEMA_VERSION,
+} from "../../packages/core/src/state/index";
+import {
   COMPLETED_EVIDENCE,
   createDispatchState,
   createScriptedHarness,
 } from "../fixtures/dispatch/harness";
 import { failLaneAppends } from "../fixtures/dispatch/parity/lane";
-import type { StateStorePort } from "../../packages/core/src/contracts/index";
+import { streamStarterFromRunner } from "../fixtures/harness/stream";
+import { cloneScopeFor } from "../fixtures/projects/state-scope";
+import {
+  DEFAULT_MODE_PROVIDER_PROFILES_CONFIG,
+  PROVIDER_PROFILES_CONFIG_FILE,
+} from "../fixtures/queue/production/harness";
+import type {
+  CredentialPort,
+  HarnessSpawnRunner,
+  StateStorePort,
+} from "../../packages/core/src/contracts/index";
 
 /** A temporary git repository parked on its base branch, clean. */
 const makeBaseRepo = (): {
@@ -754,6 +773,168 @@ describe("GH-495 RFIND-15 a refused worktree-record append is disclosed on the a
     } finally {
       state.dispose();
       rmSync(repo.directory, { recursive: true, force: true });
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-571 characterization baseline of production provisioning refusal        */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-571 characterization baseline of the production provisioning refusal", () => {
+  test("a quick non-zero install failure refuses worktree-provision-refused, releases the lease record and rolls back the worktree", async () => {
+    const repo = makeBaseRepo();
+    const home = mkdtempSync(join(tmpdir(), "gh571-prod-home-"));
+    const brandResult = resolveBrandIdentity({ workingName: "delivery-os" });
+    if (!brandResult.ok) throw new Error("brand resolution failed");
+    const brand = brandResult.value;
+    repo.run(["remote", "add", "origin", "https://github.com/owner/repo.git"]);
+    mkdirSync(join(repo.directory, brand.configDirectoryName), { recursive: true });
+    writeFileSync(
+      join(repo.directory, brand.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE),
+      `${DEFAULT_MODE_PROVIDER_PROFILES_CONFIG}queue:\n  lease-ttl: 600000\n`,
+    );
+    const hostRoot = join(home, brand.stateDirectoryName);
+    const scopeOutcome = cloneScopeFor({
+      cwd: repo.directory,
+      hostRoot,
+      home,
+      brand,
+    });
+    const stateDirectory = scopeOutcome.scope.stateLocation;
+    const cloneKey = scopeProjectKey(scopeOutcome);
+    const store: StateStorePort = createSingleStateStore(
+      {
+        level: "local",
+        workspaceId: "default",
+        fenceNamespace: "cli",
+        schemaVersion: STATE_SCHEMA_VERSION,
+        stateDirectory,
+      },
+      { driver: "jsonl", edge: createNodeStateEdge() },
+    );
+    const baseNowMs = Date.parse("2026-12-16T10:00:00.000Z");
+    const clock = {
+      nowMs: () => baseNowMs,
+      nowIso: () => new Date(baseNowMs).toISOString(),
+    };
+    const provisioningSpawns: {
+      readonly args: readonly string[];
+      readonly timeout: number | undefined;
+    }[] = [];
+    const sessionSpawns: { readonly file: string; readonly cwd: string | undefined }[] = [];
+    const spawnRunner: HarnessSpawnRunner = async (file, args, spawnOptions) => {
+      if (file === "pnpm") {
+        provisioningSpawns.push({ args, timeout: spawnOptions.timeout });
+        return {
+          stdout: "",
+          stderr: "synthetic install failure\n",
+          status: 1,
+          timedOut: false,
+        };
+      }
+      sessionSpawns.push({ file, cwd: spawnOptions.cwd });
+      return {
+        stdout: JSON.stringify({
+          session: { id: "session-gh571" },
+          result: { completion: "complete" },
+        }),
+        stderr: "",
+        status: 0,
+        timedOut: false,
+      };
+    };
+    const credentials: CredentialPort = {
+      resolve: () => ({ ok: true, material: { value: "synthetic-credential" } }),
+    };
+    const program = createProductionComposer({
+      harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+      environment: {
+        HOME: home,
+        PATH: process.env.PATH ?? "",
+        HARNESS_MODEL: "synthetic/model-large",
+        HARNESS_SMALL_MODEL: "synthetic/model-small",
+      },
+      cwd: repo.directory,
+      homeDirectory: home,
+      workingName: "delivery-os",
+      processId: process.pid,
+      repositoryFacts: { originUrl: "https://github.com/owner/repo.git" },
+      dispatchDelay: async () => {},
+      clock,
+      harnessSpawnRunner: spawnRunner,
+      harnessSpawnStarter: streamStarterFromRunner(spawnRunner),
+      credentials,
+      githubTransport: {
+        send: async (request: { readonly url: string }) => {
+          if (request.url.includes("/issues?")) return { status: 200, body: [] };
+          if (request.url.includes("/issues/")) {
+            const number = Number(request.url.match(/issues\/(\d+)/u)?.[1] ?? 0);
+            return {
+              status: 200,
+              body: { number, title: "fixture", state: "open", labels: [] },
+            };
+          }
+          if (request.url.includes("/pulls?")) return { status: 200, body: [] };
+          return { status: 200, body: {} };
+        },
+      },
+    })(brand);
+    let ordinal = 0;
+    const run = async (argv: readonly string[]) => {
+      const out: string[] = [];
+      const streams: CliStreams = {
+        stdout: { write: (chunk: string) => out.push(chunk) },
+        stderr: { write: () => undefined },
+      };
+      ordinal += 1;
+      const exitCode = await runCli(argv, streams, {
+        brand,
+        clock: { now: () => clock.nowMs() },
+        newRunId: () => `run-gh571-${String(ordinal)}`,
+        secrets: [],
+        program,
+      });
+      const stdout = out.join("").trim();
+      const envelope =
+        stdout.startsWith("{") && stdout.endsWith("}")
+          ? (JSON.parse(stdout) as Record<string, unknown>)
+          : undefined;
+      return { exitCode, envelope };
+    };
+    try {
+      const added = await run(["queue", "add", "GH-571", "--json"]);
+      expect(added.exitCode).toBe(0);
+      const dispatched = await run(["dispatch", "GH-571", "--json"]);
+      expect(dispatched.exitCode).toBe(1);
+      const error = dispatched.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).toBe("dispatch.session.spawn-failed");
+      const summary = String(error?.summary ?? "");
+      expect(summary).toContain("worktree-provision-refused");
+      expect(summary).toContain("dependency install (install-dependencies)");
+      expect(summary).toContain("exit 1");
+      expect(summary).toContain("stderr: synthetic install failure");
+      expect(provisioningSpawns).toHaveLength(1);
+      const observedBound = provisioningSpawns[0]?.timeout;
+      expect(observedBound).toBeDefined();
+      expect(summary).toContain(`${String(observedBound)} ms bound`);
+      expect(sessionSpawns).toHaveLength(0);
+      const leases = readQueueLeases(store);
+      expect(leases.ok).toBe(true);
+      if (leases.ok) {
+        const forRef = leases.records.filter((record) => record.ref === "GH-571");
+        expect(forRef.some((record) => record.operation === "acquired")).toBe(true);
+        expect(forRef.at(-1)?.operation).toBe("released");
+      }
+      const placement = resolveLaneWorktreePlacement({
+        hostRoot,
+        cloneKey,
+        ref: "GH-571",
+      });
+      expect(existsSync(placement.worktreePath)).toBe(false);
+    } finally {
+      repo.remove();
+      rmSync(home, { recursive: true, force: true });
     }
   });
 });
