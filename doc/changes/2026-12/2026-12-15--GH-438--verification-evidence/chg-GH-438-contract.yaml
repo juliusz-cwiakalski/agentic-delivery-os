@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 41
+revision: 42
 generatedBy: "contract add@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -1040,6 +1040,35 @@ work:
           verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
       verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-13"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-15"
+      title: "Align evidence producer command bound"
+      goal: "Fix RFIND-22: raise the evidence producer command bound in validateEvidencePut from 256 to 4096 chars so an obligation run whose cited command argv joins to more than 256 chars (including the 502-char characterization-baseline argv of PROOF-17) records gate.run and stores vault evidence instead of refusing change.schema.invalid; role and toolVersion bounds stay 128 and no doc or spec pins the 256 bound."
+      criteria: ["AC-02", "AC-12"]
+      paths:
+        - "packages/core/src/domain/evidence-vault.ts"
+        - "tests/behaviour/obligation-run-legs.test.ts"
+        - "tests/behaviour/evidence-vault-provenance.test.ts"
+      steps:
+        - id: "PH-15-S01"
+          action: "RFIND-22: in packages/core/src/domain/evidence-vault.ts validateEvidencePut raise the evidence producer command bound from 256 to 4096 (matching the 4096-char evidence summary bound; keep role and toolVersion at 128) so an obligation-run command argv joined with spaces up to the bound is accepted; inspected schemas, source and tests for a pinned 256 bound and found none, and doc/spec/features/feature-verify-gates.md names producer role/command/tool version without a 256 bound so no doc update is needed beyond PH-08"
+          paths:
+            - "packages/core/src/domain/evidence-vault.ts"
+          verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+        - id: "PH-15-S02"
+          action: "RFIND-22: extend tests/behaviour/obligation-run-legs.test.ts with a regression proving an obligation run whose cited command joins to more than 256 chars using the 11-path characterization-baseline argv declared by PROOF-17 (502 chars joined) succeeds: the candidate leg records PASS, appends a gate.run event and stores vault evidence whose producer.command equals the joined argv, with no change.schema.invalid refusal"
+          paths:
+            - "tests/behaviour/obligation-run-legs.test.ts"
+          verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+        - id: "PH-15-S03"
+          action: "RFIND-22: extend tests/behaviour/evidence-vault-provenance.test.ts proving the vault accepts a record whose producer.command equals the 502-char characterization-baseline joined argv of PROOF-17 while a missing producer field stays refused, then run ts-typecheck and ts-aggregate green"
+          paths:
+            - "tests/behaviour/evidence-vault-provenance.test.ts"
+          verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+      verify: [{gate: "ts-typecheck"}, {gate: "ts-aggregate"}]
+      dependsOn: ["PH-14"]
       handover:
         required: false
         nextInputs: []
