@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 49
-generatedBy: "contract add@0.1.0"
+revision: 50
+generatedBy: "contract revise@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
 changeType: "feat"
@@ -165,6 +165,8 @@ facts:
      check: {kind: "command", target: "bun test tests/behaviour/queue-ready-live.test.ts tests/behaviour/status-live.test.ts tests/behaviour/verify-gates-live.test.ts", observed: "2 pass, 4 skip, 0 fail, 6 tests across 3 files on the default environment; the aggregate selects 16517 and executes 16513 with 4 skipped, so verify gates --quality-gates fails verify.gates.failed solely on selected greater than executed"}}
   - {id: "VFACT-30", statement: "The retry of verify gates --quality-gates on HEAD cc1c2439a fails the aggregate with 2 failed tests and obligation PROOF-19 (AC-18, tests/checks/t5-additive-rollback.test.ts) candidate FAIL because PH-16 added the three live-smoke test paths to the declared work paths while EXPECTED_REVERT_SCOPE still lacked them.",
      check: {kind: "read", target: "tests/checks/t5-additive-rollback.test.ts#EXPECTED_REVERT_SCOPE", observed: "EXPECTED_REVERT_SCOPE omits tests/behaviour/queue-ready-live.test.ts, tests/behaviour/status-live.test.ts and tests/behaviour/verify-gates-live.test.ts, which PH-16 declared as work paths; the complete-set assertion fails, the aggregate exits 1 with 2 failed tests, and PROOF-19 candidate is FAIL"}}
+  - {id: "VFACT-31", statement: "The real verify gates GH-438 --quality-gates run on HEAD e527ff50a exits the aggregate green (exit 0; selected 16513, executed 16513, passed 16513, skipped 0; all 20 required proofs fresh PASS) but the recorded gate.outcome capsule append is refused appended false code capsule.payload-cap detail 'the payload exceeds 4096 bytes'; workflow next GH-438 stays in gates with gatesGreen unknown ('no delivery merge gate outcome is recorded') because the quality-gates gate construction repeats the full 1613-character evidence reason for each of the 8 declared local suites in a 13580-byte payload over the 4096-byte capsule event cap.",
+     check: {kind: "read", target: ["packages/cli/src/commands/verify-gates.ts#createVerifyGatesQualityHandler", "packages/core/src/domain/capsule.ts#parseCapsuleEvents"], observed: "source read of createVerifyGatesQualityHandler shows const gates = suites.map((suite) => ({ id: suite, verdict, reason })) using the full 1613-character evidenceEvaluation.reason for each of the 8 declared local suites (tests, lint, format, typecheck, boundaries, prompt-conformance, help-guide-coverage, exports-parity), producing a 13580-byte gate.outcome payload; parseCapsuleEvents in packages/core/src/domain/capsule.ts refuses the append appended false with code capsule.payload-cap and detail the payload exceeds 4096 bytes (CAPSULE_MAX_EVENT_PAYLOAD_BYTES = 4096), so the workflow gateVerdict reads no delivery merge gate outcome and gatesGreen stays unknown"}}
 decisions:
   taken:
   - {id: "DEC-01", question: "How is an obligation kept from degenerating into a bare test reference?", choice: "Keep the stored obligation fields and require non-empty observable, predicate, method, notProven, expectedOnBase and requiredForMerge with a method-matching test or command slot; add optional mirrors on a command spec; enforce at schema, contract write, lint change and preflight with a field-naming refusal and zero bytes/events.",
