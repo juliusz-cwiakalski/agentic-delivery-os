@@ -8943,6 +8943,7 @@ export type DispatchComposition = {
   readonly claimLease: (
     ref: string,
     repository: string,
+    resume: boolean,
   ) => DispatchLeaseClaim | Promise<DispatchLeaseClaim>;
   /**
    * The run-path lease renewal (GH-413 DEC-13, DM-9): the delivered same-holder
@@ -9535,7 +9536,7 @@ export const createDispatchCommandRuntime = (
         ...(composition.appendRestart === undefined
           ? {}
           : { appendRestart: composition.appendRestart }),
-        claimLease: () => composition.claimLease(input.ref, repository),
+        claimLease: () => composition.claimLease(input.ref, repository, lane !== undefined),
         ...(composition.renewLease === undefined ? {} : { renewLease: composition.renewLease }),
         ...(composition.leaseTtlMs === undefined ? {} : { leaseTtlMs: composition.leaseTtlMs }),
         ...(composition.peak === undefined ? {} : { peak: composition.peak }),
