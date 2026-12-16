@@ -114,10 +114,15 @@ done fence acquisition waits at most `STEP_DONE_FENCE_WAIT_MS` 2500 ms within
 `stateWriteMs` 6000 ms; hooks and signing are bypassed with `--no-verify` and
 `--no-gpg-sign` and report zero duration; commit telemetry is deferred to one
 async outbox intent drained idempotently; and step done closes its commit
-effect in at most two fenced `appendBatch` state writes with one tree read. A
-pre-commit fence refusal leaves no partial state or commit; a post-commit fence
-refusal leaves the already-landed commit with the state closure atomic and
-recoverable. The record is appended best-effort under
+effect in at most two fenced `appendBatch` state writes with one tree read. The
+commit-effect identity and pending async-intent reads use the bounded
+recent-record read (constant 256 KiB tail window); the pending intent read is
+scoped to `outbox.async:<REF>:` in the change shard, the close reuses the start
+batch's effect record, and production forwards the change ref to `acquireFence`
+and preserves `readRecentRecords`. A pre-commit fence refusal leaves no partial
+state or commit; a post-commit fence refusal leaves the already-landed commit
+with the state closure atomic and recoverable. The record is appended
+best-effort under
 `<projectStateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl`,
 and an append or validation failure is non-gating with `recorded: false` and a
 disclosure. **Step done boundary.** Recorded-outcome admission executes no inline cited command execution; `alreadyDone` is checked before admission; rendered step verify verdicts are executor-attested with preflight, coder/step evidence, verify gates and the merge transaction backing verification; the eight-part `delivery.command.telemetry.v1` split reports bounds and breaches; commitlint keeps its 15000 ms default timeout; the 2500 ms per-batch fence wait bound (`STEP_DONE_FENCE_WAIT_MS`) sits within `stateWriteMs` 6000 ms; hooks and signing are bypassed with zero hook and signing bypass durations; commit telemetry is async; and two-batch state closure lands in at most two fenced `appendBatch` state writes with one tree read.

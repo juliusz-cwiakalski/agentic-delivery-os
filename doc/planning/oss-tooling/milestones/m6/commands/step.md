@@ -117,9 +117,14 @@ the row, drained idempotently exactly once; non-step commit paths keep
 synchronous telemetry. The pre-commit `accepted` plus `in-flight` records land
 in one fenced `appendBatch`, and the post-commit command receipt, applied
 state and telemetry intent land in a second fenced `appendBatch`, with one git
-tree read. A pre-commit fence refusal leaves no partial state or commit; a
-post-commit fence refusal leaves the already-landed commit with the state
-closure atomic and recoverable as an in-flight effect. The record is appended
+tree read. The commit-effect identity and pending async-intent reads use the
+bounded recent-record read (constant 256 KiB tail window); the pending intent
+read is scoped to `outbox.async:<REF>:` in the change shard, the close reuses
+the start batch's effect record, and production forwards the change ref to
+`acquireFence` and preserves `readRecentRecords`. A pre-commit fence refusal
+leaves no partial state or commit; a post-commit fence refusal leaves the
+already-landed commit with the state closure atomic and recoverable as an
+in-flight effect. The record is appended
 best-effort to the host-local JSONL file
 `<projectStateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl`;
 an append or validation failure is non-gating and returns `recorded: false`
