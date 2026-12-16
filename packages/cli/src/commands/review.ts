@@ -678,14 +678,18 @@ const waiverExpiryEndMs = (expiresAt: string): number | undefined => {
  * WAIVED is never printed PASS; the view carries the reason, expiry and
  * approver and reports whether the exception is still open at the clock.
  */
-const waiversOf = (events: readonly CapsuleEvent[], nowIso: () => string): readonly WaiverProjection[] => {
+const waiversOf = (
+  events: readonly CapsuleEvent[],
+  nowIso: () => string,
+): readonly WaiverProjection[] => {
   const now = Date.parse(nowIso());
   const waivers: WaiverProjection[] = [];
   for (const event of events) {
     if (event.kind !== "gate.run") continue;
     const payload = event.payload;
     if (payload.status !== "WAIVED") continue;
-    const expiresAt = typeof payload.waiverExpiresAt === "string" ? payload.waiverExpiresAt : undefined;
+    const expiresAt =
+      typeof payload.waiverExpiresAt === "string" ? payload.waiverExpiresAt : undefined;
     const reason =
       typeof payload.waiverReason === "string"
         ? payload.waiverReason

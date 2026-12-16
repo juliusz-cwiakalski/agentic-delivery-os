@@ -204,6 +204,16 @@ const emptyBaseLeg: DefinitionOfDoneBaseLeg = {
   reason: "no base-leg gate.run is recorded (the merge base may be unresolvable)",
 };
 
+const baseLegDisclosure = (baseLeg: DefinitionOfDoneBaseLeg): string | undefined => {
+  if (!baseLeg.attempted) {
+    return `base leg UNATTEMPTED: ${baseLeg.reason ?? "the base leg was not attempted"}`;
+  }
+  if (baseLeg.stale === true) {
+    return `base leg STALE: ${baseLeg.reason ?? "the merge base moved"}`;
+  }
+  return undefined;
+};
+
 /** Project one obligation's proof state against the merge candidate and vault. */
 const obligationViewOf = (
   obligation: DefinitionOfDoneObligation,
@@ -258,12 +268,14 @@ const obligationViewOf = (
     };
   }
   const detail = obligation.reason === undefined ? "" : `: ${obligation.reason}`;
+  const baseLegNote = baseLegDisclosure(baseLeg);
+  const baseLegSuffix = baseLegNote === undefined ? "" : `; ${baseLegNote}`;
   if (status !== "PASS") {
     return {
       ...base,
       proven: false,
       status,
-      reason: `status ${status}${detail}`,
+      reason: `status ${status}${detail}${baseLegSuffix}`,
     };
   }
   const staleReasons = obligation.staleReasons ?? [];
@@ -575,9 +587,7 @@ export const changeBriefProjection = (input: ChangeBriefInput): ChangeBriefPaylo
             deviations: input.handover.deviations,
           },
     ...(input.readTelemetry === undefined ? {} : { readTelemetry: input.readTelemetry }),
-    ...(input.definitionOfDone === undefined
-      ? {}
-      : { definitionOfDone: input.definitionOfDone }),
+    ...(input.definitionOfDone === undefined ? {} : { definitionOfDone: input.definitionOfDone }),
     missing,
   };
 };

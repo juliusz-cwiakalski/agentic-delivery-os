@@ -117,8 +117,7 @@ const contextFor = (
 const refOf = (
   positionals: readonly string[],
   flags: Readonly<Record<string, string | true>>,
-): string | undefined =>
-  stringFlag(flags, "--ref") ?? stringFlag(flags, "--id") ?? positionals[2];
+): string | undefined => stringFlag(flags, "--ref") ?? stringFlag(flags, "--id") ?? positionals[2];
 
 const putHandler = (
   runtime: EvidenceCommandRuntime,

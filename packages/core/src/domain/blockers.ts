@@ -45,10 +45,10 @@ import {
   type BlockerQuestionType,
   type BlockerQuestionView,
   type BrandIdentity,
+  deriveCapsuleEventKey,
   type ObligationGateRunPayload,
   STATUS_MAX_DETAIL_CHARS,
 } from "#contracts";
-import { deriveCapsuleEventKey } from "./capsule.js";
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;

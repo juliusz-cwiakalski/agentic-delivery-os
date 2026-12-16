@@ -28,11 +28,7 @@ import {
   type ObligationRunScope,
   type ObligationRunTreePort,
 } from "@delivery-os/core/contracts";
-import {
-  isObligationRunScope,
-  runObligationLeg,
-  runObligationMutation,
-} from "@delivery-os/core";
+import { isObligationRunScope, runObligationLeg, runObligationMutation } from "@delivery-os/core";
 import type { CommandDefinition } from "../index.js";
 import {
   renderObligationMutationText,
@@ -113,7 +109,9 @@ const refusalOf = (code: string, summary: string) => ({
 
 const attemptsOf = (
   flags: Readonly<Record<string, string | true>>,
-): { readonly ok: true; readonly attempts: number } | { readonly ok: false; readonly detail: string } => {
+):
+  | { readonly ok: true; readonly attempts: number }
+  | { readonly ok: false; readonly detail: string } => {
   const maxAttempts = stringFlag(flags, "--attempts") ?? stringFlag(flags, "--max-attempts");
   if (maxAttempts !== undefined) {
     const value = Number(maxAttempts);

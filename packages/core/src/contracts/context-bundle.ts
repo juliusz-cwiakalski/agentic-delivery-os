@@ -161,8 +161,7 @@ export const CONTEXT_BUNDLE_WATCHLIST_CATEGORIES = [
 ] as const;
 
 /** One watchlist touch class. */
-export type ContextBundleWatchlistCategory =
-  (typeof CONTEXT_BUNDLE_WATCHLIST_CATEGORIES)[number];
+export type ContextBundleWatchlistCategory = (typeof CONTEXT_BUNDLE_WATCHLIST_CATEGORIES)[number];
 
 /** One changed watchlist path and the obligations it affects (AC-05). */
 export type ContextBundleWatchlistTouch = {

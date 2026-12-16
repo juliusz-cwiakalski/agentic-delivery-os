@@ -150,7 +150,8 @@ const isSafeMutationPath = (path: string): boolean =>
   !path.split("/").includes("..");
 
 const matchesDeclaredPath = (changed: string, declared: readonly string[]): boolean => {
-  if (declared.length === 0) return !changed.startsWith("doc/changes/") && !changed.startsWith(".jaiship/");
+  if (declared.length === 0)
+    return !changed.startsWith("doc/changes/") && !changed.startsWith(".jaiship/");
   return declared.some((entry) => {
     const normalized = entry.replace(/^\.\//u, "").replace(/\/+$/u, "");
     if (normalized.endsWith("/**")) return changed.startsWith(normalized.slice(0, -2));

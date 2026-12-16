@@ -80,10 +80,7 @@ export type CommitCommandRuntime = {
    */
   readonly readAcceptancePathGuard?: (
     changeRef: string,
-  ) =>
-    | Promise<AcceptancePathGuardInput | undefined>
-    | AcceptancePathGuardInput
-    | undefined;
+  ) => Promise<AcceptancePathGuardInput | undefined> | AcceptancePathGuardInput | undefined;
 };
 
 /** Append one `commit.landed` event; never changes the primary outcome (F-2). */

@@ -104,7 +104,10 @@ export type ChangeArmRuntime = {
    */
   readonly readWatchlistOwnerGates?: (
     changeRef: string,
-  ) => Promise<readonly WatchlistOwnerGate[] | undefined> | readonly WatchlistOwnerGate[] | undefined;
+  ) =>
+    | Promise<readonly WatchlistOwnerGate[] | undefined>
+    | readonly WatchlistOwnerGate[]
+    | undefined;
   /**
    * The capsule append seam for audited gate.run waiver events (GH-438 PH-05;
    * AC-04, DEC-03/DEC-07): writer verify, kind gate.run.

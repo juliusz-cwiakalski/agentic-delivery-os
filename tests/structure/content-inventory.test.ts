@@ -2481,6 +2481,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "CLOSEOUT_DIFF_MARKERS",
     "CAPSULE_LOCK_MAX_ATTEMPTS",
     "CAPSULE_LOCK_RETRY_MS",
+    "deriveCapsuleEventKey",
+    "sha256Hex",
   ],
   "core/src/domain/capsule-fold.ts": [
     "capsuleFoldInputNames",

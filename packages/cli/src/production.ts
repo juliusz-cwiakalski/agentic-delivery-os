@@ -3919,10 +3919,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const obligationEnvironmentFacts = {
       platform: process.platform,
       arch: process.arch,
-      bunVersion:
-        typeof Bun !== "undefined" && typeof Bun.version === "string"
-          ? Bun.version
-          : ((process.versions as { readonly bun?: string }).bun ?? "unknown"),
+      bunVersion: (process.versions as { readonly bun?: string }).bun ?? "unknown",
       pnpmVersion: obligationPackageManager,
       nodeVersion: process.versions.node ?? "unknown",
     };
@@ -10747,6 +10744,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const currentCandidate = candidateHeadOf();
       const currentTree = candidateTreeDigestOf();
       const currentMergeBase = await mergeBaseOf();
+      const currentBaseRefHead = await gitBranches
+        .readBranch({ branch: CLOSEOUT_INTEGRATION_BASE })
+        .then((branch) => branch?.head)
+        .catch(() => undefined);
       const currentEnvironment = obligationRunEnvironment;
       const readContext = {
         repositoryId: cloneKey,
@@ -10807,8 +10808,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           });
           if (staleness.stale) staleReasons.push(...staleness.reasons);
         }
-        const waiverReason =
-          stringField(payload, "waiverReason") ?? stringField(payload, "reason");
+        const waiverReason = stringField(payload, "waiverReason") ?? stringField(payload, "reason");
         const waiverExpiresAt = stringField(payload, "waiverExpiresAt");
         const waiverApprovedBy = stringField(payload, "waiverApprovedBy");
         const waiver: ObligationWaiverFact | undefined =
@@ -10834,7 +10834,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 show.record.environmentFingerprint !== currentEnvironment
               ) {
                 evidenceStatus = "stale";
-                evidenceReason = "the evidence body is STALE: its recorded candidate, tree or environment changed";
+                evidenceReason =
+                  "the evidence body is STALE: its recorded candidate, tree or environment changed";
               } else {
                 evidenceAvailable = true;
                 evidenceStatus = "available";
@@ -10889,11 +10890,19 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             },
           });
           const baseReasons = [...baseStaleness.reasons];
+          if (
+            currentBaseRefHead !== undefined &&
+            baseMergeBase !== undefined &&
+            currentBaseRefHead !== baseMergeBase &&
+            !baseReasons.includes("the merge base moved")
+          ) {
+            baseReasons.push("the merge base moved");
+          }
           if (baseStatus === "STALE" && baseReasons.length === 0) {
             baseReasons.push("the base leg was recorded STALE");
           }
           baseLeg =
-            baseStaleness.stale || baseStatus === "STALE"
+            baseStaleness.stale || baseStatus === "STALE" || baseReasons.length > 0
               ? {
                   attempted: true,
                   status: "STALE",
@@ -11694,12 +11703,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           : `the latest review verdict on round ${latestReviewRound.round} is ${latestReviewRound.pass ? "pass" : "fail"}`,
       );
       put("gatesGreen", gatesGreen, "events", gateReason(gatesGreen, "delivery merge"));
-      put(
-        "criteriaProved",
-        criteriaProved,
-        "events",
-        proofObservation.observation.reason,
-      );
+      put("criteriaProved", criteriaProved, "events", proofObservation.observation.reason);
       put(
         "findingsClosed",
         findingsClosed,
@@ -11799,6 +11803,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return store.ok ? handoverEntryOf(store.document, previous) : undefined;
       },
       scopes: (_ref, changeFolder) => resolveLocalStateScopes({ scope: scope.value, changeFolder }),
+      watchlist: async (_ref, document) => {
+        const report = await watchlistReportOf(document);
+        return report === undefined
+          ? undefined
+          : {
+              touches: report.touches,
+              ownerGateRequired: report.ownerGateRequired,
+              ownerGatePaths: report.ownerGatePaths,
+            };
+      },
       nowIso,
       appendRead: (record: ReadTelemetryRecord, ref: string) => {
         // GH-490 PH-05 (AC-07, DEC-04, DEC-08): the read-telemetry effect goes
@@ -12087,7 +12101,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       materializeBase: (input) => rawObligationRunTree.materializeBase(input),
       cleanup: (root) => rawObligationRunTree.cleanup(root),
     };
-    const obligationRunCapsule = { append: (request: import("@delivery-os/core/contracts").CapsuleProducerRequest) => changeCapsule.append(request) };
+    const obligationRunCapsule = {
+      append: (request: import("@delivery-os/core/contracts").CapsuleProducerRequest) =>
+        changeCapsule.append(request),
+    };
     const obligationRuntime: import("./commands/obligation.js").ObligationCommandRuntime = {
       read: (ref) => {
         const read = contractRead(ref);
@@ -12128,10 +12145,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             return { ok: false, code: eventsRead.code, detail: eventsRead.detail };
           }
           const existing = foldFindings(eventsRead.events);
-          const round = existing.reduce(
-            (highest, finding) => Math.max(highest, finding.round ?? 0),
-            0,
-          ) + 1;
+          const round =
+            existing.reduce((highest, finding) => Math.max(highest, finding.round ?? 0), 0) + 1;
           const built = buildFindingRaise(
             {
               changeRef: ref,
@@ -12145,7 +12160,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             eventsRead.events,
           );
           if (!built.ok) return { ok: false, code: built.code, detail: built.detail };
-          const id = typeof built.request.payload.id === "string" ? built.request.payload.id : undefined;
+          const id =
+            typeof built.request.payload.id === "string" ? built.request.payload.id : undefined;
           const appended = changeCapsule.append({
             changeRef: ref,
             writer: "review",
@@ -12324,7 +12340,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
         const symbolic = processGitRunner("git", ["symbolic-ref", "-q", "HEAD"], { cwd });
         const ref = symbolic.status === 0 ? symbolic.stdout.trim() : undefined;
-        const branch = ref?.startsWith("refs/heads/") === true ? ref.slice("refs/heads/".length) : undefined;
+        const branch =
+          ref?.startsWith("refs/heads/") === true ? ref.slice("refs/heads/".length) : undefined;
         const eventsRead = readChangeEvents(changeRef);
         const closed =
           eventsRead.ok === true

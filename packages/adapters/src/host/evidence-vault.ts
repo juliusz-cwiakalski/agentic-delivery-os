@@ -70,9 +70,7 @@ const trimTrailingSeparators = (path: string): string => path.replace(/[\\/]+$/u
 export const evidenceVaultRoot = (stateRoot: string): string =>
   join(trimTrailingSeparators(stateRoot), EVIDENCE_VAULT_DIRECTORY);
 
-const failure = (
-  refusal: EvidenceVaultRefusal,
-): EvidenceVaultFailure => ({
+const failure = (refusal: EvidenceVaultRefusal): EvidenceVaultFailure => ({
   ok: false,
   code: refusal.code,
   detail: refusal.detail,
@@ -92,8 +90,7 @@ const lockBusy = (): EvidenceVaultFailure => ({
   retryable: true,
 });
 
-const contentHashOf = (body: Uint8Array): string =>
-  createHash("sha256").update(body).digest("hex");
+const contentHashOf = (body: Uint8Array): string => createHash("sha256").update(body).digest("hex");
 
 const listNames = (directory: string): readonly string[] => {
   try {
@@ -128,7 +125,10 @@ const removeTempQuietly = (path: string): void => {
   }
 };
 
-const writeAtomic = (path: string, data: Uint8Array | string): { readonly ok: true } | EvidenceVaultFailure => {
+const writeAtomic = (
+  path: string,
+  data: Uint8Array | string,
+): { readonly ok: true } | EvidenceVaultFailure => {
   const temporary = `${path}.${process.pid.toString(36)}.tmp`;
   try {
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
@@ -202,7 +202,9 @@ export const createNodeEvidenceVaultStore = (
 
   const parseRecordFile = (
     path: string,
-  ): { readonly ok: true; readonly record: EvidenceRecord } | { readonly ok: false; readonly refusal: EvidenceVaultRefusal } => {
+  ):
+    | { readonly ok: true; readonly record: EvidenceRecord }
+    | { readonly ok: false; readonly refusal: EvidenceVaultRefusal } => {
     const text = readTextSafe(path);
     if (text === undefined) {
       return {
@@ -281,7 +283,10 @@ export const createNodeEvidenceVaultStore = (
     context: EvidenceVaultContext,
     record: EvidenceRecord,
     computeIntegrity: boolean,
-  ): { readonly availability: ReturnType<EvidenceVaultRules["availabilityOf"]>; readonly bytes?: Uint8Array } => {
+  ): {
+    readonly availability: ReturnType<EvidenceVaultRules["availabilityOf"]>;
+    readonly bytes?: Uint8Array;
+  } => {
     const path = bodyPath(context, record.identity.contentHash);
     if (!existsSync(path)) {
       return {

@@ -97,8 +97,7 @@ const refusal = (
   ...(retryable === undefined ? {} : { retryable }),
 });
 
-const invalid = (detail: string): EvidenceVaultRefusal =>
-  refusal("change.schema.invalid", detail);
+const invalid = (detail: string): EvidenceVaultRefusal => refusal("change.schema.invalid", detail);
 
 /** Whether a closeout-anchored, unkept body is past its 90-day retention. */
 export const evidenceRetentionExpired = (input: {
@@ -172,7 +171,9 @@ export const validateEvidenceContext = (
     return invalid("the evidence repository id must be a safe path segment");
   }
   if (typeof context.changeRef !== "string" || !CHANGE_REF_PATTERN.test(context.changeRef)) {
-    return invalid(`the evidence change ref ${String(context.changeRef)} is not a valid change ref`);
+    return invalid(
+      `the evidence change ref ${String(context.changeRef)} is not a valid change ref`,
+    );
   }
   if (context.changeId !== evidenceQualifiedChangeId(context.repositoryId, context.changeRef)) {
     return invalid("the qualified change identity does not match the repository id and change ref");
@@ -219,7 +220,11 @@ export const validateEvidencePut = (
   if (!isSingleLine(request.kind) || request.kind.length > 128) {
     return invalid("the evidence kind must be a non-empty single-line string");
   }
-  if (typeof request.summary !== "string" || request.summary.length === 0 || request.summary.length > 4096) {
+  if (
+    typeof request.summary !== "string" ||
+    request.summary.length === 0 ||
+    request.summary.length > 4096
+  ) {
     return invalid("the evidence summary must be a non-empty string");
   }
   if (!(request.body instanceof Uint8Array)) {

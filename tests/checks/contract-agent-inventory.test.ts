@@ -91,7 +91,7 @@ describe("TC-INV-001 the contract author and acceptance author exist and the ret
       "Write acceptance tests for security and data changes",
     );
     expect(text).toMatch(/invoked only by the `security` and `data` flags/);
-    expect(text).toMatch(/acceptance tests before the coder starts/);
+    expect(text).toMatch(/acceptance tests for them before the coder starts/);
     expect(text).toContain("--role acceptance-author");
     expect(text).toContain("contract show <workItemRef>");
     // It ships no test-plan artifact and no document of any kind.

@@ -220,7 +220,6 @@ export const OBLIGATION_GUARD_REQUIRED_FIELDS = [
 /** One guard-required obligation field. */
 export type ObligationGuardRequiredField = (typeof OBLIGATION_GUARD_REQUIRED_FIELDS)[number];
 
-
 /** The obligation run record schema name. */
 export const OBLIGATION_RUN_SCHEMA_NAME = "delivery.obligation-run" as const;
 
@@ -404,9 +403,7 @@ export type ObligationFindingRecordResult =
 
 /** The finding recorder port a survived mutation hands to the composition. */
 export type ObligationFindingRecorder = {
-  readonly record: (
-    request: ObligationCoverageFinding,
-  ) => ObligationFindingRecordResult;
+  readonly record: (request: ObligationCoverageFinding) => ObligationFindingRecordResult;
 };
 
 /** The staleness facts recorded on one run. */

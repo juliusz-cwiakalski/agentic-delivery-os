@@ -10,7 +10,15 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import type { HarnessSpawnRunner } from "@delivery-os/core/contracts";
 import type {
@@ -117,12 +125,10 @@ export const obligationTreeDigest = (root: string): string => {
 };
 
 /** Build the node-backed git facts port over a checkout root. */
-export const createNodeObligationGit = (
-  options: {
-    readonly root: string;
-    readonly runGit?: NodeGitRunner;
-  },
-): ObligationGitPort => {
+export const createNodeObligationGit = (options: {
+  readonly root: string;
+  readonly runGit?: NodeGitRunner;
+}): ObligationGitPort => {
   const runGit = options.runGit ?? defaultGitRunner;
   return {
     headSha: () => {
@@ -151,7 +157,10 @@ export const createNodeObligationTree = (options: {
       root: options.worktreeRoot,
       tree: obligationTreeDigest(options.worktreeRoot),
     }),
-    materializeBase: ({ mergeBase, testFiles }): ObligationMaterializedTree | ObligationPortFailure => {
+    materializeBase: ({
+      mergeBase,
+      testFiles,
+    }): ObligationMaterializedTree | ObligationPortFailure => {
       let destination: string;
       try {
         mkdirSync(options.tempRoot, { recursive: true, mode: 0o700 });

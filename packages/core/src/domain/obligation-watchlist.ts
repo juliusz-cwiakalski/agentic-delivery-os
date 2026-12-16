@@ -177,10 +177,7 @@ const resolveImportPath = (
   return /\.[A-Za-z0-9]+$/u.test(base) ? base : undefined;
 };
 
-const importedPathsOf = (
-  testFile: string,
-  readFile: WatchlistFileReader,
-): readonly string[] => {
+const importedPathsOf = (testFile: string, readFile: WatchlistFileReader): readonly string[] => {
   const seen = new Set<string>();
   const imported: string[] = [];
   const visit = (path: string): void => {
@@ -210,11 +207,11 @@ const commandPathsOf = (obligation: ContractProofObligation): readonly string[] 
   return [];
 };
 
-const configPathsOf = (input: ObligationWatchlistInput, category: "test-config" | "ci-workflow"): readonly string[] => {
-  const explicit =
-    category === "test-config"
-      ? input.testConfigPaths
-      : input.ciWorkflowPaths;
+const configPathsOf = (
+  input: ObligationWatchlistInput,
+  category: "test-config" | "ci-workflow",
+): readonly string[] => {
+  const explicit = category === "test-config" ? input.testConfigPaths : input.ciWorkflowPaths;
   const discovered = (input.knownPaths ?? []).filter(
     (path) => watchlistCategoryOfPath(path) === category,
   );

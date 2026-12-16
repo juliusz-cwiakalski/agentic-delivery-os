@@ -323,7 +323,8 @@ export const runObligationMutation = async (
     let mergeBase: string | undefined = input.mergeBase;
     if (removal) {
       const baseRef = input.baseRef ?? "main-tools";
-      mergeBase ??= input.git?.mergeBase(baseRef) ?? input.tree.mergeBase?.(input.worktreeRoot, baseRef);
+      mergeBase ??=
+        input.git?.mergeBase(baseRef) ?? input.tree.mergeBase?.(input.worktreeRoot, baseRef);
       if (mergeBase === undefined || mergeBase.length === 0) {
         return refusal(
           "change.ref.unresolved",
@@ -333,9 +334,7 @@ export const runObligationMutation = async (
       const declared = [
         ...new Set([
           ...(input.changedPaths ?? []),
-          ...input.contract.work.phases.flatMap((phase) =>
-            phase.paths.map((entry) => entry.path),
-          ),
+          ...input.contract.work.phases.flatMap((phase) => phase.paths.map((entry) => entry.path)),
         ]),
       ];
       try {
@@ -376,8 +375,7 @@ export const runObligationMutation = async (
     const occurredAt = input.clock();
     const durationMs = Math.max(0, (input.nowMs?.() ?? startedAt) - startedAt);
     const treeDigest = input.tree.digest?.(destination) ?? input.runId;
-    const candidate =
-      input.git?.headSha() ?? input.candidate ?? mergeBase ?? "unavailable";
+    const candidate = input.git?.headSha() ?? input.candidate ?? mergeBase ?? "unavailable";
     const environment =
       input.environmentFingerprint ??
       obligationEnvironmentFingerprint(

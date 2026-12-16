@@ -954,9 +954,7 @@ export type CommitRuntimeOptions = {
    * acting agent identity, the declared acceptance test paths and the staged
    * or touched paths. Absent leaves the guard uncomposed.
    */
-  readonly readAcceptancePathGuard?: (
-    changeRef: string,
-  ) =>
+  readonly readAcceptancePathGuard?: (changeRef: string) =>
     | Promise<
         | {
             readonly identity?: string;

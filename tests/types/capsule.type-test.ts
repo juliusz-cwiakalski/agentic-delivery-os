@@ -37,7 +37,10 @@ type KindIsString = Expect<Equal<CapsuleEventKind extends string ? true : false,
 type EnvelopeShape = Expect<
   Equal<
     CapsuleEvent["schemaId"],
-    "delivery.capsule.event.v1" | "delivery.capsule.event.v2" | "delivery.capsule.event.v3" | "delivery.capsule.event.v4"
+    | "delivery.capsule.event.v1"
+    | "delivery.capsule.event.v2"
+    | "delivery.capsule.event.v3"
+    | "delivery.capsule.event.v4"
   >
 >;
 

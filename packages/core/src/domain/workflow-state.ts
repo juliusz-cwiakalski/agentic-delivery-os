@@ -561,17 +561,18 @@ export const workflowCriteriaProvedOf = (input: {
         (obligation) => obligation.criterion === criterion.id,
       ),
   );
-  const unproven = obligations.filter((obligation) => obligation.requiredForMerge && !obligation.proven);
+  const unproven = obligations.filter(
+    (obligation) => obligation.requiredForMerge && !obligation.proven,
+  );
   const unprovenObligations = unproven.map((obligation) => obligation.id);
   const criteriaProved =
     input.document.criteria.length === 0
       ? true
       : withoutObligation.length === 0 && (dod.criteriaProved ?? false);
   const describe = (obligation: DefinitionOfDoneObligationView): string => {
-    const base =
-      obligation.baseLeg.attempted
-        ? ""
-        : ` [base leg unattempted: ${obligation.baseLeg.reason ?? "the base leg was not attempted"}]`;
+    const base = obligation.baseLeg.attempted
+      ? ""
+      : ` [base leg unattempted: ${obligation.baseLeg.reason ?? "the base leg was not attempted"}]`;
     return `${obligation.id} ${obligation.status}${obligation.reason === undefined ? "" : `: ${obligation.reason}`}${base}`;
   };
   const reason =

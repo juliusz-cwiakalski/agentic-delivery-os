@@ -102,9 +102,8 @@ const refusal = (code: string, detail: string): ObligationRunRefusal => ({
 });
 
 /** The pure environment fingerprint over injected platform and toolchain facts. */
-export const obligationEnvironmentFingerprint = (
-  facts: ObligationEnvironmentFacts,
-): string => evidenceEnvironmentFingerprint(facts);
+export const obligationEnvironmentFingerprint = (facts: ObligationEnvironmentFacts): string =>
+  evidenceEnvironmentFingerprint(facts);
 
 /** Canonical JSON with sorted object keys, shared by the digest helpers. */
 const canonicalJson = (value: unknown): string => {
@@ -120,9 +119,8 @@ export const obligationDigestOf = (obligation: ContractProofObligation): string 
   sha256Hex(canonicalJson(obligation));
 
 /** The digest of an obligation's watchlist paths. */
-export const obligationWatchlistDigest = (
-  paths: readonly string[],
-): string => sha256Hex([...new Set(paths)].sort().join("\n"));
+export const obligationWatchlistDigest = (paths: readonly string[]): string =>
+  sha256Hex([...new Set(paths)].sort().join("\n"));
 
 /** Resolve the test path an obligation's test reference names, when one exists. */
 export const resolveObligationTestPath = (
@@ -156,7 +154,9 @@ const resolveCommandSlot = (
 export const resolveObligationRunCommand = (
   document: ContractDocument,
   obligation: ContractProofObligation,
-): { readonly ok: true; readonly command: ContractCommandSpec; readonly testFile?: string } | ObligationRunRefusal => {
+):
+  | { readonly ok: true; readonly command: ContractCommandSpec; readonly testFile?: string }
+  | ObligationRunRefusal => {
   const slot = obligation.command;
   if (slot?.kind === "gate") {
     return refusal(
@@ -275,7 +275,9 @@ const ZERO_COUNTS: ObligationCounts = {
   skipped: 0,
 };
 
-const stripAnsi = (text: string): string => text.replace(/\u001b\[[0-9;]*m/gu, "");
+const ANSI_ESCAPE = String.fromCharCode(27);
+const ANSI_SGR = new RegExp(`${ANSI_ESCAPE}\\[[0-9;]*m`, "gu");
+const stripAnsi = (text: string): string => text.replace(ANSI_SGR, "");
 
 const countOf = (text: string, label: string): number | undefined => {
   const match = new RegExp(`(?:^|\\s)(\\d+)\\s+${label}\\b`, "iu").exec(text);
@@ -298,9 +300,7 @@ export const parseObligationCounts = (text: string): ObligationCounts | undefine
   const skippedCount = (skipped ?? 0) + (todo ?? 0);
   const ran = ranMatch === null ? undefined : Number(ranMatch[1]);
   const selected =
-    ran !== undefined && Number.isFinite(ran)
-      ? ran
-      : passedCount + failedCount + skippedCount;
+    ran !== undefined && Number.isFinite(ran) ? ran : passedCount + failedCount + skippedCount;
   const executed = passedCount + failedCount;
   return {
     selected,
@@ -357,7 +357,9 @@ const analyseAttempt = (input: {
   const text = `${input.stdout}\n${input.stderr}`;
   const parsed = parseObligationCounts(text);
   const failureSignal =
-    input.timedOut || input.outcome === "failed" || (input.exitCode !== undefined && input.exitCode !== 0);
+    input.timedOut ||
+    input.outcome === "failed" ||
+    (input.exitCode !== undefined && input.exitCode !== 0);
   const redKindDetected = input.timedOut ? "environment" : obligationRedKindOfOutput(text);
   if (redKindDetected !== undefined) {
     const base = parsed ?? ZERO_COUNTS;
@@ -371,7 +373,11 @@ const analyseAttempt = (input: {
     };
     return {
       counts,
-      attempt: { outcome: "error", redKind: redKindDetected, ...(input.exitCode === undefined ? {} : { exitCode: input.exitCode }) },
+      attempt: {
+        outcome: "error",
+        redKind: redKindDetected,
+        ...(input.exitCode === undefined ? {} : { exitCode: input.exitCode }),
+      },
       record: {
         outcome: "error",
         redKind: redKindDetected,
@@ -601,7 +607,8 @@ export const runObligationLeg = async (
       ? input.tree.materializeBase({ mergeBase: mergeBase as string, testFiles })
       : input.tree.candidate();
   if (!materialized.ok) return materialized;
-  const cleanup = input.leg === "base" ? () => input.tree.cleanup(materialized.root) : () => undefined;
+  const cleanup =
+    input.leg === "base" ? () => input.tree.cleanup(materialized.root) : () => undefined;
   try {
     const records: ObligationRunRecord[] = [];
     const payloads: ObligationGateRunPayload[] = [];
@@ -726,7 +733,9 @@ export const runObligationLeg = async (
           occurredAt,
           attempts: attemptRecords,
           ...(classification.reason === undefined ? {} : { reason: classification.reason }),
-          ...(classification.unexecuted === undefined ? {} : { unexecuted: classification.unexecuted }),
+          ...(classification.unexecuted === undefined
+            ? {}
+            : { unexecuted: classification.unexecuted }),
         };
         const payload: ObligationGateRunPayload = {
           subject: entry.obligation.id,

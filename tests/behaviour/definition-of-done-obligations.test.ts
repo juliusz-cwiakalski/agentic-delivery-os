@@ -124,6 +124,45 @@ describe("definitionOfDoneOf obligation proof readings (GH-438 AC-07)", () => {
     }
   });
 
+  test("a non-PASS candidate status still discloses a stale or unattempted base leg", () => {
+    const staleBase = definitionOfDoneOf([], {
+      obligations: [
+        passing({
+          status: "UNATTEMPTED",
+          fresh: false,
+          baseLeg: {
+            attempted: true,
+            status: "STALE",
+            stale: true,
+            reason: "the merge base moved",
+          },
+        }),
+      ],
+      nowMs: NOW_MS,
+    });
+    expect(staleBase.criteriaProved).toBe(false);
+    const staleView = staleBase.obligations?.[0];
+    expect(staleView?.reason?.toLowerCase()).toContain("unattempted");
+    expect(staleView?.reason?.toLowerCase()).toContain("base leg stale");
+    expect(staleView?.reason).toContain("the merge base moved");
+
+    const missingBase = definitionOfDoneOf([], {
+      obligations: [
+        passing({
+          status: "FAIL",
+          baseLeg: {
+            attempted: false,
+            status: "UNATTEMPTED",
+            reason: "the merge-base could not be resolved",
+          },
+        }),
+      ],
+      nowMs: NOW_MS,
+    });
+    expect(missingBase.criteriaProved).toBe(false);
+    expect(missingBase.obligations?.[0]?.reason?.toLowerCase()).toContain("base leg unattempted");
+  });
+
   test("a missing evidence body leaves the criterion unproven and names the absence", () => {
     const dod = definitionOfDoneOf([], {
       obligations: [

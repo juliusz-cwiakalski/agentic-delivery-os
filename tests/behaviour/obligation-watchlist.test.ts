@@ -12,6 +12,10 @@ import {
   createBlockersCommandDefinition,
 } from "../../packages/cli/src/commands/blockers";
 import {
+  type ContextCommandRuntime,
+  createContextCommandDefinition,
+} from "../../packages/cli/src/commands/context";
+import {
   createReviewCommandDefinition,
   type ReviewCommandRuntime,
 } from "../../packages/cli/src/commands/review";
@@ -183,6 +187,43 @@ describe("TC-05 obligation watchlist computation and reviewer report", () => {
       flags: document.flags.active,
     });
     expect(without.watchlist).toBeUndefined();
+  });
+
+  test("context bundle --for reviewer passes the watchlist seam into the reviewer bundle", async () => {
+    const report = obligationWatchlistReport({ document, files, changedPaths: [HELPER_PATH] });
+    const runtime: ContextCommandRuntime = {
+      read: () => ({
+        ok: true,
+        ref: REF,
+        folder: "doc/changes/2026-12/test",
+        file: "doc/changes/2026-12/test/contract.yaml",
+        text: "",
+        document,
+      }),
+      watchlist: (_ref, watched) => {
+        expect(watched.changeRef).toBe(REF);
+        return {
+          touches: report.touches,
+          ownerGateRequired: report.ownerGateRequired,
+          ownerGatePaths: report.ownerGatePaths,
+        };
+      },
+      nowIso: () => "2026-12-15T10:00:00.000Z",
+    };
+    const definition = createContextCommandDefinition(runtime);
+    const reviewer = (await definition.handler?.({
+      positionals: ["bundle", REF],
+      flags: { "--for": "reviewer", "--ref": REF },
+    } as never)) as { data?: { bundle?: { watchlist?: unknown } } };
+    const watchlistText = JSON.stringify(reviewer.data?.bundle?.watchlist);
+    expect(watchlistText).toContain(HELPER_PATH);
+    expect(watchlistText).toContain("PROOF-01");
+
+    const coder = (await definition.handler?.({
+      positionals: ["bundle", REF],
+      flags: { "--for": "coder", "--ref": REF },
+    } as never)) as { data?: { bundle?: { watchlist?: unknown } } };
+    expect(coder.data?.bundle?.watchlist).toBeUndefined();
   });
 
   test("review finding list reports watchlist hits and projects a recorded waiver without PASS", async () => {

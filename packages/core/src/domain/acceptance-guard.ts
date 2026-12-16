@@ -131,16 +131,13 @@ export const acceptancePhaseOrderViolation = (
   return undefined;
 };
 
-
 /* ----------------------- acceptance-path immutability ---------------------- */
 
 /** The exact agent identity admitted to write or commit acceptance tests. */
 export const ACCEPTANCE_AUTHOR_IDENTITY = "acceptance-author" as const;
 
 /** One declared path entry: a stored object or the compact surface form. */
-export type AcceptancePathDeclaration =
-  | { readonly path: string }
-  | string;
+export type AcceptancePathDeclaration = { readonly path: string } | string;
 
 /** The structural document slice the acceptance-path guard reads. */
 export type AcceptancePathDocument = {

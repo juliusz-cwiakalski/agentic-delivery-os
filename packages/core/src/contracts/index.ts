@@ -357,6 +357,8 @@ export {
   CAPSULE_V2_SCHEMA_ID,
   CAPSULE_V3_SCHEMA_ID,
   CAPSULE_WRITERS,
+  deriveCapsuleEventKey,
+  sha256Hex,
   type CapsuleAppendRequest,
   type CapsuleAppendResult,
   type CapsuleCandidate,
