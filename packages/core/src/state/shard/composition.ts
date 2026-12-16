@@ -454,14 +454,12 @@ export const createShardedStateStore = (
         activeHandles.set(handle, { token, dirs });
         return { ok: true, value: { handle, token } };
       }
-      // A root that has never begun sharding keeps the delivered single-ledger
-      // fence; once a change shard exists, the no-arg handle is a capability and
-      // every write takes only its own shard's transient fence (GH-487 AC-01).
-      if (!options.edge.exists(changesDirectory(root))) {
-        const acquired = acquireDir(root, token);
-        if (!acquired.ok) return acquired;
-        dirs.set(root, acquired.value);
-      }
+      // A no-arg fence always holds the repository group-store fence at the
+      // root, including when a change shard exists (GH-545 AC-01). Group-routed
+      // appends reuse this held handle without a transient fence.
+      const acquired = acquireDir(root, token);
+      if (!acquired.ok) return acquired;
+      dirs.set(root, acquired.value);
       activeHandles.set(handle, { token, dirs });
       return { ok: true, value: { handle, token } };
     },

@@ -149,9 +149,27 @@ export const evaluateParkRecord = (
     return { state: "none" };
   }
   if (record.recoveryState === "clear-observed") {
-    // The durable marker without a later `recovered` record is the stuck class.
+    // A durable clear-observed marker is re-evaluated immediately without the
+    // recheck delay: a cleared condition is resumable, a not-clear one stays
+    // the stuck class (GH-545 AC-03, AC-04).
+    let cleared: boolean;
+    switch (record.conditionType) {
+      case "provider-window": {
+        const expiry = Date.parse(
+          record.condition.type === "provider-window" ? record.condition.expiresAt : "",
+        );
+        cleared = Number.isFinite(expiry) && nowMs >= expiry;
+        break;
+      }
+      case "provider-quota":
+        cleared = context.providerAvailable;
+        break;
+      case "preemption":
+        cleared = !context.leaseHeldRepositories.includes(record.repository ?? "");
+        break;
+    }
     return {
-      state: "stuck",
+      state: cleared ? "resumable" : "stuck",
       cause: record.cause,
       recheckMs: record.recheckMs,
       lastEvaluatedAt: record.evaluatedAt,
