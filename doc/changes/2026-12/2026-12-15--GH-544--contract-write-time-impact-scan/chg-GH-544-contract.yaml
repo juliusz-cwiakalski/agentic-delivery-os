@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-544"
-revision: 21
-generatedBy: "contract revise@0.1.0"
+revision: 22
+generatedBy: "contract path-sync@0.1.0"
 title: "Contract write-time impact scan names pinning tests and documents"
 kind: "feature"
 changeType: "feat"
@@ -295,6 +295,7 @@ work:
       criteria: ["AC-04", "AC-05", "AC-06"]
       paths:
         - "tests/checks/doc-conformance.test.ts"
+        - ".changeset/gh-544-contract-write-time-impact-scan-minor.md"
       steps:
         - id: "PH-04-S01"
           action: "Add the GH-544 page-claim assertions to tests/checks/doc-conformance.test.ts and refresh any unchanged-row assertions while keeping the prior required statements and count claims intact; confirm the error-table, doc-conformance and count-pin commands remain green after doc reconciliation."
