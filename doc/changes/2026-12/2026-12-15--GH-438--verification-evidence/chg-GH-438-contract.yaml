@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 38
+revision: 39
 generatedBy: "contract path-sync@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -541,7 +541,6 @@ work:
         - "packages/core/src/domain/workflow-state.ts"
         - "packages/core/src/domain/verify-gates.ts"
         - "packages/core/src/contracts/verify-gates.ts"
-        - "packages/core/src/app/gate-run.ts"
         - "packages/cli/src/commands/verify-gates.ts"
         - "packages/cli/src/commands/brief.ts"
         - "packages/cli/src/production.ts"
@@ -568,7 +567,6 @@ work:
           paths:
             - "packages/core/src/domain/verify-gates.ts"
             - "packages/core/src/contracts/verify-gates.ts"
-            - "packages/core/src/app/gate-run.ts"
             - "packages/cli/src/commands/verify-gates.ts"
             - {path: "tests/behaviour/quality-gates-execution-evidence.test.ts", edit: "add"}
             - "tests/behaviour/verify-gates-lifecycle.test.ts"
