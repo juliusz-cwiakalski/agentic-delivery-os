@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-568"
-revision: 21
+revision: 22
 generatedBy: "contract path-sync@0.1.0"
 title: "A held landing has a time budget and a non-own CI failure can be waived with a fix-ticket record"
 kind: "feature"
@@ -373,6 +373,15 @@ work:
         - "tests/structure/inventory.json"
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - {path: "tests/structure/port-contract-inventory.test.ts", access: "read"}
+        - "packages/core/src/contracts/action.ts"
+        - "tests/structure/action-contract.test.ts"
+        - "tests/structure/board-nonregression.test.ts"
+        - "tests/fixtures/queue/vocabulary/closed-sets.json"
+        - "tests/behaviour/board-parked.test.ts"
+        - "tests/behaviour/board-waiver-recording.test.ts"
+        - "tests/behaviour/board-actions.test.ts"
+        - "tests/fixtures/board/harness.ts"
+        - "tests/fixtures/board/sections.ts"
       steps:
         - id: "PH-04-S01"
           action: "Add the additive board held row and section after lanes with its row cap, human cap, omission counter and byte-guard drop slot, keeping every delivered section label, order and row shape"
