@@ -407,6 +407,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/app/effects.ts": [
     "appendCommandReceipt",
+    "appendCommitEffectClose",
+    "appendCommitEffectStart",
     "appendOutboxEffect",
     "beginCommitEffect",
     "detectDaemonEffects",
