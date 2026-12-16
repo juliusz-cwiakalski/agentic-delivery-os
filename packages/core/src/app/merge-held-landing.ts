@@ -372,7 +372,7 @@ const appendWakeOnce = async (
   input: HeldLandingEvaluationInput,
   ports: HeldLandingEvaluationPorts,
   record: MergeHeldLandingRecord,
-  observedAt: string,
+  _observedAt: string,
   ageMs: number,
 ): Promise<
   | { readonly ok: true; readonly record: MergeHeldLandingRecord; readonly wake?: MergeHeldLandingWake }
@@ -398,7 +398,9 @@ const appendWakeOnce = async (
   };
   const updated: MergeHeldLandingRecord = {
     ...record,
-    observedAt,
+    // The wake update is not a new evidence observation: keep observedAt so
+    // the same-head evidence cache expiry is unchanged.
+    observedAt: record.observedAt,
     ageMs,
     budgetSeconds: input.budgetSeconds,
     recordedAt: input.nowIso,

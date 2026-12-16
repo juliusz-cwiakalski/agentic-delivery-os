@@ -594,14 +594,17 @@ describe("GH-568 PR-tail push bounded wait timeline", () => {
         { ms: 300_000, reason: "terminate-grace" },
       ]);
       const held = heldPayloadsOf(harness);
-      expect(held).toHaveLength(1);
-      expect(held[0]).toMatchObject({
+      expect(held).toHaveLength(2);
+      const latestHeld = held.at(-1) ?? {};
+      expect(latestHeld).toMatchObject({
         changeRef: REF,
         headSha: HEAD,
         status: "held",
         failureClass: "own",
         failingChecks: ["CI / test"],
       });
+      const wake = latestHeld.wake as Record<string, unknown> | undefined;
+      expect(wake?.questionId).toBe(`q-held-${REF}-${HEAD.slice(0, 12)}`);
     } finally {
       harness.dispose();
     }

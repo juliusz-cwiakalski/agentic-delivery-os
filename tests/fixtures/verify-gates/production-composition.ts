@@ -145,6 +145,9 @@ const cleanPrReply = (input: {
 }): ((url: string) => VerifyGatesProviderReply) => {
   let landed = false;
   return (url) => {
+    if (url.includes("/issues?")) {
+      return { status: 200, body: [] };
+    }
     if (url.includes("/issues/")) {
       const number = Number(url.match(/issues\/(\d+)/u)?.[1] ?? 0);
       return {

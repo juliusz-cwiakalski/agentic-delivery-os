@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-568"
-revision: 25
+revision: 26
 generatedBy: "contract path-sync@0.1.0"
 title: "A held landing has a time budget and a non-own CI failure can be waived with a fix-ticket record"
 kind: "feature"
@@ -496,6 +496,8 @@ work:
         - ".opencode/agents/ceo.md"
         - ".ados-claude/agents/ceo.md"
         - "tests/fixtures/verify-gates/production-composition.ts"
+        - "packages/cli/src/commands/blockers.ts"
+        - "tests/behaviour/dispatch-lane-push-command.test.ts"
       steps:
         - id: "PH-06-S01"
           action: "Implement wake question composition and recording in the pure evaluator pass invoked from workflow next pr completion, PR-tail push bounded CI/budget wait, verify gates battery and merge recorded ci-green failure; prove one owner-audience question, one wake reference and one surface delivery (status typed-questions, board ASKS, lane brief, blockers list) across repeat, recovery, green-before-budget and red-after-last-tail-command cases with push budget wait waking once in the same invocation and no supervisor; name Mode A @ceo and Mode B/interactive human-owner paths; claim no coordinator.wake/lane-session resume, wire no coordinator tick/loop/daemon/timer, keep TDR-0056 C-8 unchanged and publish no loop-cycle question."
