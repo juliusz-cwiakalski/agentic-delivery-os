@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-571"
-revision: 30
+revision: 31
 generatedBy: "contract revise@0.1.0"
 title: "Bound fresh lane provisioning by declared configuration"
 kind: "fix"
@@ -107,25 +107,32 @@ work:
   phases:
     - id: "PH-01"
       title: "Declare lane provisioning bound"
-      goal: "The production config catalog declares lane.provisioning-bound as an integer-milliseconds key greater than 0 with shipped default 120000 and resolves it into LaneSettings.provisioningBoundMs; absent key yields the default, an explicit positive integer resolves with source origin, invalid values fail config.value.invalid naming lane.provisioning-bound, and exact lane key/value pins, fixtures and config-resolution tests cover the key."
+      goal: "Record a green characterization baseline of the current lane config and provisioning refusal behavior in existing suites before any source edit, then declare lane.provisioning-bound as an integer-milliseconds key greater than 0 with shipped default 120000 in the production config catalog resolving to LaneSettings.provisioningBoundMs; absent key yields the default, an explicit positive integer resolves with source origin, integer-domain values 0, -1 and 1.5 fail config.value.invalid naming lane.provisioning-bound while the non-number string '120000' fails at the schema layer as config.value.invalid without a leaf key (branch-named), and exact lane key/value pins, fixtures and config-resolution tests cover the key."
       criteria: ["AC-02", "AC-05"]
       paths:
         - "packages/core/src/config/catalog.ts"
         - "packages/core/src/config/defaults.ts"
         - "tests/checks/config-default-positions.test.ts"
+        - "tests/behaviour/dispatch-worktree-lifecycle.test.ts"
         - "tests/behaviour/config-lane.test.ts"
         - "tests/behaviour/config-schema.test.ts"
         - "tests/fixtures/config/lane.ts"
         - "tests/checks/dispatch-contract-invariance.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Update packages/core/src/config/catalog.ts to add provisioningBoundMs: 120_000 to LANE_DEFAULTS, 'provisioning-bound': { type: 'number' } to LANE_BRANCH.fields, readonly provisioningBoundMs: number to LaneSettings, include 'provisioning-bound' in resolveLaneSettings's known-key whitelist and positive-integer validation returning config.value.invalid naming lane.provisioning-bound, and project provisioningBoundMs; update the branch comment to eleven policy keys; update packages/core/src/config/defaults.ts lane defaults to add 'provisioning-bound': LANE_DEFAULTS.provisioningBoundMs."
+          action: "Record the green characterization baseline on the base tree before any source edit: in tests/checks/config-default-positions.test.ts add a case asserting existing resolved lane defaults remain (for example livenessIntervalMs 30000, resumeStartBoundMs 120000, maxConcurrentLanes 1) and that a wrong-typed existing numeric lane value (lane.resume-start-bound as the string '120000') is refused at the schema layer as config.value.invalid with no leaf key; in tests/behaviour/dispatch-worktree-lifecycle.test.ts add a production-composition fixture case using createProductionComposer with an injected harnessSpawnRunner and injected clock and a declared queue.lease-ttl 600000 ms above simulated durations, simulating a quick non-zero install failure and asserting the unchanged provisioning refusal behavior: worktree-provision-refused under dispatch.session.spawn-failed, zero session spawns, the lease record released (not merely stale), the created worktree removed by rollback, and the detail keeps the step label, exit fact, '<timeoutMs> ms bound' and stderr tail; assert only parts the later change keeps, so the case passes on base and after PH-02."
+          paths:
+            - "tests/checks/config-default-positions.test.ts"
+            - "tests/behaviour/dispatch-worktree-lifecycle.test.ts"
+          verify: [{cite: "cmd-config"}, {cite: "cmd-lifecycle"}, {cite: "cmd-typecheck"}]
+        - id: "PH-01-S02"
+          action: "Update packages/core/src/config/catalog.ts to add provisioningBoundMs: 120_000 to LANE_DEFAULTS, 'provisioning-bound': { type: 'number' } to LANE_BRANCH.fields, readonly provisioningBoundMs: number to LaneSettings, include 'provisioning-bound' in resolveLaneSettings's known-key whitelist and positive-integer validation returning config.value.invalid naming lane.provisioning-bound for integer-domain violations, and project provisioningBoundMs; update the branch comment to eleven policy keys; update packages/core/src/config/defaults.ts lane defaults to add 'provisioning-bound': LANE_DEFAULTS.provisioningBoundMs; do not change the resolver or add an error row so a non-number value continues to fail at the schema layer keylessly."
           paths:
             - "packages/core/src/config/catalog.ts"
             - "packages/core/src/config/defaults.ts"
           verify: [{cite: "cmd-typecheck"}]
-        - id: "PH-01-S02"
-          action: "Extend tests/checks/config-default-positions.test.ts with a GH-571 resolved-configuration case asserting absent lane.provisioning-bound resolves 120000 with defaults origin, explicit positive integer 90000 resolves with committed source origin, and 0, -1, 1.5 and '120000' fail config.value.invalid naming lane.provisioning-bound; update exact lane key/value pins in tests/behaviour/config-lane.test.ts, tests/behaviour/config-schema.test.ts, tests/fixtures/config/lane.ts (add provisioning-bound invalid cases while keeping existing cases) and tests/checks/dispatch-contract-invariance.test.ts to include provisioning-bound and provisioningBoundMs 120000."
+        - id: "PH-01-S03"
+          action: "Extend tests/checks/config-default-positions.test.ts with the GH-571 resolved-configuration case asserting absent lane.provisioning-bound resolves 120000 with defaults origin, explicit positive integer 90000 resolves with committed source origin, integer-domain values 0, -1 and 1.5 fail config.value.invalid naming lane.provisioning-bound, and the string '120000' is refused at the schema layer as config.value.invalid without a leaf key (branch-named); update exact lane key/value pins in tests/behaviour/config-lane.test.ts, tests/behaviour/config-schema.test.ts, tests/fixtures/config/lane.ts (add provisioning-bound invalid cases including the string case expecting the branch-named keyless failure on the resume-start-bound-string precedent, while keeping existing cases) and tests/checks/dispatch-contract-invariance.test.ts to include provisioning-bound and provisioningBoundMs 120000."
           paths:
             - "tests/checks/config-default-positions.test.ts"
             - "tests/behaviour/config-lane.test.ts"
@@ -133,7 +140,7 @@ work:
             - "tests/fixtures/config/lane.ts"
             - "tests/checks/dispatch-contract-invariance.test.ts"
           verify: [{cite: "cmd-config"}, {cite: "cmd-config-lane"}, {cite: "cmd-invariance"}, {cite: "cmd-typecheck"}]
-      verify: [{cite: "cmd-config"}, {cite: "cmd-config-lane"}, {cite: "cmd-invariance"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-config"}, {cite: "cmd-config-lane"}, {cite: "cmd-invariance"}, {cite: "cmd-lifecycle"}, {cite: "cmd-typecheck"}]
       dependsOn: []
       handover:
         required: false
