@@ -25,7 +25,6 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { connect } from "node:net";
 import { basename, dirname, isAbsolute, join, relative as relativePath } from "node:path";
 import {
   type ChildRunner,
@@ -3545,38 +3544,50 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       });
       if (!hello.ok || !request.ok) return { ok: false };
       const frames = await new Promise<readonly Uint8Array[] | undefined>((resolve) => {
-        const socket = connect(`${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`);
+        const transport = createNodeServiceTransport({
+          root: hostRoot,
+          socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
+        });
         let buffer = Buffer.alloc(0);
         const replies: Uint8Array[] = [];
         let settled = false;
+        let closeConnection: (() => void) | undefined;
         const finish = (value?: readonly Uint8Array[]): void => {
           if (settled) return;
           settled = true;
           clearTimeout(timer);
-          socket.destroy();
+          closeConnection?.();
           resolve(value);
         };
         const timer = setTimeout(() => finish(undefined), 1_000);
-        socket.on("error", () => finish(undefined));
-        socket.on("close", () => finish(undefined));
-        socket.on("connect", () => {
-          socket.write(Buffer.from(hello.value));
-          socket.write(Buffer.from(request.value));
-        });
-        socket.on("data", (chunk: Buffer) => {
-          buffer = Buffer.concat([buffer, chunk]);
-          for (;;) {
-            if (buffer.length < 4) return;
-            const declared = buffer.readUInt32BE(0);
-            if (buffer.length < 4 + declared) return;
-            replies.push(new Uint8Array(buffer.subarray(0, 4 + declared)));
-            buffer = buffer.subarray(4 + declared);
-            if (replies.length === 2) {
-              finish(replies);
+        transport.connect().then(
+          (connection) => {
+            if (settled) {
+              connection.close();
               return;
             }
-          }
-        });
+            closeConnection = () => connection.close();
+            const send = connection.write;
+            send(Buffer.from(hello.value));
+            send(Buffer.from(request.value));
+            connection.onBytes((chunk) => {
+              buffer = Buffer.concat([buffer, Buffer.from(chunk)]);
+              for (;;) {
+                if (buffer.length < 4) return;
+                const declared = buffer.readUInt32BE(0);
+                if (buffer.length < 4 + declared) return;
+                replies.push(new Uint8Array(buffer.subarray(0, 4 + declared)));
+                buffer = buffer.subarray(4 + declared);
+                if (replies.length === 2) {
+                  finish(replies);
+                  return;
+                }
+              }
+            });
+            connection.onClose(() => finish(undefined));
+          },
+          () => finish(undefined),
+        );
       });
       if (frames === undefined || frames.length < 2) return { ok: false };
       const helloBytes = frames[0];

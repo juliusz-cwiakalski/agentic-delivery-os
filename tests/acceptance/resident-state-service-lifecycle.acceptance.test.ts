@@ -2464,7 +2464,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
         expect(lower).toContain("retry");
         expect(lower).toContain("state service stop");
         if (scope !== undefined) {
-          expect(lower).toMatch(/another project|different project|identify/);
+          expect(lower).toMatch(/another|different|identify/);
         }
         expect(elapsedMs).toBeLessThan(4_500);
         expect(isAlive(trap.pid)).toBe(true);

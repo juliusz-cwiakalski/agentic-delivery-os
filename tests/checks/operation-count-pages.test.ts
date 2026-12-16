@@ -92,7 +92,7 @@ const TEN_STATEMENTS: readonly TenStatement[] = [
   {
     id: "nonfunctional.parity",
     file: NONFUNCTIONAL,
-    line: 410,
+    line: 429,
     carries: ["a declared matrix over the ten closed operations"],
   },
   {
@@ -120,7 +120,7 @@ const NEIGHBOURS: readonly Neighbour[] = [
   {
     id: "nonfunctional.clause-ids",
     file: NONFUNCTIONAL,
-    line: 413,
+    line: 432,
     carries: ["one of nine closed clause ids"],
     overreach: "one of ten closed clause ids",
   },
@@ -150,7 +150,7 @@ const nineLinesOf = (text: string): readonly number[] =>
 /** The declared remaining `nine` lines per page (the two neighbours only). */
 const DECLARED_NINE_LINES: Readonly<Record<string, readonly number[]>> = {
   [SEEDS]: [],
-  [NONFUNCTIONAL]: [413],
+  [NONFUNCTIONAL]: [432],
   [ARCHITECTURE]: [127],
 };
 

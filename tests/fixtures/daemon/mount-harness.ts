@@ -134,6 +134,7 @@ export const createRecordingProcessPort = (
   const spawns: RecordedSpawn[] = [];
   const signals: RecordedSignal[] = [];
   const aliveChecks: number[] = [];
+  const alivePids = new Set<number>();
   return {
     spawnDetached: (request) => {
       spawns.push(request);
@@ -143,15 +144,18 @@ export const createRecordingProcessPort = (
         environment: { ...request.environment },
       };
       hook?.(recorded);
-      return spawnPid === undefined ? { code: "daemon.state-recovery-failed" } : { pid: spawnPid };
+      if (spawnPid === undefined) return { code: "daemon.state-recovery-failed" };
+      alivePids.add(spawnPid);
+      return { pid: spawnPid };
     },
     signal: (pid, signal) => {
       signals.push({ pid, signal });
+      if (signalResult.ok && signal === "SIGTERM") alivePids.delete(pid);
       return signalResult;
     },
     isAlive: (pid) => {
       aliveChecks.push(pid);
-      return false;
+      return alivePids.has(pid);
     },
     spawns,
     signals,

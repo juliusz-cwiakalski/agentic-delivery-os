@@ -299,7 +299,7 @@ CEO-owned PR-gate host verification action under delegated autonomous authority
 — a delegated CEO action at the PR gate, not a human wait. The artifact-changing
 `install` paths and `install migrate` refuse a live daemon unless `--stop-daemon`
 is given, stop it through the delivered stop path (which stops the resident
-state service cleanly only when its lock holder serves the daemon's own project
+state service cleanly only when its lock holder serves the daemon's own
 root; a foreign or unknown holder is left running and reported) and restart
 nothing; the daemon unit is restarted outside
 the CLI, and the daemon start ensures the state service on the new build
@@ -308,13 +308,13 @@ the PR-head candidate, confirms `state service status` reports `running=true` an
 `shards=migrated` without manual start, restarts the daemon unit on the new
 build and confirms the service runs on it, stops the daemon in `drain` and
 `immediate` modes with an in-flight lane confirming the service stops cleanly
-while the lane keeps running, observes the cross-project check with a daemon and
-its service live for one project (a read-only command in a second project
+while the lane keeps running, observes the cross-root check with a daemon and
+its service live for one root (a read-only command in a second root
 answers on the file path behind the one warning line and not
-`state.service.unavailable`, the served project's command answers over the
-socket with no warning, the second project's `state service status` and `install
+`state.service.unavailable`, the served root's command answers over the
+socket with no warning, the second root's `state service status` and `install
 status` report the service not running and its doctor reports
-`state.service-not-running` with its existing fix hint, and the second project's
+`state.service-not-running` with its existing fix hint, and the second root's
 daemon start is refused with the named conflict while the first service is
 untouched), records the observed command output as PR/change evidence, and
 restores the prior install on failure. The PM keeps the action

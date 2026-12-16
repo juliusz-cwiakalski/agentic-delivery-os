@@ -849,8 +849,6 @@ describe("PH-11 the pins match the review-round-one revised truth", () => {
         "its state check reports the per-root resident state service running fact and shard migrated fact and names the start or migrate fix from one shared read-only full-depth verdict read",
       ],
     );
-    const crossProject =
-      "with a daemon and its service live for one project, a read-only command in a second project answers on the file path behind the one warning line and not `state.service.unavailable`, the served project's command answers over the socket with no warning, the second project's `state service status` and `install status` report the service not running and its doctor reports `state.service-not-running` with its existing fix hint, and the second project's daemon start is refused with the named conflict while the first service is untouched";
     expectWrappedTokens(
       "doc/spec/features/feature-autonomous-delivery.md",
       read("doc/spec/features/feature-autonomous-delivery.md"),
@@ -862,7 +860,7 @@ describe("PH-11 the pins match the review-round-one revised truth", () => {
     expectWrappedTokens(DELIVERY_MODES, read(DELIVERY_MODES), [
       "the per-root resident state service running fact and shard facts from one bounded read-only full-depth verdict read",
       "a foreign or unknown holder is left running and reported",
-      "with a daemon and its service live for one project (a read-only command in a second project answers on the file path behind the one warning line and not `state.service.unavailable`, the served project's command answers over the socket with no warning, the second project's `state service status` and `install status` report the service not running and its doctor reports `state.service-not-running` with its existing fix hint, and the second project's daemon start is refused with the named conflict while the first service is untouched)",
+      "with a daemon and its service live for one root (a read-only command in a second root answers on the file path behind the one warning line and not `state.service.unavailable`, the served root's command answers over the socket with no warning, the second root's `state service status` and `install status` report the service not running and its doctor reports `state.service-not-running` with its existing fix hint, and the second root's daemon start is refused with the named conflict while the first service is untouched)",
     ]);
   });
 });

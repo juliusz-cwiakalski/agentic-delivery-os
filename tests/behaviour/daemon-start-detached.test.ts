@@ -132,7 +132,7 @@ describe("TC-DAEMON-031 readiness timeout", () => {
       const failure = result as { error: { code: string; summary?: string } };
       expect(failure.error.code).toBe("daemon.state-recovery-failed");
       expect(failure.error.summary ?? "").toContain("readiness");
-      expect(harness.clock.sleeps()).toHaveLength(20);
+      expect(harness.clock.sleeps()).toHaveLength(600);
       const afterInstance = readDaemonInstance(harness.store);
       const afterHeartbeat = readDaemonHeartbeat(harness.store);
       expect(afterInstance.ok && afterInstance.latest === undefined).toBe(true);
@@ -267,7 +267,7 @@ describe("TC-DAEMON-030 detached readiness is tied to this spawn", () => {
       expect(failure.error.summary ?? "").toContain("readiness");
       expect(exitFor("daemon.state-recovery-failed")).toBe(2);
       expect(harness.processPort.spawns).toHaveLength(1);
-      expect(harness.clock.sleeps()).toHaveLength(20);
+      expect(harness.clock.sleeps()).toHaveLength(600);
       // The crash victim is never reported as this start's pid.
       expect(JSON.stringify(result)).not.toContain("pid=111");
       const after = readDaemonInstance(harness.store);

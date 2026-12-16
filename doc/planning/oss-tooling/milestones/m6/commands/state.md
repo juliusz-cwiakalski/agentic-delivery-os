@@ -434,8 +434,8 @@ follows the decision:
   unreachable.
 - **A live lock of this root with an unreachable socket, or a live lock whose
   holder's root cannot be established** refuses a gating write and an unreadable
-  read with `state.service.unavailable` and never falls back, because two
-  writers must never share one shard.
+  read with `state.service.unavailable` and never falls back,
+  because two writers must never share one shard.
 
 A read pinned below the retained sequence base is refused
 `state.service.at-seq`. CI and single-shot invocations therefore never require
