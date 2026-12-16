@@ -4,6 +4,11 @@ import type {
   VerifyGatesPmNotesRead,
   VerifyGatesRegistryRead,
 } from "../../packages/cli/src/commands/verify-gates";
+import type {
+  CapsuleProducerPort,
+  CapsuleProducerRequest,
+  VerifyGatesQualityObligationEvidence,
+} from "../../packages/core/src/contracts/index";
 import {
   evaluateVerifyGates,
   verifyGatesUnknownIdentity,
@@ -274,5 +279,105 @@ describe("TC-VGATES-013/015/062 the handler drives the real EvaluateVerifyChange
     const line = lifecycleLine(result);
     expect(line).toContain("unknown reason=lifecycle-unverifiable");
     expect(line).toContain("source=pm-notes:read+delivery-registry:failed");
+  });
+});
+
+describe("GH-438 AC-13 quality gates consume execution evidence", () => {
+  const freshPass = (): VerifyGatesQualityObligationEvidence => ({
+    proofId: "PROOF-01",
+    criterion: "AC-01",
+    requiredForMerge: true,
+    status: "PASS",
+    fresh: true,
+    staleReasons: [],
+    evidence: "ev-0123456789abcdef",
+    evidenceAvailable: true,
+  });
+
+  const harness = (
+    stdout: string,
+    obligations: readonly VerifyGatesQualityObligationEvidence[],
+  ): {
+    readonly runtime: Parameters<typeof runVerify>[0];
+    readonly requests: CapsuleProducerRequest[];
+  } => {
+    const requests: CapsuleProducerRequest[] = [];
+    const capsule: CapsuleProducerPort = {
+      append: (request) => {
+        requests.push(request);
+        return {
+          ok: true,
+          appended: true,
+          sequence: requests.length,
+          eventKey: request.eventKey,
+        };
+      },
+    };
+    const base = combinedRuntime();
+    const gates = base.gates;
+    if (gates === undefined) throw new Error("combined runtime is missing the gates member");
+    return {
+      requests,
+      runtime: {
+        ...base,
+        gates: {
+          ...gates,
+          qualityGates: {
+            readAggregateCommand: () => ({
+              ok: true as const,
+              file: "bun",
+              args: ["run", "check"],
+              cwd: ".",
+            }),
+            runAggregate: async () => ({
+              stdout,
+              stderr: "",
+              status: 0,
+              timedOut: false,
+            }),
+            readLocalSuites: () => ["tests"],
+            readHeadSha: async () => "0".repeat(40),
+            capsule,
+            readExecutionEvidence: async () => obligations,
+          },
+        },
+      },
+    };
+  };
+
+  test("executed tests with fresh PASS evidence pass and cite the reference", async () => {
+    const { runtime, requests } = harness(
+      "2 pass\n0 fail\n\nRan 2 tests across 1 file.\n",
+      [freshPass()],
+    );
+    const result = await runVerify(runtime, ["gates", "GH-438", "--quality-gates"]);
+    expect(result.exitCode).toBe(0);
+    expect(JSON.stringify(result.envelope).toLowerCase()).toContain("evidence");
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.kind).toBe("gate.outcome");
+    expect(JSON.stringify(requests[0]?.payload)).toContain("ev-0123456789abcdef");
+  });
+
+  test("zero executed tests refuse green and append a non-green gate.outcome", async () => {
+    const { runtime, requests } = harness("0 pass\n0 fail\n\nRan 0 tests across 1 file.\n", [
+      freshPass(),
+    ]);
+    const result = await runVerify(runtime, ["gates", "GH-438", "--quality-gates"]);
+    expect(result.exitCode).toBe(1);
+    expect(JSON.stringify(result.envelope).toLowerCase()).toMatch(/zero|executed/u);
+    expect(JSON.stringify(result.envelope).toLowerCase()).toContain("evidence");
+    expect(requests).toHaveLength(1);
+    expect(JSON.stringify(requests[0]?.payload).toLowerCase()).toMatch(/fail|zero|evidence/u);
+  });
+
+  test("a missing evidence body refuses green citing the proof id", async () => {
+    const { runtime } = harness("2 pass\n0 fail\n\nRan 2 tests across 1 file.\n", [
+      { ...freshPass(), evidenceAvailable: false, evidenceReason: "the evidence body is missing" },
+    ]);
+    const result = await runVerify(runtime, ["gates", "GH-438", "--quality-gates"]);
+    expect(result.exitCode).toBe(1);
+    const text = JSON.stringify(result.envelope).toLowerCase();
+    expect(text).toContain("proof-01");
+    expect(text).toMatch(/missing|absent|body/u);
   });
 });

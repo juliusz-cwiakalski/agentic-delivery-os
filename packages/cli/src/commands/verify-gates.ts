@@ -16,9 +16,11 @@ import {
   evaluateCrossRepositoryGates,
   evaluateDeclaredBattery,
   evaluateHeadCi,
+  evaluateQualityGateEvidence,
   isFullHexSha,
   LANE_DEFAULTS,
   ownerAttentionLabels,
+  parseObligationCounts,
   renderSuiteMapCauseLine,
   renderVerifyGatesFailureSummary,
   renderVerifyGatesNarrowedFailureSummary,
@@ -50,6 +52,8 @@ import {
   type PmNotesParseFailure,
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_PAYLOAD_CAP_BYTES,
+  type VerifyGatesQualityEvidenceEvaluation,
+  type VerifyGatesQualityObligationEvidence,
   type ReviewObservation,
   type StateFailure,
   VERIFY_GATES_CI_RUN_LIMIT,
@@ -145,6 +149,17 @@ export type VerifyGatesQualityRuntime = {
   readonly readHeadSha: () => Promise<string | undefined>;
   /** The non-gating `gate.outcome` append point; absent appends no event. */
   readonly capsule?: CapsuleProducerPort;
+  /**
+   * The recorded required-obligation proof readings for the change (GH-438
+   * PH-06, #93). Absent keeps the delivered aggregate-only recorder; present
+   * forces the execution-evidence rule over the aggregate counts and every
+   * required obligation's candidate proof.
+   */
+  readonly readExecutionEvidence?: (
+    changeRef: string,
+  ) =>
+    | Promise<readonly VerifyGatesQualityObligationEvidence[]>
+    | readonly VerifyGatesQualityObligationEvidence[];
 };
 
 /** Every gates read, injected; all I/O and provider access stays at the edge. */
@@ -734,13 +749,36 @@ export const createVerifyGatesQualityHandler = (
     } catch (error) {
       return unavailable("run", error);
     }
-    const verdict = run.status === 0 && !run.timedOut ? "pass" : "fail";
+    let evidenceEvaluation: VerifyGatesQualityEvidenceEvaluation | undefined;
+    if (quality.readExecutionEvidence !== undefined) {
+      let readings: readonly VerifyGatesQualityObligationEvidence[];
+      try {
+        readings = await quality.readExecutionEvidence(ref);
+      } catch (error) {
+        return unavailable("execution evidence read", error);
+      }
+      const counts = parseObligationCounts(`${run.stdout}\n${run.stderr}`);
+      evidenceEvaluation = evaluateQualityGateEvidence({
+        status: run.status,
+        timedOut: run.timedOut,
+        ...(counts === undefined ? {} : { counts }),
+        obligations: readings,
+      });
+    }
+    const verdict =
+      evidenceEvaluation === undefined
+        ? run.status === 0 && !run.timedOut
+          ? "pass"
+          : "fail"
+        : evidenceEvaluation.verdict;
     const reason =
-      verdict === "pass"
-        ? "aggregate-check-passed"
-        : run.timedOut
-          ? "aggregate-check-timed-out"
-          : "aggregate-check-failed";
+      evidenceEvaluation === undefined
+        ? verdict === "pass"
+          ? "aggregate-check-passed"
+          : run.timedOut
+            ? "aggregate-check-timed-out"
+            : "aggregate-check-failed"
+        : evidenceEvaluation.reason;
     const gates = suites.map((suite) => ({ id: suite, verdict, reason }));
     const gateSet = `${QUALITY_GATES_GATE_SET}:${suites.join(",")}`;
     let headSha: string;
@@ -789,6 +827,16 @@ export const createVerifyGatesQualityHandler = (
         unknown: 0,
       },
       gates,
+      ...(evidenceEvaluation === undefined
+        ? {}
+        : {
+            evidence: {
+              verdict: evidenceEvaluation.verdict,
+              reason: evidenceEvaluation.reason,
+              references: [...evidenceEvaluation.references],
+              obligations: evidenceEvaluation.obligations,
+            },
+          }),
       ...(capsule === undefined ? {} : { capsule }),
       ...(run.stderr.length === 0 ? {} : { stderrTail: capped(run.stderr).slice(-2048) }),
     };
@@ -798,7 +846,10 @@ export const createVerifyGatesQualityHandler = (
       error: {
         kind: "verify",
         code: "verify.gates.failed",
-        summary: `the aggregate quality command exited ${String(run.status)}${run.timedOut ? " (timed out)" : ""}`,
+        summary:
+          evidenceEvaluation === undefined
+            ? `the aggregate quality command exited ${String(run.status)}${run.timedOut ? " (timed out)" : ""}`
+            : evidenceEvaluation.reason,
         ...(capsule === undefined ? {} : { capsule }),
       },
     };

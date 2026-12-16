@@ -143,6 +143,50 @@ describe("TC-17 an open finding fails the definition of done", () => {
     expect(settled.openFindings).toEqual([]);
   });
 
+  test("findings and obligation proofs are judged together (GH-438 AC-07)", () => {
+    const proved = definitionOfDoneOf(
+      [{ id: "RFIND-01", status: "closed" }],
+      {
+        obligations: [
+          {
+            id: "PROOF-01",
+            criterion: "AC-01",
+            requiredForMerge: true,
+            status: "PASS",
+            fresh: true,
+            evidence: "ev-0123456789abcdef",
+            evidenceAvailable: true,
+            baseLeg: { attempted: true, status: "FAIL" },
+          },
+        ],
+      },
+    );
+    expect(proved.met).toBe(true);
+    expect(proved.criteriaProved).toBe(true);
+    expect(proved.obligations?.[0]?.proven).toBe(true);
+
+    const openFinding = definitionOfDoneOf(
+      [{ id: "RFIND-01", status: "raised" }],
+      {
+        obligations: [
+          {
+            id: "PROOF-01",
+            criterion: "AC-01",
+            requiredForMerge: true,
+            status: "PASS",
+            fresh: true,
+            evidence: "ev-0123456789abcdef",
+            evidenceAvailable: true,
+            baseLeg: { attempted: true, status: "FAIL" },
+          },
+        ],
+      },
+    );
+    expect(openFinding.met).toBe(false);
+    expect(openFinding.criteriaProved).toBe(true);
+    expect(openFinding.openFindings).toEqual(["RFIND-01"]);
+  });
+
   test("the review list reports an open finding and the definition of done is not met", async () => {
     const h = harness();
     await add(h);

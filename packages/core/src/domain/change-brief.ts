@@ -89,6 +89,15 @@ export type ChangeBriefPayload = {
   readonly readTelemetry?: BundleReadReport;
   /** The sections the brief could not read; never silence (DEC-07). */
   readonly missing: readonly string[];
+  /** The definition-of-done proof view when the composition supplied it (AC-07). */
+  readonly definitionOfDone?: ChangeBriefDefinitionOfDone;
+};
+
+/** The definition-of-done proof view carried by the brief (GH-438 AC-07). */
+export type ChangeBriefDefinitionOfDone = {
+  readonly criteriaProved: boolean;
+  readonly obligations: readonly DefinitionOfDoneObligationView[];
+  readonly unprovenObligations?: readonly string[];
 };
 
 /** The handover summary a caller supplies when one is stored. */
@@ -105,6 +114,53 @@ export type DefinitionOfDoneFinding = {
   readonly route?: string;
 };
 
+/** One base-leg reading carried by the definition of done (GH-438 AC-07). */
+export type DefinitionOfDoneBaseLeg = {
+  readonly attempted: boolean;
+  readonly status: string;
+  readonly reason?: string;
+  readonly stale?: boolean;
+};
+
+/** One authorized waiver carried by the definition of done (GH-438 AC-04). */
+export type DefinitionOfDoneWaiver = {
+  readonly reason?: string;
+  readonly expiresAt?: string;
+  readonly approvedBy?: string;
+};
+
+/** The facts one proof obligation contributes to the definition of done (AC-07). */
+export type DefinitionOfDoneObligation = {
+  readonly id: string;
+  readonly criterion: string;
+  readonly requiredForMerge: boolean;
+  readonly expectedOnBase?: string;
+  /** The latest merge-candidate status, or absent when no run is recorded. */
+  readonly status?: string;
+  readonly reason?: string;
+  /** Whether the recorded candidate, tree, environment and watchlist are current. */
+  readonly fresh?: boolean;
+  readonly staleReasons?: readonly string[];
+  readonly evidence?: string;
+  readonly evidenceAvailable?: boolean;
+  readonly evidenceReason?: string;
+  readonly waiver?: DefinitionOfDoneWaiver;
+  readonly baseLeg?: DefinitionOfDoneBaseLeg;
+};
+
+/** One obligation's projected view in the definition of done. */
+export type DefinitionOfDoneObligationView = {
+  readonly id: string;
+  readonly criterion: string;
+  readonly requiredForMerge: boolean;
+  readonly proven: boolean;
+  readonly status: string;
+  readonly reason?: string;
+  readonly evidence?: string;
+  readonly waiver?: DefinitionOfDoneWaiver;
+  readonly baseLeg: DefinitionOfDoneBaseLeg;
+};
+
 /** The definition of done rule over the change's findings (DEC-23, AC-17). */
 export type DefinitionOfDone = {
   readonly met: boolean;
@@ -115,20 +171,156 @@ export type DefinitionOfDone = {
     readonly open: boolean;
     readonly route?: string;
   }[];
+  /** The obligation views when the caller supplied proof readings (AC-07). */
+  readonly obligations?: readonly DefinitionOfDoneObligationView[];
+  /** Whether every required obligation is proved (AC-07). */
+  readonly criteriaProved?: boolean;
+  /** The unproven required obligations with their reasons (AC-07). */
+  readonly unprovenObligations?: readonly string[];
+};
+
+/** The optional obligation input the definition of done reads (AC-07). */
+export type DefinitionOfDoneInput = {
+  readonly obligations: readonly DefinitionOfDoneObligation[];
+  readonly nowMs?: number;
 };
 
 /** The statuses that close a finding for the definition of done (AC-17). */
 const SETTLED_FINDING_STATUSES = new Set(["closed", "withdrawn", "accepted"]);
 
+/** The authorized waiver approver roles (GH-438 AC-04). */
+const DEFINITION_OF_DONE_WAIVER_ROLES = new Set(["owner", "pm", "ceo"]);
+
+const waiverExpiryEndMs = (expiresAt: string): number | undefined => {
+  const parsed = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/u.test(expiresAt)
+    ? Date.parse(`${expiresAt}T23:59:59.999Z`)
+    : Date.parse(expiresAt);
+  return Number.isFinite(parsed) ? parsed : undefined;
+};
+
+const emptyBaseLeg: DefinitionOfDoneBaseLeg = {
+  attempted: false,
+  status: "UNATTEMPTED",
+  reason: "no base-leg gate.run is recorded (the merge base may be unresolvable)",
+};
+
+/** Project one obligation's proof state against the merge candidate and vault. */
+const obligationViewOf = (
+  obligation: DefinitionOfDoneObligation,
+  nowMs: number | undefined,
+): DefinitionOfDoneObligationView => {
+  const baseLeg = obligation.baseLeg ?? emptyBaseLeg;
+  const status = (obligation.status ?? "UNATTEMPTED").toUpperCase();
+  const waiver = obligation.waiver;
+  const base = {
+    id: obligation.id,
+    criterion: obligation.criterion,
+    requiredForMerge: obligation.requiredForMerge,
+    baseLeg,
+    ...(obligation.evidence === undefined ? {} : { evidence: obligation.evidence }),
+    ...(waiver === undefined ? {} : { waiver }),
+  };
+  if (status === "WAIVED" || waiver !== undefined) {
+    const reason = waiver?.reason?.trim();
+    const approvedBy = waiver?.approvedBy?.trim();
+    const expiresAt = waiver?.expiresAt?.trim();
+    if (
+      reason === undefined ||
+      reason.length === 0 ||
+      approvedBy === undefined ||
+      approvedBy.length === 0 ||
+      !DEFINITION_OF_DONE_WAIVER_ROLES.has(approvedBy) ||
+      expiresAt === undefined ||
+      expiresAt.length === 0
+    ) {
+      return {
+        ...base,
+        proven: false,
+        status: "WAIVED",
+        reason: `WAIVED without an authorized waiver (reason, expiresAt and an owner/pm/ceo approver are required)`,
+      };
+    }
+    const endMs = waiverExpiryEndMs(expiresAt);
+    const open = endMs !== undefined && (nowMs === undefined || nowMs <= endMs);
+    if (!open) {
+      return {
+        ...base,
+        proven: false,
+        status: "WAIVED",
+        reason: `the WAIVED exception expired at ${expiresAt} (reason: ${reason}, approvedBy: ${approvedBy})`,
+      };
+    }
+    return {
+      ...base,
+      proven: true,
+      status: "WAIVED",
+      reason: `an authorized WAIVED exception is open until ${expiresAt} (approvedBy: ${approvedBy}, reason: ${reason})`,
+    };
+  }
+  const detail = obligation.reason === undefined ? "" : `: ${obligation.reason}`;
+  if (status !== "PASS") {
+    return {
+      ...base,
+      proven: false,
+      status,
+      reason: `status ${status}${detail}`,
+    };
+  }
+  const staleReasons = obligation.staleReasons ?? [];
+  if (obligation.fresh === false || staleReasons.length > 0) {
+    return {
+      ...base,
+      proven: false,
+      status: "STALE",
+      reason: `STALE${staleReasons.length === 0 ? detail : `: ${staleReasons.join("; ")}`}`,
+    };
+  }
+  if (obligation.evidenceAvailable !== true) {
+    return {
+      ...base,
+      proven: false,
+      status: "PASS",
+      reason: `PASS with missing evidence body: ${obligation.evidenceReason ?? "the evidence body is absent"}`,
+    };
+  }
+  if (!baseLeg.attempted) {
+    return {
+      ...base,
+      proven: false,
+      status: "PASS",
+      reason: `PASS with unattempted base leg: ${baseLeg.reason ?? "the base leg was not attempted"}`,
+    };
+  }
+  if (baseLeg.stale === true) {
+    return {
+      ...base,
+      proven: false,
+      status: "PASS",
+      reason: `PASS with STALE base leg: ${baseLeg.reason ?? "the merge base moved"}`,
+    };
+  }
+  return {
+    ...base,
+    proven: true,
+    status: "PASS",
+    reason: `fresh PASS on the merge candidate with available evidence${obligation.evidence === undefined ? "" : ` ${obligation.evidence}`}`,
+  };
+};
+
 /**
- * The definition of done view's open-finding rule (DEC-23, AC-17).
+ * The definition of done rule over the change's findings and, when supplied,
+ * its recorded obligation proof statuses (DEC-23, AC-17; GH-438 AC-07).
  *
  * A finding is settled only when it is closed, withdrawn or accepted; any other
- * status is open and the definition of done is not met. The view is a pure
- * projection of the folded `review.finding` records and carries no time.
+ * status is open and the definition of done is not met. An obligation is proved
+ * only by a fresh PASS on the current merge candidate, tree and environment
+ * with an available vault body and an attempted base leg, or by an authorized
+ * unexpired WAIVED exception. Every other status, a missing body or an expired
+ * waiver leaves criteriaProved false and discloses the obligation id and reason.
  */
 export const definitionOfDoneOf = (
   findings: readonly DefinitionOfDoneFinding[],
+  input?: DefinitionOfDoneInput,
 ): DefinitionOfDone => {
   const projected = findings.map((finding) => ({
     id: finding.id,
@@ -137,7 +329,26 @@ export const definitionOfDoneOf = (
     ...(finding.route === undefined ? {} : { route: finding.route }),
   }));
   const openFindings = projected.filter((finding) => finding.open).map((finding) => finding.id);
-  return { met: openFindings.length === 0, openFindings, findings: projected };
+  const obligations =
+    input === undefined
+      ? undefined
+      : input.obligations.map((obligation) => obligationViewOf(obligation, input.nowMs));
+  const unprovenObligations =
+    obligations === undefined
+      ? undefined
+      : obligations
+          .filter((obligation) => obligation.requiredForMerge && !obligation.proven)
+          .map((obligation) => obligation.id);
+  const criteriaProved =
+    obligations === undefined ? undefined : (unprovenObligations?.length ?? 0) === 0;
+  return {
+    met: openFindings.length === 0 && (criteriaProved ?? true),
+    openFindings,
+    findings: projected,
+    ...(obligations === undefined ? {} : { obligations }),
+    ...(criteriaProved === undefined ? {} : { criteriaProved }),
+    ...(unprovenObligations === undefined ? {} : { unprovenObligations }),
+  };
 };
 
 /** The inputs the projection consumes; every one is injected. */
@@ -152,6 +363,8 @@ export type ChangeBriefInput = {
   readonly readTelemetry?: BundleReadReport;
   /** The one pure owner add-on rule's answer; absent falls back to position-met. */
   readonly ownerAddOns?: OwnerAddOnReport;
+  /** The definition-of-done proof view; absent adds no obligation lines. */
+  readonly definitionOfDone?: ChangeBriefDefinitionOfDone;
 };
 
 /**
@@ -362,6 +575,9 @@ export const changeBriefProjection = (input: ChangeBriefInput): ChangeBriefPaylo
             deviations: input.handover.deviations,
           },
     ...(input.readTelemetry === undefined ? {} : { readTelemetry: input.readTelemetry }),
+    ...(input.definitionOfDone === undefined
+      ? {}
+      : { definitionOfDone: input.definitionOfDone }),
     missing,
   };
 };
@@ -429,6 +645,22 @@ export const renderChangeBriefHuman = (payload: ChangeBriefPayload, binaryName: 
         ? "  amplification  absent"
         : `  amplification  ${read.amplification.toFixed(2)}x  target <= ${String(read.amplificationTarget)}x`,
     );
+  }
+  if (payload.definitionOfDone !== undefined) {
+    const dod = payload.definitionOfDone;
+    out.push(
+      `definition of done  criteriaProved=${dod.criteriaProved ? "true" : "false"}${dod.unprovenObligations === undefined || dod.unprovenObligations.length === 0 ? "" : `  unproven: ${dod.unprovenObligations.join(", ")}`}`,
+    );
+    for (const obligation of dod.obligations) {
+      const waiver =
+        obligation.waiver === undefined
+          ? ""
+          : `  waiver=${obligation.waiver.approvedBy ?? "?"}@${obligation.waiver.expiresAt ?? "?"}`;
+      const evidence = obligation.evidence === undefined ? "" : `  evidence=${obligation.evidence}`;
+      out.push(
+        `  ${obligation.id}  proven=${obligation.proven ? "true" : "false"}  status=${obligation.status}${obligation.reason === undefined ? "" : `  reason=${obligation.reason}`}${evidence}${waiver}  baseLeg=${obligation.baseLeg.attempted ? (obligation.baseLeg.stale ? "stale" : obligation.baseLeg.status) : "unattempted"}${obligation.baseLeg.reason === undefined ? "" : ` (${obligation.baseLeg.reason})`}`,
+      );
+    }
   }
   out.push(`missing  ${listText(payload.missing)}`);
   out.push(`next  ${changeBriefNextCommand(payload.changeRef)}`);

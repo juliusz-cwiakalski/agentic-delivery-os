@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 19
+revision: 20
 generatedBy: "contract path-sync@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -560,6 +560,7 @@ work:
         - "tests/behaviour/verify-gates-lifecycle.test.ts"
         - "packages/core/src/index.ts"
         - "packages/core/src/contracts/index.ts"
+        - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-06-S01"
           action: "Extend definitionOfDoneOf and the workflow dod guard to read merge-candidate gate.run statuses and vault availability, showing an unattempted base leg with reason and marking criteriaProved only for fresh PASS or an authorized unexpired WAIVED exception"
