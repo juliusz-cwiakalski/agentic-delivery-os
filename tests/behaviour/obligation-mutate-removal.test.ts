@@ -17,10 +17,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "yaml";
-import {
-  evidenceEnvironmentFingerprint,
-  evidenceVaultRules,
-} from "@delivery-os/core";
+import { evidenceEnvironmentFingerprint, evidenceVaultRules } from "@delivery-os/core";
 import {
   createCapsuleFileRuntime,
   nodeCapsuleFileSystemFacts,
@@ -267,8 +264,18 @@ const scratch = (): Scratch => {
           const sawValue = source.includes("() => 2") ? 2 : 1;
           spawns.push({ cwd: options.cwd, sawValue, source });
           return sawValue === 2
-            ? { stdout: " 1 pass\n 0 fail\nRan 1 test across 1 file.\n", stderr: "", status: 0, timedOut: false }
-            : { stdout: " 0 pass\n 1 fail\nRan 1 test across 1 file.\n", stderr: "expect(value()).toBe(2)", status: 1, timedOut: false };
+            ? {
+                stdout: " 1 pass\n 0 fail\nRan 1 test across 1 file.\n",
+                stderr: "",
+                status: 0,
+                timedOut: false,
+              }
+            : {
+                stdout: " 0 pass\n 1 fail\nRan 1 test across 1 file.\n",
+                stderr: "expect(value()).toBe(2)",
+                status: 1,
+                timedOut: false,
+              };
         },
         environment: { PATH: "/usr/bin:/bin" },
       }),

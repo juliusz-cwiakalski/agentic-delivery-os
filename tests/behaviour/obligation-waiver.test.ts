@@ -92,13 +92,48 @@ describe("TC-04 waiver validation and audited gate.run event", () => {
       expiresAt: "2026-12-30",
       approvedBy: "ceo",
     });
-    expect(validateObligationWaiver({ obligationId: "PROOF-01", expiresAt: "2026-12-30", approvedBy: "ceo" }).ok).toBe(false);
-    expect(validateObligationWaiver({ obligationId: "PROOF-01", reason: "risk", approvedBy: "ceo" }).ok).toBe(false);
-    expect(validateObligationWaiver({ obligationId: "PROOF-01", reason: "risk", expiresAt: "2026-12-30" }).ok).toBe(false);
-    expect(validateObligationWaiver({ obligationId: "PROOF-01", reason: "risk", expiresAt: "2026-12-30", approvedBy: "coder" }).ok).toBe(false);
-    expect(validateObligationWaiver({ obligationId: "PROOF-01", reason: "risk", expiresAt: "not-a-date", approvedBy: "ceo" }).ok).toBe(false);
+    expect(
+      validateObligationWaiver({
+        obligationId: "PROOF-01",
+        expiresAt: "2026-12-30",
+        approvedBy: "ceo",
+      }).ok,
+    ).toBe(false);
+    expect(
+      validateObligationWaiver({ obligationId: "PROOF-01", reason: "risk", approvedBy: "ceo" }).ok,
+    ).toBe(false);
+    expect(
+      validateObligationWaiver({
+        obligationId: "PROOF-01",
+        reason: "risk",
+        expiresAt: "2026-12-30",
+      }).ok,
+    ).toBe(false);
+    expect(
+      validateObligationWaiver({
+        obligationId: "PROOF-01",
+        reason: "risk",
+        expiresAt: "2026-12-30",
+        approvedBy: "coder",
+      }).ok,
+    ).toBe(false);
+    expect(
+      validateObligationWaiver({
+        obligationId: "PROOF-01",
+        reason: "risk",
+        expiresAt: "not-a-date",
+        approvedBy: "ceo",
+      }).ok,
+    ).toBe(false);
     for (const role of WAIVER_APPROVER_ROLES) {
-      expect(validateObligationWaiver({ obligationId: "PROOF-01", reason: "risk", expiresAt: "2026-12-30", approvedBy: role }).ok).toBe(true);
+      expect(
+        validateObligationWaiver({
+          obligationId: "PROOF-01",
+          reason: "risk",
+          expiresAt: "2026-12-30",
+          approvedBy: role,
+        }).ok,
+      ).toBe(true);
     }
   });
 

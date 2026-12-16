@@ -346,10 +346,9 @@ describe("GH-438 AC-13 quality gates consume execution evidence", () => {
   };
 
   test("executed tests with fresh PASS evidence pass and cite the reference", async () => {
-    const { runtime, requests } = harness(
-      "2 pass\n0 fail\n\nRan 2 tests across 1 file.\n",
-      [freshPass()],
-    );
+    const { runtime, requests } = harness("2 pass\n0 fail\n\nRan 2 tests across 1 file.\n", [
+      freshPass(),
+    ]);
     const result = await runVerify(runtime, ["gates", "GH-438", "--quality-gates"]);
     expect(result.exitCode).toBe(0);
     expect(JSON.stringify(result.envelope).toLowerCase()).toContain("evidence");

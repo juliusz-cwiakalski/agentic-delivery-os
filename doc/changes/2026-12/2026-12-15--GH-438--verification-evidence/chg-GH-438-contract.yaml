@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-438"
-revision: 32
+revision: 33
 generatedBy: "contract path-sync@0.1.0"
 title: "Verification evidence (structured change artifacts, T5)"
 kind: "feature"
@@ -882,6 +882,7 @@ work:
         - "tests/behaviour/change-surface-t4-entrypoint.test.ts"
         - "tests/behaviour/contract-show-defaults.test.ts"
         - "tests/behaviour/entrypoint-composition.test.ts"
+        - "tests/behaviour/workflow-guard-completion.test.ts"
       steps:
         - id: "PH-11-S01"
           action: "RFIND-07: add the watchlist seam to ContextCommandRuntime, supply it in production contextRuntime, and pass watchlist into bundleInputOf for reviewer bundles so context bundle --for reviewer names affected obligations and touched watchlist paths"

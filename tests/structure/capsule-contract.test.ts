@@ -402,10 +402,16 @@ describe("GH-438 AC-02 gate.run capsule event (delivery.capsule.event.v4)", () =
     if (!refused.ok) expect(refused.code).toBe("capsule.invalid-vocabulary");
 
     const v3Events = [
-      makeEvent(1, "capsule.opened", "contract", {
-        contractVersion: "delivery.capsule.v1",
-        workItemRef: CAPSULE_REF,
-      }, { schemaId: "delivery.capsule.event.v3" }),
+      makeEvent(
+        1,
+        "capsule.opened",
+        "contract",
+        {
+          contractVersion: "delivery.capsule.v1",
+          workItemRef: CAPSULE_REF,
+        },
+        { schemaId: "delivery.capsule.event.v3" },
+      ),
     ];
     const text = v3Events.map((event) => JSON.stringify(event)).join("\n") + "\n";
     const parsed = parseCapsuleEvents(text);

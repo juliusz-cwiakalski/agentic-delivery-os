@@ -102,7 +102,9 @@ const call = async (
 const dataOf = (result: Result): Record<string, unknown> =>
   (result.data ?? {}) as Record<string, unknown>;
 
-const errorOf = (result: Result): { readonly code?: string; readonly summary?: string } | undefined =>
+const errorOf = (
+  result: Result,
+): { readonly code?: string; readonly summary?: string } | undefined =>
   result.error as { readonly code?: string; readonly summary?: string } | undefined;
 
 const errorText = (result: Result): string => JSON.stringify(result.error ?? result);

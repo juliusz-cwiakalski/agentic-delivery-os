@@ -131,11 +131,12 @@ const call = async (
 const dataOf = (result: Result): Record<string, unknown> =>
   (result.data ?? {}) as Record<string, unknown>;
 
-const errorOf = (result: Result): { readonly code?: string; readonly summary?: string } | undefined =>
+const errorOf = (
+  result: Result,
+): { readonly code?: string; readonly summary?: string } | undefined =>
   result.error as { readonly code?: string; readonly summary?: string } | undefined;
 
-const recordOf = (data: Record<string, unknown>): EvidenceRecord =>
-  data.record as EvidenceRecord;
+const recordOf = (data: Record<string, unknown>): EvidenceRecord => data.record as EvidenceRecord;
 
 const put = async (
   runtime: EvidenceCommandRuntime,
@@ -204,9 +205,7 @@ describe("TC-10 host-level evidence vault identity and command roles", () => {
       expect(errorOf(afterRename)).toBeUndefined();
       expect(dataOf(afterRename).body).toBe(body);
       const shownAfterRename = await call(facts.runtime(), ["show", "GH-438", ref]);
-      expect(recordOf(dataOf(shownAfterRename)).branch).toBe(
-        "feat/GH-438/verification-evidence",
-      );
+      expect(recordOf(dataOf(shownAfterRename)).branch).toBe("feat/GH-438/verification-evidence");
 
       // A deleted worktree leaves the host-level record intact.
       rmSync(facts.facts.worktreeRoot, { recursive: true, force: true });
@@ -245,14 +244,7 @@ describe("TC-10 host-level evidence vault identity and command roles", () => {
       expect(dataOf(ceoKeep).keptBy).toBe("ceo");
 
       // Delete the stored body; get reports absent and never returns a body.
-      const bodyFile = join(
-        facts.facts.stateRoot,
-        "evidence",
-        "repo-1",
-        "GH-438",
-        "bodies",
-        ref,
-      );
+      const bodyFile = join(facts.facts.stateRoot, "evidence", "repo-1", "GH-438", "bodies", ref);
       expect(existsSync(bodyFile)).toBe(true);
       rmSync(bodyFile, { force: true });
       const missingGet = await call(runtime, ["get", "GH-438", ref]);

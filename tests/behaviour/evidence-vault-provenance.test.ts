@@ -116,7 +116,9 @@ const call = async (
 const dataOf = (result: Result): Record<string, unknown> =>
   (result.data ?? {}) as Record<string, unknown>;
 
-const errorOf = (result: Result): { readonly code?: string; readonly summary?: string } | undefined =>
+const errorOf = (
+  result: Result,
+): { readonly code?: string; readonly summary?: string } | undefined =>
   result.error as { readonly code?: string; readonly summary?: string } | undefined;
 
 const put = async (
@@ -214,14 +216,7 @@ describe("TC-12 evidence provenance, trust levels and content-hash integrity", (
       const putResult = await put(runtime, bodyPath, "claimed");
       expect(errorOf(putResult)).toBeUndefined();
       const ref = String(dataOf(putResult).ref ?? "");
-      const storedBody = join(
-        facts.stateRoot,
-        "evidence",
-        "repo-1",
-        "GH-438",
-        "bodies",
-        ref,
-      );
+      const storedBody = join(facts.stateRoot, "evidence", "repo-1", "GH-438", "bodies", ref);
       expect(existsSync(storedBody)).toBe(true);
       writeFileSync(storedBody, "tampered body", "utf8");
 
@@ -281,9 +276,7 @@ describe("TC-12 evidence provenance, trust levels and content-hash integrity", (
       createdAt: "2026-12-15T10:00:00.000Z",
     };
     expect(parseEvidenceRecord(base)).toBeDefined();
-    expect(
-      parseEvidenceRecord({ ...base, trustLevel: "unbelievable" }),
-    ).toBeUndefined();
+    expect(parseEvidenceRecord({ ...base, trustLevel: "unbelievable" })).toBeUndefined();
     expect(
       parseEvidenceRecord({ ...base, producer: { role: "tool", command: "evidence put" } }),
     ).toBeUndefined();

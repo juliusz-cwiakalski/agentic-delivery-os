@@ -21,9 +21,7 @@ import type {
 } from "../../packages/core/src/contracts/index";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { decideCommandPolicy } from "../../packages/core/src/domain/command-policy";
-import {
-  createObligationPolicyRunner,
-} from "../../packages/adapters/src/host/obligation-runner";
+import { createObligationPolicyRunner } from "../../packages/adapters/src/host/obligation-runner";
 import {
   createObligationCommandDefinition,
   type ObligationCommandRuntime,
@@ -144,7 +142,9 @@ const scratch = (): Scratch => {
       rmSync(destinationRoot, { recursive: true, force: true });
     },
   };
-  const runtime = (allowlist: readonly (readonly string[])[] = [["bun", "run", "scripts/probe.ts"]]): ObligationCommandRuntime => ({
+  const runtime = (
+    allowlist: readonly (readonly string[])[] = [["bun", "run", "scripts/probe.ts"]],
+  ): ObligationCommandRuntime => ({
     read: () => ({ ok: true, ref: REF, document: documentOf() }),
     readFaultSet: (name) => ({
       ok: true,
@@ -283,11 +283,10 @@ describe("TC-09 obligation commands run only under the delivered command policy"
   test("an off-allowlist run vector is refused with its policy decision id, runs nothing and records no event or evidence", async () => {
     const facts = scratch();
     try {
-      const result = await call(
-        facts.runtime([["pnpm", "check"]]),
-        ["run", REF],
-        { "--leg": "candidate", "--id": "PROOF-01" },
-      );
+      const result = await call(facts.runtime([["pnpm", "check"]]), ["run", REF], {
+        "--leg": "candidate",
+        "--id": "PROOF-01",
+      });
       const error = errorOf(result);
       expect(error?.code).toBe("change.command.not-allowed");
       expect(String(error?.summary).toLowerCase()).toMatch(/policy|decision/u);
@@ -303,11 +302,11 @@ describe("TC-09 obligation commands run only under the delivered command policy"
   test("an off-allowlist mutation vector is refused with its policy decision id and lands no store record", async () => {
     const facts = scratch();
     try {
-      const result = await call(
-        facts.runtime([["pnpm", "check"]]),
-        ["mutate", REF],
-        { "--id": "PROOF-01", "--fault-set": "default", "--role": "reviewer" },
-      );
+      const result = await call(facts.runtime([["pnpm", "check"]]), ["mutate", REF], {
+        "--id": "PROOF-01",
+        "--fault-set": "default",
+        "--role": "reviewer",
+      });
       const error = errorOf(result);
       expect(error?.code).toBe("change.command.not-allowed");
       expect(String(error?.summary).toLowerCase()).toMatch(/policy|decision/u);

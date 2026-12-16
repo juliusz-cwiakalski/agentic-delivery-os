@@ -13,11 +13,7 @@ import {
   validatePlanValue,
 } from "@delivery-os/core";
 import { createCommitCommandDefinition } from "../../packages/cli/src/commands/commit";
-import {
-  COMMIT_REF,
-  type CommitHarness,
-  withCommitHarness,
-} from "../fixtures/commit/harness";
+import { COMMIT_REF, type CommitHarness, withCommitHarness } from "../fixtures/commit/harness";
 import {
   baseValue,
   canonical,
@@ -221,7 +217,6 @@ describe("TC-08 security/data acceptance phase order guard", () => {
   });
 });
 
-
 /* ------------------------------------------------------------------------- */
 /* GH-438 PH-05 (AC-08): the acceptance-test path guard                     */
 /* ------------------------------------------------------------------------- */
@@ -280,10 +275,7 @@ phases:
     summary: "deliver the acceptance test change"
 `;
 
-const guardedCommitDefinition = (
-  harness: CommitHarness,
-  identity: string,
-) =>
+const guardedCommitDefinition = (harness: CommitHarness, identity: string) =>
   createCommitCommandDefinition({
     ...harness.commitRuntime,
     readAcceptancePathGuard: () => ({

@@ -265,23 +265,18 @@ describe("TC-16 verification evidence concurrency rehearsal over one change", ()
       expect(parsed.ok).toBe(true);
       if (!parsed.ok) return;
       const events: readonly CapsuleEvent[] = parsed.events;
-      expect(events.map((event) => event.kind)).toEqual([
-        "capsule.opened",
-        "gate.run",
-        "gate.run",
-      ]);
+      expect(events.map((event) => event.kind)).toEqual(["capsule.opened", "gate.run", "gate.run"]);
       expect(events.map((event) => event.sequence)).toEqual([1, 2, 3]);
-      expect(events.slice(1).map((event) => event.eventKey)).toEqual([
-        "gate-run-a",
-        "gate-run-b",
-      ]);
+      expect(events.slice(1).map((event) => event.eventKey)).toEqual(["gate-run-a", "gate-run-b"]);
       expect(events.every((event) => event.schemaId === "delivery.capsule.event.v4")).toBe(true);
       expect(events[1]?.writer).toBe("verify");
       expect(events[2]?.writer).toBe("verify");
       expect(events[1]?.payload.evidence).toBe(EVIDENCE_A);
       expect(events[2]?.payload.evidence).toBe(EVIDENCE_B);
       const violations = events.flatMap((event) =>
-        event.kind === "gate.run" ? capsuleRules.payloadFieldViolations("gate.run", event.payload) : [],
+        event.kind === "gate.run"
+          ? capsuleRules.payloadFieldViolations("gate.run", event.payload)
+          : [],
       );
       expect(violations).toEqual([]);
 
@@ -298,4 +293,3 @@ describe("TC-16 verification evidence concurrency rehearsal over one change", ()
     }
   });
 });
-

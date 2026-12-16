@@ -62,7 +62,9 @@ describe("TC-10 the pre-code reader reproduces and the reviewer mutates", () => 
       text.indexOf("<reproduce_and_mutate>"),
       text.indexOf("</reproduce_and_mutate>"),
     );
-    expect(block).toContain("records leg mutant with an evidence reference plus a `gate.run` audit event");
+    expect(block).toContain(
+      "records leg mutant with an evidence reference plus a `gate.run` audit event",
+    );
   });
 
   test("the predicates are non-vacuous: a stripped surface fails naming the line", () => {

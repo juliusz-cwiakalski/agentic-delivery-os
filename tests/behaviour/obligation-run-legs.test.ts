@@ -166,7 +166,11 @@ type Scratch = {
   readonly eventsFile: string;
   readonly baseSha: string;
   readonly candidateSha: string;
-  readonly spawnCalls: { readonly cwd: string; readonly sawValue: number; readonly hasTest: boolean }[];
+  readonly spawnCalls: {
+    readonly cwd: string;
+    readonly sawValue: number;
+    readonly hasTest: boolean;
+  }[];
   readonly dispose: () => void;
 };
 
@@ -221,8 +225,11 @@ const scratch = (): Scratch => {
     })}\n`,
     "utf8",
   );
-  const spawnCalls: { readonly cwd: string; readonly sawValue: number; readonly hasTest: boolean }[] =
-    [];
+  const spawnCalls: {
+    readonly cwd: string;
+    readonly sawValue: number;
+    readonly hasTest: boolean;
+  }[] = [];
   return {
     root,
     repo,
@@ -399,10 +406,7 @@ describe("TC-02 base and candidate legs record complete fields and go stale", ()
         expect(payload.evidence).toBe(baseData.evidence);
         expect(capsulePayloadViolations("gate.run", payload)).toEqual([]);
       }
-      expect(baseEvents.map((payload) => payload.subject).sort()).toEqual([
-        "PROOF-01",
-        "PROOF-02",
-      ]);
+      expect(baseEvents.map((payload) => payload.subject).sort()).toEqual(["PROOF-01", "PROOF-02"]);
 
       // The vault holds the complete test-execution body under its content hash.
       const vault = createNodeEvidenceVaultStore({

@@ -27,7 +27,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { parseProjectIdentityMarker, obligationEnvironmentFingerprint } from "@delivery-os/core";
+import { evidenceVaultRules } from "@delivery-os/core";
 import type { BrandIdentity, CapsuleEvent, CredentialPort } from "@delivery-os/core/contracts";
+import { createNodeEvidenceVaultStore } from "../../packages/adapters/src/host/evidence-vault";
 import { runEntrypoint } from "../../packages/cli/src/entrypoint";
 import type { CommandProgram } from "../../packages/cli/src/index";
 import { runCli } from "../../packages/cli/src/index";
@@ -186,6 +189,23 @@ const mergeGate = (ref: string, sequence: number): string =>
     gates: [{ gateId: "check", verdict: "pass", reason: "clean" }],
   });
 
+const waiverGate = (ref: string, sequence: number): string =>
+  seedLine(ref, sequence, "gate.run", "verify", {
+    subject: "PROOF-01",
+    leg: "candidate",
+    tree: "waiver",
+    candidate: "waiver",
+    command: [],
+    status: "WAIVED",
+    counts: { selected: 0, executed: 0, passed: 0, failed: 0, skipped: 0 },
+    durationMs: 0,
+    environment: "waiver",
+    evidence: `waiver:${ref}:PROOF-01:2099-12-31`,
+    waiverReason: "the probe's proof is covered by a recorded exception",
+    waiverExpiresAt: "2099-12-31",
+    waiverApprovedBy: "owner",
+  });
+
 const preflightGate = (ref: string, sequence: number): string =>
   seedLine(ref, sequence, "gate.outcome", "verify", {
     gateSet: "change.preflight.v1",
@@ -253,6 +273,7 @@ const passingEvents = (ref: string): string =>
     lintGate(ref, 7, "pass"),
     mergeGate(ref, 8),
     reviewVerdict(ref, 9),
+    waiverGate(ref, 10),
   ].join("");
 
 /**
@@ -273,6 +294,7 @@ const gatesReadyEvents = (ref: string): string =>
     stepDone(ref, 7, "PH-01-S01"),
     stepDone(ref, 8, "PH-01-S02"),
     reviewVerdict(ref, 9),
+    waiverGate(ref, 10),
   ].join("");
 
 /** A minimal seed whose current state is `contract` and no other progress. */
@@ -290,6 +312,7 @@ const contractOnlyEvents = (ref: string, lint: "pass" | "fail" | "absent"): stri
 
 type Probe = {
   readonly root: string;
+  readonly stateRoot: string;
   readonly program: CommandProgram;
   readonly verifyProgram: CommandProgram;
   readonly brand: BrandIdentity;
@@ -358,7 +381,11 @@ const buildProbe = async (
   writeFileSync(join(repo, SYNTHETIC_BRAND.configDirectoryName, "config.yaml"), CONFIG, "utf8");
   writeFileSync(
     join(repo, "package.json"),
-    JSON.stringify({ name: "gh517-fixture", private: true, scripts: { check: "bun --version" } }),
+    JSON.stringify({
+      name: "gh517-fixture",
+      private: true,
+      scripts: { check: "printf '1 pass\\n0 fail\\nRan 1 test across 1 file.\\n'" },
+    }),
     "utf8",
   );
   mkdirSync(join(repo, ".github/workflows"), { recursive: true });
@@ -374,6 +401,8 @@ const buildProbe = async (
   git(repo, ["checkout", "-B", `feat/${refs[0]}/guard-completion-probe`]);
   const home = join(base, "home");
   mkdirSync(home, { recursive: true });
+  const stateRoot = join(base, "state");
+  mkdirSync(stateRoot, { recursive: true });
   const brand = SYNTHETIC_BRAND;
   const composer = createProductionComposer({
     harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
@@ -382,6 +411,7 @@ const buildProbe = async (
       PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
       GIT_CONFIG_GLOBAL: "/dev/null",
       GIT_CONFIG_SYSTEM: "/dev/null",
+      EXAMPLE_PRODUCT_STATE_DIR: stateRoot,
     },
     cwd: repo,
     homeDirectory: home,
@@ -394,10 +424,83 @@ const buildProbe = async (
   root = repo;
   return {
     root: repo,
+    stateRoot,
     program: program as CommandProgram,
     verifyProgram: verifyProgram as CommandProgram,
     brand,
   };
+};
+
+/** Seed one fresh PASS candidate gate.run with a matching vault body. */
+const seedFreshProof = (probe: Probe, ref: string, obligationId: string): void => {
+  const marker = parseProjectIdentityMarker(
+    readFileSync(join(probe.root, ".git", "project-identity.json"), "utf8"),
+  );
+  if (marker === undefined) throw new Error("the probe's project identity marker is unreadable");
+  const candidate = git(probe.root, ["rev-parse", "HEAD"]).trim();
+  const tree = git(probe.root, ["rev-parse", "HEAD^{tree}"]).trim();
+  const environmentFingerprint = obligationEnvironmentFingerprint({
+    platform: process.platform,
+    arch: process.arch,
+    bunVersion: process.versions.bun ?? "unknown",
+    pnpmVersion: "unknown",
+    nodeVersion: process.versions.node ?? "unknown",
+  });
+  const body = Buffer.from("1 pass\n0 fail\n", "utf8");
+  const vault = createNodeEvidenceVaultStore({
+    stateRoot: join(probe.stateRoot, "projects", marker.cloneKey),
+    rules: evidenceVaultRules,
+  });
+  const nowIso = "2026-12-07T10:00:00.000Z";
+  const put = vault.put({
+    context: {
+      repositoryId: marker.cloneKey,
+      changeRef: ref,
+      changeId: `${marker.cloneKey}:${ref}`,
+      commit: candidate,
+      tree,
+      environmentFingerprint,
+      attemptId: "seed-proof",
+      nowMs: Date.parse(nowIso),
+      nowIso,
+    },
+    kind: "test-execution",
+    summary: "the obligation passes on the candidate",
+    body: new Uint8Array(body),
+    trustLevel: "tool-observed",
+    producer: { role: "tool", command: "obligation run", toolVersion: "0.0.0" },
+  });
+  if (!put.ok) throw new Error(`the probe vault refused the proof body: ${put.detail}`);
+  const eventsFile = join(probe.root, folderOf(ref), "events.jsonl");
+  const existing = readFileSync(eventsFile, "utf8");
+  const lines = existing.split("\n").filter((line) => line.length > 0);
+  const gateRun = seedLine(ref, lines.length + 1, "gate.run", "verify", {
+    subject: obligationId,
+    leg: "candidate",
+    tree,
+    candidate,
+    command: ["bun", "test"],
+    status: "PASS",
+    counts: { selected: 1, executed: 1, passed: 1, failed: 0, skipped: 0 },
+    durationMs: 1,
+    environment: environmentFingerprint,
+    evidence: put.ref,
+  });
+  const mergeBase = git(probe.root, ["merge-base", "HEAD", "main-tools"]).trim();
+  const baseRun = seedLine(ref, lines.length + 2, "gate.run", "verify", {
+    subject: obligationId,
+    leg: "base",
+    tree,
+    candidate,
+    mergeBase,
+    command: ["bun", "test"],
+    status: "FAIL",
+    counts: { selected: 1, executed: 1, passed: 0, failed: 1, skipped: 0 },
+    durationMs: 1,
+    environment: environmentFingerprint,
+    evidence: put.ref,
+  });
+  writeFileSync(eventsFile, `${existing}${gateRun}${baseRun}`, "utf8");
 };
 
 type Run = { readonly exitCode: number; readonly envelope?: Record<string, unknown> };
@@ -534,6 +637,7 @@ describe("TC-43 the tool records each state completion when its guard passes", (
     const probe = await buildProbe([ref], (repo) => {
       seedChange(repo, ref, gatesReadyEvents(ref));
     });
+    seedFreshProof(probe, ref, "PROOF-01");
     const before = eventsOf(probe.root, ref).length;
 
     // At gates with no accepted outcome the projection appends nothing and
@@ -557,9 +661,11 @@ describe("TC-43 the tool records each state completion when its guard passes", (
     const data = dataOf(recorded);
     expect(data.mode).toBe("quality-gates");
     expect(data.gateSet).toBe("delivery.quality-gates.v1:tests,lint");
+    const evidenceReason =
+      "aggregate-check-passed with execution evidence (selected 1, executed 1, passed 1, skipped 0); evidence PROOF-01=20c179dbc8fab66b4edf6cb4551c012ee49bd8eb288c77e1b27409a1533be2a4";
     expect(data.gates).toEqual([
-      { id: "tests", verdict: "pass", reason: "aggregate-check-passed" },
-      { id: "lint", verdict: "pass", reason: "aggregate-check-passed" },
+      { id: "tests", verdict: "pass", reason: evidenceReason },
+      { id: "lint", verdict: "pass", reason: evidenceReason },
     ]);
     expect(data.capsule).toMatchObject({ appended: true });
 
@@ -572,14 +678,19 @@ describe("TC-43 the tool records each state completion when its guard passes", (
       gateSet: "delivery.quality-gates.v1:tests,lint",
       headSha: expect.any(String),
       gates: [
-        { gateId: "tests", verdict: "pass", reason: "aggregate-check-passed" },
-        { gateId: "lint", verdict: "pass", reason: "aggregate-check-passed" },
+        { gateId: "tests", verdict: "pass", reason: evidenceReason },
+        { gateId: "lint", verdict: "pass", reason: evidenceReason },
       ],
     });
 
-    // The real fold completes gates over the recorded outcome, then dod and pr
-    // over the same durable events.
-    for (const next of ["dod", "pr", "pr"]) {
+    // The real fold completes gates over the recorded outcome. The completion
+    // advances the candidate tip, so the dod proof is freshly recorded on that
+    // candidate before dod and pr are folded over the same durable events.
+    const gatesDone = await run(probe, ["workflow", "next", ref]);
+    expect(gatesDone.exitCode).toBe(0);
+    expect(dataOf(gatesDone).state).toBe("dod");
+    seedFreshProof(probe, ref, "PROOF-01");
+    for (const next of ["pr", "pr"]) {
       const advanced = await run(probe, ["workflow", "next", ref]);
       expect(advanced.exitCode).toBe(0);
       expect(dataOf(advanced).state).toBe(next);
@@ -759,6 +870,7 @@ const e2eFacts = (
     stepDone(ref, 7, "PH-03-S01"),
     reviewVerdict(ref, 8),
     mergeGate(ref, 9),
+    waiverGate(ref, 10),
   ].join("");
 
 type E2eProbe = {

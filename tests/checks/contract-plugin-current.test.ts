@@ -216,7 +216,10 @@ describe("TC-INV-005 the generated Claude plugin is current", () => {
       {
         source: ".opencode/commands/check.md",
         generated: `${PLUGIN}/skills/check/SKILL.md`,
-        lines: ["#93 test-execution evidence", "a non-PASS obligation (including WAIVED) is not green"],
+        lines: [
+          "#93 test-execution evidence",
+          "a non-PASS obligation (including WAIVED) is not green",
+        ],
       },
       {
         source: ".opencode/commands/check-fix.md",
