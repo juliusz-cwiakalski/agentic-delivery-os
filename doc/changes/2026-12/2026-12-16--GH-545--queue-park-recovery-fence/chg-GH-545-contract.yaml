@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-545"
-revision: 5
+revision: 6
 generatedBy: "contract revise@0.1.0"
 title: "Fence queue park recovery on sharded stores and complete clear-observed parks"
 kind: "fix"
@@ -72,7 +72,7 @@ facts:
   - {id: "VFACT-07", statement: "Production recoverParks maps recoverQueueParks value.stuck to queue.park-condition-stuck and the dispatch run path calls it before the first session.",
      check: {kind: "read", target: ["packages/cli/src/production.ts", "packages/core/src/app/dispatch.ts"], observed: "production.ts recoverParks calls recoverQueueParks with readOwnerHold and context, returns queue.park-condition-stuck when value.stuck is non-empty; dispatch.ts calls ports.peak.recoverParks() before the iteration loop and records failure before any session attempt."}}
   - {id: "VFACT-08", statement: "Existing stuck fixtures seed clear-observed markers whose provider-window condition is already expired at the test instant.",
-     check: {kind: "read", target: ["tests/behaviour/queue-park.test.ts#TC-PARK-002", "tests/behaviour/dispatch-peak-standing-park.test.ts#TC-PEAK-038", "tests/behaviour/queue-cli.test.ts#seedPark"], observed: "queue-park TC-PARK-002 seeds expiresAt 2026-11-07T09:00:00Z at now 10:00:00Z; dispatch-peak-standing-park expiresAt 2026-11-12T06:30:00.000Z at now 06:31:00.000Z; queue-cli seedPark uses expiresAt 2026-11-07T09:00:00Z at now 2026-11-07T10:00:00Z; each expects stuck with a clear condition."}}
+     check: {kind: "read", target: ["tests/behaviour/queue-park.test.ts", "tests/behaviour/dispatch-peak-standing-park.test.ts", "tests/behaviour/queue-cli.test.ts"], observed: "queue-park TC-PARK-002 seeds expiresAt 2026-11-07T09:00:00Z at now 10:00:00Z; dispatch-peak-standing-park expiresAt 2026-11-12T06:30:00.000Z at now 06:31:00.000Z; queue-cli seedPark uses expiresAt 2026-11-07T09:00:00Z at now 2026-11-07T10:00:00Z; each expects stuck with a clear condition."}}
   - {id: "VFACT-09", statement: "Existing park tests exercise a single state store while production createStateStore composes the sharded store, and sharded concurrency tests use real temp roots and spawned processes.",
      check: {kind: "read", target: ["tests/behaviour/queue-park.test.ts", "tests/behaviour/state-shard-independence.test.ts", "tests/fixtures/state/shard-harness.ts", "tests/behaviour/state-fence-concurrency-rehearsal.test.ts"], observed: "queue-park uses makeAuditStore; shard-harness openStore calls createStateStore and creates change shards via explicit workItemRef; state-fence-concurrency-rehearsal spawns child processes with Bun.spawn and a shared start timestamp; createStateStore delegates to createShardedStateStore."}}
   - {id: "VFACT-10", statement: "The production queue harness composes createProductionComposer over a checkout and opens a real store, while the golden peak fixture injects a scripted recoverParks double.",
