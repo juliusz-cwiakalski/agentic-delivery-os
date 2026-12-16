@@ -2199,6 +2199,8 @@
       "COMMAND_RECEIPT_PAYLOAD_SCHEMA",
       "COMMAND_RECEIPT_RECORD_KIND",
       "COMMAND_RECEIPT_SCHEMA",
+      "COMMAND_TELEMETRY_PARTS",
+      "COMMAND_TELEMETRY_SCHEMA_ID",
       "COMMIT_DEFAULT_TYPE",
       "COMMIT_DELTA_STATES",
       "COMMIT_DIFF_PER_FILE_CAP",
@@ -2600,6 +2602,9 @@
       "CommandResultFailure",
       "CommandResultReport",
       "CommandResultSuccess",
+      "CommandTelemetryPart",
+      "CommandTelemetryParts",
+      "CommandTelemetryRecord",
       "CommentReadView",
       "CommentWriteRequest",
       "CommitBundle",
@@ -5047,6 +5052,9 @@
       "STEER_TTL_UNITS",
       "STEER_TTL_UNIT_MS",
       "STEER_UNKNOWN_ID_CODE",
+      "STEP_DONE_FENCE_WAIT_MS",
+      "STEP_DONE_PART_BOUNDS_MS",
+      "STEP_DONE_TOTAL_BOUND_MS",
       "STEP_EVIDENCE_KINDS",
       "STEP_ID_PATTERN",
       "STEP_PHASE_PREFIX",
@@ -7571,6 +7579,14 @@
       "SteerTtlUnit"
     ],
     "step.ts": [
+      "COMMAND_TELEMETRY_PARTS",
+      "COMMAND_TELEMETRY_SCHEMA_ID",
+      "CommandTelemetryPart",
+      "CommandTelemetryParts",
+      "CommandTelemetryRecord",
+      "STEP_DONE_FENCE_WAIT_MS",
+      "STEP_DONE_PART_BOUNDS_MS",
+      "STEP_DONE_TOTAL_BOUND_MS",
       "STEP_EVIDENCE_KINDS",
       "STEP_ID_PATTERN",
       "STEP_PHASE_PREFIX",
@@ -7907,7 +7923,9 @@
     "WorkItemRelation",
     "WorkflowMap"
   ],
-  "credentialPort": ["CredentialPort"],
+  "credentialPort": [
+    "CredentialPort"
+  ],
   "envelope": [
     "DEGRADATION_REASONS",
     "DegradationReason",

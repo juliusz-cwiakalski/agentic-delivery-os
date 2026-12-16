@@ -1892,10 +1892,13 @@ export {
   validateSteerSend,
 } from "./steer.js";
 export {
+  buildCommandTelemetryRecord,
   buildStepDoneEvent,
   buildStepReopenEvent,
+  type CommandTelemetryRecordInput,
   declaredStepIds,
   doneCountOf,
+  evaluateCommandTelemetryBreaches,
   foldStepState,
   isStepId,
   phaseOfStep,
