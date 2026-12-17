@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-545"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-d52fe07f9daa0de0a237874743a3dfae"
+  key: "idem-8a301730f355f4d180d1a294ec6fe3ce"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 2
-    text: "Quality gates cannot pass on this shared host: TC-PARITY-003 (tests/conformance/dispatch/dispatch-parity-battery.test.ts) has a hardcoded 60s timeout and times out (70-95s) under host load ~20 on 16 cores; two 44m verify gates runs failed aggregate-check-failed with no GH-545 code defect. Please quiet the host/competing jobs to load below ~10 and resume so verify gates GH-545 --quality-gates can be rerun, or decide a follow-up budget change."
-    owner: "owner"
-    askedAt: "2026-12-17T00:31:44.367Z"
-    expires: "2026-12-18T00:00:00Z"
-    default: "Quiet the host below load ~10 or wait for load to drop, then rerun jaiship verify gates GH-545 --quality-gates."
+questions: []
 decisions: []
