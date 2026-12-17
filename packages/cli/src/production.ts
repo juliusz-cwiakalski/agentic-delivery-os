@@ -5909,7 +5909,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }) => {
           const issueNumber = changeRefNumberOf(input.fixTicket);
           if (issueNumber === undefined) {
-            return { ok: false as const, code: "input.value.rejected" };
+            return { ok: false as const, code: "merge.transaction-aborted" };
           }
           const written = await client.writeComment({
             entityId: issueNumber,
