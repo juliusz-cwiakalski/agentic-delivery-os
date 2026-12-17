@@ -64,8 +64,18 @@ Your workflow:
 7. Decide on the most probable root cause.
 8. Plan the minimal, correct, safe fix.
 9. Implement the fix directly in the code/config/scripts.
-10. Ask `@runner` to re-run the minimal verification command(s) to confirm resolution.
+10. Ask `@runner` to re-run the minimal verification command(s) to confirm resolution; in a delivery lane, use the affected selection below.
 11. If unresolved, repeat the cycle with updated hypotheses.
+
+## Lane test selection and quality gates
+
+- After each fix in a lane, direct `@runner` to run `pnpm test:affected:run --base <the last green commit of the lane>` and keep that base for the next re-run.
+- The last green commit of the lane is the head SHA of the latest green `delivery.quality-gates.v1` record read from the change's `events.jsonl` `gate.outcome` events (the latest `gate.outcome` event whose `gateSet` starts with `delivery.quality-gates.v1` and whose gates all report pass); when the lane has no green record yet, fall back to the merge base with the integration branch `main-tools` (named in `AGENTS.md`).
+- A run executing nothing (e.g. `nothing selected`, such as `--base HEAD` after a committed fix) is never reported green; the full battery runs before claiming green.
+- When the affected selection fails open to the whole battery, the whole battery still runs, an unplaced path still runs the whole battery, and the runner record names the condition from the five `FAIL_OPEN_CONDITIONS`: `unplaced-path`, `absent-map`, `unparseable-map`, `unknown-version`, `unresolvable-base`.
+- Current quality-gates behavior: `verify gates <workItemRef> --quality-gates` runs the full battery on every record, and one green full quality-gates record is required before the pull request.
+- After a red record the fixer verifies with the affected selection and does not add a whole-battery run of its own; the PM then takes one fresh full record.
+- The PM's gates-state conventions run (at `pm.md:459` / `doc/guides/change-lifecycle.md` line 410) and a true one-run cap are recorded as out-of-scope follow-ups.
 
 # Reporting (Final Output)
 
