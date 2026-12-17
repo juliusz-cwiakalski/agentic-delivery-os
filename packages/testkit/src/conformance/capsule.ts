@@ -51,6 +51,9 @@ export const CAPSULE_CONFORMANCE_REGISTRY: readonly CapsuleConformanceEntry[] = 
     writer: "review",
     producer: "review finding verbs, the lint and the preflight",
   },
+  // GH-438 appends the v4 obligation run and mutation audit kind under the
+  // verify writer; `gate.outcome` remains readable beside it (DEC-03).
+  { kind: "gate.run", writer: "verify", producer: "obligation run and mutate commands" },
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

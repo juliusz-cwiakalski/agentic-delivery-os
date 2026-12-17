@@ -63,8 +63,8 @@ describe("TC-EVT-074 additivity inventory", () => {
     expect(digest).toBe(baseline.lockfileSha256);
   });
 
-  test("the capsule event vocabulary is the declared fifteen-kind set", () => {
-    expect([...CAPSULE_EVENT_KINDS]).toEqual([...baseline.capsuleEventKinds]);
+  test("the capsule event vocabulary is the baseline fifteen-kind set plus the GH-438 gate.run kind", () => {
+    expect([...CAPSULE_EVENT_KINDS]).toEqual([...baseline.capsuleEventKinds, "gate.run"]);
   });
 
   test("no outbox effect kind was added; the telemetry/metric contract files are exactly the four", () => {

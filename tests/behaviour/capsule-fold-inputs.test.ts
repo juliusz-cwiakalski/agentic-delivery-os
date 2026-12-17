@@ -24,15 +24,29 @@ describe("TC-CAPS-002 the fold input set", () => {
     expect(log[0]?.producers).toEqual(["closeout"]);
   });
 
-  test("the two delivered names map on the read side only", () => {
+  test("the delivered names map on the read side only", () => {
     expect(CAPSULE_FOLD_NAME_MAPPINGS).toEqual({
       "gate.outcome": "gate-run",
+      "gate.run": "gate-run",
       "review.verdict": "round-decision",
     });
     expect(foldInputOfKind("gate.outcome")).toBe("gate-run");
+    expect(foldInputOfKind("gate.run")).toBe("gate-run");
     expect(foldInputOfKind("review.verdict")).toBe("round-decision");
     expect(foldInputOfKind("commit.landed")).toBe("commit.landed");
     expect(foldKindOf("gate-run")).toBe("gate.outcome");
+  });
+
+  test("both gate.outcome and gate.run count toward the gate-run fold input", () => {
+    const fold = readCapsuleFoldInputs([
+      { kind: "gate.outcome" } as unknown as CapsuleEvent,
+      { kind: "gate.run" } as unknown as CapsuleEvent,
+    ]);
+    expect(fold.inputs.find((entry) => entry.input === "gate-run")).toMatchObject({
+      present: true,
+      count: 2,
+      verifiedEmpty: false,
+    });
   });
 
   test("change.classified has exactly two declared producers and one kind", () => {
