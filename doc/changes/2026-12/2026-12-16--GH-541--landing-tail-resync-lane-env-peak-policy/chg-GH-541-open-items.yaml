@@ -1,10 +1,16 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-541"
-revision: 4
-generatedBy: "blockers sync@0.1.0"
+revision: 5
+generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-a0dfb8c5b97552a18fdc6516b15ee30f"
+  key: "idem-829050e1df9bd418beaea65464f94049"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "Shared-host load (~13-17 on 16 CPUs with several concurrent lanes running full batteries) prevents the aggregate quality-gates run from passing inside its bound: attempt 4 timed out at 3600s (aggregate-check-timed-out, 3637s wall) and reported one timing-flake failure TC-SPEND-011 in tests/checks/spend-join-performance.test.ts (p95 3349ms vs 2000ms budget), with all 15 required candidate obligation legs fresh PASS at HEAD 1287c2d31, the two real GH-541 defects from attempt 3 fixed in PH-08, and both owner gates signed. Question: resume and rerun the aggregate quality-gates recorder when shared-host load is below ~10 (or raise the quality-gates bound / reduce concurrent full-battery lanes) without weakening tests or bypassing gates."
+    owner: "owner"
+    askedAt: "2026-12-17T18:19:07.545Z"
+    expires: "2026-12-18T23:59:59Z"
+    default: "Resume GH-541 at the gates state when shared-host load is below 10, refresh candidate obligation legs if HEAD moved, run the range-lint gate at final HEAD, and rerun jaiship verify gates GH-541 --quality-gates; do not weaken tests or bypass gates."
 decisions: []
