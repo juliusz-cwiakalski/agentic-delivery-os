@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-541"
-revision: 56
-generatedBy: "contract add@0.1.0"
+revision: 57
+generatedBy: "contract path-sync@0.1.0"
 title: "Re-sync open lanes through the engine, deliver the lane environment, and park non-lane sessions in peak"
 kind: "feature"
 changeType: "feat"
@@ -489,6 +489,7 @@ work:
       criteria: ["AC-04"]
       paths:
         - "scripts/checks/privacy-literals.registry.json"
+        - "tests/fixtures/privacy-literals/registry.ts"
       steps:
         - id: "PH-07-S01"
           action: "Add one scoped file allowlist entry to scripts/checks/privacy-literals.registry.json for doc/changes/2026-12/2026-12-16--GH-541--landing-tail-resync-lane-env-peak-policy/events.jsonl under rule private.absolute-user-path only, matching the existing registry schema, allowlist ordering and formatting and the GH-518 entry style (commit baafc35b6): reason states that the verify identity writes obligation base-leg gate.run result strings for PROOF-02/PROOF-05/PROOF-09 quoting host absolute paths and tool-written capsule state cannot be redacted; do not edit events.jsonl or any product code."
