@@ -13,17 +13,20 @@
  * is resolved only under `.jaiship/mutation/` (OQ-04): a name is a plain name,
  * never a path.
  */
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   appendFileSync,
   cpSync,
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, resolve, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { HarnessSpawnRunner } from "@delivery-os/core/contracts";
 import {
@@ -76,6 +79,87 @@ const isInside = (root: string, path: string): boolean => {
  * than silently skipped or over-applied, so the declared fault set either
  * applies deterministically or the mutation does not run.
  */
+const skippedDigestDirectory = (name: string): boolean =>
+  name === ".git" || name === "node_modules" || name === "dist" || name === "tmp";
+
+const mutationTreeDigest = (root: string): string => {
+  const hash = createHash("sha256");
+  const walk = (relative: string): void => {
+    const directory = relative.length === 0 ? root : join(root, relative);
+    let entries: string[];
+    try {
+      entries = readdirSync(directory).sort();
+    } catch {
+      return;
+    }
+    for (const name of entries) {
+      const next = relative.length === 0 ? name : `${relative}/${name}`;
+      const absolute = join(root, next);
+      let stat: ReturnType<typeof statSync>;
+      try {
+        stat = statSync(absolute);
+      } catch {
+        continue;
+      }
+      if (stat.isDirectory()) {
+        if (skippedDigestDirectory(name)) continue;
+        walk(next);
+      } else if (stat.isFile()) {
+        hash.update(next, "utf8");
+        hash.update("\u0000", "utf8");
+        hash.update(readFileSync(absolute));
+        hash.update("\u0000", "utf8");
+      }
+    }
+  };
+  walk("");
+  return hash.digest("hex");
+};
+
+const gitRead = (args: readonly string[], cwd: string): string | undefined => {
+  try {
+    return execFileSync("git", [...args], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 30_000,
+      maxBuffer: 16 * 1024 * 1024,
+    });
+  } catch {
+    return undefined;
+  }
+};
+
+const gitShowBytes = (args: readonly string[], cwd: string): Buffer | undefined => {
+  try {
+    return execFileSync("git", [...args], {
+      cwd,
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 30_000,
+      maxBuffer: 32 * 1024 * 1024,
+    });
+  } catch {
+    return undefined;
+  }
+};
+
+const isSafeMutationPath = (path: string): boolean =>
+  path.length > 0 &&
+  !path.startsWith("/") &&
+  !path.includes("\\") &&
+  !path.split("/").includes("..");
+
+const matchesDeclaredPath = (changed: string, declared: readonly string[]): boolean => {
+  if (declared.length === 0)
+    return !changed.startsWith("doc/changes/") && !changed.startsWith(".jaiship/");
+  return declared.some((entry) => {
+    const normalized = entry.replace(/^\.\//u, "").replace(/\/+$/u, "");
+    if (normalized.endsWith("/**")) return changed.startsWith(normalized.slice(0, -2));
+    if (normalized.endsWith("/")) return changed.startsWith(normalized);
+    return changed === normalized || changed.startsWith(`${normalized}/`);
+  });
+};
+
 export const createNodeMutationTree = (): MutationTreePort => ({
   copy: (sourceRoot, destinationRoot) => {
     if (!existsSync(sourceRoot)) {
@@ -125,6 +209,52 @@ export const createNodeMutationTree = (): MutationTreePort => ({
   },
   remove: (destinationRoot) => {
     rmSync(destinationRoot, { recursive: true, force: true });
+  },
+  digest: (root) => mutationTreeDigest(root),
+  mergeBase: (sourceRoot, baseRef) => {
+    const value = gitRead(["merge-base", "HEAD", baseRef], sourceRoot)?.trim() ?? "";
+    return value.length > 0 ? value : undefined;
+  },
+  revertToBase: (destinationRoot, sourceRoot, input) => {
+    if (!isSafeMutationPath(input.mergeBase) && !/^[A-Za-z0-9._/+-]+$/u.test(input.mergeBase)) {
+      throw mutationTreeError("change.schema.invalid", "the merge base is not a revision name");
+    }
+    const changedText = gitRead(["diff", "--name-only", input.mergeBase, "HEAD", "--"], sourceRoot);
+    if (changedText === undefined) {
+      throw mutationTreeError(
+        "state.write.failed",
+        `the changed files against ${input.mergeBase} could not be read`,
+      );
+    }
+    const changed = changedText
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0 && isSafeMutationPath(line));
+    const declared = input.paths.filter(isSafeMutationPath);
+    const selected = changed.filter((path) => matchesDeclaredPath(path, declared));
+    for (const relative of selected) {
+      const target = resolve(destinationRoot, relative);
+      if (!isInside(destinationRoot, target)) {
+        throw mutationTreeError(
+          OBLIGATION_FAULT_SET_REFUSAL_CODE,
+          `the changed path ${relative} leaves the copy`,
+        );
+      }
+      const bytes = gitShowBytes(["show", `${input.mergeBase}:${relative}`], sourceRoot);
+      try {
+        if (bytes === undefined) {
+          rmSync(target, { force: true });
+        } else {
+          mkdirSync(dirname(target), { recursive: true });
+          writeFileSync(target, bytes);
+        }
+      } catch (error) {
+        throw mutationTreeError(
+          "state.write.failed",
+          `the changed path ${relative} could not be reverted (${error instanceof Error ? error.message : "unknown error"})`,
+        );
+      }
+    }
   },
 });
 
@@ -271,6 +401,9 @@ export const createMutationPolicyRunner = (
       record,
       ...(denial === undefined ? {} : { denial }),
       ...(result.timedOut === undefined ? {} : { timedOut: result.timedOut }),
+      ...(result.stdout === undefined ? {} : { stdout: result.stdout }),
+      ...(result.stderr === undefined ? {} : { stderr: result.stderr }),
+      ...(result.truncated === undefined ? {} : { truncated: result.truncated }),
     };
   },
 });

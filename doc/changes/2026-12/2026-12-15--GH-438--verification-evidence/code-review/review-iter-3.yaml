@@ -1,0 +1,26 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-438
+branch: feat/GH-438/verification-evidence
+status: FAIL
+summary: "Round 3 targeted re-review of the PH-12/PH-13 remediation delta (contract rev 40): RFIND-19 and RFIND-20 fixes are real and clean (EXPECTED_REVERT_SCOPE equals the 180 rev-40 declared paths; no paths.unmodified lint finding remains; direct deliveryCore references plus a documented persisted-name-pin baseline entry with the naming guard intact). RFIND-18's red suites are green, but the steer-mounting stale family-count detector fix regressed coverage: the new regex covers 23-39 only and drops 40 and 41 from the prior 23..41 loop, while its test name and TC-MOUNT-007 claim 23-to-41 coverage. Reproduced: acceptance 13 pass/0 fail; t5-additive-rollback + steer-mounting + provider-mounting 22 pass/0 fail; new-code-naming suites 33 pass; pnpm typecheck exit 0; new-code-naming 3189 files/0 violations/62 entries; plan validate valid; preflight pass; lint change exits 1 only change.map.protected (RFIND-45); pnpm check (BUN_OPTIONS=--timeout=15000, GIT_CONFIG_GLOBAL=/dev/null) 16508 pass / 3 fail across 16515 tests in 1980 files, with only host-only vulnerability-gate network, TC-XHERM-002 TMPDIR and TC-POL-CFG-003 timestamp flake."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: code
+    location: tests/structure/steer-mounting.test.ts:114
+    message: "RFIND-21: the RFIND-18 remediation weakened the steer-mounting stale family-count detector; /toHaveLength\\((?:2[3-9]|3[0-9])\\)/u covers 23-39 only and drops 40 and 41 that the prior 23..41 loop detected, while the test claims no stale 22..41 remains and provider-mounting TC-MOUNT-007 only checks for the 2[3-9] and 3[0-9] substrings."
+    suggestion: "Widen the pattern to (?:2[3-9]|3[0-9]|4[01]) like metrics-mounting/supervision-mounting and strengthen TC-MOUNT-007 to require 4[01], then re-run steer-mounting, provider-mounting and t5-additive-rollback."
+    suppressed: false
+reviewed_at: 2026-12-16T06:55:00Z
+next_step: "RETURN_TO_DELIVERY for RFIND-21"
