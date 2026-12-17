@@ -7504,7 +7504,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       multiRepositoryRefusal: (ref: string) =>
         dispatchMultiRepositoryRefusalFrom(readPlanMembers, ref),
       baseRef: dispatchBaseBranch,
-      claimLease: (ref) => {
+      claimLease: (ref, _repository, resume) => {
         const declaredScope = laneDeclaredScope(repository, ref);
         return claimDispatchLease(store, {
           ref,
@@ -7517,6 +7517,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             maxConcurrentLanes: lane.maxConcurrentLanes,
             minPaidBalancePerLane: lane.minPaidBalancePerLane,
             ...(lane.paidBalance === undefined ? {} : { paidBalance: lane.paidBalance }),
+            resume,
           },
           ...(declaredScope === undefined ? {} : { declaredScope }),
         });

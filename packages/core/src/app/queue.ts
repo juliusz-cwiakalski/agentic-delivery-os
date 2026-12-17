@@ -2340,6 +2340,13 @@ export const claimQueueLease = (
       readonly maxConcurrentLanes: number;
       readonly minPaidBalancePerLane: number;
       readonly paidBalance?: number;
+      /**
+       * GH-549: the dispatch resume fact. True only when the CLI resolved a
+       * recorded lane carrying a session identity for `--resume-prompt`; step 4
+       * then skips only the consumed-iteration refusal. Default false keeps
+       * the fresh-dispatch refusal unchanged.
+       */
+      readonly resume?: boolean;
     };
     /**
      * The admission-by-declared-paths input (GH-472 AC-03). Supplied only by a
@@ -2481,7 +2488,7 @@ export const claimQueueLease = (
       const consumed = syncRead.records.find(
         (record) => record.ref === ref && record.iteration !== undefined,
       );
-      if (consumed !== undefined) {
+      if (consumed !== undefined && lane.resume !== true) {
         return {
           ok: false,
           kind: "queue",
@@ -2891,6 +2898,8 @@ export const claimDispatchLease = async (
       readonly maxConcurrentLanes: number;
       readonly minPaidBalancePerLane: number;
       readonly paidBalance?: number;
+      /** GH-549: recorded-lane resume fact, forwarded to `claimQueueLease`. */
+      readonly resume?: boolean;
     };
     /** GH-472 AC-03: the resolved live scopes, forwarded to the claim. */
     readonly declaredScope?: QueueDeclaredScope;

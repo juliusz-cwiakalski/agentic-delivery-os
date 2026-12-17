@@ -126,9 +126,10 @@ reader keeps the numeric-cap refusal at or above `lane.max-concurrent-lanes`
 (above cap `1` the bounded detail appends `cap:<n>; live:<n>` and names the
 newest other-ref live lease); a declared budget that cannot fund the lane refuses
 `queue.budget-unmet`; the requesting ref's own consumed sync iteration refuses
-`queue.sync-budget-exhausted`, never another live ref's; otherwise the claim
+`queue.sync-budget-exhausted` on a fresh dispatch, never another live ref's (a
+recorded-lane resume skips only that refusal); otherwise the claim
 acquires the `worktree`-scope lane lease under `queue.leases:<repository>#<ref>`,
-or takes over a stale one with incident evidence. The live lanes' declared
+or takes over a stale one with incident evidence. Recorded-lane resume predicate: `--resume-prompt` plus a resolved recorded lane carrying a session identity skips only the consumed-iteration refusal; a fresh dispatch keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` projected into `error.summary`, while the admission order, the unreadable-family fail-closed refusal, per-ref scope, and the unchanged error identity and table stay in place, with no CLI help or grammar change. The live lanes' declared
 scopes are resolved before the fence from each lane's recorded worktree, so the
 fence holds no filesystem read; a prep lane with no contract and no plan
 contributes no paths. Store-fence contention is waited out within the lease TTL
