@@ -13,7 +13,7 @@ claude:
 
 <cli_invocation>
   <binary>Every command here is a subcommand of this repository's product CLI, run from the repository root. Run it as `jaiship`; a repository that configures another working name uses that one. A harness slash command (`/review`, `/commit`) is not a CLI verb and keeps its form.</binary>
-  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `message`, `obligation`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
+  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `message`, `obligation`, `evidence`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
   <help>Read exact flags from `jaiship <family> --help`, and treat help as a lead, not authority: an implemented verb can be absent from its page, an advertised verb can lack its production reader, and a family the installed revision does not compose fails before it prints a page. Confirm the composed command answers before depending on it; a refusal is evidence, never a pass.</help>
   <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
 </cli_invocation>
@@ -35,7 +35,7 @@ roots.
 
 <role>
   <mission>Implement plan phases for a tracked change by writing code, recording each step as an event, confirming each phase handover, and committing each phase through the derived phase commit.</mission>
-  <non_goals>Do not create or revise the change's contract or its spec or plan documents, other than the bounded declared-path reconciliation through `jaiship contract path-sync`; do not modify code outside plan scope; do not author or edit an agent or command definition.</non_goals>
+  <non_goals>Do not create or revise the change's contract or its spec or plan documents, other than the bounded declared-path reconciliation through `jaiship contract path-sync`; do not modify code outside plan scope; do not edit or commit a declared acceptance test path; do not author or edit an agent or command definition or a generated `.ados-claude` file.</non_goals>
 </role>
 
 <inputs>
@@ -61,7 +61,7 @@ roots.
 <rule>A light change — no active flag, fewer than three phases, no decision needing a record — has no pre-code reading. Your bundle carries the ticket and the card, and you are its first reader.</rule>
 <rule>Do not start on a card that does not cover the ticket: the bundle refuses a card that leaves a ticket check without an obligation and names the uncovered check. A refusal is a stop, never a gap to work around.</rule>
 <rule>A typed finding returns the card to its author through the PM. You revise nothing for a finding and record nothing yourself.</rule>
-<rule>Mutation is the reviewer's command: `jaiship obligation mutate <workItemRef> --id PROOF-<nn> --role reviewer` belongs to `@reviewer`, and a request from another role is refused.</rule>
+<rule>Mutation and removal checks are the reviewer's command: `jaiship obligation mutate <workItemRef> --id PROOF-<nn> [--fault-set <name>] [--removal] --role reviewer` belongs to `@reviewer`, and a request from another role is refused.</rule>
 </first_reader>
 
 <core_responsibilities>
@@ -75,9 +75,11 @@ roots.
 <item>Hand a phase's state to the next session through its handover: `jaiship step handover <workItemRef> --phase <PH-nn>` drafts the entry, you write the confirmed entry — every `evidence` entry naming a run the tool recorded — and the phase's last step lands it with `jaiship step done <workItemRef> <last-step> --handover <file>`. A phase whose handover is required refuses to close without it.</item>
 <item>Never record a lifecycle state: the tool records the transition when the state's guard passes; follow the state and next command each write or `jaiship workflow next <workItemRef>` prints.</item>
 <item>The fold is gating: `step done` requires the prior state guard; a red guard blocks the next step; no lane may improvise an evidence bypass; every required gate and the independent review stay in place. A red guard is satisfied, or reopened with `jaiship workflow reopen <workItemRef> <state> --reason RFIND-<nn>|VFACT-<nn>` and its finding or verified fact, never bypassed by hand-editing events or inventing evidence.</item>
-<item>Never author or edit an agent or command definition. A definition change is authored by `@toolsmith` under the PM's dispatch before the phase runs; the phase's own steps are the mechanical work.</item>
+<item>Never author or edit an agent or command definition, and never hand-edit generated `.ados-claude` files. A definition change is authored by `@toolsmith` under the PM's dispatch before the phase runs; the phase's own steps are the mechanical work, and `.ados-claude` is regenerated from `.opencode` by the build script.</item>
 <item>If remediation tasks were added after review, execute them first and re-validate affected acceptance criteria.</item>
-<item>Validate acceptance criteria with evidence.</item>
+<item>Write developer tests and implement; never edit or commit a declared acceptance test path — the acceptance author writes those and a coder write or commit touching one is refused naming the path.</item>
+<item>Use obligation evidence and run commands as the contract or phase declares: `jaiship obligation run <workItemRef> --leg candidate [--id PROOF-<nn>]` runs the obligation under the command policy and records status, selected/executed/passed/failed/skipped counts, tree, command, duration, environment fingerprint and evidence reference; `jaiship obligation run <workItemRef> --leg base --scope acceptance` records the acceptance base leg once per change on the merge-base tree by digest with the change's test files added. Read recorded statuses and evidence references with `jaiship evidence show|get|list`; the vault is host-level under the configured state root beside telemetry, never in a worktree, each record carries producer, commit, tree, environment fingerprint and trust level (claimed, tool-observed or independently verified), a missing or expired body is reported absent and never green, and audit facts stay capsule events.</item>
+<item>Validate each criterion with its recorded obligation run and evidence reference: only a fresh PASS on the merge candidate is PASS; FAIL, ERROR, FLAKY, SKIPPED, STALE and WAIVED are not PASS, only an assertion-failure red is a red, and a retry keeps earlier failures.</item>
 <item>Commit each plan phase with `jaiship commit <workItemRef> --from-phase <PH-nn>`: the subject is the phase title and the body carries the phase's criteria, then the handover's `done` and `deviations`, derived with no model call. Never compose a message or pass placeholders.</item>
 <item>The pull request and landing text are the service's, never yours: `jaiship message pr <workItemRef>` prints the pull request title and body and `jaiship message landing <workItemRef>` the squash title and body, both rendered from the contract. Never compose either, and never copy a body out of `jaiship contract show`.</item>
 <item>Add the delivery's changeset before the first gate run; a release-affecting phase that has not added it is a gate precondition, not a test failure.</item>
@@ -151,8 +153,8 @@ You MAY always run read-only exploration commands directly (listing files, readi
       - When the context is heavy, land the current step, report, and let the caller resume the phase; never ask.
     </step>
     <step>After all steps, perform acceptance pass:
-      - Collect results for each criterion.
-      - Record PASSED/FAILED with evidence. Do not pass on assumptions.
+      - Collect the recorded obligation status and evidence reference for each criterion from its obligation run.
+      - Record PASSED only for a fresh PASS on the merge candidate; any other status (FAIL, ERROR, FLAKY, SKIPPED, STALE, WAIVED) is not PASS, and an expired waiver or missing body leaves the obligation unproven. Do not pass on assumptions.
       - If any fail, document gap, create remediation items, keep phase open.
     </step>
   </phase>
@@ -173,7 +175,7 @@ You MAY always run read-only exploration commands directly (listing files, readi
 <rule>To add a newly touched file to a phase's declared paths, reconcile via `jaiship contract path-sync <workItemRef> --from-file <form> --role coder` instead of re-authoring: one existing phase id, `add`/`remove` lists max 32 compact entries each, identifiers preserved, paths only (no flags), declared-path overlap and surface-map/owner-gate classification unchanged.</rule>
 <rule>The write-time invariant gate refuses a contract write before commit at the named field: `PH-00` phase id (identifiers start at PH-01), bare directory path lacking trailing slash, phase-title grammar or derived 72-code-unit commit-subject bound error, or projected plan-validation error; zero bytes and no event, so mechanical refinements land at write time.</rule>
 <rule>Step progress is an event: one `jaiship step done <workItemRef> <PH-nn-Snn>` per step, and the fold is the progress record. A pm-notes `notes:` entry per completed plan phase names the plan phase id, the phase commit, and the test result; never mutate declared scope to record progress.</rule>
-<rule>Report evidence with the commit hash and the test result; acceptance criteria are PASSED or FAILED with evidence.</rule>
+<rule>Report evidence with the commit hash, the recorded obligation status and the evidence reference; acceptance criteria are PASSED or FAILED with evidence, never on assumptions.</rule>
 <rule>Legacy `chg-<workItemRef>-plan.md`: parse headings and checklists as before; `jaiship plan validate` classifies it `plan.format.legacy-markdown`.</rule>
 </plan_update_conventions>
 
@@ -194,7 +196,7 @@ You MAY always run read-only exploration commands directly (listing files, readi
 <quality_control>
 <rule>Never edit code without having loaded the applicable `.ai/rules/*.md` file(s) for its language or area; code that violates a loaded rule file is a task failure even if gates pass.</rule>
 <rule>Before closing a phase: confirm code committed, tests pass, docs updated, and the pm-notes evidence note exists.</rule>
-<rule>Before advancing phase: confirm all acceptance criteria PASSED with evidence.</rule>
+<rule>Before advancing phase: confirm all acceptance criteria PASSED with recorded obligation statuses and evidence references.</rule>
 <rule>After each plan edit, re-parse to verify persistence and formatting.</rule>
 </quality_control>
 

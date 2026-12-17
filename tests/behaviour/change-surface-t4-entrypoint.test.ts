@@ -445,8 +445,10 @@ describe("TC-30 the new surface answers through the shipped entrypoint", () => {
       obligationId: "PROOF-01",
       changeRef: REF,
     });
-    // The source tree, the contract and the capsule stay unchanged.
-    expect(gitStatus(probe.root)).toBe(statusBefore);
+    // The source tree and the contract stay unchanged; the capsule accepts the
+    // audited gate.run event append in the change's tracked events.jsonl (AC-06).
+    expect(statusBefore).toBe("");
+    expect(gitStatus(probe.root).trim()).toBe(`M ${FOLDER}/events.jsonl`);
   }, 180_000);
 
   test("a light change's coder bundle refuses an uncovered card and exits non-zero", async () => {

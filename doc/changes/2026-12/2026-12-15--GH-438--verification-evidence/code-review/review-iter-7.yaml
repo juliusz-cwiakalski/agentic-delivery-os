@@ -1,0 +1,42 @@
+version: 1
+iteration: 7
+mode: "local"
+work_item_ref: "GH-438"
+branch: "feat/GH-438/verification-evidence"
+status: "PASS"
+summary: "Round 7 targeted re-review of the PH-17 remediation of VFACT-30 (contract revision 49). PH-17 adds exactly the three PH-16 live-smoke test paths to EXPECTED_REVERT_SCOPE in sorted order: the list equals the declared work path set (183 = 183, no difference either way, every path present on disk), no source file outside doc/changes changed since the round-6 verdict, the PH-17 commits touch only that test and change artifacts, no changed path is undeclared, the acceptance suite is byte-identical to round 6, and the contract delta from revision 45 is exactly the revision, the generatedBy label, VFACT-30, PH-17 and one work command; the delivery reopen cites VFACT-30, step PH-17-S01 is recorded done and the pm-notes carry the PH-17 entry with its test result. VFACT-30's statement was re-established: at cc1c2439a the list carried none of the three paths while revision 45 declared them, and the capsule records PROOF-19 FAIL by assertion on that candidate; this is the second occurrence of the RFIND-18 root cause (a phase adding declared paths without the list edit), caught by the gates and not by rounds 5 and 6, which did not re-run TC-17 after the declared set grew. Reproduced: t5-additive-rollback exits 0 with 4 pass / 0 fail / 1023 expects and the recorded candidate run of PROOF-19 is PASS 4 / 4 on 62ece905b with an available tool-observed evidence body; pnpm typecheck exit 0; lint change exit 0 (verdict pass, advisory ci-mirror-missing and measure warnings only); plan validate valid; preflight exit 0; range lint PASS over 205 commits; biome clean on the test file; thirteen suites that scan real change artifacts 169 pass / 0 fail. Two useful process findings were raised on code this change did not change, and neither fails the round: RFIND-26 (TC-BIN-084 half (b) fails on a loaded host because the GH-320 guard spawns its suites with a replaced environment that drops the timeout accommodation and never reports the failing child) and RFIND-27 (review verdict on a verdict already on record exits 1 with commit.staging-blocked-untracked). The reviewer pass verdict is on record as capsule sequence 372 (review.verdict iteration 7 pass, whose event key equals the reviewer round-7 pass key) in commit 62ece905b; the verdict command coalesced with it and landed nothing. No material finding stands, so the round passes."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 2
+  info: 0
+spec_compliance: "PASS"
+plan_compliance: "PASS"
+findings:
+  - id: "F-1"
+    severity: "low"
+    confidence: "high"
+    category: "process"
+    location: tests/checks/prior-identity-hermetic.test.ts:137
+    message: "RFIND-26 (useful, pre-existing, outside this change's declared scope; neither file is touched on this branch). runGuarded at tests/checks/prior-identity-hermetic.test.ts line 137 spawns the nine guarded suites with a replaced environment (PATH, HOME, TMPDIR and the two GH320_HERMETIC_* keys only), so the recorded host timeout accommodation BUN_OPTIONS=--timeout=15000 never reaches them, and the half (b) assertion at line 162 compares only status and tallies, so a failing guarded test is never named. Reproduced at host load 12-17: the file exits 1 with 4 pass / 1 fail after 259 s, received status 1 and tallies {}; the spawned command run by hand shows one failure, GH-346 TC-INST-091 in tests/checks/install-launcher-installer.test.ts (timed out after 5000 ms at 5535.80 ms) and no hermeticity violation, and that suite passes 25 / 0 in 119 s once the timeout is in its own environment. The mechanism differs from the one RFIND-17 recorded (status 1 following red suites)."
+    suggestion: "File a ticket under the GH-320 guard: forward a timeout into the child environment or raise the guarded per-test limit, and report the child output on failure. Until it lands, TC-BIN-084 half (b) fails the aggregate whenever the host is loaded, whatever accommodation the caller sets."
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: "F-2"
+    severity: "low"
+    confidence: "high"
+    category: "process"
+    location: packages/cli/src/production.ts:9853
+    message: "RFIND-27 (useful, pre-existing, identical at the merge base). review verdict on a verdict already on record answers exit 1 with commit.staging-blocked-untracked, category user, consequence not_landed and a staging remediation hint, although nothing was refused. Reproduced three times with a clean tree: review verdict GH-438 --reader reviewer --round 7 --verdict pass appends no capsule event, and the capsule already carries review.verdict iteration 7 pass under the reviewer key (sequence 372, commit 62ece905b). The commit primitive's no-pending-work outcome is mapped to that code at production.ts lines 9853 and 9925, so an idempotent no-op is reported as a staging refusal; review-iter-6.yaml records the same behaviour in round 6."
+    suggestion: "File a ticket (none tracks it): answer a coalesced verdict with its own outcome and exit 0. Meanwhile read this answer on a ceiling-raised round as already on record, and confirm with the review.verdict event of that iteration."
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+reviewed_at: "2026-12-16T16:39:04Z"
+next_step: "PROCEED"

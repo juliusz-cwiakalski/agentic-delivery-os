@@ -176,6 +176,42 @@ export const QUALITY_GATES_TIMEOUT_MS = 3_600_000 as const;
 export const QUALITY_GATES_PAYLOAD_CAP_BYTES = 1_048_576 as const;
 
 /**
+ * The lifecycle quality-gates execution-evidence rule (GH-438 PH-06, #93).
+ *
+ * The recorder reads the aggregate run's test-execution counts and every
+ * required obligation's recorded proof; green requires executed tests, no
+ * selected-but-unexecuted remainder, and fresh PASS evidence bodies.
+ */
+export type VerifyGatesQualityObligationEvidence = {
+  readonly proofId: string;
+  readonly criterion: string;
+  readonly requiredForMerge: boolean;
+  readonly status: string;
+  readonly fresh: boolean;
+  readonly staleReasons?: readonly string[];
+  readonly evidence?: string;
+  readonly evidenceAvailable?: boolean;
+  readonly evidenceReason?: string;
+};
+
+/** One obligation's checked evidence outcome inside the quality-gates rule. */
+export type VerifyGatesQualityObligationOutcome = {
+  readonly proofId: string;
+  readonly status: string;
+  readonly evidence?: string;
+  readonly ok: boolean;
+  readonly reason?: string;
+};
+
+/** The deterministic quality-gates execution-evidence verdict. */
+export type VerifyGatesQualityEvidenceEvaluation = {
+  readonly verdict: "pass" | "fail";
+  readonly reason: string;
+  readonly references: readonly string[];
+  readonly obligations: readonly VerifyGatesQualityObligationOutcome[];
+};
+
+/**
  * The declared suite-to-job map vocabulary (GH-300 DM-3).
  *
  * Six constants, each declared exactly once. The job-name bound reuses

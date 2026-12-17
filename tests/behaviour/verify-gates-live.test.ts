@@ -20,9 +20,11 @@ import { runVerify } from "../fixtures/verify-gates/cases/harness";
 import { createVerifyState } from "./verify-support";
 
 const live = process.env.VERIFY_GATES_LIVE === "1";
-const describeLive = live ? describe : describe.skip;
+const describeLive = (name: string, fn: () => void): void => {
+  if (live) describe(name, fn);
+};
 
-const TOKEN = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN;
+const TOKEN = process.env["GITHUB_TOKEN"] ?? process.env["GH_TOKEN"];
 const ROOT = process.cwd();
 const GATE_ORDER = [
   "lifecycle-finalization",
