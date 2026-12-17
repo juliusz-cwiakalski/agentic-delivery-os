@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-568"
-revision: 29
+revision: 30
 generatedBy: "contract path-sync@0.1.0"
 title: "A held landing has a time budget and a non-own CI failure can be waived with a fix-ticket record"
 kind: "feature"
@@ -353,7 +353,6 @@ work:
         - "packages/core/src/domain/owner-gate-sla.ts"
         - "packages/core/src/contracts/queue.ts"
         - "packages/core/src/domain/queue-lanes.ts"
-        - "packages/cli/src/commands/board.ts"
         - "packages/cli/src/commands/lanes.ts"
         - "packages/cli/src/edge.ts"
         - "packages/cli/src/production.ts"
