@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-542"
-revision: 9
+revision: 10
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-d579a13d8f5623859d5cd04c827b39c2"
+  key: "idem-4e203cf298b617da5a01078021ae00cd"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "PH-15-S02 admission refused twice at preflight commands check with change.command.not-allowed: attempt 1 cmd-parity (PH-14 verify[6], RFIND-77), attempt 2 cmd-service (PH-03 verify[0], RFIND-86), both exiting 1; diagnosed as bun 5,000 ms per-test timeouts under sustained host load (~16 on 16 cores from concurrent lanes) with no assertion failures (cmd-service 30 pass/1 timeout fail; cmd-parity 253 pass/2 timeout fails; both green standalone at HEAD 2fc328e2a). No artifact change required: retry PH-15-S02 admission (then S03 and PH-16 recording) when host load permits."
-    owner: "owner"
-    askedAt: "2026-12-17T23:21:01.018Z"
-    expires: "2026-12-19T00:00:00Z"
-    default: "retry PH-15-S02 admission when host load permits; no artifact change required"
+questions: []
 decisions: []
