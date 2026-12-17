@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-541"
-revision: 47
-generatedBy: "contract path-sync@0.1.0"
+revision: 48
+generatedBy: "contract revise@0.1.0"
 title: "Re-sync open lanes through the engine, deliver the lane environment, and park non-lane sessions in peak"
 kind: "feature"
 changeType: "feat"
@@ -441,7 +441,7 @@ work:
             - {path: ".changeset/gh-541-landing-tail-resync-lane-env-peak-policy-minor.md", edit: "add"}
           verify: [{gate: "doc-distribution-guard"}, {gate: "ts-aggregate"}]
         - id: "PH-05-S04"
-          action: "Decision act delegated to @decision-advisor (not the doc-syncer; because the contract executor enum admits only coder, doc-syncer and acceptance-author, the PM carries this dispatch at the PH-05 boundary): author the in-place amendment of the Proposed TDR-0080 at doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md recording the separate engine open-sync budget and additive optional `trigger: \"open-sync\"` lane-sync member, the revisit-trigger disposition (second sync merge per lane proposed; in-place amendment follows the GH-549/TDR-0011 precedent because Accepted-record immutability does not bind a Proposed record, with @decision-critic challenge where rigor requires, and no new decision record), the verified-head lane-push publication and the honest tail no-work arm; the doc-syncer does not edit the decision record."
+          action: "Decision act delegated to @decision-advisor (not the doc-syncer; because the contract executor enum admits only coder, doc-syncer and acceptance-author, the PM carries this dispatch at the PH-05 boundary): author the in-place amendment of the Proposed TDR-0080 at doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md recording the separate engine open-sync budget and additive optional `trigger: \"open-sync\"` lane-sync member, the revisit-trigger disposition (second sync merge per lane proposed; in-place amendment follows the TDR-0011 precedent because immutability binds only Accepted records and TDR-0080 is Proposed, with @decision-critic challenge where rigor requires, and no new decision record), the verified-head lane-push publication and the honest tail no-work arm; the doc-syncer does not edit the decision record."
           paths:
             - "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md"
           verify: [{gate: "ts-aggregate"}]
