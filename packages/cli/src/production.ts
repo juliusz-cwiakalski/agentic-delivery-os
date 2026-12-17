@@ -418,6 +418,7 @@ import {
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
+  CapsuleProducerPort,
   CapsuleProducerRequest,
   WorkflowGuardFactObservation,
   WorkflowGuardFactSource,
@@ -3886,13 +3887,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const read = contractRead(changeRef);
       return read.ok ? deriveWorkflowShape(read.document) : undefined;
     };
-    const readChangeFolder = (changeRef: string): string | undefined =>
+    const readChangeFolderIn = (worktreeRoot: string, changeRef: string): string | undefined =>
       relativeChangeFolder({
         changeRef,
-        changesDirectory,
-        repoRoot: cwd,
+        changesDirectory: `${worktreeRoot}/doc/changes`,
+        repoRoot: worktreeRoot,
         fs: notesFs,
       });
+    const readChangeFolder = (changeRef: string): string | undefined =>
+      readChangeFolderIn(cwd, changeRef);
 
     /** The one resolved project configuration's `verify` node, or absent. */
     const verifyConfigurationNode = (key: string): unknown => {
@@ -3901,7 +3904,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const verify = resolved.value.values.verify;
       return isRecord(verify) ? verify[key] : undefined;
     };
-    const gateRunCapsule = createCapsuleProducerPort({ changesDirectory, nowIso });
+    const createGateRunCapsuleFor = (worktreeRoot: string): CapsuleProducerPort =>
+      createCapsuleProducerPort({
+        changesDirectory: `${worktreeRoot}/doc/changes`,
+        nowIso,
+      });
     const readToolchainPinsFor = (
       gateCwd: string,
     ): { bunVersion: string; packageManager: string; lockfileSha: string } | undefined => {
@@ -3924,10 +3931,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return undefined;
       }
     };
-    const readGateRunRecorded = (changeRef: string): readonly RecordedGateOutcome[] => {
-      const folder = readChangeFolder(changeRef);
+    const readGateRunRecordedIn = (
+      worktreeRoot: string,
+      changeRef: string,
+    ): readonly RecordedGateOutcome[] => {
+      const folder = readChangeFolderIn(worktreeRoot, changeRef);
       if (folder === undefined) return [];
-      const file = join(isAbsolute(folder) ? folder : join(cwd, folder), "events.jsonl");
+      const file = join(isAbsolute(folder) ? folder : join(worktreeRoot, folder), "events.jsonl");
       try {
         const parsed = parseCapsuleEvents(readFileSync(file, "utf8"));
         if (!parsed.ok) return [];
@@ -3950,6 +3960,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const GATE_RUN_SPAWN_REFUSED_EXIT_CODE = 1;
     const createGateRunPortsFor = (gateCwd: string): GateRunPorts => {
       const gateRunTree = createGitTreeReadPort({ cwd: gateCwd });
+      const gateReadChangeFolder = (changeRef: string): string | undefined =>
+        readChangeFolderIn(gateCwd, changeRef);
+      const gateReadRecorded = (changeRef: string): readonly RecordedGateOutcome[] =>
+        readGateRunRecordedIn(gateCwd, changeRef);
+      const gateCapsule = createGateRunCapsuleFor(gateCwd);
       return {
         readHead: () => {
           const result = processGitRunner("git", ["rev-parse", "HEAD"], { cwd: gateCwd });
@@ -3977,14 +3992,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               return arrow < 0 ? raw : raw.slice(arrow + 4);
             });
         },
-        readRecordedOutcomes: readGateRunRecorded,
+        readRecordedOutcomes: gateReadRecorded,
         readTiers: () => verifyConfigurationNode("tiers"),
         readEvidencePaths: () => verifyConfigurationNode("evidence-paths"),
         isCommittedDirectory: (prefix) =>
           processGitRunner("git", ["cat-file", "-e", `HEAD:${prefix}`], { cwd: gateCwd }).status ===
           0,
-        changeFolderOf: readChangeFolder,
-        appendOutcome: gateRunCapsule,
+        changeFolderOf: gateReadChangeFolder,
+        appendOutcome: gateCapsule,
         redactOutput: (text) => text.split(gateCwd).join("<repo>").split(homeDirectory).join("~"),
         spawnStep: async (argv, context) => {
           const [file, ...args] = argv;
@@ -9609,14 +9624,23 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       cwd,
       ...(facts.gitPushRunner === undefined ? {} : { childRunner: facts.gitPushRunner }),
     });
-    const readChangeBranchDeclaration = (changeRef: string): string | undefined => {
-      const read = readPmNotesText({ changeRef, changesDirectory, fs: notesFs });
+    const readChangeBranchDeclarationIn = (
+      worktreeRoot: string,
+      changeRef: string,
+    ): string | undefined => {
+      const read = readPmNotesText({
+        changeRef,
+        changesDirectory: `${worktreeRoot}/doc/changes`,
+        fs: notesFs,
+      });
       if (!read.ok) return undefined;
       const value = read.value;
       if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
       const branch = (value as { readonly branch?: unknown }).branch;
       return typeof branch === "string" && branch.length > 0 ? branch : undefined;
     };
+    const readChangeBranchDeclaration = (changeRef: string): string | undefined =>
+      readChangeBranchDeclarationIn(cwd, changeRef);
     const pushRuntime: PushCommandRuntime = {
       run: (changeRef) =>
         runDispatchLanePush(
@@ -9797,7 +9821,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                   if (!lanes.ok) return undefined;
                   const latest = latestDispatchLaneFor(lanes.records, laneTarget);
                   if (latest === undefined) return undefined;
-                  const branch = readChangeBranchDeclaration(laneTarget);
+                  const branch = readChangeBranchDeclarationIn(worktreePath, laneTarget);
                   return {
                     ...(latest.baseRef === undefined ? {} : { baseRef: latest.baseRef }),
                     ...(branch === undefined ? {} : { branch }),
@@ -9855,7 +9879,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                   resolveProductionRepository(undefined, { persist: false }) ??
                   laneRecord?.repository ??
                   "",
-                readBranchDeclaration: readChangeBranchDeclaration,
+                readBranchDeclaration: (laneRef) =>
+                  readChangeBranchDeclarationIn(worktreePath, laneRef),
                 listBranches: (input) => laneGit.listBranches({ workItemRef: input.workItemRef }),
                 readCheckoutHead: async (branch) => {
                   const checkout = await laneGit.readCheckout({
