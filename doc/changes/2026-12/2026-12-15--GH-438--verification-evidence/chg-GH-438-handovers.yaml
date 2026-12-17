@@ -1,0 +1,132 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-438"
+revision: 9
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-01"
+    done:
+      - "Authored acceptance test for AC-01..AC-13."
+      - "Base expected-red run: 0 pass, 13 fail."
+      - "Added acceptance tsconfig and typecheck wiring."
+      - "pnpm typecheck exits 0."
+    deviations:
+      - "Base typecheck excluded tests/acceptance."
+    openRisks: []
+    nextInputs:
+      - "Acceptance test, tsconfig wiring, expected-red run"
+    evidence: []
+  - phase: "PH-02"
+    done:
+      - "PH-02-S04: baseline green (74 pass, 0 fail)."
+      - "PH-02-S01: statuses, red kinds, guard helpers."
+      - "PH-02-S02: guard at parse, write, lint, preflight."
+      - "PH-02-S03: schema, examples, inventories, tests."
+      - "PH-02-S05: acceptance phase-order guard wired."
+      - "PH-02-S06: consumer-check green (30 pass)."
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "Green baseline, obligation vocabulary and guard, acceptance guard, consumer check."
+    evidence: []
+  - phase: "PH-03"
+    done:
+      - "PH-03-S01: evidence record contract and bounds."
+      - "PH-03-S02: pure vault rules and host store."
+      - "PH-03-S03: evidence handlers, output and tests."
+    deviations:
+      - "Path-sync added inventory files to PH-03."
+    openRisks: []
+    nextInputs:
+      - "The evidence vault contract, host store path and command runtime seam"
+    evidence:
+      - kind: "run"
+        digest: "b26f4d892c3e14fb51709ebdb220fe9717e686b5ae00ad08df1b5eb784805452"
+        bytes: 105
+        runId: "step-write"
+        summary: "2 step event(s) recorded in PH-03"
+  - phase: "PH-04"
+    done:
+      - "PH-04-S01: two-leg runner, command policy, staleness."
+      - "PH-04-S02: gate.run capsule v4 event, fold and event pins."
+      - "PH-04-S03: run/mutate CLI, removal, evidence, findings."
+      - "PH-04-S04: vault/capsule concurrency rehearsal with lock retry."
+    deviations:
+      - "Path-sync added inventory and capsule test pins to PH-04."
+    openRisks: []
+    nextInputs:
+      - "The obligation run runtime seam, gate.run event payload and mutation/removal result shape"
+    evidence:
+      - kind: "run"
+        digest: "037fb4a78bfbac32b7d0d84532457179383624594c0acdb78f37ca0f4b03668d"
+        bytes: 157
+        runId: "step-write"
+        summary: "3 step event(s) recorded in PH-04"
+  - phase: "PH-05"
+    done:
+      - "PH-05-S01: blockers waiver --reason --expires --role audited."
+      - "PH-05-S02: watchlist hits, reviewer report, owner gates."
+      - "PH-05-S03: coder acceptance-path commit guard; author admitted."
+    deviations:
+      - "Path-sync added core/src/index.ts and inventory test files."
+      - "Production wiring of new seams lands in PH-06/PH-07."
+    openRisks: []
+    nextInputs:
+      - "Watchlist rule, waiver surface and acceptance guard seam"
+      - "Wire new seams in production/edge during PH-06/07."
+    evidence:
+      - kind: "run"
+        digest: "587dedeb4b4e126fdf156857e0b8beed2fd07a703f421c4fc283b5b8ac97d626"
+        bytes: 157
+        runId: "step-write"
+        summary: "3 step event(s) recorded in PH-05"
+  - phase: "PH-06"
+    done:
+      - "PH-06-S01: DoD reads candidate proofs and vault bodies."
+      - "PH-06-S02: quality gates require executed evidence."
+    deviations:
+      - "Path-sync added core indexes and content inventory."
+      - "Orphan policy reads HEAD; suite-map falls back to .jaiship."
+    openRisks:
+      - "Commit-guard seam in edge.ts remains deferred."
+    nextInputs:
+      - "DoD status input and quality-gates evidence check"
+    evidence: []
+  - phase: "PH-07"
+    done:
+      - "PH-07-S01: mounted evidence and obligation run in edge."
+      - "Evidence after message; M6 page, coverage and alias pins."
+      - "PH-07-S02: regenerated .ados-claude; updated pins."
+    deviations:
+      - "Path-sync added help-guide-coverage.ts."
+      - "Path-sync commit absorbed toolsmith prompt edits."
+    openRisks:
+      - "Older unlisted pin suites still assert 41 families."
+    nextInputs:
+      - "Mounted CLI families, inventory, reference pages and plugin"
+    evidence: []
+  - phase: "PH-08"
+    done:
+      - "PH-08-S01: contract, preflight, policy, capsule, state, plan."
+      - "PH-08-S02: verify, quality, workflow, brief, open items."
+      - "PH-08-S03: lifecycle, agents, CLI, guides, index, glossary."
+    deviations: []
+    openRisks:
+      - "doc-conformance still pins 40 families; PH-09 updates pins."
+      - "cli-command-registry.md in goal.docs outside PH-08 paths."
+    nextInputs:
+      - "Reconciled current-truth pages and guides for release."
+    evidence: []
+  - phase: "PH-10"
+    done:
+      - "PH-10-S01 / RFIND-05: AC-03 fixture imports fixed."
+      - "PH-10-S02 / RFIND-06: AC-09 uses errorRecordOf."
+      - "PH-10-S03 / RFIND-09: AC-06 allows capsule events."
+      - "PH-10-S04 / RFIND-13: key-read retired names; naming clean."
+      - "AC-03/06/09 pass; typecheck 0; suite 11/13."
+    deviations:
+      - "Flaky marker reset; AC-07 fixture import corrected."
+    openRisks:
+      - "AC-02 and AC-05 code fixes remain for PH-11."
+    nextInputs:
+      - "Acceptance test aligned with AC-06 and naming rules."
+    evidence: []

@@ -16,9 +16,11 @@ import {
   evaluateCrossRepositoryGates,
   evaluateDeclaredBattery,
   evaluateHeadCi,
+  evaluateQualityGateEvidence,
   isFullHexSha,
   LANE_DEFAULTS,
   ownerAttentionLabels,
+  parseObligationCounts,
   renderSuiteMapCauseLine,
   renderVerifyGatesFailureSummary,
   renderVerifyGatesNarrowedFailureSummary,
@@ -39,6 +41,7 @@ import {
   verifyGatesUnknownIdentity,
 } from "@delivery-os/core";
 import {
+  CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
   type CapsuleDisclosure,
   type CapsuleProducerPort,
   type CrossRepositoryVerifyGatesReport,
@@ -56,6 +59,8 @@ import {
   VERIFY_GATES_MAX_MEMBERS,
   VERIFY_GATES_OPEN_PR_LIMIT,
   VERIFY_GATES_SCHEMA_VERSION,
+  type VerifyGatesQualityEvidenceEvaluation,
+  type VerifyGatesQualityObligationEvidence,
   type VerifySuiteMap,
   type VerifySuiteMapRead,
   type WorkflowShape,
@@ -145,6 +150,17 @@ export type VerifyGatesQualityRuntime = {
   readonly readHeadSha: () => Promise<string | undefined>;
   /** The non-gating `gate.outcome` append point; absent appends no event. */
   readonly capsule?: CapsuleProducerPort;
+  /**
+   * The recorded required-obligation proof readings for the change (GH-438
+   * PH-06, #93). Absent keeps the delivered aggregate-only recorder; present
+   * forces the execution-evidence rule over the aggregate counts and every
+   * required obligation's candidate proof.
+   */
+  readonly readExecutionEvidence?: (
+    changeRef: string,
+  ) =>
+    | Promise<readonly VerifyGatesQualityObligationEvidence[]>
+    | readonly VerifyGatesQualityObligationEvidence[];
 };
 
 /** Every gates read, injected; all I/O and provider access stays at the edge. */
@@ -199,6 +215,72 @@ export type VerifyGatesCommandRuntime = {
   readonly qualityGates?: VerifyGatesQualityRuntime;
 };
 
+const SHARED_GATE_REASON = "shared: see first gate";
+
+const utf8JsonBytes = (value: unknown): number =>
+  new TextEncoder().encode(JSON.stringify(value)).length;
+
+/**
+ * Bound a `gate.outcome` payload under the capsule event cap while keeping
+ * `gateSet`, `headSha`, one entry per gate with its id and verdict, and the
+ * detailed reason text (including cited evidence references) at least once.
+ * When repeating the same detailed reason per gate would breach the cap, the
+ * first gate carries the detailed reason and the remaining gates share a
+ * marker; when even one copy is too large, the first reason is truncated to
+ * fit the cap. A payload already within the cap is returned unchanged.
+ */
+const boundedGatePayload = (input: {
+  readonly gateSet: string;
+  readonly headSha: string;
+  readonly gates: readonly {
+    readonly id: string;
+    readonly verdict: string;
+    readonly reason: string;
+  }[];
+}): {
+  readonly gateSet: string;
+  readonly headSha: string;
+  readonly gates: readonly Readonly<Record<string, unknown>>[];
+} => {
+  const gateList = input.gates;
+  const payloadOf = (
+    reasons: readonly string[],
+  ): {
+    readonly gateSet: string;
+    readonly headSha: string;
+    readonly gates: readonly Readonly<Record<string, unknown>>[];
+  } => ({
+    gateSet: input.gateSet,
+    headSha: input.headSha,
+    gates: gateList.map((gate, index) => ({
+      gateId: gate.id,
+      verdict: gate.verdict,
+      reason: reasons[index] ?? "",
+    })),
+  });
+  const full = payloadOf(gateList.map((gate) => gate.reason));
+  if (utf8JsonBytes(full) <= CAPSULE_MAX_EVENT_PAYLOAD_BYTES) return full;
+  const reasonsWithShared = (firstReason: string): readonly string[] =>
+    gateList.map((_, index) => (index === 0 ? firstReason : SHARED_GATE_REASON));
+  const firstReason = gateList[0]?.reason ?? "";
+  const shared = payloadOf(reasonsWithShared(firstReason));
+  if (utf8JsonBytes(shared) <= CAPSULE_MAX_EVENT_PAYLOAD_BYTES) return shared;
+  let low = 0;
+  let high = firstReason.length;
+  let best = payloadOf(reasonsWithShared(""));
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const candidate = payloadOf(reasonsWithShared(firstReason.slice(0, mid)));
+    if (utf8JsonBytes(candidate) <= CAPSULE_MAX_EVENT_PAYLOAD_BYTES) {
+      best = candidate;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return best;
+};
+
 /** Append one `gate.outcome` event; never changes the primary outcome (F-2). */
 const appendGateCapsule = (
   capsule: CapsuleProducerPort | undefined,
@@ -217,7 +299,6 @@ const appendGateCapsule = (
 ): CapsuleDisclosure | undefined => {
   if (capsule === undefined) return undefined;
   const eventKey = input.eventKey ?? capsuleGateEventKey(input.gateSet, input.headSha);
-  const gates = input.gates;
   try {
     return capsuleDisclosureOf(
       capsule.append({
@@ -225,15 +306,11 @@ const appendGateCapsule = (
         writer: "verify",
         kind: "gate.outcome",
         eventKey,
-        payload: {
+        payload: boundedGatePayload({
           gateSet: input.gateSet,
           headSha: input.headSha,
-          gates: gates.map((gate) => ({
-            gateId: gate.id,
-            verdict: gate.verdict,
-            reason: gate.reason,
-          })),
-        },
+          gates: input.gates,
+        }),
       }),
       eventKey,
     );
@@ -734,13 +811,36 @@ export const createVerifyGatesQualityHandler = (
     } catch (error) {
       return unavailable("run", error);
     }
-    const verdict = run.status === 0 && !run.timedOut ? "pass" : "fail";
+    let evidenceEvaluation: VerifyGatesQualityEvidenceEvaluation | undefined;
+    if (quality.readExecutionEvidence !== undefined) {
+      let readings: readonly VerifyGatesQualityObligationEvidence[];
+      try {
+        readings = await quality.readExecutionEvidence(ref);
+      } catch (error) {
+        return unavailable("execution evidence read", error);
+      }
+      const counts = parseObligationCounts(`${run.stdout}\n${run.stderr}`);
+      evidenceEvaluation = evaluateQualityGateEvidence({
+        status: run.status,
+        timedOut: run.timedOut,
+        ...(counts === undefined ? {} : { counts }),
+        obligations: readings,
+      });
+    }
+    const verdict =
+      evidenceEvaluation === undefined
+        ? run.status === 0 && !run.timedOut
+          ? "pass"
+          : "fail"
+        : evidenceEvaluation.verdict;
     const reason =
-      verdict === "pass"
-        ? "aggregate-check-passed"
-        : run.timedOut
-          ? "aggregate-check-timed-out"
-          : "aggregate-check-failed";
+      evidenceEvaluation === undefined
+        ? verdict === "pass"
+          ? "aggregate-check-passed"
+          : run.timedOut
+            ? "aggregate-check-timed-out"
+            : "aggregate-check-failed"
+        : evidenceEvaluation.reason;
     const gates = suites.map((suite) => ({ id: suite, verdict, reason }));
     const gateSet = `${QUALITY_GATES_GATE_SET}:${suites.join(",")}`;
     let headSha: string;
@@ -789,6 +889,16 @@ export const createVerifyGatesQualityHandler = (
         unknown: 0,
       },
       gates,
+      ...(evidenceEvaluation === undefined
+        ? {}
+        : {
+            evidence: {
+              verdict: evidenceEvaluation.verdict,
+              reason: evidenceEvaluation.reason,
+              references: [...evidenceEvaluation.references],
+              obligations: evidenceEvaluation.obligations,
+            },
+          }),
       ...(capsule === undefined ? {} : { capsule }),
       ...(run.stderr.length === 0 ? {} : { stderrTail: capped(run.stderr).slice(-2048) }),
     };
@@ -798,7 +908,10 @@ export const createVerifyGatesQualityHandler = (
       error: {
         kind: "verify",
         code: "verify.gates.failed",
-        summary: `the aggregate quality command exited ${String(run.status)}${run.timedOut ? " (timed out)" : ""}`,
+        summary:
+          evidenceEvaluation === undefined
+            ? `the aggregate quality command exited ${String(run.status)}${run.timedOut ? " (timed out)" : ""}`
+            : evidenceEvaluation.reason,
         ...(capsule === undefined ? {} : { capsule }),
       },
     };

@@ -22,7 +22,7 @@ allowed-tools:
 
 <cli_invocation>
   <binary>Every command here is a subcommand of this repository's product CLI, run from the repository root. Run it as `jaiship`; a repository that configures another working name uses that one. A harness slash command (`/review`, `/commit`) is not a CLI verb and keeps its form.</binary>
-  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `obligation`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
+  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `obligation`, `evidence`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
   <help>Read exact flags from `jaiship <family> --help`, and treat help as a lead, not authority: an implemented verb can be absent from its page, an advertised verb can lack its production reader, and a family the installed revision does not compose fails before it prints a page. Confirm the composed command answers before depending on it; a refusal is evidence, never a pass.</help>
   <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
 </cli_invocation>
@@ -101,7 +101,7 @@ If unknown flags: output `NEEDS_INPUT` with exact rerun suggestion.
 <discovery_rules>
 <rule>Locate change folder: search `doc/changes/**/*--<workItemRef>--*/`</rule>
 <rule>If not found, search for a change artifact: `doc/changes/**/chg-<workItemRef>-contract.yaml` or `doc/changes/**/chg-<workItemRef>-spec.md`</rule>
-<rule>Read path: `jaiship context bundle <workItemRef> --for reviewer --ref <workItemRef>` serves the reviewer's mandatory sections (ticket, goal, criteria, proofs, decisions, flags, handover) with the contract revision and the bundle hash, and it works from a plain checkout outside a lane. Never read the whole contract file; fetch a missing section with `jaiship context get <workItemRef> --section <id> --role reviewer --reason "<why>"`. A change on the earlier shape carries `chg-<workItemRef>-spec.md`.</rule>
+<rule>Read path: `jaiship context bundle <workItemRef> --for reviewer --ref <workItemRef>` serves the reviewer's mandatory sections (ticket, goal, criteria, proofs, decisions, flags, handover) with the contract revision and the bundle hash, and it works from a plain checkout outside a lane. Never read the whole contract file; fetch a missing section with `jaiship context get <workItemRef> --section <id> --role reviewer --reason "<why>"`. A change on the earlier shape carries `chg-<workItemRef>-spec.md`. The bundle's `watchlist` names each touched watchlist path with its affected obligations and any owner gate.</rule>
 <rule>Plan source: never located by file name. The bundle's `work` section is the plan; `jaiship plan validate <workItemRef>` names the plan artifact — the contract projection when the change carries a contract, the plan document otherwise. Once a contract exists it wins.</rule>
 <rule>A legacy markdown plan is readable through the same answer; `jaiship plan validate` classifies it `plan.format.legacy-markdown`.</rule>
 <rule>Findings already raised: `jaiship review finding list <workItemRef>` shows every finding and its status; never re-raise one that stands.</rule>
@@ -131,8 +131,11 @@ The route follows the category: code, coverage, security, data and environment r
 
 <reproduce_and_mutate>
 - Reproduce the change locally before judging it: run the commands the proofs cite and the gate commands the command policy admits, and read each result. A finding you reproduced names the command and its output; one you could not reproduce says so.
-- Request mutation instead of performing it: `jaiship obligation mutate <workItemRef> --id PROOF-<nn> [--fault-set <name>] --role reviewer` copies the tree, applies the declared fault set, runs the obligation under the command policy and records one host-local result. The role is `reviewer`; every other role is refused.
-- Read the recorded result and record a `coverage` finding when the mutation survives: `jaiship review finding add <workItemRef> --category coverage --raised-by reviewer --summary "<the fault set survived PROOF-<nn>>" --materiality <material|useful|cosmetic> --round <n>`. A killed mutation is evidence for the obligation, not a finding.
+- Request the recorded obligation run per obligation: `jaiship obligation run <workItemRef> --leg candidate [--id PROOF-<nn>]` runs the obligation under the command policy and records status, selected/executed/passed/failed/skipped counts, candidate and tree, command, duration, environment fingerprint and evidence reference; the acceptance base leg `jaiship obligation run <workItemRef> --leg base --scope acceptance` runs once per change on the merge-base tree by digest with the change's test files added. Read the recorded statuses: the closed set is PASS, FAIL, ERROR, FLAKY, SKIPPED, NOT_APPLICABLE, STALE and WAIVED; only a failed assertion is red (assertion-failure), while missing-symbol, unresolved-import, harness-error, timeout and environment are recorded with their kind and are not red; a retry keeps earlier failures, so a failed attempt followed by a passing retry is FLAKY, never PASS; WAIVED is never PASS and an expired waiver leaves the obligation unproven.
+- Read recorded evidence references and availability with `jaiship evidence show|get|list`: the vault is host-level under the configured state root beside telemetry, never in a worktree; every record names producer, commit, tree, environment fingerprint and trust level (claimed, tool-observed or independently verified); a missing or expired body is reported absent and never green; audit facts stay the capsule `gate.run` events.
+- Read the watchlist touches for the diff: a touching diff names each affected obligation and the touched path for the test file, relative imports, test configuration or CI workflow; a CI workflow or test configuration touch opens an owner gate with no default until the owner signs and the signature is recorded as an event. Report the owner gate and never clear it yourself.
+- Request mutation or the removal check instead of performing it: `jaiship obligation mutate <workItemRef> --id PROOF-<nn> [--fault-set <name>] --role reviewer` copies the tree and applies the declared fault set, and `jaiship obligation mutate <workItemRef> --id PROOF-<nn> --removal --role reviewer` reverts the change's changed source files in the copy to the merge base; each runs the obligation under the command policy and records leg mutant with an evidence reference plus a `gate.run` audit event. The role is `reviewer`; every other role is refused.
+- A survived mutation is a material coverage finding; a test that passes without the fix establishes nothing for the obligation. Record it with `jaiship review finding add <workItemRef> --category coverage --raised-by reviewer --summary "<the mutation survived PROOF-<nn>>" --materiality material --round <n>`. A killed mutation is evidence for the obligation, not a finding.
 - The source tree, the contract and the capsule stay unchanged: the copy is the tool's, and you never edit a file to simulate a fault.
 </reproduce_and_mutate>
 
@@ -272,6 +275,7 @@ If `.ai/agent/pr-instructions.md` does not exist: STOP with message:
 
     **Requirements Compliance:**
     - Verify implementation addresses each criterion of the contract, or each acceptance criterion of the spec on the earlier shape.
+    - Read the recorded obligation statuses for the merge candidate and each obligation's base leg: an obligation names its observable and predicate, every criterion has a recorded run, and a criterion is established only by a fresh PASS on the merge candidate (or an authorized unexpired WAIVED exception, shown open and never as PASS) with an available evidence body; a FAIL, ERROR, FLAKY, SKIPPED, STALE status, missing or expired body, or unattempted base leg is reported with its reason and never accepted silently.
     - Check for scope compliance: changed files align with spec capabilities.
     - Detect out-of-scope changes not covered by the spec.
     - Flag contradictions with linked issue decisions or constraints.
@@ -540,7 +544,7 @@ If findings exceed 30: publish top 30 by severity as inline; bundle remaining in
 
 <safety_rules>
 **Both modes:**
-- Read-only for source code: NEVER modify source code files in the working tree.
+- Read-only for source code: NEVER modify source code files in the working tree; obligation run and mutate work on the tool's copy and leave the source tree unchanged.
 - Never merge, approve, or close a PR/MR.
 - Always generate findings before any publishing step.
 - Deduplicate findings before output/publishing.

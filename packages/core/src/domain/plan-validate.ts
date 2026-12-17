@@ -39,6 +39,10 @@ import {
   type PlanYamlParser,
   planArtifactPath,
 } from "#contracts";
+import {
+  type AcceptancePhaseOrderInput,
+  acceptancePhaseOrderViolation,
+} from "./acceptance-guard.js";
 import { parsePlanMembers } from "./plan-members.js";
 import { scopeCoversPath } from "./plan-paths.js";
 
@@ -384,7 +388,11 @@ type ValidatedDocument = {
 };
 
 /** Validate a parsed plan value; pure and total. */
-export const validatePlanValue = (value: unknown, changeRef = ""): ValidatedDocument => {
+export const validatePlanValue = (
+  value: unknown,
+  changeRef = "",
+  acceptance?: AcceptancePhaseOrderInput,
+): ValidatedDocument => {
   const errors: PlanValidationError[] = [];
   const perPhase: PlanPhaseVerdict[] = [];
   if (!isRecord(value)) {
@@ -526,6 +534,17 @@ export const validatePlanValue = (value: unknown, changeRef = ""): ValidatedDocu
     });
   }
 
+  if (acceptance !== undefined) {
+    const violation = acceptancePhaseOrderViolation(acceptance);
+    if (violation !== undefined) {
+      errors.push(
+        schemaError(violation.field, "invalid", {
+          detail: violation.detail,
+        }),
+      );
+    }
+  }
+
   const sorted = [...errors].sort(compareErrors);
   return {
     ...(schemaVersion === undefined ? {} : { schemaVersion }),
@@ -642,10 +661,15 @@ export const validatePlan = (input: PlanValidateInput): PlanValidateData => {
     );
   }
 
+  const acceptance =
+    read.origin === "contract-projection" && "acceptance" in read
+      ? (read.acceptance as AcceptancePhaseOrderInput | undefined)
+      : undefined;
   const validated = validatePlanValue(
     parsed.value,
     nonEmptyString((parsed.value as { readonly workItemRef?: unknown }).workItemRef) ??
       input.workItemRef,
+    acceptance,
   );
   if (validated.errors.length === 0) {
     const shape = bounded(validated.errors);

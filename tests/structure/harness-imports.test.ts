@@ -42,6 +42,10 @@ const DECLARED_CHILD_PROCESS_SITES = [
   // The GitLab provider's bounded `glab` child site, beside its GitHub peer.
   "packages/adapters/src/gitlab/cli-transport.ts",
   "packages/adapters/src/host/index.ts",
+  // GH-438: the obligation evidence runner and mutation policy runner spawn
+  // under the delivered command policy in their isolated trees.
+  "packages/adapters/src/host/mutation-runner.ts",
+  "packages/adapters/src/host/obligation-runner.ts",
   "packages/adapters/src/session/commit-one-shot.ts",
   "packages/adapters/src/session/index.ts",
   // GH-489: the synchronous local client bridge to the resident state service.

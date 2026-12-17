@@ -18,6 +18,7 @@ import {
   type ContextBundleRole,
   type ContextBundleSection,
   type ContextBundleShape,
+  type ContextBundleWatchlist,
   type ContractDocument,
   type ContractWorkPhase,
 } from "#contracts";
@@ -62,6 +63,11 @@ export type ContextBundleBuildInput = {
   readonly handover?: unknown;
   /** A shape override; otherwise derived from the phases and the flags. */
   readonly shape?: ContextBundleShape;
+  /**
+   * The reviewer watchlist projection over the change diff (GH-438 PH-05,
+   * AC-05): only supplied when a changed-path read happened.
+   */
+  readonly watchlist?: ContextBundleWatchlist;
 };
 
 /**
@@ -219,6 +225,7 @@ export const buildContextBundle = (input: ContextBundleBuildInput): ContextBundl
       missing,
       measures,
       ...(refusal === undefined ? {} : { refusal }),
+      ...(input.watchlist === undefined ? {} : { watchlist: input.watchlist }),
     }),
   )}`;
   return {
@@ -229,6 +236,7 @@ export const buildContextBundle = (input: ContextBundleBuildInput): ContextBundl
     measures,
     ...(warning === undefined ? {} : { warning }),
     ...(refusal === undefined ? {} : { refusal }),
+    ...(input.watchlist === undefined ? {} : { watchlist: input.watchlist }),
   };
 };
 

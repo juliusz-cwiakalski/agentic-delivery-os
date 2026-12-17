@@ -1,0 +1,122 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-438
+branch: feat/GH-438/verification-evidence
+status: FAIL
+summary: "Review round 1 FAILS: 12 material findings (11 code+1 contract) and 1 useful environment note. Reproduced typecheck, contract-tests, obligation-tests, consumer-check (31), characterization-baseline (82), owner-gate-tests (7), doc-conformance (94), t5-current-truth (23), doc-distribution guard, t5-rollback (4), vault/concurrency (10), new behaviour (41) pass; pnpm check fails lint/format/boundaries/new-code-naming; acceptance 8 pass/5 fail (AC-02,03,05,06,09); pnpm test exposes broad stale pin suites and boundary regressions."
+severity_breakdown:
+  critical: 0
+  high: 12
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: code
+    location: tests/acceptance/verification-evidence.acceptance.test.ts:1314
+    message: "RFIND-05: AC-03 fixture imports ../src/value instead of ../../src/value, producing unresolved-import instead of harness-error/missing-symbol."
+    suggestion: "Fix the fixture import paths at lines 1314 and 1372 to ../../src/value."
+    suppressed: false
+  - id: F-2
+    severity: high
+    confidence: high
+    category: code
+    location: tests/acceptance/verification-evidence.acceptance.test.ts:2292
+    message: "RFIND-06: AC-09 test passes the Run directly to errorCode instead of errorCode(errorRecordOf(denied)); product returns change.command.not-allowed correctly."
+    suggestion: "Use errorCode(errorRecordOf(denied))."
+    suppressed: false
+  - id: F-3
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/commands/context.ts:140
+    message: "RFIND-07: AC-05 watchlist never reaches context bundle; bundleInputOf drops watchlist and runtime has no watchlist seam."
+    suggestion: "Add watchlist to ContextCommandRuntime, supply it in production contextRuntime, and pass it in bundleInputOf for reviewer bundles."
+    suppressed: false
+  - id: F-4
+    severity: high
+    confidence: high
+    category: code
+    location: packages/core/src/domain/change-brief.ts:261
+    message: "RFIND-08: AC-02 base-leg staleness dropped because obligationViewOf short-circuits on non-PASS candidate before baseLeg projection."
+    suggestion: "Project baseLeg stale/unattempted reason alongside non-PASS candidate status."
+    suppressed: false
+  - id: F-5
+    severity: high
+    confidence: high
+    category: contract
+    location: doc/changes/2026-12/2026-12-15--GH-438--verification-evidence/chg-GH-438-contract.yaml:1
+    message: "RFIND-09: AC-06 conflicts: requires gate.run audit event plus clean source tree; mutate writes tracked events.jsonl and acceptance asserts both source gate.run and clean git status."
+    suggestion: "Clarify AC-06/acceptance contract on capsule event vs source-tree cleanliness or adjust accepted delta."
+    suppressed: false
+  - id: F-6
+    severity: high
+    confidence: high
+    category: code
+    location: packages/core/src/domain/obligation-run.ts:278
+    message: "RFIND-10: pnpm check lint fails noControlCharactersInRegex on literal ESC regex."
+    suggestion: "Express ESC without literal control char or suppress with justification."
+    suppressed: false
+  - id: F-7
+    severity: high
+    confidence: high
+    category: code
+    location: packages/adapters/src/host/evidence-vault.ts:73
+    message: "RFIND-11: pnpm check format:check fails on 20 changed files."
+    suggestion: "Run biome format on the changed files."
+    suppressed: false
+  - id: F-8
+    severity: high
+    confidence: high
+    category: code
+    location: packages/cli/src/production.ts:3923
+    message: "RFIND-12: secret-read-boundary fails on ambient global Bun.version; check:boundaries and three secret suites red."
+    suggestion: "Use injected environment facts or process.versions.bun instead of ambient Bun."
+    suppressed: false
+  - id: F-9
+    severity: high
+    confidence: high
+    category: code
+    location: tests/acceptance/verification-evidence.acceptance.test.ts:32
+    message: "RFIND-13: new-code-naming fails on retired-noun identifiers projectStateRoot/parseProjectIdentityMarker in new acceptance file."
+    suggestion: "Rename/alias identifiers or add justified baseline entry."
+    suppressed: false
+  - id: F-10
+    severity: high
+    confidence: high
+    category: code
+    location: packages/core/src/domain/blockers.ts:51
+    message: "RFIND-14: blockers domain imports ./capsule.js, violating contracts-only domain purity (TC-BLK-004)."
+    suggestion: "Move the shared key derivation behind #contracts or keep blockers pure."
+    suppressed: false
+  - id: F-11
+    severity: high
+    confidence: high
+    category: code
+    location: packages/adapters/src/host/obligation-runner.ts:11
+    message: "RFIND-15: new adapters import node:child_process without updating DECLARED_CHILD_PROCESS_SITES (TC-HARN-014)."
+    suggestion: "Update the declared child_process allowlist with justification or route through the host seam."
+    suppressed: false
+  - id: F-12
+    severity: high
+    confidence: high
+    category: code
+    location: tests/checks/t4-current-truth.test.ts:132
+    message: "RFIND-16: existing pin suites not moved for declared surface changes (42 families, help usage, prompt phrases, 57 pages, capsule v4/evidence schema, 133 exports); pnpm test red across many suites."
+    suggestion: "Update all affected pin suites and path-sync their declared paths."
+    suppressed: false
+  - id: F-13
+    severity: low
+    confidence: high
+    category: environment
+    location: tests/checks/cross-repository-hermetic.test.ts:113
+    message: "RFIND-17: host TMPDIR within worktree fails TC-XHERM-002; pnpm audit unavailable in vulnerability gate; TC-BIN-084 follows red suites."
+    suggestion: "Run host-dependent checks with TMPDIR outside the worktree/network as needed; not change-caused."
+    suppressed: false
+reviewed_at: 2026-12-16T03:50:00Z
+next_step: "RETURN_TO_DELIVERY for RFIND-05..08,10..16; contract revision for RFIND-09"

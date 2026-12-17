@@ -224,7 +224,8 @@
           "additionalProperties": false,
           "properties": { "exit": { "type": "integer", "minimum": 0 } }
         },
-        "origin": { "$ref": "#/$defs/origin" }
+        "origin": { "$ref": "#/$defs/origin" },
+        "mirrors": { "$ref": "#/$defs/line" }
       }
     },
     "commandSlot": {
@@ -438,7 +439,17 @@
         "expectedOnBase": { "enum": ["red", "green", "unknown"] },
         "requiredForMerge": { "type": "boolean" },
         "addedBy": { "$ref": "#/$defs/flag" }
-      }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "method": { "const": "test" } }, "required": ["method"] },
+          "then": { "required": ["test"] }
+        },
+        {
+          "if": { "properties": { "method": { "const": "command" } }, "required": ["method"] },
+          "then": { "required": ["command"] }
+        }
+      ]
     },
     "proofTest": {
       "type": "object",

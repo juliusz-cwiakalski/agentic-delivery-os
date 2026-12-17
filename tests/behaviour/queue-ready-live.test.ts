@@ -19,7 +19,7 @@ import { statusInstance } from "../fixtures/status/harness";
 import { SYNTHETIC_BRAND } from "../golden/helpers";
 
 const LIVE_SWITCH = process.env.ADOS_QUEUE_READY_LIVE === "1";
-const TOKEN = process.env.GITHUB_TOKEN;
+const TOKEN = process.env["GITHUB_TOKEN"];
 /**
  * One eligibility predicate for both the skip guard and the offline control:
  * the smoke runs only when the switch is exactly `1` AND a non-empty token is
@@ -79,7 +79,9 @@ describe("TC-QREADY-031 opt-in live smoke", () => {
     expect(LIVE).toBe(false);
   });
 
-  const liveTest = test.skipIf(!LIVE);
+  const liveTest = (name: string, fn: () => void | Promise<void>): void => {
+    if (LIVE) test(name, fn);
+  };
 
   liveTest("the live repository returns the structural queue-ready contract", async () => {
     const root = makeTempRoot("gh176-queue-ready-live");
