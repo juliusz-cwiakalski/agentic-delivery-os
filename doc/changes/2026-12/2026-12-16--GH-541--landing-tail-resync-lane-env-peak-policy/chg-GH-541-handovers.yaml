@@ -1,0 +1,21 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-541"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-05"
+    done:
+      - "Reconciled PH-05 docs and specs."
+      - "Added GH-541 TC-13 pins."
+      - "Verified five-package changeset."
+      - "Verified TDR-0080 amendment."
+    deviations:
+      - "Peak wrapper mirrors peakWindowOpenAt."
+    openRisks:
+      - "Full pnpm check has pre-existing surface-map and ci-baseline-parity failures; targeted checks pass."
+    nextInputs:
+      - "spec reconciliation complete across declared docs, reference page and doc pins"
+      - "five-package minor changeset shipped with rollback plan"
+      - "ts-aggregate and doc-distribution-guard are the quality/release obligations"
+      - "TDR-0080 decision act delegated to @decision-advisor in PH-05-S04"
+    evidence: []
