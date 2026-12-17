@@ -330,7 +330,16 @@ export const createVerifyGatesProductionHarness = (
   const store = options.stateStoreWrap?.(opened) ?? opened;
   const defaultReply = cleanPrReply({ branch: VG_PROD_BRANCH, headSha: checkout.headSha });
   let reply = options.reply ?? defaultReply;
-  let clockIso = options.clockIso ?? (() => "2026-11-23T10:00:00.000Z");
+  // The default clock stays anchored at the fixture instant while advancing
+  // with real elapsed time so composed wait loops (verify-gates head mode
+  // measures `nowMs()` against its bound) reach their deadline. An explicit
+  // clock (option or `setClock`) pins it.
+  const defaultClockBaseMs = Date.parse("2026-11-23T10:00:00.000Z");
+  const defaultClockStartedMs = Date.now();
+  let clockIso =
+    options.clockIso ??
+    (() =>
+      new Date(defaultClockBaseMs + Math.max(0, Date.now() - defaultClockStartedMs)).toISOString());
   let credentialMode: "resolved" | "missing" = options.credential ?? "resolved";
   // The configuration sandbox intercepts only the configuration document;
   // every other path (the declared CI workflow read included) falls through to
