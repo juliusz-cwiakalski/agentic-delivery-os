@@ -67,3 +67,6 @@ notes:
   - text: "Plan phase PH-02 revision 19 remediation complete (RFIND-12/13/15): reopened PH-02-S01 and landed 8282c09dc321bc4de1f69ff2f503c7aa0a10b8a9 (repo-shaped folded/two-hunk/adjacent-key fixtures, cleaned merge message, non-key differing pair, strict UTF-8 conflicted and EOF newline cases); PH-02-S04 landed ca8a408abc674127b6248895cf34fb3b50cc95b5 (scripted real-git parser fault set vectors: diff3 section, surplus marker, same-key second hunk, unbalanced sides, empty side, marker-like outside hunk, unterminated end marker, unrecognised separator); PH-02 handover updated (612 bytes); RFIND-13 resolved by PH-02-S01, RFIND-15 resolved by PH-02-S04. Verification: dispatch-sync-real-git 45 pass/0 fail."
     type: info
     date: "2026-12-17"
+  - text: "Plan phase PH-01 RFIND-18/20 remediation complete: reopened PH-01-S02 and landed 7828689d3f594673ae237112c0101495042c3398 (line-ending-only pair identity now requires content and EOL equality, zero recognized differing pairs fails closed, runLaneSync conflict regression), reopened PH-01-S04 and landed b889087a356644033a6f7d7f8deb8b4bfd4e47f1; PH-01 handover regenerated from tool draft (629 bytes, deviations reopened PH-01-S02/PH-01-S04, draft evidence 8b913818/352 bytes). Verification: dispatch-sync-real-git 49 pass / 0 fail."
+    type: info
+    date: "2026-12-17"
