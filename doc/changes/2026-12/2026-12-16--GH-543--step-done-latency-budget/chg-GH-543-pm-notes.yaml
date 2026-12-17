@@ -124,3 +124,9 @@ notes:
   - text: "Retro — r6 improved to 2 marginal host-load perf failures (6-9% over budget) as load fell to ~10; no functional failures. Continuing with a fresh full-tier rerun at lower load; if host contention still blocks, publish an owner/operator question with a default to resume gates when load is below ~10 rather than retrying indefinitely."
     type: retro
     date: "2026-12-17"
+  - text: "Gates full-tier gate-run r7 (HEAD d39c23e95, 2647s at load ~10-12) failed at step test exit 1: 16593 pass, 1 fail of 16594 across 1981 files. Sole failure is host-load latency: TC-SPEND-011 performance observed p95=2354.35ms vs 2000ms budget (spend-join-performance). TC-PROJ-037 and TC-DAEMON-121 now pass; zero functional failures. Red gate.outcome appended at d39c23e95. Logs .local/gates/gate-run-full.r7.log and /tmp/opencode/gh543-aggregate-test.log."
+    type: info
+    date: "2026-12-17"
+  - text: "Retro — three consecutive full-tier test steps (r5 4 fails, r6 2 fails, r7 1 fail) failed only on in-process host-load perf budgets as load eased; no functional or timeout failures remain and no test/source change will relax budgets. Repeated refusal under shared-host load: stopping at gates and publishing an owner question with default to resume at gates when host load is below ~10 and fewer concurrent full-battery lanes run, then rerun full-tier gate-run with existing host accommodations and continue dod -> pr."
+    type: retro
+    date: "2026-12-17"
