@@ -159,4 +159,35 @@ describe("PH-06 TDR-0095 is a scoped successor with its anchors", () => {
     expect(prior).toContain("superseded_by: []");
     expect(prior).not.toContain("TDR-0095");
   });
+
+  test("the review-round-two revision pins C-10, D-1.9, D-1.8 identity, D-2.2 cost and round-two index/register sentences", () => {
+    const record = read(RECORD);
+    expect(record).toContain("### C-10:");
+    expect(record).toContain("9. **The daemon's store follows its ensured service");
+    expect(record).toContain("**The full depth's cost is bounded (review round 2, RFIND-41).**");
+    expect(record).toContain("A start that fails under a lock names it.");
+    expect(record).toContain(
+      "It is two linear passes over bytes — the leading extent and the backup — each read once and digested in constant time per byte with machine-precision arithmetic",
+    );
+    expect(record).toContain(
+      "Where no start time can be observed, a record is read as live and unidentified: `stop` signals nothing and answers `noop` naming the pid and the manual remedy, and the composition and the lifecycle refuse, naming the pid and the same manual remedy",
+    );
+    expect(record).toContain(
+      "Since review round 2 this is one rule for every reader of the lock, and it lives with the lock (RFIND-42): a record is live only when its pid is alive and its recorded start time is the live process's own; a record that fails either test is stale, exactly like a dead holder's, and is not a holder.",
+    );
+
+    const index = read(INDEX);
+    expect(index).toContain(
+      "Revised at review round 2: RFIND-39 binds the daemon's store to its ensured service — a start takes the daemon lock, ensures, binds, and only then writes its first record, so the daemon's own records cross the service's socket and no process writes a root offline beside a live service of that root (a new constraint, C-10, and D-1.9); RFIND-42 makes the lock's liveness one identity rule for every reader — a live pid and the recorded process start time — so a reused pid is a stale lock the next start replaces and `state service stop` never signals, TDR-0090 D6's reading of liveness being amended to the coordinator's (D-1.8); and RFIND-41 bounds a reported verdict read to two constant-time byte digests that still yield the FNV-1a `sourceDigest` (D-2.2).",
+    );
+
+    const register = read(REGISTER);
+    expect(register).toContain(
+      "review round 2 adds `C-10`, `D-1.9` and D-1.8's identity rule for the lock",
+    );
+    expect(register).toContain(
+      "Revised at review round 2 it adds `C-10` and `D-1.9` (the daemon's store bound to its ensured service before its first record), amends one more reading of D6 — its liveness, now the coordinator's identity rule (`D-1.8`) — and bounds `D-2.2`'s reported read.",
+    );
+  });
+
 });
