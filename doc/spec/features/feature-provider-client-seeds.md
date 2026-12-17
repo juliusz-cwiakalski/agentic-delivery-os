@@ -102,29 +102,6 @@ Two bounded, provider-text reads sit outside the closed operation set and add no
 
 Both reads return text only to their caller: the adapter never renders, logs, or persists a body or an excerpt and never captures one in the conformance artifact, and any consumer surface that renders provider text routes it through the single redaction chokepoint. Discussion bodies and log text are evidence, never lifecycle truth, and carry no write authority. The bounded deploy-trace read is the delivered precedent for the same posture.
 
-The third adapter-local evidence read is the structured GitHub
-`readWorkflowRunEvidence(commitSha, limit?, { failingChecks })` reader behind
-the held-landing CI-failure classification. It adds no closed operation token,
-no capability flag, and no normalized-contract field; it is additive and
-GitHub-only, so non-GitHub providers leave the evidence unavailable and the
-classifier returns `own` with basis `unavailable-own`. It performs one bounded
-workflow-runs list read (`head_sha`, `per_page` bounded at
-`MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT` 10), then at most
-`MERGE_EVIDENCE_ATTEMPTS_LIST_READS` (3) prioritized-run attempts-list reads
-(each page bounded at `MERGE_EVIDENCE_ATTEMPT_LIMIT` 5, with the failing
-checks' run ordered first) and at most `MERGE_EVIDENCE_JOBS_READS` (5) jobs
-reads one per selected attempt, for at most
-`MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET` (9) workflow-run/attempt/job requests
-inside the pass budget `MERGE_EVIDENCE_MAX_REQUESTS` (16). Each normalized
-workflow-run attempt carries its `workflowName`, `runId`, `runAttempt`,
-`status`, optional `conclusion`, and bounded jobs; a run or attempt conclusion
-`startup_failure` sets `startupFailureWorkflows` (recorded as the failing
-check `workflow-start:<workflowName>`, class `infrastructure`), and a same-head
-job that failed in an earlier attempt and succeeded in a later rerun attempt
-enters `rerunPassedChecks`. A failed read returns its classified refusal, and a
-truncated or over-budget result marks the evidence incomplete; the evaluator
-then falls to `own` with basis `unavailable-own` without upgrading the class.
-
 ### Normalization behavior
 
 **Jira.** An issue normalizes to `WorkItem` with provider-qualified identity, title, native status plus the delivery alias from the declared `WorkflowMap`, labels, optional assignee, typed relations, optional comments, and optional `updatedAt`. The workflow map covers `Backlog` → `backlog`, `To Do` → `ready`, `In Progress` → `in-progress`, `In Review` → `in-review`, `Done` → `done`, and `Won't Do` → `canceled`, each naming its transition mechanism (`manual`, `field-update`, `api-transition`, or `label-swap`). A native status outside the map fails the read visibly instead of flattening. Issue links normalize to the closed relation kinds `blocks`, `blocked-by`, and `relates-to`; unrelated link types are not represented.
@@ -330,6 +307,31 @@ Shared adapter support modules under `src/io/` are imported by the provider seed
 Evidence details are recorded in the change test plans at `doc/changes/2026-10/2026-10-31--GH-188--client-seeds-trap-catalogs/chg-GH-188-test-plan.md`, `doc/changes/2026-11/2026-11-17--GH-338--github-adapter-completion/chg-GH-338-test-plan.md`, and `doc/changes/2026-12/2026-12-04--GH-337--gitlab-code-host-adapter/chg-GH-337-test-plan.md`.
 
 ## Operational & Support
+
+### Held-landing workflow-run evidence read
+
+The third adapter-local evidence read is the structured GitHub
+`readWorkflowRunEvidence(commitSha, limit?, { failingChecks })` reader behind
+the held-landing CI-failure classification. It adds no closed operation token,
+no capability flag, and no normalized-contract field; it is additive and
+GitHub-only, so non-GitHub providers leave the evidence unavailable and the
+classifier returns `own` with basis `unavailable-own`. It performs one bounded
+workflow-runs list read (`head_sha`, `per_page` bounded at
+`MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT` 10), then at most
+`MERGE_EVIDENCE_ATTEMPTS_LIST_READS` (3) prioritized-run attempts-list reads
+(each page bounded at `MERGE_EVIDENCE_ATTEMPT_LIMIT` 5, with the failing
+checks' run ordered first) and at most `MERGE_EVIDENCE_JOBS_READS` (5) jobs
+reads one per selected attempt, for at most
+`MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET` (9) workflow-run/attempt/job requests
+inside the pass budget `MERGE_EVIDENCE_MAX_REQUESTS` (16). Each normalized
+workflow-run attempt carries its `workflowName`, `runId`, `runAttempt`,
+`status`, optional `conclusion`, and bounded jobs; a run or attempt conclusion
+`startup_failure` sets `startupFailureWorkflows` (recorded as the failing
+check `workflow-start:<workflowName>`, class `infrastructure`), and a same-head
+job that failed in an earlier attempt and succeeded in a later rerun attempt
+enters `rerunPassedChecks`. A failed read returns its classified refusal, and a
+truncated or over-budget result marks the evidence incomplete; the evaluator
+then falls to `own` with basis `unavailable-own` without upgrading the class.
 
 ### Configuration
 
