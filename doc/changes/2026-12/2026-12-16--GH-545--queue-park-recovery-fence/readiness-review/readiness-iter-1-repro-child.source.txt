@@ -1,0 +1,34 @@
+// DoR round-1 reproduction child (scratch, git-ignored): one offline recoverQueueParks pass.
+import { createNodeStateEdge, createStateStore } from "../../../../../../packages/core/src/state/index";
+import { recoverQueueParks } from "../../../../../../packages/core/src/app/index";
+import { STATE_SCHEMA_VERSION } from "../../../../../../packages/core/src/contracts/index";
+
+const [root, startAtMsText, token] = process.argv.slice(2);
+const startAtMs = Number(startAtMsText);
+const store = createStateStore(
+  {
+    level: "local",
+    workspaceId: "default",
+    fenceNamespace: "cli",
+    schemaVersion: STATE_SCHEMA_VERSION,
+    stateDirectory: root,
+  },
+  { driver: "jsonl", edge: createNodeStateEdge() },
+);
+while (Date.now() < startAtMs) {
+  // spin until the shared start instant
+}
+const nowMs = Date.now();
+const result = recoverQueueParks(store, {
+  nowIso: new Date(nowMs).toISOString(),
+  nowMs,
+  context: { providerAvailable: true, leaseHeldRepositories: [] },
+  fenceToken: token,
+});
+console.log(
+  JSON.stringify(
+    result.ok
+      ? { ok: true, recovered: result.value.recovered, stuck: result.value.stuck }
+      : { ok: false, kind: result.kind, code: result.code },
+  ),
+);

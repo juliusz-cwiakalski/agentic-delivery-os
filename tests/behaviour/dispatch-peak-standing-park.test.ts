@@ -160,7 +160,7 @@ describe("TC-PEAK-038 the real mutating pass reports a stuck marker", () => {
           repository: "github.com/owner/repo",
           cause: "peak-window",
           conditionType: "provider-window",
-          condition: { type: "provider-window", expiresAt: "2026-11-12T06:30:00.000Z" },
+          condition: { type: "provider-window", expiresAt: "2026-11-12T07:00:00.000Z" },
           recheckMs: 60_000,
           evaluatedAt: "2026-11-12T06:00:00.000Z",
           recoveryState: "clear-observed",

@@ -1,0 +1,53 @@
+findings:
+  - category: design
+    materiality: useful
+    summary: "DEC-01 changes the no-arg fence for every group-scoped writer, not only park recovery: 35 no-arg acquireFence call sites under packages/*/src move from per-append transient root fences to a whole-pass hold, so state.lock.busy exposure and the crash window grow (an age-based 30 s stale fence at state/index.ts:862 pins every no-arg writer after a crashed holder; 8 s wait bound), fenceStatus().held observers (coordinator-loop.ts:1534, service-main.ts:279 and 431, commands/state.ts:585) observe held more often, a handle may transiently take a second directory in the opposite order (composition.ts:185-196), and GH-487's capability-handle choice (composition.ts:457-459, TDR-0092 C-2) is reversed without being named; PH-02 verify names only park and queue suites."
+    nonMaterialReason: "The ticket requires the atomic pass, DEC-01 states the serialization consequence, no proof obligation depends on the other call sites, and the PH-04 ts-aggregate gate runs the full battery; material only if a non-declared suite or caller is shown to break or to wait out the bound under the whole-pass hold."
+    path: packages/core/src/state/shard/composition.ts
+    line: 457
+    cites: [VFACT-01, API-01, DEC-01, OQ-02]
+  - category: contract
+    materiality: useful
+    summary: "DEC-02 reclassifies a clear-condition clear-observed marker from stuck to resumable, which changes consumers the contract neither states nor tests: evaluateClaimPreconditions refuses only stuck and active (queue-lease.ts:262-270), so a claim for a clear-condition marker whose recovery append failed in the same pass now proceeds (the claimQueueLease precheck runs before the fence at queue.ts:2371 and the in-fence re-read covers leases only; edge.ts claim runs recoverParksForMutation first), and under an active owner hold the read-only branch (queue.ts:3256-3275) no longer lists a clear-condition marker as stuck although nothing recovers it, which contradicts NG-03's unchanged owner-hold claim."
+    nonMaterialReason: "Material only if the ticket or an AC requires the claim to stay refused for a clear-condition marker with a failed recovery append; that path needs a transient append failure, the next pass recovers the marker, and a persistent failure also fails the claim's own lease append."
+    path: packages/core/src/domain/queue-park.ts
+    line: 151
+    cites: [API-02, API-03, DEC-02, NG-03, AC-03, AC-04]
+  - category: contract
+    materiality: useful
+    summary: "The queue.park-condition-stuck identity keeps text that describes only the cleared-without-recovery class, which after DEC-02 is no longer the not-clear class it still refuses: the error-table row (error-table.ts:1489-1497, summary 'A cleared park stayed active without a recovery record', remediation 'whose condition cleared without recovery, restore the recovery append path'), the CLI summary (edge.ts:8056 'park condition cleared without recovery'), the finding detail (queue-precedence.ts:619) and the unlisted spec mirror feature-result-contract.md:278 all tell an operator of a not-clear marker (window unexpired, provider unavailable, lease held) that its condition cleared."
+    nonMaterialReason: "Material only if the ticket or an AC requires accurate operator text for the not-clear class; the identity reuse is a stated non-goal (NG-01) and the dispatch message ('could not be recovered; stuck: ...') stays accurate."
+    path: packages/core/src/contracts/error-table.ts
+    line: 1489
+    cites: [NG-01, AC-04]
+  - category: contract
+    materiality: useful
+    summary: "goal.scope.in[2] says the clear-observed completion preserves clearObservedAt 'and the observation gap', but the specified mechanism overwrites observationGapMs with now minus the marker's evaluatedAt (the stall duration) through recoveredRecord (queue-park.ts:305-317) and the incident evidence (queue.ts:3321-3329), as the recovery-semantics note itself states; AC-03 and PROOF-03 require only a numeric-string gap, so the two readings cannot be arbitrated at review."
+    nonMaterialReason: "Material only if an AC or proof pinned the preserved original gap; the note defines the computation and no proof depends on the value."
+    path: packages/core/src/domain/queue-park.ts
+    line: 305
+    cites: [DEC-02, AC-03, PROOF-03]
+  - category: contract
+    materiality: cosmetic
+    summary: "PROOF-06 declares expectedOnBase red, but bun test tests/checks/doc-conformance.test.ts exits 0 on base (99 pass, 0 fail, run 2026-12-16) because the GH-545 assertions do not exist yet, and PH-04-S01 authors them after PH-03 has reconciled the pages, so the assertions are never observed red."
+    nonMaterialReason: "Cosmetic metadata: the suite still pins the reconciled statements once authored; material only if a red-first obligation were required for the doc proof."
+    path: tests/checks/doc-conformance.test.ts
+    cites: [PROOF-06, TC-06]
+  - category: fact
+    materiality: useful
+    summary: "The ticket's 'Observed evidence' block (group ledger sequence 80689, the 10:11:25Z marker, the manual recovery record) could not be reproduced from this lane: the host state root is opened only through the typed command that owns it and the incident predates this worktree; the mechanism was reproduced synthetically instead and no contract fact cites the block."
+    cites: [GH-545]
+  - category: process
+    materiality: useful
+    summary: "Flag add-on bookkeeping is incomplete: the irreversible owner gate is not materialized (jaiship blockers list GH-545 reports revision 0; brief change shows 'sign-off' unmet, due pr), the flags-and-rollback note says the PM materializes 'data and irreversible owner gates' although only the irreversible sign-off is owner-signable (change-brief.ts:206-209 and 246-283), and the thin-coverage 'characterization tests first' baseline (preflight commands gate pass at 55b9799f8; the six declared suites re-run green on base) is recorded in verify-and-tests without naming the add-on."
+    path: doc/changes/2026-12/2026-12-16--GH-545--queue-park-recovery-fence/chg-GH-545-contract.yaml
+  - category: process
+    materiality: useful
+    summary: "Tooling defect outside this change's scope, recorded once, a ticket must be filed: jaiship context bundle serves only the section index (buildContextBundle at packages/core/src/domain/context-bundle.ts:195-231 renders the sections for the hash and the measures but returns their names, and packages/cli/src/commands/context.ts:181-215 emits no content), so the one-call pre-code read is one bundle plus eight context get calls (brief change reports the read rate 200 percent over target), and the pre-code-reader mandatory set (packages/core/src/contracts/context-bundle.ts:70-79) omits notes, where the flags-and-rollback note lives."
+    path: packages/cli/src/commands/context.ts
+    line: 181
+  - category: process
+    materiality: useful
+    summary: "Tooling defect outside this change's scope, recorded once, a ticket must be filed: jaiship contract classify GH-545 proposes first-of-a-kind from history for the change's own contract path (packages/core/src/domain/flag-proposal.ts:221-223, 'no delivered change declared <contract path>'), a proposal every new change receives for its own artifact and one the flags-and-rollback note has to dismiss by hand."
+    path: packages/core/src/domain/flag-proposal.ts
+    line: 221
