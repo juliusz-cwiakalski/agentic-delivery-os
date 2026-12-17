@@ -1,15 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-542"
-revision: 7
+revision: 8
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-49c0c04a9ac55b1c79849850a7dbb481"
+  key: "idem-71b7086f6af029d8547600801f21f4f8"
   outcome: "applied"
-blockers:
-  - ref: 1
-    text: "PH-14-S06 blocked: jaiship build 526c3ddba enforces change.impact.undeclared; contract rev 50 has 89 undeclared pins across ~80 corpus paths (~6.5KB) but only 983B remains under the 262144B cap. Contract-author/PM must revise the contract (impactAnswers or declared paths plus size relief); coder path-sync cannot satisfy it within the cap."
-    owner: "pm"
-    due: "PH-14"
-    raisedAt: "2026-12-17T21:34:59.482Z"
+blockers: []
 questions: []
 decisions: []
