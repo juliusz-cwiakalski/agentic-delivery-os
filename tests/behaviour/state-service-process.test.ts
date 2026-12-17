@@ -32,6 +32,7 @@ import {
   stateServiceUnitName,
 } from "../../packages/core/src/app/state-service-supervisor";
 import type {
+  StateServiceEdgePort,
   StateServiceOperationRequest,
   StateStoreIdentity,
 } from "../../packages/core/src/contracts/index";
@@ -42,6 +43,8 @@ import {
   parseStateServiceLock,
   readStateServiceLock,
   releaseStateServiceLock,
+  stateServiceAvailability,
+  stateServiceLockLive,
 } from "../../packages/core/src/state/service/index";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 import {
@@ -53,6 +56,8 @@ import {
 import { runComposed, stateRootOf } from "../fixtures/state/shard-harness";
 import { SYNTHETIC_BRAND } from "../golden/helpers";
 
+const observedOwnStartMs = (): number => createNodeProcessPort().startTimeMs?.(process.pid) ?? 1;
+
 describe("TC-09 single instance and unit", () => {
   test("a second start is refused and the unit carries KillMode=process with no PartOf", () => {
     const root = mkdtempSync(join(tmpdir(), "gh489-process-"));
@@ -63,7 +68,7 @@ describe("TC-09 single instance and unit", () => {
       const first = {
         token: "lock-first",
         pid: process.pid,
-        processStartMs: 1,
+        processStartMs: observedOwnStartMs(),
         buildId: "build-a",
         acquiredAtMs: edge.now(),
       };
@@ -120,7 +125,7 @@ describe("TC-09 single instance and unit", () => {
       const acquired = acquireStateServiceLock(edge, lockPath, {
         token: "lock-live",
         pid: process.pid,
-        processStartMs: 1,
+        processStartMs: observedOwnStartMs(),
         buildId: "build-live",
         acquiredAtMs: edge.now(),
       });
@@ -142,7 +147,7 @@ describe("GH-542 lock scope member", () => {
       const scoped = {
         token: "lock-scoped",
         pid: process.pid,
-        processStartMs: 1,
+        processStartMs: observedOwnStartMs(),
         buildId: "build-scoped",
         acquiredAtMs: edge.now(),
         scope: "da0123456789abcd",
@@ -184,6 +189,145 @@ describe("GH-542 lock scope member", () => {
       ).toBeUndefined();
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("GH-542 lock liveness identity predicate", () => {
+  test("a live pid with a different recorded start time is stale and acquire replaces it", () => {
+    const root = mkdtempSync(join(tmpdir(), "gh542-lock-reused-"));
+    try {
+      chmodSync(root, 0o700);
+      const real = createNodeServiceEdge();
+      const edge: StateServiceEdgePort = {
+        ...real,
+        isProcessAlive: () => true,
+        processStartTimeMs: () => 1_000,
+      };
+      const lockPath = join(root, "state-service.lock");
+      edge.tryCreate(
+        lockPath,
+        `${JSON.stringify({
+          token: "stale-token",
+          pid: 4_242,
+          processStartMs: 999,
+          buildId: "old-build",
+          acquiredAtMs: 1,
+        })}\n`,
+      );
+      expect(stateServiceLockLive(edge, lockPath)).toBeUndefined();
+      expect(stateServiceAvailability(edge, lockPath)).toEqual({ live: false });
+      const acquired = acquireStateServiceLock(edge, lockPath, {
+        token: "fresh-token",
+        pid: process.pid,
+        processStartMs: 1_000,
+        buildId: "new-build",
+        acquiredAtMs: 2,
+      });
+      expect(acquired.state).toBe("acquired");
+      expect(readStateServiceLock(edge, lockPath)?.token).toBe("fresh-token");
+      expect(stateServiceAvailability(edge, lockPath).identified).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("an edge without a start-time capability reads a live pid as live but unidentified", () => {
+    const root = mkdtempSync(join(tmpdir(), "gh542-lock-capability-"));
+    try {
+      chmodSync(root, 0o700);
+      const real = createNodeServiceEdge();
+      const edge: StateServiceEdgePort = {
+        ...real,
+        isProcessAlive: () => true,
+      };
+      const lockPath = join(root, "state-service.lock");
+      const record = {
+        token: "live-ident",
+        pid: 4_243,
+        processStartMs: 1,
+        buildId: "build-a",
+        acquiredAtMs: 1,
+      };
+      edge.tryCreate(lockPath, `${JSON.stringify(record)}\n`);
+      expect(stateServiceAvailability(edge, lockPath)).toEqual({
+        live: true,
+        record,
+        identified: false,
+      });
+      expect(stateServiceLockLive(edge, lockPath)?.token).toBe("live-ident");
+      const second = acquireStateServiceLock(edge, lockPath, {
+        token: "second",
+        pid: process.pid,
+        processStartMs: observedOwnStartMs(),
+        buildId: "build-a",
+        acquiredAtMs: 2,
+      });
+      expect(second.state).toBe("held");
+      if (second.state === "held") expect(second.holder.token).toBe("live-ident");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("status reads a capability-gap holder as not running and stop answers noop with the manual remedy", async () => {
+    const base = tempHostRoot("capability-stop");
+    try {
+      const root = join(base, "root");
+      const hostRoot = join(base, "host");
+      for (const directory of [root, hostRoot]) {
+        mkdirSync(directory, { recursive: true, mode: 0o700 });
+        chmodSync(directory, 0o700);
+      }
+      const baseComposition = compositionForRoot(root, hostRoot);
+      const copy = { ...(baseComposition.edge as unknown as Record<string, unknown>) };
+      delete copy.processStartTimeMs;
+      const signals: string[] = [];
+      const edge: StateServiceEdgePort = {
+        ...(copy as unknown as StateServiceEdgePort),
+        isProcessAlive: (pid) => pid === 4_244,
+        signalProcess: (_pid, signal) => {
+          signals.push(signal);
+          return true;
+        },
+      };
+      edge.tryCreate(
+        baseComposition.lockPath,
+        `${JSON.stringify({
+          token: "cap-token",
+          pid: 4_244,
+          processStartMs: 1,
+          buildId: baseComposition.buildId,
+          acquiredAtMs: 1,
+          scope: daemonScopeDigest(root),
+        })}\n`,
+      );
+      const runtime = createStateServiceRuntime({ ...baseComposition, edge });
+      const status = await runtime.status();
+      expect("data" in status, JSON.stringify(status)).toBe(true);
+      if ("data" in status) {
+        expect(status.data.running).toBe(false);
+        expect(status.data.pid).toBeUndefined();
+      }
+      const stopped = await runtime.stop();
+      expect(stopped).toMatchObject({ data: { result: "noop", pid: 4_244 } });
+      const text = JSON.stringify(stopped).toLowerCase();
+      expect(text).toContain("4244");
+      expect(text).toMatch(/confirm|host process tools|stop it by/);
+      expect(text).toContain("state-service.lock");
+      expect(text).not.toContain("state service stop");
+      expect(signals).toEqual([]);
+      expect(readStateServiceLock(edge, baseComposition.lockPath)?.token).toBe("cap-token");
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("the node service edge exposes processStartTimeMs from the shared process start read", () => {
+    const edge = createNodeServiceEdge();
+    expect(typeof edge.processStartTimeMs).toBe("function");
+    if (process.platform === "linux") {
+      expect(edge.processStartTimeMs?.(process.pid)).toBe(observedOwnStartMs());
     }
   });
 });
@@ -699,7 +843,7 @@ describe("GH-542 composition arbitration under a live host lock", () => {
       const acquired = acquireStateServiceLock(createNodeServiceEdge(), compositionA.lockPath, {
         token: "foreign-lock",
         pid: process.pid,
-        processStartMs: 1,
+        processStartMs: observedOwnStartMs(),
         buildId: compositionA.buildId,
         acquiredAtMs: 1,
         scope: daemonScopeDigest(rootA),
@@ -748,7 +892,7 @@ describe("GH-542 composition arbitration under a live host lock", () => {
         const acquired = acquireStateServiceLock(createNodeServiceEdge(), compositionA.lockPath, {
           token: `${mode}-lock`,
           pid: process.pid,
-          processStartMs: 1,
+          processStartMs: observedOwnStartMs(),
           buildId: compositionA.buildId,
           acquiredAtMs: 1,
           ...(mode === "own" ? { scope: daemonScopeDigest(rootA) } : {}),
@@ -787,7 +931,7 @@ describe("GH-542 composition arbitration under a live host lock", () => {
       acquireStateServiceLock(createNodeServiceEdge(), compositionA.lockPath, {
         token: "own-a",
         pid: process.pid,
-        processStartMs: 1,
+        processStartMs: observedOwnStartMs(),
         buildId: compositionA.buildId,
         acquiredAtMs: 1,
         scope: daemonScopeDigest(rootA),

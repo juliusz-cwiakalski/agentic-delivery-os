@@ -34,6 +34,7 @@ import {
   recordResumeIntent,
   resolveDaemonSettings,
   runSupervisionCycle,
+  stateServiceAvailability,
   uninstallSupervisor,
 } from "@delivery-os/core";
 import {
@@ -80,6 +81,7 @@ import {
   type Result,
   STATE_SERVICE_LOCK_NAME,
   type StateRecord,
+  type StateServiceEdgePort,
   type StateServiceLockRecord,
   type StateStorePort,
   type SupervisorPort,
@@ -238,6 +240,11 @@ export type DaemonComposition = {
   readonly stateServiceSocketProbe?: () => Promise<
     { readonly ok: true; readonly root: string } | { readonly ok: false; readonly root?: string }
   >;
+  /**
+   * GH-542 D-1.9: the late-bound store's rebind, called inside a successful
+   * lifecycle ensure and only there so every holder sees the ensured service.
+   */
+  readonly rebindStateStore?: () => void;
   /**
    * The dispatch lane composition (GH-239 F-10): the harness session port, the
    * execution-environment descriptor, and the declared environment names. When
@@ -561,6 +568,17 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
   // checkout, so the unit must run where the checkout identity resolves.
   const workingDirectory = composition.workingDirectory;
   const stateServiceEdge = createNodeServiceEdge();
+  const serviceLockEdge = (() => {
+    const copy: Record<string, unknown> = { ...stateServiceEdge };
+    Reflect.deleteProperty(copy, "processStartTimeMs");
+    return {
+      ...(copy as unknown as StateServiceEdgePort),
+      isProcessAlive: (pid: number) => processPort.isAlive(pid),
+      ...(processPort.startTimeMs === undefined
+        ? {}
+        : { processStartTimeMs: (pid: number) => processPort.startTimeMs?.(pid) }),
+    } satisfies StateServiceEdgePort;
+  })();
   const stateServiceLockPath = `${stateDirectoryBinding}/${STATE_SERVICE_LOCK_NAME}`;
   type ServiceLockClassification =
     | { readonly kind: "none" }
@@ -570,24 +588,21 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
     | {
         readonly kind: "unknown";
         readonly record: StateServiceLockRecord;
-        readonly cause: "identity-unobservable" | "identity-mismatch" | "scope-absent";
+        readonly cause: "identity-unobservable" | "scope-absent";
       };
   const classifyServiceLock = (): ServiceLockClassification => {
-    const record = readStateServiceLock(stateServiceEdge, stateServiceLockPath);
+    const record = readStateServiceLock(serviceLockEdge, stateServiceLockPath);
     if (record === undefined) return { kind: "none" };
-    if (!processPort.isAlive(record.pid)) return { kind: "stale", record };
-    const observedStart = processPort.startTimeMs?.(record.pid);
-    if (observedStart === undefined) {
-      return { kind: "unknown", record, cause: "identity-unobservable" };
+    const current = stateServiceAvailability(serviceLockEdge, stateServiceLockPath);
+    if (!current.live || current.record === undefined) return { kind: "stale", record };
+    if (current.identified !== true) {
+      return { kind: "unknown", record: current.record, cause: "identity-unobservable" };
     }
-    if (observedStart !== record.processStartMs) {
-      return { kind: "unknown", record, cause: "identity-mismatch" };
+    if (current.record.scope === undefined) {
+      return { kind: "unknown", record: current.record, cause: "scope-absent" };
     }
-    if (record.scope === undefined) {
-      return { kind: "unknown", record, cause: "scope-absent" };
-    }
-    if (record.scope !== scope) return { kind: "foreign", record };
-    return { kind: "own", record };
+    if (current.record.scope !== scope) return { kind: "foreign", record: current.record };
+    return { kind: "own", record: current.record };
   };
   const serviceLockConflictDetail = (
     conflict:
@@ -595,7 +610,7 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
       | {
           readonly kind: "unknown";
           readonly record: StateServiceLockRecord;
-          readonly cause: "identity-unobservable" | "identity-mismatch" | "scope-absent";
+          readonly cause: "identity-unobservable" | "scope-absent";
         },
   ): string => {
     const holder = `pid ${conflict.record.pid}, build ${conflict.record.buildId}`;
@@ -613,13 +628,13 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
     }
     return (
       `the host state-service lock is held by a state service whose process identity cannot be established (${holder}); ` +
-      "run state service stop then retry"
+      "confirm the holder with the host's process tools, stop it by its pid, or remove " +
+      `${stateServiceLockPath} once it is gone`
     );
   };
   const rawLiveServiceLock = (): StateServiceLockRecord | undefined => {
-    const record = readStateServiceLock(stateServiceEdge, stateServiceLockPath);
-    if (record === undefined) return undefined;
-    return processPort.isAlive(record.pid) ? record : undefined;
+    const current = stateServiceAvailability(serviceLockEdge, stateServiceLockPath);
+    return current.live ? current.record : undefined;
   };
   const probeStateServiceSocket = async (): Promise<
     { readonly ok: true; readonly root: string } | { readonly ok: false }
@@ -707,6 +722,10 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
     }
     return { ok: true };
   };
+  const markStateServiceEnsured = (): { readonly ok: true } => {
+    composition.rebindStateStore?.();
+    return { ok: true };
+  };
   const stateServiceLifecycle =
     composition.stateServiceRuntime !== undefined &&
     composition.stateServiceSocketProbe !== undefined &&
@@ -730,7 +749,7 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
             if (existing.kind === "own" && existing.record.buildId === buildId) {
               const deadline = clock.nowMs() + SERVICE_START_TIMEOUT_MS;
               for (;;) {
-                if (await serviceReadyFor(buildId)) return { ok: true };
+                if (await serviceReadyFor(buildId)) return markStateServiceEnsured();
                 if (clock.nowMs() >= deadline) {
                   return {
                     ok: false,
@@ -794,7 +813,7 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
                 return { ok: false, code: diagnosis.code, detail: diagnosis.detail };
               }
               if (current.kind === "own" && current.record.buildId === buildId) {
-                if (await probeOwnServiceReady()) return { ok: true };
+                if (await probeOwnServiceReady()) return markStateServiceEnsured();
               }
               await clock.sleep(SERVICE_POLL_MS);
             }
@@ -1120,7 +1139,19 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
       degraded: runtime.state()?.degraded ?? [],
       mode: currentMode(),
     });
-    if (!read.ok) return failure("daemon.state-recovery-failed", read.path);
+    if (!read.ok) {
+      if (read.code === "state.service.unavailable") {
+        return failure("state.service.unavailable", read.path);
+      }
+      // The folded status read wraps a store refusal as its generic code; read
+      // the instance directly once on failure so a live unavailable service
+      // keeps its declared code, holder detail and remedy (GH-542 D-1.8).
+      const instance = readDaemonInstance(composition.store);
+      if (!instance.ok && instance.code === "state.service.unavailable") {
+        return failure("state.service.unavailable", instance.path);
+      }
+      return failure("daemon.state-recovery-failed", read.path);
+    }
     if (!live) return { data: { ...read.data, live: false } };
     if (!probed.reachable) return failure("daemon.socket-unreachable");
     if (read.data.heartbeat.state !== DAEMON_HEARTBEAT_STATES[0]) {
@@ -1350,7 +1381,11 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
         };
       }
       const instance = readDaemonInstance(composition.store);
-      if (!instance.ok) return failure("daemon.state-recovery-failed");
+      if (!instance.ok) {
+        return instance.code === "state.service.unavailable"
+          ? failure("state.service.unavailable", instance.path)
+          : failure("daemon.state-recovery-failed");
+      }
       const latest: DaemonInstanceRecord | undefined = instance.latest;
       if (
         latest === undefined ||

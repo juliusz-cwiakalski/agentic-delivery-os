@@ -41,6 +41,7 @@ import {
   createStateServiceEngine,
   createStateServiceGroupCommitWriter,
   loadVerifiedStateServiceEngine,
+  stateServiceDigest,
 } from "../../packages/core/src/state/service/index";
 
 const RECORDS = 240;
@@ -510,6 +511,25 @@ const seededParks = (
   return { composition, records, text, digest: digestOfText(text) };
 };
 
+const fnv1a64BigInt = (bytes: Uint8Array): string => {
+  let hash = 14695981039346656037n;
+  for (const byte of bytes) {
+    hash ^= BigInt(byte);
+    hash = (hash * 1099511628211n) & 0xffffffffffffffffn;
+  }
+  return hash.toString(16).padStart(16, "0");
+};
+
+const deterministicBytes = (length: number, seed: number): Uint8Array => {
+  let state = seed >>> 0;
+  const bytes = new Uint8Array(length);
+  for (let index = 0; index < length; index += 1) {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    bytes[index] = (state >>> 24) & 0xff;
+  }
+  return bytes;
+};
+
 const backupNameOfDigest = (digest: string): string => `migration-backup.default.${digest}.jsonl`;
 
 const markerOf = (composition: StateServiceComposition): Record<string, unknown> =>
@@ -954,4 +974,41 @@ describe("GH-542 PH-03 one verdict and extent-named verified backup", () => {
       rmSync(base, { recursive: true, force: true });
     }
   });
+});
+
+describe("GH-542 core digest identity and reported read cost", () => {
+  test("stateServiceDigest is 16-char lowercase hex FNV-1a byte-identical to BigInt on edge vectors and 64 random buffers", () => {
+    const encoder = new TextEncoder();
+    const mb16 = new Uint8Array(1 << 24);
+    for (let index = 0; index < mb16.length; index += 1) mb16[index] = index & 0xff;
+    const vectors: readonly Uint8Array[] = [
+      new Uint8Array(0),
+      Uint8Array.of(0x00),
+      Uint8Array.of(0xff),
+      encoder.encode("Zażółć gęślą jaźń — 多字节 UTF-8 😀"),
+      deterministicBytes(1 << 16, 7),
+      mb16,
+    ];
+    for (const vector of vectors) {
+      const actual = stateServiceDigest(vector);
+      expect(actual).toMatch(/^[0-9a-f]{16}$/);
+      expect(actual).toBe(fnv1a64BigInt(vector));
+    }
+    for (let index = 0; index < 64; index += 1) {
+      const bytes = deterministicBytes(index * 17, 0x9e3779b9 + index);
+      const actual = stateServiceDigest(bytes);
+      expect(actual).toMatch(/^[0-9a-f]{16}$/);
+      expect(actual).toBe(fnv1a64BigInt(bytes));
+    }
+    const base = mkdtempSync(join(tmpdir(), "gh542-digest-marker-"));
+    try {
+      const { composition, text, digest } = seededParks(base, [1, 2, 3]);
+      expect(digest).toMatch(/^[0-9a-f]{16}$/);
+      expect(digest).toBe(fnv1a64BigInt(encoder.encode(text)));
+      expect(digest).toBe(stateServiceDigest(encoder.encode(text)));
+      expect(composition.primaryRoot.length).toBeGreaterThan(0);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

@@ -295,6 +295,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "createStateServiceEngine",
     "loadComposedStateServiceEngine",
     "loadVerifiedStateServiceEngine",
+    "stateServiceDigest",
     "stateServiceKeyFamily",
   ],
   "core/src/state/service/client.ts": [

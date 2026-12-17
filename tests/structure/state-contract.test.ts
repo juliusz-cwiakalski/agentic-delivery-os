@@ -599,6 +599,18 @@ describe("GH-542 the state-service lock record carries an additive optional scop
   });
 });
 
+describe("GH-542 the state-service edge declares an optional start-time capability", () => {
+  test("processStartTimeMs is optional on the edge and the node edge implements it", async () => {
+    const source = readFileSync(
+      join(process.cwd(), "packages/core/src/contracts/state-service.ts"),
+      "utf8",
+    );
+    expect(source).toContain("readonly processStartTimeMs?: (pid: number) => number | undefined;");
+    const { createNodeServiceEdge } = await import("../../packages/adapters/src/service/index");
+    expect(typeof createNodeServiceEdge().processStartTimeMs).toBe("function");
+  });
+});
+
 describe("GH-518 the salvage and ensure surface and the one composition owner", () => {
   const sourceOf = (path: string): string => readFileSync(join(process.cwd(), path), "utf8");
 

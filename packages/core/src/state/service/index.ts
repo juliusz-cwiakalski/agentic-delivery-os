@@ -11,6 +11,7 @@ export {
   type StateServiceEngine,
   type StateServiceEngineOptions,
   type StateServiceVerifiedLoad,
+  stateServiceDigest,
   stateServiceKeyFamily,
 } from "./engine.js";
 export {

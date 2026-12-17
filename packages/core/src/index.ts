@@ -2433,6 +2433,7 @@ export {
   type StateServiceWriteResult,
   type StateServiceWriteTarget,
   stateServiceAvailability,
+  stateServiceDigest,
   stateServiceKeyFamily,
   stateServiceLockLive,
 } from "./state/service/index.js";

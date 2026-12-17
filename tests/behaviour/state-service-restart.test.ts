@@ -12,7 +12,7 @@
  * ledger (RFIND-27).
  */
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
@@ -38,7 +38,7 @@ import {
   type StateStoreIdentity,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
-import { verifyLedger } from "../../packages/core/src/state/ledger";
+import { buildRecord, serializeRecord, verifyLedger } from "../../packages/core/src/state/ledger";
 import {
   createStateServiceEngine,
   createStateServiceGroupCommitWriter,
@@ -46,6 +46,7 @@ import {
   encodeStateServiceFrame,
   encodeStateServiceSnapshot,
   loadStateServiceShard,
+  stateServiceDigest,
 } from "../../packages/core/src/state/service/index";
 
 const SNAPSHOT_AT = 2_000;
@@ -94,6 +95,8 @@ type ComposedHarness = {
   readonly ledgerBytesRead: () => number;
   readonly backupReadTexts: () => number;
   readonly backupReadFroms: () => number;
+  readonly backupBytesRead: () => number;
+  readonly readFromCalls: () => number;
   readonly extentReads: () => number;
 };
 
@@ -148,6 +151,8 @@ const buildComposedHarness = (input: {
     offsets: [] as number[],
     backupReadTexts: 0,
     backupReadFroms: 0,
+    backupBytes: 0,
+    readFromCalls: 0,
     extentReads: 0,
   };
   const counted: StateServiceEdgePort = {
@@ -161,8 +166,10 @@ const buildComposedHarness = (input: {
     },
     readFrom: (path, offset) => {
       const bytes = base.readFrom(path, offset);
+      counters.readFromCalls += 1;
       if (input.backupPath !== undefined && path === input.backupPath) {
         counters.backupReadFroms += 1;
+        counters.backupBytes += bytes.length;
       }
       if (path === input.ledgerPath) {
         counters.offsets.push(offset);
@@ -238,6 +245,8 @@ const buildComposedHarness = (input: {
     ledgerBytesRead: () => counters.bytes,
     backupReadTexts: () => counters.backupReadTexts,
     backupReadFroms: () => counters.backupReadFroms,
+    backupBytesRead: () => counters.backupBytes,
+    readFromCalls: () => counters.readFromCalls,
     extentReads: () => counters.extentReads,
   };
 };
@@ -964,4 +973,88 @@ describe("RFIND-20 the composed service drains a durable intent through the conc
       rmSync(base, { recursive: true, force: true });
     }
   });
+});
+
+/* ---------------- GH-542 reported read cost and digest bound -------------- */
+
+describe("GH-542 reported read cost over an 8 MiB migrated store", () => {
+  test("status performs two digest passes over the extent and backup within 1,000 ms", async () => {
+    const base = mkdtempSync(join(tmpdir(), "gh542-reported-8mib-"));
+    try {
+      const root = join(base, "shard");
+      const hostRoot = join(base, "host");
+      const edge = createNodeServiceEdge();
+      edge.ensurePrivateDirectory(root);
+      edge.ensurePrivateDirectory(hostRoot);
+      const ledgerPath = join(root, "ledger.default.jsonl");
+      const snapshotPath = join(root, "snapshot.default.json");
+      const markerPath = join(root, "migration.default.json");
+      const record = buildRecord("queue.entry", "queue.entries:GH-1800", 1, {
+        schema: "delivery.queue.entry.v1",
+        ref: "GH-1800",
+        repository: "github.com/acme/widgets",
+        repositoryRoot: "/tmp/acme-repo",
+        priority: 1,
+        recordedAt: "2026-12-15T10:00:00Z",
+        note: "x".repeat(8 * 1024 * 1024),
+      });
+      const text = serializeRecord(record);
+      writeFileSync(
+        join(root, "header.default.json"),
+        `${JSON.stringify({ schemaVersion: STATE_SCHEMA_VERSION })}\n`,
+        { mode: 0o600 },
+      );
+      writeFileSync(ledgerPath, text, { mode: 0o600 });
+      const expectedDigest = stateServiceDigest(new TextEncoder().encode(text));
+
+      const migrationHarness = buildComposedHarness({ root, hostRoot, ledgerPath, snapshotPath });
+      const migrated = await createStateServiceRuntime(migrationHarness.composition).migrate({
+        dryRun: false,
+      });
+      expect("data" in migrated, JSON.stringify(migrated)).toBe(true);
+      if ("error" in migrated) throw new Error(migrated.error.summary);
+      const marker = JSON.parse(readFileSync(markerPath, "utf8")) as {
+        readonly byteCount: number;
+        readonly recordCount: number;
+        readonly sourceDigest: string;
+        readonly backupPath: string;
+        readonly backupDigest: string;
+      };
+      expect(marker.sourceDigest).toBe(expectedDigest);
+      expect(marker.backupDigest).toBe(expectedDigest);
+      expect(marker.recordCount).toBe(1);
+      const backupPath = join(root, marker.backupPath);
+      expect(readFileSync(backupPath).equals(Buffer.from(text))).toBe(true);
+
+      const harness = buildComposedHarness({
+        root,
+        hostRoot,
+        ledgerPath,
+        snapshotPath,
+        markerByteCount: marker.byteCount,
+        backupPath,
+      });
+      const runtime = createStateServiceRuntime(harness.composition);
+      const startedAt = performance.now();
+      const status = await runtime.status();
+      const elapsedMs = performance.now() - startedAt;
+      expect("data" in status, JSON.stringify(status)).toBe(true);
+      if ("data" in status) expect(status.data.shard).toEqual({ state: "migrated" });
+      console.log(
+        `GH-542 reported status: ledger=${marker.byteCount}B ` +
+          `read=${elapsedMs.toFixed(1)}ms rate=${(elapsedMs / 8).toFixed(1)}ms/MiB`,
+      );
+      expect(elapsedMs).toBeLessThan(REPLAY_BOUND_MS);
+      expect(harness.readFromCalls()).toBe(2);
+      expect(harness.backupReadFroms()).toBe(1);
+      expect(harness.ledgerReadFromOffsets()).toEqual([0]);
+      expect(harness.ledgerReadTexts()).toBe(0);
+      expect(harness.backupReadTexts()).toBe(0);
+      expect(harness.ledgerBytesRead() + harness.backupBytesRead()).toBeLessThanOrEqual(
+        marker.byteCount + Buffer.byteLength(text),
+      );
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

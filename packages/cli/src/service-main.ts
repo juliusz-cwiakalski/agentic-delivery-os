@@ -33,6 +33,7 @@ import {
   type StateServiceEngine,
   startOutboxDrain,
   stateServiceAvailability,
+  stateServiceDigest,
 } from "@delivery-os/core";
 import {
   isCanonicalChangeRef,
@@ -65,6 +66,7 @@ import type {
   StateServiceMigrateData,
   StateServiceStatsData,
   StateServiceStatusData,
+  StateServiceStopData,
 } from "./commands/state-service.js";
 
 /** Everything the service runtime reads; no runtime call is composed here. */
@@ -668,20 +670,6 @@ const migrateShard = (composition: StateServiceComposition, dryRun: boolean): Mi
   };
 };
 
-/** The FNV-1a 64-bit digest of the verified ledger bytes (migration evidence). */
-const FNV_OFFSET_BASIS = 14695981039346656037n;
-const FNV_PRIME = 1099511628211n;
-const MASK_64 = 0xffffffffffffffffn;
-const ledgerTextDigest = (text: string): string => {
-  const bytes = new TextEncoder().encode(text);
-  let hash = FNV_OFFSET_BASIS;
-  for (const byte of bytes) {
-    hash ^= BigInt(byte);
-    hash = (hash * FNV_PRIME) & MASK_64;
-  }
-  return hash.toString(16).padStart(16, "0");
-};
-
 /** The composed source's byte size from sealed segment and ledger sizes alone. */
 const composedSourceByteSize = (composition: StateServiceComposition): number => {
   const stateEdge = composedStateEdge(composition);
@@ -724,22 +712,22 @@ const extentMatches = (
 ): boolean => {
   const stateEdge = composedStateEdge(composition);
   const storeDirectory = storeDirectoryOf(composition.ledgerPath);
-  const encoder = new TextEncoder();
   const chunks: Uint8Array[] = [];
   let remaining = marker.byteCount;
   for (const segment of listSealedSegments(stateEdge, storeDirectory)) {
     if (remaining <= 0) break;
-    const bytes = encoder.encode(composition.edge.readText(segment.path) ?? "");
+    const bytes = composition.edge.readFrom(segment.path, 0);
     const take = Math.min(remaining, bytes.length);
-    chunks.push(bytes.slice(0, take));
+    chunks.push(bytes.subarray(0, take));
     remaining -= take;
   }
   if (remaining > 0) {
     const activeBytes = composition.edge.exists(composition.ledgerPath)
-      ? encoder.encode(composition.edge.readText(composition.ledgerPath) ?? "")
+      ? composition.edge.readFrom(composition.ledgerPath, 0)
       : new Uint8Array(0);
-    chunks.push(activeBytes.slice(0, Math.min(remaining, activeBytes.length)));
-    remaining -= Math.min(remaining, activeBytes.length);
+    const take = Math.min(remaining, activeBytes.length);
+    chunks.push(activeBytes.subarray(0, take));
+    remaining -= take;
   }
   if (remaining !== 0) return false;
   const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
@@ -749,14 +737,20 @@ const extentMatches = (
     prefixBytes.set(chunk, offset);
     offset += chunk.length;
   }
-  let prefixText: string;
-  try {
-    prefixText = new TextDecoder("utf-8", { fatal: true }).decode(prefixBytes);
-  } catch {
-    return false;
+  let recordCount = 0;
+  let lineHasBytes = false;
+  for (const byte of prefixBytes) {
+    if (byte === 10) {
+      if (lineHasBytes) recordCount += 1;
+      lineHasBytes = false;
+    } else {
+      lineHasBytes = true;
+    }
   }
-  const recordCount = prefixText.split("\n").filter((line) => line.length > 0).length;
-  return recordCount === marker.recordCount && ledgerTextDigest(prefixText) === marker.sourceDigest;
+  if (lineHasBytes) recordCount += 1;
+  return (
+    recordCount === marker.recordCount && stateServiceDigest(prefixBytes) === marker.sourceDigest
+  );
 };
 
 /** Whether the marker's named backup still exists with its byte count and digest. */
@@ -778,13 +772,11 @@ const backupMatches = (
     return false;
   }
   const backupAbs = `${composition.primaryRoot}/${backupPath}`;
-  const backupText = composition.edge.exists(backupAbs)
-    ? composition.edge.readText(backupAbs)
-    : undefined;
-  if (backupText === undefined) return false;
+  if (!composition.edge.exists(backupAbs)) return false;
+  const backupBytes = composition.edge.readFrom(backupAbs, 0);
   return (
-    utf8Length(backupText) === marker.byteCount &&
-    ledgerTextDigest(backupText) === marker.backupDigest
+    backupBytes.length === marker.byteCount &&
+    stateServiceDigest(backupBytes) === marker.backupDigest
   );
 };
 
@@ -1232,11 +1224,8 @@ export const createStateServiceRuntime = (
   const ownAvailability = () => {
     const current = availability();
     if (!current.live || current.record === undefined) return { live: false as const };
+    if (current.identified !== true) return { live: false as const };
     if (current.record.scope !== ownScope) return { live: false as const };
-    const observed = createNodeProcessPort().startTimeMs?.(current.record.pid);
-    if (observed === undefined || observed !== current.record.processStartMs) {
-      return { live: false as const };
-    }
     return { live: true as const, record: current.record };
   };
 
@@ -1261,6 +1250,17 @@ export const createStateServiceRuntime = (
       if (!current.live || current.record === undefined) return { data: { result: "noop" } };
       if (current.record.pid === composition.edge.processId()) {
         return { data: { result: "noop", pid: current.record.pid } };
+      }
+      if (current.identified !== true) {
+        const result: StateServiceStopData & { readonly detail: string } = {
+          result: "noop",
+          pid: current.record.pid,
+          detail:
+            `the state service lock holder pid ${current.record.pid} cannot be verified; ` +
+            "confirm the holder with the host's process tools, stop it by its pid, or remove " +
+            `${composition.lockPath} once it is gone`,
+        };
+        return { data: result };
       }
       const signalled = composition.edge.signalProcess(current.record.pid, "SIGTERM");
       return signalled

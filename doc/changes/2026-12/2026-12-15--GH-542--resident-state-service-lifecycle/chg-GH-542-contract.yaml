@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-542"
-revision: 41
-generatedBy: "contract set@0.1.0"
+revision: 42
+generatedBy: "contract path-sync@0.1.0"
 title: "Own the resident state service lifecycle from the daemon, report it through the production doctor, and migrate once with a verified backup"
 kind: "fix"
 changeType: "fix"
@@ -704,6 +704,10 @@ work:
         - "tests/checks/ci-checks.test.ts"
         - "tests/structure/state-contract.test.ts"
         - "tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts"
+        - "packages/core/src/index.ts"
+        - "packages/core/src/state/service/index.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/behaviour/state-service-fallback.test.ts"
       steps:
         - id: "PH-14-S01"
           action: "Implement D-1.9/DEC-08: in createDaemonRuntime call stateService.ensure right after lock acquisition before appendDaemonInstance; on failure remove lock and return lifecycle refusal/detail writing nothing (no instance record/reconciliation/control server/acquired-then-released pair), delete end-of-start ensure block, keep releaseFailedStart later callers, keep runtime without port unchanged; production hands createDaemonCommandRuntime a forwarder over full StateStorePort surface with fixed identity (helper in existing file, no new source/export); stateServiceLifecycle.ensure ends with rebind(composeProductionStateStore(facts).store) on success and leaves target unchanged on failure so no holder keeps pre-ensure store; bound store uses in-process transport; core stays opaque; detached parent pre-spawn ensure stays idempotent."

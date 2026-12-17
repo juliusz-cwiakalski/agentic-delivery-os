@@ -3,6 +3,7 @@
  * and immediate stop without lane signals, and the state-first stop matrix.
  */
 import { describe, expect, test } from "bun:test";
+import { spawn } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -12,7 +13,6 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { createServer } from "node:net";
 import { join } from "node:path";
 import { createNodeProcessPort } from "../../packages/adapters/src/daemon/index";
 import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
@@ -49,11 +49,8 @@ import {
   type DaemonRecoveryPort,
   type DaemonSettings,
   type LaneExecutorPort,
-  STATE_PROTOCOL_VERSION,
   STATE_SCHEMA_VERSION,
   STATE_SERVICE_LOCK_NAME,
-  STATE_SERVICE_SOCKET_NAME,
-  type StateServiceFrame,
   type StateStoreIdentity,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
@@ -65,7 +62,6 @@ import {
   acquireStateServiceLock,
   createStateServiceEngine,
   createStateServiceGroupCommitWriter,
-  encodeStateServiceFrame,
   readStateServiceLock,
   releaseStateServiceLock,
 } from "../../packages/core/src/state/service/index";
@@ -702,7 +698,8 @@ const recordingProcess = (handlers: {
       return handlers.signal?.(pid, signal) ?? { ok: true };
     },
     isAlive: (pid) => handlers.isAlive?.(pid) ?? true,
-    startTimeMs: (pid) => handlers.startTimeMs?.(pid) ?? 1,
+    startTimeMs:
+      handlers.startTimeMs === undefined ? () => 1 : (pid) => handlers.startTimeMs?.(pid),
   };
   return { port, spawnRequests, signals };
 };
@@ -999,7 +996,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       expect(serviceLockOf(serviceComposition)?.token).toBe("silent-token");
       expect(existsSync(join(base.stateRoot, "daemon.lock"))).toBe(false);
       const instance = readDaemonInstance(store);
-      expect(instance.ok && instance.latest?.operation).toBe("released");
+      expect(instance.ok && instance.latest?.operation).toBeUndefined();
     } finally {
       removeRoot(base.root);
     }
@@ -1126,7 +1123,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       expect(serviceLockOf(serviceComposition)?.token).toBe("stuck-token");
       expect(existsSync(join(base.stateRoot, "daemon.lock"))).toBe(false);
       const instance = readDaemonInstance(store);
-      expect(instance.ok && instance.latest?.operation).toBe("released");
+      expect(instance.ok && instance.latest?.operation).toBeUndefined();
     } finally {
       removeRoot(base.root);
     }
@@ -1167,7 +1164,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       expect(counted.statusCalls()).toBe(0);
       expect(existsSync(join(base.stateRoot, "daemon.lock"))).toBe(false);
       const instance = readDaemonInstance(store);
-      expect(instance.ok && instance.latest?.operation).toBe("released");
+      expect(instance.ok && instance.latest?.operation).toBeUndefined();
     } finally {
       removeRoot(base.root);
     }
@@ -1225,7 +1222,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       expect(counted.statusCalls()).toBe(0);
       expect(existsSync(join(base.stateRoot, "daemon.lock"))).toBe(false);
       const instance = readDaemonInstance(store);
-      expect(instance.ok && instance.latest?.operation).toBe("released");
+      expect(instance.ok && instance.latest?.operation).toBeUndefined();
     } finally {
       removeRoot(base.root);
     }
@@ -1377,7 +1374,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       expect(existsSync(serviceComposition.snapshotPath)).toBe(false);
       expect(existsSync(join(base.stateRoot, "daemon.lock"))).toBe(false);
       const instance = readDaemonInstance(store);
-      expect(instance.ok && instance.latest?.operation).toBe("released");
+      expect(instance.ok && instance.latest?.operation).toBeUndefined();
     } finally {
       removeRoot(base.root);
     }
@@ -1451,7 +1448,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         }
         expect(existsSync(join(base.stateRoot, "daemon.lock"))).toBe(false);
         const instance = readDaemonInstance(store);
-        expect(instance.ok && instance.latest?.operation).toBe("released");
+        expect(instance.ok && instance.latest?.operation).toBeUndefined();
       } finally {
         removeRoot(base.root);
       }
@@ -1618,10 +1615,17 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
           const summary = started.error.summary ?? "";
           expect(summary).toContain("8101");
           expect(summary).toContain(entry.buildId);
-          expect(summary.toLowerCase()).toContain("state service stop");
-          expect(summary.toLowerCase()).toContain("retry");
-          if (entry.scope === "foreign" || entry.unobservable) {
-            expect(summary.toLowerCase()).toMatch(/another project|identif/);
+          if (entry.unobservable) {
+            expect(summary.toLowerCase()).toContain("identity cannot be established");
+            expect(summary.toLowerCase()).toMatch(/confirm|host process tools|stop it by/);
+            expect(summary.toLowerCase()).toContain("state-service.lock");
+            expect(summary.toLowerCase()).not.toContain("state service stop");
+          } else {
+            expect(summary.toLowerCase()).toContain("state service stop");
+            expect(summary.toLowerCase()).toContain("retry");
+          }
+          if (entry.scope === "foreign") {
+            expect(summary.toLowerCase()).toMatch(/another project|another root/);
           }
         }
         expect(processPort.spawnRequests).toHaveLength(0);
@@ -1629,17 +1633,18 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         expect(serviceLockOf(serviceComposition)?.token).toBe("holder-token");
         expect(existsSync(join(base.stateRoot, "daemon.lock"))).toBe(false);
         const instance = readDaemonInstance(store);
-        expect(instance.ok && instance.latest?.operation).toBe("released");
+        expect(instance.ok && instance.latest?.operation).toBeUndefined();
       } finally {
         removeRoot(base.root);
       }
     }
   });
 
-  test("a reused pid with a different start time is refused state.lock.busy naming the remedy and is never signalled", async () => {
+  test("a reused pid with a different start time is stale: replaced without signalling the old pid", async () => {
     const base = newLifecycleBase("gh542-reused-pid");
     try {
       const serviceComposition = buildServiceComposition(base.hostRoot, base.serviceRoot);
+      seedServiceLedger(serviceComposition, 1);
       writeServiceLock(serviceComposition, {
         token: "reused-token",
         pid: 8_202,
@@ -1647,11 +1652,33 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         buildId: LIFECYCLE_BUILD,
         acquiredAtMs: 1,
       });
+      const liveStart = 1_000;
+      const freshPid = 8_203;
+      const alive = new Set<number>([8_202, freshPid]);
       const processPort = recordingProcess({
-        spawn: () => ({ code: "daemon.state-recovery-failed" }),
-        isAlive: () => true,
-        startTimeMs: () => 1_000,
-        signal: () => ({ ok: true }),
+        spawn: () => {
+          writeServiceLock(serviceComposition, {
+            token: "fresh-token",
+            pid: freshPid,
+            processStartMs: liveStart,
+            buildId: LIFECYCLE_BUILD,
+            acquiredAtMs: 1,
+          });
+          return { pid: freshPid };
+        },
+        isAlive: (pid) => alive.has(pid),
+        startTimeMs: () => liveStart,
+        signal: (pid) => {
+          if (pid === freshPid) {
+            alive.delete(freshPid);
+            releaseStateServiceLock(
+              createNodeServiceEdge(),
+              serviceComposition.lockPath,
+              "fresh-token",
+            );
+          }
+          return { ok: true };
+        },
       });
       const real = createStateServiceRuntime(serviceComposition);
       const counted = serviceRuntimeWithCounters(real);
@@ -1664,17 +1691,13 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         processPort: processPort.port,
       });
       const started = await runtime.start({ foreground: false });
-      expect("error" in started).toBe(true);
-      if ("error" in started) {
-        expect(started.error.code).toBe("state.lock.busy");
-        const summary = started.error.summary ?? "";
-        expect(summary).toContain("8202");
-        expect(summary.toLowerCase()).toContain("state service stop");
-        expect(summary.toLowerCase()).toContain("retry");
-      }
-      expect(processPort.spawnRequests).toHaveLength(0);
-      expect(processPort.signals).toHaveLength(0);
-      expect(serviceLockOf(serviceComposition)?.token).toBe("reused-token");
+      expect("data" in started).toBe(true);
+      expect(processPort.spawnRequests).toHaveLength(1);
+      expect(processPort.signals.some((entry) => entry.pid === 8_202)).toBe(false);
+      expect(serviceLockOf(serviceComposition)?.token).toBe("fresh-token");
+      const stopped = await runtime.stop({ mode: "immediate" });
+      expect("data" in stopped).toBe(true);
+      expect(processPort.signals).toEqual([{ pid: freshPid, signal: "SIGTERM" }]);
       expect(existsSync(join(base.stateRoot, "daemon.lock"))).toBe(false);
     } finally {
       removeRoot(base.root);
@@ -1981,7 +2004,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
     const brand = resolved.value;
     const stateDirEnv = `${brand.environmentPrefix.replace(/_+$/u, "").toUpperCase()}_STATE_DIR`;
     const base = mkdtempSync(join(process.cwd(), "tmp/tmpdir/gh542-path-free-"));
-    let server: ReturnType<typeof createServer> | undefined;
+    let serverProcess: ReturnType<typeof spawn> | undefined;
     try {
       const repo = createRepository(base, "repo");
       const home = join(base, "home");
@@ -2028,65 +2051,44 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       if (definition === undefined) throw new Error("daemon is not mounted");
 
       const serviceBuildId = buildTokenOf(injectedBuildIdentity());
-      const socketPath = join(hostRoot, STATE_SERVICE_SOCKET_NAME);
+      const socketPath = join(hostRoot, "state-service.sock");
       const lockPath = join(hostRoot, STATE_SERVICE_LOCK_NAME);
-      const encode = (frame: StateServiceFrame): Uint8Array => {
-        const encoded = encodeStateServiceFrame(frame);
-        if (!encoded.ok) throw new Error(encoded.error.detail);
-        return encoded.value;
-      };
-      const helloReply = Buffer.from(
-        encode({
-          frame: "hello-reply",
-          requestId: 1,
-          reply: { version: STATE_PROTOCOL_VERSION, buildId: serviceBuildId, shards: [] },
-        }),
+      // The synchronous client exchange blocks this event loop, so the real
+      // state service runs in its own process while the production handler
+      // under test composes and probes with no PATH runtime.
+      let serverErr = "";
+      const startedService = spawn(
+        process.execPath,
+        [
+          join(process.cwd(), "packages", "cli", "bin", "jaiship.ts"),
+          "--json",
+          "state",
+          "service",
+          "start",
+          "--foreground",
+        ],
+        {
+          cwd: repo,
+          env: environment,
+          stdio: ["ignore", "ignore", "pipe"],
+        },
       );
-      const statusResponse = Buffer.from(
-        encode({
-          frame: "response",
-          requestId: 2,
-          operation: "status",
-          body: { root: stateRoot },
-        }),
-      );
-      let connections = 0;
-      server = createServer((socket) => {
-        connections += 1;
-        let buffer = Buffer.alloc(0);
-        let frames = 0;
-        let replied = false;
-        socket.on("data", (chunk) => {
-          buffer = Buffer.concat([buffer, chunk]);
-          for (;;) {
-            if (buffer.length < 4) return;
-            const declared = buffer.readUInt32BE(0);
-            if (buffer.length < 4 + declared) return;
-            buffer = buffer.subarray(4 + declared);
-            frames += 1;
-            if (frames >= 2 && !replied) {
-              replied = true;
-              socket.write(Buffer.concat([helloReply, statusResponse]));
-              return;
-            }
-          }
-        });
+      serverProcess = startedService;
+      startedService.stderr?.on("data", (chunk: Buffer) => {
+        serverErr += chunk.toString("utf8");
       });
-      await new Promise<void>((resolve, reject) => {
-        server?.once("error", reject);
-        server?.listen(socketPath, resolve);
-      });
-      const observedStart = createNodeProcessPort().startTimeMs?.(process.pid);
-      expect(observedStart).toBeDefined();
-      const acquired = acquireStateServiceLock(createNodeServiceEdge(), lockPath, {
-        token: "path-free-lock",
-        pid: process.pid,
-        processStartMs: observedStart ?? 1,
-        buildId: serviceBuildId,
-        acquiredAtMs: Date.now(),
-        scope: daemonScopeDigest(stateRoot),
-      });
-      expect(acquired.state).toBe("acquired");
+      const serviceDeadline = Date.now() + 10_000;
+      for (;;) {
+        const lock = readStateServiceLock(createNodeServiceEdge(), lockPath);
+        if (lock?.buildId === serviceBuildId && existsSync(socketPath)) break;
+        if (startedService.exitCode !== null) {
+          throw new Error(`fixture state service exited early: ${serverErr}`);
+        }
+        if (Date.now() >= serviceDeadline) {
+          throw new Error(`fixture state service did not start: ${serverErr}`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
 
       const outcome = (await definition.handler({
         command: "daemon",
@@ -2095,13 +2097,12 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
         positionals: ["start"],
         brand,
       } as never)) as { readonly data?: Record<string, unknown>; readonly error?: unknown };
-      expect(outcome.error).toBeUndefined();
+      expect(outcome.error, serverErr).toBeUndefined();
       expect(outcome.data).toBeDefined();
       expect(typeof outcome.data?.instance).toBe("object");
-      expect(connections).toBeGreaterThanOrEqual(1);
     } finally {
-      if (server !== undefined) {
-        await new Promise<void>((resolve) => server?.close(() => resolve()));
+      if (serverProcess !== undefined) {
+        serverProcess.kill("SIGKILL");
       }
       rmSync(base, { recursive: true, force: true });
     }

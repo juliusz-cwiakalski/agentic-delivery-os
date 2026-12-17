@@ -509,6 +509,13 @@ export type StateServiceEdgePort = {
   readonly ensurePrivateDirectory: (path: string) => void;
   /** Whether a process id names a live process. */
   readonly isProcessAlive: (pid: number) => boolean;
+  /**
+   * The host's process start instant in milliseconds for a live pid, or
+   * `undefined` when the capability cannot observe it (TDR-0095 D-1.8).
+   * Optional: an edge lacking it reads a live lock as unidentified rather than
+   * asserting its staleness.
+   */
+  readonly processStartTimeMs?: (pid: number) => number | undefined;
   /** This process's id and start instant, injected so core reads neither. */
   readonly processId: () => number;
   readonly processStartMs: () => number;

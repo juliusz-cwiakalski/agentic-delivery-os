@@ -392,9 +392,9 @@ import {
   spendChangeOutboxGapIsEmpty,
   spendChangeOutboxMissingSource,
   daemonScopeDigest,
-  readStateServiceLock,
   stateScopeEnvironmentName,
   stateScopeRoots,
+  stateServiceAvailability,
   suiteMapReadOfDocument,
   type TelemetryAttributionSubstrates,
   type TelemetryClaimedIdentity,
@@ -913,24 +913,37 @@ export const composeProductionStateStore = (
   const serviceLockPath = `${facts.hostRoot}/${STATE_SERVICE_LOCK_NAME}`;
   const serviceSocketPath = `${facts.hostRoot}/${STATE_SERVICE_SOCKET_NAME}`;
   const serviceEdge = createNodeServiceEdge();
-  const lockRecord = readStateServiceLock(serviceEdge, serviceLockPath);
-  const serviceLockLive = lockRecord !== undefined && serviceEdge.isProcessAlive(lockRecord.pid);
+  const availability = stateServiceAvailability(serviceEdge, serviceLockPath);
+  const lockRecord = availability.record;
+  const serviceLockLive = availability.live && lockRecord !== undefined;
+  const identified = availability.identified === true;
   const ownScope = daemonScopeDigest(facts.identity.stateDirectory);
-  const lockServedRoot: "own" | "foreign" | "unknown" | undefined =
-    lockRecord === undefined || !serviceLockLive
-      ? undefined
-      : lockRecord.scope === undefined
-        ? "unknown"
-        : lockRecord.scope === ownScope
-          ? "own"
-          : "foreign";
+  const servedRootOf = (record: NonNullable<typeof lockRecord>): "own" | "foreign" | "unknown" =>
+    record.scope === undefined ? "unknown" : record.scope === ownScope ? "own" : "foreign";
+  const servedRootPhrase = (root: "own" | "foreign" | "unknown"): string =>
+    root === "own"
+      ? "this root"
+      : root === "foreign"
+        ? "another project root"
+        : "an unidentified project root";
+  const lockServedRoot = lockRecord === undefined ? undefined : servedRootOf(lockRecord);
+  const identifiedHolderDetail = (record: NonNullable<typeof lockRecord>): string =>
+    `the state service (pid ${record.pid}, build ${record.buildId}) holds a live lock for ` +
+    `${servedRootPhrase(servedRootOf(record))}; it did not answer on its socket; ` +
+    "run state service stop then retry";
+  const unidentifiedHolderDetail = (record: NonNullable<typeof lockRecord>): string =>
+    `the state service (pid ${record.pid}, build ${record.buildId}) holds a live lock for ` +
+    `${servedRootPhrase(servedRootOf(record))}; its process identity cannot be verified; ` +
+    `confirm the holder with the host's process tools, stop it by its pid, or remove ` +
+    `${serviceLockPath} once it is gone`;
   const serviceClientIdentity = {
     pid: facts.processId,
     processStartMs: facts.processStartMs,
     buildId: facts.buildId,
   };
+  const unidentified = serviceLockLive && !identified;
   const serviceTransport =
-    serviceLockLive && !facts.noService && lockServedRoot !== "foreign"
+    serviceLockLive && identified && !facts.noService && lockServedRoot !== "foreign"
       ? (() => {
           try {
             return (
@@ -955,8 +968,9 @@ export const composeProductionStateStore = (
           transport: serviceTransport,
           client: serviceClientIdentity,
         }).probe();
-  const servedRoot: "own" | "foreign" | "unknown" | undefined =
-    probe !== undefined
+  const servedRoot: "own" | "foreign" | "unknown" | undefined = unidentified
+    ? "unknown"
+    : probe !== undefined
       ? probe.root === facts.identity.stateDirectory
         ? "own"
         : "foreign"
@@ -967,6 +981,12 @@ export const composeProductionStateStore = (
     reachable: probe !== undefined && probe.root === facts.identity.stateDirectory,
     ...(servedRoot === undefined ? {} : { servedRoot }),
   });
+  const unavailableDetail =
+    decision.kind !== "unavailable" || lockRecord === undefined
+      ? undefined
+      : unidentified
+        ? unidentifiedHolderDetail(lockRecord)
+        : identifiedHolderDetail(lockRecord);
   const store: StateStorePort =
     decision.kind === "service" && serviceTransport !== undefined
       ? createStateServiceClient({
@@ -975,11 +995,10 @@ export const composeProductionStateStore = (
           client: serviceClientIdentity,
         })
       : decision.kind === "unavailable"
-        ? createUnavailableStateStore(facts.identity)
+        ? createUnavailableStateStore(facts.identity, unavailableDetail)
         : facts.offline();
   return { store, decision };
 };
-
 const trimTrailingSeparators = (path: string): string => path.replace(/[\\/]+$/u, "");
 
 /** The user configuration root the supervisor adapter writes the unit under. */
@@ -1708,6 +1727,67 @@ const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePor
     ...(verifyShards === undefined
       ? {}
       : { verifyShards: (selector?: string) => verifyShards(selector) }),
+  };
+};
+
+/**
+ * The daemon's late-bound state-store forwarder (GH-542 D-1.9): one object with
+ * one fixed identity over the full StateStorePort surface whose target the
+ * lifecycle adapter rebinds inside a successful ensure and only there, so every
+ * holder of the daemon's store sees the ensured service (no holder keeps the
+ * pre-ensure store).
+ */
+const createLateBoundStateStore = (
+  identity: StateStoreIdentity,
+  initialTarget: StateStorePort,
+): { readonly store: StateStorePort; readonly rebind: (next: StateStorePort) => void } => {
+  let target = initialTarget;
+  const current = (): StateStorePort => target;
+  const unsupported = () => ({
+    ok: false as const,
+    error: {
+      kind: "state" as const,
+      code: "state.level.unsupported" as const,
+      consequence: "not_landed" as const,
+      location: { path: identity.stateDirectory },
+    },
+  });
+  const store: StateStorePort = {
+    identity,
+    read: (request) => current().read(request),
+    readRecords: (prefix) => current().readRecords(prefix),
+    append: (handle, request) => current().append(handle, request),
+    appendBatch: (handle, requests) => {
+      const port = current();
+      return port.appendBatch === undefined ? unsupported() : port.appendBatch(handle, requests);
+    },
+    replaceDocument: (handle, request) => current().replaceDocument(handle, request),
+    acquireFence: (token, workItemRef) =>
+      workItemRef === undefined
+        ? current().acquireFence(token)
+        : current().acquireFence(token, workItemRef),
+    releaseFence: (handle) => current().releaseFence(handle),
+    fenceStatus: () => current().fenceStatus(),
+    recoverFence: (token) => current().recoverFence(token),
+    checkIntegrity: () => current().checkIntegrity(),
+    verifyShards: (selector) => {
+      const port = current();
+      return port.verifyShards === undefined ? unsupported() : port.verifyShards(selector);
+    },
+    repairTornTail: () => current().repairTornTail(),
+    salvage: (handle) => current().salvage(handle),
+    salvagePreview: () => {
+      const port = current();
+      return port.salvagePreview === undefined ? unsupported() : port.salvagePreview();
+    },
+    readStoreArtifact: (request) => current().readStoreArtifact(request),
+    ensureStoreArtifact: (request) => current().ensureStoreArtifact(request),
+  };
+  return {
+    store,
+    rebind: (next: StateStorePort) => {
+      target = next;
+    },
   };
 };
 
@@ -3443,7 +3523,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       schemaVersion: STATE_SCHEMA_VERSION,
       stateDirectory,
     };
-    const serviceComposition = composeProductionStateStore({
+    const productionStoreFacts: ProductionStateStoreFacts = {
       identity: storeIdentity,
       hostRoot,
       noService: invocation?.noService === true,
@@ -3466,13 +3546,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             telemetry: telemetrySink,
           }),
         ),
-    });
-    const serviceDecision = serviceComposition.decision;
+    };
+    const serviceComposition = composeProductionStateStore(productionStoreFacts);
+    let serviceDecision = serviceComposition.decision;
     const openedStore = serviceComposition.store;
+    const lateBoundStore = createLateBoundStateStore(storeIdentity, openedStore);
     let stateStoreUsed = false;
-    const store = trackStateStore(facts.stateStoreWrap?.(openedStore) ?? openedStore, () => {
-      stateStoreUsed = true;
-    });
+    const store = trackStateStore(
+      facts.stateStoreWrap?.(lateBoundStore.store) ?? lateBoundStore.store,
+      () => {
+        stateStoreUsed = true;
+      },
+    );
     const serviceBuildId = buildTokenOf(injectedBuildIdentity());
     // GH-489 PH-02: the resident state-service runtime, composed once so the
     // state family, the daemon lifecycle adapter and the visibility readers
@@ -3720,6 +3805,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         buildId: serviceBuildId,
         stateServiceRuntime,
         stateServiceSocketProbe,
+        rebindStateStore: () => {
+          const recomposed = composeProductionStateStore(productionStoreFacts);
+          lateBoundStore.rebind(recomposed.store);
+          serviceDecision = recomposed.decision;
+        },
         ...(supervisorConfigDirectory === undefined ? {} : { supervisorConfigDirectory }),
         ...(facts.processId === undefined ? {} : { pid: facts.processId }),
         ...(facts.signalHost === undefined ? {} : { signalHost: facts.signalHost }),
