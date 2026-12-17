@@ -87,7 +87,9 @@ describe("TC-BOARD-001 four-section board", () => {
       const run = await board.run([], { json: false });
       expect(run.stdout).toContain("observed-empty");
       expect(
-        run.stdout.split("\n").filter((line) => /^(LANES|HELD|GATES|ASKS|ACTIONS|PARKED)/u.test(line)),
+        run.stdout
+          .split("\n")
+          .filter((line) => /^(LANES|HELD|GATES|ASKS|ACTIONS|PARKED)/u.test(line)),
       ).toHaveLength(6);
     } finally {
       board.cleanup();

@@ -378,7 +378,9 @@ describe("GH-568 TC-11 ci-waiver refusal reuses merge.waiver-unauthorized with a
       projectionClass: "user-validation",
     });
     expect(projectExitCode(row.projectionClass)).toBe(1);
-    expect(ERROR_TABLE.filter((entry) => entry.code === "merge.waiver-unauthorized")).toHaveLength(1);
+    expect(ERROR_TABLE.filter((entry) => entry.code === "merge.waiver-unauthorized")).toHaveLength(
+      1,
+    );
     expect(ERROR_TABLE.filter((entry) => entry.domainKind === "merge")).toHaveLength(15);
     expect(classifyThrown({ kind: "merge", code: "merge.waiver-unauthorized" }).code).toBe(
       "merge.waiver-unauthorized",
@@ -397,10 +399,7 @@ describe("GH-568 TC-11 ci-waiver refusal reuses merge.waiver-unauthorized with a
     ]);
     expect(MERGE_WAIVER_REFUSAL_REASONS).toHaveLength(7);
     expect(new Set(MERGE_WAIVER_REFUSAL_REASONS).size).toBe(7);
-    const domain = readFileSync(
-      join(ROOT, "packages/core/src/domain/merge-waiver.ts"),
-      "utf8",
-    );
+    const domain = readFileSync(join(ROOT, "packages/core/src/domain/merge-waiver.ts"), "utf8");
     expect(domain).toContain('export type { MergeWaiverRefusalReason } from "#contracts";');
     expect(domain).not.toContain("export type MergeWaiverRefusalReason =");
   });

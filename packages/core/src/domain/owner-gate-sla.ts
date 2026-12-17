@@ -500,11 +500,7 @@ const heldChecks = (checks: readonly string[]): readonly string[] => {
   return bounded;
 };
 
-const heldRow = (
-  repository: string,
-  fact: BoardHeldFact,
-  nowMs: number,
-): BoardHeldRow => {
+const heldRow = (repository: string, fact: BoardHeldFact, nowMs: number): BoardHeldRow => {
   const ref = fact.ref ?? fact.changeRef ?? "";
   const heldSince = boundedText(fact.heldSince, BOARD_MAX_UNTIL_CHARS);
   const parsed = Date.parse(heldSince);

@@ -61,11 +61,13 @@ const failingCiCheckRuns = (): ReturnType<typeof baseCheckRuns> => {
   };
 };
 
-const ciWaiverFlags = (overrides: Partial<{
-  authorizer: string | undefined;
-  reason: string | undefined;
-  fixTicket: string | undefined;
-}> = {}): string[] => {
+const ciWaiverFlags = (
+  overrides: Partial<{
+    authorizer: string | undefined;
+    reason: string | undefined;
+    fixTicket: string | undefined;
+  }> = {},
+): string[] => {
   const authorizer = "authorizer" in overrides ? overrides.authorizer : "reviewer-principal";
   const reason = "reason" in overrides ? overrides.reason : "systemic CI failure";
   const fixTicket = "fixTicket" in overrides ? overrides.fixTicket : "GH-900";
@@ -513,10 +515,7 @@ describe("GH-568 TC-05 ci-green waiver policy, refusals and additive record", ()
         "https://github.com/owner/repo/issues/900",
         "900",
       ]) {
-        const result = await harness.run([
-          harness.ref,
-          ...ciWaiverFlags({ fixTicket: bad }),
-        ]);
+        const result = await harness.run([harness.ref, ...ciWaiverFlags({ fixTicket: bad })]);
         expect(result.exitCode, JSON.stringify(bad)).toBe(1);
         expect(errorOf(result)?.code, JSON.stringify(bad)).toBe("input.value.rejected");
         expect(harness.waivers()).toHaveLength(0);
@@ -546,9 +545,13 @@ describe("GH-568 TC-05 ci-green waiver policy, refusals and additive record", ()
       harness.seedVerification(verificationRecord({ verifiedAt: isoAt(-2 * MINUTE) }));
       const result = await harness.run([harness.ref, ...ciWaiverFlags(), "--dry-run"]);
       expect(result.exitCode, result.stderr).toBe(0);
-      const authorizations = (result.envelope?.data as {
-        readonly authorizations?: readonly Record<string, unknown>[];
-      } | undefined)?.authorizations;
+      const authorizations = (
+        result.envelope?.data as
+          | {
+              readonly authorizations?: readonly Record<string, unknown>[];
+            }
+          | undefined
+      )?.authorizations;
       expect(authorizations?.[0]).toMatchObject({
         gateId: "ci-green",
         authorized: true,

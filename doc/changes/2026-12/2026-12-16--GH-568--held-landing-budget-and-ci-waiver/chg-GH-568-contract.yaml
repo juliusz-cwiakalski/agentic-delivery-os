@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-568"
-revision: 26
+revision: 27
 generatedBy: "contract path-sync@0.1.0"
 title: "A held landing has a time budget and a non-own CI failure can be waived with a fix-ticket record"
 kind: "feature"
@@ -554,6 +554,7 @@ work:
         - "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md"
         - "doc/spec/features/feature-workflow-family.md"
         - "doc/spec/features/feature-dispatch-engine.md"
+        - "doc/spec/features/feature-steer.md"
       steps:
         - id: "PH-07-S01"
           action: "State held budget, evaluated head, PR-tail push bounded CI wait in lane.ci-wait and budget wait in merge.held-landing-budget, eligibility and concrete gate-verification/workflow-start records, classifier derivation, check-name and episode-level flaky granularity, 4/3/9 MERGE_EVIDENCE_MAX_REQUESTS 16 allocation, HELD_EVIDENCE_REFRESH_MS 300000 cache, provider workflow-run reader, held routing and additive waiver refusal tokens/fields in merge, verify-gates, state-layer, result-contract, config-layer, event-taxonomy and provider-client-seeds pages and merge/verify-gates/push references; state the push wait and evaluator call in workflow, push, verify-gates references and feature-workflow-family."

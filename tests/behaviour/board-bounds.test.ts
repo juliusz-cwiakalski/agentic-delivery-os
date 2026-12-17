@@ -206,7 +206,6 @@ describe("TC-BOARD-082 omission arithmetic", () => {
   });
 });
 
-
 describe("GH-568 board held bounds", () => {
   test("the held row cap and human cap count every drop and mark it", async () => {
     const heldLandings = Array.from({ length: BOARD_MAX_HELD + 1 }, (_, index) =>
@@ -216,13 +215,15 @@ describe("GH-568 board held bounds", () => {
       }),
     );
     const board = createBoardHarness({
-      repositories: [{ key: "repository-a", gates: [], lanes: [], asks: [], parks: [], heldLandings }],
+      repositories: [
+        { key: "repository-a", gates: [], lanes: [], asks: [], parks: [], heldLandings },
+      ],
     });
     try {
       const json = await board.run([], { json: true });
       const data = boardData(json);
-      expect((data?.held as readonly unknown[]).length).toBe(BOARD_MAX_HELD);
-      expect((data?.omittedBySection as Record<string, number>).held).toBe(1);
+      expect(((data?.held ?? []) as readonly unknown[]).length).toBe(BOARD_MAX_HELD);
+      expect((data?.omittedBySection as Record<string, number> | undefined)?.held).toBe(1);
       expect(data?.omitted).toBe(1);
       expect(data?.truncated).toBe(true);
       const human = await board.run([], { json: false });

@@ -385,7 +385,6 @@ describe("GH-412 F-1 the board join reads each project's own store", () => {
   });
 });
 
-
 describe("GH-568 board HELD section", () => {
   test("renders HELD immediately after LANES with live age, class and checks", async () => {
     const board = createBoardHarness({
@@ -417,7 +416,7 @@ describe("GH-568 board HELD section", () => {
         failingChecks: ["CI / test"],
         failureClass: "own",
       });
-      expect((data?.omittedBySection as Record<string, number>).held).toBe(0);
+      expect((data?.omittedBySection as Record<string, number> | undefined)?.held).toBe(0);
       const human = await board.run([], { json: false });
       const lines = human.stdout.trimEnd().split("\n");
       const labels = lines
@@ -442,7 +441,12 @@ describe("GH-568 board HELD section", () => {
           asks: [],
           parks: [],
           heldLandings: [
-            heldLanding({ ref: "GH-3010", changeRef: "GH-3010", status: "cleared", state: undefined }),
+            heldLanding({
+              ref: "GH-3010",
+              changeRef: "GH-3010",
+              status: "cleared",
+              state: undefined,
+            }),
           ],
         },
       ],
@@ -452,7 +456,9 @@ describe("GH-568 board HELD section", () => {
       const run = await board.run([], { json: true });
       expect(run.exitCode).toBe(0);
       expect((boardData(run)?.held ?? []) as readonly unknown[]).toEqual([]);
-      expect((boardData(run)?.omittedBySection as Record<string, number>).held).toBe(0);
+      expect((boardData(run)?.omittedBySection as Record<string, number> | undefined)?.held).toBe(
+        0,
+      );
       expect(board.recorder.calls).toEqual([]);
     } finally {
       board.cleanup();

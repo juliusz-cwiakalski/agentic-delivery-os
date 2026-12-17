@@ -190,12 +190,7 @@ describe("TC-ENGINE-050 the production dry run is real, declared, and honest", (
         .slice(0, branch.indexOf("} as const satisfies"))
         .matchAll(/^\s{4}"?([a-z-]+)"?: \{/gmu),
     ].map((match) => match[1]);
-    expect(keys).toEqual([
-      "gate-freshness",
-      "gates",
-      "deploy-expectations",
-      "held-landing-budget",
-    ]);
+    expect(keys).toEqual(["gate-freshness", "gates", "deploy-expectations", "held-landing-budget"]);
     for (const forbidden of ["owner-principal", "branch-name", "base-ref"]) {
       expect(catalog).not.toContain(forbidden);
     }
@@ -2100,57 +2095,59 @@ const seedCiFailureVerification = (harness: MergeProductionHarness): void => {
   if (!appended.ok) throw new Error(`ci failure seed refused: ${appended.error.code}`);
 };
 
-const ciWaiverReply = (
-  mode: CiWaiverReplyMode,
-  fallback: (url: string) => MergeProviderReply,
-  events?: string[],
-): ((url: string) => MergeProviderReply) => (url) => {
-  if (url.endsWith("/merge")) events?.push("provider:land");
-  if (url.includes("/issues/900/comments")) {
-    events?.push("provider:comment");
-    return mode.commentStatus >= 400
-      ? { status: mode.commentStatus, body: { message: "synthetic comment write failure" } }
-      : { status: 201, body: { id: 501, body: "listing" } };
-  }
-  if (url.includes("/actions/runs")) {
-    return { status: 200, body: { total_count: 0, workflow_runs: [] } };
-  }
-  if (url.includes("/check-runs")) {
-    const failingName = mode.failingCheckName ?? "CI / test";
-    if (url.includes(mode.headSha)) {
+const ciWaiverReply =
+  (
+    mode: CiWaiverReplyMode,
+    fallback: (url: string) => MergeProviderReply,
+    events?: string[],
+  ): ((url: string) => MergeProviderReply) =>
+  (url) => {
+    if (url.endsWith("/merge")) events?.push("provider:land");
+    if (url.includes("/issues/900/comments")) {
+      events?.push("provider:comment");
+      return mode.commentStatus >= 400
+        ? { status: mode.commentStatus, body: { message: "synthetic comment write failure" } }
+        : { status: 201, body: { id: 501, body: "listing" } };
+    }
+    if (url.includes("/actions/runs")) {
+      return { status: 200, body: { total_count: 0, workflow_runs: [] } };
+    }
+    if (url.includes("/check-runs")) {
+      const failingName = mode.failingCheckName ?? "CI / test";
+      if (url.includes(mode.headSha)) {
+        return {
+          status: 200,
+          body: {
+            check_runs: [
+              { id: 7101, name: failingName, status: "completed", conclusion: "failure" },
+              { id: 7102, name: "CI / lint", status: "completed", conclusion: "success" },
+            ],
+          },
+        };
+      }
+      if (mode.baseFailsSameName) {
+        return {
+          status: 200,
+          body: {
+            check_runs: [
+              { id: 7201, name: failingName, status: "completed", conclusion: "failure" },
+              { id: 7202, name: "CI / lint", status: "completed", conclusion: "success" },
+            ],
+          },
+        };
+      }
       return {
         status: 200,
         body: {
           check_runs: [
-            { id: 7101, name: failingName, status: "completed", conclusion: "failure" },
-            { id: 7102, name: "CI / lint", status: "completed", conclusion: "success" },
+            { id: 7301, name: "CI / test", status: "completed", conclusion: "success" },
+            { id: 7302, name: "CI / lint", status: "completed", conclusion: "success" },
           ],
         },
       };
     }
-    if (mode.baseFailsSameName) {
-      return {
-        status: 200,
-        body: {
-          check_runs: [
-            { id: 7201, name: failingName, status: "completed", conclusion: "failure" },
-            { id: 7202, name: "CI / lint", status: "completed", conclusion: "success" },
-          ],
-        },
-      };
-    }
-    return {
-      status: 200,
-      body: {
-        check_runs: [
-          { id: 7301, name: "CI / test", status: "completed", conclusion: "success" },
-          { id: 7302, name: "CI / lint", status: "completed", conclusion: "success" },
-        ],
-      },
-    };
-  }
-  return fallback(url);
-};
+    return fallback(url);
+  };
 
 const ciWaiverArgs = (extra: readonly string[] = []): readonly string[] => [
   "merge",

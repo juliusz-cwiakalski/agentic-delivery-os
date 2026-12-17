@@ -100,7 +100,8 @@ type PortsFixtureOptions = {
 const portsFixture = (options: PortsFixtureOptions = {}) => {
   const records = options.records ?? [];
   const appended: MergeHeldLandingRecord[] = [];
-  const appendedQuestions: import("../../packages/core/src/contracts/index").BlockerQuestionRecord[] = [];
+  const appendedQuestions: import("../../packages/core/src/contracts/index").BlockerQuestionRecord[] =
+    [];
   const calls = {
     checkRuns: [] as string[],
     openRequests: 0,
@@ -606,7 +607,12 @@ describe("GH-568 held-landing evaluator pass and recorded ci-green failure hook"
     expect(questionText).toContain("CI / test");
 
     const repeat = await evaluateHeldLanding(
-      { changeRef: "GH-568", nowMs: HELD_NOW + MINUTE, nowIso: heldIsoAt(MINUTE), budgetSeconds: 0 },
+      {
+        changeRef: "GH-568",
+        nowMs: HELD_NOW + MINUTE,
+        nowIso: heldIsoAt(MINUTE),
+        budgetSeconds: 0,
+      },
       budgetZero.ports,
     );
     expect(repeat.outcome).toBe("cache-fresh");

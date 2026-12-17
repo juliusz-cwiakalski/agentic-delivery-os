@@ -251,11 +251,7 @@ const isHeldLanding = (value: unknown): value is MergeHeldLandingRecord => {
   if (!isNonEmptyString(value.headSha)) return false;
   if (!isNonEmptyString(value.heldSince)) return false;
   if (!isNonEmptyString(value.observedAt)) return false;
-  if (
-    typeof value.ageMs !== "number" ||
-    !Number.isFinite(value.ageMs) ||
-    value.ageMs < 0
-  )
+  if (typeof value.ageMs !== "number" || !Number.isFinite(value.ageMs) || value.ageMs < 0)
     return false;
   if (
     typeof value.budgetSeconds !== "number" ||

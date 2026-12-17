@@ -488,7 +488,10 @@ describe("GH-568 workflow-run evidence normalization and bounded allocation", ()
           jobs: [{ name: "test", status: "completed", conclusion: "failure" }],
         };
       }
-      return { total_count: 1, jobs: [{ name: "other", status: "completed", conclusion: "success" }] };
+      return {
+        total_count: 1,
+        jobs: [{ name: "other", status: "completed", conclusion: "success" }],
+      };
     };
     const { transport, requests } = workflowTransport((url) => {
       if (url === runsUrl) return { status: 200, body: { total_count: 4, workflow_runs: runs } };

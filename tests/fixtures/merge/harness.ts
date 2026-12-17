@@ -568,7 +568,10 @@ export const createMergeHarness = (options: MergeHarnessOptions = {}): MergeHarn
     ...(options.writeFixTicketListing === undefined
       ? {}
       : {
-          writeFixTicketListing: async (input: { readonly fixTicket: string; readonly body: string }) => {
+          writeFixTicketListing: async (input: {
+            readonly fixTicket: string;
+            readonly body: string;
+          }) => {
             events.push("fix-ticket-listing");
             return options.writeFixTicketListing!(input);
           },
@@ -630,10 +633,7 @@ export const createMergeHarness = (options: MergeHarnessOptions = {}): MergeHarn
   });
 
   let invocationQueue: Promise<void> = Promise.resolve();
-  const runSerialized = async <T>(
-    _changeRef: string,
-    action: () => Promise<T>,
-  ): Promise<T> => {
+  const runSerialized = async <T>(_changeRef: string, action: () => Promise<T>): Promise<T> => {
     const previous = invocationQueue;
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {

@@ -47,7 +47,15 @@
   "mutationResults": ["added", "updated", "noop"],
   "dependencyMutationResults": ["added", "updated", "removed", "noop"],
   "reconcileResults": ["removed", "noop"],
-  "laneStates": ["delivering", "idle-with-reason", "parked", "merge-ready", "in-review", "failed", "held"],
+  "laneStates": [
+    "delivering",
+    "idle-with-reason",
+    "parked",
+    "merge-ready",
+    "in-review",
+    "failed",
+    "held"
+  ],
   "laneIdleReasons": [
     "lease-held",
     "repo-claimed-in-pass",

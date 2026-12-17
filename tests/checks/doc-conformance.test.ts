@@ -5094,12 +5094,7 @@ const GH568_ROWS: readonly Gh568Row[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
-    required: [
-      "merge.held-landing-budget",
-      "1800",
-      "135",
-      "config.value.invalid",
-    ],
+    required: ["merge.held-landing-budget", "1800", "135", "config.value.invalid"],
   },
   {
     page: "doc/spec/features/feature-coordinator-supervision.md",

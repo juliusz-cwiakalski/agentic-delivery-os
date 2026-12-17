@@ -300,7 +300,10 @@ export type NormalizedWorkflowJob = {
 
 export const normalizeWorkflowRunPage = (
   payload: unknown,
-): ProviderReadResult<{ readonly items: readonly NormalizedWorkflowRun[]; readonly totalCount: number }> => {
+): ProviderReadResult<{
+  readonly items: readonly NormalizedWorkflowRun[];
+  readonly totalCount: number;
+}> => {
   if (!isRecord(payload) || !Array.isArray(payload.workflow_runs)) {
     return providerPayloadFailure("GitHub workflow-runs payload has no workflow_runs array");
   }
@@ -313,9 +316,10 @@ export const normalizeWorkflowRunPage = (
     if (id === undefined || name === undefined || status === undefined) {
       return providerPayloadFailure("GitHub workflow run is missing id/name/status");
     }
-    const attemptNumber = typeof entry.run_attempt === "number" && Number.isFinite(entry.run_attempt)
-      ? Math.max(1, Math.trunc(entry.run_attempt))
-      : 1;
+    const attemptNumber =
+      typeof entry.run_attempt === "number" && Number.isFinite(entry.run_attempt)
+        ? Math.max(1, Math.trunc(entry.run_attempt))
+        : 1;
     const conclusion = stringField(entry, "conclusion");
     const headSha = stringField(entry, "head_sha");
     const createdAt = stringField(entry, "created_at");
@@ -340,7 +344,10 @@ export const normalizeWorkflowRunPage = (
 
 export const normalizeWorkflowJobPage = (
   payload: unknown,
-): ProviderReadResult<{ readonly items: readonly NormalizedWorkflowJob[]; readonly totalCount: number }> => {
+): ProviderReadResult<{
+  readonly items: readonly NormalizedWorkflowJob[];
+  readonly totalCount: number;
+}> => {
   if (!isRecord(payload) || !Array.isArray(payload.jobs)) {
     return providerPayloadFailure("GitHub workflow jobs payload has no jobs array");
   }

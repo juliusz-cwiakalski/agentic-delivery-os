@@ -401,7 +401,6 @@ describe("TC-SYNC-005 the recorded shapes keep their keys and their one widening
   });
 });
 
-
 describe("GH-568 PH-02-S00 characterization: delivered owner-gate and non-waivable ci-green behavior", () => {
   test("ci-green stays a built-in with no owner-gate class and owner-gate keeps its owner-review class", () => {
     const ci = MERGE_DEFAULT_GATE_ENTRIES.find((entry) => entry.id === "ci-green");

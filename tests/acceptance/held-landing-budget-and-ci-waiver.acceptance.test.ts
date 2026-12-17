@@ -59,19 +59,13 @@ import {
   type MergeProviderReply,
 } from "../fixtures/merge/production-composition";
 import { verificationRecord } from "../fixtures/merge/harness";
-import {
-  PRODUCTION_CATALOG,
-  resolveConfig,
-} from "../../packages/core/src/index";
+import { PRODUCTION_CATALOG, resolveConfig } from "../../packages/core/src/index";
 import {
   appendMergeGateVerification,
   appendPhaseTransition,
   readMergeWaivers,
 } from "../../packages/core/src/state/index";
-import {
-  projectBoard,
-  renderBoardHuman,
-} from "../../packages/core/src/domain/owner-gate-sla";
+import { projectBoard, renderBoardHuman } from "../../packages/core/src/domain/owner-gate-sla";
 import { foldLanes } from "../../packages/core/src/domain/queue-lanes";
 import { allFourRepository } from "../fixtures/board/sections";
 import { shippedPolicy } from "../fixtures/board/matrix";
@@ -231,7 +225,10 @@ const writeFixtureContract = (input: {
 
 const seedPrState = (
   store: {
-    acquireFence: (token: string, workItemRef?: string) => {
+    acquireFence: (
+      token: string,
+      workItemRef?: string,
+    ) => {
       readonly ok?: boolean;
       readonly value?: { readonly handle?: unknown };
       readonly error?: unknown;
@@ -285,13 +282,19 @@ const heldPayload = (overrides: JsonRecord): JsonRecord => ({
 
 const seedHeldRecord = (
   store: {
-    acquireFence: (token: string, workItemRef?: string) => {
+    acquireFence: (
+      token: string,
+      workItemRef?: string,
+    ) => {
       readonly ok?: boolean;
       readonly value?: { readonly handle?: unknown };
       readonly error?: unknown;
     };
     releaseFence: (handle: unknown) => unknown;
-    append: (handle: unknown, request: JsonRecord) => {
+    append: (
+      handle: unknown,
+      request: JsonRecord,
+    ) => {
       readonly ok?: boolean;
       readonly error?: unknown;
     };
@@ -350,119 +353,124 @@ const checkRunsBody = (names: readonly string[], conclusion: "success" | "failur
 
 type ReplyResult = { readonly status: number; readonly body: unknown } | { readonly throw: true };
 
-const ghReply = (
-  mode: ReplyMode,
-  fallback?: (url: string) => ReplyResult,
-): ((url: string) => ReplyResult) => (url) => {
-  const respond = (status: number, body: unknown): ReplyResult => ({ status, body });
-  if (url.includes("/actions/runs")) {
-    const path = url.split("?")[0] ?? url;
-    if (mode.startupFailure) {
-      const run = {
-        id: 900,
-        name: "CI",
-        workflow_id: 1,
-        head_sha: mode.headSha,
-        run_attempt: 1,
-        status: "completed",
-        conclusion: "startup_failure",
-        event: "push",
-        created_at: "2026-12-16T10:00:00Z",
-        updated_at: "2026-12-16T10:01:00Z",
-      };
-      if (/\/actions\/runs\/\d+\/attempts\/\d+\/jobs$/u.test(path) || /\/actions\/runs\/\d+\/jobs$/u.test(path)) {
-        return respond(200, { total_count: 0, jobs: [] });
-      }
-      if (/\/actions\/runs\/\d+\/attempts$/u.test(path)) {
+const ghReply =
+  (mode: ReplyMode, fallback?: (url: string) => ReplyResult): ((url: string) => ReplyResult) =>
+  (url) => {
+    const respond = (status: number, body: unknown): ReplyResult => ({ status, body });
+    if (url.includes("/actions/runs")) {
+      const path = url.split("?")[0] ?? url;
+      if (mode.startupFailure) {
+        const run = {
+          id: 900,
+          name: "CI",
+          workflow_id: 1,
+          head_sha: mode.headSha,
+          run_attempt: 1,
+          status: "completed",
+          conclusion: "startup_failure",
+          event: "push",
+          created_at: "2026-12-16T10:00:00Z",
+          updated_at: "2026-12-16T10:01:00Z",
+        };
+        if (
+          /\/actions\/runs\/\d+\/attempts\/\d+\/jobs$/u.test(path) ||
+          /\/actions\/runs\/\d+\/jobs$/u.test(path)
+        ) {
+          return respond(200, { total_count: 0, jobs: [] });
+        }
+        if (/\/actions\/runs\/\d+\/attempts$/u.test(path)) {
+          return respond(200, { total_count: 1, workflow_runs: [run] });
+        }
         return respond(200, { total_count: 1, workflow_runs: [run] });
       }
-      return respond(200, { total_count: 1, workflow_runs: [run] });
-    }
-    if (mode.rerunFlaky) {
-      const run = {
-        id: 800,
-        name: "CI",
-        workflow_id: 1,
-        head_sha: mode.headSha,
-        run_attempt: 2,
-        status: "completed",
-        conclusion: "failure",
-        event: "push",
-        created_at: "2026-12-16T10:00:00Z",
-        updated_at: "2026-12-16T10:05:00Z",
-      };
-      const attemptJob = (attempt: number, conclusion: "failure" | "success") => ({
-        id: 100 + attempt,
-        run_id: 800,
-        run_attempt: attempt,
-        name: "CI / test",
-        status: "completed",
-        conclusion,
-      });
-      const jobsMatch = /\/actions\/runs\/\d+\/attempts\/(\d+)\/jobs$/u.exec(path);
-      if (jobsMatch !== null) {
-        const attempt = Number(jobsMatch[1]);
-        return respond(200, {
-          total_count: 1,
-          jobs: [attemptJob(attempt, attempt === 1 ? "failure" : "success")],
+      if (mode.rerunFlaky) {
+        const run = {
+          id: 800,
+          name: "CI",
+          workflow_id: 1,
+          head_sha: mode.headSha,
+          run_attempt: 2,
+          status: "completed",
+          conclusion: "failure",
+          event: "push",
+          created_at: "2026-12-16T10:00:00Z",
+          updated_at: "2026-12-16T10:05:00Z",
+        };
+        const attemptJob = (attempt: number, conclusion: "failure" | "success") => ({
+          id: 100 + attempt,
+          run_id: 800,
+          run_attempt: attempt,
+          name: "CI / test",
+          status: "completed",
+          conclusion,
         });
+        const jobsMatch = /\/actions\/runs\/\d+\/attempts\/(\d+)\/jobs$/u.exec(path);
+        if (jobsMatch !== null) {
+          const attempt = Number(jobsMatch[1]);
+          return respond(200, {
+            total_count: 1,
+            jobs: [attemptJob(attempt, attempt === 1 ? "failure" : "success")],
+          });
+        }
+        if (/\/actions\/runs\/\d+\/jobs$/u.test(path)) {
+          return respond(200, { total_count: 1, jobs: [attemptJob(1, "failure")] });
+        }
+        if (/\/actions\/runs\/\d+\/attempts$/u.test(path)) {
+          return respond(200, {
+            total_count: 2,
+            workflow_runs: [
+              { ...run, run_attempt: 2, conclusion: "failure" },
+              { ...run, run_attempt: 1, conclusion: "success" },
+            ],
+          });
+        }
+        return respond(200, { total_count: 1, workflow_runs: [run] });
       }
-      if (/\/actions\/runs\/\d+\/jobs$/u.test(path)) {
-        return respond(200, { total_count: 1, jobs: [attemptJob(1, "failure")] });
+      return respond(200, { total_count: 0, workflow_runs: [] });
+    }
+    if (url.includes("/issues/") && url.includes("/comments")) {
+      if (mode.commentStatus >= 400) {
+        return respond(mode.commentStatus, { message: "synthetic comment write failure" });
       }
-      if (/\/actions\/runs\/\d+\/attempts$/u.test(path)) {
+      return respond(201, { id: 501, body: "listing" });
+    }
+    if (url.includes("/check-runs")) {
+      if (url.includes(mode.headSha)) {
+        if (!mode.failing) {
+          return respond(200, checkRunsBody(VG_PROD_JOBS, "success"));
+        }
         return respond(200, {
-          total_count: 2,
-          workflow_runs: [
-            { ...run, run_attempt: 2, conclusion: "failure" },
-            { ...run, run_attempt: 1, conclusion: "success" },
+          check_runs: [
+            { id: 7101, name: mode.failingCheckName, status: "completed", conclusion: "failure" },
+            { id: 7102, name: "CI / lint", status: "completed", conclusion: "success" },
           ],
         });
       }
-      return respond(200, { total_count: 1, workflow_runs: [run] });
-    }
-    return respond(200, { total_count: 0, workflow_runs: [] });
-  }
-  if (url.includes("/issues/") && url.includes("/comments")) {
-    if (mode.commentStatus >= 400) {
-      return respond(mode.commentStatus, { message: "synthetic comment write failure" });
-    }
-    return respond(201, { id: 501, body: "listing" });
-  }
-  if (url.includes("/check-runs")) {
-    if (url.includes(mode.headSha)) {
-      if (!mode.failing) {
-        return respond(200, checkRunsBody(VG_PROD_JOBS, "success"));
+      if (mode.baseFailsSameName) {
+        return respond(200, {
+          check_runs: [
+            { id: 7201, name: mode.failingCheckName, status: "completed", conclusion: "failure" },
+            { id: 7202, name: "CI / lint", status: "completed", conclusion: "success" },
+          ],
+        });
       }
+      return respond(200, checkRunsBody(VG_PROD_JOBS, "success"));
+    }
+    if (url.includes("/commits/") && !url.includes("/check-runs")) {
+      return respond(200, { sha: "b".repeat(40) });
+    }
+    if (url.includes("/git/ref") || url.includes("/branches/")) {
       return respond(200, {
-        check_runs: [
-          { id: 7101, name: mode.failingCheckName, status: "completed", conclusion: "failure" },
-          { id: 7102, name: "CI / lint", status: "completed", conclusion: "success" },
-        ],
+        ref: `refs/heads/${MERGE_PROD_BASE}`,
+        object: { sha: "b".repeat(40) },
       });
     }
-    if (mode.baseFailsSameName) {
-      return respond(200, {
-        check_runs: [
-          { id: 7201, name: mode.failingCheckName, status: "completed", conclusion: "failure" },
-          { id: 7202, name: "CI / lint", status: "completed", conclusion: "success" },
-        ],
-      });
+    if (fallback !== undefined) {
+      const result = fallback(url);
+      return "throw" in result ? result : { status: result.status, body: result.body };
     }
-    return respond(200, checkRunsBody(VG_PROD_JOBS, "success"));
-  }
-  if (url.includes("/commits/") && !url.includes("/check-runs")) {
-    return respond(200, { sha: "b".repeat(40) });
-  }
-  if (url.includes("/git/ref") || url.includes("/branches/")) {
-    return respond(200, { ref: `refs/heads/${MERGE_PROD_BASE}`, object: { sha: "b".repeat(40) } });
-  }
-  if (fallback !== undefined) {
-    const result = fallback(url);
-    return "throw" in result ? result : { status: result.status, body: result.body };
-  }
-  return respond(404, {});
-};
+    return respond(404, {});
+  };
 
 const heldReplyMode = (
   harness: VerifyGatesProductionHarness,
@@ -511,11 +519,7 @@ describe("AC-13 held landing budget configuration and closed data", () => {
       "infrastructure",
     ]);
     expect(
-      requireExport(
-        contracts,
-        ["MERGE_HELD_LANDING_SCHEMA"],
-        "MERGE_HELD_LANDING_SCHEMA",
-      ),
+      requireExport(contracts, ["MERGE_HELD_LANDING_SCHEMA"], "MERGE_HELD_LANDING_SCHEMA"),
     ).toBe(HELD_SCHEMA);
     expect(
       asNumber(
@@ -524,11 +528,7 @@ describe("AC-13 held landing budget configuration and closed data", () => {
     ).toBe(16);
     expect(
       asNumber(
-        requireExport(
-          contracts,
-          ["CI_EVIDENCE_PEER_PR_LIMIT"],
-          "CI_EVIDENCE_PEER_PR_LIMIT",
-        ),
+        requireExport(contracts, ["CI_EVIDENCE_PEER_PR_LIMIT"], "CI_EVIDENCE_PEER_PR_LIMIT"),
       ),
     ).toBe(3);
     expect(
@@ -542,22 +542,14 @@ describe("AC-13 held landing budget configuration and closed data", () => {
     ).toBe(10);
     expect(
       asNumber(
-        requireExport(
-          contracts,
-          ["MERGE_EVIDENCE_ATTEMPT_LIMIT"],
-          "MERGE_EVIDENCE_ATTEMPT_LIMIT",
-        ),
+        requireExport(contracts, ["MERGE_EVIDENCE_ATTEMPT_LIMIT"], "MERGE_EVIDENCE_ATTEMPT_LIMIT"),
       ),
     ).toBe(5);
     expect(
-      asNumber(
-        requireExport(contracts, ["HELD_EVIDENCE_REFRESH_MS"], "HELD_EVIDENCE_REFRESH_MS"),
-      ),
+      asNumber(requireExport(contracts, ["HELD_EVIDENCE_REFRESH_MS"], "HELD_EVIDENCE_REFRESH_MS")),
     ).toBe(300_000);
     expect(
-      asNumber(
-        requireExport(contracts, ["RETRO_MAX_HELD_EPISODES"], "RETRO_MAX_HELD_EPISODES"),
-      ),
+      asNumber(requireExport(contracts, ["RETRO_MAX_HELD_EPISODES"], "RETRO_MAX_HELD_EPISODES")),
     ).toBe(100);
     const routed = requireExport(contracts, ["STATE_ROUTED_KIND_COUNT"], "STATE_ROUTED_KIND_COUNT");
     expect(routed).toBe(63);
@@ -874,7 +866,10 @@ const pushProviderTransport = (mode: PushProviderMode) => ({
     const respond = (status: number, body: unknown) => ({ status, body });
     if (url.includes("/actions/runs")) {
       const path = url.split("?")[0] ?? url;
-      if (/\/actions\/runs\/\d+\/attempts\/\d+\/jobs$/u.test(path) || /\/actions\/runs\/\d+\/jobs$/u.test(path)) {
+      if (
+        /\/actions\/runs\/\d+\/attempts\/\d+\/jobs$/u.test(path) ||
+        /\/actions\/runs\/\d+\/jobs$/u.test(path)
+      ) {
         return respond(200, { total_count: 0, jobs: [] });
       }
       if (/\/actions\/runs\/\d+\/attempts$/u.test(path)) {
@@ -1026,10 +1021,7 @@ describe("AC-13 PR-tail push observes red and wakes in the same invocation witho
 // AC-05 / AC-06 — ci-green waiver refusal, authorization, listing, dry-run.
 // ---------------------------------------------------------------------------
 
-const seedCiFailureVerification = (
-  harness: MergeProductionHarness,
-  checkName: string,
-): void => {
+const seedCiFailureVerification = (harness: MergeProductionHarness, checkName: string): void => {
   const base = verificationRecord();
   const record = {
     ...base,
@@ -1127,8 +1119,13 @@ describe("AC-13 ci-green waiver authorization, refusal, listing and dry-run", ()
       const ownError = asRecord(own.envelope?.error);
       expect(ownError.code).toBe("merge.waiver-unauthorized");
       expect(JSON.stringify(own.envelope?.error ?? "")).toContain("own-failure-class");
-      expect(readMergeWaivers(harness.store as never, MERGE_PROD_REF)).toMatchObject({ ok: true, records: [] });
-      expect(harness.transportRequests.some((r) => r.url.includes("/issues/900/comments"))).toBe(false);
+      expect(readMergeWaivers(harness.store as never, MERGE_PROD_REF)).toMatchObject({
+        ok: true,
+        records: [],
+      });
+      expect(harness.transportRequests.some((r) => r.url.includes("/issues/900/comments"))).toBe(
+        false,
+      );
       expect(harness.transportRequests.some((r) => r.url.endsWith("/merge"))).toBe(false);
 
       // Missing fix ticket refuses with fix-ticket-required.
@@ -1147,7 +1144,10 @@ describe("AC-13 ci-green waiver authorization, refusal, listing and dry-run", ()
       expect(noTicket.exitCode).toBe(1);
       expect(asRecord(noTicket.envelope?.error).code).toBe("merge.waiver-unauthorized");
       expect(JSON.stringify(noTicket.envelope?.error ?? "")).toContain("fix-ticket-required");
-      expect(readMergeWaivers(harness.store as never, MERGE_PROD_REF)).toMatchObject({ ok: true, records: [] });
+      expect(readMergeWaivers(harness.store as never, MERGE_PROD_REF)).toMatchObject({
+        ok: true,
+        records: [],
+      });
 
       // Empty/whitespace reason refuses with reason-required.
       const noReason = await harness.run([
@@ -1174,14 +1174,20 @@ describe("AC-13 ci-green waiver authorization, refusal, listing and dry-run", ()
       const dryRequests = harness.transportRequests.slice(beforeDryRun);
       expect(dryRequests.some((r) => r.url.includes("/issues/900/comments"))).toBe(false);
       expect(dryRequests.some((r) => r.url.endsWith("/merge"))).toBe(false);
-      expect(readMergeWaivers(harness.store as never, MERGE_PROD_REF)).toMatchObject({ ok: true, records: [] });
+      expect(readMergeWaivers(harness.store as never, MERGE_PROD_REF)).toMatchObject({
+        ok: true,
+        records: [],
+      });
 
       // Failed listing write leaves no waiver record and no landing.
       activeMode = { ...mode, baseFailsSameName: true, commentStatus: 500 };
       const beforeFailed = harness.transportRequests.length;
       const failed = await harness.run(waiverArgs());
       expect(failed.exitCode).not.toBe(0);
-      expect(readMergeWaivers(harness.store as never, MERGE_PROD_REF)).toMatchObject({ ok: true, records: [] });
+      expect(readMergeWaivers(harness.store as never, MERGE_PROD_REF)).toMatchObject({
+        ok: true,
+        records: [],
+      });
       const failedRequests = harness.transportRequests.slice(beforeFailed);
       expect(failedRequests.some((r) => r.url.endsWith("/merge"))).toBe(false);
 

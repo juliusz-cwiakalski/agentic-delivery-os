@@ -225,8 +225,22 @@ describe("TC-ACTION-036 pinned grammar and board member set", () => {
   test("the board actions member set declares its label, cap, order, and drop order", () => {
     expect(BOARD_ACTIONS_LABEL).toBe("ACTIONS");
     expect(BOARD_MAX_ACTIONS).toBe(8);
-    expect([...BOARD_SECTION_ORDER]).toEqual(["lanes", "held", "gates", "asks", "actions", "parked"]);
-    expect([...BOARD_SECTION_DROP_ORDER]).toEqual(["parked", "asks", "actions", "lanes", "held", "gates"]);
+    expect([...BOARD_SECTION_ORDER]).toEqual([
+      "lanes",
+      "held",
+      "gates",
+      "asks",
+      "actions",
+      "parked",
+    ]);
+    expect([...BOARD_SECTION_DROP_ORDER]).toEqual([
+      "parked",
+      "asks",
+      "actions",
+      "lanes",
+      "held",
+      "gates",
+    ]);
     expect(new Set(BOARD_SECTION_ORDER).size).toBe(BOARD_SECTION_ORDER.length);
     expect(new Set(BOARD_SECTION_DROP_ORDER).size).toBe(BOARD_SECTION_DROP_ORDER.length);
   });

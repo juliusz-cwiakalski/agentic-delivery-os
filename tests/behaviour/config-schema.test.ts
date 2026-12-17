@@ -505,9 +505,7 @@ describe("TC-MERGE-003 merge config branch origin and classified validation", ()
       });
     }
     for (const invalid of ["soon", -1, Number.POSITIVE_INFINITY, Number.NaN]) {
-      const read = mergeRuntime({ merge: { "held-landing-budget": invalid } }).readConfig(
-        "GH-301",
-      );
+      const read = mergeRuntime({ merge: { "held-landing-budget": invalid } }).readConfig("GH-301");
       expect(read, String(invalid)).toMatchObject({ ok: false, code: "config.value.invalid" });
     }
     const validZero = mergeRuntime({ merge: { "held-landing-budget": 0 } }).readConfig("GH-301");

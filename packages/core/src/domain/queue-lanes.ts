@@ -194,8 +194,7 @@ const normalizeHeldJoin = (input: QueueLaneFoldInput): Map<string, HeldJoinRecor
   };
   if (Array.isArray(raw)) {
     for (const entry of raw) {
-      const hint =
-        isRecord(entry) && typeof entry.ref === "string" ? entry.ref : undefined;
+      const hint = isRecord(entry) && typeof entry.ref === "string" ? entry.ref : undefined;
       add(hint, entry);
     }
   } else if (isRecord(raw)) {

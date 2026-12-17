@@ -309,8 +309,11 @@ describe("TC-VGATES-025/026 workflow extraction and validation", () => {
 describe("GH-568 held-landing hook on the verify gates battery path", () => {
   test("the battery path invokes the held-landing hook after the verification append on pass", async () => {
     const order: string[] = [];
-    const calls: Array<{ readonly changeRef: string; readonly headSha: string; readonly overall: string }> =
-      [];
+    const calls: Array<{
+      readonly changeRef: string;
+      readonly headSha: string;
+      readonly overall: string;
+    }> = [];
     const base = combinedRuntime({
       appendVerification: () => {
         order.push("append");

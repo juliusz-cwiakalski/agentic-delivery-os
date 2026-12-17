@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-VERIFY-GATES
 status: Current
 created: 2026-10-31
-last_updated: 2026-12-13
+last_updated: 2026-12-17
 owners: ["engineering"]
 service: delivery-os
 summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the additive non-head `--quality-gates` lifecycle recorder that runs `package.json` `scripts.check` once and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-493", "GH-517", "GH-520"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-493", "GH-517", "GH-520", "GH-568"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032", "TDR-0094"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -151,6 +151,39 @@ outcome. The two identities stay distinct: the merge transaction still requires
 its own fresh full `delivery.merge.gates.v1` battery, and a green
 `delivery.quality-gates.v1` outcome never satisfies the merge's freshness
 envelope ([Merge and Verify Deploy](feature-merge-verify-deploy.md)).
+
+### Held-landing evaluation
+
+After every full battery evaluation that appended its gate-verification record —
+on every outcome, pass or fail — the shipped production composition invokes the
+pure held-landing evaluator pass once as a non-gating hook; a hook failure never
+changes the verify-gates verdict, output, or exit. The pass requires folded
+workflow state `pr` and an open delivery request whose full-hex `sourceHeadSha`
+is the evaluated head; the battery record's `headSha` is bound to the resolved
+request head or the local checkout head. Its own bounded CI evidence read must
+observe red: a normalized failing check-run or a workflow run conclusion
+`startup_failure`, recorded as the failing check `workflow-start:<workflowName>`
+with class `infrastructure`. An earlier-state battery with no open request
+records no held state and no wake.
+
+The episode is the change-shard record kind `merge.held-landing` with payload
+schema `delivery.merge.held-landing.v1` under the key prefix
+`merge.held-landing:`; it carries `heldSince`, `observedAt`, `ageMs`,
+`budgetSeconds` (resolved from `merge.held-landing-budget`, default 1800
+seconds), bounded `failingChecks`, `failureClass`, `classificationBasis`,
+`status`, and the optional `wakeQuestionId`. Inside `HELD_EVIDENCE_REFRESH_MS`
+(300000 ms) of the same-head record's `observedAt` no evidence read is issued.
+At the declared budget (`ageMs >= budgetSeconds * 1000`) the pass appends once
+the deterministic owner-audience question whose id is
+`q-held-<changeRef>-<headSha12>`, type `decision-needed`, audience `owner`, text
+bounded to 120 characters and options to 60 characters, with the three exact
+options `resume lane with CI result`, `waive with fix ticket as reference`, and
+`wait for named fix`. The full bounded failing-checks list stays on the
+`merge.held-landing` record; a duplicate id is idempotent and appends nothing.
+The question surfaces on `jaiship status` typed-questions, the board `ASKS`
+section, the lane brief and `blockers list`. The evaluator runs from delivered
+write-capable command paths with no supervisor, coordinator tick or loop cycle,
+and it never writes from a read-only command.
 
 ## Gate rules
 

@@ -202,9 +202,7 @@ export const createMergeCommandDefinition = (runtime: MergeCommandRuntime): Comm
         ports: runtime.createPorts(ref),
       });
     const outcome =
-      runtime.runSerialized === undefined
-        ? await run()
-        : await runtime.runSerialized(ref, run);
+      runtime.runSerialized === undefined ? await run() : await runtime.runSerialized(ref, run);
     if (outcome.kind === "merged") {
       // GH-495 DEC-06/RFIND-17: landing releases the ref's own peak-window park,
       // so a later dispatch admission is no longer refused

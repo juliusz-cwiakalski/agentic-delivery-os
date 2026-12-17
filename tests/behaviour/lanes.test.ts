@@ -282,7 +282,6 @@ describe("GH-412 the behind join on lanes", () => {
   });
 });
 
-
 describe("GH-568 lanes held landing projection", () => {
   const heldRecord = (changeRef: string, overrides: Record<string, unknown> = {}) => ({
     schema: MERGE_HELD_LANDING_SCHEMA,

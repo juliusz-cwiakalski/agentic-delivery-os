@@ -440,10 +440,7 @@ const fixtureContractText = (ref: string): string =>
   ].join("\n");
 
 const seedPrWorkflow = (harness: ParityHarness, ref: string, baseMs: number): void => {
-  const folder = join(
-    harness.checkout,
-    "doc/changes/2026-11/2026-11-19--GH-347--parity-fixture",
-  );
+  const folder = join(harness.checkout, "doc/changes/2026-11/2026-11-19--GH-347--parity-fixture");
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, `chg-${ref}-contract.yaml`), fixtureContractText(ref), "utf8");
   const states = [
@@ -497,9 +494,7 @@ const pushTailTransport = (options: {
         if (checkRunReads <= options.pendingReads) {
           return respond(200, {
             total_count: 1,
-            check_runs: [
-              { id: 8301, name: "CI / test", status: "in_progress", conclusion: null },
-            ],
+            check_runs: [{ id: 8301, name: "CI / test", status: "in_progress", conclusion: null }],
           });
         }
         if (!url.includes(options.headSha)) {

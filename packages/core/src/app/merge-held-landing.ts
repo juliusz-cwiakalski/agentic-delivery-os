@@ -84,9 +84,7 @@ export type HeldLandingEvaluationPorts = {
   readonly readOpenRequests: () =>
     | HeldLandingOpenRequestsRead
     | Promise<HeldLandingOpenRequestsRead>;
-  readonly readHeldRecords: () =>
-    | HeldLandingRecordsRead
-    | Promise<HeldLandingRecordsRead>;
+  readonly readHeldRecords: () => HeldLandingRecordsRead | Promise<HeldLandingRecordsRead>;
   readonly appendHeldRecord: (
     record: MergeHeldLandingRecord,
   ) => HeldLandingAppendResult | Promise<HeldLandingAppendResult>;
@@ -187,9 +185,7 @@ const ownRequestOf = (
   items: readonly HeldLandingOpenRequest[],
 ): HeldLandingOpenRequest | undefined => {
   const pattern = branchConvention(changeRef);
-  return items.find(
-    (item) => typeof item.sourceRef === "string" && pattern.test(item.sourceRef),
-  );
+  return items.find((item) => typeof item.sourceRef === "string" && pattern.test(item.sourceRef));
 };
 
 const peerHeadsOf = (
@@ -237,8 +233,7 @@ const deriveBeforeHead = async (
   items: readonly HeldLandingOpenRequest[],
   own: HeldLandingOpenRequest | undefined,
 ): Promise<
-  | { readonly ok: true; readonly value: HeldLandingEvidenceDerivation }
-  | { readonly ok: false }
+  { readonly ok: true; readonly value: HeldLandingEvidenceDerivation } | { readonly ok: false }
 > => {
   const headPage = await ports.readCheckRuns(head);
   if (!headPage.ok) return { ok: false };
@@ -333,7 +328,9 @@ const boundQuestionText = (
     1,
     BLOCKER_MAX_QUESTION_CHARS - Array.from(prefix).length - Array.from(suffix).length,
   );
-  return `${prefix}${Array.from(names[0] ?? "CI red").slice(0, room).join("")}${suffix}`;
+  return `${prefix}${Array.from(names[0] ?? "CI red")
+    .slice(0, room)
+    .join("")}${suffix}`;
 };
 
 const wakeQuestionFor = (input: {
@@ -354,9 +351,7 @@ const wakeQuestionFor = (input: {
   askedAt: input.nowIso,
 });
 
-const existingWakeOf = (
-  record: MergeHeldLandingRecord,
-): MergeHeldLandingWake | undefined => {
+const existingWakeOf = (record: MergeHeldLandingRecord): MergeHeldLandingWake | undefined => {
   if (record.wake !== undefined) return record.wake;
   const questionId = record.wakeQuestionId;
   if (questionId === undefined) return undefined;
@@ -375,7 +370,11 @@ const appendWakeOnce = async (
   _observedAt: string,
   ageMs: number,
 ): Promise<
-  | { readonly ok: true; readonly record: MergeHeldLandingRecord; readonly wake?: MergeHeldLandingWake }
+  | {
+      readonly ok: true;
+      readonly record: MergeHeldLandingRecord;
+      readonly wake?: MergeHeldLandingWake;
+    }
   | { readonly ok: false }
 > => {
   const existing = existingWakeOf(record);
@@ -579,7 +578,10 @@ export const evaluateHeldLanding = async (
     const ageMs = heldLandingAgeMs(activeEpisode.heldSince, input.nowMs) ?? activeEpisode.ageMs;
     // An unchanged red observation at the same head appends nothing unless
     // the episode is at or beyond the budget and has not yet carried a wake.
-    if (isHeldBudgetDue(ageMs, input.budgetSeconds) && existingWakeOf(activeEpisode) === undefined) {
+    if (
+      isHeldBudgetDue(ageMs, input.budgetSeconds) &&
+      existingWakeOf(activeEpisode) === undefined
+    ) {
       const woken = await appendWakeOnce(input, ports, activeEpisode, input.nowIso, ageMs);
       const record = woken.ok ? woken.record : activeEpisode;
       return {
@@ -676,13 +678,7 @@ export const deriveCiFailureEvidence = async (input: {
     return { ok: false, reason: "not-eligible" };
   }
   const head = own.sourceHeadSha;
-  const derived = await deriveBeforeHead(
-    {},
-    input.ports,
-    head,
-    openRequests.items,
-    own,
-  );
+  const derived = await deriveBeforeHead({}, input.ports, head, openRequests.items, own);
   if (!derived.ok) return { ok: false, reason: "unavailable" };
   const evidence = derived.value;
   const classification = classifyCiFailure(evidence.bundle);
@@ -695,4 +691,3 @@ export const deriveCiFailureEvidence = async (input: {
     requestsUsed: evidence.requestsUsed,
   };
 };
-

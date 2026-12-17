@@ -2001,10 +2001,7 @@ const mergeInvocationQueues = new Map<string, Promise<void>>();
  * merge invocations sharing a state location serialize their whole transaction
  * (GH-568 AC-14): one listing comment, one waiver record, one landing.
  */
-const serializeMergeInvocation = async <T>(
-  key: string,
-  run: () => Promise<T>,
-): Promise<T> => {
+const serializeMergeInvocation = async <T>(key: string, run: () => Promise<T>): Promise<T> => {
   const previous = mergeInvocationQueues.get(key) ?? Promise.resolve();
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {

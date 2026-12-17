@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-SCHEDULING-ENGINE
 status: Current
 created: 2026-11-07
-last_updated: 2026-12-14
+last_updated: 2026-12-17
 owners: ["engineering"]
 service: delivery-os
 summary: "The daemon-free scheduling engine: one fenced, replay-idempotent queue graph; per-member entries for a cross-repository change keyed by the derived `<canonicalChangeRef>@<repoKey>` ref with one lane per member, per-member dependency edges, release, and landing removal, and the landed-ref release of a standing `peak-window` park at the merge command edge, and the additive `data.members[]` on `queue add`; readiness re-derived on the delivered six-condition model with scheduler sources; a global owner-hold gate that outranks parks and provider windows; repo-exclusive and per-lane (`worktree`) leases with a fence-token claim, release, and evidenced stale takeover, under the per-repository lane cap and the declared budget; build weight as a per-runner resource class; producer-before-consumer batching with a producer-bound deploy-verified gate; a declared total precedence in which closing beats opening; parks with per-type recheck, a durable clear-observed marker, recovery incidents, and the classified stuck finding, over the closed six-cause park vocabulary (`peak-window`, `owner-hold`, and the supervised-stall cause `liveness-stall` riding the delivered condition types, battery-written only and refused by name on the operator path); the complete queue lifecycle — reason-bearing append-only removal whose append position decides presence, the `dep add`/`dep remove` edge grammar, the per-ref single-flight admission refusal that names the holder at the envelope root, and bounded tracker-truth reconciliation; the queue and lanes command surfaces with bounded payloads, closed vocabularies, truthful daemon-down degradation, the `peakEnforcement` machine read, the additive `leaseHolder`, `until`, `worktreePath`, `behind`, `seatBounds`, and per-seat read fields, and truthful read-surface exits, with `queue list`, `queue add` and `lanes list` reading only `queue.`, `dispatch.*` and `daemon.*` family prefixes over the live resident state service; and the additive record kinds, error rows, collector ids, and typed configuration branch, all synchronized in-change; seven proof-backed integrity properties (claim, park, reconcile, CRUD, reason-bearing removal, single-flight, append-position presence) each with a declared control and no behaviour widening; the typed dispatch engine claims and releases a per-lane lease for one-shot execution."
 links:
-  related_changes: ["GH-435", "GH-237", "GH-176", "GH-222", "GH-225", "GH-226", "GH-235", "GH-182", "GH-240", "GH-238", "GH-242", "GH-239", "GH-273", "GH-280", "GH-286", "GH-288", "GH-292", "GH-294", "GH-295", "GH-309", "GH-310", "GH-297", "GH-347", "GH-349", "GH-404", "GH-410", "GH-412", "GH-413", "GH-422", "GH-436", "GH-495", "GH-531"]
+  related_changes: ["GH-435", "GH-237", "GH-176", "GH-222", "GH-225", "GH-226", "GH-235", "GH-182", "GH-240", "GH-238", "GH-242", "GH-239", "GH-273", "GH-280", "GH-286", "GH-288", "GH-292", "GH-294", "GH-295", "GH-309", "GH-310", "GH-297", "GH-347", "GH-349", "GH-404", "GH-410", "GH-412", "GH-413", "GH-422", "GH-436", "GH-495", "GH-531", "GH-568"]
   related_decisions: ["ADR-0003", "TDR-0005", "ODR-0003", "TDR-0026", "TDR-0027", "TDR-0030", "TDR-0050", "TDR-0080", "TDR-0082"]
   contracts:
     - "packages/core/src/contracts/queue.ts"
@@ -662,6 +662,31 @@ The delivered queue surface is proven property by property, and no property chan
 | Append-position presence | Presence is decided by record sequence and never by timestamp text; a later re-declaration restores an entry with no special case; a tie is impossible. |
 
 The proof set adds no verb, record kind, state key, flag, or vocabulary value: the verb set, the bounds, the four removal reasons, and the automatic `landed` removal contract are the delivered ones. The named-defect regressions that ride beside these proofs assert the serial-merge and phase-mirror defects; the queue proofs assert only the properties above.
+
+## Held landings and the lane view
+
+A held landing is a red pull request whose evaluated head is held by a
+`merge.held-landing` change-shard record until the CI result turns green or the
+declared `merge.held-landing-budget` (default `1800 seconds`, `>=` at-bound)
+elapses and the budget wake question is appended. The evaluated head is the
+open delivery request's full-hex `sourceHeadSha`, and the pure evaluator pass is
+called from delivered write-capable command paths — `workflow next` on `pr`
+completion, the PR-tail `push <ref>` bounded CI and budget wait, the
+`verify gates` battery path, and `merge` on a recorded `ci-green` failure — with
+no supervisor, coordinator tick, loop cycle, daemon or external timer.
+
+The scheduling engine reads the active held-landing record without evaluating
+CI: a lane whose folded state is `in-review` or `merge-ready` and whose newest
+`merge.held-landing` record has `status: held` is projected as the lane-scoped
+closed state `held` with an optional bounded `held` block (`headSha`,
+`heldSince`, `ageMs`, `budgetSeconds`, `failingChecks`, `failureClass`, and
+`wakeQuestionId` when woken). Lane counts gain `counts.held`, counting only
+lanes in state `held`; queue entry state `held` (produced by unmet dependencies
+and scheduling holds) and the idle reason `lease-held` are unchanged and are not
+held-landing lanes. A cleared
+record removes the held state. Read-only lane, board and status reads never
+write held records or wake questions, and the window listing is read through
+`retro report --level window` ([Retro Evidence Pipeline](feature-retro-pipeline.md)).
 
 ## Command surfaces
 

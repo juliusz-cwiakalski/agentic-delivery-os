@@ -5040,9 +5040,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             nowIso: nowIso(),
             budgetSeconds: heldLandingBudgetSecondsNow(),
             ...(options?.pushedHead === undefined ? {} : { pushedHead: options.pushedHead }),
-            ...(options?.recordedCiGreenFailure === true
-              ? { recordedCiGreenFailure: true }
-              : {}),
+            ...(options?.recordedCiGreenFailure === true ? { recordedCiGreenFailure: true } : {}),
           },
           heldLandingPortsFor(changeRef),
         );
@@ -5789,7 +5787,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             "adapter-not-implemented"
           );
         },
-        writeFixTicketListing: async (input: { readonly fixTicket: string; readonly body: string }) => {
+        writeFixTicketListing: async (input: {
+          readonly fixTicket: string;
+          readonly body: string;
+        }) => {
           const issueNumber = changeRefNumberOf(input.fixTicket);
           if (issueNumber === undefined) {
             return { ok: false as const, code: "input.value.rejected" };

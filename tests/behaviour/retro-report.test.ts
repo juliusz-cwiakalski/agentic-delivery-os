@@ -203,11 +203,8 @@ describe("TC-ACTION-023 the fold's registry producer adds no top-level key", () 
   });
 });
 
-
 describe("GH-568 window report held-landings listing", () => {
-  const heldRecord = (
-    overrides: Partial<MergeHeldLandingRecord> = {},
-  ): MergeHeldLandingRecord => ({
+  const heldRecord = (overrides: Partial<MergeHeldLandingRecord> = {}): MergeHeldLandingRecord => ({
     schema: MERGE_HELD_LANDING_SCHEMA,
     changeRef: "GH-700",
     headSha: "e".repeat(40),

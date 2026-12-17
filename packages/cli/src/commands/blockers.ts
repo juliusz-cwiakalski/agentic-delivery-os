@@ -575,7 +575,9 @@ const changeListHandler = (
         ledger.value.questions,
         ledger.value.answers,
         runtime.clock.nowMs(),
-      ).open.filter((question) => question.ref === ref || (question.ref === null && question.lane === ref))
+      ).open.filter(
+        (question) => question.ref === ref || (question.ref === null && question.lane === ref),
+      )
     : [];
   return {
     data: {

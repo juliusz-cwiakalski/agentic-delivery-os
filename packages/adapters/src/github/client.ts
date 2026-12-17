@@ -636,8 +636,7 @@ export const createGitHubClient = (options: GithubClientOptions): GithubClient =
       const attemptsPage = normalizeWorkflowRunPage(attemptsResponse.value.body);
       if (!attemptsPage.ok) return attemptsPage;
       if (attemptsPage.value.totalCount > MERGE_EVIDENCE_ATTEMPT_LIMIT) truncated = true;
-      const listedAttempts =
-        attemptsPage.value.items.length > 0 ? attemptsPage.value.items : [run];
+      const listedAttempts = attemptsPage.value.items.length > 0 ? attemptsPage.value.items : [run];
       for (const attempt of listedAttempts) {
         if (attempt.conclusion === "startup_failure") startupNames.add(attempt.name);
       }

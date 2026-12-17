@@ -1683,9 +1683,7 @@ export const runMergeTransaction = async (input: {
   );
   const authorizedCiWaivers: MergeWaiverRecord[] = [];
   if (byGate.size > 0) {
-    const ciClassification = byGate.has("ci-green")
-      ? await classifyCiForWaiver(ports)
-      : undefined;
+    const ciClassification = byGate.has("ci-green") ? await classifyCiForWaiver(ports) : undefined;
     const authorized: MergeWaiverRecord[] = [];
     for (const declaration of byGate.values()) {
       const entry = config.gateSet.enforcedMergeEntries.find(
@@ -1716,10 +1714,7 @@ export const runMergeTransaction = async (input: {
         });
       }
       authorized.push(verdict.record);
-      if (
-        verdict.record.gateId === "ci-green" &&
-        verdict.record.fixTicket !== undefined
-      ) {
+      if (verdict.record.gateId === "ci-green" && verdict.record.fixTicket !== undefined) {
         authorizedCiWaivers.push(verdict.record);
       }
     }
@@ -2491,10 +2486,7 @@ const classifyCiForWaiver = async (
 };
 
 /** The deterministic bounded fix-ticket listing comment body (GH-568 AC-06). */
-const fixTicketListingBody = (
-  changeRef: string,
-  waiver: MergeWaiverRecord,
-): string => {
+const fixTicketListingBody = (changeRef: string, waiver: MergeWaiverRecord): string => {
   const checks = waiver.checks ?? [];
   const checkText =
     checks.length === 0

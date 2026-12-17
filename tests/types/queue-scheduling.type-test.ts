@@ -67,13 +67,7 @@ type RecoveryUnion = Expect<
 type LaneStateUnion = Expect<
   Equal<
     QueueLaneState,
-    | "delivering"
-    | "idle-with-reason"
-    | "parked"
-    | "merge-ready"
-    | "in-review"
-    | "failed"
-    | "held"
+    "delivering" | "idle-with-reason" | "parked" | "merge-ready" | "in-review" | "failed" | "held"
   >
 >;
 type IdleReasonIsClosed = Expect<Equal<QueueLaneIdleReason extends string ? true : false, true>>;

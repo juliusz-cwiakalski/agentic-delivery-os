@@ -250,7 +250,6 @@ describe("GH-568 TC-14 concurrent authorized CI waiver runs serialize listing, r
   });
 });
 
-
 const seedPrTransitions = (harness: VerifyGatesProductionHarness, baseMs: number): void => {
   const states = [
     "intake",
@@ -393,8 +392,7 @@ describe("GH-568 TC-14 concurrent held-landing evaluations and wake appends seri
       expect(heldRead.ok).toBe(true);
       if (!heldRead.ok) return;
       const episode = heldRead.records.filter(
-        (record) =>
-          record.changeRef === VG_PROD_REF && record.headSha === harness.headSha,
+        (record) => record.changeRef === VG_PROD_REF && record.headSha === harness.headSha,
       );
       expect(episode).toHaveLength(1);
       expect(episode[0]?.status).toBe("held");
