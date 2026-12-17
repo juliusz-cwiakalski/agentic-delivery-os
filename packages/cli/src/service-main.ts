@@ -730,24 +730,31 @@ const extentMatches = (
     remaining -= take;
   }
   if (remaining !== 0) return false;
-  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-  const prefixBytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    prefixBytes.set(chunk, offset);
-    offset += chunk.length;
+  const single = chunks.length === 1 ? chunks[0] : undefined;
+  let prefixBytes: Uint8Array;
+  if (single !== undefined) {
+    prefixBytes = single;
+  } else {
+    const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+    const joined = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      joined.set(chunk, offset);
+      offset += chunk.length;
+    }
+    prefixBytes = joined;
   }
   let recordCount = 0;
-  let lineHasBytes = false;
-  for (const byte of prefixBytes) {
-    if (byte === 10) {
-      if (lineHasBytes) recordCount += 1;
-      lineHasBytes = false;
-    } else {
-      lineHasBytes = true;
+  let lineStart = 0;
+  for (;;) {
+    const newline = prefixBytes.indexOf(10, lineStart);
+    if (newline === -1) {
+      if (prefixBytes.length > lineStart) recordCount += 1;
+      break;
     }
+    if (newline > lineStart) recordCount += 1;
+    lineStart = newline + 1;
   }
-  if (lineHasBytes) recordCount += 1;
   return (
     recordCount === marker.recordCount && stateServiceDigest(prefixBytes) === marker.sourceDigest
   );

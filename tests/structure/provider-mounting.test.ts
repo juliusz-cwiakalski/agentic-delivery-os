@@ -142,7 +142,9 @@ describe("TC-MOUNT-006 every PINNING_FILES entry reads 43 and the set is derived
       findings.push(`${path}: no family-count pin 43`);
     }
     if (
-      /toHaveLength\((?:2[3-9]|3[0-9]|4[0-2])\)|\.toBe\(\s*(?:2[3-9]|3[0-9]|4[0-2])\s*,?\s*\)/su.test(current)
+      /toHaveLength\((?:2[3-9]|3[0-9]|4[0-2])\)|\.toBe\(\s*(?:2[3-9]|3[0-9]|4[0-2])\s*,?\s*\)/su.test(
+        current,
+      )
     ) {
       findings.push(`${path}: current-value pin 23-42 survives`);
     }
@@ -243,13 +245,13 @@ describe("TC-MOUNT-007 the tails shift one place and the stale class widens", ()
     const failures: string[] = [];
     for (const path of PINNING_FILES) {
       const text = read(path);
+      const normalized = text
+        .replace(/\s+/gu, " ")
+        .replace(/\[\s+/gu, "[")
+        .replace(/,\s*\]/gu, "]");
       if (text.includes("2[3456789]")) failures.push(`${path}: stale class is not widened`);
       if (text.includes("toHaveLength\\(2[")) {
-        if (
-          !text.includes("2[3-9]") ||
-          !text.includes("3[0-9]") ||
-          !text.includes("4[0-2]")
-        ) {
+        if (!text.includes("2[3-9]") || !text.includes("3[0-9]") || !text.includes("4[0-2]")) {
           failures.push(`${path}: stale class is not the widened 23 to 42`);
         }
       }
@@ -257,7 +259,9 @@ describe("TC-MOUNT-007 the tails shift one place and the stale class widens", ()
         text.includes("stale family-count pin") &&
         !(
           (text.includes("2[3-9]") && text.includes("3[0-9]") && text.includes("4[0-2]")) ||
-          text.includes("[23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]")
+          normalized.includes(
+            "[23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]",
+          )
         )
       ) {
         failures.push(`${path}: stale detector does not cover 23 to 42`);
