@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-543"
-revision: 35
+revision: 36
 generatedBy: "contract path-sync@0.1.0"
 title: "Bound step done latency with recorded-outcome admission and duration telemetry"
 kind: "fix"
@@ -284,6 +284,8 @@ work:
         - "packages/core/src/contracts/state.ts"
         - "packages/cli/src/entrypoint.ts"
         - "packages/cli/src/index.ts"
+        - "packages/core/src/state/edge.ts"
+        - "packages/core/src/state/driver/runtime-edge.ts"
       steps:
         - id: "PH-03-S01"
           action: "Add optional nowMs and command telemetry recorder to StepCommandRuntime, wire production stepRuntime with the injected nowMs clock and host-local store, measure the eight parts with explicit note boundaries, residual remainderMs and totalMs equal to their sum, compute breaches for any over-bound part or totalMs, return data.telemetry and append best-effort with recorded false plus disclosure non-gating, and clamp the step done invoking-store fence wait to STEP_DONE_FENCE_WAIT_MS 2500 ms in productionStateOptions."
