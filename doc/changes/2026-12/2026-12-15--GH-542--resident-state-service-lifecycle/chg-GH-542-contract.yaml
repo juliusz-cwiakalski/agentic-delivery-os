@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-542"
-revision: 49
+revision: 50
 generatedBy: "contract path-sync@0.1.0"
 title: "Own the resident state service lifecycle from the daemon, report it through the production doctor, and migrate once with a verified backup"
 kind: "fix"
@@ -684,19 +684,19 @@ work:
         - "tests/behaviour/state-service-routing.test.ts"
         - "tests/acceptance/state-service-client-reply-flush.acceptance.test.ts"
         - "scripts/checks/new-code-naming.baseline.json"
-        - "tests/behaviour/doctor-isolation.test.ts"
-        - "tests/fixtures/doctor/harness.ts"
-        - "tests/behaviour/install-record.test.ts"
-        - "tests/structure/install-ownership-split.test.ts"
-        - "tests/behaviour/daemon-state-mediation.test.ts"
-        - "doc/overview/architecture-overview.md"
-        - "doc/spec/features/feature-closeout.md"
-        - "doc/spec/features/feature-metrics.md"
-        - "doc/spec/features/feature-retro-pipeline.md"
-        - "doc/spec/features/feature-session-database-admin.md"
-        - "doc/spec/features/feature-spend.md"
-        - "doc/spec/features/feature-steer.md"
-        - "tests/behaviour/action-store-boundary.test.ts"
+        - {path: "tests/behaviour/doctor-isolation.test.ts", access: "read"}
+        - {path: "tests/fixtures/doctor/harness.ts", access: "read"}
+        - {path: "tests/behaviour/install-record.test.ts", access: "read"}
+        - {path: "tests/structure/install-ownership-split.test.ts", access: "read"}
+        - {path: "tests/behaviour/daemon-state-mediation.test.ts", access: "read"}
+        - {path: "doc/overview/architecture-overview.md", access: "read"}
+        - {path: "doc/spec/features/feature-closeout.md", access: "read"}
+        - {path: "doc/spec/features/feature-metrics.md", access: "read"}
+        - {path: "doc/spec/features/feature-retro-pipeline.md", access: "read"}
+        - {path: "doc/spec/features/feature-session-database-admin.md", access: "read"}
+        - {path: "doc/spec/features/feature-spend.md", access: "read"}
+        - {path: "doc/spec/features/feature-steer.md", access: "read"}
+        - {path: "tests/behaviour/action-store-boundary.test.ts", access: "read"}
       steps:
         - id: "PH-14-S01"
           action: "Implement D-1.9/DEC-08: in createDaemonRuntime call stateService.ensure right after lock acquisition before appendDaemonInstance; on failure remove lock and return lifecycle refusal/detail writing nothing (no instance record/reconciliation/control server/acquired-then-released pair), delete end-of-start ensure block, keep releaseFailedStart later callers, keep runtime without port unchanged; production hands createDaemonCommandRuntime a forwarder over full StateStorePort surface with fixed identity (helper in existing file, no new source/export); stateServiceLifecycle.ensure ends with rebind(composeProductionStateStore(facts).store) on success and leaves target unchanged on failure so no holder keeps pre-ensure store; bound store uses in-process transport; core stays opaque; detached parent pre-spawn ensure stays idempotent."
