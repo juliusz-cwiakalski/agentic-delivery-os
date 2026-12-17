@@ -115,3 +115,6 @@ notes:
   - text: "Retro — main-tools advanced (GH-544 merged) during the 40-minute full-tier gate run, staling all base legs at dod and producing a two-file sync conflict in doc/spec/features/feature-result-contract.md and tests/checks/doc-conformance.test.ts. Prevent recurrence: sync/check the base immediately before launching a long gates run when other lanes are near landing, and expect to merge base changes and refresh both legs at the final integrated head before completing dod."
     type: retro
     date: "2026-12-17"
+  - text: "PR created: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/590 (GH-541 → base main-tools, head feat/GH-541/landing-tail-resync-lane-env-peak-policy at 7693fa215; title and body rendered verbatim from `jaiship message pr GH-541 --json`; @pr-manager created it after ensuring the remote branch was pushed with upstream tracking). No merge performed; owner review and manual merge pending."
+    type: info
+    date: "2026-12-17"
