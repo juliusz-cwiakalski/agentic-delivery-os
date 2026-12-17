@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-576"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-452c89587f3d936a25b5c66116d89080"
+  key: "idem-d67ddbdd122bd2a5bb2dcac640c8f20c"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 2
-    text: "Quality gates failed twice with exit 1 verify.gates.failed / aggregate-check-timed-out: first run at head 2a95d7b19 timed out with 26 failed of 16602 after which @fixer isolated and fixed the one deterministic GH-576 regression tests/structure/namespace-layer.test.ts (6048bdbcb); re-run at head 5a9271a91 with all 10 required candidate obligations fresh PASS timed out again (log /tmp/opencode/gh576-verify-gates2.log) while two other lanes ran full checks on this shared host (load ~19 on 16 CPUs, 60-minute aggregate bound). Should the gate be re-run on an idle host with local accommodations (BUN_OPTIONS=--timeout=60000, GIT_CONFIG_GLOBAL=/dev/null, same-filesystem TMPDIR) after refreshing candidate obligation legs on the committed head, or is another remedy expected?"
-    owner: "owner"
-    askedAt: "2026-12-17T14:18:26.441Z"
-    expires: "2026-12-18T14:00:00Z"
-    default: "Re-run verify gates GH-576 --quality-gates on an idle host with BUN_OPTIONS=--timeout=60000 GIT_CONFIG_GLOBAL=/dev/null and same-filesystem TMPDIR after candidate obligation refresh; if it still fails, file a follow-up ticket for host-load-sensitive aggregate timeouts"
+questions: []
 decisions: []
