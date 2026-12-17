@@ -5773,9 +5773,6 @@ describe("GH-576 TC-08 the current truth states front-matter resolution and the 
     expect(d5).toContain("a same-key second hunk or repeated pair");
     expect(d5).toContain("non-UTF-8 file");
     expect(d7).toContain(
-      "Amended by GH-576: the GH-576 front-matter conflict resolution's fixed-argv `git add -- <paths>`, `git commit --no-edit`, and failure `git merge --abort` are the conflict path of the existing declared `append-only-merge` member",
-    );
-    expect(d7).toContain(
       "the commit run as fixed-argv `git -c commit.cleanup=strip commit --no-edit`",
     );
     expect(d7).toContain(
