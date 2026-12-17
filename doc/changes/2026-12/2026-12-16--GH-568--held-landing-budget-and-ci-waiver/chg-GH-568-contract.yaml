@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-568"
-revision: 27
+revision: 28
 generatedBy: "contract path-sync@0.1.0"
 title: "A held landing has a time budget and a non-own CI failure can be waived with a fix-ticket record"
 kind: "feature"
@@ -269,7 +269,6 @@ work:
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - {path: "tests/structure/port-contract-inventory.test.ts", access: "read"}
         - "tests/fixtures/dispatch/operator/contract-baseline.ts"
-        - "tests/checks/operator-contract-invariance.test.ts"
         - "packages/cli/src/edge.ts"
         - "tests/behaviour/merge-production-composition.test.ts"
       steps:
