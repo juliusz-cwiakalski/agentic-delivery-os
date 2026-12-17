@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-574"
-revision: 27
-generatedBy: "contract set@0.1.0"
+revision: 28
+generatedBy: "contract revise@0.1.0"
 title: "Use the affected test selection after a fix in a lane and take one green full quality-gates record before the pull request"
 kind: "feature"
 changeType: "chore"
@@ -134,7 +134,7 @@ work:
             - ".opencode/agents/fixer.md"
           verify: [{cite: "cmd-prompt"}, {cite: "cmd-roles"}]
         - id: "PH-01-S02"
-          action: "Dispatch @toolsmith to edit `.opencode/agents/runner.md`: keep the one foreground blocking call, bounded 1,500-character report, SUCCESS/FAILED output status, neutral-executor role and every pinned phrase, and extend the Metadata JSON MUST include block so a battery-form test run records `selection` (`affected` for `pnpm test:affected:run --base <ref>`, including a run that fails open to the whole battery, or `full` for an explicitly requested whole-battery run such as `pnpm test` / `pnpm check`), `base` when the affected selection ran, and `failOpenCondition` when the selection failed open to the whole battery, exactly one of the five `FAIL_OPEN_CONDITIONS` (`unplaced-path`, `absent-map`, `unparseable-map`, `unknown-version`, `unresolvable-base`) mapped from the emitted diagnostic; omit `selection` for narrow single-suite test commands and non-test commands; do not add guidance that chooses a command and avoid unnegated `background`, `tail`, `kill`, `run_mode` or `.pid` tokens. PH-01-S02's verify commands (cmd-prompt, cmd-roles) are base-green and assert only existing invariants; the authored text is first asserted by PH-02-S02 and PH-02-S03."
+          action: "Dispatch @toolsmith to edit `.opencode/agents/runner.md`: keep one foreground blocking call, bounded 1,500-char report, SUCCESS/FAILED status, neutral-executor role and pinned phrases; extend Metadata JSON MUST-include for battery-form test runs: `selection` (`affected` for `pnpm test:affected:run --base <ref>`, incl. fail-open, or `full` for explicit full battery e.g. `pnpm test`/`pnpm check`), `base` when affected, and `failOpenCondition` on fail-open, one of five `FAIL_OPEN_CONDITIONS` (`unplaced-path`, `absent-map`, `unparseable-map`, `unknown-version`, `unresolvable-base`) from emitted diagnostic; omit `selection` for single-suite/non-test commands; no command-choice guidance; avoid unnegated `background`, `tail`, `kill`, `run_mode`, `.pid`. Verify (cmd-prompt, cmd-roles) base-green; authored text first asserted PH-02-S02/S03."
           paths:
             - ".opencode/agents/runner.md"
           verify: [{cite: "cmd-prompt"}, {cite: "cmd-roles"}]
