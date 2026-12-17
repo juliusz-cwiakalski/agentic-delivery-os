@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-568"
-revision: 35
+revision: 36
 generatedBy: "contract path-sync@0.1.0"
 title: "A held landing has a time budget and a non-own CI failure can be waived with a fix-ticket record"
 kind: "feature"
@@ -391,6 +391,8 @@ work:
         - "tests/fixtures/queue/golden/lanes-list.json"
         - "tests/fixtures/queue/golden/lanes-show.json"
         - "tests/fixtures/supervise/golden/lanes-show-parked.json"
+        - "tests/behaviour/state-service-fallback.test.ts"
+        - "tests/conformance/dispatch/dispatch-operator-behind-posture.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Add the additive board held row and section after lanes with its row cap, human cap, omission counter and byte-guard drop slot, keeping every delivered section label, order and row shape"
