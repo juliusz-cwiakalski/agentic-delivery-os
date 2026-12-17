@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-PEAK-PAUSING
 status: Current
 created: 2026-11-13
-last_updated: 2026-12-15
+last_updated: 2026-12-16
 owners: ["engineering"]
 service: delivery-os
 summary: "Provider-aware peak pausing (M2-S17, extended by GH-413 and GH-529): the provider profile nominated at dispatch admission and recorded on lane and attempt records with the classified no-nomination pre-session refusal, the additive nomination on every active dispatch lane record, effective per-profile peak policy resolved from central `provider.peakDefaults` inheritance, `peakPolicy` enabled/override or legacy `peakWindows` (windows, multipliers, buffers, grace bounded by the buffer, fail-closed validation, declared-zone grammar) and consumed as the single rule source for admission and the in-flight watch, the profile-window watch owned by the composition that owns the lane (the resident daemon for supervised lanes, the one-shot dispatch run path for the lane it started, composed only for a harness that declares the terminate operation) with bounded-grace in-flight parking, standing-park occupancy and recovery, the preserved|session-state-not-preserved classification, classification-routed window-end resume from preserved session state or the delivered interrupted-lane recovery with per-profile isolation and owner-hold precedence, the operator `dispatch stop` for the peak-window cause, the lane-scoped stop that never signals a server-shaped process and decides its group signal by the group's contents (group-signalling only a server-free group, narrowing a group that holds a server to the exact target pid and its non-server members), the absent-session park classified `session-state-not-preserved` instead of a failed attempt, taxonomy v2 stop/parked/resumed/park-edge episode events, the window-scoped zero-spend evidence over telemetry v2 with classified absence, the status/brief/lanes/board park surfaces beside the bounded status `peakPolicies` effective-policy inspection and human `peak-policy` lines, and the configuration-derived composition-fact peak-enforcement read with the declared degradation to iteration-start gating when pausing is disabled or the harness declares no terminate operation."
 links:
-  related_changes: ["GH-294", "GH-297", "GH-287", "GH-295", "GH-293", "GH-350", "GH-377", "GH-412", "GH-413", "GH-495", "GH-529"]
+  related_changes: ["GH-294", "GH-297", "GH-287", "GH-295", "GH-293", "GH-350", "GH-377", "GH-412", "GH-413", "GH-495", "GH-529", "GH-541"]
   related_decisions: ["TDR-0025", "TDR-0028", "TDR-0029", "TDR-0030", "ADR-0013", "TDR-0077", "TDR-0078"]
   contracts:
     - "packages/core/src/contracts/provider-profile.ts"
@@ -150,6 +150,25 @@ from the feature that composes the watch.
 ## 9. Composition-owned watching and degradation
 
 A lane is watched by the composition that owns it: the resident daemon watches the lanes it supervises, and the one-shot dispatch run path watches the lane it started on a harness that declares the terminate operation. A composition that supplies neither the daemon nor the dispatch-owned watch, or a composition whose harness declares no terminate operation, enforces no in-flight window: behavior is the delivered iteration-start gating — profiles in window are ineligible for new dispatches at admission, exactly as delivered — and no surface reports a parked lane, a stop, or a resume that did not happen. Automatic pausing disabled by `lane.disable-peak-pausing: true` is that degradation, declared and deliberate.
+
+Outside-lane coordinator and loop sessions park before spawn through a separate
+pre-spawn clearance: coordinator `runSessionEffect` spawn and resume and loop
+spawn and resume resolve the configured base profile
+(`provider.profiles.preferenceChain.base`) and its effective peak rules directly
+from project configuration (not through a resolve that refuses an open-window
+profile), evaluate the open effective window with the delivered single-window
+evaluator (`evaluateEffectivePeakWindow`, the same window-open and
+buffer-inclusive semantics as `peakWindowOpenAt`), and while a window is open
+wait `max(1, Date.parse(windowEnd) - nowMs())` through the injected
+`sessionPeakDelay` before re-evaluating; no harness spawn or resume call occurs
+while a window is open. A profile with disabled or no rules, no preference chain
+or base, or a non-governing day proceeds immediately, and attach and liveness are
+not gated. This parking is pre-spawn only: an already-running non-lane session is not
+watched, parked, or recorded when a window opens — the in-flight residual covers
+no outside-lane session — no queue park record is written because non-lane
+sessions have no canonical work-item ref, and internal OpenCode subagent sessions
+are not intercepted individually. The lane-only in-flight residual does not cover
+outside-lane sessions.
 
 The mode in the machine read reflects the composition fact and nothing else: `peakEnforcement.mode` is `window-watch` when the reading composition's own effective configuration enables automatic pausing and the selected harness declares the terminate operation, so the profile-window watch is composed, and otherwise `iteration-start-gating` — never an inference from daemon reachability, which says nothing about whether a watcher exists (the same rule the [Resident Dispatch Daemon](feature-resident-daemon.md) states). A terminate-less harness (the Claude Code adapter declares no terminate operation) is that degradation even with pausing enabled, because no episode could be effected on it. Such a composition declares `mode: "iteration-start-gating"`, projected from the same collector facts into status and brief; `parkClaimed` stays record-derived, so it reports a park only when a durable `peak-window` park record exists, whoever wrote it, and the composition synthesizes no zero-spend episode reading for a park that never happened.
 

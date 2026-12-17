@@ -3,11 +3,11 @@ ados_distribution: internal
 id: TEST-SPEC-LOOP-SUPERVISION
 status: Current
 created: 2026-11-19
-last_updated: 2026-12-10
+last_updated: 2026-12-16
 owners: ["engineering"]
 service: delivery-os
 links:
-  related_changes: ["GH-348", "GH-436", "GH-437"]
+  related_changes: ["GH-348", "GH-436", "GH-437", "GH-541"]
   related_decisions: ["TDR-0056", "TDR-0057"]
   feature_spec: doc/spec/features/feature-loop-supervision.md
 ---
@@ -316,6 +316,22 @@ the shipped binary cannot reach the family.
 - **And** the injected runner records zero shell invocations, the static
   invariant is clean over the declared loop surface with a planted reference
   failing by name, and the declared prompt carries no script path.
+
+## Outside-lane peak clearance (GH-541)
+
+The production composition applies the same pre-spawn peak clearance before loop
+CEO session spawn and resume: it resolves the configured base profile
+(`provider.profiles.preferenceChain.base`) and its effective peak rules directly
+from project configuration, evaluates the open effective window, and while a
+window is open waits through the injected `sessionPeakDelay` until the window end
+then re-evaluates; the harness starter is called only at that end. A disabled or
+rule-less profile, an absent base, or a non-governing day starts immediately, the
+loop record and exit contract stay unchanged, no queue park record is written, and
+the clearance is pre-spawn only: an already-running non-lane session is not
+watched or parked and the lane-only in-flight residual does not cover outside-lane
+sessions. `tests/structure/loop-production-session.test.ts` pins the weekday
+window wait for spawn and resume, the zero-wait outside-window and non-governing
+day arms, and the no-park-record assertion.
 
 ## Performance & Load Tests
 

@@ -5233,3 +5233,395 @@ describe("GH-549 TC-DOCREC-005 the current truth states the recorded-lane resume
     expect(normalized).toContain("`lane:<ref>; iteration:<n>`");
   });
 });
+
+// --- GH-541: landing-tail open-sync, lane environment, and non-lane peak parking ---
+
+type Gh541Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH541_PAGES = [
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-queue-ready.md",
+  "doc/spec/features/feature-resident-daemon.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/features/feature-peak-pausing.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-agents-and-commands.md",
+  "doc/spec/features/feature-merge-verify-deploy.md",
+  "doc/spec/features/feature-cli-entrypoint.md",
+  "doc/spec/features/feature-coordinator-supervision.md",
+  "doc/spec/features/feature-loop-supervision.md",
+  "doc/spec/features/feature-provider-profiles.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/guides/onboarding-existing-project.md",
+  "doc/planning/oss-tooling/milestones/m4/commands/sync.md",
+  "doc/quality/test-specs/test-spec-dispatch-engine.md",
+  "doc/quality/test-specs/test-spec-coordinator-supervision.md",
+  "doc/quality/test-specs/test-spec-loop-supervision.md",
+  "doc/templates/blueprints/pr-instructions--github-mcp.md",
+  "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md",
+  ".opencode/README.md",
+] as const;
+
+const GH541_ROWS: readonly Gh541Row[] = [
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "The prompt-required `sync --open` command is the one typed post-landing re-sync",
+      "`OPEN_SYNC_MAX_CANDIDATES`",
+      "separate engine re-sync budget",
+      'carries `trigger: "open-sync"` and omits `iteration`',
+      "repeated landings re-sync the same open lane",
+      "Each candidate lane's branch declaration, change folder, plan/contract lookup and gate-run capsule resolve from its recorded lane worktree",
+      "only a verified synced head is published by calling the delivered lane push use case",
+      "the tail legitimately takes its no-work arm",
+      "a lane-owned merge records `iteration: 1`",
+      "The dispatch admission `opencode --version` probe builds its environment from the same `harnessEnvironmentEntries(settings)` entries",
+      "fails closed `config.credential.missing` before admission when the token is absent",
+      "is refused `input.value.rejected` at exit `1`",
+      "`source` or `.` followed by an optional quoted path whose basename is `env.sh`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-scheduling-engine.md",
+    required: [
+      "The engine open-sync budget is separate",
+      'trigger: "open-sync"',
+      "read only records carrying `iteration`",
+      "repeated landings can re-sync the same open lane",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-queue-ready.md",
+    required: [
+      'An engine open-sync record carries the additive optional `trigger: "open-sync"` and no `iteration`',
+      "repeated landings re-sync the same open lane",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-resident-daemon.md",
+    required: [
+      'A `sync --open` engine re-sync record carries the additive optional `trigger: "open-sync"` and no `iteration`',
+      "daemon claims stay fresh",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: [
+      "The `sync --open` data-bearing answer adds no error row or exit class",
+      "reuses `input.value.rejected` at exit `1`",
+      "additive optional `trigger` member",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-peak-pausing.md",
+    required: [
+      "pre-spawn clearance",
+      "sessionPeakDelay",
+      "peakWindowOpenAt",
+      "This parking is pre-spawn only",
+      "an already-running non-lane session is not watched, parked, or recorded",
+      "The lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    required: [
+      'credential entry `{name: "GITHUB_TOKEN", credentialRef: "github-read"}`',
+      "honouring a declared `github.credential.sourceKey`",
+      "absolute `TMPDIR`",
+      "creating that directory mode `0700`",
+      "the probe carries the declared credential entry, not a credential-free minimal declaration",
+      "resolves the declared `github-read` credential as `GITHUB_TOKEN`",
+      "fails closed `config.credential.missing` before admission",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      '`{ name: "GITHUB_TOKEN", credentialRef: "github-read" }`',
+      "honouring a declared `github.credential.sourceKey`",
+      "absolute `TMPDIR` beside `PATH`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-agents-and-commands.md",
+    required: [
+      "the env-file prefix `source *` and `. *`",
+      "`git fetch*`",
+      "no broad `source`/`resource` substring deny",
+      "a PM lifecycle command whose summary, reason or note argument carries `source ` or `resource ` stays allowed",
+      "the body shell-policy help names the refused prefixes",
+      "`jaiship sync --open` verifies each synced open-lane head",
+      'its records carry `trigger: "open-sync"` and no `iteration`',
+      "The CEO coordinated iteration invokes `jaiship sync --open` after each `jaiship merge`",
+      "`merge` stays byte-identical",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-merge-verify-deploy.md",
+    required: [
+      "post-landing `jaiship sync --open` re-sync",
+      "`merge` stays byte-identical",
+      "performs no fetch or push",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-cli-entrypoint.md",
+    required: [
+      "the `sync --open` form takes no positional and no `--check`",
+      "exit `0` only when every entry is green and exit `1` otherwise",
+      "open-lane candidate and publication wiring",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-coordinator-supervision.md",
+    required: [
+      "pre-spawn peak clearance",
+      "`provider.profiles.preferenceChain.base`",
+      "`sessionPeakDelay`",
+      "This parking is pre-spawn only",
+      "an already-running non-lane session is not watched, parked, or recorded",
+      "the lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-loop-supervision.md",
+    required: [
+      "same pre-spawn peak clearance",
+      "`sessionPeakDelay`",
+      "pre-spawn only",
+      "an already-running non-lane session is not watched or parked",
+      "the lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-provider-profiles.md",
+    required: [
+      "Coordinator and loop session spawn and resume read the configured base profile",
+      "not through a resolve that refuses an open-window profile",
+      "pre-spawn only",
+    ],
+  },
+  {
+    page: "doc/guides/engine-first-operations.md",
+    required: [
+      "`jaiship sync --open` is the one typed post-landing re-sync",
+      "separate engine re-sync budget",
+      '`trigger: "open-sync"` and no `iteration`',
+      "publishes every verified synced head through the delivered lane push use case",
+      "the lane tail's no-work arm legitimately runs no gate, push or CI read",
+      "Lane sessions receive the declared `github-read` credential as `GITHUB_TOKEN` plus an absolute `TMPDIR` and `PATH`",
+      "refused `input.value.rejected` before any runtime call",
+      "the PM seat denies `source *`, `. *` and `git fetch*` with refused-prefix help",
+      "This parking is pre-spawn only",
+      "the lane-only in-flight residual does not cover outside-lane sessions",
+      "exits `0` only when every entry is `synced`, `up-to-date` or `skipped`",
+    ],
+  },
+  {
+    page: "doc/guides/onboarding-existing-project.md",
+    required: [
+      '"GITHUB_PERSONAL_ACCESS_TOKEN": "{env:GITHUB_TOKEN}"',
+      "shipped harness environment delivers the declared `github-read` credential as `GITHUB_TOKEN`",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m4/commands/sync.md",
+    required: [
+      "<binary> sync --open",
+      "takes no positional reference and no value",
+      "OPEN_SYNC_MAX_CANDIDATES",
+      'trigger: "open-sync"',
+      "no-lane-worktree",
+      "data-bearing with `entries`",
+      "exit `0` only when every entry is `synced`, `up-to-date` or `skipped`",
+      "no-work arm",
+      "delivered lane push use case",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-dispatch-engine.md",
+    required: [
+      "GH-541 contracts under test",
+      "`sync --open` grammar",
+      "engine re-sync mode of `runLaneSync`",
+      'additive optional `trigger: "open-sync"` and no `iteration`',
+      "`OPEN_SYNC_MAX_CANDIDATES` 100",
+      "verified-head publication through the delivered lane push use case",
+      "dispatch admission `opencode --version` probe credential resolution and fail-closed `config.credential.missing`",
+      "`--resume-prompt` shell-source `env.sh` refusal",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-coordinator-supervision.md",
+    required: [
+      "Outside-lane peak clearance (GH-541)",
+      "sessionPeakDelay",
+      "pre-spawn only",
+      "already-running non-lane session is not watched or parked",
+      "lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-loop-supervision.md",
+    required: [
+      "Outside-lane peak clearance (GH-541)",
+      "sessionPeakDelay",
+      "pre-spawn only",
+      "already-running non-lane session is not watched or parked",
+      "lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/templates/blueprints/pr-instructions--github-mcp.md",
+    required: [
+      '"GITHUB_PERSONAL_ACCESS_TOKEN": "{env:GITHUB_TOKEN}"',
+      "Set the `GITHUB_TOKEN` environment variable",
+      "The shipped harness environment delivers the declared `github-read` credential as `GITHUB_TOKEN`",
+    ],
+  },
+  {
+    page: "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md",
+    required: [
+      "Amended by GH-541 (DEC-07)",
+      "a separate engine re-sync budget governs `jaiship sync --open`",
+      "GH-541 calls this trigger",
+      "The interim spend bound is re-decided as two budgets",
+      "Made in place as a decision act authored by `@decision-advisor`",
+      "No new decision record is created",
+      "published through the delivered lane push use case with one `dispatch.lane-push` record",
+      "which keeps the tail's `consumed: false` no-work arm honest",
+      "**A-1: The separate engine budget.**",
+      "**A-2: The additive optional `trigger` member.**",
+      "**A-3: Verified-head publication.**",
+      "**A-4: The tail split.**",
+      "**A-5: The revisit trigger, called.**",
+      "the immutability rule binds Accepted records and this record is Proposed",
+      "Accepted-risk exception on C-12",
+    ],
+  },
+  {
+    page: ".opencode/README.md",
+    required: [
+      "the `source`/`.` env-file prefix (`source *`, `. *`)",
+      "`git fetch*`",
+      "its body help names the refused prefixes",
+      "no broad `source`/`resource` substring deny",
+      "lifecycle command arguments carrying `source ` or `resource ` stay allowed",
+      "role boundary, not a sandbox",
+    ],
+  },
+];
+
+const GH541_LANE_ONLY_PEAK_OVERCLAIMS: readonly RegExp[] = [
+  /lane-only (?:in-flight )?residual covers (?:outside|non-lane)/i,
+  /in-flight residual covers outside-lane sessions/i,
+  /already-running non-lane session is parked/i,
+  /in-flight (?:watch|residual) covers (?:outside-lane|non-lane) sessions/i,
+];
+
+export const gh541Violations = (
+  rows: readonly Gh541Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH541_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-541 page set is not the declared twenty-three");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-541 TC-13 the current truth states open-sync, lane environment, and pre-spawn non-lane parking", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the twenty-three declared pages are reconciled in both directions", () => {
+    expect(gh541Violations(GH541_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh541Violations(GH541_ROWS.slice(0, 22), pageText).join("\n")).toContain(
+      "is not the declared twenty-three",
+    );
+    const failures: string[] = [];
+    for (const row of GH541_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh541Violations(GH541_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("no declared page claims the lane-only residual covers outside-lane sessions", () => {
+    for (const page of GH541_PAGES) {
+      const text = read(page);
+      for (const pattern of GH541_LANE_ONLY_PEAK_OVERCLAIMS) {
+        expect(text, `${page}: ${pattern}`).not.toMatch(pattern);
+      }
+    }
+  });
+
+  test("retired probe and adopter-credential claims are absent", () => {
+    expect(read("doc/spec/features/feature-harness-adapters.md")).not.toContain(
+      "keep the delivered minimal declaration",
+    );
+    expect(read("doc/guides/onboarding-existing-project.md")).not.toContain("GITHUB_API_TOKEN");
+    expect(read("doc/templates/blueprints/pr-instructions--github-mcp.md")).not.toContain(
+      "GITHUB_API_TOKEN",
+    );
+    expect(read("doc/spec/features/feature-cli-entrypoint.md")).not.toContain(
+      "Its single verb takes exactly one positional work-item reference and the one `--check` value flag",
+    );
+  });
+
+  test("the lockstep five-package minor changeset records rollback plan and GITHUB_TOKEN migration", () => {
+    const path = ".changeset/gh-541-landing-tail-resync-lane-env-peak-policy-minor.md";
+    expect(existsSync(join(ROOT, path)), path).toBe(true);
+    const text = read(path);
+    for (const pkg of [
+      "@delivery-os/core",
+      "@delivery-os/adapters",
+      "@delivery-os/cli",
+      "@delivery-os/mcp",
+      "@delivery-os/opencode",
+    ]) {
+      expect(text, pkg).toContain(`"${pkg}": minor`);
+    }
+    const normalized = flatDocText(text);
+    expect(normalized).toContain('trigger: "open-sync"');
+    expect(normalized).toContain("Rollback plan");
+    expect(normalized).toContain("Set `GITHUB_TOKEN` instead of `GITHUB_API_TOKEN`");
+    expect(normalized).toContain("github-read");
+  });
+});
