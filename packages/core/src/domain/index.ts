@@ -119,10 +119,18 @@ export {
   type ChangeBriefHandover,
   type ChangeBriefHandoverInput,
   type ChangeBriefInput,
+  type ChangeBriefDefinitionOfDone,
   type ChangeBriefOpenItem,
   type ChangeBriefPayload,
   changeBriefNextCommand,
   changeBriefProjection,
+  type DefinitionOfDone,
+  type DefinitionOfDoneBaseLeg,
+  type DefinitionOfDoneFinding,
+  type DefinitionOfDoneInput,
+  type DefinitionOfDoneObligation,
+  type DefinitionOfDoneObligationView,
+  type DefinitionOfDoneWaiver,
   definitionOfDoneOf,
   isChangeBriefPayload,
   type OwnerAddOnEntry,
@@ -314,7 +322,9 @@ export {
   validateCommitMessage,
 } from "./commit-message.js";
 export {
+  type AcceptancePathGuardVerdict,
   type CommitSafetyVerdict,
+  classifyAcceptancePathGuard,
   classifyCommitSafety,
   findingClasses,
 } from "./commit-safety.js";
@@ -1317,6 +1327,7 @@ export {
 export {
   evaluateDeclaredBattery,
   evaluateHeadCi,
+  evaluateQualityGateEvidence,
   evaluateVerifyGates,
   expectedSetValid,
   isFullHexSha,
@@ -1804,6 +1815,65 @@ export {
   resolveMutationObligation,
   runObligationMutation,
 } from "./obligation-mutate.js";
+
+// The security/data acceptance phase-order guard (GH-438 PH-02; AC-08).
+export {
+  ACCEPTANCE_PHASE_ORDER_FLAGS,
+  acceptancePhaseOrderInputOf,
+  acceptancePhaseOrderViolation,
+  type AcceptancePhaseOrderDocument,
+  type AcceptancePhaseOrderInput,
+  type AcceptancePhaseOrderPhase,
+  type AcceptancePhaseOrderViolation,
+} from "./acceptance-guard.js";
+
+// The acceptance-path immutability guard (GH-438 PH-05; AC-08, DEC-08).
+export {
+  ACCEPTANCE_AUTHOR_IDENTITY,
+  acceptancePathViolation,
+  type AcceptancePathDeclaration,
+  type AcceptancePathDocument,
+  type AcceptancePathGuardInput,
+  type AcceptancePathViolation,
+  declaredAcceptanceTestPaths,
+} from "./acceptance-guard.js";
+
+// The obligation run's pure decision (GH-438 PH-04; AC-02, AC-03, AC-09).
+export {
+  buildObligationGateRunPayload,
+  evaluateObligationRunStaleness,
+  isObligationRunScope,
+  obligationDigestOf,
+  obligationEnvironmentFingerprint,
+  obligationGateRunEventKey,
+  obligationRedKindOfOutput,
+  obligationWatchlistDigest,
+  parseObligationCounts,
+  resolveObligationRunCommand,
+  resolveObligationTestPath,
+  runObligationLeg,
+  selectObligationRunTargets,
+  type ObligationRunInput,
+  type ObligationRunOutcome,
+  type ObligationRunRefusal,
+  type ResolvedRunObligation,
+  type ResolvedRunSelection,
+} from "./obligation-run.js";
+
+// The obligation status, red-kind and guard rules (GH-438 PH-02; AC-01, AC-03).
+export {
+  classifyObligationRun,
+  isGreenObligationStatus,
+  isRedObligationKind,
+  obligationExpectedOnBaseOf,
+  obligationGuardIssues,
+  obligationMethodOf,
+  type ObligationAttemptResult,
+  type ObligationClassification,
+  type ObligationGuardIssue,
+  type ObligationRunFacts,
+} from "./obligation-status.js";
+
 /**
  * The derived phase commit message (GH-436 F-8, AC-12, AC-13): the verb-phrase
  * title lint and the subject/body derivation with no model call.
@@ -1945,6 +2015,8 @@ export {
   WORKFLOW_REOPEN_REASON,
   WORKFLOW_STATE_GUARD_FACTS,
   WORKFLOW_STATE_GUARDS,
+  workflowCriteriaProvedOf,
+  type WorkflowCriteriaProvedObservation,
   type WorkflowCompletionAppend,
   type WorkflowCompletionPlan,
   type WorkflowFold,
@@ -1964,3 +2036,65 @@ export {
   workflowStateOf,
   workflowTransitionsOf,
 } from "./workflow-state.js";
+
+// The host-level evidence vault pure rules (GH-438 PH-03; AC-10, AC-11, AC-12).
+export {
+  buildEvidenceRecord,
+  evidenceAvailabilityOf,
+  evidenceBodyCapRefusal,
+  evidenceChangeCapRefusal,
+  evidenceDefaultTrustLevel,
+  evidenceEnvironmentFingerprint,
+  evidenceIntegrityMatches,
+  evidenceKeepRoleRefusal,
+  evidencePutRoleRefusal,
+  evidenceQualifiedChangeId,
+  evidenceReadRefusal,
+  evidenceRetentionExpired,
+  evidenceVaultRoot,
+  evidenceVaultRules,
+  isEvidenceContentHash,
+  isEvidenceKeepRole,
+  isEvidencePutRole,
+  isEvidenceSafeSegment,
+  isEvidenceTrustLevel,
+  markEvidenceKept,
+  parseEvidenceRecord,
+  validateEvidenceContext,
+  validateEvidencePut,
+} from "./evidence-vault.js";
+
+// GH-438 PH-05: waiver validation and audited gate.run payload helpers.
+export {
+  buildObligationWaiverGateRunPayload,
+  isWaiverApproverRole,
+  obligationWaiverEventKey,
+  type ObligationWaiverRequest,
+  type ObligationWaiverValidated,
+  type ObligationWaiverValidation,
+  validateObligationWaiver,
+  WAIVER_APPROVER_ROLES,
+  type WaiverApproverRole,
+} from "./blockers.js";
+
+// GH-438 PH-05: obligation watchlists, touched paths and owner gates (AC-05, DEC-06).
+export {
+  computeObligationWatchlist,
+  normalizeWatchlistPath,
+  OBLIGATION_WATCHLIST_CATEGORIES,
+  OBLIGATION_WATCHLIST_CI_WORKFLOW_PATHS,
+  OBLIGATION_WATCHLIST_TEST_CONFIG_PATHS,
+  type ObligationWatchlist,
+  type ObligationWatchlistCategory,
+  type ObligationWatchlistEntry,
+  type ObligationWatchlistInput,
+  type ObligationWatchlistPath,
+  type ObligationWatchlistReport,
+  type ObligationWatchlistTouch,
+  obligationWatchlistReport,
+  relativeImportSpecifiers,
+  type WatchedOwnerGate,
+  type WatchlistFileReader,
+  watchlistCategoryOfPath,
+  watchlistOwnerGatesOf,
+} from "./obligation-watchlist.js";

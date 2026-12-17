@@ -19,7 +19,7 @@ import { SYNTHETIC_BRAND } from "../golden/helpers";
 import { createFixtureTransport } from "./providers/support";
 
 const LIVE = process.env.ADOS_STATUS_LIVE === "1";
-const TOKEN = process.env.GITHUB_TOKEN;
+const TOKEN = process.env["GITHUB_TOKEN"];
 
 const brand: BrandIdentity = SYNTHETIC_BRAND;
 
@@ -73,7 +73,9 @@ describe("TC-STATUS-032 opt-in live smoke", () => {
     expect(LIVE).toBe(false);
   });
 
-  const liveTest = test.skipIf(!LIVE || TOKEN === undefined || TOKEN.length === 0);
+  const liveTest = (name: string, fn: () => void | Promise<void>): void => {
+    if (LIVE && TOKEN !== undefined && TOKEN.length > 0) test(name, fn);
+  };
 
   liveTest("the live repository returns the structural nine-section contract", async () => {
     const store = openLiveStore();

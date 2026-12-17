@@ -28,6 +28,60 @@ const inventory = JSON.parse(
  * file may declare; internal helpers are permitted inside an allowed file.
  */
 const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
+  "adapters/src/host/evidence-vault.ts": ["createNodeEvidenceVaultStore", "evidenceVaultRoot"],
+  "adapters/src/host/obligation-runner.ts": [
+    "createNodeObligationEvidencePort",
+    "createNodeObligationGit",
+    "createNodeObligationTree",
+    "createObligationPolicyRunner",
+    "isSafeObligationRelativePath",
+    "obligationTreeDigest",
+  ],
+  "cli/src/commands/evidence.ts": ["createEvidenceCommandDefinition"],
+  "cli/src/output/evidence-text.ts": ["renderEvidenceText"],
+  "core/src/contracts/evidence.ts": [
+    "EVIDENCE_AVAILABILITY_STATES",
+    "EVIDENCE_BODY_MAX_BYTES",
+    "EVIDENCE_CHANGE_MAX_BYTES",
+    "EVIDENCE_DEFAULT_TRUST_LEVEL",
+    "EVIDENCE_KEEP_ROLES",
+    "EVIDENCE_LOCK_FILE_NAME",
+    "EVIDENCE_LOCK_MAX_ATTEMPTS",
+    "EVIDENCE_LOCK_RETRY_MS",
+    "EVIDENCE_PUT_ROLE",
+    "EVIDENCE_RECORD_FILE_SUFFIX",
+    "EVIDENCE_RECORD_SCHEMA_ID",
+    "EVIDENCE_RETENTION_DAYS",
+    "EVIDENCE_RETENTION_MS",
+    "EVIDENCE_TRUST_LEVELS",
+    "EVIDENCE_VAULT_DIRECTORY",
+    "EVIDENCE_VAULT_REFUSAL_CODES",
+  ],
+  "core/src/domain/evidence-vault.ts": [
+    "buildEvidenceRecord",
+    "evidenceAvailabilityOf",
+    "evidenceBodyCapRefusal",
+    "evidenceChangeCapRefusal",
+    "evidenceDefaultTrustLevel",
+    "evidenceEnvironmentFingerprint",
+    "evidenceIntegrityMatches",
+    "evidenceKeepRoleRefusal",
+    "evidencePutRoleRefusal",
+    "evidenceQualifiedChangeId",
+    "evidenceReadRefusal",
+    "evidenceRetentionExpired",
+    "evidenceVaultRoot",
+    "evidenceVaultRules",
+    "isEvidenceContentHash",
+    "isEvidenceKeepRole",
+    "isEvidencePutRole",
+    "isEvidenceSafeSegment",
+    "isEvidenceTrustLevel",
+    "markEvidenceKept",
+    "parseEvidenceRecord",
+    "validateEvidenceContext",
+    "validateEvidencePut",
+  ],
   "adapters/src/daemon/supervisor.ts": ["absentSupervisorDescriptor", "createSupervisorAdapter"],
   "adapters/src/host/mutation-runner.ts": [
     "createMutationPolicyRunner",
@@ -37,7 +91,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "readMutationFaultSet",
   ],
   "cli/src/commands/obligation.ts": ["createObligationCommandDefinition"],
-  "cli/src/output/obligation-text.ts": ["renderObligationMutationText"],
+  "cli/src/output/obligation-text.ts": ["renderObligationMutationText", "renderObligationRunText"],
   "core/src/domain/obligation-mutate.ts": [
     "isMutationFaultSetName",
     "mutationStatusOf",
@@ -46,6 +100,37 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "parseMutationFaultSet",
     "resolveMutationObligation",
     "runObligationMutation",
+  ],
+  "core/src/domain/obligation-run.ts": [
+    "buildObligationGateRunPayload",
+    "evaluateObligationRunStaleness",
+    "isObligationRunScope",
+    "obligationDigestOf",
+    "obligationEnvironmentFingerprint",
+    "obligationGateRunEventKey",
+    "obligationRedKindOfOutput",
+    "obligationWatchlistDigest",
+    "parseObligationCounts",
+    "resolveObligationRunCommand",
+    "resolveObligationTestPath",
+    "runObligationLeg",
+    "selectObligationRunTargets",
+  ],
+  "core/src/domain/acceptance-guard.ts": [
+    "ACCEPTANCE_AUTHOR_IDENTITY",
+    "ACCEPTANCE_PHASE_ORDER_FLAGS",
+    "acceptancePathViolation",
+    "acceptancePhaseOrderInputOf",
+    "acceptancePhaseOrderViolation",
+    "declaredAcceptanceTestPaths",
+  ],
+  "core/src/domain/obligation-status.ts": [
+    "classifyObligationRun",
+    "isGreenObligationStatus",
+    "isRedObligationKind",
+    "obligationExpectedOnBaseOf",
+    "obligationGuardIssues",
+    "obligationMethodOf",
   ],
   "core/src/app/daemon-supervisor.ts": ["installSupervisor", "uninstallSupervisor"],
   "core/src/contracts/outbox.ts": [
@@ -195,10 +280,13 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/domain/seat-binding-env.ts": ["declaredBindingEntries", "seatBindingRecordValues"],
   "core/src/domain/seat-binding-coverage.ts": ["evaluateSeatBindingCoverage"],
   "core/src/contracts/obligation.ts": [
+    "OBLIGATION_EXPECTED_ON_BASE",
     "OBLIGATION_FAULT_SET_DEFAULT",
     "OBLIGATION_FAULT_SET_DIRECTORY",
     "OBLIGATION_FAULT_SET_EXTENSIONS",
     "OBLIGATION_FAULT_SET_REFUSAL_CODE",
+    "OBLIGATION_GUARD_REQUIRED_FIELDS",
+    "OBLIGATION_METHODS",
     "OBLIGATION_MUTATION_RESULT_FILE",
     "OBLIGATION_MUTATION_ROLES",
     "OBLIGATION_MUTATION_SCHEMA_ID",
@@ -206,6 +294,14 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "OBLIGATION_MUTATION_SCHEMA_VERSION",
     "OBLIGATION_MUTATION_STATUSES",
     "OBLIGATION_MUTATION_STORE_DIRECTORY",
+    "OBLIGATION_RED_KINDS",
+    "OBLIGATION_RUN_EVIDENCE_KIND",
+    "OBLIGATION_RUN_LEGS",
+    "OBLIGATION_RUN_SCHEMA_ID",
+    "OBLIGATION_RUN_SCHEMA_NAME",
+    "OBLIGATION_RUN_SCHEMA_VERSION",
+    "OBLIGATION_RUN_SCOPES",
+    "OBLIGATION_STATUSES",
   ],
   "core/src/contracts/metrics.ts": [
     "ALARM_EVALUATION_STATUSES",
@@ -2176,7 +2272,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/domain/commit-skeleton.ts": ["commitTypeForPhase", "resolveCommitSkeleton"],
   "core/src/domain/commit-bundle.ts": ["buildCommitBundle", "isGeneratedNoise"],
   "core/src/domain/commit-staging.ts": ["computeStagingPlan"],
-  "core/src/domain/commit-safety.ts": ["classifyCommitSafety", "findingClasses"],
+  "core/src/domain/commit-safety.ts": [
+    "classifyAcceptancePathGuard",
+    "classifyCommitSafety",
+    "findingClasses",
+  ],
   "core/src/domain/commit-message.ts": [
     "appendTrailerLines",
     "commitTrackerPattern",
@@ -2285,6 +2385,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "CONTEXT_BUNDLE_WARNING_LINES",
     "CONTEXT_BUNDLE_HASH_ALGORITHM",
     "CONTEXT_BUNDLE_CONTEXT_FOR_KEYS",
+    "CONTEXT_BUNDLE_WATCHLIST_CATEGORIES",
   ],
   "core/src/contracts/handover.ts": [
     "HANDOVER_SCHEMA_NAME",
@@ -2353,6 +2454,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "CAPSULE_SCHEMA_ID",
     "CAPSULE_LEGACY_SCHEMA_ID",
     "CAPSULE_V2_SCHEMA_ID",
+    "CAPSULE_V3_SCHEMA_ID",
     "CAPSULE_ACCEPTED_SCHEMA_IDS",
     "CAPSULE_CONTRACT_VERSION",
     "CAPSULE_EVENTS_FILE",
@@ -2392,6 +2494,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "CLOSEOUT_DIFF_MARKERS",
     "CAPSULE_LOCK_MAX_ATTEMPTS",
     "CAPSULE_LOCK_RETRY_MS",
+    "deriveCapsuleEventKey",
+    "sha256Hex",
   ],
   "core/src/domain/capsule-fold.ts": [
     "capsuleFoldInputNames",
@@ -2930,9 +3034,25 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "renderBlockersHuman",
     "resolveAnsweringAudience",
     "resolveBlockerDelegation",
+    "WAIVER_APPROVER_ROLES",
+    "buildObligationWaiverGateRunPayload",
+    "isWaiverApproverRole",
+    "obligationWaiverEventKey",
     "validateBlockerAnswer",
     "validateBlockerDelegationPolicy",
     "validateBlockerPublish",
+    "validateObligationWaiver",
+  ],
+  "core/src/domain/obligation-watchlist.ts": [
+    "OBLIGATION_WATCHLIST_CATEGORIES",
+    "OBLIGATION_WATCHLIST_CI_WORKFLOW_PATHS",
+    "OBLIGATION_WATCHLIST_TEST_CONFIG_PATHS",
+    "computeObligationWatchlist",
+    "normalizeWatchlistPath",
+    "obligationWatchlistReport",
+    "relativeImportSpecifiers",
+    "watchlistCategoryOfPath",
+    "watchlistOwnerGatesOf",
   ],
   "core/src/domain/owner-gate-sla.ts": [
     "boardNeedsDecisionHistory",
@@ -3046,6 +3166,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/domain/verify-gates.ts": [
     "evaluateDeclaredBattery",
+    "evaluateQualityGateEvidence",
     "evaluateVerifyGates",
     "expectedSetValid",
     "isFullHexSha",
@@ -3390,6 +3511,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "workflowPhaseOf",
     "workflowStateOf",
     "workflowTransitionsOf",
+    "workflowCriteriaProvedOf",
   ],
   "core/src/state/spend-reads.ts": ["readSpendLedger"],
   "core/src/state/metrics-reads.ts": ["readMetricsLedger"],
@@ -5344,6 +5466,90 @@ test("TC-MESSAGE-001 the message module is inventoried with its executable allow
   expect(EXECUTABLE_ALLOWANCES["core/src/contracts/message.ts"]).toContain(
     "MESSAGE_CONTEXT_SCHEMA_NAME",
   );
+});
+
+test("TC-EVIDENCE-001 the verification-evidence modules are inventoried with their executable allowances", () => {
+  const files = [
+    "core/src/contracts/evidence.ts",
+    "core/src/contracts/obligation.ts",
+    "core/src/domain/acceptance-guard.ts",
+    "core/src/domain/evidence-vault.ts",
+    "core/src/domain/obligation-mutate.ts",
+    "core/src/domain/obligation-run.ts",
+    "core/src/domain/obligation-status.ts",
+    "core/src/domain/obligation-watchlist.ts",
+    "core/src/app/gate-run.ts",
+    "adapters/src/host/evidence-vault.ts",
+    "adapters/src/host/mutation-runner.ts",
+    "adapters/src/host/obligation-runner.ts",
+    "cli/src/commands/evidence.ts",
+    "cli/src/commands/obligation.ts",
+    "cli/src/output/evidence-text.ts",
+    "cli/src/output/obligation-text.ts",
+  ];
+  for (const file of files) {
+    const packageName = file.slice(0, file.indexOf("/"));
+    const relative = file.slice(packageName.length + 1);
+    expect(inventory[packageName] ?? [], file).toContain(relative);
+    expect(EXECUTABLE_ALLOWANCES[file], file).toBeDefined();
+  }
+
+  const expectedExports: Readonly<Record<string, readonly string[]>> = {
+    "core/src/contracts/evidence.ts": [
+      "EVIDENCE_BODY_MAX_BYTES",
+      "EVIDENCE_CHANGE_MAX_BYTES",
+      "EVIDENCE_RECORD_SCHEMA_ID",
+      "EVIDENCE_RETENTION_DAYS",
+      "EVIDENCE_TRUST_LEVELS",
+      "EVIDENCE_VAULT_DIRECTORY",
+    ],
+    "core/src/domain/evidence-vault.ts": [
+      "evidenceQualifiedChangeId",
+      "evidenceRetentionExpired",
+      "evidenceVaultRoot",
+    ],
+    "core/src/domain/obligation-status.ts": [
+      "classifyObligationRun",
+      "isRedObligationKind",
+      "obligationGuardIssues",
+    ],
+    "core/src/domain/obligation-run.ts": [
+      "buildObligationGateRunPayload",
+      "evaluateObligationRunStaleness",
+      "runObligationLeg",
+    ],
+    "core/src/domain/obligation-mutate.ts": ["runObligationMutation"],
+    "core/src/domain/obligation-watchlist.ts": [
+      "computeObligationWatchlist",
+      "obligationWatchlistReport",
+      "watchlistOwnerGatesOf",
+    ],
+    "core/src/domain/acceptance-guard.ts": [
+      "acceptancePathViolation",
+      "acceptancePhaseOrderViolation",
+      "declaredAcceptanceTestPaths",
+    ],
+    "core/src/app/gate-run.ts": ["runGateRun"],
+    "adapters/src/host/evidence-vault.ts": ["createNodeEvidenceVaultStore"],
+    "adapters/src/host/mutation-runner.ts": ["createMutationPolicyRunner"],
+    "adapters/src/host/obligation-runner.ts": [
+      "createObligationPolicyRunner",
+      "obligationTreeDigest",
+    ],
+    "cli/src/commands/evidence.ts": ["createEvidenceCommandDefinition"],
+    "cli/src/commands/obligation.ts": ["createObligationCommandDefinition"],
+    "cli/src/output/evidence-text.ts": ["renderEvidenceText"],
+    "cli/src/output/obligation-text.ts": [
+      "renderObligationMutationText",
+      "renderObligationRunText",
+    ],
+  };
+  for (const [file, names] of Object.entries(expectedExports)) {
+    const allowance = EXECUTABLE_ALLOWANCES[file] ?? [];
+    for (const name of names) {
+      expect(allowance, `${file}: ${name}`).toContain(name);
+    }
+  }
 });
 
 test("executable content is limited to the per-file allowlist", () => {

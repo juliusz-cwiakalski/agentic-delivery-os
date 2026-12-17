@@ -135,6 +135,53 @@ describe("GH-521 TC-22 the message family's M6 page row", () => {
   });
 });
 
+describe("GH-438 the evidence vault family's M6 page row", () => {
+  test("the evidence family and its M6 page are in the coverage inventory", () => {
+    const inventory = JSON.parse(
+      readFileSync(join(process.cwd(), "tests/fixtures/help-guide/coverage.json"), "utf8"),
+    ) as { commands: string[]; referencePages: string[] };
+    expect(inventory.commands).toContain("evidence");
+    expect(inventory.referencePages).toContain(
+      "doc/planning/oss-tooling/milestones/m6/commands/evidence.md",
+    );
+    expect(runHelpGuideCoverage()).toEqual([]);
+  });
+
+  test("the M6 evidence page documents all five verbs with help and version", () => {
+    const page = readFileSync(
+      join(process.cwd(), "doc/planning/oss-tooling/milestones/m6/commands/evidence.md"),
+      "utf8",
+    );
+    for (const verb of [
+      "evidence put",
+      "evidence show",
+      "evidence get",
+      "evidence list",
+      "evidence keep",
+    ]) {
+      expect(page).toContain(verb);
+    }
+    for (const flag of ["--file", "--kind", "--trust", "--role", "--ref", "--pin"]) {
+      expect(page).toContain(flag);
+    }
+    expect(page).toContain("--help");
+    expect(page).toContain("--version");
+  });
+
+  test("the obligation page documents run and mutate with --removal", () => {
+    const page = readFileSync(
+      join(process.cwd(), "doc/planning/oss-tooling/milestones/m6/commands/obligation.md"),
+      "utf8",
+    );
+    expect(page).toContain("obligation run");
+    expect(page).toContain("--leg base|candidate");
+    expect(page).toContain("--scope acceptance");
+    expect(page).toContain("--removal");
+    expect(page).toContain("--help");
+    expect(page).toContain("--version");
+  });
+});
+
 describe("GH-478 TC-HELP-003 the declared target inventory", () => {
   test("the fixture declares exactly the seven targets on six families", () => {
     const inventory = JSON.parse(

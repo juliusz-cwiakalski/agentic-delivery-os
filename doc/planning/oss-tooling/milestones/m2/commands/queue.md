@@ -62,8 +62,11 @@ holder - with `queue.single-flight`, naming the holder at the envelope root
 lease and refuses another holder's same-ref lease with the same identity; a
 filled lane cap refuses the delivered `queue.lease-conflict` (above cap `1` with
 `cap:<n>; live:<n>` in its bounded summary); an un-fundable declared budget and a
-live lane's spent sync iteration refuse `queue.budget-unmet` and
-`queue.sync-budget-exhausted`. A
+fresh dispatch's spent sync iteration refuse `queue.budget-unmet` and
+`queue.sync-budget-exhausted` (a recorded-lane resume skips only the
+consumed-iteration refusal; the admission order, unreadable-family fail-closed
+refusal, per-ref scope, and error identity and table are unchanged, with no CLI
+help or grammar change). A
 stale lease (heartbeat age at or over the TTL) is not active and keeps the
 delivered takeover. This is distinct from the scheduling engine's per-pass
 capacity (at most the repository's remaining lane capacity per pass).
@@ -217,7 +220,7 @@ $ <binary> queue reconcile --json
 | `queue.precondition.unmet` | A removal or claim blocked by a precondition (`lease-held`, owner hold); names the holder, appends nothing | 1 |
 | `queue.lease-conflict` | A claim for another ref while a live lease is held in one repository, or a filled lane cap; above cap `1` the bounded summary reads `cap:<n>; live:<n>` and names the newest other-ref live lease | 1 |
 | `queue.budget-unmet` | A `dispatch <ref>` admission the declared budget cannot fund; names the floor, the required total, and the declared balance or its absence | 1 |
-| `queue.sync-budget-exhausted` | A `dispatch <ref>` admission refused because a live lane already consumed its one sync iteration; names that lane | 1 |
+| `queue.sync-budget-exhausted` | A fresh `dispatch <ref>` admission refused because the requesting ref already consumed its one sync iteration (a recorded-lane resume skips only this refusal); names the requesting ref with `lane:<ref>; iteration:<n>` in `error.summary` | 1 |
 | `input.value.rejected` | An out-of-vocabulary `--reason` value, a non-canonical ref, or a malformed grammar token | 1 |
 | `provider.auth.rejected` | Reconcile: the tracker credential was rejected | 1 |
 | `provider.outage`, `provider.quota.exceeded` | Reconcile: the tracker is unreadable or quota-exhausted; nothing is appended and nothing is removed | 2 |
