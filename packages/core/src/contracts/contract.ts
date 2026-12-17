@@ -261,6 +261,8 @@ export type ContractCommandSpec = {
   readonly cwd: string;
   readonly expect?: { readonly exit: number };
   readonly origin: ContractCommandOrigin;
+  /** The CI job the command mirrors, by its name in the CI configuration (GH-438 API-5). */
+  readonly mirrors?: string;
 };
 
 /** A command slot: a definition, a citation of a contract definition, or a repository gate. */
@@ -490,9 +492,12 @@ export type ContractFailure = {
     | "change.schema.invalid"
     | "change.budget.exceeded"
     | "change.ref.unresolved"
-    | "change.coverage.missing";
+    | "change.coverage.missing"
+    | "change.obligation.unpinned";
   readonly field: string;
   readonly detail: string;
+  /** The identifier the refusal names, when the failure is about one item (AC-01). */
+  readonly identifier?: string;
 };
 
 /** The parse result: the document, or the typed refusals, never a partial value. */

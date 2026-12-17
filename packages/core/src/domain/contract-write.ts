@@ -18,13 +18,13 @@
 import {
   type CapsuleEventKind,
   CHANGE_WRITER_ROLES,
-  COMMIT_TYPES,
   type ChangeLockPort,
   type ChangeRegisterGrammar,
   type ChangeRepositoryPort,
   type ChangeStoreLocation,
   type ChangeWriterRole,
   COMMIT_MAX_SUBJECT_CHARS,
+  COMMIT_TYPES,
   CONTRACT_ACCESS_VALUES,
   CONTRACT_DEFAULT_ACCESS,
   CONTRACT_DEFAULT_EDIT,
@@ -51,6 +51,7 @@ import {
   messageMetaOf,
   renderedCommitBody,
 } from "../messages/index.js";
+import { acceptancePhaseOrderInputOf, acceptancePhaseOrderViolation } from "./acceptance-guard.js";
 import { canonicalCapsuleJson, deriveCapsuleEventKey } from "./capsule.js";
 import {
   type ChangeIssue,
@@ -69,9 +70,9 @@ import {
   type ContractCommandPolicyFacts,
   refusedCitedCommand,
 } from "./command-policy.js";
+import { commitTypeForPhase } from "./commit-skeleton.js";
 import { compactContract } from "./contract-compact-form.js";
 import { isLegacyChangeFolder } from "./contract-compatibility.js";
-import { commitTypeForPhase } from "./commit-skeleton.js";
 import type { ContractYamlPort } from "./contract-document.js";
 import {
   checkContractBytes,
@@ -92,6 +93,7 @@ import {
   impactInputOf,
   impactPinDetail,
 } from "./impact-scan.js";
+import { obligationGuardIssues } from "./obligation-status.js";
 import { validatePlanValue } from "./plan-validate.js";
 
 /** The writing verbs (F-2, GH-526 DEC-03). */
@@ -1275,6 +1277,16 @@ const writeInvariantViolation = (
   request: ContractWriteRequest,
   pathIsDirectory: ((path: string) => boolean) | undefined,
 ): ContractFailure | undefined => {
+  for (const [index, obligation] of document.proofs.obligations.entries()) {
+    const issue = obligationGuardIssues(obligation, `proofs.obligations[${String(index)}]`)[0];
+    if (issue !== undefined) {
+      return failure(issue.code, issue.field, issue.detail);
+    }
+  }
+  const acceptanceViolation = acceptancePhaseOrderViolation(acceptancePhaseOrderInputOf(document));
+  if (acceptanceViolation !== undefined) {
+    return failure("change.schema.invalid", acceptanceViolation.field, acceptanceViolation.detail);
+  }
   for (const [phaseIndex, phase] of document.work.phases.entries()) {
     const phaseField = `work.phases[${String(phaseIndex)}]`;
     const idViolation = phaseIdentifierViolation(phase.id);

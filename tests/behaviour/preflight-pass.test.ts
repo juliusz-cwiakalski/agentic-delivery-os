@@ -79,9 +79,10 @@ describe("TC-PREFLIGHT-007 a pass writes no artifact byte, the gate runtime appe
         "impact",
         "typed-block",
       ]);
-      // The append is non-gating: no kind is added and the verdict is unchanged.
+      // The append is non-gating and still uses the delivered gate.outcome kind;
+      // GH-438 adds gate.run beside it under envelope v4.
       expect(CAPSULE_EVENT_KINDS).toContain("gate.outcome");
-      expect(CAPSULE_EVENT_KINDS).not.toContain("gate.run");
+      expect(CAPSULE_EVENT_KINDS).toContain("gate.run");
       const data = outcome.envelope?.data as Record<string, unknown>;
       expect(data.verdict).toBe("pass");
       expect((data.gateOutcome as Record<string, unknown>).appended).toBe(true);

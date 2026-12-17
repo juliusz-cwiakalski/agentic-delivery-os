@@ -100,9 +100,10 @@ export const CAPSULE_FOLD_INPUT_NAMES = [
   "cost.record",
 ] as const;
 
-/** The two delivered kinds read through a fold-side name (no wire alias). */
+/** The delivered kinds read through a fold-side name (no wire alias). */
 export const CAPSULE_FOLD_NAME_MAPPINGS = {
   "gate.outcome": "gate-run",
+  "gate.run": "gate-run",
   "review.verdict": "round-decision",
 } as const;
 

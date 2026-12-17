@@ -37,11 +37,15 @@ import {
   type VerifyGateReason,
   type VerifyGateRecord,
   type VerifyGateSource,
+  type ObligationCounts,
   type VerifyGateSourceName,
   type VerifyGatesReport,
   type VerifyGatesSummary,
   type VerifyGateVerdict,
   type WorkItem,
+  type VerifyGatesQualityEvidenceEvaluation,
+  type VerifyGatesQualityObligationEvidence,
+  type VerifyGatesQualityObligationOutcome,
 } from "#contracts";
 import { evaluateRequiredJobGate, ownerAttentionLabels } from "./merge-probe.js";
 import type { VerifyLedgerEvaluation } from "./verify-change.js";
@@ -1489,4 +1493,112 @@ export const evaluateHeadCi = (
     }
   }
   return { verdict: "pass", reason: "ci-green", total };
+};
+/**
+ * Evaluate the lifecycle quality-gates execution evidence (GH-438 PH-06, #93).
+ *
+ * Green requires the aggregate command to exit zero without timing out, the
+ * parsed test-execution counts to show at least one executed test and no
+ * selected-but-unexecuted remainder (or failure), and every required proof
+ * obligation to be a fresh PASS on the current merge candidate with an
+ * available vault evidence body. Every failure names the obligation id and
+ * cites the evidence reference so the outcome never hides a missing or stale
+ * body behind a green aggregate exit.
+ */
+export const evaluateQualityGateEvidence = (input: {
+  readonly status: number;
+  readonly timedOut: boolean;
+  readonly counts?: ObligationCounts;
+  readonly obligations: readonly VerifyGatesQualityObligationEvidence[];
+}): VerifyGatesQualityEvidenceEvaluation => {
+  const references: string[] = [];
+  const reasons: string[] = [];
+  if (input.timedOut) {
+    reasons.push(
+      "aggregate-check-timed-out: the test-execution evidence is incomplete because the aggregate run timed out",
+    );
+  } else if (input.status !== 0) {
+    reasons.push(
+      `aggregate-check-failed: the aggregate run exited ${String(input.status)}, so the test-execution evidence is red`,
+    );
+  }
+  const counts = input.counts;
+  if (counts === undefined) {
+    reasons.push(
+      "zero executed test-execution evidence: the aggregate output carried no parsable counts (selected 0, executed 0)",
+    );
+  } else {
+    if (counts.executed <= 0) {
+      reasons.push(
+        `zero executed test-execution evidence: selected ${String(counts.selected)}, executed ${String(counts.executed)}, passed ${String(counts.passed)}, failed ${String(counts.failed)}, skipped ${String(counts.skipped)}`,
+      );
+    }
+    if (counts.selected > counts.executed) {
+      reasons.push(
+        `partial test-execution evidence: selected ${String(counts.selected)} > executed ${String(counts.executed)} (skipped ${String(counts.skipped)}), so not every selected test ran`,
+      );
+    }
+    if (counts.failed > 0) {
+      reasons.push(
+        `red test-execution evidence: failed ${String(counts.failed)} of ${String(counts.executed)} executed tests`,
+      );
+    }
+  }
+  const outcomes: VerifyGatesQualityObligationOutcome[] = [];
+  for (const obligation of input.obligations) {
+    if (!obligation.requiredForMerge) continue;
+    if (obligation.evidence !== undefined) {
+      references.push(`${obligation.proofId}=${obligation.evidence}`);
+    }
+    const base = {
+      proofId: obligation.proofId,
+      status: obligation.status,
+      ...(obligation.evidence === undefined ? {} : { evidence: obligation.evidence }),
+    };
+    if (obligation.status !== "PASS") {
+      const reason = `required obligation ${obligation.proofId} evidence status is ${obligation.status} (evidence ${obligation.evidence ?? "unrecorded"})`;
+      reasons.push(reason);
+      outcomes.push({ ...base, ok: false, reason });
+      continue;
+    }
+    if (!obligation.fresh || (obligation.staleReasons?.length ?? 0) > 0) {
+      const detail = (obligation.staleReasons ?? []).join("; ");
+      const reason = `required obligation ${obligation.proofId} evidence is stale${detail.length === 0 ? "" : `: ${detail}`} (evidence ${obligation.evidence ?? "unrecorded"})`;
+      reasons.push(reason);
+      outcomes.push({ ...base, ok: false, reason });
+      continue;
+    }
+    if (obligation.evidenceAvailable !== true) {
+      const detail = obligation.evidenceReason?.trim();
+      const reason = `required obligation ${obligation.proofId} evidence body is missing or absent${detail === undefined || detail.length === 0 ? "" : `: ${detail}`} (evidence ${obligation.evidence ?? "unrecorded"})`;
+      reasons.push(reason);
+      outcomes.push({ ...base, ok: false, reason });
+      continue;
+    }
+    outcomes.push({
+      ...base,
+      ok: true,
+      reason: `required obligation ${obligation.proofId} carries fresh PASS execution evidence ${obligation.evidence ?? "(unrecorded)"}`,
+    });
+  }
+  if (reasons.length === 0) {
+    const countText =
+      counts === undefined
+        ? ""
+        : ` (selected ${String(counts.selected)}, executed ${String(counts.executed)}, passed ${String(counts.passed)}, skipped ${String(counts.skipped)})`;
+    const refText = references.length === 0 ? "" : `; evidence ${references.join(", ")}`;
+    return {
+      verdict: "pass",
+      reason: `aggregate-check-passed with execution evidence${countText}${refText}`,
+      references,
+      obligations: outcomes,
+    };
+  }
+  const refText = references.length === 0 ? "" : `; evidence references ${references.join(", ")}`;
+  return {
+    verdict: "fail",
+    reason: `${reasons.join("; ")}${refText}`,
+    references,
+    obligations: outcomes,
+  };
 };

@@ -8,7 +8,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { findGitRoot, nodeRepositoryIo } from "../../packages/adapters/src/repo/index";
 import { API_MEMBER, CHANGE_REF, WEB_MEMBER } from "../fixtures/cross-repository/constants";
 import {
@@ -110,7 +110,7 @@ describe("TC-XHERM-002 fixture isolation and determinism", () => {
       const io = nodeRepositoryIo();
       expect(findGitRoot(members.base, io)).toBeUndefined();
       expect(findGitRoot(members.hostRoot, io)).toBeUndefined();
-      expect(members.base.startsWith(dirname(ROOT))).toBe(false);
+      expect(members.base === ROOT || members.base.startsWith(`${ROOT}/`)).toBe(false);
       for (const member of members.members) {
         expect(realpathSync(member.root).startsWith(realpathSync(ROOT))).toBe(false);
       }

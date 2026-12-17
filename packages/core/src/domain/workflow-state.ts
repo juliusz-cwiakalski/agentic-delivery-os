@@ -32,6 +32,11 @@ import {
   type WorkflowTransitionSource,
 } from "#contracts";
 import { capsulePhaseEventKey } from "./capsule.js";
+import {
+  definitionOfDoneOf,
+  type DefinitionOfDoneObligation,
+  type DefinitionOfDoneObligationView,
+} from "./change-brief.js";
 import { foldStepState, isStepId } from "./step-state.js";
 
 /** The one operation a workflow transition records. */
@@ -521,6 +526,64 @@ export const evaluateWorkflowGuard = (
     verdict: red ? "red" : pending.length > 0 ? "unknown" : "pass",
     pending,
   };
+};
+
+/** The dod guard's criteria-proved observation over recorded obligation proofs. */
+export type WorkflowCriteriaProvedObservation = {
+  readonly criteriaProved: boolean;
+  readonly reason: string;
+  readonly obligations: readonly DefinitionOfDoneObligationView[];
+  readonly unprovenObligations: readonly string[];
+};
+
+/**
+ * Evaluate the workflow dod guard's `criteriaProved` fact (GH-438 AC-07).
+ *
+ * Every criterion must carry a proof obligation and every required obligation
+ * must be a fresh PASS on the current merge candidate, tree and environment
+ * with an available vault body and an attempted base leg, or an authorized
+ * unexpired WAIVED exception. Every unproven obligation discloses its id and
+ * reason, including an unattempted base leg with its reason.
+ */
+export const workflowCriteriaProvedOf = (input: {
+  readonly document: ContractDocument;
+  readonly obligations: readonly DefinitionOfDoneObligation[];
+  readonly nowMs?: number;
+}): WorkflowCriteriaProvedObservation => {
+  const dod = definitionOfDoneOf([], {
+    obligations: input.obligations,
+    ...(input.nowMs === undefined ? {} : { nowMs: input.nowMs }),
+  });
+  const obligations = dod.obligations ?? [];
+  const withoutObligation = input.document.criteria.filter(
+    (criterion) =>
+      !input.document.proofs.obligations.some(
+        (obligation) => obligation.criterion === criterion.id,
+      ),
+  );
+  const unproven = obligations.filter(
+    (obligation) => obligation.requiredForMerge && !obligation.proven,
+  );
+  const unprovenObligations = unproven.map((obligation) => obligation.id);
+  const criteriaProved =
+    input.document.criteria.length === 0
+      ? true
+      : withoutObligation.length === 0 && (dod.criteriaProved ?? false);
+  const describe = (obligation: DefinitionOfDoneObligationView): string => {
+    const base = obligation.baseLeg.attempted
+      ? ""
+      : ` [base leg unattempted: ${obligation.baseLeg.reason ?? "the base leg was not attempted"}]`;
+    return `${obligation.id} ${obligation.status}${obligation.reason === undefined ? "" : `: ${obligation.reason}`}${base}`;
+  };
+  const reason =
+    input.document.criteria.length === 0
+      ? "the contract declares no criterion"
+      : withoutObligation.length > 0
+        ? `criterion(s) without a proof obligation: ${withoutObligation.map((criterion) => criterion.id).join(", ")}${unproven.length === 0 ? "" : `; unproven obligation(s): ${unproven.map(describe).join("; ")}`}`
+        : unproven.length === 0
+          ? `every required obligation (${obligations.filter((obligation) => obligation.requiredForMerge).length}) is a fresh PASS or an authorized unexpired WAIVED exception on the merge candidate`
+          : `unproven obligation(s): ${unproven.map(describe).join("; ")}`;
+  return { criteriaProved, reason, obligations, unprovenObligations };
 };
 
 /**

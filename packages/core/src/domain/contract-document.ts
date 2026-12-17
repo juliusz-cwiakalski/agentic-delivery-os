@@ -65,6 +65,7 @@ import {
   type ContractWorkPhase,
   type ContractWorkStep,
 } from "#contracts";
+import { obligationGuardIssues } from "./obligation-status.js";
 
 /** Determinatives a phase title never starts with; a title starts with its verb. */
 const TITLE_DETERMINERS = new Set([
@@ -327,7 +328,7 @@ const createValidator = (): ValidatorMethod => {
   };
 
   const commandSpec = (value: unknown, field: string): ContractCommandSpec | undefined => {
-    const record = object(value, field, ["argv", "cwd", "origin"], ["expect"]);
+    const record = object(value, field, ["argv", "cwd", "origin"], ["expect", "mirrors"]);
     if (record === undefined) return undefined;
     if (!Array.isArray(record.argv) || record.argv.length === 0) {
       return fail(`${field}.argv`, "expected a non-empty argument vector");
@@ -352,7 +353,18 @@ const createValidator = (): ValidatorMethod => {
         expect = { exit };
       }
     }
-    return { argv, cwd, origin: origin as ContractCommandOrigin, ...(expect ? { expect } : {}) };
+    let mirrors: string | undefined;
+    if ("mirrors" in record) {
+      mirrors = line(record.mirrors, `${field}.mirrors`);
+      if (mirrors === undefined) return undefined;
+    }
+    return {
+      argv,
+      cwd,
+      origin: origin as ContractCommandOrigin,
+      ...(expect ? { expect } : {}),
+      ...(mirrors === undefined ? {} : { mirrors }),
+    };
   };
 
   const commandSlot = (value: unknown, field: string): ContractCommandSlot | undefined => {
@@ -959,25 +971,31 @@ const parseProofs = (
   const obligations: ContractProofObligation[] = [];
   const tests: ContractProofTest[] = [];
   if (obligationItems !== undefined) {
+    const obligationFields = [
+      "id",
+      "criterion",
+      "establishes",
+      "observable",
+      "predicate",
+      "method",
+      "notProven",
+      "test",
+      "command",
+      "expectedOnBase",
+      "requiredForMerge",
+      "addedBy",
+    ] as const;
     for (const [index, item] of obligationItems.entries()) {
       const field = `proofs.obligations[${String(index)}]`;
-      const record = validator.object(
-        item,
-        field,
-        [
-          "id",
-          "criterion",
-          "establishes",
-          "observable",
-          "predicate",
-          "method",
-          "notProven",
-          "expectedOnBase",
-          "requiredForMerge",
-        ],
-        ["test", "command", "addedBy"],
-      );
+      const record = validator.object(item, field, [], obligationFields);
       if (record === undefined) continue;
+      // AC-01: the obligation guard is the one authority for required, non-empty
+      // proof fields and a method-matching slot; it names field and identifier.
+      const guardIssues = obligationGuardIssues(item, field);
+      if (guardIssues.length > 0) {
+        validator.failures.push(...guardIssues);
+        continue;
+      }
       const id = validator.line(record.id, `${field}.id`);
       const criterion = validator.line(record.criterion, `${field}.criterion`);
       const establishes = validator.line(record.establishes, `${field}.establishes`);
@@ -1363,6 +1381,7 @@ const flowCommandSpec = (spec: ContractCommandSpec): string => {
     `origin: ${quote(spec.origin)}`,
   ];
   if (spec.expect !== undefined) parts.push(`expect: {exit: ${String(spec.expect.exit)}}`);
+  if (spec.mirrors !== undefined) parts.push(`mirrors: ${quote(spec.mirrors)}`);
   return `{${parts.join(", ")}}`;
 };
 
