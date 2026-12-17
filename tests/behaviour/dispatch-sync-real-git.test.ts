@@ -869,6 +869,62 @@ describe("GH-576 TC-09 runLaneSync over the real merge seam", () => {
       repo.dispose();
     }
   });
+
+  test("records a line-endings-only conflict as conflicted rather than failing state.write", async () => {
+    const doc = (lastUpdated: string, ending: string): string =>
+      `last_updated: ${lastUpdated}${ending}body\n`;
+    const laneDoc = doc("2026-12-16", "\r\n");
+    const repo = createConflictRepo({
+      label: "gh576-tc09-line-ending-conflict",
+      ancestor: { [GH576_DOC]: doc("2026-12-14", "\n") },
+      lane: { [GH576_DOC]: laneDoc },
+      base: { [GH576_DOC]: doc("2026-12-16", "\n") },
+    });
+    try {
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const records: DispatchLaneSyncRecord[] = [];
+      const result = await runLaneSync(
+        {
+          repository: "github.com/acme/widgets",
+          nowIso: () => "2026-11-28T10:00:00.000Z",
+          compositionBaseRef: "main-tools",
+          readLane: () => ({
+            baseRef: "main-tools",
+            branch: repo.branch,
+            attemptId: "attempt-1",
+            sessionId: "ses-1",
+          }),
+          readFamily: () => ({ ok: true, records: [] }),
+          fetchBase: async () => ({ outcome: "fetched", head: repo.baseHead }),
+          mergeBase: (input) => seam.syncMerge(input),
+          isContained: (sha, ref) => seam.isContained(sha, ref),
+          readHead: () => seam.head(),
+          appendRecord: (record) => {
+            records.push(record);
+            return { recorded: true, recordedAt: record.recordedAt };
+          },
+        },
+        { ref: "GH-576", check: false },
+      );
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.data.laneSync).toMatchObject({
+        outcome: "conflicted",
+        paths: [GH576_DOC],
+      });
+      expect(records).toHaveLength(1);
+      const record = records[0];
+      expect(record).toBeDefined();
+      if (record === undefined) return;
+      expect(record.outcome).toBe("conflicted");
+      expect(isDispatchLaneSyncRecord(record)).toBe(true);
+      expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+      expect(readFileSync(join(repo.checkout, GH576_DOC), "utf8")).toBe(laneDoc);
+    } finally {
+      repo.dispose();
+    }
+  });
 });
 
 describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity", () => {
