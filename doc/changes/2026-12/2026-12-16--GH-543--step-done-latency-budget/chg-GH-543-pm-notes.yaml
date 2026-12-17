@@ -112,3 +112,9 @@ notes:
   - text: "Retro — avoidable gate-run failures: untracked repo-root .local scratch with absolute paths tripped the privacy-literals suite (3 tests), and the mock.module spread preload dropped Bun ScopeFunction prototype getters, silently losing test registrations and fixture selected counts. Prevent recurrence: remove untracked scratch before aggregate gates; validate any host-only preload against acceptance selected-count tests and .each/.skip suites before a full run; always tee full aggregate output externally."
     type: retro
     date: "2026-12-17"
+  - text: "Gates full-tier gate-run r5 (HEAD 35494b847, fixed proxy-preserving preload + host accommodations, 3794s) failed at step test exit 1: 16590 pass, 4 fail of 16594 across 1981 files (test count restored, 0 errors). All four failures are host-load latency assertions, no functional regression: TC-SPEND-011 p95 2309.52ms vs 2000ms budget; TC-PROJ-037 25-project p95 596.39ms vs 500ms; TC-PROJ-037 200-entry maintenance p95 11.12ms vs 10ms; TC-DAEMON-121 max cancellation 254.03ms vs 250ms (samples 234.74/224.45/254.03/234.39/233.37; stop max 254.13ms <=1000). Full aggregate log /tmp/opencode/gh543-aggregate-test.log (44856 bytes), gate log .local/gates/gate-run-full.r5.log. Host load ~14 with several concurrent lane batteries running."
+    type: info
+    date: "2026-12-17"
+  - text: "Retro — full-tier test step is now functionally green (16590/16594, 0 errors) but four in-process wall-clock perf budgets miss by 1.6%-19% under concurrent-lane load ~14. Prevent recurrence: run full-tier gates when host load is below ~10 or coordinate lane concurrency; any perf-budget adjustment belongs in a separate ticket, not this change. No test or source change to make flaky perf thresholds pass."
+    type: retro
+    date: "2026-12-17"
