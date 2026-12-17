@@ -434,3 +434,78 @@ describe("GH-574 PH-02 plugin regeneration and changeset", () => {
     expect(lines.slice(close + 1).join("\n").trim().length).toBeGreaterThan(0);
   });
 });
+
+/** GH-574 PH-04-S01 — the reconciled current-truth docs state the lane rule. */
+describe("GH-574 PH-04 the current-truth guide, spec pages and README", () => {
+  const guide = read("doc/guides/change-lifecycle.md");
+  const windowStart = guide.indexOf("### 9) quality_gates");
+  const windowEnd = guide.indexOf("\n### ", windowStart + 1);
+  const guideWindow = flat(guide.slice(windowStart, windowEnd < 0 ? undefined : windowEnd));
+
+  test("TC-02 the guide ### 9) quality_gates window states the current lane and quality-gates behavior", () => {
+    expect(windowStart).toBeGreaterThanOrEqual(0);
+    expect(guideWindow).toContain("verify gates <workItemRef> --quality-gates");
+    expect(guideWindow).toContain("runs the full battery on every record");
+    expect(guideWindow).toContain(
+      "green full quality-gates record is required before the pull request",
+    );
+    expect(guideWindow).toContain("After a red record the fixer verifies with the affected selection");
+    expect(guideWindow).toContain(
+      "does not add a whole-battery run of its own; the PM then takes one fresh full record",
+    );
+    expect(guideWindow).toContain(
+      "pnpm test:affected:run --base <the last green commit of the lane>",
+    );
+    expect(guideWindow).toContain(
+      "head SHA of the latest green `delivery.quality-gates.v1` record read from the change's `events.jsonl` `gate.outcome` events",
+    );
+    expect(guideWindow).toContain("merge base with the integration branch `main-tools`");
+    expect(guideWindow).toContain("nothing selected");
+    expect(guideWindow).toContain("never reported green");
+    expect(guideWindow).toContain("full battery runs before claiming green");
+    expect(guideWindow).toContain("`FAIL_OPEN_CONDITIONS`");
+    for (const condition of FAIL_OPEN_CONDITIONS) expect(guideWindow).toContain(condition);
+    expect(guideWindow).toContain("`pm.md:459`");
+    expect(guideWindow).toContain("gates-state conventions run");
+    expect(guideWindow).toContain("one-run cap");
+    expect(guideWindow).toContain("out-of-scope follow-ups");
+  });
+
+  const truthDocs = [
+    ["feature-agents-and-commands.md", read("doc/spec/features/feature-agents-and-commands.md")],
+    ["feature-quality-gates-and-pr.md", read("doc/spec/features/feature-quality-gates-and-pr.md")],
+    [".opencode/README.md", read(".opencode/README.md")],
+  ] as const;
+
+  test("TC-04 the spec pages and README carry the selection, record, conditions, quality-gates and neutral-executor truth", () => {
+    for (const [name, text] of truthDocs) {
+      const body = flat(text);
+      expect(body, name).toContain(
+        "pnpm test:affected:run --base <the last green commit of the lane>",
+      );
+      expect(body, name).toMatch(/after a fix in a lane/iu);
+      expect(body, name).toContain("events.jsonl");
+      expect(body, name).toContain("gate.outcome");
+      expect(body, name).toContain("delivery.quality-gates.v1");
+      expect(body, name).toContain("main-tools");
+      expect(body, name).toMatch(/merge[ -]base/u);
+      expect(body, name).toMatch(/nothing[ -]selected/iu);
+      expect(body, name).toContain("never reported green");
+      expect(body, name).toContain("battery-form test runs only");
+      expect(body, name).toContain("`selection`");
+      expect(body, name).toContain("`affected`");
+      expect(body, name).toContain("`full`");
+      expect(body, name).toContain("`base`");
+      expect(body, name).toContain("`failOpenCondition`");
+      expect(body, name).toContain("`FAIL_OPEN_CONDITIONS`");
+      for (const condition of FAIL_OPEN_CONDITIONS) expect(body, name).toContain(condition);
+      expect(body, name).toContain("verify gates <workItemRef> --quality-gates");
+      expect(body, name).toContain("runs the full battery on every record");
+      expect(body, name).toContain("does not add a whole-battery run of its own");
+      expect(body, name).toContain("one fresh full record");
+      expect(body, name).toContain("out-of-scope follow-ups");
+      expect(body, name).toContain("neutral executor");
+      expect(body, name).toContain("carries no command-choice guidance");
+    }
+  });
+});
