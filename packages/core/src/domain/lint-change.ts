@@ -26,8 +26,15 @@ import {
 import { acceptancePhaseOrderInputOf, acceptancePhaseOrderViolation } from "./acceptance-guard.js";
 import { identifierViolations } from "./change-open-items.js";
 import { decideCommandPolicy } from "./command-policy.js";
-import { checkStepPaths, compactContract, effectiveStepPaths } from "./contract-compact-form.js";
 import { changeFolderRecoveryGuidance } from "./contract-compatibility.js";
+import {
+  evaluateImpactPins,
+  type ImpactFacts,
+  impactBoundsDetail,
+  impactInputOf,
+  impactPinDetail,
+} from "./impact-scan.js";
+import { checkStepPaths, compactContract, effectiveStepPaths } from "./contract-compact-form.js";
 import {
   type ContractYamlPort,
   checkContractBytes,
@@ -69,6 +76,7 @@ export const LINT_CHANGE_FAILURE_CODES = [
   "change.secret.detected",
   "change.canonical.diverges",
   "change.provenance.missing",
+  "change.impact.undeclared",
 ] as const;
 
 /** One failure code the lint may raise. */
@@ -83,6 +91,7 @@ export const LINT_CHANGE_WARNING_KINDS = [
   "flag-escalation",
   "measure",
   "change.phase.subject.weak",
+  "change.impact.bounded",
 ] as const;
 
 /** One warning kind. */
@@ -220,6 +229,11 @@ export type LintChangeRuntime = {
    */
   readonly milestoneUnreadable?: boolean;
   readonly measures?: LintChangeMeasures;
+  /**
+   * The offline reverse-index facts step 4 consults (GH-544 DEC-04). Absent
+   * skips only the impact check in the paths step.
+   */
+  readonly impact?: ImpactFacts;
 };
 
 /** The outcome: the report, or a refusal that names its code and carries the report. */
@@ -916,6 +930,39 @@ const pathStep = (
         field: path,
         detail: `the diff touches ${path} outside every declared path`,
       });
+    }
+  }
+  if (runtime.impact !== undefined) {
+    const impact = runtime.impact;
+    let lookedUp = false;
+    const observed: ImpactFacts = {
+      ...impact,
+      referencesOf: (identifiers) => {
+        lookedUp = true;
+        return impact.referencesOf(identifiers);
+      },
+    };
+    for (const pin of evaluateImpactPins({
+      ...impactInputOf(document),
+      facts: observed,
+    })) {
+      findings.push({
+        code: "change.impact.undeclared",
+        field: pin.path,
+        identifier: pin.identifier,
+        detail: impactPinDetail(pin),
+      });
+    }
+    const diagnostics = lookedUp ? impact.diagnostics?.() : undefined;
+    if (diagnostics !== undefined) {
+      const detail = impactBoundsDetail(diagnostics, impact.corpusFileCap);
+      if (detail.length > 0) {
+        warnings.push({
+          kind: "change.impact.bounded",
+          field: "work",
+          detail,
+        });
+      }
     }
   }
   const caps = runtime.pathCaps?.() ?? [];

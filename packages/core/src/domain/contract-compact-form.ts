@@ -322,6 +322,9 @@ export const compactContract = (
       work: {
         phases,
         ...(registry.definitions.length === 0 ? {} : { commands: registry.definitions }),
+        ...(document.work.impactAnswers === undefined
+          ? {}
+          : { impactAnswers: document.work.impactAnswers }),
       },
     },
   };

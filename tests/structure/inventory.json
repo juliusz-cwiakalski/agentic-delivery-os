@@ -233,6 +233,7 @@
     "src/domain/harness-spawn-env.ts",
     "src/domain/harness-telemetry.ts",
     "src/domain/harness-version-window.ts",
+    "src/domain/impact-scan.ts",
     "src/domain/index.ts",
     "src/domain/install-admission.ts",
     "src/domain/install-compatibility.ts",
