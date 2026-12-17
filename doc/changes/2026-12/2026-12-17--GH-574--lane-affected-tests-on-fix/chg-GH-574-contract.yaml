@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-574"
-revision: 32
+revision: 33
 generatedBy: "contract revise@0.1.0"
 title: "Use the affected test selection after a fix in a lane and take one green full quality-gates record before the pull request"
 kind: "feature"
@@ -163,7 +163,7 @@ work:
         - {path: ".changeset/gh-574-lane-affected-test-selection-minor.md", edit: "add"}
       steps:
         - id: "PH-02-S01"
-          action: "Edit .ai/rules/testing-strategy.md:post-fix pnpm test:affected:run --base <the last green commit of the lane>;last green=latest green delivery.quality-gates.v1 gate.outcome head SHA(events.jsonl),or main-tools merge base;nothing-selected≠green,full battery first;verify gates <workItemRef> --quality-gates:full battery/record,1 green full pre-PR,red→fixer affected,no own full;PM 1 fresh full;PM gates-state run pm.md:459/change-lifecycle.md:410,one-run cap=out-of-scope;.meta.json selection battery-form only(affected incl fail-open|full;omit narrow/non-test),base,failOpenCondition:FAIL_OPEN_CONDITIONS(unplaced-path,absent-map,unparseable-map,unknown-version,unresolvable-base);unplaced path:whole battery;keep(scripts/gate/affected-tests.yaml,tmp/tmpdir/gate-battery-timings.json,canonical map data,scripts/gate/**,all rule area rows);no map edit"
+          action: "Edit .ai/rules/testing-strategy.md:post-fix pnpm test:affected:run --base <the last green commit of the lane>;last green=latest green delivery.quality-gates.v1 gate.outcome head SHA(events.jsonl),or main-tools merge base;nothing-selected≠green,full battery first;verify gates <workItemRef> --quality-gates:full battery/record,1 green full pre-PR,red→fixer affected,no own full;PM 1 fresh full;PM gates-state run pm.md:459/change-lifecycle.md:410,one-run cap=out-of-scope;.meta.json selection battery-form only(affected incl fail-open|full;omit narrow/non-test), base, failOpenCondition: FAIL_OPEN_CONDITIONS (unplaced-path, absent-map, unparseable-map, unknown-version, unresolvable-base); unplaced path:whole battery; keep (scripts/gate/affected-tests.yaml, tmp/tmpdir/gate-battery-timings.json, canonical map data,scripts/gate/**,all rule area rows);no map edit"
           paths:
             - ".ai/rules/testing-strategy.md"
           verify: [{cite: "cmd-roles"}]
