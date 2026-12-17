@@ -1,8 +1,8 @@
 /**
- * TC-LINT-008 — the `change` kind holds the nine delivered rows plus the sixteen
- * rows this change adds, twenty-five in total, each with a named producer (the
- * two surface-map rows are landed with GH-437's lint read), and the documented
- * and machine tables stay in sync in both directions.
+ * TC-LINT-008 — the `change` kind holds the nine delivered rows plus the
+ * sixteen original rows, the GH-436 event-time row and the GH-544 impact row,
+ * twenty-seven in total, each with a named producer, and the documented and
+ * machine tables stay in sync in both directions.
  *
  * Every mutation runs in a temp copy; the live tree is never written. The case is
  * the phase's own exit evidence: the machine table, the documented table and the
@@ -93,10 +93,10 @@ afterEach(() => {
   }
 });
 
-describe("TC-LINT-008 the change kind holds nine delivered plus sixteen new rows", () => {
-  test("exactly twenty-six rows: the nine delivered unchanged, the sixteen declared, and the one GH-436 row", () => {
+describe("TC-LINT-008 the change kind holds nine delivered plus eighteen new rows", () => {
+  test("exactly twenty-seven rows: the nine delivered unchanged, the sixteen declared, the GH-436 row and the GH-544 row", () => {
     const codes = changeRows().map((entry) => entry.code);
-    expect(codes).toHaveLength(26);
+    expect(codes).toHaveLength(27);
     for (const code of DELIVERED_CHANGE_CODES) {
       expect(
         codes.filter((candidate) => candidate === code),
@@ -155,19 +155,40 @@ describe("TC-LINT-008 the change kind holds nine delivered plus sixteen new rows
     }
   });
 
+  test("GH-544 change.impact.undeclared carries the declared fields and producer names", () => {
+    const row = changeRows().find((entry) => entry.code === "change.impact.undeclared");
+    expect(row).toEqual({
+      code: "change.impact.undeclared",
+      domainKind: "change",
+      category: "user",
+      retryable: false,
+      consequence: "not_landed",
+      remediationHint:
+        "Declare the pinning path in the change's work paths, `proofs.tests` paths or `goal.docs`, or add a `work.impactAnswers` entry with a non-empty reason, then re-run.",
+      projectionClass: "user-validation",
+      summary:
+        "`lint change` step 4 and the preflight impact check: a declared source path's identifier is referenced by an undeclared test or document.",
+    });
+    expect(row?.summary ?? "").toContain("`lint change` step 4");
+    expect(row?.summary ?? "").toContain("preflight impact check");
+    for (const phrase of ["work paths", "`proofs.tests`", "`goal.docs`", "`work.impactAnswers`"]) {
+      expect(row?.remediationHint ?? "", phrase).toContain(phrase);
+    }
+  });
+
   test("DOMAIN_KINDS is unchanged and no new kind is declared", () => {
-    // The `change` kind exists; the sixteen rows join it, and GH-436's one row
-    // joins it too, rather than a new kind.
-    expect(changeRows()).toHaveLength(26);
+    // The `change` kind exists; the sixteen rows join it, and GH-436's and
+    // GH-544's rows join it too, rather than a new kind.
+    expect(changeRows()).toHaveLength(27);
   });
 });
 
 describe("TC-LINT-008 the documented table and the machine table bind both ways", () => {
-  test("the delivered tree is green: 229 machine identities and 206 documented rows", async () => {
+  test("the delivered tree is green: 230 machine identities and 230 documented rows", async () => {
     const result = await runSyncCheck({ root: ROOT });
     expect(result.failures).toEqual([]);
-    expect(result.counts.sourceEntries).toBe(229);
-    expect(result.counts.documentedRows).toBe(229);
+    expect(result.counts.sourceEntries).toBe(230);
+    expect(result.counts.documentedRows).toBe(230);
   });
 
   test("each new row has exactly one documented row", () => {
@@ -218,10 +239,10 @@ describe("TC-LINT-008 the documented table and the machine table bind both ways"
 });
 
 describe("GH-530 TC-06 the delivered error table stays unchanged by recovery guidance", () => {
-  test("GH-530 keeps 229 machine identities, 26 change rows and the unchanged change.file.legacy row", () => {
-    expect(ERROR_TABLE).toHaveLength(229);
+  test("GH-530 keeps 230 machine identities, 27 change rows and the unchanged change.file.legacy row", () => {
+    expect(ERROR_TABLE).toHaveLength(230);
     const rows = changeRows();
-    expect(rows).toHaveLength(26);
+    expect(rows).toHaveLength(27);
     const legacy = rows.find((entry) => entry.code === "change.file.legacy");
     expect(legacy).toBeDefined();
     expect(legacy).toMatchObject({

@@ -2650,6 +2650,13 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "buildContextBundle",
     "readContextSection",
   ],
+  "core/src/domain/impact-scan.ts": [
+    "evaluateImpactPins",
+    "impactBoundsDetail",
+    "impactInputOf",
+    "impactPinDetail",
+    "sourceIdentifiersOf",
+  ],
   "core/src/domain/contract-compact-form.ts": [
     "checkPathEntry",
     "checkStepPaths",
@@ -3826,6 +3833,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "composeProductionStateStore",
     "createLaneLogSweep",
     "createProductionComposer",
+    "createProductionImpactFacts",
     "laneSeatSessionIds",
     "createProductionProviderComposition",
     "isMergeCompositionFamilyInstance",
