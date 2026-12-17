@@ -79,3 +79,6 @@ notes:
   - text: "Retro: the base-leg obligation runner persisted absolute host worktree paths inside gate.run error result text in the append-only capsule, which the live privacy-literals check scans; this failed TC-PRIVACY-020 and TC-WIRE-002 at gates until a narrow file-scoped allowlist entry was authorized and added, and a host path from a pm-notes receipt also had to be sanitized. Prevent recurrence: the gate-run writer must sanitize absolute host paths before persisting error results (follow-up GH-587); keep pm-notes prose free of absolute host paths."
     type: retro
     date: "2026-12-17"
+  - text: "Pull request opened: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/589 targeting main-tools from fix/GH-545/queue-park-recovery-fence (title fix(GH-545): fence park recovery and complete clear-observed parks; OPEN, not draft, MERGEABLE). Pre-PR sync outcome up-to-date, behind false, consumed false, recorded; @pr-manager pushed head 1eddad2298750b5f80a8821620e729c5e6d428ec (verdict pushed, recorded true). Ticket GH-545 assigned to human reviewer."
+    type: info
+    date: "2026-12-17"
