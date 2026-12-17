@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-545"
-revision: 16
-generatedBy: "contract set@0.1.0"
+revision: 17
+generatedBy: "contract revise@0.1.0"
 title: "Fence queue park recovery on sharded stores and complete clear-observed parks"
 kind: "fix"
 changeType: "fix"
@@ -262,6 +262,22 @@ work:
           verify: [{cite: "cmd-park"}, {cite: "cmd-peak-prod"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-park"}, {cite: "cmd-peak-prod"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-04"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-06"
+      title: "Declare the privacy-literals capsule events allowlist"
+      goal: "The privacy-literals registry carries one file-scoped allowlist entry for this change's events.jsonl scoped to private.absolute-user-path only, with the exact reason that the append-only capsule records tool-written base-leg gate.run error results embedding the host worktree path, and the fixture registry pins the matching EXPECTED_ALLOWLIST entry, without widening the allowlist to any other file or rule, so the live-tree privacy scan and the affected privacy tests pass."
+      criteria: ["AC-07"]
+      paths:
+        - "scripts/checks/privacy-literals.registry.json"
+        - "tests/fixtures/privacy-literals/registry.ts"
+      steps:
+        - id: "PH-06-S01"
+          action: "Add one file-scoped allowlist entry with id gh-545-capsule-events, kind file, path doc/changes/2026-12/2026-12-16--GH-545--queue-park-recovery-fence/events.jsonl, rules [private.absolute-user-path] and the exact reason \"The append-only capsule records tool-written base-leg gate.run error results embedding the host worktree path.\" in scripts/checks/privacy-literals.registry.json, and add the matching EXPECTED_ALLOWLIST entry in tests/fixtures/privacy-literals/registry.ts; no other file or rule is allowlisted and the append-only events and evidence files are not hand-edited."
+          verify: [{cite: "cmd-privacy"}, {cite: "cmd-privacy-wiring"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-privacy"}, {cite: "cmd-privacy-wiring"}, {cite: "cmd-typecheck"}]
+      dependsOn: ["PH-05"]
       handover:
         required: false
         nextInputs: []
