@@ -1,10 +1,16 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-545"
-revision: 4
+revision: 5
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-8a301730f355f4d180d1a294ec6fe3ce"
+  key: "idem-1ef58203360b09cd8e39d3406da86d77"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "Quality gates cannot pass on current head c1594d31c: verify gates --quality-gates fails deterministically on privacy scan private.absolute-user-path findings in committed tool-written gate.run events (events.jsonl lines 110,112,113 from PROOF-02/03/04 base legs, plus line 131 PROOF-07 base leg), breaking TC-PRIVACY-020 and both TC-WIRE-002 tests; additionally host load ~23 caused TC-SPEND-011 p95 2888.64ms > 2000ms, TC-PROJ-037 560.44ms > 500ms, TC-PARITY-003 88821ms > 60000ms and the 60m aggregate timeout. Need owner decision: fix/exclude absolute paths emitted into base-leg gate.run error results on base tooling (out of GH-545 scope) or otherwise authorize remediation; and quiet host below ~10 for the rerun."
+    owner: "owner"
+    askedAt: "2026-12-17T17:28:29.185Z"
+    expires: "2026-12-18T12:00:00Z"
+    default: "Fix or exclude absolute user paths in base-leg gate.run error results (out of GH-545 scope), quiet host below ~10, then rerun jaiship verify gates GH-545 --quality-gates; no PR until green."
 decisions: []
