@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The daemon-free scheduling engine: one fenced, replay-idempotent queue graph; per-member entries for a cross-repository change keyed by the derived `<canonicalChangeRef>@<repoKey>` ref with one lane per member, per-member dependency edges, release, and landing removal, and the landed-ref release of a standing `peak-window` park at the merge command edge, and the additive `data.members[]` on `queue add`; readiness re-derived on the delivered six-condition model with scheduler sources; a global owner-hold gate that outranks parks and provider windows; repo-exclusive and per-lane (`worktree`) leases with a fence-token claim, release, and evidenced stale takeover, under the per-repository lane cap and the declared budget; build weight as a per-runner resource class; producer-before-consumer batching with a producer-bound deploy-verified gate; a declared total precedence in which closing beats opening; parks with per-type recheck, a durable clear-observed marker, recovery incidents, and the classified stuck finding, over the closed six-cause park vocabulary (`peak-window`, `owner-hold`, and the supervised-stall cause `liveness-stall` riding the delivered condition types, battery-written only and refused by name on the operator path); the complete queue lifecycle — reason-bearing append-only removal whose append position decides presence, the `dep add`/`dep remove` edge grammar, the per-ref single-flight admission refusal that names the holder at the envelope root, and bounded tracker-truth reconciliation; the queue and lanes command surfaces with bounded payloads, closed vocabularies, truthful daemon-down degradation, the `peakEnforcement` machine read, the additive `leaseHolder`, `until`, `worktreePath`, `behind`, `seatBounds`, and per-seat read fields, and truthful read-surface exits, with `queue list`, `queue add` and `lanes list` reading only `queue.`, `dispatch.*` and `daemon.*` family prefixes over the live resident state service; and the additive record kinds, error rows, collector ids, and typed configuration branch, all synchronized in-change; seven proof-backed integrity properties (claim, park, reconcile, CRUD, reason-bearing removal, single-flight, append-position presence) each with a declared control and no behaviour widening; the typed dispatch engine claims and releases a per-lane lease for one-shot execution."
 links:
-  related_changes: ["GH-435", "GH-237", "GH-176", "GH-222", "GH-225", "GH-226", "GH-235", "GH-182", "GH-240", "GH-238", "GH-242", "GH-239", "GH-273", "GH-280", "GH-286", "GH-288", "GH-292", "GH-294", "GH-295", "GH-309", "GH-310", "GH-297", "GH-347", "GH-349", "GH-404", "GH-410", "GH-412", "GH-413", "GH-422", "GH-436", "GH-495", "GH-531", "GH-541"]
+  related_changes: ["GH-435", "GH-237", "GH-176", "GH-222", "GH-225", "GH-226", "GH-235", "GH-182", "GH-240", "GH-238", "GH-242", "GH-239", "GH-273", "GH-280", "GH-286", "GH-288", "GH-292", "GH-294", "GH-295", "GH-309", "GH-310", "GH-297", "GH-347", "GH-349", "GH-404", "GH-410", "GH-412", "GH-413", "GH-422", "GH-436", "GH-495", "GH-531", "GH-541", "GH-545"]
   related_decisions: ["ADR-0003", "TDR-0005", "ODR-0003", "TDR-0026", "TDR-0027", "TDR-0030", "TDR-0050", "TDR-0080", "TDR-0082"]
   contracts:
     - "packages/core/src/contracts/queue.ts"
@@ -179,8 +179,9 @@ than discovering work by hand.
   released record per occupying `peak-window` park, a second call a no-op, a
   dry run or a refused merge writing nothing), while the window condition
   remains the other clear path and an `owner-hold` or `liveness-stall` park is
-  never released there ([Merge and Verify Deploy](feature-merge-verify-deploy.md)). An active park is re-evaluated only once
-  the recheck interval recorded on that park has elapsed since the last
+  never released there ([Merge and Verify Deploy](feature-merge-verify-deploy.md)). An active park in
+  `parked` state is re-evaluated only once the recheck interval recorded on that
+  park has elapsed since the last
   evaluation; the interval is resolved from
   `queue.park-recheck.<condition-type>` when the park is created, so a
   `peak-window` park rechecks on the `provider-window` cadence and a
@@ -188,16 +189,25 @@ than discovering work by hand.
   stall recheck horizon. A not-yet-due
   park stays active with its interval and last evaluation, so tuning the key
   changes resume timing for parks created afterwards with no code change. A
-  mutating pass that observes a clear condition appends the durable
-  `clear-observed` marker first, then the `recovered` record and a
-  `park-auto-recovery` incident naming the condition, clear time, evaluation
-  time, and observation gap. A marker without a later
-  `recovered` record is the stuck class: a report-only finding on reads at exit 0
-  and a `queue.park-condition-stuck` refusal on a claim at exit 1. A park that was
-  simply not evaluated while no process ran carries no marker, is never stuck on
-  the first pass after the gap, and recovers with an incident naming the gap. The
+  durable `clear-observed` marker re-evaluates its recorded condition
+  immediately without the recheck delay — a cleared condition evaluates
+  resumable and a not-clear condition evaluates stuck — and an unrecovered
+  clear-observed park remains active occupancy in `activeParkRecords` until
+  recovery lands. A mutating pass that observes a clear condition on a parked
+  record appends the durable `clear-observed` marker first, then the `recovered`
+  record and a `park-auto-recovery` incident naming the condition, clear time,
+  evaluation time, and observation gap; a pass over a clear-observed record
+  whose condition is clear completes it directly with the `recovered` record and
+  the `park-auto-recovery` incident, preserving the recorded `clearObservedAt`
+  and appending no second marker. A clear-observed marker whose recorded
+  condition is not clear is the stuck class: a report-only finding on reads at
+  exit 0 and a `queue.park-condition-stuck` refusal on a claim at exit 1. A park
+  that was simply not evaluated while no process ran carries no marker, is never
+  stuck on the first pass after the gap, and recovers with an incident naming
+  the gap. The
   dispatch run path invokes this pass once before its first session, so an expired
-  standing park the pass cannot recover refuses the run as a classified failure
+  standing park the pass cannot recover (a not-clear clear-observed marker or a
+  failed recovery append) refuses the run as a classified failure
   that starts no session, and the refusal's bounded summary names the stuck
   references the repository-wide pass reports
   ([Dispatch Engine](feature-dispatch-engine.md)).
