@@ -404,3 +404,86 @@ describe("GH-543 RFIND-17 bounded recent-record read", () => {
     }
   });
 });
+
+describe("GH-543 RFIND-37 fence handoff wait seam", () => {
+  const fencePathOf = (identity: ReturnType<typeof makeIdentity>): string =>
+    `${identity.stateDirectory}/fence.${encodeURIComponent(identity.workspaceId)}.lock`;
+
+  test("acquireFence waits through waitForFenceRelease and hands off when the fence releases", () => {
+    const root = makeTempRoot("batch-fence-handoff");
+    try {
+      const identity = makeIdentity(root, {
+        workspaceId: "handoff",
+        fenceNamespace: "fence-handoff",
+      });
+      const holder = createSingleStateStore(identity, {
+        driver: "jsonl",
+        edge: createNodeStateEdge(),
+      });
+      const held = holder.acquireFence("holder");
+      expect(held.ok).toBe(true);
+      if (!held.ok) return;
+
+      const waits: { readonly path: string; readonly milliseconds: number }[] = [];
+      const base = createNodeStateEdge();
+      const edge: StateRuntimeEdge = {
+        ...base,
+        waitForFenceRelease: (path, milliseconds) => {
+          waits.push({ path, milliseconds });
+          holder.releaseFence(held.value.handle);
+          // The release is observable immediately; the seam returns early.
+          base.waitForFenceRelease?.(path, milliseconds);
+        },
+      };
+      const waiter = createSingleStateStore(identity, { driver: "jsonl", edge });
+      const acquired = waiter.acquireFence("waiter");
+      expect(acquired.ok).toBe(true);
+      if (acquired.ok) waiter.releaseFence(acquired.value.handle);
+
+      expect(waits).toHaveLength(1);
+      expect(waits[0]?.path).toBe(fencePathOf(identity));
+      // The first backoff is 25 ms plus the deterministic 0-10 ms jitter.
+      expect(waits[0]?.milliseconds).toBeGreaterThanOrEqual(25);
+      expect(waits[0]?.milliseconds).toBeLessThanOrEqual(25 + 10);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("an edge that overrides sleep receives one pacing sleep instead of slice polling", () => {
+    const root = makeTempRoot("batch-fence-handoff-sleep");
+    try {
+      const identity = makeIdentity(root, {
+        workspaceId: "handoff-sleep",
+        fenceNamespace: "fence-handoff-sleep",
+      });
+      const holder = createSingleStateStore(identity, {
+        driver: "jsonl",
+        edge: createNodeStateEdge(),
+      });
+      const held = holder.acquireFence("holder");
+      expect(held.ok).toBe(true);
+      if (!held.ok) return;
+
+      const sleeps: number[] = [];
+      const base = createNodeStateEdge();
+      const edge: StateRuntimeEdge = {
+        ...base,
+        sleep: (milliseconds) => {
+          sleeps.push(milliseconds);
+          holder.releaseFence(held.value.handle);
+        },
+      };
+      const waiter = createSingleStateStore(identity, { driver: "jsonl", edge });
+      const acquired = waiter.acquireFence("waiter");
+      expect(acquired.ok).toBe(true);
+      if (acquired.ok) waiter.releaseFence(acquired.value.handle);
+
+      expect(sleeps).toHaveLength(1);
+      expect(sleeps[0]).toBeGreaterThanOrEqual(25);
+      expect(sleeps[0]).toBeLessThanOrEqual(25 + 10);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});

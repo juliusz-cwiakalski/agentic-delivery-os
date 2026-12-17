@@ -1906,7 +1906,14 @@ export const createSingleStateStore = (
           );
           const remainingMs = boundMs - elapsedMs;
           const delayMs = Math.max(0, Math.min(pacing + fenceJitter(token, attempts), remainingMs));
-          edge.sleep(delayMs);
+          // Handoff-aware wait (RFIND-37): the edge returns as soon as the
+          // fence is released while preserving the declared pacing ceiling;
+          // an edge without the seam sleeps the full delay unchanged.
+          if (edge.waitForFenceRelease !== undefined) {
+            edge.waitForFenceRelease(fencePath, delayMs);
+          } else {
+            edge.sleep(delayMs);
+          }
           continue;
         }
         // Self-healing mutex: a recoverer that died between the mutex's create

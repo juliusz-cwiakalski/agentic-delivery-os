@@ -75,6 +75,16 @@ export interface StateRuntimeEdge {
   byteSize(path: string): number;
   /** Synchronous sleep through the injected runtime (bounded fence wait). */
   sleep(milliseconds: number): void;
+  /**
+   * Wait up to `milliseconds` for the lock file at `path` to be released,
+   * returning as soon as it is gone. Optional: a runtime-neutral fake uses
+   * `sleep`. An edge that overrides `sleep` (recorded or simulated clock)
+   * gets exactly one `sleep(milliseconds)` call so its pacing is preserved;
+   * the production edge polls in growing slices so a released fence is handed
+   * off promptly instead of every contender waking in lockstep at the 500 ms
+   * cap (RFIND-37).
+   */
+  waitForFenceRelease?(path: string, milliseconds: number): void;
   writeFile(path: string, text: string): void;
   appendFile(path: string, text: string): void;
   /** Exclusive create (`wx`); returns false when the path already exists. */
