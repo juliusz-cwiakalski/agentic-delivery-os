@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-576"
-revision: 5
+revision: 6
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-420bb0fd9e7c11c27f14a8284cae024f"
+  key: "idem-d732b57bfab905eb970d3a1c82766ef7"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Quality gates failed after the authorized accommodated rerun (jaiship verify gates GH-576 --quality-gates --json, exit 1 verify.gates.failed / aggregate-check-failed, 16605 executed, 1 failed) at head d1ed76b85: TC-SPEND-011 in tests/checks/spend-join-performance.test.ts reported observed p95=2101.12ms budget=2000ms under shared-host load ~11-12 while other gate batteries ran; all 10 required candidate obligations were fresh PASS and the other 16604 tests passed. An isolated run under the same load also exceeded Bun's default 5s timeout (5.95s). Follow-up ticket GH-591 filed for the load-sensitive p95 measurement. Should the lane re-run quality gates on an idle host with the authorized local accommodations after refreshing candidate obligations on the final committed HEAD, or is another owner decision needed before PR?"
-    owner: "owner"
-    askedAt: "2026-12-17T22:51:55.676Z"
-    expires: "2026-12-18T22:00:00Z"
-    default: "Re-run verify gates GH-576 --quality-gates on an idle host with the authorized local accommodations after refreshing candidate obligations on the final committed HEAD; GH-591 tracks the load-sensitive TC-SPEND-011 measurement"
+questions: []
 decisions: []
