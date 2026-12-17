@@ -54,6 +54,7 @@ Determine which quality gates command to run:
   - which gate(s) failed
   - pointers mentioned by `quality-gates.sh` (e.g., `tmp/playwright-report`, `tmp/playwright-report/ai-failures.jsonl`)
 - If the changeset pre-check fails, add the delivery's changeset before the first gate run and re-run; do not investigate it as a test failure.
+- The quality-gates surface absorbs #93 test-execution evidence: a green result requires a test-execution record with a nonzero executed count equal to the selected count, a current evidence body, and every required obligation status PASS. Zero executed, fewer executed than selected, a missing or stale evidence body, or a non-PASS obligation (including WAIVED) is not green and cites the evidence reference; read recorded obligation statuses and evidence references from the tool's `obligation run` records, and report a missing or expired body as absent, never green.
 </behavior>
 
 <notes>

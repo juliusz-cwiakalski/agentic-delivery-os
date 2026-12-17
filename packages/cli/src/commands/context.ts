@@ -21,6 +21,7 @@ import {
   CONTEXT_BUNDLE_ROLES,
   type ContextBundleDocument,
   type ContextBundleRole,
+  type ContextBundleWatchlist,
   type ContractDocument,
   FALLBACK_INVOCATION_CODE,
   READ_TELEMETRY_SCHEMA_ID,
@@ -75,6 +76,15 @@ export type ContextCommandRuntime = {
   ) => ContextBundleTicket | Promise<ContextBundleTicket | undefined> | undefined;
   readonly state?: (changeRef: string) => string;
   readonly handover?: (changeRef: string, phase: string) => unknown;
+  /**
+   * The reviewer watchlist projection over the change diff (GH-438 PH-05,
+   * AC-05): touched watchlist paths with their affected obligations. Supplied
+   * only for reviewer bundles; absent leaves the projection off the bundle.
+   */
+  readonly watchlist?: (
+    changeRef: string,
+    document: ContractDocument,
+  ) => ContextBundleWatchlist | Promise<ContextBundleWatchlist | undefined> | undefined;
   readonly appendRead?: (record: ReadTelemetryRecord, changeRef: string) => ContextReadAppend;
   /**
    * Resolve the three local-state scopes for a change: workstation, the
@@ -148,6 +158,7 @@ const bundleInputOf = async (
 ): Promise<ContextBundleBuildInput> => {
   const ticket = includeTicket ? await runtime.ticket?.(ref) : undefined;
   const handover = phase === undefined ? undefined : runtime.handover?.(ref, phase);
+  const watchlist = role === "reviewer" ? await runtime.watchlist?.(ref, document) : undefined;
   return {
     document,
     role,
@@ -156,6 +167,7 @@ const bundleInputOf = async (
     flags,
     ...(ticket === undefined ? {} : { ticket }),
     ...(handover === undefined ? {} : { handover }),
+    ...(watchlist === undefined ? {} : { watchlist }),
   };
 };
 

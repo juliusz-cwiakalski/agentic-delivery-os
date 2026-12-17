@@ -12,7 +12,7 @@ claude:
 
 <cli_invocation>
   <binary>Every command here is a subcommand of this repository's product CLI, run from the repository root. Run it as `jaiship`; a repository that configures another working name uses that one. A harness slash command (`/review`, `/commit`) is not a CLI verb and keeps its form.</binary>
-  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
+  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `obligation`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
   <help>Read exact flags from `jaiship <family> --help`, and treat help as a lead, not authority: an implemented verb can be absent from its page, an advertised verb can lack its production reader, and a family the installed revision does not compose fails before it prints a page. Confirm the composed command answers before depending on it; a refusal is evidence, never a pass.</help>
   <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
 </cli_invocation>
@@ -87,7 +87,7 @@ Write-time invariant gate on `set`/`add`/`revise`/`path-sync` refuses before com
 - Two new items that reference each other inside one write use one temporary alias; the returned mapping resolves it
 - Read the stored contract once before reporting with `jaiship contract show <workItemRef>` (use `jaiship contract ids <workItemRef>` only when resolving existing identifiers); never read back after a successful write
 
-Only the contract author writes `proofs`.
+Only the contract author writes `proofs`. The stored proof carries the obligation only: recorded statuses, legs, watchlists, waivers and evidence stay out of the contract and are recorded by the tool as `gate.run` capsule events and host-level vault records.
 </write_path>
 
 <finding_disposition>
@@ -109,8 +109,8 @@ Write the seven sections in one pass, plus at most three notes:
 2. `criteria`: few; each is an `example` (given, when, then), a `property` or a `table` with `vectors`, and each has an explicit expected outcome
 3. `facts`: each verified with a `check` whose `kind` is `read` (a path and an anchor), `command` or `version`, with its `target` and `observed`
 4. `decisions`: `taken` entries (question, choice, why, consequences, status) and `openQuestions`, each carrying a `default`
-5. `proofs`: one obligation per criterion (criterion, establishes, observable, predicate, method `test` | `command` | `manual`, notProven, expectedOnBase, requiredForMerge) and the `tests` that discharge them (path and case)
-6. `work`: phases (title, goal, criteria, paths, steps, verify, dependsOn, handover; optional `executor`) and steps (action, verify); a command is defined once in `commands` and cited by name elsewhere
+5. `proofs`: one obligation per criterion naming its observable and predicate (criterion, establishes, observable, predicate, method `test` | `command` | `manual`, notProven, expectedOnBase, requiredForMerge) with a method-matching test or command slot (a command spec accepts optional `mirrors`), and the `tests` that discharge it (path and case); a test reference alone is refused
+6. `work`: phases (title, goal, criteria, paths, steps, verify, dependsOn, handover; optional `executor`) and steps (action, verify); a command is defined once in `commands` and cited by name elsewhere; with `security` or `data` active, an acceptance-author phase with `executor: acceptance-author` precedes every coder phase in phase-array and dependency order and declares the acceptance test path the acceptance author writes first
 7. `flags`: `active`, `removed` with a reason, and `risks` (statement and mitigation)
 
 Notes carry the only free text, each naming its reader (`readBy`) or `archived`.
@@ -125,7 +125,8 @@ Notes carry the only free text, each naming its reader (`readBy`) or `archived`.
 
 <authoring_rules>
 - Derive everything from the planning context, the ticket and the repository; missing information becomes an `OQ-` with a default, and a decision that needs a record reads "Decision needed: consult `@decision-advisor`"
-- Every criterion has an obligation; every obligation names its observable and its predicate and resolves to a test or an allowed command
+- Every criterion has an obligation; every obligation names its observable and predicate, method, notProven, expectedOnBase and requiredForMerge, and resolves to a method-matching test or command slot; a bare test reference is refused at schema write, `jaiship lint change` and `jaiship preflight` naming the field and identifier with zero bytes written and no event. Every criterion has a recorded run by `jaiship obligation run` on the base and candidate legs under the command policy; the base acceptance leg `jaiship obligation run <workItemRef> --leg base --scope acceptance` runs once per change on the merge-base tree by digest with the change's test files added, and the candidate leg runs on the merge candidate
+- With `security` or `data` active, an acceptance-author phase with `executor: acceptance-author` precedes every coder phase and authors the declared acceptance test first; the coder may not edit or commit a declared acceptance test path, writes developer tests and implements
 - Schema validity and a passing `jaiship lint change` prove the artifact's shape, never that a criterion's observable exists; a criterion whose observable cannot be observed is rewritten, not carried
 - Every phase and step declares a path and a verify command; a phase title is a verb phrase with an object; the final phase declares the release and spec-reconciliation obligations as scope
 - The work section declares phases and scope only: never a `tasks` key and never progress, which is a pm-notes `notes:` entry
@@ -137,7 +138,7 @@ Notes carry the only free text, each naming its reader (`readBy`) or `archived`.
 Before you report, prove each property against the stored contract (`jaiship contract show <workItemRef>`). Fix any property you cannot prove in the same pass; never leave it to a reader.
 
 1. Every ticket requirement, acceptance item, and scope bullet maps to a criterion, and every criterion maps to the phase and step that delivers it and appears in that phase's `criteria` list.
-2. Every criterion has an obligation whose observable exists, and every `proofs.tests` path is created by this change or exists on the base. A path that exists nowhere proves nothing.
+2. Every criterion has an obligation whose observable and predicate exist and is recorded by an obligation run under the command policy, and every `proofs.tests` path is created by this change or exists on the base. A path that exists nowhere proves nothing. With `security` or `data` active, the acceptance-author phase precedes every coder phase.
 3. Every `proofs.tests` path is executed by a verify command of the phase that owns it, and that command fails when the file is absent. A test runner that treats a missing path as a filter is not a proof.
 4. Every verify command is defined once in `work.commands` and cited by name (or by repository gate name). Every phase and step declares its paths: an existing file to modify is a bare path (never `edit: add`), a new file carries `edit: add`, and every pinned inventory or census file touched by a new record, export, or kind is declared.
 5. Each proof's predicate states exactly what its cited test asserts. A proof of a production seam exercises that seam, not an injected double standing in for it.

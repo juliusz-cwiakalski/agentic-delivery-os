@@ -16,6 +16,7 @@ import {
   CAPSULE_MAX_EVENTS,
   CAPSULE_PAYLOAD_FIELDS,
   CAPSULE_WRITERS,
+  deriveCapsuleEventKey,
   type CapsuleAppendResult,
   type CapsuleDisclosure,
   type CapsuleEvent,
@@ -264,9 +265,7 @@ export const capsuleDigest = (events: readonly CapsuleEvent[]): string =>
     ),
   );
 
-/** Derive a deterministic event key from identity parts (F-2). */
-export const deriveCapsuleEventKey = (parts: readonly (string | number | undefined)[]): string =>
-  sha256Hex(parts.map((part) => (part === undefined ? "" : String(part))).join("\u0000"));
+export { deriveCapsuleEventKey };
 
 /**
  * The phase-transition event key: change + phase + operation + commit SHA.

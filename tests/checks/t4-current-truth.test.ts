@@ -77,8 +77,8 @@ const PAGES: readonly Page[] = [
   {
     path: "doc/spec/features/feature-cli-entrypoint.md",
     phrases: [
-      "forty families",
-      "`obligation` (fortieth and last)",
+      "forty-two families",
+      "`evidence` the forty-second and last",
       "The command surface carries no `phase` family",
     ],
   },
@@ -86,7 +86,7 @@ const PAGES: readonly Page[] = [
     path: "doc/guides/change-lifecycle.md",
     phrases: [
       "change shape",
-      "`obligation mutate <ref> --id PROOF-<nn> --role reviewer`",
+      "`obligation mutate <ref> --id PROOF-<nn> --fault-set <name> --role reviewer`",
       "earned",
     ],
   },
@@ -121,7 +121,7 @@ describe("TC-14 current truth names the three shapes and keeps the delivered tie
     }
   });
 
-  test("the obligation family is registered with its reference page and ends the prompt-required set", () => {
+  test("the obligation family is registered with its reference page before message and evidence", () => {
     const page = "doc/planning/oss-tooling/milestones/m6/commands/obligation.md";
     expect(existsSync(join(ROOT, page))).toBe(true);
     const index = read("doc/00-index.md");
@@ -129,10 +129,12 @@ describe("TC-14 current truth names the three shapes and keeps the delivered tie
       "[`obligation` command reference](planning/oss-tooling/milestones/m6/commands/obligation.md)",
     );
     const glossary = read("doc/overview/glossary.md");
-    expect(glossary).toContain("`review` and `obligation`, with `obligation` last");
+    expect(glossary).toContain(
+      "`review` and `obligation` — followed by `message` (forty-first) and `evidence` (forty-second and last)",
+    );
     const entrypoint = read("doc/spec/features/feature-cli-entrypoint.md");
     expect(entrypoint).toContain(
-      "`review` is the thirty-ninth and `obligation` the fortieth and last",
+      "`review` is the thirty-ninth, `obligation` the fortieth, `message` the forty-first and `evidence` the forty-second and last",
     );
   });
 });

@@ -354,7 +354,8 @@
     "doc/spec/features/feature-workflow-family.md",
     "doc/spec/features/feature-finding-lifecycle.md",
     "doc/planning/oss-tooling/milestones/m6/commands/obligation.md",
-    "doc/planning/oss-tooling/milestones/m6/commands/message.md"
+    "doc/planning/oss-tooling/milestones/m6/commands/message.md",
+    "doc/planning/oss-tooling/milestones/m6/commands/evidence.md"
   ],
   "priorNamespace": {
     "seeds": [

@@ -35,6 +35,7 @@ export const TS_JOBS = [
   "ts-commitlint",
   "ts-forbidden-literals",
   "ts-namespace-tree",
+  "ts-retired-checks",
 ];
 
 export const SCAN_JOB_ID = "ts-forbidden-literals";

@@ -43,6 +43,13 @@ describe("TC-EVT-073 state additivity", () => {
     expect(currentConstants()).toEqual(baseline.constants);
   });
 
+  test("the additive capsule v4 and evidence record schema constants are declared", () => {
+    expect(currentConstants()["capsule.ts:CAPSULE_SCHEMA_ID"]).toBe("delivery.capsule.event.v4");
+    expect(currentConstants()["evidence.ts:EVIDENCE_RECORD_SCHEMA_ID"]).toBe(
+      "delivery.evidence.record.v1",
+    );
+  });
+
   test("no migration, backfill, or seed module exists in the state tier", () => {
     const files = readdirSync(join(ROOT, "packages/core/src/state"));
     expect(files.filter((file) => /migrat|backfill|seed/iu.test(file))).toEqual([]);

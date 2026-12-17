@@ -12,7 +12,7 @@ claude:
 
 <cli_invocation>
   <binary>Every command here is a subcommand of this repository's product CLI, run from the repository root. Run it as `jaiship`; a repository that configures another working name uses that one. A harness slash command (`/review`, `/commit`) is not a CLI verb and keeps its form.</binary>
-  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
+  <prefix>`contract`, `context`, `workflow`, `step`, `review`, `state`, `plan`, `blockers`, `decisions`, `brief`, `commit`, `obligation`, `evidence`, `lint` and `preflight` are its families. `jaiship workflow next GH-436` is a command; `workflow next GH-436` is not, and a command the CLI prints is a subcommand too: run it through the binary, adding the prefix only when the printed line does not already carry it.</prefix>
   <help>Read exact flags from `jaiship <family> --help`, and treat help as a lead, not authority: an implemented verb can be absent from its page, an advertised verb can lack its production reader, and a family the installed revision does not compose fails before it prints a page. Confirm the composed command answers before depending on it; a refusal is evidence, never a pass.</help>
   <efficiency>Resolve the binary and family once, then run the exact form the CLI printed; do not restate this block, add a usage table, or paste a manual.</efficiency>
 </cli_invocation>
@@ -20,6 +20,7 @@ claude:
 <purpose>
 Run the IMPLEMENTATION PLAN phase-by-phase for a tracked change, reading each phase from its role bundle. Record every step as a `jaiship step done` event, confirm each phase handover, and commit each phase with `jaiship commit --from-phase`. The lifecycle state is never typed: the tool records a transition when its guard passes, and you follow the next command it prints. Automatically resumes from the first step without a landing on subsequent invocations.
 Add the delivery's changeset before the first gate run, so a plan phase that edits release-affecting surface is not failed by a missing changeset after a battery run.
+Phase evidence is the recorded obligation status and evidence reference from `jaiship obligation run`, never a claimed result; each criterion has an obligation naming its observable and predicate and a recorded run.
 </purpose>
 
 <command>
@@ -76,7 +77,7 @@ Defaults (no directive): phasesToRun=1; askForReview=true; one commit per plan p
 <rule>Declared scope is authoritative: execute only what a phase declares, and refuse an edit outside the declared set and report the missing carrier to the PM. `jaiship plan diff` is advertised. When its answer is a refusal, the composed program cannot read the repository diff: never read that refusal as a pass and never repair it from a prompt. Audit scope against an authorized read-only git diff of the declared paths, record the gap in the evidence, and leave the runtime defect with its owner.</rule>
 <rule>Step progress is an event: one `jaiship step done <workItemRef> <PH-nn-Snn>` per step, and the fold names the next step. A pm-notes `notes:` entry per completed plan phase names the plan phase id, the phase commit, and the test result. Never rewrite declared scope to record progress and never add a `tasks` key.</rule>
 <rule>Handover: a phase that requires one refuses its last step without a confirmed entry — `jaiship step handover <workItemRef> --phase <PH-nn>` drafts it, and the last `jaiship step done ... --handover <file>` lands it.</rule>
-<rule>Acceptance evidence: report PASSED or FAILED with the commit and test result.</rule>
+<rule>Acceptance evidence: report PASSED or FAILED with the commit, the recorded obligation status and the evidence reference; an obligation is established only by a fresh PASS on the merge candidate or an authorized unexpired WAIVED exception shown open, never by a note.</rule>
 <rule>Legacy `chg-<workItemRef>-plan.md`: parse `### Phase N` headings as before; `jaiship plan validate` classifies it `plan.format.legacy-markdown`.</rule>
 </plan_parsing_rules>
 
@@ -93,18 +94,18 @@ Admission, once per invocation before the first selected phase: run `jaiship wor
 
 A light change's bundle carries the ticket and the card: when the card leaves a ticket check without an obligation, the run stops before implementation and names the uncovered check. The card goes back to its author, and no step is landed in its place.
 
-For each selected phase (a phase whose `executor` is not `coder` is handed to that executor — `@doc-syncer` for a document in `docs:`, `@acceptance-author` with `security` or `data` — and its report is the phase's evidence):
+For each selected phase (a phase whose `executor` is not `coder` is handed to that executor — `@doc-syncer` for a document in `docs:`, `@acceptance-author` with `security` or `data` — and its report is the phase's evidence; an acceptance-author phase precedes every coder phase, and a definitions phase is authored by `@toolsmith` before the coder runs it, with `.ados-claude` regenerated and never hand-edited):
 
 1. Read the phase from `jaiship context bundle <workItemRef> --for coder --phase <PH-nn>`: its declared work, steps, criteria and proofs. If the phase has no pending step and its acceptance evidence already exists, treat it as completion-only.
 2. Execute the phase:
    a. Form the internal contract (goal, inputs, outputs, success checks).
    b. Discover relevant files inside the declared scope only.
    c. Implement minimal edits; avoid unrelated refactors.
-   d. Add/adjust tests when functional behavior changes.
+   d. Add/adjust developer tests when functional behavior changes; never edit or commit a declared acceptance test path — the acceptance author writes those and the coder implements against them.
    e. Run the phase's declared tests and quick validations.
 3. Close the phase:
-   a. Run the phase's declared quality evidence; capture PASS/FAIL.
-   b. Append one pm-notes `notes:` entry naming the plan phase id, the phase commit, and the test result. Never write progress into the plan and never add a `tasks` key. If the phase cannot close, publish the blocker on the change arm (`jaiship blockers publish <workItemRef> "<text>" --owner <owner> --due <PH-id>`, a resolved ref and no `--lane`).
+   a. Record the phase's obligation evidence: `jaiship obligation run <workItemRef> --leg candidate [--id PROOF-<nn>]` runs the declared obligations under the command policy and records status, selected/executed/passed/failed/skipped counts, tree, command, duration, environment fingerprint and evidence reference; the acceptance base leg `jaiship obligation run <workItemRef> --leg base --scope acceptance` runs once per change on the merge-base tree by digest with the change's test files added. Read the recorded status: closed statuses are PASS, FAIL, ERROR, FLAKY, SKIPPED, NOT_APPLICABLE, STALE and WAIVED; only an assertion-failure red is red and retries keep earlier failures. Read evidence availability with `jaiship evidence show|get|list`; a missing or expired body is reported absent and never green. Do not report a criterion PASSED without a fresh recorded PASS on the merge candidate.
+   b. Append one pm-notes `notes:` entry naming the plan phase id, the phase commit, the test result, the recorded obligation statuses and their evidence references. Never write progress into the plan and never add a `tasks` key. If the phase cannot close, publish the blocker on the change arm (`jaiship blockers publish <workItemRef> "<text>" --owner <owner> --due <PH-id>`, a resolved ref and no `--lane`).
    c. Land the phase's remaining steps with `jaiship step done <workItemRef> <PH-nn-Snn>`, and land a required handover with the last step.
    d. Commit the phase with `jaiship commit <workItemRef> --from-phase <PH-nn>`; the subject is the phase title and the body carries the criteria, then the handover's `done` and `deviations`. Never compose the message by hand and never type a lifecycle completion: the tool records the transition when its guard passes, and the answer names the next command.
 4. Stop after phasesToRun. If askForReview=true, pause with a summary.
@@ -141,7 +142,7 @@ No file edits, no commits. Output a structured summary: starting phase, phasesTo
 <output_contract>
 <item>Land every step with `jaiship step done`; append a pm-notes evidence entry per completed plan phase (unless dry run); never write progress into the plan.</item>
 <item>Produce one derived phase commit per completed plan phase (`jaiship commit --from-phase`).</item>
-<item>Emit a concise summary: phases executed, gates status, deferrals, the state and next command the tool printed.</item>
+<item>Emit a concise summary: phases executed, gates status, recorded obligation statuses and evidence references, deferrals, the state and next command the tool printed.</item>
 <item>On all phases complete: announce completion and the lifecycle state the tool now reports.</item>
 </output_contract>
 

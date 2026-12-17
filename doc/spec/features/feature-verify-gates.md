@@ -6,9 +6,9 @@ created: 2026-10-31
 last_updated: 2026-12-17
 owners: ["engineering"]
 service: delivery-os
-summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the additive non-head `--quality-gates` lifecycle recorder that runs `package.json` `scripts.check` once and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
+summary: "The verify gates surface: the config-declared merge battery (default five built-ins in shipped order), cited pass/fail/unknown verdicts, structured VerifyLedgerEvaluation consumption, deterministic open-PR resolution, read-specific 404 absence, shared status vocabulary, bounded deterministic output, the shipped run's fenced, post-append-verified persistence of the EVT-1 gate-verification record with byte-identical verdicts and the full-declared-sequence gate-set identity that binds its consumption, the delivered-shape projection of that record's member gates (`member` dropped, order and count preserved) so the ledger reads back non-`torn`, the non-gating capsule `gate.outcome` append with a bounded disclosure, the additive non-head `--quality-gates` lifecycle recorder that runs `package.json` `scripts.check` once, reads parsed test-execution counts and recorded obligation statuses for the execution-evidence gate when composed, and appends one `delivery.quality-gates.v1` outcome with one entry per declared local suite while writing no merge record and reading no ledger or CI, the two-leg obligation runner and its closed statuses and red kinds, audited obligation waivers, the obligation watchlist and its owner gates, the reviewer's fault-set and removal mutation check, and the host-level evidence vault with provenance, trust levels, retention, caps and availability, the declared fast and full gate tiers with their gate-set identities, the product tree, merge-base and toolchain identities with their exclusion rule, the identity-scoped reuse of a green full-tier outcome, and the `verify gate-run` verb, the three verify gates rows (`verify.gates.failed`, `verify.gates.unavailable`, and the narrowed-scope refusal with its `detail.suiteBreadth` evidence member), the additive `data.suiteBreadth`/`data.mirrorsJob` suite-breadth fields on both report types, the suite-map declaration's fail-closed document posture, its four-outcome breadth resolution, and its two map-side refusals with their one bounded `cause:` line, and the additive cross-repository report type: one shared definition of done over the declared member set with per-(member, gate) records, per-member CI corroboration and member verdicts, landing-ordered evidence, an untruncated blocking-member list, one review flow with a stable run identity, and the data-bearing negative report at exit 1 while the delivered member-less report keeps its literal overall and exits."
 links:
-  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-493", "GH-517", "GH-520", "GH-568"]
+  related_changes: ["GH-178", "GH-225", "GH-240", "GH-310", "GH-300", "GH-338", "GH-388", "GH-386", "GH-404", "GH-412", "GH-438", "GH-467", "GH-493", "GH-517", "GH-520", "GH-568"]
   related_decisions: ["ADR-0003", "ADR-0006", "TDR-0005", "TDR-0032", "TDR-0094"]
   contracts:
     - "packages/core/src/contracts/verify-gates.ts"
@@ -21,6 +21,16 @@ links:
     - "packages/core/src/domain/verify-gates-members.ts"
     - "packages/core/src/domain/verify-gates-suite-map.ts"
     - "packages/core/src/domain/review-flow.ts"
+    - "packages/core/src/contracts/obligation.ts"
+    - "packages/core/src/domain/obligation-run.ts"
+    - "packages/core/src/domain/obligation-status.ts"
+    - "packages/core/src/domain/obligation-watchlist.ts"
+    - "packages/core/src/domain/obligation-mutate.ts"
+    - "packages/core/src/contracts/evidence.ts"
+    - "packages/core/src/domain/evidence-vault.ts"
+    - "packages/adapters/src/host/evidence-vault.ts"
+    - "packages/cli/src/commands/obligation.ts"
+    - "packages/cli/src/commands/evidence.ts"
 ---
 
 # Feature: Verify Gates
@@ -135,6 +145,19 @@ pins — and runs it once as `bun run check` through the delivered bounded spawn
 `verify.suite-map`; an absent declaration or an empty local set is
 `config.value.invalid` with no gate recorded.
 
+When the composition supplies execution-evidence reads (`readExecutionEvidence`), the
+recorded verdict additionally goes through the #93 test-execution evidence gate
+(`evaluateQualityGateEvidence`): green requires the aggregate command to exit
+zero without timing out, parsable counts showing at least one executed test,
+selected not greater than executed, and zero failed, and every
+`requiredForMerge` obligation to be a fresh `PASS` on the current merge
+candidate with an available vault evidence body. Any failure names the
+offending obligation id and evidence reference; the data carries an `evidence`
+object with `verdict`, `reason`, `references` and per-obligation `obligations`
+outcomes. The reason is `aggregate-check-passed`/`failed`/`timed-out` without
+the gate; with it, a non-green gate still answers `verify.gates.failed` and the
+merge gate does not accept a non-green outcome.
+
 The run appends exactly one `gate.outcome` capsule event under the `verify`
 writer with the gate-set identity
 `delivery.quality-gates.v1:<local suite ids>` and one
@@ -210,8 +233,9 @@ never assumed: only `mergeableState: "mergeable"` passes; `conflicting`,
 The expected job set is read from `.github/workflows/ci.yml` at the edge,
 using each job's display `name` and falling back to the job id; an absent,
 unreadable, empty, duplicate, or over-cap set is `ci-expected-jobs-invalid`,
-never green. The repository declares 23 jobs across the bash and TypeScript
-pipelines. The same single workflow read also corroborates the declared mirror
+never green. The repository declares twenty-five jobs across the bash and
+TypeScript pipelines — eighteen TypeScript jobs including `ts-retired-checks`
+with display name `TS retired-surface invariants`, and seven bash jobs. The same single workflow read also corroborates the declared mirror
 job's presence for the suite-breadth citation: a resolved mirror that the read
 job-name set does not contain, by exact string match, is a `config.value.invalid`
 refusal. The declared suite map adds no expected job and no CI-gate condition,
@@ -580,6 +604,8 @@ gate-fact traps live under `tests/fixtures/providers/traps/` and
 opt-in live smoke (`tests/behaviour/verify-gates-live.test.ts`) asserts
 structural invariants only and runs only under `VERIFY_GATES_LIVE=1`.
 
+Obligation runs, waivers, watchlist, mutation, the #93 execution-evidence gate and the evidence vault are proven by `tests/behaviour/obligation-run-legs.test.ts`, `obligation-statuses-red-kinds.test.ts`, `obligation-waiver.test.ts`, `obligation-watchlist.test.ts`, `obligation-mutate.test.ts`, `obligation-mutate-removal.test.ts`, `obligation-command-policy.test.ts`, `quality-gates-execution-evidence.test.ts`, `definition-of-done-obligations.test.ts`, `evidence-vault-identity.test.ts`, `evidence-vault-provenance.test.ts`, `evidence-vault-retention.test.ts` and `verification-evidence-concurrency-rehearsal.test.ts`.
+
 The cross-repository surface is proven by `tests/behaviour/verify-gates-members.test.ts`
 (shared verdict, per-member records and summary, blockers, statuses),
 `verify-gates-members-evidence.test.ts` (landing order, injected observations,
@@ -605,6 +631,36 @@ goldens live under `tests/fixtures/cross-repository/goldens/`, and parity,
 determinism, read-only posture, and hermeticity are covered by
 `tests/behaviour/cross-repository-{parity,determinism,readonly}.test.ts` and
 `tests/checks/cross-repository-hermetic.test.ts`.
+
+## Obligation runs, waivers, watchlist, mutation and the evidence vault
+
+### Obligation run (`obligation run`)
+
+`obligation run <ref> --leg base|candidate [--id PROOF-<nn>] [--scope acceptance|all] [--attempts <1..10>|--retry <0..9>]` runs the named obligation or selected set under the delivered command policy and records one `gate.run` capsule event per obligation under the `verify` writer. `--id` selects one obligation; `--scope acceptance` selects the acceptance obligations; a candidate leg without a scope selects every `requiredForMerge` obligation; a base leg without a scope selects the acceptance obligations. `--attempts` defaults to `1`, and `--retry` adds one to its count; a retry keeps every earlier attempt in the record, so a failed attempt followed by a passing retry classifies `FLAKY` rather than a silent `PASS`.
+
+The base leg resolves the merge base against the base ref (default `main-tools`), materializes the merge-base tree by digest, and copies the change's test files into it once per change for acceptance obligations; the candidate leg runs on the merge candidate. Every vector is decided under the merge-base allowlist and executed through the confined runner with the leg root as worktree root; an off-allowlist vector is refused `change.command.not-allowed` with nothing run, and a `gate` command slot is refused `change.ref.unresolved`. Each run records status, selected/executed/passed/failed/skipped counts, candidate, merge base, tree, command, origin, bounded result, policy decision id, duration, tree and environment fingerprint, obligation and watchlist digests, and an evidence reference into the host vault.
+
+The closed status vocabulary is `PASS`, `FAIL`, `ERROR`, `FLAKY`, `SKIPPED`, `NOT_APPLICABLE`, `STALE` and `WAIVED`. The closed red kinds are `assertion-failure`, `missing-symbol`, `unresolved-import`, `harness-error` and `environment`; only `assertion-failure` is red. The deterministic classifier maps a run as follows: selected and executed both zero is `SKIPPED` with the zero-execution reason; selected greater than executed is `ERROR` with redKind `harness-error` and the unexecuted count disclosed; an error attempt carries its red kind (default `harness-error`); a failed assertion is `FAIL` with redKind `assertion-failure`; all selected executed and passing is `PASS`; any other outcome is `ERROR` with redKind `harness-error`. Output detection records `missing-symbol` for module export failures, `unresolved-import` for module resolution failures, `environment` for missing/permission/command-not-found or timeout failures, and `harness-error` for setup-hook or harness failures; these kinds are recorded and are never red.
+
+Staleness is per leg: a base run is `STALE` when the merge base moves, and a candidate run is `STALE` when the candidate commit, tree, obligation digest, watchlist digest or environment fingerprint changes; an environment change stales both. The environment fingerprint is a SHA-256 digest over platform, architecture and resolved Bun, pnpm and Node toolchain versions. A `STALE` run must be run again and never counts as green.
+
+### Audited obligation waivers
+
+`blockers answer <ref> <item-ref> --waiver --reason <text> --expires <date> --role <owner|pm|ceo>` records an authorized waiver as a `gate.run` event with leg `waiver`, subject `PROOF-<nn>` or a numeric obligation id, status `WAIVED`, zero counts, duration `0`, command `[]`, tree, candidate and environment `waiver`, a `waiver:<ref>:<id>:<expires>` evidence reference, and the `waiverReason`, `waiverExpiresAt` and `waiverApprovedBy` fields. Only `owner`, `pm` and `ceo` may approve; a missing reason, expiry or approver, an unauthorized role or a malformed obligation id or expiry is refused with zero events. A `WAIVED` obligation is never rendered `PASS`; the definition of done and brief show it as an open exception with reason, expiry and approver until the end of the expiry date, and an expired waiver leaves the obligation unproven.
+
+### Obligation watchlist
+
+The obligation watchlist is computed from the test file, its transitive relative imports, the conventional test configuration paths (`package.json`, `bunfig.toml`, `tsconfig.json`, `biome.json`), the CI workflow (`.github/workflows/ci.yml`) and command path tokens. Its closed categories are `test`, `import`, `test-config`, `ci-workflow` and `command`. A diff touching a watchlist path is reported with each affected obligation id and the touched path; a touch of a CI workflow or test configuration file opens an owner gate with no default through the blockers channel (`key` `watchlist:<category>:<path>`, owner `owner`) until the owner signs and the signature is recorded as an event. `review finding list` carries the `watchlist` report when composed.
+
+### Mutation and removal check (`obligation mutate`)
+
+`obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] [--removal] --role reviewer` is reviewer-only and runs inside a copy under the delivered command policy. Without `--removal`, it reads the declared fault set from `.jaiship/mutation/<name>.{yaml,yml,json}` (default `default`), applies it in the copy and runs the obligation's vector; with `--removal`, it reverts the change's changed source files in the copy to the merge base and runs the obligation to check that the test catches the removal. The two modes are exclusive. The tool records leg `mutant`, command, result, policy decision id, an evidence reference and a `gate.run` event, stores the host-local JSONL result under `<state root>/obligation-mutations/<REF>/mutation-results.jsonl`, and leaves the source tree, contract and capsule unchanged apart from the audit event. A survived mutation is reported as a material coverage finding (`review.finding` category `coverage`); a killed mutation records its evidence and no finding. Statuses are `killed`, `survived`, `error` and `refused`.
+
+### Host-level evidence vault (`evidence put|show|get|list|keep`)
+
+The evidence vault lives under `<project state root>/evidence/`, beside telemetry and never inside a worktree, at `<vault>/<repositoryId>/<changeRef>/bodies/<contentHash>` and `records/<contentHash>.json` (schema `delivery.evidence.record.v1`), serialized by a `.lock` file with bounded retry. Its identity is the stable repository id, qualified change id (`<repositoryId>:<changeRef>`), attempt/run id and SHA-256 content hash; branch and ref are metadata only, so a record survives branch renames, rebases and deleted worktrees. A record carries its producer (role, command, tool version), commit, tree, environment fingerprint and a closed trust level of `claimed`, `tool-observed` or `independently-verified` (default `claimed`, never upgraded by having a body). Content hash proves integrity, never truth; a tampered body reports `integrity-failure`.
+
+`evidence put <ref> --file <path> --kind <kind> [--role tool] [--trust <level>] [--summary <text>]` stores a body and is tool-only (`--role` absent defaults to tool; any other role is `change.command.not-allowed`). `evidence show <ref> [<evidence-ref>]` and `evidence list <ref>` read metadata and availability; `evidence get <ref> <evidence-ref>` reads the verified body; `evidence keep <ref> <evidence-ref> --role pm|ceo` pins a reference and is limited to PM or CEO. Body availability states are `available`, `missing`, `expired` and `integrity-failure`; any state other than `available` is reported absent and never green. A body is retained 90 days after closeout by default; `keep` pins it with no expiry, release or unpin surface. Caps are 10,485,760 bytes per body and 209,715,200 bytes per change; an over-cap put is refused naming the size and cap with existing bodies intact. The vault adds no state record kind, schema version or migration; audit facts stay in the capsule `gate.run` events. Concurrent writers are serialized behind the vault lock and capsule fence, and a busy lock answers `state.lock.busy` with retry.
 
 ## Limitations
 
@@ -715,6 +771,11 @@ After the gate-verification state append, a full battery evaluation that is not 
 ## Related
 
 - [Verify Change and Exit Taxonomy](feature-verify-change-and-exit-taxonomy.md)
+- [Quality Gates and PR/MR Workflow](feature-quality-gates-and-pr.md)
+- [Workflow Family](feature-workflow-family.md)
+- [Brief](feature-brief.md)
+- [State Layer](feature-state-layer.md)
+- [Change Capsule](feature-capsule.md)
 - [Machine-Readable Plan Schema](feature-plan-schema.md)
 - [Scheduling Engine](feature-scheduling-engine.md)
 - [Closeout Transaction](feature-closeout.md)
