@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-574"
-revision: 31
+revision: 32
 generatedBy: "contract revise@0.1.0"
 title: "Use the affected test selection after a fix in a lane and take one green full quality-gates record before the pull request"
 kind: "feature"
@@ -163,12 +163,12 @@ work:
         - {path: ".changeset/gh-574-lane-affected-test-selection-minor.md", edit: "add"}
       steps:
         - id: "PH-02-S01"
-          action: ".ai/rules/testing-strategy.md:post-fix pnpm test:affected:run --base <the last green commit of the lane>;last green=latest green delivery.quality-gates.v1 gate.outcome head SHA(events.jsonl),else main-tools merge base;nothing-selected≠green,full battery first;verify gates <workItemRef> --quality-gates:full battery/record,1 green full pre-PR,red→fixer affected,no own full;PM 1 fresh full;PM gates-state run pm.md:459/change-lifecycle.md:410,one-run cap=out-of-scope;.meta.json selection battery-form only(affected incl fail-open|full;omit narrow/non-test),base,failOpenCondition:FAIL_OPEN_CONDITIONS(unplaced-path,absent-map,unparseable-map,unknown-version,unresolvable-base);unplaced path:whole battery;keep(scripts/gate/affected-tests.yaml,tmp/tmpdir/gate-battery-timings.json,canonical map data,scripts/gate/**,all rule area rows);no map change."
+          action: "Edit .ai/rules/testing-strategy.md:post-fix pnpm test:affected:run --base <the last green commit of the lane>;last green=latest green delivery.quality-gates.v1 gate.outcome head SHA(events.jsonl),or main-tools merge base;nothing-selected≠green,full battery first;verify gates <workItemRef> --quality-gates:full battery/record,1 green full pre-PR,red→fixer affected,no own full;PM 1 fresh full;PM gates-state run pm.md:459/change-lifecycle.md:410,one-run cap=out-of-scope;.meta.json selection battery-form only(affected incl fail-open|full;omit narrow/non-test),base,failOpenCondition:FAIL_OPEN_CONDITIONS(unplaced-path,absent-map,unparseable-map,unknown-version,unresolvable-base);unplaced path:whole battery;keep(scripts/gate/affected-tests.yaml,tmp/tmpdir/gate-battery-timings.json,canonical map data,scripts/gate/**,all rule area rows);no map edit"
           paths:
             - ".ai/rules/testing-strategy.md"
           verify: [{cite: "cmd-roles"}]
         - id: "PH-02-S02"
-          action: "tests/checks/agent-role-conformance.test.ts:import FAIL_OPEN_CONDITIONS,runAffected,loadMap from scripts/gate/battery-durations.ts,read scripts/gate/affected-tests.yaml;a)packages/core/src/example.ts,last-green base,scripted runner:no failOpen,test --changed=<base>+timing flags+declared remainder,no full battery;fixer/runner/rule text:post-fix cmd/lookup/nothing-selected,selection/base/failOpenCondition battery-form only(affected incl fail-open|full;omit narrow/non-test),FAIL_OPEN_CONDITIONS;b)fixer/rule QG+out-of-scope followup,no guide PH-02(doc/guides/change-lifecycle.md PH-03;window PH-04-S01);c)tests/fixtures/example.json:failOpen unplaced-path,whole battery test --timings=... --update-timings,no --changed=,selection:affected,failOpenCondition:unplaced-path,unplaced text;cite tests/gate/affected-select.test.ts TC-SELECT-001..006 once"
+          action: "Extend tests/checks/agent-role-conformance.test.ts:import FAIL_OPEN_CONDITIONS,runAffected,loadMap from scripts/gate/battery-durations.ts,read scripts/gate/affected-tests.yaml;packages/core/src/example.ts,last-green base,scripted runner:no failOpen,test --changed=<base>+timing flags+declared remainder,no full battery;fixer/runner/rule text:post-fix cmd/lookup/nothing-selected,selection/base/failOpenCondition battery-form only(affected incl fail-open|full;omit narrow/non-test),FAIL_OPEN_CONDITIONS;fixer/rule QG+out-of-scope followup,no guide PH-02 doc/guides/change-lifecycle.md PH-03;window PH-04-S01;tests/fixtures/example.json:failOpen unplaced-path,whole battery test --timings=... --update-timings,no --changed=,selection:affected,failOpenCondition:unplaced-path,unplaced text;cite tests/gate/affected-select.test.ts TC-SELECT-001..006 once"
           paths:
             - "tests/checks/agent-role-conformance.test.ts"
           verify: [{cite: "cmd-roles"}]

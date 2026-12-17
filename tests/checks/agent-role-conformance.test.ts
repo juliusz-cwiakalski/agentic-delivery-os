@@ -4,8 +4,20 @@
  * thin executor with no direct staging or message composition.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { parse as parseYaml } from "yaml";
+import {
+  AFFECTED_TIMING_PATH_RELATIVE,
+  type ChildRunner,
+  DATA_FILE_RELATIVE,
+  FAIL_OPEN_CONDITIONS,
+  type GitReader,
+  loadMap,
+  runAffected,
+  TIMING_FLAGS,
+  TIMING_PATH_RELATIVE,
+} from "../../scripts/gate/battery-durations";
 
 const ROOT = process.cwd();
 const read = (relative: string): string => readFileSync(join(ROOT, relative), "utf8");
@@ -200,5 +212,225 @@ describe("GH-519 AC-04/AC-06 the committer stays thin and the PM never implement
     expect(pm).toContain("never a reason to implement source code directly");
     expect(pm).toContain("`@coder`");
     expect(pm).toContain("`@fixer`");
+  });
+});
+
+/**
+ * GH-574 — a lane's post-fix re-run uses the affected selection, the runner
+ * record names the battery-form selection and fail-open condition, and the
+ * current quality-gates behavior stays stated. Unchanged seam arms stay covered
+ * by `tests/gate/affected-select.test.ts` TC-SELECT-001..006; the lifecycle
+ * guide `### 9) quality_gates` window is asserted in PH-04-S01 after PH-03.
+ */
+const flat = (text: string): string => text.replace(/\s+/gu, " ");
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const LAST_GREEN = "0123456789abcdef0123456789abcdef01234567";
+const affectedMapText = read(DATA_FILE_RELATIVE);
+
+const fixtureFixer = read(".opencode/agents/fixer.md");
+const fixtureRule = read(".ai/rules/testing-strategy.md");
+
+const scriptedGitFor =
+  (changedPaths: readonly string[]): GitReader =>
+  (arguments_) => {
+    const target = arguments_[2] ?? "";
+    const paths = target.endsWith("...HEAD") ? changedPaths : [];
+    return { status: 0, stdout: paths.length === 0 ? "" : `${paths.join("\n")}\n` };
+  };
+
+type FixtureRun = {
+  readonly calls: string[][];
+  readonly outcome: Awaited<ReturnType<typeof runAffected>>;
+};
+
+const runLaneFixture = async (
+  changedPaths: readonly string[],
+  stepSuites: readonly string[],
+): Promise<FixtureRun> => {
+  mkdirSync(join(ROOT, "tmp/tmpdir"), { recursive: true });
+  const root = mkdtempSync(join(ROOT, "tmp/tmpdir/gh-574-role-"));
+  try {
+    const calls: string[][] = [];
+    const childRunner: ChildRunner = (input) => {
+      calls.push([...input.arguments]);
+      const files: Record<string, number> = {};
+      for (const suite of stepSuites) files[suite] = 1000;
+      const absolute = resolve(input.root, input.timingPath);
+      mkdirSync(dirname(absolute), { recursive: true });
+      writeFileSync(absolute, JSON.stringify({ version: 1, files }), "utf8");
+      return { code: 0 };
+    };
+    const outcome = await runAffected({
+      base: LAST_GREEN,
+      root,
+      git: scriptedGitFor(changedPaths),
+      loadMap: (path) => (path === DATA_FILE_RELATIVE ? affectedMapText : undefined),
+      childRunner,
+      write: () => undefined,
+      writeDiagnostic: () => undefined,
+    });
+    return { calls, outcome };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+};
+
+describe("GH-574 PH-02 the lane post-fix affected selection", () => {
+  test("TC-01 runAffected selects --changed and the declared remainder for a placed fixture path", async () => {
+    const loaded = loadMap({ path: DATA_FILE_RELATIVE, text: affectedMapText });
+    expect("kind" in loaded).toBe(false);
+    const { calls, outcome } = await runLaneFixture(
+      ["packages/core/src/example.ts"],
+      ["tests/structure"],
+    );
+    expect(outcome.failOpen).toBeUndefined();
+    expect(outcome.exitCode).toBe(0);
+    expect(outcome.executed).toEqual(["tests/structure"]);
+    expect(calls.length).toBe(2);
+    expect(calls[0]).toEqual([
+      "test",
+      `--changed=${LAST_GREEN}`,
+      `${TIMING_FLAGS[0]}=${AFFECTED_TIMING_PATH_RELATIVE}`,
+      TIMING_FLAGS[1],
+    ]);
+    expect(calls[1]).toEqual(["test", "tests/behaviour", "tests/boundaries"]);
+    const wholeBatteryArgs = `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`;
+    for (const call of calls) {
+      expect(call).not.toEqual(["test", wholeBatteryArgs, TIMING_FLAGS[1]]);
+      expect(call).not.toContain(wholeBatteryArgs);
+    }
+  });
+
+  test("TC-01 fixer, runner and rule state the command, last-green lookup, nothing-selected rule and record contract", () => {
+    for (const text of [fixtureFixer, fixtureRule]) {
+      const body = flat(text);
+      expect(body).toContain(
+        "pnpm test:affected:run --base <the last green commit of the lane>",
+      );
+      expect(body).toContain(
+        "head SHA of the latest green `delivery.quality-gates.v1` record read from the change's `events.jsonl` `gate.outcome` events",
+      );
+      expect(body).toContain("merge base with the integration branch `main-tools`");
+      expect(body).toContain("never reported green");
+      expect(body).toContain("full battery runs before claiming green");
+      expect(body).toContain("`nothing selected`");
+      expect(body).toContain("`FAIL_OPEN_CONDITIONS`");
+      expect(body).toContain("unplaced path still runs the whole battery");
+      for (const condition of FAIL_OPEN_CONDITIONS) expect(body).toContain(condition);
+    }
+    for (const text of [runner, fixtureRule]) {
+      const body = flat(text);
+      expect(body).toContain("battery-form test runs only");
+      expect(body).toContain("`selection`");
+      expect(body).toContain("`base`");
+      expect(body).toContain("`failOpenCondition`");
+      expect(body).toContain("`affected`");
+      expect(body).toContain("`full`");
+      expect(body).toContain("omitted for narrow single-suite test commands and non-test commands");
+      for (const condition of FAIL_OPEN_CONDITIONS) expect(body).toContain(condition);
+    }
+    expect(flat(runner)).toContain("`selection`: written for battery-form test runs only");
+    expect(flat(runner)).toContain("`affected` for `pnpm test:affected:run --base <ref>`");
+    expect(flat(runner)).toContain("`full` for an explicitly requested whole-battery run");
+    expect(flat(runner)).toContain("`base`: when the affected selection ran");
+    expect(flat(runner)).toContain(
+      "`failOpenCondition`: when the affected selection failed open to the whole battery",
+    );
+  });
+
+  test("TC-02 fixer and rule state current quality-gates behavior and out-of-scope follow-ups", () => {
+    for (const text of [fixtureFixer, fixtureRule]) {
+      const body = flat(text);
+      expect(body).toContain("`verify gates <workItemRef> --quality-gates` runs the full battery on every record");
+      expect(body).toContain(
+        "one green full quality-gates record is required before the pull request",
+      );
+      expect(body).toContain("After a red record the fixer verifies with the affected selection");
+      expect(body).toContain("does not add a whole-battery run of its own");
+      expect(body).toContain("the PM then takes one fresh full record");
+      expect(body).toContain("out-of-scope follow-ups");
+      expect(body).toContain("`pm.md:459`");
+      expect(body).toContain("`doc/guides/change-lifecycle.md` line 410");
+      expect(body).toContain("one-run cap");
+    }
+  });
+
+  test("TC-03 an unplaced fixture path fails open to the whole battery with unplaced-path", async () => {
+    const { calls, outcome } = await runLaneFixture(
+      ["tests/fixtures/example.json"],
+      ["tests/conformance/example.test.ts"],
+    );
+    expect(outcome.failOpen).toBe("unplaced-path");
+    expect([...FAIL_OPEN_CONDITIONS]).toContain("unplaced-path");
+    expect(calls.length).toBe(1);
+    expect(calls[0]).toEqual([
+      "test",
+      `${TIMING_FLAGS[0]}=${TIMING_PATH_RELATIVE}`,
+      TIMING_FLAGS[1],
+    ]);
+    expect(calls.every((call) => !call.some((arg) => arg.startsWith("--changed=")))).toBe(true);
+    expect(flat(fixtureFixer)).toContain("the whole battery still runs");
+    expect(flat(fixtureFixer)).toContain("unplaced path still runs the whole battery");
+    expect(flat(fixtureRule)).toContain("unplaced path still runs the whole battery");
+    expect(flat(runner)).toContain("`affected` for `pnpm test:affected:run --base <ref>`");
+    expect(flat(runner)).toContain(
+      "`failOpenCondition`: when the affected selection failed open to the whole battery, exactly one of the five `FAIL_OPEN_CONDITIONS`",
+    );
+  });
+
+  test("TC-01..03 cite tests/gate/affected-select.test.ts TC-SELECT-001..006 for unchanged seam arms", () => {
+    const selector = read("tests/gate/affected-select.test.ts");
+    for (const id of [
+      "TC-SELECT-001",
+      "TC-SELECT-002",
+      "TC-SELECT-003",
+      "TC-SELECT-004",
+      "TC-SELECT-005",
+      "TC-SELECT-006",
+    ]) {
+      expect(selector).toContain(id);
+    }
+  });
+});
+
+describe("GH-574 PH-02 plugin regeneration and changeset", () => {
+  const CHANGESET = ".changeset/gh-574-lane-affected-test-selection-minor.md";
+  const FIVE_PACKAGES = [
+    "@delivery-os/adapters",
+    "@delivery-os/cli",
+    "@delivery-os/core",
+    "@delivery-os/mcp",
+    "@delivery-os/opencode",
+  ];
+
+  test("TC-04 the regenerated plugin carries the authored selection text", () => {
+    const genFixer = flat(read(".ados-claude/agents/fixer.md"));
+    const genRunner = flat(read(".ados-claude/agents/runner.md"));
+    expect(genFixer).toContain(
+      "pnpm test:affected:run --base <the last green commit of the lane>",
+    );
+    expect(genFixer).toContain("`verify gates <workItemRef> --quality-gates`");
+    expect(genFixer).toContain("an unplaced path still runs the whole battery");
+    expect(genRunner).toContain("`selection`: written for battery-form test runs only");
+    expect(genRunner).toContain(
+      "`failOpenCondition`: when the affected selection failed open to the whole battery",
+    );
+    for (const condition of FAIL_OPEN_CONDITIONS) expect(genRunner).toContain(condition);
+  });
+
+  test("TC-04 the changeset declares exactly the five fixed packages at minor with a non-empty body", () => {
+    const lines = read(CHANGESET).split("\n");
+    expect(lines[0]).toBe("---");
+    const close = lines.indexOf("---", 1);
+    expect(close).toBeGreaterThan(1);
+    const parsed: unknown = parseYaml(lines.slice(1, close).join("\n"));
+    if (!isRecord(parsed)) throw new Error("the changeset front matter is not a mapping");
+    expect(Object.keys(parsed).sort()).toEqual([...FIVE_PACKAGES]);
+    expect(parsed["@delivery-os/testkit"]).toBeUndefined();
+    for (const pkg of FIVE_PACKAGES) expect(parsed[pkg]).toBe("minor");
+    expect(lines.slice(close + 1).join("\n").trim().length).toBeGreaterThan(0);
   });
 });
