@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-576"
-revision: 24
-generatedBy: "contract revise@0.1.0"
+revision: 25
+generatedBy: "contract set@0.1.0"
 title: "Resolve a document's last_updated and related_changes merge conflict by rule in sync"
 kind: "feature"
 changeType: "feat"
@@ -263,6 +263,44 @@ work:
     - {name: "cmd-contract-inventory", spec: {argv: ["bun", "test", "tests/structure/port-contract-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-doc-conformance", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+  impactAnswers:
+    - {path: "doc/spec/features/feature-adapter-ports.md", reason: "Existing adapter-ports spec names the unchanged DispatchLaneFetchActOutcome fetch port; GH-576 adds no port change."}
+    - {path: "doc/spec/features/feature-state-layer.md", reason: "Existing state-layer spec names the unchanged delivery.dispatch.seat-binding.v1 record version; GH-576 alters no state-layer record."}
+    - {path: "tests/behaviour/config-schema.test.ts", reason: "Existing config schema test reads the unchanged DISPATCH_DISABLE_WORKTREES_KEY setting; GH-576 adds no config key."}
+    - {path: "tests/behaviour/dispatch-conditions-projection.test.ts", reason: "Existing condition projection test reads the unchanged DISPATCH_CONDITION_STATES list; GH-576 leaves condition states untouched."}
+    - {path: "tests/behaviour/dispatch-delivered-evidence-divergence.test.ts", reason: "Existing divergence behavior test exercises untouched foldDispatchDivergences logic; GH-576 extends the ledger only with an additive lane-sync record append."}
+    - {path: "tests/behaviour/dispatch-divergence-count.test.ts", reason: "Existing divergence count test pins the unchanged DispatchResolveData type; GH-576 adds no divergence change."}
+    - {path: "tests/behaviour/dispatch-evidence-class.test.ts", reason: "Existing evidence-class test reads the unchanged DISPATCH_DEFAULT_EVIDENCE_CLASS constant; GH-576 does not modify it."}
+    - {path: "tests/behaviour/dispatch-evidence-record.test.ts", reason: "Existing evidence-record test exercises untouched resolveDispatchDivergence logic; GH-576 extends the ledger only additively."}
+    - {path: "tests/behaviour/dispatch-lane-push-fold.test.ts", reason: "Existing lane-push fold test covers the unchanged appendDispatchLanePush behavior; GH-576 adds a separate lane-sync record path."}
+    - {path: "tests/behaviour/dispatch-lane-push-record.test.ts", reason: "Existing lane-push record test covers the unchanged appendDispatchLanePush behavior; GH-576 adds a separate lane-sync record path."}
+    - {path: "tests/behaviour/dispatch-lane-push.test.ts", reason: "Existing lane-push test pins the unchanged DispatchLanePushActOutcome type; GH-576 adds a separate sync record path."}
+    - {path: "tests/behaviour/dispatch-production-worktree.test.ts", reason: "Existing worktree production test exercises unchanged latestDispatchLaneFor lookup; GH-576's ledger additions leave latest-wins reads unchanged."}
+    - {path: "tests/behaviour/dispatch-resolve-diagnostics.test.ts", reason: "Existing resolve diagnostics test pins the unchanged DISPATCH_DIVERGENCE_NOT_FOUND error code; GH-576 adds no error-table change."}
+    - {path: "tests/behaviour/dispatch-resolve-result.test.ts", reason: "Existing resolve result test pins the unchanged DispatchResolveData shape; GH-576 adds no divergence change."}
+    - {path: "tests/behaviour/dispatch-resume-recovery.test.ts", reason: "Existing resume recovery test exercises unchanged appendDispatchLaneWorktree behavior; GH-576 extends the ledger additively."}
+    - {path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", reason: "Existing worktree lifecycle test exercises unchanged latestDispatchLaneFor lookup; GH-576's ledger additions leave latest-wins reads unchanged."}
+    - {path: "tests/behaviour/merge-git-seam-capabilities.test.ts", reason: "Existing merge-seam capability test pins the unchanged GitMergeSeam port and MERGE_GIT_OPERATIONS list; GH-576 changes only the sync merge implementation within that port."}
+    - {path: "tests/behaviour/projects-handover.test.ts", reason: "Existing projects handover test covers unchanged writeDispatchAuthority behavior and DISPATCH_AUTHORITY_DOCUMENT_NAME; GH-576 adds no authority change."}
+    - {path: "tests/behaviour/seat-binding-pivot.test.ts", reason: "Existing seat-binding pivot test exercises unchanged appendDispatchSeatBinding behavior; GH-576 adds no seat-binding change."}
+    - {path: "tests/behaviour/seat-binding-status-basis.test.ts", reason: "Existing seat-binding status test reads unchanged readDispatchSeatBindings and SeatBindingSet behavior; GH-576 adds no seat-binding change."}
+    - {path: "tests/checks/dispatch-contract-invariance.test.ts", reason: "Existing dispatch contract invariance check pins unchanged DISPATCH_COMPARISON_REASONS; GH-576's dispatch type additions are additive."}
+    - {path: "tests/checks/dispatch-reserved-word.test.ts", reason: "Existing reserved-word check pins the unchanged DISPATCH_LANE_CI_WAIT_KEY setting; GH-576 adds no config key."}
+    - {path: "tests/checks/merge-landing-retirement.test.ts", reason: "Existing retirement check pins the unchanged MERGE_SEAM_OPERATIONS list; GH-576 keeps MERGE_GIT_OPERATIONS unchanged."}
+    - {path: "tests/fixtures/dispatch/lane-sync-record.ts", reason: "Existing lane-sync record fixture references the unchanged DispatchLaneSyncCause type; GH-576's resolved fields are additive."}
+    - {path: "tests/fixtures/dispatch/ledger.ts", reason: "Existing dispatch ledger fixture types the unchanged DispatchAuthorityView; GH-576's ledger change is additive."}
+    - {path: "tests/fixtures/events/state-additivity-baseline.json", reason: "Existing event additivity baseline pins the unchanged DISPATCH_ATTEMPT_KEY_PREFIX; GH-576 introduces no new event key."}
+    - {path: "tests/fixtures/merge/git-harness.ts", reason: "Shared merge harness types the unchanged GitMergeSeam port; GH-576 leaves the port shape unchanged."}
+    - {path: "tests/fixtures/ports/v1-contract-inventory.json", reason: "Existing v1 contract inventory pins the unchanged ATTEMPTS_DEFAULT_LIMIT; GH-576 adds no new export and keeps the inventory unchanged."}
+    - {path: "tests/fixtures/projects/production.ts", reason: "Existing projects production fixture uses the unchanged dispatchAttemptRecordKey helper; GH-576 does not change attempt records."}
+    - {path: "tests/fixtures/projects/temp-repos.ts", reason: "Existing temp-repo fixture uses the unchanged DISPATCH_IDENTITY_MARKER_NAME; GH-576 adds no identity change."}
+    - {path: "tests/golden/dispatch-status-seats.test.ts", reason: "Existing dispatch-status golden test uses the unchanged SEATS_MAX_ENTRIES bound; GH-576 adds no seats change."}
+    - {path: "tests/structure/content-inventory.test.ts", reason: "Existing structure inventory check pins unchanged exported names and constants; GH-576 adds no new export and keeps the v1 inventory unchanged."}
+    - {path: "tests/structure/dispatch-attempts-count-rule.test.ts", reason: "Existing attempts count-rule test exercises untouched foldDispatchDivergences logic; GH-576's ledger addition does not alter it."}
+    - {path: "tests/structure/dispatch-authority-view.test.ts", reason: "Existing authority view test covers unchanged writeDispatchAuthority behavior; GH-576 adds no authority change."}
+    - {path: "tests/structure/dispatch-contract.test.ts", reason: "Existing dispatch contract test pins unchanged DISPATCH_DELAY_REASONS; GH-576's dispatch type change is additive."}
+    - {path: "tests/structure/dispatch-sync-answer.test.ts", reason: "Existing sync answer structure test pins unchanged command and answer names; GH-576 adds only additive resolved fields."}
+    - {path: "tests/types/dispatch-contract.type-test.ts", reason: "Existing dispatch contract type test pins the unchanged DispatchAuthorityView; GH-576's dispatch contract change is additive."}
 flags:
   active: ["first-of-a-kind", "thin-coverage", "contract", "irreversible"]
   removed: []
