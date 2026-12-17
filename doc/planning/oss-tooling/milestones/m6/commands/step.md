@@ -75,8 +75,14 @@ preflight or executes any cited command inline. An outcome whose gates are all
 recorded gate id, its recorded reason, a deterministic mechanical `RFIND-`
 derived from the recorded gate and the next command `jaiship preflight <ref>`;
 an absent outcome refuses `change.ref.unresolved` naming `jaiship preflight
-<ref>`; a malformed outcome refuses naming `gate.outcome` and `jaiship preflight
-<ref>`. A refusal writes no state, appends no event and lands no commit. Step
+<ref>`; a malformed outcome (including a `gates` array mixing gate records and
+non-record entries) refuses naming `gate.outcome` and `jaiship preflight
+<ref>`. A later preflight run at the same head records a new event when its
+verdict changes because the gate event key chains the latest preflight event
+key and payload, while an identical re-run dedupes, so admission reads the
+latest outcome: a later red fails closed and a later green recorded after the
+cause is removed admits without a head move. A refusal writes no state, appends
+no event and lands no commit. Step
 verify verdicts rendered into the landing commit are executor-attested:
 verification is backed by the recorded preflight outcome, coder and step
 evidence including inline acceptance and verify runs recorded in step evidence
@@ -110,21 +116,33 @@ reports `commitlint could not be executed: timeout after 15000 ms` and
 becomes a bounded `commit.commitlint-failed` refusal with no retry loop. Each
 step done fence acquisition waits at most `STEP_DONE_FENCE_WAIT_MS` 2500 ms
 within `stateWriteMs` 6000 ms; contention beyond the bound refuses
-`state.lock.busy` without retry loop or partial write. Step done passes
-deferred commit telemetry so `runCommitAct` appends no `commit.telemetry` row
-synchronously and the edge queues one async outbox telemetry intent carrying
-the row, drained idempotently exactly once; non-step commit paths keep
-synchronous telemetry. The pre-commit `accepted` plus `in-flight` records land
-in one fenced `appendBatch`, and the post-commit command receipt, applied
-state and telemetry intent land in a second fenced `appendBatch`, with one git
-tree read. The commit-effect identity and pending async-intent reads use the
-bounded recent-record read (constant 256 KiB tail window); the pending intent
-read is scoped to `outbox.async:<REF>:` in the change shard, the close reuses
-the start batch's effect record, and production forwards the change ref to
-`acquireFence` and preserves `readRecentRecords`. A pre-commit fence refusal
-leaves no partial state or commit; a post-commit fence refusal leaves the
-already-landed commit with the state closure atomic and recoverable as an
-in-flight effect. The record is appended
+`state.lock.busy` without retry loop or partial write, with the effective
+clamped bound 2500 and `attempts` and `elapsedMs` in the refusal envelope. Step
+done passes deferred commit telemetry so `runCommitAct` appends no
+`commit.telemetry` row synchronously and the edge queues one async outbox
+telemetry intent carrying the row, drained idempotently exactly once; non-step
+commit paths keep synchronous telemetry. The pre-commit `accepted` plus
+`in-flight` records land in one fenced `appendBatch`, and the post-commit
+command receipt, applied state and telemetry intent land in a second fenced
+`appendBatch`, with one git tree read. The commit-effect identity and pending
+async-intent reads use the bounded recent-record read, whose 256 KiB tail
+window doubles until it frames the last two complete records so its extent is
+bounded by the tail frames rather than ledger history; the pending intent read
+is scoped to `outbox.async:<REF>:` in the change shard, the close reuses the
+start batch's effect record, and production forwards the change ref to
+`acquireFence` and preserves `readRecentRecords`. The bounded recent read is
+implemented by the single and sharded file stores; the service-backed store
+and protocol have no `readRecentRecords` and fall back to paged prefix
+`readRecords` on live-service lanes. Dedupe and idempotency of the step done
+closure hold within the bounded tail window rather than as a ledger-wide
+invariant (a prior effect record outside the window yields a second accepted
+and in-flight pair with the latest state applied, and the pending count covers
+this ref's recent intents only). A change-scoped `acquireFence` takes the root
+fence on a never-split legacy root with no `changes/<REF>/` shard side effect
+and the change shard's fence on a fresh or begun-sharded root. A pre-commit
+fence refusal leaves no partial state or commit; a post-commit fence refusal
+leaves the already-landed commit with the state closure atomic and recoverable
+as an in-flight effect. The record is appended
 best-effort to the host-local JSONL file
 `<projectStateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl`;
 an append or validation failure is non-gating and returns `recorded: false`

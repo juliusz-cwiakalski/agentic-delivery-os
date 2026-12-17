@@ -92,8 +92,15 @@ the `step done` write keeps its declared admission guard: for an open step it
 reads the latest recorded `change.preflight.v1` gate outcome and executes no
 cited command inline, admitting all `pass` or `skipped` gates, refusing a
 recorded non-passing outcome with the recorded gate id, its reason, a
-deterministic mechanical `RFIND-` and `jaiship preflight <ref>`, and refusing
+deterministic mechanical `RFIND-` and `jaiship preflight <ref>`, refusing a
+malformed outcome (including a `gates` array mixing gate records and non-record
+entries) naming `gate.outcome` and `jaiship preflight <ref>`, and refusing
 an absent outcome `change.ref.unresolved` naming `jaiship preflight <ref>`.
+A later preflight run at the same head records a new event when its verdict
+changes because the gate event key chains the latest preflight event key and
+payload, while an identical re-run dedupes, so admission reads the latest
+outcome: a later red fails closed and a later green recorded after the cause is
+removed admits without a head move.
 `alreadyDone` is checked before admission, so a done-step rerun returns
 `alreadyDone: true` with `appended: false` and performs no admission,
 commitlint, hook, signing or commit work. Rendered step verify verdicts are
@@ -111,17 +118,31 @@ any part or `totalMs` over its bound. The commitlint default timeout is 15000 ms
 and a timeout reports `commitlint could not be executed: timeout after 15000 ms`
 as a bounded `commit.commitlint-failed` refusal with no retry loop. Each step
 done fence acquisition waits at most `STEP_DONE_FENCE_WAIT_MS` 2500 ms within
-`stateWriteMs` 6000 ms; hooks and signing are bypassed with `--no-verify` and
-`--no-gpg-sign` and report zero duration; commit telemetry is deferred to one
-async outbox intent drained idempotently; and step done closes its commit
-effect in at most two fenced `appendBatch` state writes with one tree read. The
-commit-effect identity and pending async-intent reads use the bounded
-recent-record read (constant 256 KiB tail window); the pending intent read is
-scoped to `outbox.async:<REF>:` in the change shard, the close reuses the start
-batch's effect record, and production forwards the change ref to `acquireFence`
-and preserves `readRecentRecords`. A pre-commit fence refusal leaves no partial
-state or commit; a post-commit fence refusal leaves the already-landed commit
-with the state closure atomic and recoverable. The record is appended
+`stateWriteMs` 6000 ms; contention beyond the bound refuses `state.lock.busy`
+without retry loop or partial write, with the effective clamped bound 2500 and
+`attempts` and `elapsedMs` in the refusal envelope; hooks and signing are
+bypassed with `--no-verify` and `--no-gpg-sign` and report zero duration;
+commit telemetry is deferred to one async outbox intent drained idempotently;
+and step done closes its commit effect in at most two fenced `appendBatch`
+state writes with one tree read. The commit-effect identity and pending
+async-intent reads use the bounded recent-record read, whose 256 KiB tail
+window doubles until it frames the last two complete records so its extent is
+bounded by the tail frames rather than ledger history; the pending intent read
+is scoped to `outbox.async:<REF>:` in the change shard, the close reuses the
+start batch's effect record, and production forwards the change ref to
+`acquireFence` and preserves `readRecentRecords`. The bounded recent read is
+implemented by the single and sharded file stores; the service-backed store
+and protocol have no `readRecentRecords` and fall back to paged prefix
+`readRecords` on live-service lanes. Dedupe and idempotency of the step done
+closure hold within the bounded tail window rather than as a ledger-wide
+invariant (a prior effect record outside the window yields a second accepted
+and in-flight pair with the latest state applied, and the pending count covers
+this ref's recent intents only). A change-scoped `acquireFence` takes the root
+fence on a never-split legacy root with no `changes/<REF>/` shard side effect
+and the change shard's fence on a fresh or begun-sharded root. A pre-commit
+fence refusal leaves no partial state or commit; a post-commit fence refusal
+leaves the already-landed commit with the state closure atomic and
+recoverable. The record is appended
 best-effort under
 `<projectStateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl`,
 and an append or validation failure is non-gating with `recorded: false` and a
