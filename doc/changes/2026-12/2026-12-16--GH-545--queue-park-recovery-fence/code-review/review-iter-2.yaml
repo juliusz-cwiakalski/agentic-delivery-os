@@ -1,0 +1,72 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-545
+branch: fix/GH-545/queue-park-recovery-fence
+status: PASS
+summary: >-
+  Round 2 audited the remediation delta 51b23a7bf..998581b24: six files, exactly the PH-05 declared
+  paths in phase commit f562c7c58, under contract revision 10 (DEC-06 adapts the GH-487 AC-27 fixture
+  instead of making the no-arg fence re-entrant). RFIND-10 is fixed (biome format clean over 3997
+  files; pnpm check passes lint, format:check and typecheck), RFIND-11 is fixed (state-shard-routing
+  6/6; the six queue-mutation recovery sites and the dispatch recovery path take no nested no-arg
+  fence; shard and fence group 98/98 across 26 files; park and recovery consumers 541/541 across 75
+  files), RFIND-12 (one parkConditionCleared with an assertNever default), RFIND-13 (no pre-change
+  wording left on any added line), RFIND-14 (spawn-seam observation, failed-append vector, seeded
+  evaluatedAt equal to clearObservedAt as clearObservedRecord writes) and RFIND-16 (pm-notes PH-01 to
+  PH-05 name phase id, commits and test results) are fixed. The seven declared suites are 174/174 and
+  the sixteen post-battery checks pass. PROOF-07's local mirror exits 1 only on lane-host budget and
+  environment kills (pnpm test 16403 pass, 4 skip, 23 fail; RFIND-23) and its CI observable has not
+  run because the branch is not on origin. Base discrimination of PROOF-01, 02, 03 and 05 was not
+  re-run this round: PH-05 changed no production behaviour and only added stricter assertions, so
+  round 1's base evidence is carried. Two non-material findings were raised (RFIND-22 cosmetic,
+  RFIND-23 useful); no material finding stands and the round passes.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 2
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: low
+    confidence: high
+    category: correctness
+    location: tests/behaviour/dispatch-peak-production.test.ts:347
+    message: >-
+      RFIND-22 (code, cosmetic). TC-05 observes the first session start by overriding push on the
+      harness spawns array through Object.defineProperty and never restores it; .ai/rules/typescript.md
+      section 9 requires spyOn(...).mockImplementation plus mock.restore(). The observation is sound
+      (both harness session seams route through spawns.push; suite 5/5), so this is rule alignment only.
+    suggestion: >-
+      Use spyOn(harness.spawns, "push").mockImplementation(...) with a restore in finally, or expose an
+      onSpawn observer on the harness fixture.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: tests/fixtures/watchdog/temp-repo.ts:53
+    message: >-
+      RFIND-23 (process, useful; outside the change's scope). pnpm check on 998581b24 stops at pnpm test
+      with 16403 pass, 4 skip, 23 fail in 3515 s, and all 23 are budget or environment kills: 20
+      "timed out after" lines, TC-SPEND-011 p95 2055 ms over 2000, TC-DAEMON-121 255 ms over 250, the
+      RFIND-17 cross-device clone, and TC-BIN-084 whose guarded run exits 1 only on an inner timeout
+      (154 of 155, zero tallies). Fixture git commits are GPG-signed through the host global
+      commit.gpgsign=true (an empty commit takes 1235 ms) while sibling lanes hold the load at 17 to 21
+      on 16 cores with swap full. With signing neutralised every rerun passes or scans green (privacy
+      scan rc=0, 0 violations, 6.6 s against a 5 s budget); only pure wall-clock budgets stay red
+      (TC-SPEND-011, TC-PROJ-009, TC-PARITY-003 82.9 s against 60 s). None sits on a path this change
+      touched.
+    suggestion: >-
+      File a ticket for hermetic fixture git config (GIT_CONFIG_GLOBAL or commit.gpgsign=false in the
+      fixture repos) and contention-robust budgets, or a quiet-host gate, unless one already tracks it.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-16T22:12:17Z
+next_step: PROCEED

@@ -246,6 +246,10 @@ const workLines = (work: unknown): readonly string[] => {
       `command ${textOf(definition.name)}: ${commandSlotText({ kind: "spec", spec: definition.spec })}`,
     );
   }
+  for (const answer of listOf(work.impactAnswers)) {
+    if (!isRecord(answer)) continue;
+    out.push(`impact answer ${textOf(answer.path)}: ${textOf(answer.reason)}`);
+  }
   return out;
 };
 

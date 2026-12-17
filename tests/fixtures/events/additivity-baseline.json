@@ -63,7 +63,7 @@
     }
   },
   "effectKinds": ["tracker-transition", "tracker-comment", "commit"],
-  "lockfileSha256": "4a86734983db1959480876ea90e26bfcac31a97497f0b21ad6c49cdcbd83c951",
+  "lockfileSha256": "a0c85d219bc80b68e1a4ca492bd174a7dd51758c9f0ce658c914d88d4d28d8a5",
   "stateFiles": [
     "action-registry.ts",
     "artifact-boundary.ts",
