@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-574"
-revision: 30
+revision: 31
 generatedBy: "contract revise@0.1.0"
 title: "Use the affected test selection after a fix in a lane and take one green full quality-gates record before the pull request"
 kind: "feature"
@@ -264,7 +264,7 @@ work:
         - {path: "doc/guides/change-lifecycle.md", access: "read"}
       steps:
         - id: "PH-04-S01"
-          action: "Extend `tests/checks/agent-role-conformance.test.ts` with the GH-574 current-truth case asserting the `### 9) quality_gates` window of `doc/guides/change-lifecycle.md` contains the current-behavior statement (full battery on every record via `verify gates <workItemRef> --quality-gates`, one green full record required before the pull request, after a red record the fixer verifies with the affected selection and does not add a whole-battery run of its own, and the PM takes one fresh full record; the PM's gates-state conventions run and a true one-run cap are noted as out-of-scope follow-ups), the fixed affected command, the last-green lookup from the change's `events.jsonl` `gate.outcome` events with `main-tools` merge-base fallback, the nothing-selected rule and the five condition tokens, and asserting `doc/spec/features/feature-agents-and-commands.md`, `doc/spec/features/feature-quality-gates-and-pr.md` and `.opencode/README.md` carry the post-fix affected selection, the battery-form record fields, the five conditions, the current quality-gates behavior and the neutral-executor sentence."
+          action: "Extend tests/checks/agent-role-conformance.test.ts with the GH-574 current-truth case(after PH-03 writes the guide):assert doc/guides/change-lifecycle.md ### 9) quality_gates window states full battery/record via verify gates <workItemRef> --quality-gates,1 green full pre-PR,red→fixer affected no own full,PM 1 fresh full,PM gates-state run+one-run cap out-of-scope follow-ups,fixed affected command pnpm test:affected:run --base <the last green commit of the lane>,last-green lookup(events.jsonl gate.outcome head SHA,main-tools merge-base fallback),nothing-selected rule&5 condition tokens;assert doc/spec/features/feature-agents-and-commands.md,doc/spec/features/feature-quality-gates-and-pr.md,.opencode/README.md carry post-fix affected selection,battery-form record fields,5 conditions,current quality-gates behavior,neutral-executor sentence."
           paths:
             - "tests/checks/agent-role-conformance.test.ts"
             - {path: "tests/gate/affected-select.test.ts", access: "read"}
