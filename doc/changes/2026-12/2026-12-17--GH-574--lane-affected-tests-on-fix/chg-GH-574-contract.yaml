@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-574"
-revision: 21
+revision: 22
 generatedBy: "contract revise@0.1.0"
 title: "Use the affected test selection after a fix in a lane and take one green full quality-gates record before the pull request"
 kind: "feature"
