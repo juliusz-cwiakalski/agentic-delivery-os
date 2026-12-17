@@ -2566,6 +2566,7 @@ describe("GH-541 TC-14 unlanded lane facts resolve in the lane worktree", () => 
       const data = envelopeOf(openRun).data as {
         readonly entries?: readonly {
           readonly ref: string;
+          readonly laneWorktreePath?: string;
           readonly sync: Record<string, unknown>;
           readonly verification: Record<string, unknown>;
           readonly publication: Record<string, unknown>;
@@ -2574,6 +2575,7 @@ describe("GH-541 TC-14 unlanded lane facts resolve in the lane worktree", () => 
       expect(data.entries).toHaveLength(1);
       const entry = data.entries?.[0];
       expect(entry?.ref).toBe(MERGE_PROD_REF);
+      expect(entry?.laneWorktreePath).toBe(lanePath);
       expect(entry?.sync).toMatchObject({
         outcome: "synced",
         branch: MERGE_PROD_BRANCH,
