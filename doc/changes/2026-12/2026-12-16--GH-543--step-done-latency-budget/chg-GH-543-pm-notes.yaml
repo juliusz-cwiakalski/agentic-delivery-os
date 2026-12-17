@@ -130,3 +130,9 @@ notes:
   - text: "Retro — three consecutive full-tier test steps (r5 4 fails, r6 2 fails, r7 1 fail) failed only on in-process host-load perf budgets as load eased; no functional or timeout failures remain and no test/source change will relax budgets. Repeated refusal under shared-host load: stopping at gates and publishing an owner question with default to resume at gates when host load is below ~10 and fewer concurrent full-battery lanes run, then rerun full-tier gate-run with existing host accommodations and continue dod -> pr."
     type: retro
     date: "2026-12-17"
+  - text: "Gates full-tier gate-run r8 (HEAD a5760ede2 after removing untracked code-review scratch; 3446s) failed at step test exit 1: 16593 pass, 1 fail of 16594 across 1981 files. lint, format:check, typecheck and changeset-precheck passed; sole failure TC-SPEND-011 p95 2178.14ms vs 2000ms budget (same test as r7; host load ~9.5-11 with 3 concurrent peer batteries). Standalone probe: spend-join-performance with preload 1 fail p95 2015.45ms / 1 pass, without preload 2 pass, so the budget is razor-thin on this host under any contention. Logs .local/gates/gate-run-full.r8.log and /tmp/opencode/gh543-aggregate-test.log."
+    type: info
+    date: "2026-12-17"
+  - text: "Retro — r8 reproduced the sole host-load perf failure TC-SPEND-011 (p95 ~2.1s vs 2000ms) with no functional failures; standalone run straddles the threshold. Cause is shared-host CPU/cache contention from concurrent lane batteries. Per owner answer: refresh candidate obligation legs at the current head first, then rerun full-tier gate-run; if still red publish an updated owner question with default to resume when peer full-battery lanes are paused/lower load, never weakening tests or budgets."
+    type: retro
+    date: "2026-12-17"
