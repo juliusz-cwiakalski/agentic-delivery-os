@@ -79,6 +79,7 @@ describe("TC-NFR-006 the observed p95 is recorded with its environment and the s
         "literals",
         "gates",
         "obligations",
+        "impact",
         "typed-block",
       ]);
       // One path and one anchor, one version, three cited commands, two literals,
@@ -92,7 +93,10 @@ describe("TC-NFR-006 the observed p95 is recorded with its environment and the s
       expect(walks).toBe(literals.length);
       expect(checks[4]?.checked).toBe(1);
       expect(checks[5]?.checked).toBe(2);
+      expect(checks[6]?.id).toBe("impact");
       expect(checks[6]?.status).toBe("skipped");
+      expect(checks[7]?.id).toBe("typed-block");
+      expect(checks[7]?.status).toBe("skipped");
       expect(outcome.report.counts.checked).toBe(
         checks.reduce((sum, check) => sum + check.checked, 0),
       );

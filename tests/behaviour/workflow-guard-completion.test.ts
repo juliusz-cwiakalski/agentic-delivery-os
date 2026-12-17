@@ -1176,7 +1176,7 @@ describe("GH-517 TC-06 flag confirmation before preflight and the late reopen", 
 // TC-43c (GH-473, AC-01..AC-04; PROOF-01..PROOF-04) — the preflight guard
 // treats a skipped check as non-failing while a miss still refuses.
 //
-// The seed carries a full `change.preflight.v1` gate outcome with all seven
+// The seed carries a full `change.preflight.v1` gate outcome with all eight
 // check ids the preflight command emits. Intake and contract are driven to
 // completion so the fold sits at `preflight`; the third `workflow next` runs
 // the real admission preflight (which writes no gate outcome) and then the
@@ -1192,12 +1192,13 @@ const PREFLIGHT_CHECK_IDS = [
   "literals",
   "gates",
   "obligations",
+  "impact",
   "typed-block",
 ] as const;
 
 type PreflightCheckId = (typeof PREFLIGHT_CHECK_IDS)[number];
 
-/** Every one of the seven checks, each `pass` unless the case overrides it. */
+/** Every one of the eight checks, each `pass` unless the case overrides it. */
 const preflightGates = (
   overrides: Partial<Record<PreflightCheckId, string>>,
 ): readonly SeededGate[] =>
