@@ -274,7 +274,6 @@ The machine payload is the authority. The human render prints the state, the pha
 | Behaviour | `tests/behaviour/phase-commit-derivation.test.ts` | The subject, the body and `messageSource: template` |
 | Behaviour | `tests/behaviour/workflow-guard-completion.test.ts` | The durable completions over the recorded outcomes, the two identities, the flag-confirmation guard and the one late reopen |
 | Behaviour | `tests/behaviour/definition-of-done-obligations.test.ts` | The `criteriaProved` fact over fresh `PASS` obligations, non-`PASS` statuses, stale or missing evidence, unattempted base leg with reason, and authorized unexpired versus expired waivers |
-| Behaviour | `tests/behaviour/preflight-admission.test.ts` | The recorded-outcome `step done` admission guard admits a green and refuses a red recorded preflight outcome, and `workflow next` never re-runs it |
 | Behaviour | `tests/behaviour/admission-preflight.test.ts`, `tests/structure/contract-production-composition.test.ts`, `tests/acceptance/step-done-latency-budget.acceptance.test.ts` | The recorded-outcome `step done` admission guard reads the latest recorded `change.preflight.v1` outcome and executes no cited command inline; `alreadyDone` returns before admission; production composition and command-level acceptance prove recorded-outcome admission, the bounded fence wait and telemetry |
 | Behaviour | `tests/behaviour/change-surface-entrypoint.test.ts` | The families through the shipped entrypoint |
 
