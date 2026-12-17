@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-574"
 revision: 34
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Use the affected test selection after a fix in a lane and take one green full quality-gates record before the pull request"
 kind: "feature"
 changeType: "chore"
@@ -293,7 +293,7 @@ work:
     - {name: "cmd-select", spec: {argv: ["bun", "test", "tests/gate/affected-select.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-workflow", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/workflow-guard-completion.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["contract"]
+  active: ["contract", "protected-path", "irreversible", "thin-coverage"]
   removed: []
   risks: []
 notes:
