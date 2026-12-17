@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-574"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-88e31eae8c4759cfd6d419311b891cd4"
+  key: "idem-be8b97062b948d29dd92fdd41bd33883"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Lane blocked at contract/pre_code_read: `jaiship workflow next GH-574` is refused with fallback.internal (\"a body line is 79 characters; the cap is 72\"). Cause: the contract flag confirmation change.classified (commit 16fb34795, 64-hex eventKey) landed after the last preflight completion (2d25b67d4), so workflow next's late flag-confirmation reopen builds reason `flag-confirmed:<64-hex eventKey>` (79 chars, unbreakable) in the shipped workflow.transition.v1 message whose lineMax is 72 (packages/cli/src/commands/workflow.ts:510; packages/core/src/messages/validate.ts:109). A repository-local message.templates override removing the reason paragraph was confirmed effective by `jaiship message show workflow.transition --effective --layers` but commitTypedWrite calls composeMessage without the layered registry, so the same refusal repeated. Needed from owner: fix the tooling rendering/commit path or authorize a workaround so the lane can resume workflow next and complete the pre-code round 2 verdict."
-    owner: "owner"
-    askedAt: "2026-12-17T11:18:29.340Z"
+questions: []
 decisions: []
