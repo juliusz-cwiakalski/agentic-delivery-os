@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-541"
-revision: 58
+revision: 59
 generatedBy: "contract revise@0.1.0"
 title: "Re-sync open lanes through the engine, deliver the lane environment, and park non-lane sessions in peak"
 kind: "feature"
@@ -492,7 +492,7 @@ work:
         - "tests/fixtures/privacy-literals/registry.ts"
       steps:
         - id: "PH-07-S01"
-          action: "Add one scoped file allowlist entry to the privacy-literals registry for this change's events.jsonl under rule private.absolute-user-path only, matching the existing registry schema, allowlist ordering and formatting and the GH-518 entry style: reason states that the verify identity writes obligation base-leg gate.run result strings for PROOF-02, PROOF-05 and PROOF-09 quoting host absolute paths and tool-written capsule state cannot be redacted; keep the test registry fixture in sync; do not edit events.jsonl or any product code."
+          action: "Add one scoped file allowlist entry to the privacy-literals registry for this change's events.jsonl under rule private.absolute-user-path only, matching the existing registry schema, allowlist ordering and formatting and the existing repository allowlist entry style: reason states that the verify identity writes obligation base-leg gate.run result strings for PROOF-02, PROOF-05 and PROOF-09 quoting host absolute paths and tool-written capsule state cannot be redacted; keep the test registry fixture in sync; do not edit events.jsonl or any product code."
           verify: [{cite: "cmd-01"}, {cite: "cmd-02"}]
       verify: [{cite: "cmd-01"}, {cite: "cmd-02"}]
       dependsOn: ["PH-06"]
