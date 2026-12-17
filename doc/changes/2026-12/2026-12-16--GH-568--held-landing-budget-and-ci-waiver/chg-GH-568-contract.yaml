@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-568"
-revision: 32
+revision: 33
 generatedBy: "contract path-sync@0.1.0"
 title: "A held landing has a time budget and a non-own CI failure can be waived with a fix-ticket record"
 kind: "feature"
@@ -271,6 +271,9 @@ work:
         - "tests/fixtures/dispatch/operator/contract-baseline.ts"
         - "packages/cli/src/edge.ts"
         - "tests/behaviour/merge-production-composition.test.ts"
+        - "tests/checks/state-shard-spec-current-truth.test.ts"
+        - "tests/fixtures/events/state-additivity-baseline.json"
+        - "scripts/checks/new-code-naming.baseline.json"
       steps:
         - id: "PH-02-S00"
           action: "Characterize the pre-change baseline before any source edit: run cmd-characterize and record its green assertions for the existing merge config branch, state shard routing, content and port-contract inventories, operator baseline, waiver policy, board section order, lanes closed states and retro change-report shape; add characterization cases to the existing config-contract and merge-contract suites that pin the pre-change merge branch and unchanged owner-gate and non-waivable ci-green behavior before edits."
