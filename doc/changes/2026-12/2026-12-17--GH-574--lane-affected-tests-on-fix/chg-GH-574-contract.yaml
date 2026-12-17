@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-574"
-revision: 18
+revision: 19
 generatedBy: "contract revise@0.1.0"
 title: "Use the affected test selection after a fix in a lane and take one green full quality-gates record before the pull request"
 kind: "feature"
@@ -37,7 +37,7 @@ goal:
     - {id: "NG-01", statement: "This change does not alter `scripts/gate/battery-durations.ts`, `scripts/gate/affected-tests.yaml`, any verdict, budget or the five `FAIL_OPEN_CONDITIONS` set."}
     - {id: "NG-02", statement: "This change does not alter any CI workflow, job topology, gate name or the CI side of the affected selection."}
     - {id: "NG-03", statement: "This change adds no CLI verb, configuration key, flag, state record or stored-data migration and changes no package.json script."}
-    - {id: "NG-04", statement: "This change changes no role definition beyond `runner.md` and `fixer.md`, no unrelated rule or guide page, and no product source under `packages/**`."}
+    - {id: "NG-04", statement: "This change changes no role definition beyond `runner.md` and `fixer.md`, no unrelated rule or guide page, and no product source under `packages/**` except the owner-authorized minimal fix in `packages/cli/src/commands/workflow.ts`; `packages/core/src/domain/workflow-state.ts` and every other package source stay unchanged."}
     - {id: "NG-05", statement: "This change does not hand-edit the generated `.ados-claude/**` tree; it is regenerated from `.opencode/**` by `scripts/build-claude-plugin.sh`."}
     - {id: "NG-06", statement: "This change does not alter the quality-gates recorder (`verify gates --quality-gates` / `scripts.check` run count): every record still runs the full battery, capping the full battery to one run after a red record is a recorder change recorded as a follow-up outside this ticket, and the PM's gates-state conventions run that repeats the aggregate (`pm.md:459`, `doc/guides/change-lifecycle.md` line 410) is unchanged and recorded as a follow-up outside this ticket."}
 criteria:
