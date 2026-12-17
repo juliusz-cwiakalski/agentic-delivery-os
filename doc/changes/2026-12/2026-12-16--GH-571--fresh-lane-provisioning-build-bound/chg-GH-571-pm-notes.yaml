@@ -73,3 +73,9 @@ notes:
   - text: "Obligation probe at head 11445cd0a: PROOF-01 candidate PASS (16/16 tests, evidence 3e7ebc7f495c1f3e086bf4f55e39887ee6359232396717fa3d144941a8b0f8c6) and PROOF-01 base FAIL assertion-failure as expectedOnBase red (12 pass 4 fail, evidence 67e7524a4066785ca3054614f0f2aa7e8e4700faa0e1aec067463e6a8b669f86); both gate.run events recorded uncommitted. PROOF-06 and PROOF-08 refusals confirmed change.ref.unresolved."
     type: info
     date: "2026-12-17"
+  - text: "Contract reopened with VFACT-10 and revised by @contract-author to revision 50: PROOF-06 and PROOF-08 changed requiredForMerge true->false (commits d2d5e14f97e768734f9839672116095f430e5585 and 53ccb9f998173a8ddaecd5db59e251d7e4af5581); all other proofs and goal/criteria/facts/decisions/work/flags unchanged. `jaiship lint change GH-571` exit 0, `jaiship plan validate GH-571` valid/full/readyForDevelopment=true. Preflight rerun exit 1 change.command.not-allowed at work.phases[0].verify[1] (finding RFIND-66): existing test TC-ECON-071 5s Bun timeout at ~6-8s under shared-host load (standalone run passed 80/80); contract state only reopened so recorded preflight outcome remains. pm-notes events commit next, then workflow next."
+    type: info
+    date: "2026-12-17"
+  - text: "Retro — preflight rerun failed on the existing cited command `bun test tests/behaviour/config-lane.test.ts tests/behaviour/config-schema.test.ts` because the shared host exceeded Bun's 5s default timeout for TC-ECON-071; preflight's confined command environment drops BUN_OPTIONS. Prevent recurrence: allow BUN_OPTIONS=--timeout=... through the confined command environment or retry preflight when host load is low."
+    type: retro
+    date: "2026-12-17"
