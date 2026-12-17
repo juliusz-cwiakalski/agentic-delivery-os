@@ -307,9 +307,7 @@ describe("GH-574 PH-02 the lane post-fix affected selection", () => {
   test("TC-01 fixer, runner and rule state the command, last-green lookup, nothing-selected rule and record contract", () => {
     for (const text of [fixtureFixer, fixtureRule]) {
       const body = flat(text);
-      expect(body).toContain(
-        "pnpm test:affected:run --base <the last green commit of the lane>",
-      );
+      expect(body).toContain("pnpm test:affected:run --base <the last green commit of the lane>");
       expect(body).toContain(
         "head SHA of the latest green `delivery.quality-gates.v1` record read from the change's `events.jsonl` `gate.outcome` events",
       );
@@ -344,7 +342,9 @@ describe("GH-574 PH-02 the lane post-fix affected selection", () => {
   test("TC-02 fixer and rule state current quality-gates behavior and out-of-scope follow-ups", () => {
     for (const text of [fixtureFixer, fixtureRule]) {
       const body = flat(text);
-      expect(body).toContain("`verify gates <workItemRef> --quality-gates` runs the full battery on every record");
+      expect(body).toContain(
+        "`verify gates <workItemRef> --quality-gates` runs the full battery on every record",
+      );
       expect(body).toContain(
         "one green full quality-gates record is required before the pull request",
       );
@@ -409,9 +409,7 @@ describe("GH-574 PH-02 plugin regeneration and changeset", () => {
   test("TC-04 the regenerated plugin carries the authored selection text", () => {
     const genFixer = flat(read(".ados-claude/agents/fixer.md"));
     const genRunner = flat(read(".ados-claude/agents/runner.md"));
-    expect(genFixer).toContain(
-      "pnpm test:affected:run --base <the last green commit of the lane>",
-    );
+    expect(genFixer).toContain("pnpm test:affected:run --base <the last green commit of the lane>");
     expect(genFixer).toContain("`verify gates <workItemRef> --quality-gates`");
     expect(genFixer).toContain("an unplaced path still runs the whole battery");
     expect(genRunner).toContain("`selection`: written for battery-form test runs only");
@@ -431,7 +429,12 @@ describe("GH-574 PH-02 plugin regeneration and changeset", () => {
     expect(Object.keys(parsed).sort()).toEqual([...FIVE_PACKAGES]);
     expect(parsed["@delivery-os/testkit"]).toBeUndefined();
     for (const pkg of FIVE_PACKAGES) expect(parsed[pkg]).toBe("minor");
-    expect(lines.slice(close + 1).join("\n").trim().length).toBeGreaterThan(0);
+    expect(
+      lines
+        .slice(close + 1)
+        .join("\n")
+        .trim().length,
+    ).toBeGreaterThan(0);
   });
 });
 
@@ -449,7 +452,9 @@ describe("GH-574 PH-04 the current-truth guide, spec pages and README", () => {
     expect(guideWindow).toContain(
       "green full quality-gates record is required before the pull request",
     );
-    expect(guideWindow).toContain("After a red record the fixer verifies with the affected selection");
+    expect(guideWindow).toContain(
+      "After a red record the fixer verifies with the affected selection",
+    );
     expect(guideWindow).toContain(
       "does not add a whole-battery run of its own; the PM then takes one fresh full record",
     );
