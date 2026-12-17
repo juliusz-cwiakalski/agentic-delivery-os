@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-574"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-a4587021a5812ae03287cb6c151cce7e"
+  key: "idem-9ec3b1a626da95c7cce5d85d9aee5018"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "PH-01 step done is refused at admission preflight: change.command.not-allowed at work.commands.cmd-plugin (tests/checks/contract-plugin-current.test.ts exits 1, finding RFIND-44) because PH-01 modifies .opencode/agents/fixer.md and runner.md while .ados-claude/agents/{fixer,runner}.md are stale until PH-02. PH-01 verify commands cmd-prompt (13 pass) and cmd-roles (18 pass) exit 0. Remedy needed: either refresh .ados-claude in PH-01 (declare its two paths/mechanical build) or adjust the admission/command scope so PH-01 can land before PH-02."
-    owner: "contract-author"
-    askedAt: "2026-12-17T13:04:40.643Z"
-    expires: "2026-12-18T12:00:00Z"
-    default: "Allow PH-01 mechanical .ados-claude regeneration via path-sync and build script"
+questions: []
 decisions: []
