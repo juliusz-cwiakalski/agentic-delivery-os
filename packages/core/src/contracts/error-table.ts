@@ -2456,6 +2456,18 @@ export const ERROR_TABLE = [
     summary: "The capsule append runtime refused an event append carrying a caller-supplied time.",
   },
   {
+    code: "change.impact.undeclared",
+    domainKind: "change",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Declare the pinning path in the change's work paths, `proofs.tests` paths or `goal.docs`, or add a `work.impactAnswers` entry with a non-empty reason, then re-run.",
+    projectionClass: "user-validation",
+    summary:
+      "`lint change` step 4 and the preflight impact check: a declared source path's identifier is referenced by an undeclared test or document.",
+  },
+  {
     code: "message.context.invalid",
     domainKind: "message",
     category: "user",

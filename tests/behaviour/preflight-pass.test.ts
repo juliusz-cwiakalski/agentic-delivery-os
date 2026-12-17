@@ -9,6 +9,8 @@ import { describe, expect, test } from "bun:test";
 import {
   compactContract,
   emitContractDocument,
+  type ImpactFacts,
+  PREFLIGHT_CHECK_IDS,
   PREFLIGHT_GATE_SET,
   parseContractValue,
   payloadFieldViolations,
@@ -74,6 +76,7 @@ describe("TC-PREFLIGHT-007 a pass writes no artifact byte, the gate runtime appe
         "literals",
         "gates",
         "obligations",
+        "impact",
         "typed-block",
       ]);
       // The append is non-gating and still uses the delivered gate.outcome kind;
@@ -194,6 +197,298 @@ describe("TC-PREFLIGHT-007 an unreadable milestone source is disclosed and appli
       expect(readNone.report.disclosures).toBeUndefined();
     } finally {
       readNoneHarness.dispose();
+    }
+  });
+});
+
+const IMPACT_SOURCE = "packages/core/src/domain/impact-scan.ts";
+const IMPACT_PIN = "tests/behaviour/preflight-pass.test.ts";
+const IMPACT_IDENTIFIER = "impactPreflightSymbol";
+
+const preflightImpactFacts = (): ImpactFacts => ({
+  sourceText: (path) =>
+    path === IMPACT_SOURCE ? `export const ${IMPACT_IDENTIFIER} = 1;\n` : undefined,
+  referencesOf: (identifiers) =>
+    identifiers.includes(IMPACT_IDENTIFIER)
+      ? [{ path: IMPACT_PIN, identifier: IMPACT_IDENTIFIER }]
+      : [],
+});
+
+const impactValue = (
+  mutate: (value: Record<string, unknown>) => void = () => undefined,
+): Record<string, unknown> => {
+  const value = baseValue();
+  const work = value.work as { phases: Record<string, unknown>[] };
+  const phase = work.phases[0];
+  if (phase === undefined) throw new Error("the preflight fixture declares no phase");
+  phase.paths = [IMPACT_SOURCE];
+  mutate(value);
+  return value;
+};
+
+describe("TC-04 GH-544 preflight runs impact as the eighth check and reports undeclared pins", () => {
+  test("an undeclared pin is an impact miss before typed-block and exits 1 with the pinning path", async () => {
+    const target = createPreflightHarness({
+      contract: canonical(impactValue()),
+      impact: preflightImpactFacts(),
+    });
+    try {
+      const bytesBefore = target.contractBytes();
+      const outcome = await runPreflight(target.runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(false);
+      if (outcome.ok) throw new Error("the undeclared preflight impact pin passed");
+      expect(outcome.code).toBe("change.impact.undeclared");
+      expect(outcome.field).toBe(IMPACT_PIN);
+      expect(outcome.detail).toContain(IMPACT_SOURCE);
+      expect(outcome.detail).toContain(IMPACT_IDENTIFIER);
+      expect(outcome.finding).toMatch(/^RFIND-[0-9]{2}$/u);
+      const report = outcome.report;
+      expect(report.checks.map((check) => check.id)).toEqual([...PREFLIGHT_CHECK_IDS]);
+      expect(report.checks[6]).toMatchObject({ id: "impact", status: "miss", checked: 1 });
+      const miss = report.checks[6]?.misses[0];
+      expect(miss).toMatchObject({
+        category: "impact",
+        check: "impact",
+        code: "change.impact.undeclared",
+        field: IMPACT_PIN,
+        subject: IMPACT_PIN,
+      });
+      expect(miss?.detail).toContain(IMPACT_SOURCE);
+      expect(miss?.detail).toContain(IMPACT_IDENTIFIER);
+      expect(report.checks[7]?.id).toBe("typed-block");
+      expect(report.counts.byCategory).toMatchObject({ impact: 1 });
+
+      const beforeArtifacts = artifacts(target);
+      const run = await target.run([CHANGE_REF]);
+      expect(run.exitCode).toBe(1);
+      expect((run.envelope?.error as { readonly code?: unknown } | undefined)?.code).toBe(
+        "change.impact.undeclared",
+      );
+      expect(artifacts(target)).toEqual(beforeArtifacts);
+      expect(target.contractBytes()).toBe(bytesBefore);
+      const gates = target
+        .events()
+        .filter((event) => event.kind === "gate.outcome")
+        .flatMap(
+          (event) => (event.payload.gates as readonly { gateId: string; verdict: string }[]) ?? [],
+        );
+      expect(gates.find((gate) => gate.gateId === "impact")?.verdict).toBe("miss");
+    } finally {
+      target.dispose();
+    }
+  });
+
+  test("declaring or answering the pin clears the impact check and records its pass verdict", async () => {
+    const variants: readonly [string, (value: Record<string, unknown>) => void, number][] = [
+      [
+        "work path",
+        (value) => {
+          const work = value.work as { phases: Record<string, unknown>[] };
+          work.phases[0] = { ...work.phases[0], paths: [IMPACT_SOURCE, IMPACT_PIN] };
+        },
+        2,
+      ],
+      [
+        "proofs.tests",
+        (value) => {
+          const proofs = value.proofs as { tests: Record<string, unknown>[] };
+          proofs.tests[0] = { ...proofs.tests[0], path: IMPACT_PIN };
+        },
+        1,
+      ],
+      [
+        "goal.docs",
+        (value) => {
+          (value.goal as Record<string, unknown>).docs = [IMPACT_PIN];
+        },
+        1,
+      ],
+      [
+        "impactAnswers",
+        (value) => {
+          (value.work as Record<string, unknown>).impactAnswers = [
+            { path: IMPACT_PIN, reason: "the pinning test only asserts the existing symbol" },
+          ];
+        },
+        1,
+      ],
+    ];
+    for (const [name, mutate, checked] of variants) {
+      const target = createPreflightHarness({
+        contract: canonical(impactValue(mutate)),
+        impact: preflightImpactFacts(),
+      });
+      try {
+        const outcome = await runPreflight(target.runtime, CHANGE_REF);
+        expect(outcome.ok, name).toBe(true);
+        if (!outcome.ok) continue;
+        expect(
+          outcome.report.checks.map((check) => check.id),
+          name,
+        ).toEqual([...PREFLIGHT_CHECK_IDS]);
+        expect(outcome.report.checks[6], name).toMatchObject({
+          id: "impact",
+          status: "pass",
+          checked,
+        });
+        expect(outcome.report.checks[7]?.id, name).toBe("typed-block");
+      } finally {
+        target.dispose();
+      }
+    }
+
+    const passing = createPreflightHarness({
+      contract: canonical(
+        impactValue((value) => {
+          (value.work as Record<string, unknown>).impactAnswers = [
+            { path: IMPACT_PIN, reason: "the pinning test only asserts the existing symbol" },
+          ];
+        }),
+      ),
+      impact: preflightImpactFacts(),
+    });
+    try {
+      const beforeArtifacts = artifacts(passing);
+      const bytesBefore = passing.contractBytes();
+      const run = await passing.run([CHANGE_REF]);
+      expect(run.exitCode).toBe(0);
+      expect(artifacts(passing)).toEqual(beforeArtifacts);
+      expect(passing.contractBytes()).toBe(bytesBefore);
+      const gateEvents = passing.events().filter((event) => event.kind === "gate.outcome");
+      expect(gateEvents).toHaveLength(1);
+      const gates =
+        (gateEvents[0]?.payload.gates as readonly { gateId: string; verdict: string }[]) ?? [];
+      expect(gates.find((gate) => gate.gateId === "impact")?.verdict).toBe("pass");
+    } finally {
+      passing.dispose();
+    }
+  });
+});
+
+describe("TC-04 GH-544 preflight impact check discloses corpus truncation and oversized skips", () => {
+  const noPinsFacts = (): ImpactFacts => ({
+    sourceText: (path) =>
+      path === IMPACT_SOURCE ? `export const ${IMPACT_IDENTIFIER} = 1;\n` : undefined,
+    referencesOf: () => [],
+  });
+
+  test("truncation and skipped oversized files appear in the impact check detail", async () => {
+    const variants: readonly [
+      string,
+      {
+        readonly scannedFiles: number;
+        readonly truncated: boolean;
+        readonly skippedOversize: readonly string[];
+      },
+      readonly string[],
+    ][] = [
+      [
+        "truncated",
+        { scannedFiles: 5000, truncated: true, skippedOversize: [] },
+        ["truncated", "5000"],
+      ],
+      [
+        "oversized",
+        { scannedFiles: 2, truncated: false, skippedOversize: ["tests/big.json", "doc/big.md"] },
+        ["tests/big.json", "doc/big.md"],
+      ],
+      [
+        "both",
+        { scannedFiles: 5000, truncated: true, skippedOversize: ["tests/big.json"] },
+        ["truncated", "tests/big.json"],
+      ],
+    ];
+    for (const [name, diagnostics, phrases] of variants) {
+      const target = createPreflightHarness({
+        contract: canonical(impactValue()),
+        impact: noPinsFacts(),
+        diagnostics,
+      });
+      try {
+        const outcome = await runPreflight(target.runtime, CHANGE_REF);
+        expect(outcome.ok, name).toBe(true);
+        if (!outcome.ok) continue;
+        const impactCheck = outcome.report.checks[6];
+        expect(impactCheck, name).toMatchObject({ id: "impact", status: "pass" });
+        for (const phrase of phrases) expect(String(impactCheck?.detail), name).toContain(phrase);
+        expect(outcome.report.checks[7]?.id, name).toBe("typed-block");
+      } finally {
+        target.dispose();
+      }
+    }
+  });
+
+  test("diagnostics are lazy and skipped when no source path is scanned", async () => {
+    let calls = 0;
+    const facts: ImpactFacts = {
+      sourceText: () => undefined,
+      referencesOf: () => [],
+      diagnostics: () => {
+        calls += 1;
+        return { scannedFiles: 2, truncated: true, skippedOversize: ["tests/big.json"] };
+      },
+    };
+    const target = createPreflightHarness({
+      contract: canonical(baseValue()),
+      impact: facts,
+    });
+    try {
+      const outcome = await runPreflight(target.runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      expect(calls).toBe(0);
+      const impactCheck = outcome.report.checks[6];
+      expect(impactCheck).toMatchObject({ id: "impact", status: "pass" });
+      expect(impactCheck?.detail).toBeUndefined();
+    } finally {
+      target.dispose();
+    }
+  });
+
+  test("the impact detail uses the shared helper and injected corpus file cap", async () => {
+    const facts: ImpactFacts = {
+      sourceText: (path) =>
+        path === IMPACT_SOURCE ? `export const ${IMPACT_IDENTIFIER} = 1;\n` : undefined,
+      referencesOf: () => [],
+      corpusFileCap: 4321,
+      diagnostics: () => ({
+        scannedFiles: 4321,
+        truncated: true,
+        skippedOversize: ["tests/big.json"],
+      }),
+    };
+    const target = createPreflightHarness({
+      contract: canonical(impactValue()),
+      impact: facts,
+    });
+    try {
+      const outcome = await runPreflight(target.runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      const impactCheck = outcome.report.checks[6];
+      expect(impactCheck).toMatchObject({ id: "impact", status: "pass" });
+      expect(String(impactCheck?.detail)).toContain("4321-file cap");
+      expect(String(impactCheck?.detail)).toContain("tests/big.json");
+      expect(String(impactCheck?.detail)).not.toContain("5000");
+    } finally {
+      target.dispose();
+    }
+  });
+
+  test("clean diagnostics keep the impact check pass without a bounds detail", async () => {
+    const target = createPreflightHarness({
+      contract: canonical(impactValue()),
+      impact: noPinsFacts(),
+      diagnostics: { scannedFiles: 2, truncated: false, skippedOversize: [] },
+    });
+    try {
+      const outcome = await runPreflight(target.runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      expect(outcome.report.checks[6]).toMatchObject({ id: "impact", status: "pass", checked: 1 });
+      expect(outcome.report.checks[6]?.detail).toBeUndefined();
+    } finally {
+      target.dispose();
     }
   });
 });

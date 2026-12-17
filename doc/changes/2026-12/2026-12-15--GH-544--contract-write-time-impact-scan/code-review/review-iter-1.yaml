@@ -1,0 +1,314 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-544
+branch: feat/GH-544/contract-write-time-impact-scan
+status: FAIL
+summary: >-
+  Reviewer round 1 over contract revision 24 (head 4ce5e4a9e before the
+  finding commits; 64 files against merge base b9a28c425). The three seams are
+  wired as DEC-03 and DEC-04 say and every cited proof file passes (9, 12, 5, 3,
+  1, 22, 34, 13, 11, 150 and 109 cases), but the scan is unusable on this
+  repository: DEC-01 derives identifiers from every local name and quoted
+  literal, so GH-544's own contract yields 30,334 undeclared pins over 93% of
+  the corpus and the composed branch program fails the change's own
+  `lint change` and `preflight`. A declared source over 256 KiB (production.ts,
+  edge.ts) is silently exempt, the proofs never run the scan over a realistic
+  corpus, and the required aggregate gate is red: the changeset trips the
+  surface-map `irreversible` rule and `pnpm audit` fails closed on a new
+  moderate semver advisory with the lockfile unchanged from the merge base
+  (`pnpm check` exit 1: 16,412 pass, 3 fail across 1,963 files). Plan scope is
+  exact (58 changed code, doc and test files, all declared; eight step.done
+  events; four phase commits), PH-04-S02 was recorded done while its cited
+  gate ts-aggregate is red. AC-04's tracker checklist trigger is posted and
+  the baseline is in pm-notes. Five material findings fail the round.
+severity_breakdown:
+  critical: 1
+  high: 3
+  medium: 3
+  low: 7
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    rfind: RFIND-10
+    severity: critical
+    confidence: high
+    category: correctness
+    materiality: material
+    route: contract-author
+    location: packages/core/src/domain/impact-scan.ts:413
+    message: >-
+      DEC-01's derivation turns every local name, quoted literal and JSON/YAML
+      key into an identifier behind a 313-word stop list, so the scan flags
+      almost the whole corpus: 30,334 pins across 3,643 of 3,920 corpus files
+      for GH-544's own declared paths, 3,322 for the 42 KB preflight.ts, and the
+      composed branch program fails `lint change GH-544` and `preflight GH-544`
+      on the change's own contract. After install every contract write that
+      declares an existing source path would be refused until thousands of
+      unrelated files are declared or answered.
+    suggestion: >-
+      Revise DEC-01 so a source yields only specific symbols (exported symbols,
+      dotted code literals, contractual codes) and state a measured
+      false-positive bound.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-2
+    rfind: RFIND-11
+    severity: high
+    confidence: high
+    category: coverage
+    materiality: material
+    route: coder
+    location: tests/structure/contract-production-composition.test.ts:1653
+    message: >-
+      Every proof runs the scan over a one-to-three-file synthetic corpus joined
+      by one unique probe symbol, and the two bound cases assert that a skipped
+      pin lets the write land, so 51 passing cases never measured a real pin set.
+    suggestion: >-
+      Add a proof that runs the composed scan over a realistic source against
+      this repository's corpus and asserts the exact pin set or a tight bound.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-3
+    rfind: RFIND-12
+    severity: high
+    confidence: high
+    category: correctness
+    materiality: material
+    route: coder
+    location: packages/cli/src/production.ts:4146
+    message: >-
+      `sourceText` reuses the corpus reader's 256 KiB cap, so declared sources
+      above it (production.ts 561,653 bytes, declared by this change; edge.ts
+      377,914 bytes) derive no pins with no disclosure: 0 as composed against
+      3,721 and 3,680 uncapped. AC-02 and API-4 bound only the corpus.
+    suggestion: >-
+      Read declared source paths without the corpus byte cap, or report the
+      skip as a visible finding, and add the missing test.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-4
+    rfind: RFIND-13
+    severity: high
+    confidence: high
+    category: process
+    materiality: material
+    route: pm
+    location: .changeset/gh-544-contract-write-time-impact-scan-minor.md:1
+    message: >-
+      `bun run scripts/checks/surface-map.ts` (a pnpm check chain member) exits
+      1 with change.map.protected: the changeset maps to `irreversible` and the
+      contract does not flag it; TC-06 fails for the same reason.
+    suggestion: >-
+      The owner or PM confirms the flag with
+      `jaiship contract classify GH-544 --confirm irreversible --role owner`,
+      then re-runs the check.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-5
+    rfind: RFIND-14
+    severity: medium
+    confidence: high
+    category: environment
+    materiality: material
+    route: coder
+    location: tests/checks/ci-checks.test.ts:179
+    message: >-
+      PROOF-14 and AC-06 are unmet: `pnpm check` exits 1 because the
+      vulnerability gate fails closed on `pnpm audit` exit 1 for the moderate
+      semver advisory GHSA-rfgr-cjwv-66j6 while the lockfile equals the merge
+      base. The TC-CHGSET-030 timeout named in the PH-04 note did not reproduce.
+    suggestion: >-
+      Move semver to >= 7.8.6 in the lockfile or add a reviewed entry with an
+      expiry to scripts/checks/vulnerability-accepted.json through a declared
+      step or a main-tools ticket followed by sync.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-6
+    rfind: RFIND-15
+    severity: medium
+    confidence: high
+    category: reliability
+    materiality: useful
+    route: coder
+    location: packages/cli/src/production.ts:4133
+    message: >-
+      The 5,000-file cap and the 256 KiB corpus cap drop files silently; this
+      checkout is at 3,922 of 5,000 corpus files and two corpus files already
+      exceed the byte cap.
+    suggestion: Report the truncation and oversize skips in the check detail.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-7
+    rfind: RFIND-16
+    severity: medium
+    confidence: high
+    category: correctness
+    materiality: useful
+    route: coder
+    location: packages/core/src/domain/contract-document.ts:211
+    message: >-
+      A whitespace-only or single-dot `reason` parses and clears a pin at write
+      time, although DEC-02 and the ticket ask for a reason.
+    suggestion: Require a trimmed non-empty reason in the parser and the schema.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-8
+    rfind: RFIND-17
+    severity: low
+    confidence: high
+    category: performance
+    materiality: useful
+    route: coder
+    location: packages/cli/src/production.ts:4147
+    message: >-
+      Each declared source path rescans the whole corpus (3.1 s for the 12
+      scanned sources of this contract) on every write, lint and preflight run.
+    suggestion: Tokenize the corpus once per run into a token-to-files map.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-9
+    rfind: RFIND-18
+    severity: low
+    confidence: high
+    category: code-quality
+    materiality: cosmetic
+    route: coder
+    location: packages/core/src/domain/contract-write.ts:2371
+    message: >-
+      The impact input and detail sentence are copied into the write, lint and
+      preflight seams, and the answer type exists twice.
+    suggestion: One `impactInputOf(document)` helper and one detail builder.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-10
+    rfind: RFIND-19
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    route: pm
+    location: packages/cli/src/commands/plan.ts:142
+    message: >-
+      Outside scope: `plan diff GH-544` refuses `repository diff could not be
+      read`; the scope audit used a read-only git diff instead. A ticket must be
+      filed.
+    suggestion: File a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-11
+    rfind: RFIND-20
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    route: pm
+    location: .jaiship/mutation:1
+    message: >-
+      Outside scope: no fault set is declared, so `obligation mutate` refuses
+      every proof (`change.ref.unresolved`); none could be mutation-tested. A
+      ticket must be filed.
+    suggestion: File a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-12
+    rfind: RFIND-21
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    route: pm
+    location: doc/changes/2026-12/2026-12-15--GH-544--contract-write-time-impact-scan/chg-GH-544-pm-notes.yaml:6
+    message: >-
+      Outside scope: `verify change GH-544` answers partial with all eleven
+      phases missing because it reads the pm-notes ledger while the lifecycle
+      lives in the event fold. A ticket must be filed.
+    suggestion: File a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-13
+    rfind: RFIND-22
+    severity: low
+    confidence: medium
+    category: process
+    materiality: useful
+    route: pm
+    location: tests/checks/ci-baseline-parity.test.ts:58
+    message: >-
+      Outside scope: `git clone --local` into a tmpfs temp root fails with a
+      cross-device hardlink error in this lane, so `pnpm check` is red here for
+      every change. A ticket must be filed.
+    suggestion: File a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-14
+    rfind: RFIND-23
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    route: pm
+    location: packages/core/src/contracts/message.ts:141
+    message: >-
+      Outside scope: `review finding add-batch` with more than nine findings
+      lands nothing and answers `fallback.internal` with an unknown consequence
+      because the `Findings:` trailer exceeds the 100-character cap. A ticket
+      must be filed.
+    suggestion: File a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+reviewed_at: 2026-12-16T02:30:00Z
+next_step: >-
+  REVISION_REQUESTED then RETURN_TO_DELIVERY. RFIND-10 is a revision request
+  the PM hands to @contract-author (`jaiship workflow reopen GH-544 contract
+  --reason RFIND-10`); RFIND-11, 12, 14 and 15-18 return the change to delivery
+  (`jaiship workflow reopen GH-544 delivery --reason RFIND-12`); RFIND-13 is
+  the PM's typed command (`jaiship contract classify GH-544 --confirm
+  irreversible --role owner`); RFIND-19..23 are out-of-scope process findings
+  for the PM to accept or file. Escalation recorded for RFIND-10: flag
+  `contract`, add-ons the pre-code reader (due delivery) and a consumer check
+  (due gates), command `contract classify GH-544 --confirm contract --role pm`.
