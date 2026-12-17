@@ -517,7 +517,7 @@ work:
     - {name: "cmd-01", spec: {argv: ["bun", "test", "--timeout=60000", "tests/checks/privacy-literals.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-02", spec: {argv: ["bun", "test", "--timeout=60000", "tests/checks/privacy-ci-wiring.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["thin-coverage", "first-of-a-kind", "contract", "protected-path"]
+  active: ["thin-coverage", "first-of-a-kind", "contract", "protected-path", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A saturated provider open-request page or a candidate list above 100 could omit an open lane or pull request from `sync --open` without the caller knowing.", mitigation: "The answer carries `saturated` and `truncated` flags, candidates are processed in sorted ref order capped at the delivered 100-item limit, and the saturation/truncation cases are tested; the operator can re-run after the page shrinks."}
