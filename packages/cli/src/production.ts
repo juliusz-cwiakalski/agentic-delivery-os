@@ -562,6 +562,7 @@ import {
   STATUS_OWNER_ATTENTION_LABELS,
   STATUS_SOURCE_ITEM_LIMIT,
   type StateJsonValue,
+  type StateSafeLocation,
   type StateServiceClientTransportPort,
   type StateStoreIdentity,
   type StateStorePort,
@@ -3465,7 +3466,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ...(invocation?.fenceWaitMs === undefined
               ? {}
               : { fenceWaitMs: invocation.fenceWaitMs }),
-            ...(invocation?.command === "step" ? { maxFenceWaitMs: STEP_DONE_FENCE_WAIT_MS } : {}),
+            ...(invocation?.command === "step" && invocation.stepVerb === "done"
+              ? { maxFenceWaitMs: STEP_DONE_FENCE_WAIT_MS }
+              : {}),
             telemetry: telemetrySink,
           }),
         ),
@@ -9712,7 +9715,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       options?: StepCommitOptions,
     ): Promise<
       | { readonly ok: true; readonly sha: string }
-      | { readonly ok: false; readonly code: string; readonly detail: string }
+      | {
+          readonly ok: false;
+          readonly code: string;
+          readonly detail: string;
+          readonly location?: StateSafeLocation;
+        }
     > => {
       const header = /^([a-z]+)\(([^)]+)\): (.+)$/u.exec(request.subject);
       if (header === null) {
@@ -9771,6 +9779,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ok: false,
             code: outcome.stateFailure.code,
             detail: outcome.detail ?? outcome.stateFailure.code,
+            location: outcome.stateFailure.location,
           };
         }
         return { ok: false, code: outcome.code, detail: outcome.detail ?? "the primitive refused" };
@@ -9792,7 +9801,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       options?: StepCommitOptions,
     ): Promise<
       | { readonly ok: true; readonly sha: string }
-      | { readonly ok: false; readonly code: string; readonly detail: string }
+      | {
+          readonly ok: false;
+          readonly code: string;
+          readonly detail: string;
+          readonly location?: StateSafeLocation;
+        }
     > => {
       const context: unknown = request.message;
       if (
@@ -9855,6 +9869,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ok: false,
             code: outcome.stateFailure.code,
             detail: outcome.detail ?? outcome.stateFailure.code,
+            location: outcome.stateFailure.location,
           };
         }
         return { ok: false, code: outcome.code, detail: outcome.detail ?? "the primitive refused" };
@@ -11856,6 +11871,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       preflight: {
         preflight: preflightRuntime,
         readHeadSha: () => commitRuntime.currentHead(),
+        readEvents: (ref: string) => {
+          const events = readChangeEvents(ref);
+          return events.ok ? events.events : [];
+        },
         capsule: { append: (request: CapsuleProducerRequest) => changeCapsule.append(request) },
       },
       plan: { changesDirectory, fs: notesFs, readDiff: plan.readDiff },

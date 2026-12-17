@@ -10,18 +10,6 @@
  */
 
 import {
-  type CapsuleAppendResult,
-  type CapsuleEvent,
-  CONTRACT_DEFAULT_EXECUTOR,
-  type ContractDocument,
-  FALLBACK_INVOCATION_CODE,
-  HANDOVER_ENTRY_MAX_BYTES,
-  type HandoverDocument,
-  type HandoverEntry,
-  STEP_ROLES,
-  type StepRole,
-} from "@delivery-os/core/contracts";
-import {
   buildCommandTelemetryRecord,
   buildCompactionTelemetryRecord,
   buildMessageContext,
@@ -29,8 +17,8 @@ import {
   buildStepReopenEvent,
   draftHandover,
   emitHandoverDocument,
-  evaluateCompactionPolicy,
   emptyHandoverDocument,
+  evaluateCompactionPolicy,
   foldStepState,
   handoverDocumentBytes,
   handoverDocumentOverBound,
@@ -65,6 +53,19 @@ import type {
   CompactionUsageObservation,
   MessageContext,
   MessageMeta,
+} from "@delivery-os/core/contracts";
+import {
+  type CapsuleAppendResult,
+  type CapsuleEvent,
+  CONTRACT_DEFAULT_EXECUTOR,
+  type ContractDocument,
+  FALLBACK_INVOCATION_CODE,
+  HANDOVER_ENTRY_MAX_BYTES,
+  type HandoverDocument,
+  type HandoverEntry,
+  STEP_ROLES,
+  type StateSafeLocation,
+  type StepRole,
 } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 import { renderStepDoneText, renderStepReopenText } from "../output/step-text.js";
@@ -193,7 +194,12 @@ export type StepCommandRuntime = {
     options?: StepCommitOptions,
   ) => Promise<
     | { readonly ok: true; readonly sha: string }
-    | { readonly ok: false; readonly code: string; readonly detail: string }
+    | {
+        readonly ok: false;
+        readonly code: string;
+        readonly detail: string;
+        readonly location?: StateSafeLocation;
+      }
   >;
   readonly nowIso: () => string;
   /** Optional millisecond clock for the command telemetry split; absent yields zero. */
@@ -228,8 +234,13 @@ const invocationFailure = (summary: string) => ({
 const kindOf = (code: string): "change" | "state" | "commit" =>
   code.startsWith("state.") ? "state" : code.startsWith("commit.") ? "commit" : "change";
 
-const refusalOf = (code: string, summary: string) => ({
-  error: { kind: kindOf(code), code, summary },
+const refusalOf = (code: string, summary: string, location?: StateSafeLocation) => ({
+  error: {
+    kind: kindOf(code),
+    code,
+    summary,
+    ...(location === undefined ? {} : { location }),
+  },
 });
 
 /** The tool identity: the composition's brand, else the product default. */
@@ -757,7 +768,7 @@ const doneHandler = async (
   );
   if (!committed.ok) {
     rollback();
-    return refusalOf(committed.code, committed.detail);
+    return refusalOf(committed.code, committed.detail, committed.location);
   }
   const compactionDirective = await evaluateCompactionBoundaryFor({
     seam: compactionSeam,
@@ -855,7 +866,7 @@ const reopenHandler = async (
   const committed = await runtime.commit([after.file], message);
   if (!committed.ok) {
     if (snapshot !== undefined) runtime.restore?.(snapshot);
-    return refusalOf(committed.code, committed.detail);
+    return refusalOf(committed.code, committed.detail, committed.location);
   }
   return {
     data: {

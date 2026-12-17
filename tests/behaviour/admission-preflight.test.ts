@@ -24,6 +24,10 @@ import type {
 } from "../../packages/core/src/contracts/index";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { recordedAdmissionDecision } from "../../packages/core/src/domain/preflight";
+import {
+  createPreflightHarness,
+  CHANGE_REF as HARNESS_REF,
+} from "../fixtures/contract/preflight/harness";
 import { SYNTHETIC_BRAND } from "../golden/helpers";
 
 const port: ContractYamlPort = {
@@ -305,6 +309,96 @@ describe("GH-543 recorded-outcome step done admission", () => {
     if (decision.ok) return;
     expect(decision.code).toBe("change.ref.unresolved");
     expect(decision.detail).toContain("jaiship preflight GH-999");
+  });
+
+  test("a same-HEAD preflight verdict change is recorded as a new event and the latest outcome drives admission (RFIND-31)", async () => {
+    const facts = { pathExists: true };
+    const harness = createPreflightHarness({
+      pathExists: () => facts.pathExists,
+      headSha: "same-head-rfind31",
+    });
+    try {
+      const gateEvents = () => harness.events().filter((entry) => entry.kind === "gate.outcome");
+
+      const green = await harness.run([HARNESS_REF]);
+      expect(green.exitCode).toBe(0);
+      expect(
+        (green.envelope?.data as { readonly gateOutcome?: { readonly appended?: boolean } })
+          ?.gateOutcome?.appended,
+      ).toBe(true);
+      expect(gateEvents()).toHaveLength(1);
+      expect(
+        recordedAdmissionDecision({ changeRef: HARNESS_REF, events: harness.events() }),
+      ).toEqual({ ok: true });
+
+      facts.pathExists = false;
+      const red = await harness.run([HARNESS_REF]);
+      expect(red.exitCode).toBe(1);
+      expect(
+        (red.envelope?.detail as { readonly gateOutcome?: { readonly appended?: boolean } })
+          ?.gateOutcome?.appended,
+      ).toBe(true);
+      const afterRed = gateEvents();
+      expect(afterRed).toHaveLength(2);
+      expect(afterRed[1]?.eventKey).not.toBe(afterRed[0]?.eventKey);
+      expect(((afterRed[1]?.payload ?? {}) as { readonly headSha?: unknown }).headSha).toBe(
+        "same-head-rfind31",
+      );
+      const refused = recordedAdmissionDecision({
+        changeRef: HARNESS_REF,
+        events: harness.events(),
+      });
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) expect(refused.detail).toContain(`jaiship preflight ${HARNESS_REF}`);
+
+      // Red -> green at the same HEAD without a commit must land a new event
+      // even though an earlier green event exists, so the latest is green.
+      facts.pathExists = true;
+      const greenAgain = await harness.run([HARNESS_REF]);
+      expect(greenAgain.exitCode).toBe(0);
+      expect(
+        (greenAgain.envelope?.data as { readonly gateOutcome?: { readonly appended?: boolean } })
+          ?.gateOutcome?.appended,
+      ).toBe(true);
+      const afterGreenAgain = gateEvents();
+      expect(afterGreenAgain).toHaveLength(3);
+      expect(new Set(afterGreenAgain.map((entry) => entry.eventKey)).size).toBe(3);
+      expect(((afterGreenAgain[2]?.payload ?? {}) as { readonly headSha?: unknown }).headSha).toBe(
+        "same-head-rfind31",
+      );
+      expect(
+        recordedAdmissionDecision({ changeRef: HARNESS_REF, events: harness.events() }),
+      ).toEqual({ ok: true });
+
+      // An identical re-run at the same HEAD still dedupes.
+      const duplicate = await harness.run([HARNESS_REF]);
+      expect(duplicate.exitCode).toBe(0);
+      expect(
+        (duplicate.envelope?.data as { readonly gateOutcome?: { readonly appended?: boolean } })
+          ?.gateOutcome?.appended,
+      ).toBe(false);
+      expect(gateEvents()).toHaveLength(3);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("a gates array mixing a record with a non-record entry refuses as malformed (RFIND-34)", () => {
+    const base = gateOutcomeEvent(1, [{ gateId: "citations", verdict: "pass", reason: "noted" }]);
+    const mixed = {
+      ...base,
+      payload: {
+        ...base.payload,
+        gates: ["junk", { gateId: "citations", verdict: "pass", reason: "noted" }],
+      },
+    } as unknown as CapsuleEvent;
+    const decision = recordedAdmissionDecision({ changeRef: "GH-999", events: [mixed] });
+    expect(decision.ok).toBe(false);
+    if (decision.ok) return;
+    expect(decision.code).toBe("change.ref.unresolved");
+    expect(decision.detail).toContain("malformed");
+    expect(decision.detail).toContain("jaiship preflight GH-999");
+    expect(decision.finding).toMatch(/^RFIND-[0-9]{2}$/u);
   });
 
   test("an already-done step returns alreadyDone before admission is invoked", async () => {

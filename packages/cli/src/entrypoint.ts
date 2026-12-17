@@ -12,7 +12,6 @@
 
 import { resolveCredentialSourceKey } from "@delivery-os/adapters/credentials";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
-import { STATE_DEFAULT_FENCE_WAIT_MS, STATE_FENCE_WAIT_CAP_MS } from "@delivery-os/core/state";
 import {
   type BrandIdentity,
   type CommandResult,
@@ -22,6 +21,7 @@ import {
   PRIOR_WORKING_NAME_ENVIRONMENT_VARIABLE,
   resolveWorkingNameOverride,
 } from "@delivery-os/core/contracts";
+import { STATE_DEFAULT_FENCE_WAIT_MS, STATE_FENCE_WAIT_CAP_MS } from "@delivery-os/core/state";
 import { type BuildIdentity, buildTokenOf, fallbackVersion } from "./build-identity.js";
 import {
   PROMPT_REQUIRED_COMMANDS,
@@ -79,6 +79,12 @@ export type EntrypointInvocationFact = {
   readonly runId?: string;
   /** True when the invocation selects a group (`queue`/`status --project`). */
   readonly groupScoped: boolean;
+  /**
+   * The step family verb when the invocation targets `step` (GH-543 RFIND-36):
+   * the first non-flag token after the command, used only to scope the
+   * `step done` fence-wait clamp. Absent for every other command.
+   */
+  readonly stepVerb?: string;
   /** The invoking bin's declared prior identity, when it declares one. */
   readonly priorWorkingName?: string;
   /**
@@ -278,6 +284,21 @@ const nonGlobalTokens = (argv: readonly string[]): readonly string[] => {
     tokens.push(token);
   }
   return tokens;
+};
+
+/** The first non-flag token after `step` (GH-543 RFIND-36). */
+const stepVerbOf = (tokens: readonly string[]): string | undefined => {
+  for (let index = 1; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token === undefined) continue;
+    if (token.startsWith("-")) {
+      const next = tokens[index + 1];
+      if (!token.includes("=") && next !== undefined && !next.startsWith("-")) index += 1;
+      continue;
+    }
+    return token;
+  }
+  return undefined;
 };
 
 /** The declared offline fence-wait default and cap (GH-518 DEC-03). */
@@ -610,6 +631,7 @@ export const runEntrypoint = async (
       : commandArgv;
 
   const command = first;
+  const stepVerb = command === "step" ? stepVerbOf(tokens) : undefined;
   // One run identity per invocation, generated before composition so capture
   // paths composed for this command can join the audit ledger's record.
   const runId = (options.newRunId ?? (() => globalThis.crypto.randomUUID()))();
@@ -633,6 +655,7 @@ export const runEntrypoint = async (
         command,
         runId,
         groupScoped: isGroupScopedInvocation(command, argv),
+        ...(stepVerb === undefined ? {} : { stepVerb }),
         registeredSecrets: registeredSecrets.values(),
         secrets: registeredSecrets,
         ...(options.priorWorkingName === undefined

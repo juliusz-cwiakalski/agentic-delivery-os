@@ -1741,7 +1741,7 @@ const gh543RedGatePayload = (
   ),
 });
 
-const gh543SeededEvents = (recorded: "green" | "red" | "absent"): string => {
+const gh543SeededEvents = (recorded: "green" | "red" | "absent", seedDoneStep = false): string => {
   const lines = [
     gh543EventLine(1, "capsule.opened", "contract", {
       contractVersion: "delivery.capsule.v1",
@@ -1753,6 +1753,15 @@ const gh543SeededEvents = (recorded: "green" | "red" | "absent"): string => {
   }
   if (recorded === "red") {
     lines.push(gh543EventLine(2, "gate.outcome", "verify", gh543RedGatePayload()));
+  }
+  if (seedDoneStep) {
+    lines.push(
+      gh543EventLine(3, "step.done", "step", {
+        step: GH543_STEPS[0],
+        phase: "PH-01",
+        role: "coder",
+      }),
+    );
   }
   return lines.join("");
 };
@@ -1777,6 +1786,12 @@ type GH543Scratch = Composition & {
 type GH543ScratchOptions = {
   readonly recorded: "green" | "red" | "absent";
   readonly stepIds?: readonly string[];
+  /** The step verb the composed invocation fact names (default `done`). */
+  readonly stepVerb?: string;
+  /** The resolved fence-wait invocation fact override (absent uses default 8000). */
+  readonly fenceWaitMs?: number;
+  /** Seed PH-01-S01 as already done so `step reopen` has a step to reopen. */
+  readonly seedDoneStep?: boolean;
   readonly prepare?: (context: {
     readonly base: string;
     readonly root: string;
@@ -1830,7 +1845,7 @@ const createGH543Scratch = async (options: GH543ScratchOptions): Promise<GH543Sc
   writeFileSync(join(repo, GH543_FOLDER, `chg-${GH543_REF}-pm-notes.yaml`), GH543_PM_NOTES, "utf8");
   writeFileSync(
     join(repo, GH543_FOLDER, "events.jsonl"),
-    gh543SeededEvents(options.recorded),
+    gh543SeededEvents(options.recorded, options.seedDoneStep === true),
     "utf8",
   );
   git(repo, ["add", "-A"]);
@@ -1878,7 +1893,12 @@ const createGH543Scratch = async (options: GH543ScratchOptions): Promise<GH543Sc
     workingName: brand.binaryName,
     processId: 4242,
     signalHost: { once: () => undefined, removeListener: () => undefined },
-  })(brand, { command: "step", groupScoped: false });
+  })(brand, {
+    command: "step",
+    groupScoped: false,
+    stepVerb: options.stepVerb ?? "done",
+    ...(options.fenceWaitMs === undefined ? {} : { fenceWaitMs: options.fenceWaitMs }),
+  });
   return {
     base,
     root: repo,
@@ -2150,6 +2170,89 @@ describe("GH-543 production step done recorded-outcome admission and telemetry (
   }, 60_000);
 });
 
+describe("GH-543 same-HEAD preflight verdicts drive recorded-outcome admission (RFIND-31)", () => {
+  test("a later red verdict at the same HEAD is recorded and refuses step done, and a later green verdict records and admits without a commit moving HEAD", async () => {
+    const composition = await buildComposition();
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const formPath = join(composition.root, "tmp/forms/form.yaml");
+    writeFileSync(formPath, CONTRACT_FORM, "utf8");
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      formPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode, JSON.stringify(written.envelope)).toBe(0);
+    const eventsPath = join(composition.root, FOLDER, "events.jsonl");
+    const gateEvents = (): readonly Record<string, unknown>[] =>
+      readFileSync(eventsPath, "utf8")
+        .split("\n")
+        .filter((line) => line.length > 0)
+        .map((line) => JSON.parse(line) as Record<string, unknown>)
+        .filter((entry) => entry.kind === "gate.outcome");
+    const head = git(composition.root, ["rev-parse", "HEAD"]).trim();
+
+    const green = await run(composition, ["preflight", REF]);
+    expect(green.exitCode, JSON.stringify(green.envelope)).toBe(0);
+    expect(
+      (dataOf(green).gateOutcome as { readonly appended?: boolean } | undefined)?.appended,
+    ).toBe(true);
+    expect(gateEvents()).toHaveLength(1);
+    expect(((gateEvents()[0]?.payload ?? {}) as { readonly headSha?: unknown }).headSha).toBe(head);
+
+    // Break the cited anchor in the working tree without committing: HEAD stays.
+    const configPath = join(composition.root, ".jaiship/config.yaml");
+    const configBytes = readFileSync(configPath, "utf8");
+    writeFileSync(configPath, "commandPolicy:\n  allow:\n    - [git, diff]\n", "utf8");
+    const red = await run(composition, ["preflight", REF]);
+    expect(red.exitCode).toBe(1);
+    const redDetail = red.envelope?.detail as
+      | { readonly gateOutcome?: { readonly appended?: boolean } }
+      | undefined;
+    expect(redDetail?.gateOutcome?.appended).toBe(true);
+    const afterRed = gateEvents();
+    expect(afterRed).toHaveLength(2);
+    expect(afterRed[1]?.eventKey).not.toBe(afterRed[0]?.eventKey);
+    expect(((afterRed[1]?.payload ?? {}) as { readonly headSha?: unknown }).headSha).toBe(head);
+    expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(head);
+
+    const eventsBeforeRefusal = readFileSync(eventsPath, "utf8");
+    const refused = await run(composition, ["step", "done", REF, "PH-01-S01", "--role", "coder"]);
+    expect(refused.exitCode).toBe(1);
+    expect((refused.envelope?.error as { readonly code?: unknown } | undefined)?.code).toBe(
+      "change.ref.unresolved",
+    );
+    expect(JSON.stringify(refused.envelope)).toContain(`jaiship preflight ${REF}`);
+    expect(readFileSync(eventsPath, "utf8")).toBe(eventsBeforeRefusal);
+    expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(head);
+
+    // Restore the working tree without committing: the green re-run is a new
+    // event at the same HEAD and becomes the latest admission outcome.
+    writeFileSync(configPath, configBytes, "utf8");
+    const greenAgain = await run(composition, ["preflight", REF]);
+    expect(greenAgain.exitCode, JSON.stringify(greenAgain.envelope)).toBe(0);
+    expect(
+      (dataOf(greenAgain).gateOutcome as { readonly appended?: boolean } | undefined)?.appended,
+    ).toBe(true);
+    const afterGreenAgain = gateEvents();
+    expect(afterGreenAgain).toHaveLength(3);
+    expect(((afterGreenAgain[2]?.payload ?? {}) as { readonly headSha?: unknown }).headSha).toBe(
+      head,
+    );
+    expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(head);
+
+    const landed = await run(composition, ["step", "done", REF, "PH-01-S01", "--role", "coder"]);
+    expect(
+      landed.exitCode,
+      `step done failed: ${JSON.stringify(landed.envelope?.error ?? landed.envelope)}`,
+    ).toBe(0);
+    expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).not.toBe(head);
+  }, 120_000);
+});
+
 describe("GH-543 production step done bounded fence wait (TC-11)", () => {
   test("a held state shard fence refuses state.lock.busy within 2500 ms per acquisition and stateWriteMs 6000 ms with no partial state or commit", async () => {
     expect(STEP_DONE_FENCE_WAIT_MS).toBe(2500);
@@ -2188,12 +2291,26 @@ describe("GH-543 production step done bounded fence wait (TC-11)", () => {
       2,
     );
     const error = outcome.envelope?.error as
-      | { readonly code?: unknown; readonly summary?: unknown; readonly elapsedMs?: unknown }
+      | {
+          readonly code?: unknown;
+          readonly summary?: unknown;
+          readonly bound?: unknown;
+          readonly attempts?: unknown;
+          readonly elapsedMs?: unknown;
+        }
       | undefined;
     expect(String(error?.code)).toBe("state.lock.busy");
     const text = gh543RefusalText(outcome);
     expect(text).toContain("2500");
     expect(text).toMatch(/bound|wait/iu);
+    // RFIND-32: the structured refusal carries the effective 2500 ms clamp and
+    // the achieved attempt/elapsed facts, not the 8000 ms invocation default.
+    expect(error?.bound).toBe(2500);
+    expect(typeof error?.attempts).toBe("number");
+    expect(Number(error?.attempts)).toBeGreaterThanOrEqual(1);
+    expect(typeof error?.elapsedMs).toBe("number");
+    expect(Number(error?.elapsedMs)).toBeGreaterThanOrEqual(0);
+    expect(Number(error?.elapsedMs)).toBeLessThanOrEqual(6000);
     expect(elapsedMs).toBeLessThan(6000);
     if (typeof error?.elapsedMs === "number") expect(error.elapsedMs).toBeLessThanOrEqual(6000);
 
@@ -2203,6 +2320,59 @@ describe("GH-543 production step done bounded fence wait (TC-11)", () => {
     expect(readFileSync(scratch.eventsPath, "utf8")).toBe(eventsBefore);
     expect(gh543Head(scratch)).toBe(headBefore);
     expect(gh543Commits(scratch)).toBe(commitsBefore);
+  }, 60_000);
+});
+
+describe("GH-543 fence-wait clamp is scoped to step done (RFIND-36)", () => {
+  test("a held state fence refuses step reopen at its resolved 2600 ms bound, not the step done 2500 ms clamp", async () => {
+    const scratch = await createGH543Scratch({
+      recorded: "green",
+      seedDoneStep: true,
+      stepVerb: "reopen",
+      fenceWaitMs: 2600,
+    });
+    const shardDirectory = join(scratch.stateRoot, "changes", GH543_REF);
+    mkdirSync(scratch.stateRoot, { recursive: true, mode: 0o700 });
+    mkdirSync(shardDirectory, { recursive: true, mode: 0o700 });
+    const fenceContent = `${JSON.stringify({
+      namespace: "cli",
+      token: "holder",
+      acquiredAtMs: Date.now(),
+    })}\n`;
+    writeFileSync(join(scratch.stateRoot, "fence.default.lock"), fenceContent, { mode: 0o600 });
+    writeFileSync(join(shardDirectory, "fence.default.lock"), fenceContent, { mode: 0o600 });
+    const eventsBefore = readFileSync(scratch.eventsPath, "utf8");
+    const headBefore = gh543Head(scratch);
+
+    const startedAt = Date.now();
+    const outcome = await run(scratch, [
+      "step",
+      "reopen",
+      GH543_REF,
+      GH543_STEPS[0] as string,
+      "--reason",
+      "RFIND-36",
+    ]);
+    const elapsedMs = Date.now() - startedAt;
+    expect(outcome.exitCode, `reopen outcome: ${JSON.stringify(outcome.envelope ?? {})}`).toBe(2);
+    const error = outcome.envelope?.error as
+      | {
+          readonly code?: unknown;
+          readonly bound?: unknown;
+          readonly attempts?: unknown;
+          readonly elapsedMs?: unknown;
+        }
+      | undefined;
+    expect(String(error?.code)).toBe("state.lock.busy");
+    expect(error?.bound).toBe(2600);
+    expect(typeof error?.attempts).toBe("number");
+    expect(Number(error?.attempts)).toBeGreaterThanOrEqual(1);
+    expect(typeof error?.elapsedMs).toBe("number");
+    expect(Number(error?.elapsedMs)).toBeGreaterThanOrEqual(2500);
+    expect(elapsedMs).toBeGreaterThan(2500);
+    expect(elapsedMs).toBeLessThan(6000);
+    expect(readFileSync(scratch.eventsPath, "utf8")).toBe(eventsBefore);
+    expect(gh543Head(scratch)).toBe(headBefore);
   }, 60_000);
 });
 

@@ -9,7 +9,8 @@
  * acquires the fence once, not once per record.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { declareQueueEntry, readQueueFold } from "../../packages/core/src/app/index";
 import {
   LOCAL_CALLER_PRINCIPAL,
@@ -26,6 +27,7 @@ import { foldQueueGraph, queueGraphDocument } from "../../packages/core/src/doma
 import {
   createNodeStateEdge,
   createSingleStateStore,
+  createStateStore,
   type StateRuntimeEdge,
 } from "../../packages/core/src/state/index";
 import {
@@ -278,6 +280,61 @@ describe("AC-05 one fence covers a batch and payloads are pre-built", () => {
       const entries = (finalDocument.payload as { readonly entries?: readonly { ref: string }[] })
         .entries;
       expect(entries?.map((entry) => entry.ref).sort()).toEqual(["GH-200", "GH-486"]);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+describe("GH-543 RFIND-28 legacy-root change-scoped fence", () => {
+  test("a change-scoped fence on a never-split legacy root takes the root fence and creates no shard", () => {
+    const root = makeTempRoot("batch-fence-legacy-root");
+    try {
+      const identity = makeIdentity(root, {
+        workspaceId: "default",
+        fenceNamespace: "cli",
+      });
+      const payload = { schema: "delivery.commit.telemetry.v1", probe: "legacy-root" };
+      const checksum = independentChecksum(payload);
+      writeFileSync(
+        join(root, "ledger.default.jsonl"),
+        `${JSON.stringify({
+          schemaVersion: STATE_SCHEMA_VERSION,
+          kind: "commit.telemetry",
+          key: "commit.telemetry:GH-123",
+          sequence: 1,
+          checksum,
+          payload,
+        })}\n`,
+        { mode: 0o600 },
+      );
+      const store = createStateStore(identity, {
+        driver: "jsonl",
+        edge: createNodeStateEdge(),
+      });
+      const before = store.readRecords("commit.telemetry:GH-123");
+      expect(before.ok).toBe(true);
+      if (before.ok) expect(before.value.records).toHaveLength(1);
+
+      const acquired = store.acquireFence("legacy-commit", "GH-123");
+      expect(acquired.ok).toBe(true);
+      if (!acquired.ok) return;
+      // The legacy root keeps single-ledger placement: no change shard is
+      // created as a fence side effect.
+      expect(existsSync(join(root, "changes", "GH-123"))).toBe(false);
+      const appended = store.append(acquired.value.handle, {
+        kind: "outbox.effect",
+        recordKey: "outbox.effects:legacy:1",
+        payload: { probe: "legacy" },
+        workItemRef: "GH-123",
+      });
+      expect(appended.ok).toBe(true);
+      store.releaseFence(acquired.value.handle);
+      expect(existsSync(join(root, "changes", "GH-123"))).toBe(false);
+
+      const after = store.readRecords("commit.telemetry:GH-123");
+      expect(after.ok).toBe(true);
+      if (after.ok) expect(after.value.records).toHaveLength(1);
     } finally {
       removeRoot(root);
     }

@@ -580,9 +580,14 @@ export const createShardedStateStore = (
         if (!isCanonicalChangeRef(workItemRef)) {
           return fail("state.keys.missing", { path: root });
         }
-        const acquired = acquireDir(shardDirectory(root, workItemRef), token);
+        // RFIND-28: a never-split legacy root keeps single-ledger placement
+        // until the split, so a change-scoped acquisition takes the root fence
+        // and never creates the first change shard as a side effect. A fresh
+        // root or one that has begun sharding takes the change shard's fence.
+        const directory = legacyWriteMode() ? root : shardDirectory(root, workItemRef);
+        const acquired = acquireDir(directory, token);
         if (!acquired.ok) return acquired;
-        dirs.set(shardDirectory(root, workItemRef), acquired.value);
+        dirs.set(directory, acquired.value);
         activeHandles.set(handle, { token, dirs });
         return { ok: true, value: { handle, token } };
       }
