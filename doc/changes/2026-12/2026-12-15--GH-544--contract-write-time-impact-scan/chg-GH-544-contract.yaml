@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-544"
-revision: 51
+revision: 52
 generatedBy: "contract set@0.1.0"
 title: "Contract write-time impact scan names pinning tests and documents"
 kind: "feature"
@@ -455,6 +455,7 @@ work:
     - {path: "tests/checks/surface-map-schema.test.ts", reason: "pinning test of pre-existing CONTRACT_FLAGS in contract.ts which GH-544 edits; flag schema behavior is unchanged and cmd-pin-tests runs it"}
     - {path: "tests/structure/defect-f1-merge-refusal-containment.test.ts", reason: "pinning test of pre-existing MERGE_COMPOSITION_GATE_FAMILY in production.ts which GH-544 edits; merge refusal behavior is unchanged and cmd-pin-tests runs it"}
     - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "pinning test of pre-existing MergeCompositionEmittableFamily in production.ts which GH-544 edits; merge classification behavior is unchanged and cmd-pin-tests runs it"}
+    - {path: "tests/checks/obligation-guard.test.ts", reason: "existing test references the pre-existing joinProofs export of lint-change.ts which GH-544 edits; joinProofs behavior is unchanged"}
 flags:
   active: ["contract", "thin-coverage", "irreversible"]
   removed: []
