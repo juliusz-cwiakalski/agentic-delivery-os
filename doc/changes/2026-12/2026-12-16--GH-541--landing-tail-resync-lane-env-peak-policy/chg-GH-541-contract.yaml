@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-541"
-revision: 48
+revision: 49
 generatedBy: "contract revise@0.1.0"
 title: "Re-sync open lanes through the engine, deliver the lane environment, and park non-lane sessions in peak"
 kind: "feature"
@@ -220,6 +220,7 @@ work:
             - "packages/core/src/index.ts"
             - "packages/core/src/app/index.ts"
             - "tests/structure/content-inventory.test.ts"
+            - "packages/core/src/contracts/index.ts"
           verify: [{gate: "ts-aggregate"}]
         - id: "PH-01-S02"
           action: "Extend packages/cli/src/commands/sync.ts with the `--open` flag and runtime `open` method: accept `sync --open` with no positional and no --check, refuse a ref with --open, --open with --check, or non-boolean --open with input.value.rejected before any runtime call, and project exit 0 when every entry is synced/up-to-date/skipped with passing verification and publication pushed/none else user-validation; add bounded `renderOpenSyncText` in sync-text.ts with one line per entry including verification and publication, and update its content-inventory allowance while keeping existing `renderSyncText` and single-ref behavior unchanged."
