@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-545"
-revision: 18
-generatedBy: "contract set@0.1.0"
+revision: 19
+generatedBy: "contract revise@0.1.0"
 title: "Fence queue park recovery on sharded stores and complete clear-observed parks"
 kind: "fix"
 changeType: "fix"
@@ -274,7 +274,7 @@ work:
         - "tests/fixtures/privacy-literals/registry.ts"
       steps:
         - id: "PH-06-S01"
-          action: "Add one file-scoped allowlist entry with id gh-545-capsule-events, kind file, path doc/changes/2026-12/2026-12-16--GH-545--queue-park-recovery-fence/events.jsonl, rules [private.absolute-user-path] and the exact reason \"The append-only capsule records tool-written base-leg gate.run error results embedding the host worktree path.\" in scripts/checks/privacy-literals.registry.json, and add the matching EXPECTED_ALLOWLIST entry in tests/fixtures/privacy-literals/registry.ts; no other file or rule is allowlisted and the append-only events and evidence files are not hand-edited."
+          action: "Add one file-scoped allowlist entry with id gh-545-capsule-events, kind file, target the GH-545 change capsule events.jsonl, rules [private.absolute-user-path] and the exact reason \"The append-only capsule records tool-written base-leg gate.run error results embedding the host worktree path.\" in scripts/checks/privacy-literals.registry.json, and add the matching EXPECTED_ALLOWLIST entry in tests/fixtures/privacy-literals/registry.ts; no other file or rule is allowlisted and the append-only events and evidence files are not hand-edited."
           verify: [{cite: "cmd-privacy"}, {cite: "cmd-privacy-wiring"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-privacy"}, {cite: "cmd-privacy-wiring"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-05"]
