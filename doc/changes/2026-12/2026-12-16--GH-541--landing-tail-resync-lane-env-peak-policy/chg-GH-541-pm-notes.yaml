@@ -79,3 +79,6 @@ notes:
   - text: "Retro — PH-07 step.done was refused twice by message validation in fallback.internal: first the step action embedded a 93-char unbreakable path token over the 72-char line cap, then it named foreign tracker reference GH-518. Prevent recurrence: write contract phase/step action text as prose on an unrelated short path description, never embedding long paths or foreign tracker refs, and keep step action wording free of tokens over ~40 chars."
     type: retro
     date: "2026-12-17"
+  - text: "Gates state — review round 4 (targeted PH-07 delta) could not run: delegated @reviewer failed immediately with harness model quota error Weekly/Monthly Limit Exhausted (reset 2026-12-18 13:53:15); no findings or verdict recorded. The fold still records the round 3 pass verdict (reviewVerdictStands met true); round ceiling was raised with a recorded reason before the attempt. Proceeding to refresh candidate obligation legs at HEAD 83274fdc2 and rerun the lifecycle quality-gates recorder with the host wrapper; residual risk: PH-07 allowlist delta lacks a fresh independent review pass until quota resets."
+    type: info
+    date: "2026-12-17"
