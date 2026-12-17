@@ -331,10 +331,13 @@ const resolveConflictDocument = (
         const baseLine = baseSide[sideIndex];
         if (laneLine === undefined || baseLine === undefined) return undefined;
         const eol = sideIndex === laneSide.length - 1 ? endLine.eol : laneLine.eol;
-        if (laneLine.content === baseLine.content) {
+        const identicalContent = laneLine.content === baseLine.content;
+        const identicalEnding = laneLine.eol === baseLine.eol;
+        if (identicalContent && identicalEnding) {
           output.push(`${laneLine.content}${eol}`);
           continue;
         }
+        if (identicalContent) return undefined;
         const lane = parseFrontMatterLine(laneLine.content);
         const base = parseFrontMatterLine(baseLine.content);
         if (lane === undefined || base === undefined || lane.key !== base.key) return undefined;
@@ -352,7 +355,7 @@ const resolveConflictDocument = (
     output.push(`${line.content}${line.eol}`);
     index += 1;
   }
-  if (hunkCount === 0) return undefined;
+  if (hunkCount === 0 || resolvedKeys.size === 0) return undefined;
   const resolvedLines: ResolvedFrontMatterLine[] = [];
   if (resolvedKeys.has("last_updated")) resolvedLines.push("last_updated");
   if (resolvedKeys.has("related_changes")) resolvedLines.push("related_changes");

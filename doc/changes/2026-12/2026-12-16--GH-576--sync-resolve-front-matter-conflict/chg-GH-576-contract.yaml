@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-576"
-revision: 19
-generatedBy: "contract revise@0.1.0"
+revision: 20
+generatedBy: "contract path-sync@0.1.0"
 title: "Resolve a document's last_updated and related_changes merge conflict by rule in sync"
 kind: "feature"
 changeType: "feat"
@@ -241,6 +241,7 @@ work:
         - "packages/core/src/app/dispatch-ledger.ts"
         - "tests/behaviour/dispatch-lane-sync-record.test.ts"
         - "tests/behaviour/dispatch-sync-real-git.test.ts"
+        - ".jaiship/mutation/default.yaml"
       steps:
         - id: "PH-04-S01"
           action: "Extend tests/checks/doc-conformance.test.ts with per-document GH-576 assertions (TC-08): four sync docs state the line-wise differing-pair rule, fixed-argv isolation, parser fault set, resolved/resolvedTotal including zero-fit, unchanged conflicted behavior and failed merge-failed arm, cleaned merge commit message with no # Conflicts commentary, unchanged outcome/grammar/exit and MERGE_GIT_OPERATIONS; glossary row names only resolved/resolvedTotal (no assertion on 512 bytes); TDR-0080 D5/D7 carries the amendment; changeset places five packages at minor."

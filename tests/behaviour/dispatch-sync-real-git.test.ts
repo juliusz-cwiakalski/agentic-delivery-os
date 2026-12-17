@@ -1205,6 +1205,65 @@ describe("GH-576 TC-10 configuration isolation, failure arms and byte fidelity",
     }
   });
 
+  test("a hunk whose sides differ only by line endings fails closed as conflicted", async () => {
+    const doc = (lastUpdated: string, ending: string): string =>
+      `last_updated: ${lastUpdated}${ending}body\n`;
+    const laneDoc = doc("2026-12-16", "\r\n");
+    const repo = createConflictRepo({
+      label: "gh576-tc10-line-ending-only",
+      ancestor: { [GH576_DOC]: doc("2026-12-14", "\n") },
+      lane: { [GH576_DOC]: laneDoc },
+      base: { [GH576_DOC]: doc("2026-12-16", "\n") },
+    });
+    try {
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome).toEqual({ outcome: "conflicted", paths: [GH576_DOC] });
+      expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+      expect(readFileSync(join(repo.checkout, GH576_DOC), "utf8")).toBe(laneDoc);
+    } finally {
+      repo.dispose();
+    }
+  });
+
+  test("a base-side line-ending-only change on a context line inside a folded hunk fails closed", async () => {
+    const folded = (lastUpdated: string, related: string, ownersEnding: string): string =>
+      [
+        "---",
+        "ados_distribution: redistributable",
+        "id: GUIDE-ENGINE-FIRST-OPERATIONS",
+        "status: Current",
+        "created: 2026-11-18",
+        `last_updated: ${lastUpdated}`,
+        `owners: [\"engineering\"]${ownersEnding}`,
+        'summary: "Operating guide summary for the folded-hunk fixture."',
+        "links:",
+        `  related_changes: ${related}`,
+        '  related_decisions: ["TDR-0080"]',
+        "---",
+        "body",
+        "",
+      ].join("\n");
+    const laneDoc = folded("2026-12-15", '[\"GH-100\", \"GH-467\"]', "\n");
+    const repo = createConflictRepo({
+      label: "gh576-tc10-folded-context-ending",
+      ancestor: { [GH576_DOC]: folded("2026-12-14", '[\"GH-100\"]', "\n") },
+      lane: { [GH576_DOC]: laneDoc },
+      base: { [GH576_DOC]: folded("2026-12-16", '[\"GH-100\", \"GH-561\"]', "\r\n") },
+    });
+    try {
+      const seam = createGitMergeSeam({ cwd: repo.checkout });
+      const outcome = await seam.syncMerge({ branch: repo.branch, baseHead: repo.baseHead });
+      expect(outcome).toEqual({ outcome: "conflicted", paths: [GH576_DOC] });
+      expect(repo.run(["rev-parse", "HEAD"])).toBe(repo.laneHead);
+      expect(repo.run(["status", "--porcelain"])).toBe("");
+      expect(readFileSync(join(repo.checkout, GH576_DOC), "utf8")).toBe(laneDoc);
+    } finally {
+      repo.dispose();
+    }
+  });
+
   test("resolved bytes preserve BOM, CRLF line endings and trailing newline", async () => {
     const crlfDoc = (lastUpdated: string, related: string): string =>
       `\uFEFF---\r\n${`last_updated: ${lastUpdated}\r\nrelated_changes: ${related}\r\n`}---\r\nline one\r\nline two\r\n`;
@@ -1311,6 +1370,19 @@ describe("GH-576 TC-04/TC-10 the declared parser fault set stays conflicted", ()
       {
         name: "an unrecognised separator marker shape",
         mutate: (text) => text.replace(/^=======$/mu, "======= extra"),
+      },
+      {
+        name: "a hunk with zero differing pairs",
+        mutate: (text) => {
+          const lines = text.split("\n");
+          const start = firstMarkerLine(lines, "<<<<<<<");
+          const separator = lines.indexOf("=======");
+          const end = firstMarkerLine(lines, ">>>>>>>");
+          if (separator < 0 || end <= separator) throw new Error("unexpected hunk shape");
+          const laneSide = lines.slice(start + 1, separator);
+          lines.splice(separator + 1, end - separator - 1, ...laneSide);
+          return lines.join("\n");
+        },
       },
     ];
 

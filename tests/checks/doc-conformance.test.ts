@@ -5560,6 +5560,19 @@ const GH576_ROWS: readonly Gh576Row[] = [
       "Every other conflict — any conflict on another line of the same document, in another conflicted file, a markerless or modify/delete path, a `diff3` `|||||||` section or another unrecognised marker shape, an unreadable or over-1048576-byte conflicted file, a multiline list, or a malformed date or non-work-item `related_changes` entry — fails resolution and stays `conflicted`",
       "reports the existing `failed` arm with code `merge-failed` (never `conflicted`), restoring head and clean tree on the abort path.",
       "The record outcome vocabulary, command grammar, exit projection, and `MERGE_GIT_OPERATIONS` union stay unchanged",
+      "both sides carry equal line counts and at least one line, paired by index",
+      "Identical pair lines (including identical intervening context lines inside a folded multi-line hunk, such as `owners`/`summary`/`links`) are preserved verbatim",
+      "with at most one differing pair per key per file and at least one recognized differing pair per conflicted file",
+      "a missing, unreadable, over-cap, or non-UTF-8 file (one whose UTF-8 decode/re-encode does not reproduce the read bytes) fails resolution",
+      "a resolvable hunk at EOF whose source lacked a trailing newline is written ending with one newline (a documented normalization)",
+      "git -c commit.cleanup=strip commit --no-edit",
+      "stripping git's `# Conflicts:` and `#\\t<path>` comment lines so the merge commit message carries only git's generated merge subject",
+      "a markerless or modify/delete path or a file with zero recognized differing pairs",
+      "a surplus marker line inside a hunk side; unequal hunk side line counts or an empty side",
+      "a repeated differing pair for the same key in one file (a second hunk or pair)",
+      "a multiline list or non-key differing line",
+      "the additive `resolved`/`resolvedTotal` fields",
+      "the human answer renders `resolved=<path>:<line>+<line>;...` only when `resolved` is non-empty and `resolvedTotal=<n>` whenever present (including the zero-fit form)",
     ],
   },
   {
@@ -5572,6 +5585,19 @@ const GH576_ROWS: readonly Gh576Row[] = [
       "runs `git merge --abort` once and reports the existing `failed` arm with code `merge-failed` (never `conflicted`), restoring head and clean tree.",
       "The outcome vocabulary, command grammar, exit projection, and `MERGE_GIT_OPERATIONS` union stay unchanged",
       "no new verb, flag, CLI error identity, error-table row, or exit value is added.",
+      "must be strict UTF-8 (a decode/re-encode mismatch fails)",
+      "parsed line-wise with equal-length sides paired by index",
+      "Identical pair lines (including identical intervening context lines inside a folded multi-line hunk) are preserved verbatim",
+      "with leading indentation preserved, at least one recognized differing pair per conflicted file, and at most one differing pair per key",
+      "only differing pair lines are replaced, preserving every other byte (BOM, line endings, trailing newline, indentation) except that a resolvable hunk at EOF whose source lacked a trailing newline ends the file with one newline",
+      "git -c commit.cleanup=strip commit --no-edit",
+      "whose message carries only git's generated merge subject with no `# Conflicts:` or `#\\t<path>` commentary",
+      "a markerless/modify-delete path or zero recognized differing pairs",
+      "a surplus marker line inside a hunk side; unequal hunk side line counts or an empty side",
+      "a repeated differing pair for the same key (a second hunk or pair)",
+      "a multiline list or non-key differing line",
+      "A resolved merge reports outcome `synced` and exits `0`, and its two-parent merge commit carries only git's generated merge subject with no `# Conflicts:` commentary.",
+      "the additive `resolved` entries and `resolvedTotal`",
     ],
   },
   {
@@ -5584,6 +5610,19 @@ const GH576_ROWS: readonly Gh576Row[] = [
       "reports the existing `failed` arm with code `merge-failed`, never `conflicted`, restoring head and clean tree.",
       "the outcome vocabulary, grammar, and exit projection are unchanged.",
       "The `MERGE_GIT_OPERATIONS` union is unchanged",
+      "strict UTF-8 (UTF-8 decode/re-encode reproduces the read bytes)",
+      "parsed line-wise (equal-length sides paired by index)",
+      "identical pair lines, including identical intervening lines inside folded multi-line hunks, are preserved verbatim",
+      "with at least one recognized differing pair per conflicted file and at most one differing pair per key",
+      "a resolvable hunk at EOF whose source lacked a trailing newline ends the file with one newline",
+      "git -c commit.cleanup=strip commit --no-edit",
+      "carrying only git's generated merge subject with no `# Conflicts:` or `#\\t<path>` commentary",
+      "a markerless/modify-delete path or zero recognized differing pairs",
+      "a surplus marker line inside a hunk side; unequal hunk sides or an empty side",
+      "a repeated differing pair for the same key (a second hunk or pair)",
+      "a multiline list or non-key differing line",
+      "an unreadable, over-1048576-byte, or non-UTF-8 file",
+      "additive `resolved`/`resolvedTotal` fields present exactly when a resolution occurred",
     ],
   },
   {
@@ -5597,6 +5636,11 @@ const GH576_ROWS: readonly Gh576Row[] = [
       "fail-closed `conflicted` with merge aborted and tree untouched for a third hunk, another conflicted file, markerless/modify-delete, `diff3`/unrecognised markers, oversized/unreadable files, malformed dates and non-work-item entries",
       "returning `failed` with code `merge-failed` after one abort with head and tree restored",
       "The GH-576 doc-conformance assertions pin the reconciled feature, guide, sync reference, glossary row, test-spec, and TDR-0080 D5/D7 statements together with the unchanged outcome vocabulary, CLI grammar, exit projection, `MERGE_GIT_OPERATIONS` union, and five-package minor changeset.",
+      "repo-shaped single-line, adjacent-key multi-line, folded multi-line and two-hunk fixtures with identical intervening lines preserved verbatim",
+      "the declared parser fault set (a marker-like line outside a hunk, missing or unterminated markers, a `diff3` `|||||||` section, a surplus marker line inside a hunk side, unequal hunk sides or an empty side, a same-key second hunk or repeated differing pair, a differing non-key pair inside a folded hunk, a multiline list, and a non-UTF-8 file)",
+      "EOF hunk without trailing newline normalizing to one newline with other bytes preserved",
+      "the cleaned merge commit message carrying only git's merge subject with no `# Conflicts:` commentary",
+      "Those pins also cover the line-wise differing-pair rule, the parser fault set, strict UTF-8 and EOF newline normalization, and the cleaned merge commit message.",
     ],
   },
 ];
@@ -5710,8 +5754,35 @@ describe("GH-576 TC-08 the current truth states front-matter resolution and the 
     expect(d5).toContain(
       "reports the existing `failed` arm with code `merge-failed`, never `conflicted`",
     );
+    expect(d5).toContain("is strict UTF-8");
+    expect(d5).toContain(
+      "parsed line-wise (equal-length sides paired by index; single-line, adjacent-key multi-line and folded multi-line hunks with identical lines preserved verbatim)",
+    );
+    expect(d5).toContain("at most one differing pair per key");
+    expect(d5).toContain(
+      "ending a resolvable EOF hunk that lacked a trailing newline with one newline",
+    );
+    expect(d5).toContain("git -c commit.cleanup=strip commit --no-edit");
+    expect(d5).toContain(
+      "whose message carries only git's generated merge subject with no `# Conflicts:` or `#\\t<path>` commentary",
+    );
+    expect(d5).toContain("zero recognized differing pairs");
+    expect(d5).toContain(
+      "a `diff3` `|||||||` section, a surplus marker line, unequal hunk sides or an empty side",
+    );
+    expect(d5).toContain("a same-key second hunk or repeated pair");
+    expect(d5).toContain("non-UTF-8 file");
     expect(d7).toContain(
       "Amended by GH-576: the GH-576 front-matter conflict resolution's fixed-argv `git add -- <paths>`, `git commit --no-edit`, and failure `git merge --abort` are the conflict path of the existing declared `append-only-merge` member",
+    );
+    expect(d7).toContain(
+      "the commit run as fixed-argv `git -c commit.cleanup=strip commit --no-edit`",
+    );
+    expect(d7).toContain(
+      "so the merge commit message carries only git's generated merge subject with no `# Conflicts:` or `#\\t<path>` commentary",
+    );
+    expect(d7).toContain(
+      "every declared parser fault fails closed as `conflicted` with the merge aborted and head and tree untouched",
     );
     expect(d7).toContain(
       "`MERGE_GIT_OPERATIONS` is unchanged with no new member, the merge seam keeps its no-network contract, and the sync command grammar, exit projection, and record/answer outcome vocabulary are unchanged.",
