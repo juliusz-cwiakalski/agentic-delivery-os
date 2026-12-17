@@ -447,10 +447,12 @@ const isCanonicalRef = (value: string | undefined): value is string =>
 const SHELL_SOURCE_ENV_SH =
   /(?:^|[\s"'`;&|()])(?:source|\.)\s+(?:"([^"]*)"|'([^']*)'|([^\s"'`;&|()]+))/gu;
 
+const ENV_SHELL_BASENAME = /^env\.sh$/u;
+
 const hasShellSourceEnvInvocation = (prompt: string): boolean => {
   for (const match of prompt.matchAll(SHELL_SOURCE_ENV_SH)) {
     const path = match[1] ?? match[2] ?? match[3] ?? "";
-    if (path.slice(path.lastIndexOf("/") + 1) === "env.sh") return true;
+    if (ENV_SHELL_BASENAME.test(path.slice(path.lastIndexOf("/") + 1))) return true;
   }
   return false;
 };

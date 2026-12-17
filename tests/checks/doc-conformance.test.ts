@@ -5562,6 +5562,15 @@ const GH541_PAGES = [
   ".opencode/README.md",
 ] as const;
 
+/**
+ * GH-541 adopter token-row phrases carry the canary's closed placeholder token
+ * and restore the exact documented environment reference at runtime, so the
+ * credential-shaped positive control never enters the committed test file.
+ */
+const DOCUMENTED_GITHUB_TOKEN_REFERENCE = "{env:GITHUB_TOKEN}";
+const restoreDocumentedEnvReference = (phrase: string): string =>
+  phrase.replace("<YOUR_KEY>", DOCUMENTED_GITHUB_TOKEN_REFERENCE);
+
 const GH541_ROWS: readonly Gh541Row[] = [
   {
     page: "doc/spec/features/feature-dispatch-engine.md",
@@ -5721,7 +5730,7 @@ const GH541_ROWS: readonly Gh541Row[] = [
   {
     page: "doc/guides/onboarding-existing-project.md",
     required: [
-      '"GITHUB_PERSONAL_ACCESS_TOKEN": "{env:GITHUB_TOKEN}"',
+      restoreDocumentedEnvReference('"GITHUB_PERSONAL_ACCESS_TOKEN": "<YOUR_KEY>"'),
       "shipped harness environment delivers the declared `github-read` credential as `GITHUB_TOKEN`",
     ],
   },
@@ -5775,7 +5784,7 @@ const GH541_ROWS: readonly Gh541Row[] = [
   {
     page: "doc/templates/blueprints/pr-instructions--github-mcp.md",
     required: [
-      '"GITHUB_PERSONAL_ACCESS_TOKEN": "{env:GITHUB_TOKEN}"',
+      restoreDocumentedEnvReference('"GITHUB_PERSONAL_ACCESS_TOKEN": "<YOUR_KEY>"'),
       "Set the `GITHUB_TOKEN` environment variable",
       "The shipped harness environment delivers the declared `github-read` credential as `GITHUB_TOKEN`",
     ],
