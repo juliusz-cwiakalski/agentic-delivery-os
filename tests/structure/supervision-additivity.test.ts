@@ -44,6 +44,13 @@ describe("TC-SUP-046 the declared record and schema constant set is unchanged", 
     expect(Object.values(currentConstants())).not.toContain(SUPERVISION_SCHEMA_VERSION);
   });
 
+  test("the additive capsule v4 and evidence record schema constants stay declared", () => {
+    expect(currentConstants()["capsule.ts:CAPSULE_SCHEMA_ID"]).toBe("delivery.capsule.event.v4");
+    expect(currentConstants()["evidence.ts:EVIDENCE_RECORD_SCHEMA_ID"]).toBe(
+      "delivery.evidence.record.v1",
+    );
+  });
+
   test("the battery source appends through the delivered park kind only", () => {
     const source = readFileSync(join(ROOT, "packages/core/src/app/supervise.ts"), "utf8");
     expect(source).toContain("QUEUE_PARK_RECORD_KIND");

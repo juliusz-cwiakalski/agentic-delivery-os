@@ -100,6 +100,11 @@ describe("TC-EVT-064 mount negative controls", () => {
     ]);
   });
 
+  test("the coverage inventory names the evidence vault family", () => {
+    expect(coverageCommands).toContain("evidence");
+    expect(PROMPT_REQUIRED_COMMANDS).toContain("evidence");
+  });
+
   test("the delivered inline list fails the coverage equality naming events", () => {
     const missing = coverageCommands.filter(
       (command) => !(DELIVERED_INLINE_NAMES as readonly string[]).includes(command),

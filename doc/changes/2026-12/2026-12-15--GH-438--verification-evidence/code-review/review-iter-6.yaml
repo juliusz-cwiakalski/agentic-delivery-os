@@ -1,0 +1,54 @@
+version: 1
+iteration: 6
+mode: "local"
+work_item_ref: "GH-438"
+branch: "feat/GH-438/verification-evidence"
+status: "PASS"
+summary: "Round 6 targeted re-review of the PH-16 remediation of VFACT-29 (contract revision 45). The three opt-in live-smoke suites now register their live tests conditionally: queue-ready-live registers its live test only when LIVE is true, status-live only with LIVE and a non-empty credential, verify-gates-live only with live; the offline control tests and every assertion are unchanged, the acceptance suite is byte-identical to round 5, and the delta since the round-5 verdict touches only the three declared test paths plus change artifacts. Reproduced: live-smoke-suites exits 0 with 2 pass / 0 fail / 0 skip across 3 files; its real output through the delivered parseObligationCounts and evaluateQualityGateEvidence gives selected 2, executed 2, skipped 0 and a pass, while the pre-PH-16 summary string recorded in VFACT-29 fails with selected 6 greater than executed 2 (skipped 4); with the switches on, a synthetic credential and the network blocked the same 1 + 2 + 1 live tests register and run; pnpm typecheck exit 0; lint change verdict pass; plan validate valid; range lint PASS over 191 commits; related suites 45 pass / 0 fail; biome check exits 0 with four useLiteralKeys infos (RFIND-24); secret-read-boundary, forbidden-literals and privacy-literals report no violation. Three non-material findings were raised (RFIND-23 cosmetic: comments still describe the removed skip guard; RFIND-24 useful: commit-safety false positive in the unchanged secret scanner that forced the bracket-access accommodation; RFIND-25 useful: no automated guard asserts zero registration when the switch is off). No material finding stands, so the round passes. The reviewer pass verdict coalesces with the ceiling-raise record (review.verdict iteration 6 pass, capsule sequence 333, commit 3a6746ee1): a distinct reviewer verdict event carries the same key and lands nothing."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 3
+  info: 0
+spec_compliance: "PASS"
+plan_compliance: "PASS"
+findings:
+  - id: "F-1"
+    severity: "low"
+    confidence: "high"
+    category: "code"
+    location: "tests/behaviour/queue-ready-live.test.ts:24"
+    message: "RFIND-23 (cosmetic). PH-16 replaced test.skipIf and describe.skip with conditional registration but left the comments that describe the removed skip guard: queue-ready-live.test.ts lines 2-3 and 24-27, status-live.test.ts lines 2-3, verify-gates-live.test.ts line 8. Bun now registers no live test and reports no skip for them, so the comments describe the prior mechanism."
+    suggestion: "Reword the three headers and the LIVE comment to say the live tests are not registered unless the switch and credential are present."
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: "F-2"
+    severity: "low"
+    confidence: "high"
+    category: "process"
+    location: "packages/adapters/src/file/secret-scan.ts:24"
+    message: "RFIND-24 (useful, pre-existing, outside this change's declared scope). The fifth SECRET_CONTENT_PATTERNS entry matches a constant assignment of an environment credential read written with dot access (match on the pre-PH-16 text of all three live-smoke files, no match on the HEAD bracket-access text), so the commit primitive stops on any edit to such a file. PH-16 accommodated it with behavior-neutral bracket access, which leaves four new biome useLiteralKeys infos. Twelve other tracked text files match the same pattern, three of them production. No ticket tracks it."
+    suggestion: "File a ticket to exclude environment-source reads from the pattern or add a documented allowlist, so tests can keep dot access without tripping either the commit scanner or biome."
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: "F-3"
+    severity: "low"
+    confidence: "high"
+    category: "coverage"
+    location: "tests/behaviour/verify-gates-live.test.ts:23"
+    message: "RFIND-25 (useful). No automated check asserts that the opt-in live smokes register zero tests when their switch or credential is absent: live-smoke-suites expects only exit 0 (the command schema admits only exit) and bun exits 0 on pass plus skip, so the declared verify cannot fail on the defect PH-16 fixes and a regression to skipIf or describe.skip is caught only by the aggregate at the gates state."
+    suggestion: "Add one behaviour test that runs bun test on the three files with a clean environment and asserts that no skip line is reported."
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+reviewed_at: "2026-12-16T14:06:01Z"
+next_step: "PROCEED"

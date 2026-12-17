@@ -162,6 +162,12 @@ describe("TC-PORT-001 v1 contract surface inventory", () => {
     }
   });
 
+  test("the evidence module and the capsule key helper are in the fixture", () => {
+    expect(expected.modules["evidence.ts"]).toContain("EVIDENCE_RECORD_SCHEMA_ID");
+    expect(expected.modules["capsule.ts"]).toContain("deriveCapsuleEventKey");
+    expect(expected.modules["capsule.ts"]).toContain("sha256Hex");
+  });
+
   test("the credential port and the envelope are declared exactly once", () => {
     const modules = collectInventory(ROOT);
     const declarationModules = Object.entries(modules).filter(([module]) => module !== "index.ts");

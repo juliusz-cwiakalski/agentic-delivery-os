@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-BRIEF
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-15
+last_updated: 2026-12-16
 owners: ["engineering"]
 service: delivery-os
-summary: "The read-only brief command: its delivery.brief.v1 portfolio payload as one deterministic, decision-first, one-screen render projected from the same injected collector facts as the status digest (ten closed render surfaces, two named placeholders, three decision-first anchor groups, the spend citation, and the providers park fields), and its additive `brief change <ref>` form as delivery.change-brief.v1 carrying the folded state, the ranked typed open items, the flags with add-on met-ness from the one pure owner add-on rule, the accepted decisions, the last handover summary, the host-local read measures, and the missing list, with no timestamp, duration, token count or retrospective note."
+summary: "The read-only brief command: its delivery.brief.v1 portfolio payload as one deterministic, decision-first, one-screen render projected from the same injected collector facts as the status digest (ten closed render surfaces, two named placeholders, three decision-first anchor groups, the spend citation, and the providers park fields), and its additive `brief change <ref>` form as delivery.change-brief.v1 carrying the folded state, the ranked typed open items, the flags with add-on met-ness from the one pure owner add-on rule, the accepted decisions, the last handover summary, the host-local read measures, the optional definition-of-done proof view over recorded obligation statuses, and the missing list, with no timestamp, duration, token count or retrospective note."
 links:
-  related_changes: ["GH-228", "GH-243", "GH-230", "GH-242", "GH-241", "GH-277", "GH-291", "GH-294", "GH-297", "GH-338", "GH-413", "GH-436", "GH-517", "GH-530"]
+  related_changes: ["GH-228", "GH-243", "GH-230", "GH-242", "GH-241", "GH-277", "GH-291", "GH-294", "GH-297", "GH-338", "GH-413", "GH-436", "GH-517", "GH-530", "GH-438"]
   contracts:
     - "packages/core/src/contracts/brief.ts"
 ---
@@ -56,6 +56,8 @@ The command handler owns no stream writes and chooses no exit code. It collects 
 `brief change <ref>` returns `delivery.change-brief.v1`, the PM's state plus the asks. The payload carries the change and its revision, the folded workflow state, the ranked open items, every active flag with its add-ons and whether each one is met, one line per accepted decision, the last confirmed handover summary and the sections it could not read. It reads the change's folded state from the capsule events and the delivery registry through the size-fresh indexed state read, and it writes nothing.
 
 Each add-on's met-ness comes from the one pure owner add-on rule over the active flags, the recorded revision-less `change.classified` signatures and the surface-map touch ([Typed Open-Items Store](feature-open-items-store.md)). `irreversible` sign-off is met only by an `irreversible` signature, the `protected-path` owner gate is applicable only when the change touches the map and met only by a `protected-path` signature, and every other add-on stays position-met by the fold. The same rule renders `ownerGatesCleared`. `blockers sync <ref>` materializes each applicable unmet owner-signable add-on as a typed owner gate, so an `unmet` flag line always has its open item and the brief cannot print `unmet` beside `open items: none`.
+
+When the composition supplies recorded obligation readings, the brief also carries `definitionOfDone`: `criteriaProved`, the per-obligation views (`id`, `criterion`, `requiredForMerge`, `proven`, `status`, `reason`, optional `evidence`, `waiver` with reason/expiresAt/approvedBy, and `baseLeg`), and `unprovenObligations`. An obligation is proven only by a fresh `PASS` on the current merge candidate, tree and environment with an available vault evidence body and an attempted non-stale base leg, or by an authorized unexpired `WAIVED` exception by `owner`, `pm` or `ceo`; `FAIL`, `ERROR`, `FLAKY`, `SKIPPED`, `STALE`, a missing body, an expired waiver or an unattempted base leg (`status: "UNATTEMPTED"` with its reason) leaves it unproven and names the id and reason. A `WAIVED` exception is never rendered as `PASS`, and an absent input adds no obligation lines.
 
 The handover is `present` with its phase, `done` and `deviations`, or `absent`. The missing list names `open-items` when the typed store is absent and `handover` when no entry is committed. The brief adds no timestamp, duration, token count or retrospective note: the payload type declares none, by construction.
 
@@ -167,6 +169,7 @@ The brief adds no error-table row and no domain kind. Section and placeholder fa
 | Path | Responsibility |
 |---|---|
 | `packages/core/src/contracts/brief.ts` | The `delivery.brief.v1` vocabulary: schema id, the closed ten-id surface order, the closed two-entry placeholder catalog and titles, the three anchor-group ids, the blocker-question action evidence type, the spend citation type, and the payload type. Types and `as const` data only; the digest vocabulary and states are imported by reference. |
+| `packages/core/src/domain/change-brief.ts` | The change brief projection, including `definitionOfDoneOf` over findings and recorded obligation statuses with base-leg and waiver views. |
 | `packages/core/src/domain/brief.ts` | The pure `projectBrief` and `renderBriefHuman` functions: digest projection, surface assembly, anchor derivation (including the blocker-group mirror), placeholder projection, truncation assembly, deterministic grammar, and the line/byte bound. No I/O, clock, randomness, or ambient environment. |
 | `packages/core/src/contracts/index.ts` | Re-exports the brief vocabulary through the shared contracts subpath. |
 | `packages/core/src/domain/index.ts` | Re-exports `projectBrief` and `renderBriefHuman`. |
@@ -312,6 +315,7 @@ The brief's current rules are fixed by these decisions; each row states the rule
 | Same collector state | The identical injected `StatusFacts` the status digest consumes; the brief adds zero reads of its own. |
 | Five-value section state | The digest's closed state set (`observed`, `degraded`, `unknown`, `unavailable`, `not-delivered`), reused by reference for every brief surface. |
 
+| Definition of done | The change brief proof view (`definitionOfDone`): every required obligation is a fresh `PASS` with available evidence body and attempted base leg, or an authorized unexpired `WAIVED` exception; unproven ids and reasons are disclosed. |
 See also: [Status Digest](feature-status-digest.md), [Board](feature-board.md), [Typed Blocker and Question Channel](feature-blockers.md), [Result Contract and Error Table](feature-result-contract.md), [Queue Ready](feature-queue-ready.md), [Verify Gates](feature-verify-gates.md), [Configuration Layer and Inspection](feature-config-layer.md), [Provider Engine](feature-provider-engine.md), [Monorepo Scaffold and Toolchain](feature-monorepo-scaffold-toolchain.md), the [command registry](../../planning/oss-tooling/cli-command-registry.md), the [brief man-page pack](../../planning/oss-tooling/milestones/m1/commands/brief.md), the [repository glossary](../../overview/glossary.md), [ADR-0003](../../decisions/ADR-0003-oss-monorepo-structure.md), and [ODR-0003](../../decisions/ODR-0003-cli-command-naming-v1-lock.md).
 
 **Change records:** `doc/changes/2026-11/2026-11-05--GH-228--brief-render-only/` (the delivered brief and its projectors), `doc/changes/2026-11/2026-11-06--GH-230--typed-blockers/` (the mirrored typed-questions surface, the ranked blocker group, and the two-entry catalog), `doc/changes/2026-11/2026-11-12--GH-291--telemetry-v2/` (the spend citation surface), `doc/changes/2026-11/2026-11-13--GH-294--provider-peak-pausing/` (the providers surface's lane park fields), and `doc/changes/2026-11/2026-11-15--GH-297--board/` (the additive `stateSource` member the brief shares with status and the board).

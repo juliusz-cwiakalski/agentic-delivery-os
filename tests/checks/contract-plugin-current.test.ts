@@ -168,6 +168,65 @@ describe("TC-INV-005 the generated Claude plugin is current", () => {
         lines: [
           "<reproduce_and_mutate>",
           "`jaiship obligation mutate <workItemRef> --id PROOF-<nn> [--fault-set <name>] --role reviewer`",
+          "`jaiship obligation run <workItemRef> --leg candidate [--id PROOF-<nn>]`",
+          "`jaiship evidence show|get|list`",
+        ],
+      },
+      {
+        source: ".opencode/agents/acceptance-author.md",
+        generated: `${PLUGIN}/agents/acceptance-author.md`,
+        lines: [
+          "an acceptance-author phase precedes every coder phase",
+          "`jaiship obligation run <workItemRef> --leg base --scope acceptance`",
+        ],
+      },
+      {
+        source: ".opencode/agents/coder.md",
+        generated: `${PLUGIN}/agents/coder.md`,
+        lines: [
+          "never edit or commit a declared acceptance test path",
+          "`jaiship obligation run <workItemRef> --leg candidate [--id PROOF-<nn>]`",
+          "`jaiship evidence show|get|list`",
+        ],
+      },
+      {
+        source: ".opencode/agents/contract-author.md",
+        generated: `${PLUGIN}/agents/contract-author.md`,
+        lines: [
+          "recorded statuses, legs, watchlists, waivers and evidence stay out of the contract",
+          "a test reference alone is refused",
+        ],
+      },
+      {
+        source: ".opencode/agents/pm.md",
+        generated: `${PLUGIN}/agents/pm.md`,
+        lines: [
+          "`jaiship blockers answer <workItemRef> PROOF-<nn> --waiver --reason <text> --expires <YYYY-MM-DD> --role <owner|pm|ceo>`",
+          "an acceptance-author phase with `executor: acceptance-author` precedes every coder phase",
+        ],
+      },
+      {
+        source: ".opencode/commands/run-plan.md",
+        generated: `${PLUGIN}/skills/run-plan/SKILL.md`,
+        lines: [
+          "recorded obligation status and evidence reference",
+          "`.ados-claude` regenerated and never hand-edited",
+        ],
+      },
+      {
+        source: ".opencode/commands/check.md",
+        generated: `${PLUGIN}/skills/check/SKILL.md`,
+        lines: [
+          "#93 test-execution evidence",
+          "a non-PASS obligation (including WAIVED) is not green",
+        ],
+      },
+      {
+        source: ".opencode/commands/check-fix.md",
+        generated: `${PLUGIN}/skills/check-fix/SKILL.md`,
+        lines: [
+          "#93 test-execution evidence",
+          "Never edit or commit a declared acceptance test path",
         ],
       },
     ] as const;

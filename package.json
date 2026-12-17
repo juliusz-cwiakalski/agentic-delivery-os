@@ -10,7 +10,7 @@
   "scripts": {
     "lint": "biome lint .",
     "format:check": "biome format .",
-    "typecheck": "pnpm -r typecheck && pnpm exec tsc -p tests/types/tsconfig.json",
+    "typecheck": "pnpm -r typecheck && pnpm exec tsc -p tests/types/tsconfig.json && pnpm exec tsc -p tests/acceptance/tsconfig.verification-evidence.json",
     "test": "bun run scripts/gate/battery-durations.ts run",
     "test:affected": "bun run scripts/gate/battery-durations.ts affected",
     "test:affected:run": "bun run scripts/gate/battery-durations.ts run-affected",
