@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-574"
-revision: 16
+revision: 17
 generatedBy: "contract revise@0.1.0"
 title: "Use the affected test selection after a fix in a lane and take one green full quality-gates record before the pull request"
 kind: "feature"
@@ -109,6 +109,7 @@ proofs:
     - {id: "TC-04", path: "tests/checks/agent-role-conformance.test.ts", case: "GH-574 regenerated plugin, five-package changeset and current-truth docs state the lane selection rule"}
     - {id: "TC-05", path: "tests/checks/contract-plugin-current.test.ts", case: "a regeneration changes no byte and the generated tree matches .opencode"}
     - {id: "TC-06", path: "tests/checks/doc-conformance.test.ts", case: "the reconciled guides and spec pages keep every required phrase"}
+    - {id: "TC-07", path: "tests/behaviour/workflow-guard-completion.test.ts", case: "GH-574 64-hex confirmation key late preflight reopen commits with a reason flag-confirmed line of at most 72 characters using the first 16 hex and derives the phase.transition event key from the full key"}
 work:
   phases:
     - id: "PH-01"
