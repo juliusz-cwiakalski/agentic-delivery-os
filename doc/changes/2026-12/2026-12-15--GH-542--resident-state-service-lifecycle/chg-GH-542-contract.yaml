@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-542"
-revision: 45
-generatedBy: "contract path-sync@0.1.0"
+revision: 46
+generatedBy: "contract revise@0.1.0"
 title: "Own the resident state service lifecycle from the daemon, report it through the production doctor, and migrate once with a verified backup"
 kind: "fix"
 changeType: "fix"
@@ -763,7 +763,7 @@ work:
             - "tests/structure/state-contract.test.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-14-S05"
-          action: "Update remaining round-two tests across daemon-lifecycle, daemon-start-detached/env-stripped, state-service-migration/process/restart, install-status-definitions, doctor-state, state-contract and ci-checks for store ordering, PATH-free transport, digest bound and lock identity vectors, run updated acceptance inline; then run cmd-daemon/service/restart/checks/install/doctor/parity/docs/inventory/postinstall and ts-typecheck recording verdicts; do not weaken vectors or add a new test file."
+          action: "Update remaining round-two tests across daemon-lifecycle, daemon-start-detached/env-stripped, state-service-migration/process/restart, install-status-definitions, doctor-state, state-contract and ci-checks for store ordering, PATH-free transport, digest bound and lock identity vectors, run updated acceptance inline; then run cmd-daemon, cmd-service, cmd-restart, cmd-checks, cmd-install, cmd-doctor, cmd-parity, cmd-docs, cmd-inventory, cmd-postinstall and ts-typecheck recording verdicts; do not weaken vectors or add a new test file."
           paths:
             - "tests/behaviour/daemon-lifecycle.test.ts"
             - "tests/behaviour/daemon-start-detached.test.ts"
