@@ -118,3 +118,9 @@ notes:
   - text: "Retro — full-tier test step is now functionally green (16590/16594, 0 errors) but four in-process wall-clock perf budgets miss by 1.6%-19% under concurrent-lane load ~14. Prevent recurrence: run full-tier gates when host load is below ~10 or coordinate lane concurrency; any perf-budget adjustment belongs in a separate ticket, not this change. No test or source change to make flaky perf thresholds pass."
     type: retro
     date: "2026-12-17"
+  - text: "Gates full-tier gate-run r6 (HEAD 7c6234f17, 2994s at load ~10-11) failed at step test exit 1: 16592 pass, 2 fail of 16594 across 1981 files. Remaining failures are again host-load latency assertions: TC-SPEND-011 p95 2183.45ms vs 2000ms budget and TC-PROJ-037 25-project p95 530.39ms vs 500ms; the other two r5 perf failures passed. Log /tmp/opencode/gh543-aggregate-test.log (43377 bytes) and .local/gates/gate-run-full.r6.log. Red gate.outcome appended at 7c6234f17."
+    type: info
+    date: "2026-12-17"
+  - text: "Retro — r6 improved to 2 marginal host-load perf failures (6-9% over budget) as load fell to ~10; no functional failures. Continuing with a fresh full-tier rerun at lower load; if host contention still blocks, publish an owner/operator question with a default to resume gates when load is below ~10 rather than retrying indefinitely."
+    type: retro
+    date: "2026-12-17"
