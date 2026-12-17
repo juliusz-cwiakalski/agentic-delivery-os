@@ -133,11 +133,15 @@ import {
   createCommandPolicyRunner,
   createHostSpawnRunner,
   createHostSpawnStarter,
-  createMutationPolicyRunner,
   createNodeCompactionTelemetryStore,
+  createNodeEvidenceVaultStore,
   createNodeMutationStore,
   createNodeMutationTree,
+  createNodeObligationEvidencePort,
+  createNodeObligationGit,
+  createNodeObligationTree,
   createNodeReadTelemetryStore,
+  createObligationPolicyRunner,
   readCommandPolicyDeclaration,
   readMutationFaultSet,
 } from "@delivery-os/adapters/host";
@@ -178,6 +182,7 @@ import {
   bindingEnvironmentRecords,
   bindingInvocationArgs,
   branchConvention,
+  buildFindingRaise,
   buildHarnessSpawnEnvironment,
   buildLifecyclePrompt,
   buildMeasurementCostBlock,
@@ -221,6 +226,7 @@ import {
   type DispatchTruthReads,
   decideCommandPolicy,
   decideStateServiceComposition,
+  declaredAcceptanceTestPaths,
   declaredBindingEntries,
   declaredPathsOfScope,
   deriveChangedLiteralsReport,
@@ -228,6 +234,8 @@ import {
   deriveMessageAreas,
   deriveWorkflowShape,
   detectPriorNamespace,
+  evaluateObligationRunStaleness,
+  evidenceVaultRules,
   dispatchLogsFamilyRoot,
   EvaluateVerifyChange,
   emptyHandoverGate,
@@ -292,6 +300,10 @@ import {
   normalizeDispatchRepositoryKey,
   normalizeRepositoryKey,
   normalizeRepositoryRemote,
+  obligationDigestOf,
+  obligationEnvironmentFingerprint,
+  obligationWatchlistDigest,
+  obligationWatchlistReport,
   orderProjectEntries,
   ownerAddOnsOf,
   PREFLIGHT_GATE_SET,
@@ -326,6 +338,7 @@ import {
   proposeFlags,
   protectedTouches,
   queueParkRecordKey,
+  resolveObligationRunCommand,
   type RecordedGateOutcome,
   rankBlockerQuestions,
   readActiveLeases,
@@ -407,6 +420,8 @@ import {
   type WorkflowGuardFact,
   type WorkflowGuardFacts,
   type WorkspaceLocatedMember,
+  watchlistOwnerGatesOf,
+  workflowCriteriaProvedOf,
   workflowFactSourceOf,
   workflowStateOf,
   workflowTransitionsOf,
@@ -517,6 +532,8 @@ import {
   type MergeDeliveryRequestInput,
   type MilestoneReadObservation,
   mergeLandingStatusClass,
+  type ObligationCounts,
+  type ObligationRunTreePort,
   type OwnerHoldFact,
   type PipelineRun,
   type PlanMemberDeclaration,
@@ -4150,6 +4167,39 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
     const gateRunTree = createGitTreeReadPort({ cwd });
     const gateRunCapsule = createCapsuleProducerPort({ changesDirectory, nowIso });
+    // GH-438 PH-06: the obligation runner, proof guard and quality-gates
+    // execution-evidence check share one host-level vault and environment
+    // fingerprint, and compare the candidate by its committed tree digest.
+    const obligationPackageManager = ((): string => {
+      try {
+        const manifest: unknown = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
+        return isRecord(manifest) && typeof manifest.packageManager === "string"
+          ? manifest.packageManager
+          : "unknown";
+      } catch {
+        return "unknown";
+      }
+    })();
+    const obligationEnvironmentFacts = {
+      platform: process.platform,
+      arch: process.arch,
+      bunVersion: (process.versions as { readonly bun?: string }).bun ?? "unknown",
+      pnpmVersion: obligationPackageManager,
+      nodeVersion: process.versions.node ?? "unknown",
+    };
+    const obligationRunEnvironment = obligationEnvironmentFingerprint(obligationEnvironmentFacts);
+    const obligationEvidenceVault = createNodeEvidenceVaultStore({
+      stateRoot: stateDirectory,
+      rules: evidenceVaultRules,
+    });
+    const candidateHeadOf = (): string | undefined => {
+      const result = processGitRunner("git", ["rev-parse", "HEAD"], { cwd });
+      return result.status === 0 ? result.stdout.trim() : undefined;
+    };
+    const candidateTreeDigestOf = (): string | undefined => {
+      const result = processGitRunner("git", ["rev-parse", "HEAD^{tree}"], { cwd });
+      return result.status === 0 ? result.stdout.trim() : undefined;
+    };
     const readToolchainPins = ():
       | { bunVersion: string; packageManager: string; lockfileSha: string }
       | undefined => {
@@ -4304,6 +4354,34 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           operationAt: nowIso(),
         };
       },
+      // GH-438 PH-05/PH-07: the acceptance-path guard reads the acting identity,
+      // the contract's declared acceptance test paths and the paths the commit
+      // would touch (staged, unstaged and untracked working changes).
+      readAcceptancePathGuard: async (changeRef) => {
+        const read = contractRead(changeRef);
+        if (!read.ok) return undefined;
+        const workingPaths = (args: readonly string[]): readonly string[] => {
+          const result = processGitRunner("git", args, { cwd });
+          return result.status === 0
+            ? result.stdout
+                .split("\n")
+                .map((line) => line.trim())
+                .filter((line) => line.length > 0)
+            : [];
+        };
+        const identity = resolveAgentIdentity(environment, brand.environmentPrefix)?.value;
+        return {
+          ...(identity === undefined ? {} : { identity }),
+          changedPaths: [
+            ...new Set([
+              ...workingPaths(["diff", "--cached", "--name-only"]),
+              ...workingPaths(["diff", "--name-only"]),
+              ...workingPaths(["ls-files", "--others", "--exclude-standard"]),
+            ]),
+          ],
+          acceptancePaths: declaredAcceptanceTestPaths(read.document),
+        };
+      },
     });
 
     const lintRuntime = {
@@ -4412,11 +4490,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const readCommandAllowlist = (): Promise<readonly (readonly string[])[]> => {
       commandPolicyAllowlist ??= (async () => {
         const mergeBase = await mergeBaseOf();
-        if (mergeBase === undefined) return [];
+        // An orphan candidate has no merge base; its policy declaration still
+        // comes from its own committed tree rather than an empty allowlist.
+        const declarationRef = mergeBase ?? "HEAD";
         let text: string | undefined;
         try {
           text = await gitBranches.readCommittedBlobAt({
-            ref: mergeBase,
+            ref: declarationRef,
             path: COMMAND_POLICY_DECLARATION_PATH,
             maxBytes: 256 * 1024,
           });
@@ -4424,10 +4504,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           text = undefined;
         }
         const declaration = readCommandPolicyDeclaration({
-          ref: mergeBase,
+          ref: declarationRef,
           readBlob: () => text,
           parse: (value) => {
-            const parsed = parseConfigYaml(value, "repository-committed", mergeBase);
+            const parsed = parseConfigYaml(value, "repository-committed", declarationRef);
             return parsed.ok ? parsed.facts.values : {};
           },
         });
@@ -5119,7 +5199,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (committedSuiteMapRead === undefined) {
         const gitRoot = gitRootForConfig();
         const selectedConfig = environment[`${brand.environmentPrefix}CONFIG`];
-        committedSuiteMapRead = readCommittedConfigDocument({
+        const baseInput = {
           platform: runtimePlatform(),
           homeDirectory,
           environment,
@@ -5128,9 +5208,24 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           enableSystemConfig: false,
           enableUserConfig: false,
           enableProjectLocalConfig: false,
-          configurationDirectoryName: brand.configDirectoryName,
           fs: localFs,
+        };
+        committedSuiteMapRead = readCommittedConfigDocument({
+          ...baseInput,
+          configurationDirectoryName: brand.configDirectoryName,
         });
+        // Repository configuration declarations live at `.jaiship/config.yaml`
+        // even when the harness brand carries another config directory name.
+        if (
+          committedSuiteMapRead.ok &&
+          committedSuiteMapRead.state === "absent" &&
+          brand.configDirectoryName !== ".jaiship"
+        ) {
+          committedSuiteMapRead = readCommittedConfigDocument({
+            ...baseInput,
+            configurationDirectoryName: ".jaiship",
+          });
+        }
       }
       return suiteMapReadOfDocument(committedSuiteMapRead);
     };
@@ -5223,6 +5318,27 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // The lifecycle recorder's one non-gating `gate.outcome` append goes
         // through the same change capsule the other verify writers use.
         capsule: { append: (request) => changeCapsule.append(request) },
+        // GH-438 PH-06 (#93): the quality recorder reads every required proof
+        // obligation's latest candidate gate.run and vault body so a green
+        // aggregate exit never stands in for missing, stale or failing proof.
+        readExecutionEvidence: async (ref) => {
+          const read = contractRead(ref);
+          if (!read.ok) return [];
+          const events = readChangeEvents(ref);
+          if (!events.ok) return [];
+          const facts = await obligationProofFactsOf(ref, read.document, events.events);
+          return facts.map((fact) => ({
+            proofId: fact.id,
+            criterion: fact.criterion,
+            requiredForMerge: fact.requiredForMerge,
+            status: fact.status,
+            fresh: fact.fresh,
+            staleReasons: fact.staleReasons,
+            ...(fact.evidence === undefined ? {} : { evidence: fact.evidence }),
+            evidenceAvailable: fact.evidenceAvailable,
+            ...(fact.evidenceReason === undefined ? {} : { evidenceReason: fact.evidenceReason }),
+          }));
+        },
       },
     });
 
@@ -7652,7 +7768,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       multiRepositoryRefusal: (ref: string) =>
         dispatchMultiRepositoryRefusalFrom(readPlanMembers, ref),
       baseRef: dispatchBaseBranch,
-      claimLease: (ref) => {
+      claimLease: (ref, _repository, resume) => {
         const declaredScope = laneDeclaredScope(repository, ref);
         return claimDispatchLease(store, {
           ref,
@@ -7665,6 +7781,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             maxConcurrentLanes: lane.maxConcurrentLanes,
             minPaidBalancePerLane: lane.minPaidBalancePerLane,
             ...(lane.paidBalance === undefined ? {} : { paidBalance: lane.paidBalance }),
+            resume,
           },
           ...(declaredScope === undefined ? {} : { declaredScope }),
         });
@@ -10094,6 +10211,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       clockIso: nowIso,
       messageMeta,
       readOwnerAddOns: (ref) => ownerAddOnReportOf(ref),
+      readWatchlistOwnerGates: async (ref) => {
+        const read = contractRead(ref);
+        if (!read.ok) return undefined;
+        const report = await watchlistReportOf(read.document);
+        if (report === undefined) return undefined;
+        return watchlistOwnerGatesOf(report);
+      },
+      appendCapsule: (request) => changeCapsule.append(request),
       read: (ref: string) => {
         const located = changeStore.resolve(ref);
         if (!located.ok) return { ok: false, code: located.code, detail: located.detail };
@@ -10793,6 +10918,340 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         ? { ok: true, events: parsed.events, folder: located.folder, file }
         : { ok: false, code: parsed.code, detail: parsed.detail };
     };
+    // GH-438 PH-06: the obligation proof facts and watchlist report shared by
+    // the workflow dod guard, the brief, the quality-gates evidence gate and
+    // the reviewer/blockers watchlist seams.
+    type ObligationEvidenceBodyState =
+      | "available"
+      | "missing"
+      | "expired"
+      | "integrity-failure"
+      | "stale"
+      | "unrecorded";
+    type ObligationBaseLegFact = {
+      readonly attempted: boolean;
+      readonly status: string;
+      readonly reason?: string;
+      readonly stale?: boolean;
+    };
+    type ObligationWaiverFact = {
+      readonly reason?: string;
+      readonly expiresAt?: string;
+      readonly approvedBy?: string;
+    };
+    type ObligationProofFact = {
+      readonly id: string;
+      readonly criterion: string;
+      readonly requiredForMerge: boolean;
+      readonly expectedOnBase: string;
+      readonly status: string;
+      readonly reason?: string;
+      readonly counts?: ObligationCounts;
+      readonly candidate?: string;
+      readonly tree?: string;
+      readonly environment?: string;
+      readonly evidence?: string;
+      readonly evidenceAvailable: boolean;
+      readonly evidenceStatus: ObligationEvidenceBodyState;
+      readonly evidenceReason?: string;
+      readonly fresh: boolean;
+      readonly staleReasons: readonly string[];
+      readonly waiver?: ObligationWaiverFact;
+      readonly baseLeg: ObligationBaseLegFact;
+    };
+    const obligationProofFactsOf = async (
+      changeRef: string,
+      document: ContractDocument,
+      events: readonly CapsuleEvent[],
+    ): Promise<readonly ObligationProofFact[]> => {
+      const recordOf = (value: unknown): Record<string, unknown> | undefined =>
+        typeof value === "object" && value !== null && !Array.isArray(value)
+          ? (value as Record<string, unknown>)
+          : undefined;
+      const stringField = (
+        record: Record<string, unknown> | undefined,
+        key: string,
+      ): string | undefined => {
+        const value = record?.[key];
+        return typeof value === "string" && value.length > 0 ? value : undefined;
+      };
+      const gateRunPayloads = events
+        .filter((event) => event.kind === "gate.run")
+        .map((event) => recordOf(event.payload) ?? {});
+      const latestFor = (
+        obligationId: string,
+        leg: "base" | "candidate",
+      ): Record<string, unknown> | undefined => {
+        for (let index = gateRunPayloads.length - 1; index >= 0; index -= 1) {
+          const payload = gateRunPayloads[index];
+          if (payload === undefined) continue;
+          if (payload.subject === obligationId && payload.leg === leg) return payload;
+        }
+        return undefined;
+      };
+      const countsOfPayload = (
+        payload: Record<string, unknown> | undefined,
+      ): ObligationCounts | undefined => {
+        const counts = recordOf(payload?.counts);
+        if (counts === undefined) return undefined;
+        const numberField = (key: string): number =>
+          typeof counts[key] === "number" && Number.isFinite(counts[key])
+            ? (counts[key] as number)
+            : 0;
+        return {
+          selected: numberField("selected"),
+          executed: numberField("executed"),
+          passed: numberField("passed"),
+          failed: numberField("failed"),
+          skipped: numberField("skipped"),
+        };
+      };
+      const currentCandidate = candidateHeadOf();
+      const currentTree = candidateTreeDigestOf();
+      const currentMergeBase = await mergeBaseOf();
+      const currentBaseRefHead = await gitBranches
+        .readBranch({ branch: CLOSEOUT_INTEGRATION_BASE })
+        .then((branch) => branch?.head)
+        .catch(() => undefined);
+      const currentEnvironment = obligationRunEnvironment;
+      const readContext = {
+        repositoryId: cloneKey,
+        changeRef,
+        changeId: `${cloneKey}:${changeRef}`,
+        commit: currentCandidate ?? "unavailable",
+        tree: currentTree ?? "unavailable",
+        environmentFingerprint: currentEnvironment,
+        attemptId: "gate-proof-read",
+        nowMs: nowMs(),
+        nowIso: nowIso(),
+      };
+      const facts: ObligationProofFact[] = [];
+      for (const obligation of document.proofs.obligations) {
+        const payload = latestFor(obligation.id, "candidate");
+        const status = (stringField(payload, "status") ?? "UNATTEMPTED").toUpperCase();
+        const payloadReason = stringField(payload, "reason");
+        const evidence = stringField(payload, "evidence");
+        const candidate = stringField(payload, "candidate");
+        const tree = stringField(payload, "tree");
+        const environment = stringField(payload, "environment");
+        const obligationDigest = obligationDigestOf(obligation);
+        const resolved = resolveObligationRunCommand(document, obligation);
+        const watchlistDigest = resolved.ok
+          ? obligationWatchlistDigest(
+              resolved.testFile === undefined
+                ? resolved.command.argv.filter((token) => token.includes("/"))
+                : [resolved.testFile],
+            )
+          : undefined;
+        const staleReasons: string[] = [];
+        if (payload !== undefined && status !== "WAIVED") {
+          if (currentCandidate === undefined) staleReasons.push("the candidate cannot be resolved");
+          if (currentTree === undefined) staleReasons.push("the tree cannot be resolved");
+          const recordedObligationDigest = stringField(payload, "obligationDigest");
+          const recordedWatchlistDigest = stringField(payload, "watchlistDigest");
+          const staleness = evaluateObligationRunStaleness({
+            recorded: {
+              leg: "candidate",
+              candidate: candidate ?? "",
+              tree: tree ?? "",
+              environment: environment ?? "",
+              ...(recordedObligationDigest === undefined
+                ? {}
+                : { obligationDigest: recordedObligationDigest }),
+              ...(recordedWatchlistDigest === undefined
+                ? {}
+                : { watchlistDigest: recordedWatchlistDigest }),
+            },
+            current: {
+              leg: "candidate",
+              candidate: currentCandidate ?? "",
+              tree: currentTree ?? "",
+              environment: currentEnvironment,
+              obligationDigest,
+              ...(watchlistDigest === undefined ? {} : { watchlistDigest }),
+            },
+          });
+          if (staleness.stale) staleReasons.push(...staleness.reasons);
+        }
+        const waiverReason = stringField(payload, "waiverReason") ?? stringField(payload, "reason");
+        const waiverExpiresAt = stringField(payload, "waiverExpiresAt");
+        const waiverApprovedBy = stringField(payload, "waiverApprovedBy");
+        const waiver: ObligationWaiverFact | undefined =
+          status === "WAIVED"
+            ? {
+                ...(waiverReason === undefined ? {} : { reason: waiverReason }),
+                ...(waiverExpiresAt === undefined ? {} : { expiresAt: waiverExpiresAt }),
+                ...(waiverApprovedBy === undefined ? {} : { approvedBy: waiverApprovedBy }),
+              }
+            : undefined;
+        let evidenceAvailable = false;
+        let evidenceStatus: ObligationEvidenceBodyState = "unrecorded";
+        let evidenceReason: string | undefined;
+        if (status === "WAIVED") {
+          evidenceReason = "a waiver event carries no test-execution evidence body";
+        } else if (evidence !== undefined) {
+          const show = obligationEvidenceVault.show({ context: readContext, ref: evidence });
+          if (show.ok) {
+            if (show.availability === "available") {
+              if (
+                show.record.commit !== currentCandidate ||
+                show.record.tree !== currentTree ||
+                show.record.environmentFingerprint !== currentEnvironment
+              ) {
+                evidenceStatus = "stale";
+                evidenceReason =
+                  "the evidence body is STALE: its recorded candidate, tree or environment changed";
+              } else {
+                evidenceAvailable = true;
+                evidenceStatus = "available";
+              }
+            } else {
+              evidenceStatus = show.availability as ObligationEvidenceBodyState;
+              evidenceReason = `the evidence body is ${show.availability}`;
+            }
+          } else {
+            evidenceStatus = "missing";
+            evidenceReason = `the evidence body is missing or absent: ${show.detail}`;
+          }
+        } else {
+          evidenceReason = "no test-execution evidence reference is recorded";
+        }
+        const basePayload = latestFor(obligation.id, "base");
+        let baseLeg: ObligationBaseLegFact;
+        if (basePayload === undefined) {
+          baseLeg = {
+            attempted: false,
+            status: "UNATTEMPTED",
+            reason:
+              "the base leg was not attempted: no base-leg gate.run is recorded (the merge-base could not be resolved)",
+          };
+        } else {
+          const baseStatus = (stringField(basePayload, "status") ?? "ERROR").toUpperCase();
+          const baseMergeBase = stringField(basePayload, "mergeBase");
+          const baseObligationDigest = stringField(basePayload, "obligationDigest");
+          const baseWatchlistDigest = stringField(basePayload, "watchlistDigest");
+          const baseStaleness = evaluateObligationRunStaleness({
+            recorded: {
+              leg: "base",
+              ...(baseMergeBase === undefined ? {} : { mergeBase: baseMergeBase }),
+              candidate: stringField(basePayload, "candidate") ?? "",
+              tree: stringField(basePayload, "tree") ?? "",
+              environment: stringField(basePayload, "environment") ?? "",
+              ...(baseObligationDigest === undefined
+                ? {}
+                : { obligationDigest: baseObligationDigest }),
+              ...(baseWatchlistDigest === undefined
+                ? {}
+                : { watchlistDigest: baseWatchlistDigest }),
+            },
+            current: {
+              leg: "base",
+              ...(currentMergeBase === undefined ? {} : { mergeBase: currentMergeBase }),
+              candidate: currentCandidate ?? "",
+              tree: currentTree ?? "",
+              environment: currentEnvironment,
+              obligationDigest,
+              ...(watchlistDigest === undefined ? {} : { watchlistDigest }),
+            },
+          });
+          const baseReasons = [...baseStaleness.reasons];
+          if (
+            currentBaseRefHead !== undefined &&
+            baseMergeBase !== undefined &&
+            currentBaseRefHead !== baseMergeBase &&
+            !baseReasons.includes("the merge base moved")
+          ) {
+            baseReasons.push("the merge base moved");
+          }
+          if (baseStatus === "STALE" && baseReasons.length === 0) {
+            baseReasons.push("the base leg was recorded STALE");
+          }
+          baseLeg =
+            baseStaleness.stale || baseStatus === "STALE" || baseReasons.length > 0
+              ? {
+                  attempted: true,
+                  status: "STALE",
+                  stale: true,
+                  reason: baseReasons.join("; "),
+                }
+              : {
+                  attempted: true,
+                  status: baseStatus,
+                  stale: false,
+                  ...(stringField(basePayload, "reason") === undefined
+                    ? {}
+                    : { reason: stringField(basePayload, "reason") as string }),
+                };
+        }
+        const counts = countsOfPayload(payload);
+        facts.push({
+          id: obligation.id,
+          criterion: obligation.criterion,
+          requiredForMerge: obligation.requiredForMerge,
+          expectedOnBase: obligation.expectedOnBase,
+          status,
+          ...(payloadReason === undefined ? {} : { reason: payloadReason }),
+          ...(counts === undefined ? {} : { counts }),
+          ...(candidate === undefined ? {} : { candidate }),
+          ...(tree === undefined ? {} : { tree }),
+          ...(environment === undefined ? {} : { environment }),
+          ...(evidence === undefined ? {} : { evidence }),
+          evidenceAvailable,
+          evidenceStatus,
+          ...(evidenceReason === undefined ? {} : { evidenceReason }),
+          fresh: status === "WAIVED" ? true : payload !== undefined && staleReasons.length === 0,
+          staleReasons,
+          ...(waiver === undefined ? {} : { waiver }),
+          baseLeg,
+        });
+      }
+      return facts;
+    };
+    const criterionProofObservationOf = async (
+      changeRef: string,
+      document: ContractDocument,
+      events: readonly CapsuleEvent[],
+    ) => {
+      void changeRef;
+      const proofFacts = await obligationProofFactsOf(changeRef, document, events);
+      const observation = workflowCriteriaProvedOf({
+        document,
+        nowMs: nowMs(),
+        obligations: proofFacts.map((fact) => ({
+          id: fact.id,
+          criterion: fact.criterion,
+          requiredForMerge: fact.requiredForMerge,
+          expectedOnBase: fact.expectedOnBase,
+          status: fact.status,
+          ...(fact.reason === undefined ? {} : { reason: fact.reason }),
+          fresh: fact.fresh,
+          staleReasons: fact.staleReasons,
+          ...(fact.evidence === undefined ? {} : { evidence: fact.evidence }),
+          evidenceAvailable: fact.evidenceAvailable,
+          ...(fact.evidenceReason === undefined ? {} : { evidenceReason: fact.evidenceReason }),
+          ...(fact.waiver === undefined ? {} : { waiver: fact.waiver }),
+          baseLeg: fact.baseLeg,
+        })),
+      });
+      return { proofFacts, observation };
+    };
+    const watchlistReportOf = async (document: ContractDocument) => {
+      const mergeBase = await mergeBaseOf();
+      if (mergeBase === undefined) return undefined;
+      const changed = await gitBranches.changedPathsSince({ ref: mergeBase });
+      if (changed === undefined) return undefined;
+      return obligationWatchlistReport({
+        document,
+        readFile: (path) => {
+          try {
+            return readFileSync(join(cwd, path), "utf8");
+          } catch {
+            return undefined;
+          }
+        },
+        changedPaths: changed,
+      });
+    };
     // The folded state for a change in flight (GH-436 AC-09, AC-45; DEC-37): the
     // capsule's own transitions merged with the delivered ledger's read-side
     // mapping under capsule precedence per state, so a capsule reopen never
@@ -10899,6 +11358,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const read = createNodeReadTelemetryStore(stateDirectory, ref).read();
         if (!read.ok || read.records.length === 0) return undefined;
         return bundleReadReport(read.records, changeFolderBytes(ref));
+      },
+      readDefinitionOfDone: async (ref) => {
+        const read = contractRead(ref);
+        if (!read.ok) return undefined;
+        const events = readChangeEvents(ref);
+        if (!events.ok) return undefined;
+        const proof = await criterionProofObservationOf(ref, read.document, events.events);
+        return {
+          criteriaProved: proof.observation.criteriaProved,
+          obligations: proof.observation.obligations,
+          unprovenObligations: proof.observation.unprovenObligations,
+        };
       },
     };
     // GH-436 F-5: the committed handover store. One entry per phase in
@@ -11411,11 +11882,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           gateSet === QUALITY_GATES_GATE_SET ||
           gateSet.startsWith(`${QUALITY_GATES_GATE_SET}:`),
       );
-      const unprovedCriteria = document.criteria.filter(
-        (criterion) =>
-          !document.proofs.obligations.some((obligation) => obligation.criterion === criterion.id),
-      );
-      const criteriaProved = document.criteria.length === 0 ? true : unprovedCriteria.length === 0;
+      const proofObservation = await criterionProofObservationOf(changeRef, document, events);
+      const criteriaProved = proofObservation.observation.criteriaProved;
       const unconfirmedFlags = document.flags.active.filter((flag) => !classifiedFlags.has(flag));
       const openFindings = foldedFindings.filter((finding) => finding.open);
       const openMaterialFindings = openFindings.filter(
@@ -11500,16 +11968,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           : `the latest review verdict on round ${latestReviewRound.round} is ${latestReviewRound.pass ? "pass" : "fail"}`,
       );
       put("gatesGreen", gatesGreen, "events", gateReason(gatesGreen, "delivery merge"));
-      put(
-        "criteriaProved",
-        criteriaProved,
-        "contract",
-        document.criteria.length === 0
-          ? "the contract declares no criterion"
-          : unprovedCriteria.length === 0
-            ? `every criterion (${document.criteria.length}) has a proof obligation`
-            : `criterion(s) without a proof obligation: ${listOf(unprovedCriteria.map((criterion) => criterion.id))}`,
-      );
+      put("criteriaProved", criteriaProved, "events", proofObservation.observation.reason);
       put(
         "findingsClosed",
         findingsClosed,
@@ -11609,6 +12068,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return store.ok ? handoverEntryOf(store.document, previous) : undefined;
       },
       scopes: (_ref, changeFolder) => resolveLocalStateScopes({ scope: scope.value, changeFolder }),
+      watchlist: async (_ref, document) => {
+        const report = await watchlistReportOf(document);
+        return report === undefined
+          ? undefined
+          : {
+              touches: report.touches,
+              ownerGateRequired: report.ownerGateRequired,
+              ownerGatePaths: report.ownerGatePaths,
+            };
+      },
       nowIso,
       appendRead: (record: ReadTelemetryRecord, ref: string) => {
         // GH-490 PH-05 (AC-07, DEC-04, DEC-08): the read-telemetry effect goes
@@ -11872,6 +12341,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const parsed = contractYamlParse(text);
         return parsed.ok ? { ok: true as const, value: parsed.value } : { ok: false as const };
       },
+      watchlist: async (_ref, document) => watchlistReportOf(document),
       nowIso,
       runId: "review-write",
       compaction: compactionBoundarySeam,
@@ -11882,6 +12352,24 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // lands in the host-local store under the project state root, never in the
     // change folder.
     const mutationTemporaryRoot = join(temporaryRoot, "jaiship-mutation");
+    const rawObligationRunTree = createNodeObligationTree({
+      worktreeRoot: cwd,
+      tempRoot: join(temporaryRoot, "jaiship-obligation-run"),
+    });
+    const obligationRunTree: ObligationRunTreePort = {
+      candidate: () => {
+        const raw = rawObligationRunTree.candidate();
+        if (!raw.ok) return raw;
+        const tree = candidateTreeDigestOf() ?? raw.tree;
+        return { ...raw, tree };
+      },
+      materializeBase: (input) => rawObligationRunTree.materializeBase(input),
+      cleanup: (root) => rawObligationRunTree.cleanup(root),
+    };
+    const obligationRunCapsule = {
+      append: (request: import("@delivery-os/core/contracts").CapsuleProducerRequest) =>
+        changeCapsule.append(request),
+    };
     const obligationRuntime: import("./commands/obligation.js").ObligationCommandRuntime = {
       read: (ref) => {
         const read = contractRead(ref);
@@ -11893,7 +12381,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readMutationFaultSet({ root: cwd, name, parse: parseMutationFaultSet }),
       readAllowlist: readCommandAllowlist,
       tree: createNodeMutationTree(),
-      policy: createMutationPolicyRunner({
+      policy: createObligationPolicyRunner({
         decide: decideCommandPolicy,
         spawn: harnessSpawnRunner,
         environment: facts.environment,
@@ -11903,6 +12391,55 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       tempRoot: mutationTemporaryRoot,
       nowIso,
       runId: invocation?.runId ?? "obligation-mutate",
+      git: createNodeObligationGit({ root: cwd }),
+      runTree: obligationRunTree,
+      evidence: createNodeObligationEvidencePort({
+        vault: obligationEvidenceVault,
+        repositoryId: cloneKey,
+        toolVersion: "0.0.0",
+      }),
+      capsule: obligationRunCapsule,
+      environmentFacts: obligationEnvironmentFacts,
+      toolVersion: "0.0.0",
+      baseRef: CLOSEOUT_INTEGRATION_BASE,
+      nowMs,
+      finding: (ref) => ({
+        record: (request) => {
+          const eventsRead = readChangeEvents(ref);
+          if (!eventsRead.ok) {
+            return { ok: false, code: eventsRead.code, detail: eventsRead.detail };
+          }
+          const existing = foldFindings(eventsRead.events);
+          const round =
+            existing.reduce((highest, finding) => Math.max(highest, finding.round ?? 0), 0) + 1;
+          const built = buildFindingRaise(
+            {
+              changeRef: ref,
+              category: request.category,
+              materiality: request.materiality,
+              raisedBy: request.raisedBy,
+              summary: request.summary,
+              round,
+              checkableBy: "reader",
+            },
+            eventsRead.events,
+          );
+          if (!built.ok) return { ok: false, code: built.code, detail: built.detail };
+          const id =
+            typeof built.request.payload.id === "string" ? built.request.payload.id : undefined;
+          const appended = changeCapsule.append({
+            changeRef: ref,
+            writer: "review",
+            kind: "review.finding",
+            eventKey: built.request.eventKey,
+            payload: built.request.payload,
+            runId: "obligation-mutate",
+          });
+          return appended.ok
+            ? { ok: true, ...(id === undefined ? {} : { id }) }
+            : { ok: false, code: appended.code, detail: appended.detail };
+        },
+      }),
     };
     /** The `state apply` transaction runtime, shared by the batch verbs (GH-521 API-8). */
     const stateApplyRuntime: import("@delivery-os/core").StateApplyRuntime = {
@@ -12044,6 +12581,59 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       messageMeta,
       nowIso,
     };
+    // GH-438 PH-03/PH-07: the evidence family over the one host-level vault
+    // beside telemetry. The checkout identity, current commit/tree, branch
+    // metadata and the capsule closeout instant are read at each invocation.
+    const evidenceRuntime: import("./commands/evidence.js").EvidenceCommandRuntime = {
+      repositoryId: cloneKey,
+      environmentFingerprint: obligationRunEnvironment,
+      toolVersion: "0.0.0",
+      attemptId: invocation?.runId ?? globalThis.crypto.randomUUID(),
+      nowMs,
+      nowIso,
+      readChange: (changeRef) => {
+        const read = contractRead(changeRef);
+        if (!read.ok) return { ok: false, code: read.code, summary: read.detail };
+        const commit = candidateHeadOf();
+        const tree = candidateTreeDigestOf();
+        if (commit === undefined || tree === undefined) {
+          return {
+            ok: false,
+            code: "change.ref.unresolved",
+            summary: `the checkout commit and tree for ${changeRef} are unreadable`,
+          };
+        }
+        const symbolic = processGitRunner("git", ["symbolic-ref", "-q", "HEAD"], { cwd });
+        const ref = symbolic.status === 0 ? symbolic.stdout.trim() : undefined;
+        const branch =
+          ref?.startsWith("refs/heads/") === true ? ref.slice("refs/heads/".length) : undefined;
+        const eventsRead = readChangeEvents(changeRef);
+        const closed =
+          eventsRead.ok === true
+            ? [...eventsRead.events].reverse().find((event) => event.kind === "capsule.closed")
+            : undefined;
+        return {
+          ok: true,
+          commit,
+          tree,
+          ...(branch === undefined ? {} : { branch }),
+          ...(ref === undefined ? {} : { ref }),
+          ...(closed?.occurredAt === undefined ? {} : { closeoutAt: closed.occurredAt }),
+        };
+      },
+      readBodyFile: (path) => {
+        try {
+          return { ok: true, bytes: readFileSync(path) };
+        } catch {
+          return {
+            ok: false,
+            code: "change.ref.unresolved",
+            summary: `the evidence body file ${path} cannot be read`,
+          };
+        }
+      },
+      vault: obligationEvidenceVault,
+    };
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
       environment,
@@ -12146,6 +12736,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       workflow: workflowRuntime,
       review: reviewRuntime,
       obligation: obligationRuntime,
+      evidence: evidenceRuntime,
       state: {
         store,
         // GH-487 API-07: the one-time split, its in-window rollback and the

@@ -56,6 +56,7 @@ const EXPECTED: readonly PromptRequiredCommand[] = [
   "review",
   "obligation",
   "message",
+  "evidence",
   "doctor",
 ];
 

@@ -69,7 +69,9 @@ const pageFor = (command: string): string =>
                                                     ? `${M6_PAGE_ROOT}/obligation.md`
                                                     : command === "message"
                                                       ? `${M6_PAGE_ROOT}/message.md`
-                                                      : `${PAGE_ROOT}/${command}.md`;
+                                                      : command === "evidence"
+                                                        ? `${M6_PAGE_ROOT}/evidence.md`
+                                                        : `${PAGE_ROOT}/${command}.md`;
 const coverage = JSON.parse(
   readFileSync(join(ROOT, "tests/fixtures/help-guide/coverage.json"), "utf8"),
 ) as { readonly commands: readonly string[]; readonly referencePages: readonly string[] };
@@ -104,7 +106,8 @@ describe("TC-HELP-003 reference-page parity", () => {
   test("doctor is shipped as the last family and dispatch keeps exactly ten help entries", () => {
     expect(PROMPT_REQUIRED_COMMANDS).toContain("doctor");
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("message");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("evidence");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("message");
     expect(coverage.commands).toContain("doctor");
     expect(coverage.referencePages).toContain(`${PAGE_ROOT}/doctor.md`);
     const doctorPage = readFileSync(join(ROOT, `${PAGE_ROOT}/doctor.md`), "utf8");

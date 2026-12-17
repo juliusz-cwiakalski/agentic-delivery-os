@@ -1719,22 +1719,30 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> review verdict GH-436 --reader reviewer --round 1 --verdict pass",
     ],
   ),
-  // GH-437: the obligation family runs the reviewer's mutation in a copy.
+  // GH-437/GH-438: the obligation family runs a leg or the reviewer's mutation.
   m6PageEntry("obligation")(
     ["obligation"],
-    "Copy the tree, apply a declared fault set and run one obligation under the command policy, recording one host-local result",
-    ["<binary> obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] --role reviewer"],
+    "Run one obligation set on a base or candidate leg, or mutate one obligation in a copy, under the command policy",
     [
-      ["--id PROOF-<nn>", "The stored proof obligation the mutation runs"],
+      "<binary> obligation run <ref> --leg base|candidate [--scope acceptance] [--id PROOF-<nn>]",
+      "<binary> obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] [--removal] --role reviewer",
+    ],
+    [
+      ["--leg base|candidate", "The leg an obligation run executes"],
+      ["--scope acceptance", "Run the acceptance obligation set once per change (base leg)"],
+      ["--id PROOF-<nn>", "The stored proof obligation the run or mutation targets"],
       [
         "--fault-set <name>",
         "The fault set under the repository's mutation directory; absent reads the default set",
       ],
+      ["--removal", "Revert the change's changed source files in the copy to the merge base"],
       ["--role reviewer", "The one role that may request a mutation"],
     ],
     [
+      "<binary> obligation run GH-438 --leg candidate --scope acceptance",
+      "<binary> obligation run GH-438 --leg base --scope acceptance",
       "<binary> obligation mutate GH-437 --id PROOF-01 --fault-set default --role reviewer",
-      "<binary> obligation mutate GH-437 --id PROOF-09 --role reviewer",
+      "<binary> obligation mutate GH-437 --id PROOF-09 --removal --role reviewer",
     ],
   ),
   // GH-521: the read-only message family renders, shows, lints and explains the
@@ -1768,8 +1776,36 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> message landing GH-521",
     ],
   ),
+  // GH-438: the host-level evidence vault family, appended after message.
+  m6PageEntry("evidence")(
+    ["evidence"],
+    "Store, inspect, read and pin verification evidence bodies in the host-level vault",
+    [
+      "<binary> evidence put <ref> --file <path> --kind <kind> [--trust <level>] [--role tool]",
+      "<binary> evidence show <ref> [<evidence-ref>]",
+      "<binary> evidence get <ref> <evidence-ref> [--ref <evidence-ref>]",
+      "<binary> evidence list <ref>",
+      "<binary> evidence keep <ref> <evidence-ref> --role pm|ceo",
+    ],
+    [
+      ["--file <path>", "The body file evidence put stores (also --from-file)"],
+      ["--kind <kind>", "The evidence kind; absent reads evidence"],
+      ["--trust <level>", "claimed, tool-observed or independently-verified"],
+      ["--role tool|pm|ceo", "put is tool-only; keep admits only pm or ceo"],
+      ["--summary <text>", "A one-line summary carried on the stored record"],
+      ["--ref <evidence-ref>", "The content-hash reference show/get/keep reads"],
+      ["--pin", "Pin the reference with keep (no expiry or release surface in T5)"],
+    ],
+    [
+      "<binary> evidence put GH-438 --file body.txt --kind test-execution --trust tool-observed",
+      "<binary> evidence show GH-438",
+      "<binary> evidence get GH-438 <content-hash>",
+      "<binary> evidence list GH-438",
+      "<binary> evidence keep GH-438 <content-hash> --role pm",
+    ],
+  ),
   // GH-542: the read-only doctor diagnosis family is mounted as the
-  // forty-second and last prompt-required family.
+  // forty-third and last prompt-required family.
   entry(
     ["doctor"],
     "Diagnose wiring problems across repo, tracker, provider, state and CI with fix hints",

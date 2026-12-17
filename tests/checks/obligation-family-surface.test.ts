@@ -36,12 +36,13 @@ const composed = (withObligation: boolean): CommandProgram => {
 };
 
 describe("GH-437 the obligation family is mounted and documented", () => {
-  test("obligation is the fortieth prompt-required name, before the final message and doctor families", () => {
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(42);
+  test("obligation is the fortieth prompt-required name, before the final message, evidence and doctor families", () => {
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(43);
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("message");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("obligation");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("review");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("evidence");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("message");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("obligation");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("review");
     expect(PROMPT_REQUIRED_COMMANDS.indexOf("obligation")).toBe(39);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "obligation")).toHaveLength(1);
   });
@@ -79,7 +80,8 @@ describe("GH-437 the obligation family is mounted and documented", () => {
     const entry = helpEntryFor(["obligation"]);
     expect(entry).toBeDefined();
     expect(entry?.usage).toEqual([
-      "<binary> obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] --role reviewer",
+      "<binary> obligation run <ref> --leg base|candidate [--scope acceptance] [--id PROOF-<nn>]",
+      "<binary> obligation mutate <ref> --id PROOF-<nn> [--fault-set <name>] [--removal] --role reviewer",
     ]);
     expect(entry?.seeAlso).toEqual([PAGE]);
     expect(allHelpEntries().filter((help) => help.path[0] === "obligation")).toHaveLength(1);

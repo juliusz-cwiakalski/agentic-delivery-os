@@ -45,25 +45,26 @@ const writeCoverage = (root: string, coverage: Coverage): void => {
 export const familyViolations = (actual: readonly string[]): readonly string[] => {
   const failures: string[] = [];
   const expected = [...PROMPT_REQUIRED_COMMANDS];
-  if (actual.length !== 42) failures.push(`count ${actual.length} != 42`);
+  if (actual.length !== 43) failures.push(`count ${actual.length} != 43`);
   for (const name of expected) if (!actual.includes(name)) failures.push(`missing ${name}`);
   for (const name of actual) if (!expected.includes(name)) failures.push(`undeclared ${name}`);
   if (actual.at(-1) !== "doctor") failures.push("tail is not doctor");
-  if (actual.at(-2) !== "message") failures.push("tail is not message");
-  if (actual.at(-3) !== "obligation") failures.push("tail is not obligation");
-  if (actual.at(-4) !== "review") failures.push("tail is not review");
-  if (actual.at(-5) !== "workflow") failures.push("tail is not workflow");
-  if (actual.at(-6) !== "step") failures.push("step is not immediately before workflow");
-  if (actual.at(-7) !== "context") failures.push("context is not immediately before step");
-  if (actual.at(-8) !== "sync") failures.push("sync is not immediately before context");
-  if (actual.at(-9) !== "preflight") failures.push("preflight is not immediately before sync");
-  if (actual.at(-10) !== "contract") failures.push("contract is not immediately before preflight");
-  if (actual.at(-11) !== "decisions") failures.push("decisions is not immediately before contract");
-  if (actual.at(-12) !== "state") failures.push("state is not immediately before decisions");
-  if (actual.at(-13) !== "push") failures.push("push is not immediately before state");
-  if (actual.at(-14) !== "provider") failures.push("provider is not immediately before push");
-  if (actual.at(-15) !== "loop") failures.push("loop is not immediately before provider");
-  if (actual.at(-16) !== "install") failures.push("install is not immediately before loop");
+  if (actual.at(-2) !== "evidence") failures.push("tail is not evidence");
+  if (actual.at(-3) !== "message") failures.push("tail is not message");
+  if (actual.at(-4) !== "obligation") failures.push("tail is not obligation");
+  if (actual.at(-5) !== "review") failures.push("tail is not review");
+  if (actual.at(-6) !== "workflow") failures.push("tail is not workflow");
+  if (actual.at(-7) !== "step") failures.push("step is not immediately before workflow");
+  if (actual.at(-8) !== "context") failures.push("context is not immediately before step");
+  if (actual.at(-9) !== "sync") failures.push("sync is not immediately before context");
+  if (actual.at(-10) !== "preflight") failures.push("preflight is not immediately before sync");
+  if (actual.at(-11) !== "contract") failures.push("contract is not immediately before preflight");
+  if (actual.at(-12) !== "decisions") failures.push("decisions is not immediately before contract");
+  if (actual.at(-13) !== "state") failures.push("state is not immediately before decisions");
+  if (actual.at(-14) !== "push") failures.push("push is not immediately before state");
+  if (actual.at(-15) !== "provider") failures.push("provider is not immediately before push");
+  if (actual.at(-16) !== "loop") failures.push("loop is not immediately before provider");
+  if (actual.at(-17) !== "install") failures.push("install is not immediately before loop");
   return failures;
 };
 
@@ -109,10 +110,10 @@ describe("TC-INST-104 each conformance gate fails by name on an injected fixture
     // count, and the `provider` removal control keeps its own.
     const withoutLoop = PROMPT_REQUIRED_COMMANDS.filter((name) => name !== "loop");
     expect(familyViolations(withoutLoop)).toContain("missing loop");
-    expect(familyViolations(withoutLoop)).toContain("count 41 != 42");
+    expect(familyViolations(withoutLoop)).toContain("count 42 != 43");
     const withoutProvider = PROMPT_REQUIRED_COMMANDS.filter((name) => name !== "provider");
     expect(familyViolations(withoutProvider)).toContain("missing provider");
-    expect(familyViolations(withoutProvider)).toContain("count 41 != 42");
+    expect(familyViolations(withoutProvider)).toContain("count 42 != 43");
   });
 
   test("the help-entry mutant names the missing entry", () => {

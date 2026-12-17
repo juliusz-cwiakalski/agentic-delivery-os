@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-VERIFY-CHANGE-AND-EXIT-TAXONOMY
 status: Current
 created: 2026-10-31
-last_updated: 2026-12-10
+last_updated: 2026-12-16
 owners: ["engineering"]
 service: delivery-os
-summary: "The `verify` command family: ledger-only `verify change` verification against a change's declared full or LITE phase set, a declaration-plus-registry overlay with per-phase precedence, the eleven-token delivery result vocabulary and its total projection/derivation taxonomy, one total exit taxonomy with the documented state-unverified divergence, the additive verify.ledger.incomplete identity beside reused lint.* and state.* identities, the `verify.gates.*` (including the narrowed-scope refusal) and `verify.deploy.*` rows of the sibling verify surfaces, a deterministic classification summary, and the non-zero guarantee for incomplete or unverifiable deliveries."
+summary: "The `verify` command family: ledger-only `verify change` verification against a change's declared full or LITE phase set, a declaration-plus-registry overlay with per-phase precedence, the eleven-token delivery result vocabulary and its total projection/derivation taxonomy, one total exit taxonomy with the documented state-unverified divergence, the additive verify.ledger.incomplete identity beside reused lint.* and state.* identities, the `verify.gates.*` (including the narrowed-scope refusal) and `verify.deploy.*` rows of the sibling verify surfaces, a deterministic classification summary, and the non-zero guarantee for incomplete or unverifiable deliveries, with the recorded-obligation definition-of-done proof statuses read by the workflow guarded path rather than by this ledger-only check."
 links:
-  related_changes: ["GH-172", "GH-174", "GH-177", "GH-179", "GH-183", "GH-178", "GH-222", "GH-221", "GH-225", "GH-233", "GH-235", "GH-239", "GH-300", "GH-338", "GH-349", "GH-436", "GH-437"]
+  related_changes: ["GH-172", "GH-174", "GH-177", "GH-179", "GH-183", "GH-178", "GH-222", "GH-221", "GH-225", "GH-233", "GH-235", "GH-239", "GH-300", "GH-338", "GH-349", "GH-436", "GH-437", "GH-438"]
   related_decisions: ["ADR-0003", "TDR-0005", "TDR-0032"]
   contracts:
     - "packages/core/src/contracts/delivery-result.ts"
@@ -20,6 +20,8 @@ links:
 ## Overview
 
 `verify change <ref>` answers one question without mutating anything: is the declared phase ledger for this change complete, and if not, which result does the delivery classify into? It reads the change's committed pm-notes declaration (which supplies the effective variant and declared phase state), reads the delivery registry's verified `phase.transition` history when one exists, merges the two evidence sources per phase, and classifies the outcome through the eleven-token delivery-result vocabulary.
+
+The command stays ledger-only: it reads the declared phase ledger and the verified transition history and does not evaluate recorded obligation runs, waivers or the evidence vault. The definition-of-done proof view over recorded `gate.run` obligation statuses is the workflow `dod` guard and `brief change` surface ([Workflow Family](feature-workflow-family.md), [Brief](feature-brief.md)); a fresh `PASS` on the current merge candidate with an available evidence body and attempted base leg, or an authorized unexpired `WAIVED` exception, is required there and is never inferred from a complete ledger.
 
 The command is ledger-only and read-only. It performs no mutation, acquires no fence, calls no tracker, PR, CI, or network provider, and spawns no process. An incomplete or unverifiable ledger is a failure: only a fully completed declared variant produces a success envelope and exit `0`; every other outcome is a single error-only envelope with a non-zero exit. Closeout is a separate mutating surface: verify change does not import or compose the closeout engine, the git branch/checkout seam, or provider write operations, and its read-only guarantees are unchanged.
 
@@ -121,7 +123,7 @@ For a dispatch comparison, the independent tracker baseline for an open request 
 
 At the adapter/port boundary, the harness-neutral classifier projects its closed outcomes onto existing taxonomy rows: a spawn refusal projects `noop-lane-permission`, a timeout projects `max-restarts`, completion projects `finished` (or `partial` on a tool failure), premature end projects `partial`, and a failure projects `failed`. These are the shared taxonomy tokens; there is no dispatch-session-class completion token. The projection is lossy on the token alone: premature end and a completed run with a reported tool failure both render `partial`, so the harness outcome field is authoritative for disambiguation. From the harness path, `noop-lane-permission` means the spawn was refused before a session existed, not a lane-permission policy verdict. The mapping is declared once in the harness contracts and the derivation class is read from this taxonomy; adapters normalize evidence and never classify. The harness surface is described in [Harness Adapters](feature-harness-adapters.md).
 
-`finished` means the declared variant's ledger is complete. It is a necessary, not sufficient, condition for merge: commit, CI, push-parity, owner-gate, and squash-preflight evidence are the separate responsibilities of [Verify Gates](feature-verify-gates.md), so a complete ledger never substitutes for merge gates.
+`finished` means the declared variant's ledger is complete. It is a necessary, not sufficient, condition for merge: commit, CI, push-parity, owner-gate, squash-preflight and the recorded obligation-evidence statuses are the separate responsibilities of [Verify Gates](feature-verify-gates.md) and the workflow `dod` guard ([Workflow Family](feature-workflow-family.md)), so a complete ledger never substitutes for merge gates.
 
 ### Exit taxonomy
 
@@ -319,6 +321,7 @@ The success envelope's structured tuple and the failure summary are the observab
 | Delivery result enum | The eleven bash-era tokens adopted as the single typed vocabulary for delivery outcomes. |
 | Exit taxonomy | The total mapping from a result token to a projection class and the CLI's `{0, 1, 2}` exit. |
 | Verify versus lint | Verify assesses delivery evidence against the declared ledger; lint validates document conformance. Lint output never substitutes for verify. |
+| Recorded obligation status | The `gate.run` status (fresh `PASS` with an available evidence body and attempted base leg, or authorized unexpired `WAIVED`) that the workflow `dod` guard and `brief change` read; `verify change` remains ledger-only. |
 | Change variant | The declared lifecycle shape: `full` (eleven canonical phases) or `lite` (pinned six); absence means `full`. |
 | Overlay precedence | Per-phase rule: the registry decides a phase it mentions; the declaration decides the rest. |
 | Presence-tolerant read | A verified registry read that treats an absent per-change record as no evidence rather than a key-set failure. |

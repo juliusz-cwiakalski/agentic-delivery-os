@@ -28,6 +28,7 @@ const APPENDED_FAMILIES = [
   "review",
   "obligation",
   "message",
+  "evidence",
   "doctor",
 ] as const;
 
@@ -35,7 +36,7 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
   test("the five families join in the declared order and phase retires", () => {
     // 1. The final 39-family state, in the declared order (DEC-29: the last
     //    member after PH-09 is `review`; the retired phase family is absent).
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(42);
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(43);
     expect(PROMPT_REQUIRED_COMMANDS).not.toContain("phase");
     expect(PROMPT_REQUIRED_COMMANDS[32]).toBe("contract");
     expect(PROMPT_REQUIRED_COMMANDS[33]).toBe("preflight");
@@ -46,10 +47,12 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
     expect(PROMPT_REQUIRED_COMMANDS[38]).toBe("review");
     expect(PROMPT_REQUIRED_COMMANDS[39]).toBe("obligation");
     expect(PROMPT_REQUIRED_COMMANDS[40]).toBe("message");
-    expect(PROMPT_REQUIRED_COMMANDS[41]).toBe("doctor");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("review");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("obligation");
-    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("message");
+    expect(PROMPT_REQUIRED_COMMANDS[41]).toBe("evidence");
+    expect(PROMPT_REQUIRED_COMMANDS[42]).toBe("doctor");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-5)).toBe("review");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-4)).toBe("obligation");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-3)).toBe("message");
+    expect(PROMPT_REQUIRED_COMMANDS.at(-2)).toBe("evidence");
     expect(PROMPT_REQUIRED_COMMANDS.at(-1)).toBe("doctor");
 
     // 2. The pre-change set is the base less `phase` and the six appended
@@ -73,14 +76,16 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
     expect(source).toContain('"review",');
     expect(source).toContain('"obligation",');
     expect(source).toContain('"message",');
+    expect(source).toContain('"evidence",');
     expect(source).toContain('"doctor",');
     const inventory = JSON.parse(read("tests/fixtures/help-guide/coverage.json")) as {
       readonly commands: readonly string[];
       readonly referencePages: readonly string[];
     };
-    expect(inventory.commands).toHaveLength(42);
-    expect(inventory.commands.at(-3)).toBe("obligation");
-    expect(inventory.commands.at(-2)).toBe("message");
+    expect(inventory.commands).toHaveLength(43);
+    expect(inventory.commands.at(-4)).toBe("obligation");
+    expect(inventory.commands.at(-3)).toBe("message");
+    expect(inventory.commands.at(-2)).toBe("evidence");
     expect(inventory.commands.at(-1)).toBe("doctor");
     const baseline = JSON.parse(read("tests/fixtures/entrypoint/alias-baseline.json")) as {
       readonly captureProvenanceNote: string;
@@ -93,7 +98,12 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
     expect(baseline.cells.help.stdout).toContain("  review  ");
     expect(baseline.cells.help.stdout).toContain("  obligation  ");
     expect(baseline.cells.help.stdout).toContain("  message  ");
+    expect(baseline.cells.help.stdout).toContain("  evidence  ");
     expect(baseline.cells.help.stdout).toContain("  doctor  ");
+    expect(baseline.captureProvenanceNote).toContain("forty-two-family set");
+    expect(baseline.captureProvenanceNote).toContain("`evidence` line");
+    expect(baseline.captureProvenanceNote).toContain("forty-three-family set");
+    expect(baseline.captureProvenanceNote).toContain("`doctor` line");
     expect(baseline.captureProvenanceNote).toContain("thirty-five-family set");
     expect(baseline.captureProvenanceNote).toContain("thirty-six-family set");
     expect(baseline.captureProvenanceNote).toContain("thirty-seven-family set");
@@ -121,6 +131,8 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
       "workflow",
       "review",
       "obligation",
+      "message",
+      "evidence",
     ]) {
       const page = read(`${M6_ROOT}/${name}.md`);
       expect(page).toContain("--help");
@@ -138,6 +150,9 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
     expect(inventory.referencePages).toContain(`${M6_ROOT}/workflow.md`);
     expect(inventory.referencePages).toContain(`${M6_ROOT}/review.md`);
     expect(inventory.referencePages).toContain(`${M6_ROOT}/obligation.md`);
+    expect(registry).toContain(`${M6_ROOT}/evidence.md`);
+    expect(inventory.referencePages).toContain(`${M6_ROOT}/message.md`);
+    expect(inventory.referencePages).toContain(`${M6_ROOT}/evidence.md`);
     expect(inventory.referencePages).toContain(
       "doc/planning/oss-tooling/milestones/m1/commands/doctor.md",
     );
@@ -154,6 +169,7 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
     expect(paths).toContain("review");
     expect(paths).toContain("obligation");
     expect(paths).toContain("message");
+    expect(paths).toContain("evidence");
     expect(paths).toContain("doctor");
     const preflightEntry = allHelpEntries().find((entry) => entry.path.join(" ") === "preflight");
     expect(preflightEntry?.seeAlso).toEqual([`${M6_ROOT}/preflight.md`]);
@@ -167,6 +183,10 @@ describe("TC-INV-004 contract, preflight, context, step and workflow join the pr
     expect(reviewEntry?.seeAlso).toEqual([`${M6_ROOT}/review.md`]);
     const obligationEntry = allHelpEntries().find((entry) => entry.path.join(" ") === "obligation");
     expect(obligationEntry?.seeAlso).toEqual([`${M6_ROOT}/obligation.md`]);
+    const messageEntry = allHelpEntries().find((entry) => entry.path.join(" ") === "message");
+    expect(messageEntry?.seeAlso).toEqual([`${M6_ROOT}/message.md`]);
+    const evidenceEntry = allHelpEntries().find((entry) => entry.path.join(" ") === "evidence");
+    expect(evidenceEntry?.seeAlso).toEqual([`${M6_ROOT}/evidence.md`]);
     const doctorEntry = allHelpEntries().find((entry) => entry.path.join(" ") === "doctor");
     expect(doctorEntry?.seeAlso).toEqual([
       "doc/planning/oss-tooling/milestones/m1/commands/doctor.md",

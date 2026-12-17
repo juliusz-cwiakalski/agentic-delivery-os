@@ -9,6 +9,7 @@
  */
 import {
   type BundleReadReport,
+  type ChangeBriefDefinitionOfDone,
   changeBriefProjection,
   type OwnerAddOnReport,
   projectBrief,
@@ -66,6 +67,10 @@ export type ChangeBriefRuntime = {
   readonly ownerAddOns?: (
     changeRef: string,
   ) => Promise<OwnerAddOnReport | undefined> | OwnerAddOnReport | undefined;
+  /** The definition-of-done obligation proof view (GH-438 AC-07); absent adds no lines. */
+  readonly readDefinitionOfDone?: (
+    changeRef: string,
+  ) => Promise<ChangeBriefDefinitionOfDone | undefined> | ChangeBriefDefinitionOfDone | undefined;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -102,6 +107,7 @@ const changeHandler = async (
   const handover = runtime.handover(ref);
   const readTelemetry = runtime.readTelemetry?.(ref);
   const ownerAddOns = await runtime.ownerAddOns?.(ref);
+  const definitionOfDone = await runtime.readDefinitionOfDone?.(ref);
   return {
     data: changeBriefProjection({
       document: read.document,
@@ -110,6 +116,7 @@ const changeHandler = async (
       ...(handover === undefined ? {} : { handover }),
       ...(readTelemetry === undefined ? {} : { readTelemetry }),
       ...(ownerAddOns === undefined ? {} : { ownerAddOns }),
+      ...(definitionOfDone === undefined ? {} : { definitionOfDone }),
     }),
   };
 };

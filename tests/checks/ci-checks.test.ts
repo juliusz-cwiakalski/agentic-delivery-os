@@ -7,10 +7,22 @@
  */
 import { describe, expect, test } from "bun:test";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { readCiWorkflowJobNames } from "../../packages/adapters/src/file/ci-workflow";
 import {
   scanText as scanBindingness,
   validate as validateBindingness,
@@ -34,6 +46,7 @@ import { validate as validateSeatBinding } from "../../scripts/checks/harness-se
 import { validate as validatePins } from "../../scripts/checks/pin-equality";
 import { validate as validateScriptSurface } from "../../scripts/checks/script-surface";
 import {
+  classifyAuditOutput,
   evaluateReport,
   loadAccepted,
   validateFixture,
@@ -178,6 +191,67 @@ describe("vulnerability gate", () => {
   test("the committed lockfile has no high/critical advisories", () => {
     expect(validateVulnerabilities(ROOT)).toEqual([]);
   }, 240_000);
+
+  test("classification helper treats a recognized moderate-only report at non-zero exit clean and fails closed on non-report JSON, non-JSON and high/critical advisories", () => {
+    const moderateOnly = JSON.stringify({
+      metadata: {
+        vulnerabilities: { info: 0, low: 0, moderate: 1, high: 0, critical: 0 },
+      },
+      advisories: {
+        "1253088": {
+          severity: "moderate",
+          module_name: "semver",
+          title: "semver vulnerable to Regular Expression Denial of Service",
+        },
+      },
+    });
+    const clean = classifyAuditOutput(moderateOnly, 1, "", []);
+    expect(clean).toEqual([]);
+    expect(clean.some((message) => message.includes("without a parseable finding"))).toBe(false);
+
+    for (const nonReport of ["{}", "[]", JSON.stringify({ metadata: { vulnerabilities: {} } })]) {
+      const failures = classifyAuditOutput(nonReport, 1, "", []);
+      expect(failures.length, nonReport).toBeGreaterThan(0);
+      expect(
+        failures.some(
+          (message) =>
+            message.includes("not recognized") || message.includes("without a parseable finding"),
+        ),
+        nonReport,
+      ).toBe(true);
+    }
+    const nonNumeric = JSON.stringify({ metadata: { vulnerabilities: { high: "0" } } });
+    expect(classifyAuditOutput(nonNumeric, 1, "", []).length).toBeGreaterThan(0);
+
+    const nonJson = classifyAuditOutput("not json at all", 1, "audit crashed", []);
+    expect(nonJson.some((message) => message.includes("not JSON"))).toBe(true);
+
+    for (const severity of ["high", "critical"]) {
+      const report = JSON.stringify({
+        metadata: {
+          vulnerabilities: {
+            info: 0,
+            low: 0,
+            moderate: 0,
+            high: severity === "high" ? 1 : 0,
+            critical: severity === "critical" ? 1 : 0,
+          },
+        },
+        advisories: {
+          "1001": {
+            severity,
+            module_name: "example-package",
+            title: "Prototype pollution in example-package",
+          },
+        },
+      });
+      const failures = classifyAuditOutput(report, 1, "", []);
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toContain("example-package");
+      expect(failures[0]).toContain(severity);
+      expect(failures[0]).toContain("Prototype pollution in example-package");
+    }
+  });
 
   test("a fixture advisory makes the gate fail", () => {
     const failures = validateFixture(ROOT);
@@ -758,7 +832,7 @@ describe("GH-172 CI binding", () => {
     for (const check of NEW_CHECKS) expect(job).toContain(check);
   });
 
-  test("TS_JOBS is unchanged and no new job id appears", () => {
+  test("TS_JOBS lists eighteen jobs including ts-retired-checks", () => {
     expect(TS_JOBS).toEqual([
       "ts-fresh-clone",
       "ts-invariants",
@@ -777,6 +851,7 @@ describe("GH-172 CI binding", () => {
       "ts-commitlint",
       "ts-forbidden-literals",
       "ts-namespace-tree",
+      "ts-retired-checks",
     ]);
     const workflow = parseYaml(readFileSync(join(ROOT, CI_PATH), "utf8")) as {
       jobs?: Record<string, unknown>;
@@ -1014,4 +1089,461 @@ describe("GH-422 seat-binding invariant binding", () => {
       rmSync(directory, { recursive: true, force: true });
     }
   });
+});
+
+const RETIRED_CHECK_JOB = "ts-retired-checks";
+const RETIRED_CHECK_NAME = "TS retired-surface invariants";
+const RETIRED_PHASE_SCRIPT = "scripts/checks/retired-phase-callers.ts";
+const RETIRED_CONSUMER_SCRIPT = "scripts/checks/retired-consumer-inventory.ts";
+const RETIRED_PHASE_COMMAND = `bun run ${RETIRED_PHASE_SCRIPT}`;
+const RETIRED_CONSUMER_COMMAND = `bun run ${RETIRED_CONSUMER_SCRIPT}`;
+const PIN_FIXTURE = "tests/fixtures/pins/workflow-topology.json";
+
+type CiStep = {
+  readonly name?: string;
+  readonly uses?: string;
+  readonly run?: string;
+  readonly with?: Record<string, unknown>;
+};
+
+type CiJob = {
+  readonly name?: string;
+  readonly permissions?: Record<string, unknown>;
+  readonly "continue-on-error"?: unknown;
+  readonly if?: unknown;
+  readonly steps?: readonly CiStep[];
+};
+
+type WorkflowDocument = {
+  readonly jobs?: Readonly<Record<string, CiJob>>;
+};
+
+type WorkflowPinDocument = {
+  readonly workflows: Readonly<
+    Record<string, { readonly jobs: readonly string[]; readonly triggers: readonly string[] }>
+  >;
+  readonly checkNames: Readonly<Record<string, readonly string[]>>;
+};
+
+const parseCiWorkflow = (root: string): WorkflowDocument =>
+  parseYaml(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")) as WorkflowDocument;
+
+const workflowJobsOf = (root: string): readonly string[] =>
+  Object.keys(parseCiWorkflow(root).jobs ?? {}).sort();
+
+const pinDocumentOf = (root: string): WorkflowPinDocument =>
+  JSON.parse(readFileSync(join(root, PIN_FIXTURE), "utf8")) as WorkflowPinDocument;
+
+const pinCheckNamesOf = (root: string, file: string): readonly string[] => {
+  const source = readFileSync(join(root, file), "utf8");
+  return [...source.matchAll(/^(?:describe|test)\("([^"]+)"/gm)].map((match) => match[1] ?? "");
+};
+
+const runLinesOf = (job: CiJob): readonly string[] =>
+  (job.steps ?? []).flatMap((step) =>
+    (step.run ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0),
+  );
+
+describe("CI job battery", () => {
+  const CI_BATTERY: ReadonlyArray<{
+    readonly jobId: string;
+    readonly commands: readonly string[];
+  }> = [
+    { jobId: "ts-typecheck", commands: ["pnpm typecheck"] },
+    { jobId: "ts-test", commands: ["pnpm test"] },
+    { jobId: "ts-invariants", commands: ["bun run scripts/checks/ci-topology.ts"] },
+    { jobId: "ts-aggregate", commands: ["pnpm check"] },
+    {
+      jobId: RETIRED_CHECK_JOB,
+      commands: [RETIRED_PHASE_COMMAND, RETIRED_CONSUMER_COMMAND],
+    },
+  ];
+
+  test("the exact job battery is present once with its AC-03 run lines and no other job changed", () => {
+    const workflow = parseCiWorkflow(ROOT);
+    const jobs = workflow.jobs ?? {};
+    const ids = Object.keys(jobs);
+    for (const entry of CI_BATTERY) {
+      expect(
+        ids.filter((id) => id === entry.jobId),
+        entry.jobId,
+      ).toHaveLength(1);
+      const job = jobs[entry.jobId];
+      expect(job, entry.jobId).toBeDefined();
+      if (job === undefined) continue;
+      const runLines = runLinesOf(job);
+      for (const command of entry.commands) {
+        expect(runLines, `${entry.jobId}: ${command}`).toContain(command);
+      }
+    }
+    expect(TS_JOBS).toHaveLength(18);
+    expect(TS_JOBS).toContain(RETIRED_CHECK_JOB);
+    expect(BASH_JOBS).toHaveLength(7);
+    expect(ids).toHaveLength(25);
+    expect([...ids].sort()).toEqual([...TS_JOBS, ...BASH_JOBS].sort());
+    const retiredRun = (jobs[RETIRED_CHECK_JOB]?.steps ?? [])
+      .map((step) => step.run ?? "")
+      .find((run) => run.includes(RETIRED_PHASE_COMMAND) && run.includes(RETIRED_CONSUMER_COMMAND));
+    expect(retiredRun).toBeDefined();
+    if (retiredRun !== undefined) {
+      const direct = retiredRun.split("\n").map((line) => line.trim());
+      expect(direct).toContain(RETIRED_PHASE_COMMAND);
+      expect(direct).toContain(RETIRED_CONSUMER_COMMAND);
+    }
+  });
+
+  test("the new job keeps its pinned action shape, least privilege, direct run line and unique display name", () => {
+    const workflow = parseCiWorkflow(ROOT);
+    const jobs = workflow.jobs ?? {};
+    const job = jobs[RETIRED_CHECK_JOB];
+    expect(job).toBeDefined();
+    if (job === undefined) return;
+    expect(job.name).toBe(RETIRED_CHECK_NAME);
+    const displayNames = Object.values(jobs)
+      .map((entry) => entry.name)
+      .filter((name): name is string => typeof name === "string");
+    expect(displayNames.filter((name) => name === RETIRED_CHECK_NAME)).toHaveLength(1);
+    expect(job.permissions).toEqual({ contents: "read" });
+    expect(job["continue-on-error"]).toBeUndefined();
+    const steps = job.steps ?? [];
+    const checkout = steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+    expect(checkout?.uses).toBe("actions/checkout@11d5960a326750d5838078e36cf38b85af677262");
+    expect(String(checkout?.with?.["fetch-depth"])).toBe("0");
+    const setupBun = steps.find((step) => step.uses?.startsWith("oven-sh/setup-bun@"));
+    expect(setupBun?.uses).toBe("oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6");
+    expect(setupBun?.with?.["bun-version"]).toBe("${{ env.BUN_VERSION }}");
+    const setupPnpm = steps.find((step) => step.uses?.startsWith("pnpm/action-setup@"));
+    expect(setupPnpm?.uses).toBe("pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320");
+    expect(runLinesOf(job)).toContain("pnpm install --frozen-lockfile");
+    expect(runLinesOf(job)).toContain(RETIRED_PHASE_COMMAND);
+    expect(runLinesOf(job)).toContain(RETIRED_CONSUMER_COMMAND);
+    const text = readFileSync(join(ROOT, CI_PATH), "utf8");
+    const block = jobBlock(text, RETIRED_CHECK_JOB);
+    expect(block.length).toBeGreaterThan(0);
+    for (const bypass of ["continue-on-error", "|| true", "set +e", "if: always()", "exit 0"]) {
+      expect(block, bypass).not.toContain(bypass);
+    }
+    expect(scanBindingness(text)).toEqual([]);
+  });
+
+  test("the pin fixture, checkNames and preflight and verify-gates job names carry the twenty-five-job set", () => {
+    const pin = pinDocumentOf(ROOT);
+    const ciPin = pin.workflows["ci.yml"];
+    expect(ciPin).toBeDefined();
+    if (ciPin === undefined) return;
+    const liveJobs = workflowJobsOf(ROOT);
+    expect(liveJobs).toHaveLength(25);
+    expect([...ciPin.jobs].sort()).toEqual(liveJobs);
+    expect(ciPin.jobs).toContain(RETIRED_CHECK_JOB);
+    const pinnedCheckNames = pin.checkNames["tests/checks/ci-checks.test.ts"] ?? [];
+    expect(pinnedCheckNames).toHaveLength(13);
+    expect(pinCheckNamesOf(ROOT, "tests/checks/ci-checks.test.ts")).toEqual([...pinnedCheckNames]);
+    const workflow = parseCiWorkflow(ROOT);
+    const jobs = workflow.jobs ?? {};
+    const gateNames: string[] = [];
+    for (const [id, job] of Object.entries(jobs)) {
+      gateNames.push(id);
+      if (typeof job.name === "string") gateNames.push(job.name);
+    }
+    expect(gateNames).toContain(RETIRED_CHECK_JOB);
+    expect(gateNames).toContain(RETIRED_CHECK_NAME);
+    const expectedJobs = readCiWorkflowJobNames({
+      baseDirectory: ROOT,
+      fs: {
+        exists: (path) => existsSync(path),
+        readText: (path) => readFileSync(path, "utf8"),
+      },
+    });
+    expect(expectedJobs.outcome).toBe("read");
+    expect(expectedJobs.names).toHaveLength(25);
+    expect(expectedJobs.names).toContain(RETIRED_CHECK_NAME);
+    expect(expectedJobs.names).not.toContain(RETIRED_CHECK_JOB);
+  });
+});
+
+type NamedMutationCheck = {
+  readonly id: string;
+  readonly kind: "script" | "suite";
+  readonly filter?: string;
+};
+
+type MutationFault = {
+  readonly name: string;
+  readonly mutate: (root: string) => void;
+  readonly expectedRed: Readonly<Record<string, string>>;
+};
+
+const MUTATION_NESTED_GUARD = "GH467_MUTATION_BATTERY";
+
+const nestedMutationBattery = (): boolean => process.env[MUTATION_NESTED_GUARD] === "1";
+
+const makeRetiredBatteryTree = (mutate: (root: string) => void): string => {
+  const scratch = join(ROOT, "tmp", "tmpdir");
+  mkdirSync(scratch, { recursive: true });
+  const root = mkdtempSync(join(scratch, "retired-battery-"));
+  try {
+    const symlinked = new Set(["doc", "node_modules", ".git"]);
+    for (const entry of readdirSync(ROOT)) {
+      if (entry === "tmp") continue;
+      const source = join(ROOT, entry);
+      const target = join(root, entry);
+      if (symlinked.has(entry)) {
+        symlinkSync(source, target);
+      } else if (entry === "packages") {
+        cpSync(source, target, {
+          recursive: true,
+          filter: (path) => !path.includes("/dist"),
+        });
+      } else {
+        cpSync(source, target, { recursive: true });
+      }
+    }
+    mkdirSync(join(root, "tmp", "tmpdir"), { recursive: true });
+    mutate(root);
+    return root;
+  } catch (error: unknown) {
+    rmSync(root, { recursive: true, force: true });
+    throw error;
+  }
+};
+
+const runNamedMutationCheck = (
+  root: string,
+  check: NamedMutationCheck,
+): { readonly status: number | null; readonly output: string } => {
+  const arguments_ =
+    check.kind === "script"
+      ? ["run", check.id]
+      : ["test", check.id, ...(check.filter === undefined ? [] : ["-t", check.filter])];
+  const result = spawnSync("bun", arguments_, {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, [MUTATION_NESTED_GUARD]: "1" },
+  });
+  const error = result.error instanceof Error ? result.error.message : "";
+  return {
+    status: result.status,
+    output: `${result.stdout ?? ""}${result.stderr ?? ""}${error}`,
+  };
+};
+
+const assertMutationGreen = (root: string, check: NamedMutationCheck): void => {
+  const result = runNamedMutationCheck(root, check);
+  expect(result.status, `${check.id} must stay green: ${result.output}`).toBe(0);
+  if (check.kind === "suite") {
+    expect(result.output, check.id).toContain("pass");
+  }
+};
+
+const mutateFault1 = (root: string): void => {
+  const fixture = join(root, "tests/checks/live-phase-caller-fixture.ts");
+  const composer = "createProduction" + "Composer";
+  const call = 'run(["ph' + 'ase", "comp' + 'lete", "GH-436"])';
+  writeFileSync(
+    fixture,
+    `import { ${composer} } from "x";\nconst call = ${call};\nexport { call };\n`,
+  );
+};
+
+const mutateFault2 = (root: string): void => {
+  const path = join(root, ".github/workflows/ci.yml");
+  const text = readFileSync(path, "utf8");
+  const removed = text.replace(jobBlock(text, RETIRED_CHECK_JOB), "");
+  expect(removed).not.toContain(`  ${RETIRED_CHECK_JOB}:`);
+  writeFileSync(path, removed);
+};
+
+const mutateFault3 = (root: string): void => {
+  const path = join(root, "package.json");
+  const manifest = JSON.parse(readFileSync(path, "utf8")) as {
+    scripts?: Record<string, string>;
+  };
+  const chain = manifest.scripts?.check ?? "";
+  const mutated = chain.replace(` && ${RETIRED_PHASE_COMMAND}`, "");
+  expect(mutated).not.toBe(chain);
+  if (manifest.scripts !== undefined) manifest.scripts.check = mutated;
+  writeFileSync(path, JSON.stringify(manifest, null, 2));
+};
+
+const mutateFault4 = (root: string): void => {
+  unlinkSync(join(root, "scripts/ceo-loop.sh"));
+};
+
+const mutateFault5 = (root: string): void => {
+  const path = join(root, "packages/adapters/src/file/capsule.ts");
+  const source = readFileSync(path, "utf8");
+  const mutated = source.replaceAll("CAPSULE_SCHEMA_ID", "CAPSULE_V2_SCHEMA_ID");
+  expect(mutated).not.toContain("CAPSULE_SCHEMA_ID");
+  writeFileSync(path, mutated);
+};
+
+const NAMED_MUTATION_CHECKS: readonly NamedMutationCheck[] = [
+  { id: RETIRED_PHASE_SCRIPT, kind: "script" },
+  { id: RETIRED_CONSUMER_SCRIPT, kind: "script" },
+  { id: "scripts/checks/ci-topology.ts", kind: "script" },
+  { id: "tests/checks/retired-phase-callers.test.ts", kind: "suite" },
+  { id: "tests/checks/retired-consumer-inventory.test.ts", kind: "suite" },
+  { id: "tests/checks/ci-checks.test.ts", kind: "suite" },
+  { id: "tests/structure/ci-topology-pin.test.ts", kind: "suite" },
+  { id: "tests/checks/merge-suite-discovery.test.ts", kind: "suite" },
+  {
+    id: "tests/checks/namespace-gate-binding.test.ts",
+    kind: "suite",
+    filter: "^(?!.*both arms exit green).*",
+  },
+  {
+    id: "tests/checks/privacy-ci-wiring.test.ts",
+    kind: "suite",
+    filter:
+      "the live workflow invokes the guard by name|the aggregate check string is byte-unchanged",
+  },
+  { id: "tests/checks/license-ci-binding.test.ts", kind: "suite" },
+  { id: "tests/checks/id-prefix-register-binding.test.ts", kind: "suite" },
+  { id: "tests/checks/ci-wiring.test.ts", kind: "suite" },
+  { id: "tests/gate/changeset-precheck-wiring.test.ts", kind: "suite" },
+  { id: "tests/checks/milestone-workflow.test.ts", kind: "suite" },
+  { id: "tests/checks/milestone-gate.test.ts", kind: "suite" },
+  { id: "tests/gate/gate-wiring-invariants.test.ts", kind: "suite" },
+  { id: "tests/checks/doc-conformance.test.ts", kind: "suite" },
+];
+
+const exerciseFault = (fault: MutationFault): void => {
+  const root = makeRetiredBatteryTree(fault.mutate);
+  try {
+    const outcomes = NAMED_MUTATION_CHECKS.map((check) => ({
+      check,
+      ...runNamedMutationCheck(root, check),
+    }));
+    const expectedRedIds = Object.keys(fault.expectedRed).sort();
+    const actualRedIds = outcomes
+      .filter((outcome) => outcome.status !== 0)
+      .map((outcome) => outcome.check.id)
+      .sort();
+    const unexpectedRed = actualRedIds.filter((id) => !expectedRedIds.includes(id));
+    const missingRed = expectedRedIds.filter((id) => !actualRedIds.includes(id));
+    expect(unexpectedRed, `${fault.name}: unexpected red checks`).toEqual([]);
+    expect(missingRed, `${fault.name}: expected red checks`).toEqual([]);
+    expect(actualRedIds, `${fault.name}: exact red set`).toEqual(expectedRedIds);
+    for (const id of expectedRedIds) {
+      const outcome = outcomes.find((entry) => entry.check.id === id);
+      expect(outcome, `${fault.name}: missing outcome for ${id}`).toBeDefined();
+      if (outcome === undefined) continue;
+      expect(outcome.status, `${fault.name}: ${id} must fail with its diagnostic`).not.toBe(0);
+      expect(outcome.output, `${fault.name}: ${id} diagnostic`).toContain(
+        fault.expectedRed[id] ?? "",
+      );
+    }
+    for (const outcome of outcomes) {
+      if (expectedRedIds.includes(outcome.check.id)) continue;
+      expect(
+        outcome.status,
+        `${fault.name}: ${outcome.check.id} must stay green: ${outcome.output}`,
+      ).toBe(0);
+      if (outcome.check.kind === "suite") {
+        expect(outcome.output, `${fault.name}: ${outcome.check.id}`).toContain("pass");
+      }
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+};
+
+const RETIRED_PHASE_SUITE_ID = "tests/checks/retired-phase-callers.test.ts";
+const RETIRED_CONSUMER_SUITE_ID = "tests/checks/retired-consumer-inventory.test.ts";
+
+describe("retired-surface mutation battery", () => {
+  test("the unmutated temporary copy stays green for every named check", () => {
+    if (nestedMutationBattery()) return;
+    const root = makeRetiredBatteryTree(() => undefined);
+    try {
+      for (const check of NAMED_MUTATION_CHECKS) assertMutationGreen(root, check);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 240_000);
+
+  test("fault 1 re-adds a live phase caller to a production-composed test fixture", () => {
+    if (nestedMutationBattery()) return;
+    exerciseFault({
+      name: "fault 1",
+      mutate: mutateFault1,
+      expectedRed: {
+        [RETIRED_PHASE_SCRIPT]:
+          "tests/checks/live-phase-caller-fixture.ts: the production-composed test invokes the retired phase family",
+        [RETIRED_PHASE_SUITE_ID]: "live-phase-caller-fixture.ts",
+      },
+    });
+  }, 240_000);
+
+  test("fault 2 removes the ts-retired-checks job from the temporary workflow copy", () => {
+    if (nestedMutationBattery()) return;
+    exerciseFault({
+      name: "fault 2",
+      mutate: mutateFault2,
+      expectedRed: {
+        "scripts/checks/ci-topology.ts": "required TypeScript job ts-retired-checks is missing",
+        "tests/checks/ci-checks.test.ts": "ts-retired-checks",
+        "tests/structure/ci-topology-pin.test.ts": "ci.yml: job ts-retired-checks is missing",
+        "tests/checks/merge-suite-discovery.test.ts": "ts-retired-checks",
+        "tests/checks/namespace-gate-binding.test.ts":
+          "required TypeScript job ts-retired-checks is missing",
+        "tests/checks/privacy-ci-wiring.test.ts": "job set changed",
+        "tests/checks/license-ci-binding.test.ts":
+          "required TypeScript job ts-retired-checks is missing",
+        "tests/checks/id-prefix-register-binding.test.ts":
+          "required TypeScript job ts-retired-checks is missing",
+        "tests/checks/ci-wiring.test.ts": "Expected length: 25",
+        "tests/gate/changeset-precheck-wiring.test.ts": "ts-retired-checks",
+        "tests/checks/milestone-workflow.test.ts":
+          "required TypeScript job ts-retired-checks is missing",
+        "tests/checks/doc-conformance.test.ts": "the ci.yml job set is not twenty-five jobs",
+      },
+    });
+  }, 240_000);
+
+  test("fault 3 removes the retired-phase check from the package.json check chain", () => {
+    if (nestedMutationBattery()) return;
+    exerciseFault({
+      name: "fault 3",
+      mutate: mutateFault3,
+      expectedRed: {
+        "tests/checks/ci-checks.test.ts": "retired-phase-callers.ts",
+        "tests/checks/privacy-ci-wiring.test.ts": "retired-phase-callers.ts",
+        "tests/checks/license-ci-binding.test.ts": "retired-phase-callers.ts",
+        "tests/checks/milestone-gate.test.ts": "Expected: true",
+        "tests/gate/gate-wiring-invariants.test.ts": "retired-phase-callers.ts",
+        "tests/gate/changeset-precheck-wiring.test.ts": "Expected: 21",
+      },
+    });
+  }, 240_000);
+
+  test("fault 4 removes the documented ceo-loop.sh fallback from the temporary tree copy", () => {
+    if (nestedMutationBattery()) return;
+    exerciseFault({
+      name: "fault 4",
+      mutate: mutateFault4,
+      expectedRed: {
+        [RETIRED_CONSUMER_SCRIPT]: "scripts/ceo-loop.sh: the documented fallback is missing",
+        [RETIRED_PHASE_SCRIPT]: "scripts/ceo-loop.sh: the documented fallback is missing",
+        [RETIRED_CONSUMER_SUITE_ID]: "scripts/ceo-loop.sh",
+        [RETIRED_PHASE_SUITE_ID]: "scripts/ceo-loop.sh",
+      },
+    });
+  }, 240_000);
+
+  test("fault 5 regresses the v3 envelope writer to v2-only in the temporary copy", () => {
+    if (nestedMutationBattery()) return;
+    exerciseFault({
+      name: "fault 5",
+      mutate: mutateFault5,
+      expectedRed: {
+        [RETIRED_CONSUMER_SCRIPT]:
+          "packages/adapters/src/file/capsule.ts: the envelope writer no longer declares the v3 schema id",
+        [RETIRED_CONSUMER_SUITE_ID]: "the envelope writer no longer declares the v3 schema id",
+      },
+    });
+  }, 240_000);
 });

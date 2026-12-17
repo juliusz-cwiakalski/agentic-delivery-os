@@ -321,11 +321,12 @@ fact refuses `queue.precondition.unmet` with reason `owner-hold` before the
 fence. A composed supervision claim that belongs to the dispatch family also
 inherits that family's admission order: a live lease that already
 records the action's ref refuses `queue.single-flight` with the live holder on
-the cycle result, and a filled lane cap, an un-fundable declared budget, or a live
-lane that consumed its sync iteration refuses `queue.lease-conflict`,
-`queue.budget-unmet`, or `queue.sync-budget-exhausted` respectively; in every case
-no session starts, and no lease, lane, attempt, or queue record
-is appended. The daemon's own operator path still claims with the
+the cycle result, and a filled lane cap, an un-fundable declared budget, or a
+fresh dispatch whose requesting ref's own lane-sync family carries a consumed
+sync iteration refuses `queue.lease-conflict`, `queue.budget-unmet`, or
+`queue.sync-budget-exhausted` respectively; daemon and coordinator claims omit
+the resume fact and stay fresh. Recorded-lane resume predicate: `--resume-prompt` plus a resolved recorded lane carrying a session identity skips only the consumed-iteration refusal; a fresh dispatch keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` projected into `error.summary`, while the admission order, the unreadable-family fail-closed refusal, per-ref scope, and the unchanged error identity and table stay in place, with no CLI help or grammar change. In every case no session starts,
+and no lease, lane, attempt, or queue record is appended. The daemon's own operator path still claims with the
 `repo-exclusive` lease, so its scope stays at most one lane per repository and the
 operator and daemon scope is unchanged. The guarantee is conditional on that composition: the production
 daemon composition supplies no lane composition and resolves no owner-hold fact,

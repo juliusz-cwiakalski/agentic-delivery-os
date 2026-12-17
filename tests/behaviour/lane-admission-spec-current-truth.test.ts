@@ -19,6 +19,14 @@ const CONFIG_LAYER = "doc/spec/features/feature-config-layer.md";
 const STATE_REF = "doc/planning/oss-tooling/milestones/m6/commands/state.md";
 const QUEUE_REF = "doc/planning/oss-tooling/milestones/m1/commands/queue.md";
 const DISPATCH_REF = "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md";
+const SCHEDULING_ENGINE = "doc/spec/features/feature-scheduling-engine.md";
+const RESULT_CONTRACT = "doc/spec/features/feature-result-contract.md";
+const RESIDENT_DAEMON = "doc/spec/features/feature-resident-daemon.md";
+const NONFUNCTIONAL = "doc/spec/nonfunctional.md";
+const OPERATIONS_GUIDE = "doc/guides/engine-first-operations.md";
+const M2_QUEUE_REF = "doc/planning/oss-tooling/milestones/m2/commands/queue.md";
+const TEST_SPEC = "doc/quality/test-specs/test-spec-dispatch-engine.md";
+const TDR_0080 = "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md";
 
 const PAGES: readonly string[] = [
   STATE_LAYER,
@@ -28,6 +36,21 @@ const PAGES: readonly string[] = [
   STATE_REF,
   QUEUE_REF,
   DISPATCH_REF,
+];
+
+const RESUME_PAGES: readonly string[] = [
+  DISPATCH_ENGINE,
+  SCHEDULING_ENGINE,
+  RESULT_CONTRACT,
+  QUEUE_READY,
+  RESIDENT_DAEMON,
+  NONFUNCTIONAL,
+  OPERATIONS_GUIDE,
+  DISPATCH_REF,
+  QUEUE_REF,
+  M2_QUEUE_REF,
+  TEST_SPEC,
+  TDR_0080,
 ];
 
 const read = (relative: string): string => {
@@ -62,6 +85,16 @@ const SYNC_OVERCLAIMS: readonly RegExp[] = [
   /any live (?:lane|ref)(?:'s)? consumed sync/i,
   /another (?:live )?ref's consumed sync/i,
   /a live lane's consumed sync refuses/i,
+];
+
+/** Unconditional every-claim refusals GH-549 replaces with the recorded-lane resume predicate. */
+const UNCONDITIONAL_REFUSAL_CLAIMS: readonly RegExp[] = [
+  /a live lane (?:already )?consumed its (?:one )?sync iteration/i,
+  /a live lane that consumed its sync iteration refuses/i,
+  /the live lane that consumed its iteration/i,
+  /the sync iteration condition refuses a second lane when any record in a live lane/i,
+  /any record in a live lane's(?: `dispatch\.lane-sync`)? family carries/i,
+  /the requesting ref that already consumed its own iteration is refused a second lane/i,
 ];
 
 /** Over-claims this change rules out: the numeric cap alone never serializes. */
@@ -217,6 +250,105 @@ describe("TC-07 the withdrawn claims are absent", () => {
       const text = read(page);
       for (const pattern of CAP_OVERCLAIMS) {
         expect(text, page).not.toMatch(pattern);
+      }
+    }
+  });
+});
+
+describe("GH-549 the current truth states recorded-lane resume admission and fresh-dispatch-only refusal", () => {
+  test("the dispatch and scheduling pages keep single-flight, per-ref budget and fail-closed admission with the resume predicate", () => {
+    expectTokens(read(DISPATCH_ENGINE), [
+      "queue.single-flight",
+      "Recorded-lane resume predicate",
+      "`--resume-prompt` plus a resolved recorded lane carrying a session identity skips only the consumed-iteration refusal",
+      "a fresh dispatch keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` projected into `error.summary`",
+      "unreadable-family fail-closed refusal",
+      "per-ref scope",
+      "unchanged error identity and table",
+      "no CLI help or grammar change",
+    ]);
+    expectTokens(read(SCHEDULING_ENGINE), [
+      "the sync-iteration condition refuses a fresh dispatch when any record in the requesting ref's own",
+      "A recorded-lane resume skips only that consumed-iteration refusal",
+      "a fresh dispatch keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` projected into `error.summary`",
+      "unreadable-family fail-closed refusal",
+      "per-ref scope",
+    ]);
+  });
+
+  test("the queue-ready and reference pages pin the resume admission and fresh-dispatch-only refusal", () => {
+    expectTokens(read(QUEUE_READY), [
+      "per-requesting-ref sync budget skipped only for a recorded-lane resume while a fresh dispatch keeps the refusal",
+      "requesting ref's own consumed sync iteration refuses `queue.sync-budget-exhausted` on a fresh dispatch, never another live ref's (a recorded-lane resume skips only that refusal)",
+      "Recorded-lane resume predicate",
+      "unreadable-family fail-closed refusal",
+      "per-ref scope",
+    ]);
+    expectTokens(read(QUEUE_REF), [
+      "on a fresh dispatch the requesting ref consumed its own sync iteration (a recorded-lane resume skips only that refusal)",
+      "fresh dispatch detail `lane:<ref>; iteration:<n>`",
+      "A recorded-lane resume predicate",
+      "unreadable family fails closed with the delivered `state.*` identity",
+      "another live ref's consumption never refuses this claim",
+      "no CLI help or grammar change",
+      "queue.single-flight",
+      "queue.sync-budget-exhausted",
+    ]);
+    expectTokens(read(DISPATCH_REF), [
+      "Recorded-lane resume predicate",
+      "a fresh dispatch keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` projected into `error.summary`",
+      "unreadable-family fail-closed refusal",
+      "per-ref scope",
+      "no CLI help or grammar change",
+      "queue.single-flight",
+    ]);
+  });
+
+  test("the remaining declared pages reconcile the resume predicate and fresh-dispatch-only refusal", () => {
+    expectTokens(read(RESULT_CONTRACT), [
+      "| queue.sync-budget-exhausted | queue | user | false | not_landed | Wait for the named live lane's delivery to finish and its sync iteration to stop standing, or correct why it needed a second one, then retry; nothing was appended. | user-validation | A live lane already consumed its one sync iteration. |",
+      "`queue.sync-budget-exhausted` names the requesting ref with `lane:<ref>; iteration:<n>` projected into `error.summary` on a fresh dispatch whose requesting ref consumed its one sync iteration.",
+      "Recorded-lane resume predicate",
+      "no CLI help or grammar change",
+    ]);
+    expectTokens(read(RESIDENT_DAEMON), [
+      "daemon and coordinator claims omit the resume fact and stay fresh",
+      "Recorded-lane resume predicate",
+    ]);
+    expectTokens(read(NONFUNCTIONAL), [
+      "requesting ref's own sync iteration inside the claim",
+      "Recorded-lane resume predicate",
+    ]);
+    expectTokens(read(OPERATIONS_GUIDE), [
+      "A recorded-lane resume (`--resume-prompt` with a resolved recorded lane carrying a session identity) is admitted past the consumed sync iteration; a fresh dispatch keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` in `error.summary`.",
+      "The admission order, the unreadable-family fail-closed refusal, per-ref scope, and the error identity and table are unchanged, with no CLI help or grammar change.",
+    ]);
+    expectTokens(read(M2_QUEUE_REF), [
+      "fresh dispatch's spent sync iteration refuse `queue.budget-unmet` and `queue.sync-budget-exhausted` (a recorded-lane resume skips only the consumed-iteration refusal",
+      "A fresh `dispatch <ref>` admission refused because the requesting ref already consumed its one sync iteration (a recorded-lane resume skips only this refusal)",
+    ]);
+    expectTokens(read(TEST_SPEC), [
+      "`queue.sync-budget-exhausted` on a fresh dispatch when any record in the requesting ref's own family carries `iteration`",
+      "the recorded-lane resume predicate (`--resume-prompt` plus a resolved recorded lane carrying a session identity) skipping only that refusal",
+    ]);
+    expectTokens(read(TDR_0080), [
+      "Amended by GH-549: the sync-iteration refusal applies only to a fresh dispatch",
+      "One completed merge per lane for its lifetime, and that bound is unchanged by GH-549",
+      "GH-549 did not call this trigger",
+      "GH-549 leaves the one-completed-merge bound unchanged and does not call this trigger: there is no operator evidence",
+    ]);
+  });
+});
+
+describe("GH-549 no page states an unconditional every-claim sync-iteration refusal", () => {
+  test("the withdrawn unconditional refusal claims are absent from every reconciled page", () => {
+    for (const page of RESUME_PAGES) {
+      const text = read(page)
+        .split("\n")
+        .filter((line) => !line.startsWith("| queue.sync-budget-exhausted |"))
+        .join("\n");
+      for (const pattern of UNCONDITIONAL_REFUSAL_CLAIMS) {
+        expect(text, `${page}: ${pattern}`).not.toMatch(pattern);
       }
     }
   });

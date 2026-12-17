@@ -68,8 +68,11 @@ export const PROMPT_REQUIRED_COMMANDS = [
   // GH-521 appends the message composition family as the forty-first, after
   // obligation.
   "message",
-  // GH-542 mounts the doctor wiring diagnosis family as the forty-second and
-  // last, after message (API-5).
+  // GH-438 appends the host-level evidence vault family as the forty-second,
+  // after message.
+  "evidence",
+  // GH-542 mounts the doctor wiring diagnosis family as the forty-third and
+  // last, after evidence (API-5).
   "doctor",
 ] as const;
 
