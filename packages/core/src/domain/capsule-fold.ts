@@ -65,7 +65,10 @@ export const readCapsuleFoldInputs = (
       };
     }
     const t3Only = declared.t3Only === true;
-    const count = t3Only ? 0 : events.filter((event) => event.kind === declared.kind).length;
+    const count =
+      t3Only || declared.kind === undefined
+        ? 0
+        : events.filter((event) => foldInputOfKind(event.kind) === declared.input).length;
     return {
       input: declared.input,
       store: declared.store,

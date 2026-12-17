@@ -23,10 +23,11 @@ import {
   type ContractMilestoneExpectation,
   type ContractPath,
 } from "#contracts";
+import { acceptancePhaseOrderInputOf, acceptancePhaseOrderViolation } from "./acceptance-guard.js";
 import { identifierViolations } from "./change-open-items.js";
 import { decideCommandPolicy } from "./command-policy.js";
-import { changeFolderRecoveryGuidance } from "./contract-compatibility.js";
 import { checkStepPaths, compactContract, effectiveStepPaths } from "./contract-compact-form.js";
+import { changeFolderRecoveryGuidance } from "./contract-compatibility.js";
 import {
   type ContractYamlPort,
   checkContractBytes,
@@ -37,6 +38,7 @@ import {
 import { parseStepIdentifier } from "./contract-identifiers.js";
 import { contractScanStrings, mechanicalFinding } from "./contract-write.js";
 import { parseLandingHeader } from "./merge-landing-subject.js";
+import { obligationGuardIssues } from "./obligation-status.js";
 import { globToRegExp } from "./plan-paths.js";
 import {
   checkSurfaceMap,
@@ -289,7 +291,9 @@ export const joinProofs = (document: ContractDocument): readonly LintChangeFindi
   }
   for (const [index, obligation] of obligations.entries()) {
     const field = `proofs.obligations[${String(index)}]`;
+    const reported = new Set<string>();
     if (obligation.observable.trim().length === 0) {
+      reported.add(`${field}.observable`);
       findings.push({
         code: "change.obligation.unpinned",
         field: `${field}.observable`,
@@ -298,6 +302,7 @@ export const joinProofs = (document: ContractDocument): readonly LintChangeFindi
       });
     }
     if (obligation.predicate.trim().length === 0) {
+      reported.add(`${field}.predicate`);
       findings.push({
         code: "change.obligation.unpinned",
         field: `${field}.predicate`,
@@ -306,6 +311,7 @@ export const joinProofs = (document: ContractDocument): readonly LintChangeFindi
       });
     }
     if (obligation.method === "test" && obligation.test === undefined) {
+      reported.add(`${field}.test`);
       findings.push({
         code: "change.obligation.unpinned",
         field: `${field}.test`,
@@ -314,6 +320,7 @@ export const joinProofs = (document: ContractDocument): readonly LintChangeFindi
       });
     }
     if (obligation.method === "command" && obligation.command === undefined) {
+      reported.add(`${field}.command`);
       findings.push({
         code: "change.obligation.unpinned",
         field: `${field}.command`,
@@ -321,6 +328,24 @@ export const joinProofs = (document: ContractDocument): readonly LintChangeFindi
         detail: `the obligation ${obligation.id} resolves to no command`,
       });
     }
+    for (const issue of obligationGuardIssues(obligation, field)) {
+      if (reported.has(issue.field)) continue;
+      findings.push({
+        code: issue.code,
+        field: issue.field,
+        identifier: obligation.id,
+        detail: issue.detail,
+      });
+    }
+  }
+  const acceptanceViolation = acceptancePhaseOrderViolation(acceptancePhaseOrderInputOf(document));
+  if (acceptanceViolation !== undefined) {
+    findings.push({
+      code: "change.schema.invalid",
+      field: acceptanceViolation.field,
+      identifier: acceptanceViolation.phaseId,
+      detail: acceptanceViolation.detail,
+    });
   }
   for (const [index, phase] of document.work.phases.entries()) {
     const problem = phaseTitleViolation(phase.title);
@@ -1092,6 +1117,21 @@ export const lintChange = (runtime: LintChangeRuntime, changeRef: string): LintC
     switch (stepId) {
       case "parse-and-schema": {
         const parsed = parseStep(runtime, read.bytes);
+        const guardFailure = parsed.findings.find((finding) =>
+          finding.field.startsWith("proofs.obligations"),
+        );
+        if (parsed.document === undefined && guardFailure !== undefined) {
+          // AC-01: an obligation-guard refusal at the parse step writes no
+          // report and no gate.outcome event; the refusal names field and id.
+          return {
+            ok: false,
+            code: guardFailure.code,
+            field: guardFailure.field,
+            detail: `${read.file}: step parse-and-schema raised ${guardFailure.code} at ${guardFailure.field}: ${guardFailure.detail}`,
+            remediationHint: changeFolderRecoveryGuidance(read.folder),
+            writtenBytes: 0,
+          };
+        }
         document = parsed.document;
         const metadata =
           parsed.document === undefined || parsed.findings.length > 0

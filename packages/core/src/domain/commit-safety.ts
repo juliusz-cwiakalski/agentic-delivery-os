@@ -7,6 +7,11 @@
  * not STOP findings, and are disclosed by the staging plan.
  */
 import type { CommitSafetyFinding, CommitSafetyOutcome } from "#contracts";
+import {
+  type AcceptancePathGuardInput,
+  type AcceptancePathViolation,
+  acceptancePathViolation,
+} from "./acceptance-guard.js";
 
 /** The closed STOP finding classes: only secret suspicion halts the act. */
 const STOP_CLASSES: ReadonlySet<CommitSafetyFinding["class"]> = new Set([
@@ -44,4 +49,37 @@ export const classifyCommitSafety = (outcome: CommitSafetyOutcome): CommitSafety
     return { ok: false, code: "commit.safety.secret-suspected", findings: stops };
   }
   return { ok: true, completed: true, findings: outcome.findings };
+};
+
+/** The acceptance-path commit guard verdict (GH-438 PH-05, AC-08, DEC-08). */
+export type AcceptancePathGuardVerdict =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly code: "commit.atomic-abort";
+      readonly path: string;
+      readonly identity: string;
+      readonly detail: string;
+      readonly violation: AcceptancePathViolation;
+    };
+
+/**
+ * Classify the acceptance-path guard before any commit act begins.
+ *
+ * A refusal carries `commit.atomic-abort` and names the path and the acting
+ * identity; nothing is staged or committed on that path.
+ */
+export const classifyAcceptancePathGuard = (
+  input: AcceptancePathGuardInput,
+): AcceptancePathGuardVerdict => {
+  const violation = acceptancePathViolation(input);
+  if (violation === undefined) return { ok: true };
+  return {
+    ok: false,
+    code: "commit.atomic-abort",
+    path: violation.path,
+    identity: violation.identity,
+    detail: violation.detail,
+    violation,
+  };
 };

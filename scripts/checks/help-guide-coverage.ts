@@ -91,6 +91,8 @@ const pageFor = (command: string): string => {
   if (command === "obligation") return `${M6_PAGE_ROOT}/obligation.md`;
   // GH-521: the message composition family documents itself in the M6 root.
   if (command === "message") return `${M6_PAGE_ROOT}/message.md`;
+  // GH-438: the evidence vault family documents itself in the M6 root.
+  if (command === "evidence") return `${M6_PAGE_ROOT}/evidence.md`;
   return `${PAGE_ROOT}/${command}.md`;
 };
 

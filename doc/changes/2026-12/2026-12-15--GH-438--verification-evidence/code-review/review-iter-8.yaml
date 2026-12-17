@@ -1,0 +1,78 @@
+version: 1
+iteration: 8
+mode: "local"
+work_item_ref: "GH-438"
+branch: "feat/GH-438/verification-evidence"
+status: "PASS"
+summary: "Round 8 focused re-review of the PH-18 remediation of VFACT-31 (contract revisions 50-51) at f17db38ca. The delta since the gates head e527ff50a is exactly VFACT-31, PH-18, the PH-18 pm-notes entry, the capsule events and the two PH-18 paths (packages/cli/src/commands/verify-gates.ts, tests/behaviour/verify-gates-lifecycle.test.ts); no source file outside them changed, the acceptance suite blob is identical (6ae5ad9d), the capsule payload keeps its three declared keys and no vocabulary changed. Reproduced through the real verify gates --quality-gates handler with the 8 declared local suites and 20 production-shaped proofs: green 2391 bytes (the pre-fix repeated shape 13528 bytes; first reason 1613 characters, 20/20 evidence references, 8 gates verdict pass), zero executed 2390 and partial 2406 bytes untruncated, long failing reasons bounded to 4096 bytes; the production capsule port appended it over a scratch copy of the 428-event capsule, and in an isolated clone the real workflow guard moved from gatesGreen unknown ('no delivery merge gate outcome is recorded') to gatesGreen true ('the latest delivery merge gate passed') with workflow next landing gates complete, while a failing bounded payload read gatesGreen false. Gates: lifecycle suite 15/0 (regression present), related 555/0 across 50 files (all verify-gates, quality-gates-execution-evidence, workflow-guard-completion, capsule bounds and contract suites), acceptance 13/0, pnpm typecheck exit 0, biome check clean on both files, pnpm lint and format:check exit 0, lint change pass (9/9 steps, 0 findings), preflight pass (264 checked, 0 misses, 33 commands ran 0 failed), plan validate valid, range lint PASS (219 commits). PH-18-S01 and S02 carry step.done events and the pm-notes phase entry. No material finding: AC-13 and VFACT-31 hold, PROOF-13 is untouched by the bound (TC-13 asserts the evaluation reason) and nothing is green that should not be. Five non-material findings recorded (RFIND-28 to RFIND-32). Reported, not a finding: the 20 required proofs are STALE on the current candidate (candidate-leg runs recorded at e527ff50a; candidate changed, tree changed), so the gates runner must refresh the candidate leg and re-run verify gates --quality-gates on f17db38ca or later, and the owner gates for the protected-path and test-config touches (package.json, tests/acceptance/tsconfig.verification-evidence.json) stay the owner's to sign at dod_check. Full log: doc/changes/2026-12/2026-12-15--GH-438--verification-evidence/.local/review-r8/ (00-summary.txt, 17-typed-summary.txt, 09-scratch-evidence.log, 10-e2e-*.json)."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 3
+  info: 2
+spec_compliance: "PASS"
+plan_compliance: "PASS"
+findings:
+  - id: "F-1"
+    severity: "low"
+    confidence: "high"
+    category: "correctness"
+    location: packages/cli/src/commands/verify-gates.ts:268
+    message: "RFIND-28 (useful, code, route coder). boundedGatePayload's truncation path cuts the first gate's reason from the tail with no truncation marker, so a long failing outcome records fewer evidence references than the command outcome names: with the 8 declared suites and 20 proofs, 20 stale proofs append 4096 bytes with the first reason cut to 3318 characters (20/20 hashes inline, the trailing references list lost); 20 stale bodies with the production detail string record 14/20 (PROOF-15 to PROOF-20 dropped, the PROOF-15 hash sliced); 20 expired bodies 19/20; zero executed plus 20 stale proofs 19/20; the green reason keeps 20/20 to 24 suites and 19/20 from 30 suites. The command envelope names 20/20 in every case and the workflow guard reads verdicts only, so nothing is green that should not be; before PH-18 these payloads were refused outright (27168 bytes). The PH-18-S02 regression covers the green shape only and its not.toContain('capsule.payload-cap') assertion (verify-gates-lifecycle.test.ts line 436) cannot fail."
+    suggestion: "Truncate at a reason boundary ahead of the references list, mark the cut, and add the long failing shape to the regression."
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: "F-2"
+    severity: "info"
+    confidence: "high"
+    category: "correctness"
+    location: packages/cli/src/commands/verify-gates.ts:232
+    message: "RFIND-29 (cosmetic, code, route coder). boundedGatePayload does not guarantee the bound its doc comment states and its sharing step also runs for callers it does not fit: when the gate skeleton alone exceeds 4096 bytes it returns an over-cap payload and the capsule refuses it as before PH-18 (60 suites and 20 green proofs: 4982 bytes, empty first reason, capsule.payload-cap; the skeleton stops fitting at 47 suites with this repository's suite ids), so such a repository keeps VFACT-31's symptom; for the declared-battery and cross-repository callers, whose per-gate reasons are distinct closed tokens, sharing never brought an over-cap payload under the cap (87439 of 87439 swept inputs returned still over the cap, for example 4097 bytes in and 4810 bytes out). Non-material here: 8 suites give 2391 bytes green and 4096 bytes failing."
+    suggestion: "Share only when every reason equals the first, and state the suite-count limit in the doc comment and the PH-18 goal."
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: "F-3"
+    severity: "low"
+    confidence: "high"
+    category: "process"
+    location: doc/spec/features/feature-verify-gates.md:164
+    message: "RFIND-30 (useful, process, route PM). The current-truth spec does not describe the recorded quality-gates capsule entry PH-18 ships: feature-verify-gates.md lines 161-166 state one entry per declared local suite each carrying aggregate-check-passed, aggregate-check-failed or aggregate-check-timed-out (the no-evidence-gate tokens; with the reader composed PH-06 already recorded the evidence reason), and no spec page says that over the capsule event cap only the first entry carries the reason and the rest carry shared: see first gate. PH-18 declares no docs path and system_spec_update ran before PH-18 was added; the #93 gate paragraph (lines 148-159) stays correct and TC-14 is unaffected."
+    suggestion: "Add one sentence to the quality-gates recorder section through the doc-syncer."
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: "F-4"
+    severity: "info"
+    confidence: "high"
+    category: "process"
+    location: doc/changes/2026-12/2026-12-15--GH-438--verification-evidence/chg-GH-438-pm-notes.yaml:127
+    message: "RFIND-31 (cosmetic, process, route PM). PH-18 step attribution does not match the landed commits: PH-18-S01 declares only verify-gates.ts, yet commit 400ba447e also carries the 98-line change to tests/behaviour/verify-gates-lifecycle.test.ts (the PH-18-S02 path), and the PH-18-S02 commit 7ac8e3dd3 changes only events.jsonl, so git history and the pm-notes entry attribute the S02 regression to S01. The commit primitive stages tracked pending work with scope drift disclosed, so nothing refused it; phase scope, both step.done events (425, 426) and the pm-notes phase evidence are complete."
+    suggestion: "Land each step's declared edit under that step's commit."
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: "F-5"
+    severity: "low"
+    confidence: "high"
+    category: "process"
+    location: packages/core/src/domain/verify-change.ts:352
+    message: "RFIND-32 (useful, process, route PM). Pre-existing and unrelated to PH-18 (the file is byte-identical at the merge base): verify change GH-438 exits 1 with verify.ledger.incomplete naming all eleven phases missing at f17db38ca, reproduced in the worktree and in an isolated clone, although the capsule carries 22 phase.transition events and workflow status folds state gates from them (stateSource events), lint GH-438 conforms and lint GH-438 --registry is verified with 728 records and a present projection; the pm-notes phases block has been all null through all 34 revisions, so the registry-backed verify change surface reads no completed phase for this change. The default verify gates battery reads the same evaluation and was not run. No ticket tracks it."
+    suggestion: "File a ticket, or confirm before pr_creation how the merge battery's lifecycle gate is satisfied on this lane."
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+reviewed_at: "2026-12-16T23:05:00Z"
+next_step: "PROCEED"

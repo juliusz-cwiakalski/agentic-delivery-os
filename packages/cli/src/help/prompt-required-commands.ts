@@ -68,6 +68,9 @@ export const PROMPT_REQUIRED_COMMANDS = [
   // GH-521 appends the message composition family as the forty-first, after
   // obligation.
   "message",
+  // GH-438 appends the host-level evidence vault family as the forty-second,
+  // after message.
+  "evidence",
 ] as const;
 
 export type PromptRequiredCommand = (typeof PROMPT_REQUIRED_COMMANDS)[number];

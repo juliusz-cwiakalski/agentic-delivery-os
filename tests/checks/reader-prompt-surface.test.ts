@@ -34,7 +34,7 @@ const READER_LINES = [
 const REVIEWER_LINES = [
   "<reproduce_and_mutate>",
   "Reproduce the change locally before judging it",
-  "Request mutation instead of performing it",
+  "Request mutation or the removal check instead of performing it",
   "`jaiship obligation mutate <workItemRef> --id PROOF-<nn> [--fault-set <name>] --role reviewer`",
   "The role is `reviewer`; every other role is refused",
 ] as const;
@@ -62,7 +62,9 @@ describe("TC-10 the pre-code reader reproduces and the reviewer mutates", () => 
       text.indexOf("<reproduce_and_mutate>"),
       text.indexOf("</reproduce_and_mutate>"),
     );
-    expect(block).toContain("records one host-local result");
+    expect(block).toContain(
+      "records leg mutant with an evidence reference plus a `gate.run` audit event",
+    );
   });
 
   test("the predicates are non-vacuous: a stripped surface fails naming the line", () => {

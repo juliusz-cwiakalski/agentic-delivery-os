@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-COMMAND-POLICY
 status: Current
 created: 2026-12-04
-last_updated: 2026-12-10
+last_updated: 2026-12-16
 owners: ["engineering"]
 service: delivery-os
-summary: "The command policy every cited command runs under: the per-repository argument-vector allowlist read from the merge base, no shell, a `cwd` confined to the worktree, a minimal credential-free environment, egress denied by default, no raw-API subcommand, a payload cap, the tracker hint that binds a tracker-origin command to a known gate or an existing test path, an origin on every command, and the reviewer's bundle of every command with its origin and result; the `change.command.not-allowed` refusal with its deterministic policy decision id, the checks that consume it, and the confined runner that executes an allowed vector once."
+summary: "The command policy every cited command runs under: the per-repository argument-vector allowlist read from the merge base, no shell, a `cwd` confined to the worktree, a minimal credential-free environment, egress denied by default, no raw-API subcommand, a payload cap, the tracker hint that binds a tracker-origin command to a known gate or an existing test path, an origin on every command, the reviewer's bundle of every command with its origin and result, and the obligation run and mutation citations that run inside a materialized base tree or an isolated copy under the same decision; the `change.command.not-allowed` refusal with its deterministic policy decision id, the checks that consume it, and the confined runner that executes an allowed vector once."
 links:
-  related_changes: ["GH-435", "GH-437"]
+  related_changes: ["GH-435", "GH-437", "GH-438"]
   decisions: ["ODR-0003"]
   contracts:
     - "packages/core/src/domain/command-policy.ts"
@@ -47,7 +47,7 @@ Ten facts are enforced: the argument vector must match a prefix on the repositor
 - **A cited command is a declared vector.** A citation carries an `argv` (a program and its arguments, never a command string), a `cwd`, and an origin of `tracker`, `author` or `tool`. A closed contract schema admits no other shape.
 - **The allowlist is repository data read at the merge base.** `.jaiship/config.yaml` declares `commandPolicy.allow` as a list of argument-vector prefixes. It is read from the merge base once per composition, never from the working tree, so a change cannot add its own vector to the list that judges it. An unresolvable base, an absent declaration or an undeclared key leaves the allowlist empty, so nothing is silently permitted. The repository's declaration admits `bun test`, `bun run scripts/checks`, `pnpm typecheck`, `pnpm test`, `pnpm check:boundaries` and `git diff`.
 - **The coverage read is a policy-run command.** `contract classify`'s proposal runs the touched test files under `bun test --coverage` through the confined runner, so the run is admitted only by the merge-base allowlist, carries the minimal credential-free environment and writes its coverage report to a host temporary directory outside the worktree. A refused or failed run proposes no coverage fact; the proposal itself still writes no change byte.
-- **A mutation runs under the same decision in a copy.** `obligation mutate` copies the worktree to a temporary directory, applies the declared fault set there and runs the obligation's cited vector through the delivered confined runner with the copy as the worktree root. The merge-base allowlist still decides the vector, the environment stays credential-free, egress stays denied, and the source tree is never a command's cwd. The one host-local result records the decision id; no capsule event is written.
+- **Obligation run and mutation run under the same decision in a tree copy.** `obligation run --leg base` materializes the merge-base tree in a temporary directory by digest with the change's test files added once per change for acceptance obligations, and `--leg candidate` runs on the merge candidate; `obligation mutate` copies the worktree and either applies the declared fault set or, with `--removal`, reverts the change's changed source files in the copy to the merge base. Each obligation's cited vector runs through the delivered confined runner with that tree as the worktree root. The merge-base allowlist still decides the vector, the environment stays credential-free, egress stays denied, and the source tree is never a command's cwd. Each run records its policy decision id and bounded result in the capsule `gate.run` event beside its evidence reference and leaves the source tree unchanged; an off-allowlist vector is refused with nothing run.
 - **A prefix match, not a substring.** An allowlist entry matches when it is a non-empty exact token prefix of the vector; any longer vector that begins with an entry is admitted only up to that entry's length. A hostile vector a change tried to allowlist for itself is still refused by its own reason, because the allowlist decides only what nothing else refuses.
 - **No shell.** A vector whose program is a shell (`sh`, `bash`, `dash`, `zsh`, `ksh`, `fish`, `csh`, `tcsh`, `cmd`, `cmd.exe`, `powershell`, `powershell.exe`, `pwsh`) and which carries a command-string flag (`-c`, `-lc`, `-ec`, `-ic`, `-xc`, `-command`, `/c`, `/k`) is refused `shell-vector`. The tool hands no command string to a shell.
 - **A confined `cwd`.** The declared working directory is relative to the worktree, with `.` as the root. An absolute path, a Windows drive path, a backslash segment or a `..` that would leave the worktree is refused; `.` and inner `..` normalise in place.
@@ -90,13 +90,14 @@ No UI. The surface is the decision's data: an admitted vector carries its normal
 - **A vector that both uses a shell and matches an allowlist entry.** The shell check precedes the allowlist, so it is refused `shell-vector`.
 - **An absent tracker hint.** A caller that supplies no gate names and no path-existence read applies no hint rule; the composing preflight always supplies both.
 - **A refusal during the preflight.** The refusal is a miss: no command ran, the check reports `change.command.not-allowed` with the decision id, and the run exits `1`.
+- **A refusal during an obligation run or mutation.** The vector is refused `change.command.not-allowed` with its reason and decision id; nothing runs, no gate.run event lands for the refused vector, and the source tree and contract stay byte-identical.
 - **A refusal during a contract write.** A malformed cited command is the write's first refusal; the write lands zero bytes and appends no event.
 
 ## 4. Technical Architecture & Codebase Map
 
 ### 4.1 High-Level Design
 
-The policy is a pure function in the contracts-and-domain tier. It is consumed by three decision call sites: `lint change` step five, the preflight's command check, and the whole-file validation of a contract write; the delivered confined runner is also the executor `obligation mutate` uses, so an obligation's cited vector runs only after the same decision admits it. The confined runner in the adapters' host tier executes an already-allowed vector through the delivered spawn seam; it decides nothing itself and imports `node:child_process` nowhere. The CLI composition reads the merge-base declaration, resolves the worktree root and supplies the tracker hint.
+The policy is a pure function in the contracts-and-domain tier. It is consumed by the `lint change` step five, the preflight's command check, the whole-file validation of a contract write, and the obligation run and mutation paths; the delivered confined runner is also the executor `obligation run` and `obligation mutate` use, so an obligation's cited vector runs only after the same decision admits it. The confined runner in the adapters' host tier executes an already-allowed vector through the delivered spawn seam; it decides nothing itself and imports `node:child_process` nowhere. The CLI composition reads the merge-base declaration, resolves the worktree root and supplies the tracker hint.
 
 Because one module decides and one runner executes, the policy has one home, the decision is testable without a process, and the executing adapter cannot drift from the decision it consumes.
 
@@ -104,6 +105,8 @@ Because one module decides and one runner executes, the policy has one home, the
 
 | Path | Component | Responsibility |
 |---|---|---|
+| `packages/core/src/domain/obligation-run.ts` | Obligation run consumer | Leg selection (`base`/`candidate`), merge-base tree materialization, command resolution for a test or command obligation, and the recorded gate.run facts. |
+| `packages/core/src/domain/obligation-mutate.ts` | Mutation consumer | Fault-set and `--removal` mutation planning and execution over a copied tree under the same policy port. |
 | `packages/core/src/domain/command-policy.ts` | Decision | `decideCommandPolicy`, the refusal reasons and decision-id derivation, the environment, shell, egress and raw-API vocabularies, `citedCommands`, `refusedCitedCommand` and `commandReviewerBundle`. |
 | `packages/adapters/src/host/command-policy-runner.ts` | Confined runner | Executes one allowed vector with a confined `cwd`, the minimal environment, a payload cap and a timeout bound; reads `commandPolicy.allow` at a given ref. |
 | `packages/core/src/contracts/contract.ts` | Citation vocabulary | `ContractCommandOrigin`, `ContractCommandSpec`, `ContractCommandSlot` and the definition-once rule's types. |
@@ -111,7 +114,7 @@ Because one module decides and one runner executes, the policy has one home, the
 | `packages/core/src/domain/preflight.ts` | Preflight consumer | Runs each cited command once through the injected runner and reports the bundle. |
 | `packages/core/src/domain/contract-write.ts` | Write consumer | Refuses a write whose whole document cites a refused command. |
 | `.jaiship/config.yaml` | Declaration | `commandPolicy.allow`: the repository's argument-vector prefixes. |
-| `packages/cli/src/production.ts` | Composition | The merge-base allowlist read, the CI gate names and the path-existence read for the tracker hint; the mutation policy port binds the same decision and spawn seam to the copied tree. |
+| `packages/cli/src/production.ts` | Composition | The merge-base allowlist read, the CI gate names and the path-existence read for the tracker hint; the obligation run and mutation policy ports bind the same decision and spawn seam to the materialized or copied tree. |
 
 ### 4.3 Key Classes & Functions
 
@@ -152,7 +155,7 @@ The refusal reason set is closed: `origin-absent`, `argv-empty`, `shell-vector`,
 ### 4.5 API & Interface Contracts
 
 - **`decideCommandPolicy`** — total and pure; every branch returns a decision, and the checks run in the declared order (origin, vector, shell, worktree root, `cwd`, environment, payload cap, egress, raw API, tracker hint, allowlist).
-- **`decideCommandPolicy` consumers** — `lint change` step five (which never executes), the preflight's `runCommand` (which executes once through the runner), and the contract write's whole-file validation (which refuses the write on the first refused citation).
+- **`decideCommandPolicy` consumers** — `lint change` step five (which never executes), the preflight's `runCommand` (which executes once through the runner), the contract write's whole-file validation (which refuses the write on the first refused citation), and `obligation run` / `obligation mutate` (which execute inside the materialized or copied tree).
 - **The runner** — one child per allowed vector through the delivered spawn seam, the minimal environment, a 120-second default bound and the default 1 048 576-byte payload cap; it captures a bounded stdout, stderr and exit code and returns one reviewer record plus, on a refusal, the denial.
 - **The refusal identity** — `change.command.not-allowed`, category `user`, non-retryable, consequence `not_landed`, `user-validation`, exit `1` ([Result Contract](feature-result-contract.md)).
 - **No new surface** — the policy adds no command, no HTTP endpoint, no MCP tool and no capsule kind.
@@ -184,7 +187,7 @@ No localization or accessibility surface is added. Reasons, codes, origins and t
 |---|---|---|
 | Behaviour — facts | `tests/behaviour/command-policy.test.ts`, `command-policy-refusals.test.ts` | One case per fact: allowlist prefix, shell, absolute and escaping `cwd`, credential environment, payload cap, egress, raw API, tracker hint, missing origin, the empty vector and the deterministic decision id. |
 | Behaviour — evidence | `tests/behaviour/command-policy-reviewer.test.ts` | The reviewer record and bundle, the bounded result and the ran/failed/refused counts. |
-| Behaviour — consumption | `tests/behaviour/contract-lint-path-map.test.ts`, `preflight-commands.test.ts` | The lint refuses without executing; the preflight executes once and reports the bundle; a refusal runs nothing. |
+| Behaviour — consumption | `tests/behaviour/contract-lint-path-map.test.ts`, `preflight-commands.test.ts`, `obligation-command-policy.test.ts` | The lint refuses without executing; the preflight executes once and reports the bundle; an obligation run or mutation executes only an admitted vector in its tree copy and refuses an off-allowlist vector with nothing run. |
 | Structure | `tests/structure/port-contract-inventory.test.ts`, `tests/checks/contract-error-table.test.ts` | The runner and its ports are declared once, the adapter imports no `node:child_process`, and the one refusal identity is a table row. |
 
 ### 6.2 Test Data & Scenarios
@@ -230,6 +233,8 @@ The policy adds no service, dependency or scheduled job. Its only cost is the ci
 | Tracker hint | The rule that a tracker-origin command must name a known gate or an existing test path. |
 | Decision id | The deterministic `cpol-<hex>` identity of one policy decision, disclosed on a refusal. |
 | Reviewer bundle | The set of records of every command the tool ran or refused, with origin and result. |
+| Obligation run policy | The same decision and confined runner applied to the materialized base or candidate tree for a proof obligation. |
+| Mutation policy | The same decision and confined runner applied to a copied tree for a fault-set or removal mutation. |
 
 See also: [Change Contract](feature-contract.md), [Preflight](feature-preflight.md), [Result Contract and Error Table](feature-result-contract.md), [pm-notes Lint and Phase Transitions](feature-pm-notes-lint-and-phase-transitions.md) and the [contract reference page](../../planning/oss-tooling/milestones/m6/commands/contract.md).
 
