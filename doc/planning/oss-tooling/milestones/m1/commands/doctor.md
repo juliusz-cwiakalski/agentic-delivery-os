@@ -26,7 +26,10 @@ never repairs. The state check reports the per-root resident state service
 and the group shard condition from one bounded read-only full-depth verdict
 read — one leading-extent byte digest and record count plus at most one backup
 byte count and digest, not two verified chain loads, writing nothing and never
-starting or migrating a service — naming `state service start` (or starting the
+starting or migrating a service. The reported depth is two constant-time byte
+digests over bytes as read through one core FNV-1a digest, never a `readText` of
+the extent, and a reported read over an 8 MiB migrated store completes within
+1,000 ms (TDR-0095 D-2.2); it names `state service start` (or starting the
 daemon) when the service is not running and `state service migrate` when the
 shard is not migrated, and preserving the delivered state detail and verdict
 when those facts are absent. The service fact is per project root: under a live

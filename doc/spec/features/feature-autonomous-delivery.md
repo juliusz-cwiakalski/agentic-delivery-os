@@ -149,7 +149,15 @@ Autonomous Delivery is the unattended neighborhood of the delivery lifecycle: it
   check stays `ok` with the `owner-hold` annotation reason and an appended
   bounded detail while its state check reports the per-root resident state
   service running fact and shard facts from one shared read-only full-depth
-  verdict read and names the start or migrate fix. This hold adds **no** new
+  verdict read and names the start or migrate fix. That reported depth is two
+  constant-time byte digests over bytes as read through one core FNV-1a digest,
+  and a reported read over an 8 MiB migrated store completes within 1,000 ms;
+  the daemon runtime binds its store to the ensured service before its first
+  record so no process writes a root offline beside a live service of that root
+  (TDR-0095 C-10, D-1.9, D-2.2), and the service lock's liveness is one identity
+  rule — live only when the pid is alive and the recorded process start time is
+  the live process's own, any other record stale and replaced at the next
+  acquire. This hold adds **no** new
   park cause, state record
   kind, seventh queue-ready condition, tenth status section, status reason,
   doctor verdict, doctor summary count, or doctor condition; `queue ready` is
@@ -306,7 +314,7 @@ The guiding principle is the **AI-vs-script split**: the expensive, stateless, j
 
 ### PR-gate host verification for daemon and state-service upgrades
 
-When a change alters the daemon unit or the resident state service lifecycle, host verification of the install-to-daemon-restart chain is an answered CEO-owned PR-gate host verification action under delegated autonomous authority — a delegated CEO action at the PR gate, not a human wait. After the PR is ready, at a quiet window the CEO builds and installs the PR-head candidate, confirms `state service status` reports `running=true` and `shards=migrated` without manual start, restarts the daemon unit on the new build and confirms the service runs on it, stops the daemon in `drain` and `immediate` modes with an in-flight lane confirming the service stops cleanly while the lane keeps running, observes the cross-project check with a daemon and its service live for one project (a read-only command in a second project answers on the file path behind the one warning line and not `state.service.unavailable`, the served project's command answers over the socket with no warning, the second project's `state service status` and `install status` report the service not running and its doctor reports `state.service-not-running` with its existing fix hint, and the second project's daemon start is refused with the named conflict while the first service is untouched), records the observed command output as PR/change evidence, and restores the prior install on failure. The PM keeps the action visible at the PR gate until the observed host evidence lands; in-repo post-install and daemon-lifecycle tests remain the runnable in-repo evidence and are never claimed as host proof.
+When a change alters the daemon unit or the resident state service lifecycle, host verification of the install-to-daemon-restart chain is an answered CEO-owned PR-gate host verification action under delegated autonomous authority — a delegated CEO action at the PR gate, not a human wait. After the PR is ready, at a quiet window the CEO builds and installs the PR-head candidate, confirms `state service status` reports `running=true` and `shards=migrated` without manual start, restarts the daemon unit on the new build and confirms the service runs on it with the daemon storing through the ensured service before its first record (no offline append beside the live service; TDR-0095 C-10, D-1.9) and the lock liveness following the one identity rule (pid alive and recorded process start time the live process's own; any other record stale, replaced at the next acquire, answer noop on stop and never signalled); stops the daemon in `drain` and `immediate` modes with an in-flight lane confirming the service stops cleanly while the lane keeps running, observes the cross-project check with a daemon and its service live for one project (a read-only command in a second project answers on the file path behind the one warning line and not `state.service.unavailable`, the served project's command answers over the socket with no warning, the second project's `state service status` and `install status` report the service not running and its doctor reports `state.service-not-running` with its existing fix hint, and the second project's daemon start is refused with the named conflict while the first service is untouched), records the observed command output as PR/change evidence, and restores the prior install on failure. The PM keeps the action visible at the PR gate until the observed host evidence lands; in-repo post-install and daemon-lifecycle tests remain the runnable in-repo evidence and are never claimed as host proof.
 
 ### Configuration
 

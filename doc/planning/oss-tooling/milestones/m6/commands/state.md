@@ -291,17 +291,38 @@ local-only `state-service.sock` and serves until a stop signal, then writes a
 snapshot per shard and releases the lock. The hello advertises one `{root,
 shard, seq}` descriptor per served shard, and group commit is per shard. A
 second `start` while the recorded holder is alive is refused `state.lock.busy`
-with the holder's pid; a record whose process is gone is stale and is replaced.
+with the holder's pid; a lock record is live only when its pid is alive and the
+recorded process start time is the live process's own, and any other record — dead,
+or a reused pid under a different start time — is stale, is not a holder, is
+replaced at the next acquire, is read as no live service on the file path and is
+never signalled.
 The process stays foreground: the unit runs it with `ExecStart=<binary> state
 service start --foreground`, `KillMode=process` and no
 `PartOf`/`BindsTo`/`Requires`, and the daemon start triggers it.
 
 The dispatch daemon owns this lifecycle at its own start and stop through one
-optional opaque port, not on every tick. The lock record carries an optional
-`scope` digest of the served project root; liveness requires the holder pid
-alive with the observed process start time equal to the recorded
-`processStartMs`, and classification against the daemon project root's digest is
-own, foreign or unknown (no scope, or unobservable or mismatched start time).
+optional opaque port, not on every tick. A daemon start takes the daemon lock,
+ensures the service, binds its late-bound store to it and only then writes its
+first record, so the daemon's records cross the service's socket and no process
+writes a root offline beside a live service of that root (TDR-0095 C-10, D-1.9);
+the start order is lock decision, lock acquisition, ensure, bind, instance record,
+reconciliation, control server, first heartbeat and loop, no holder keeps a
+pre-ensure store, and an ensure failure releases the daemon lock and writes
+nothing — no instance record, no reconciliation, no control server and no
+acquired-then-released pair. One lock-liveness rule applies to every reader of
+`state-service.lock`: a record is live only when its pid is alive and the recorded
+process start time is the live process's own, so any other record — dead, or a
+reused pid under a different start time — is stale, is replaced at the next
+acquire, is read as no live service on the file path and is signalled never. The
+lock record carries an optional `scope` digest of the served project root;
+classification against the daemon project root's digest is own (scope equal),
+foreign (different scope) or unknown (no scope, or an unobservable start time
+with no root answer); where no process start time can be observed, the record
+reads live and unidentified: `state service stop` signals nothing and answers
+`noop` naming the pid and the manual remedy — confirm the holder with the host's
+process tools, stop it by its pid, or remove `<host root>/state-service.lock`
+once it is gone — and the composition and lifecycle refuse naming the same
+manual remedy, never naming `state service stop` where it cannot verify.
 At daemon start it leaves a live own same-build service alone; an absent or dead
 lock spawns `start --foreground` with the daemon's `<PREFIX>_STATE_DIR` binding
 and working directory; a live own different-build service receives one
@@ -321,13 +342,18 @@ ready, process exit or lock release (a first migration or whole-source load
 waits unbounded); the 5,000 ms bound applies only to a pre-existing same-build
 own-root holder that never answers, failing ensure and daemon start with the
 remedy `state service stop` then retry, without signalling or replacing that
-service; a reused pid is not addressed and is refused with that remedy. The
+service; a reused pid is stale, not a holder — replaced at the next acquire, read
+as no live service on the file path and never signalled, so a daemon start under
+it succeeds and writes through the ensured service. The
 detached daemon start child readiness window is derived from the child lifecycle
 and settled on expiry. An ensure that cannot make the service ready fails
 daemon start, which releases its instance lock and returns the service's
 refusal with the remedy (`state service migrate`, moving a corrupt or foreign
 backup aside first then `state service migrate`, or `state verify` and
-`state salvage` for an unverifiable store). On `drain` (after marking delivering
+`state salvage` for an unverifiable store). Every composition and lifecycle
+refusal under a live holder names the holder's pid and build, whether it serves
+this root, and the remedy, so no daemon verb meets the lock as a bare
+`daemon.state-recovery-failed`. On `drain` (after marking delivering
 lanes detached) and on immediate stop, the daemon appends its terminal record
 and stops its control server, then sends one pid-targeted `SIGTERM` only to an
 own-root service lock holder (alive by pid and `processStartMs`, scope equal)
@@ -390,9 +416,15 @@ over the composed verification, writes nothing on a migrated store, reports
 on a migrated store regardless of snapshot freshness, and `result=dry-run` with
 no backup/marker write, and it never starts the resident service.
 
-`stop` signals the recorded holder with `SIGTERM` and reports `result=stopped`
-with its pid; an absent or dead lock and the service's own process report
-`result=noop`. `status` reports one service line (`running=true`, or
+`stop` applies the one lock-liveness rule scope-independently, so an operator may
+stop any identified live service: it signals the recorded holder with `SIGTERM`
+and reports `result=stopped` with its pid only when the pid is alive and the
+recorded process start time is the live process's own, and signals only the
+process named by the pid and start time; an absent, dead or stale lock and the
+service's own process report `result=noop`, and a capability-gap record where no
+start time can be observed signals nothing and reports `result=noop` naming the
+pid and the manual remedy — confirm the holder with the host's process tools,
+stop it by its pid, or remove `<host root>/state-service.lock` once it is gone. `status` reports one service line (`running=true`, or
 `running=false next=<binary> state service start`), the root, the socket, the
 holder's pid and one shard line (`shards=migrated`, or `shards=not-migrated
 next=<binary> state service migrate`), decided by the full-depth
@@ -414,14 +446,21 @@ an interrupted run leaves the ledger untouched for the next run. `install status
 and the production-mounted `doctor` read one shared read-only full-depth verdict
 read (one leading-extent byte digest and record count plus at most one backup
 byte count and digest, not two verified chain loads, no state write) and report
-the per-root service and shard facts from it.
+the per-root service and shard facts from it. The reported depth is two
+constant-time byte digests over bytes as read — the leading extent and the
+backup through one core FNV-1a digest, never a `readText` of the extent — and a
+reported read over an 8 MiB migrated store completes within 1,000 ms
+(TDR-0095 D-2.2).
 
 ### Service or file path: the fallback and refusal policy
 
-The invoking composition decides once per invocation, and every `state` verb
-follows the decision:
+The invoking composition decides once per invocation (the resident daemon's
+late-bound store rebinds once inside a successful ensure and writes through the
+ensured service's socket with no offline append beside the live service, TDR-0095
+C-10, D-1.9), and every `state` verb follows the decision:
 
-- **No live service** — no lock, or a lock whose holder is dead — uses the O(1)
+- **No live service** — no lock, a lock whose holder is dead, or a stale record
+  whose recorded process start time is not the live process's own — uses the O(1)
   file path and a write prints one warning line naming the fallback.
 - **`--no-service`** forces the file path and prints its own one warning line.
 - **A live lock of this root with a reachable socket** routes the read and the

@@ -284,7 +284,10 @@ complete `DoctorComposition`: its provider check stays `ok` while appending one
 non-failing annotation reason and a bounded detail, and its state check reports
 the per-root resident state service running fact and shard facts from one
 bounded read-only full-depth verdict read, naming `state service start` (or
-starting the daemon) and `state service migrate` when either is not ready.
+starting the daemon) and `state service migrate` when either is not ready. That
+reported depth is two constant-time byte digests over bytes as read through one
+core FNV-1a digest, and a reported read over an 8 MiB migrated store completes
+within 1,000 ms (TDR-0095 D-2.2).
 
 The **owner hold** is distinct from the **owner gate**: the hold is a global
 operator pause that stops new delivery work, while the owner gate is a per-work
@@ -302,8 +305,20 @@ is given, stop it through the delivered stop path (which stops the resident
 state service cleanly only when its lock holder serves the daemon's own
 root; a foreign or unknown holder is left running and reported) and restart
 nothing; the daemon unit is restarted outside
-the CLI, and the daemon start ensures the state service on the new build
-with no manual start. At a quiet window after the PR is ready, the CEO installs
+the CLI, and the daemon start takes the daemon lock, ensures the state service
+on the new build, binds its store to it and only then writes its first record,
+so the daemon's records cross the service's socket and no process writes a root
+offline beside a live service of that root (TDR-0095 C-10, D-1.9), with no manual
+start. The service lock's liveness is one identity rule for every reader — a
+record is live only when its pid is alive and the recorded process start time is
+the live process's own; any other record is stale and is replaced at the next
+acquire, is read as no live service on the file path and is never signalled —
+and where no start time can be observed the record reads live and unidentified
+with the manual remedy (confirm the holder with the host's process tools, stop
+it by its pid, or remove `<host root>/state-service.lock` once it is gone) while
+`state service stop` signals nothing and answers `noop`, and every composition
+and lifecycle refusal names the holder's pid and build, whether it serves this
+root, and the remedy. At a quiet window after the PR is ready, the CEO installs
 the PR-head candidate, confirms `state service status` reports `running=true` and
 `shards=migrated` without manual start, restarts the daemon unit on the new
 build and confirms the service runs on it, stops the daemon in `drain` and
