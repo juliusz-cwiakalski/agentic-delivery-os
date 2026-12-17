@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-576"
-revision: 6
+revision: 7
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -9,15 +9,17 @@ handovers:
       - "PH-01-S02: fixed-argv merge and front-matter resolution"
       - "PH-01-S03: carried fitted resolved fields, --check, validator"
       - "PH-01-S04: renderer resolved/resolvedTotal lines, fixture"
-    deviations: []
+    deviations:
+      - "reopened PH-01-S02"
+      - "reopened PH-01-S04"
     openRisks: []
     nextInputs: []
     evidence:
       - kind: "run"
         digest: "8b9138183adcda6137b2abf1c2fa6a6ee1dbd70d5dfec0159bf8ebe7a3ac0931"
-        bytes: 209
+        bytes: 352
         runId: "step-write"
-        summary: "4 step event(s) recorded in PH-01"
+        summary: "6 step event(s) recorded in PH-01"
   - phase: "PH-02"
     done:
       - "PH-02-S01: revision 19 repo-shaped hunks, UTF-8/EOF tests"
