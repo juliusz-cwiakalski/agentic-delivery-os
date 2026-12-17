@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-574"
-revision: 8
+revision: 9
 generatedBy: "contract revise@0.1.0"
 title: "Use the affected test selection after a fix in a lane and take one green full quality-gates record before the pull request"
 kind: "feature"
@@ -98,8 +98,8 @@ proofs:
     - {id: "PROOF-05", criterion: "AC-04", establishes: "Regeneration of the Claude plugin from the authored sources changes no byte and the generated tree matches `.opencode`, guarding the release boundary.", observable: "The `.ados-claude` tree digest and unstaged diff before and after `scripts/build-claude-plugin.sh` and the generated tree against `.opencode`, exercised by `tests/checks/contract-plugin-current.test.ts`.", predicate: "A regeneration changes no byte, the unstaged diff stays empty, and the generated tree equals `.opencode` as the cited suite asserts; this arm is green on base and guards regression.", method: "test", notProven: "It proves regeneration currency on this checkout; it does not prove a fresh install into another harness.", test: "TC-05", expectedOnBase: "green", requiredForMerge: true}
     - {id: "PROOF-06", criterion: "AC-04", establishes: "The reconciled guides and spec pages keep every phrase the documentation conformance suite requires.", observable: "The `tests/checks/doc-conformance.test.ts` suite over the current-truth guides and spec pages.", predicate: "The doc conformance suite exits 0 with all required phrases present and every stale phrase absent after the guide, spec and README reconciliations; this arm is green on base and guards regression.", method: "test", notProven: "It proves the existing phrase table holds; the new statements are pinned by PROOF-01 through PROOF-04.", test: "TC-06", expectedOnBase: "green", requiredForMerge: true}
   tests:
-    - {id: "TC-01", path: "tests/checks/agent-role-conformance.test.ts", case: "GH-574 lane affected-test selection after a fix selects the command, last-green lookup, nothing-selected rule and record for a placed-path fixture change"}
-    - {id: "TC-02", path: "tests/checks/agent-role-conformance.test.ts", case: "GH-574 lane quality-gates current behavior and one green full record before the pull request in the rule, fixer and quality-gates guide"}
+    - {id: "TC-01", path: "tests/checks/agent-role-conformance.test.ts", case: "GH-574 lane affected-test selection after a fix selects the command, last-green lookup from events.jsonl gate.outcome head SHA with main-tools fallback, nothing-selected rule, fixer no-whole-battery-run clause and record for a placed-path fixture change"}
+    - {id: "TC-02", path: "tests/checks/agent-role-conformance.test.ts", case: "GH-574 lane quality-gates current behavior and one green full record before the pull request in the rule and fixer (PH-02) and the quality-gates guide window (PH-04-S01 after PH-03)"}
     - {id: "TC-03", path: "tests/checks/agent-role-conformance.test.ts", case: "GH-574 lane unplaced fixture path fails open to the whole battery and names unplaced-path with selection affected"}
     - {id: "TC-04", path: "tests/checks/agent-role-conformance.test.ts", case: "GH-574 regenerated plugin, five-package changeset and current-truth docs state the lane selection rule"}
     - {id: "TC-05", path: "tests/checks/contract-plugin-current.test.ts", case: "a regeneration changes no byte and the generated tree matches .opencode"}
