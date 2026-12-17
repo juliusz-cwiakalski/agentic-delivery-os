@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-576"
-revision: 23
-generatedBy: "contract add@0.1.0"
+revision: 24
+generatedBy: "contract revise@0.1.0"
 title: "Resolve a document's last_updated and related_changes merge conflict by rule in sync"
 kind: "feature"
 changeType: "feat"
