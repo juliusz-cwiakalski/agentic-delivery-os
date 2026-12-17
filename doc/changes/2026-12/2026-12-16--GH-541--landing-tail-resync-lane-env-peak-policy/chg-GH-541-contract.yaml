@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-541"
-revision: 46
-generatedBy: "contract revise@0.1.0"
+revision: 47
+generatedBy: "contract path-sync@0.1.0"
 title: "Re-sync open lanes through the engine, deliver the lane environment, and park non-lane sessions in peak"
 kind: "feature"
 changeType: "feat"
@@ -209,6 +209,7 @@ work:
         - "tests/behaviour/merge-production-composition.test.ts"
         - {path: ".changeset/gh-541-landing-tail-resync-lane-env-peak-policy-minor.md", edit: "add"}
         - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "packages/core/src/contracts/index.ts"
       steps:
         - id: "PH-01-S01"
           action: "packages/core/src/app/dispatch-lane-sync.ts: add OPEN_SYNC_MAX_CANDIDATES=STATUS_SOURCE_ITEM_LIMIT (100), open-sync answer types (publication pushed|failed|none, lane-push cause), runOpenSync(ports): dedupe/sort refs, cap 100+truncated, skip no-lane-worktree, bounded sync per ref in engine mode, verify synced at full tier, publish verified heads once via delivered lane push, per-entry publication refusal, isolate failures, return summary/saturated/truncated; runLaneSync engine mode ignores consumed, keeps one bounded fetch/behind test/append-only merge, trigger:\"open-sync\", no iteration; trigger on DispatchLaneSyncRecord+validator; export core/app index; update content-inventory allowances; lane-owned runLaneSync byte-identical."
