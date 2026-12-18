@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-568"
-revision: 40
-generatedBy: "contract revise@0.1.0"
+revision: 41
+generatedBy: "contract set@0.1.0"
 title: "A held landing has a time budget and a non-own CI failure can be waived with a fix-ticket record"
 kind: "feature"
 changeType: "feat"
@@ -577,6 +577,21 @@ work:
         required: false
         nextInputs: []
       executor: "doc-syncer"
+    - id: "PH-08"
+      title: "Add compiled config schema cache for stable derivations"
+      goal: "Production config resolution caches the compiled partial and final Ajv validators for the shipped PRODUCTION_CATALOG so repeated in-process and CLI-fixture resolutions stop recompiling schemas, bringing the AC-13 acceptance lifecycle test below Bun's default 5s bound while custom catalog inputs keep fresh compilation and validation behavior is unchanged."
+      criteria: ["AC-01", "AC-13"]
+      paths:
+        - "packages/core/src/config/resolver.ts"
+      steps:
+        - id: "PH-08-S01"
+          action: "Implement the PRODUCTION_CATALOG validator cache in packages/core/src/config/resolver.ts without changing validation behavior for custom catalogs; verify cmd-config-contract, cmd-ph02 and the acceptance suite run under the default 5s timeout; record step evidence; do not edit the acceptance test file or add a command over the acceptance directory."
+          verify: [{cite: "cmd-config-contract"}, {gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-config-contract"}, {gate: "ts-typecheck"}]
+      dependsOn: ["PH-07"]
+      handover:
+        required: false
+        nextInputs: []
   commands:
     - {name: "cmd-config-contract", spec: {argv: ["bun", "test", "--timeout=60000", "tests/structure/config-contract.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-characterize", spec: {argv: ["bun", "test", "--timeout=60000", "tests/structure/config-contract.test.ts", "tests/structure/merge-contract.test.ts", "tests/structure/state-shard-routing.test.ts", "tests/structure/state-shard-scope-boundaries.test.ts", "tests/structure/content-inventory.test.ts", "tests/checks/operator-contract-invariance.test.ts", "tests/behaviour/board-lanes.test.ts", "tests/behaviour/lanes.test.ts", "tests/behaviour/merge-waivers.test.ts", "tests/behaviour/merge-classification.test.ts", "tests/behaviour/retro-report.test.ts", "tests/behaviour/retro-levels.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
@@ -714,6 +729,7 @@ work:
     - {path: "tests/structure/state-shard-decision-record.test.ts", reason: "existing reference to routeReadPrefix targets existing behavior in packages/core/src/state/shard/routing.ts; this additive change leaves that behavior unchanged"}
     - {path: "doc/spec/features/feature-vocabulary-conformance.md", reason: "existing reference to new-code-naming.baseline.v2 targets existing behavior in scripts/checks/new-code-naming.baseline.json; this additive change leaves that behavior unchanged"}
     - {path: "tests/checks/new-code-naming.test.ts", reason: "existing reference to new-code-naming.baseline.v2 targets existing behavior in scripts/checks/new-code-naming.baseline.json; this additive change leaves that behavior unchanged"}
+    - {path: "tests/checks/config-default-positions.test.ts", reason: "existing reference to DefaultPositionManifest targets existing behavior in packages/core/src/config/resolver.ts; this change leaves that behavior unchanged"}
 flags:
   active: ["contract", "thin-coverage", "data", "irreversible", "protected-path", "first-of-a-kind"]
   removed: []
