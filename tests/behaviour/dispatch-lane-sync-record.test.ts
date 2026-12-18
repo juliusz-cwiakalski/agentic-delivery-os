@@ -155,3 +155,114 @@ describe("GH-412 R58 baseRef validation on the lane record", () => {
     expect(isDispatchLaneRecord({ ...base, baseRef: "main\ntools" })).toBe(false);
   });
 });
+
+describe("GH-576 TC-07 resolved and resolvedTotal validation", () => {
+  const validResolved = [
+    { path: "a.md", lines: ["last_updated", "related_changes"] },
+    { path: "b.md", lines: ["related_changes"] },
+  ] as const;
+
+  test("accepts sorted unique entries, truncated totals and the zero-entry form", () => {
+    expect(
+      isDispatchLaneSyncRecord(syncedRecord({ resolved: validResolved, resolvedTotal: 2 })),
+    ).toBe(true);
+    expect(
+      isDispatchLaneSyncRecord(
+        syncedRecord({ resolved: [{ path: "a.md", lines: ["last_updated"] }], resolvedTotal: 3 }),
+      ),
+    ).toBe(true);
+    expect(isDispatchLaneSyncRecord(syncedRecord({ resolved: [], resolvedTotal: 1 }))).toBe(true);
+    expect(isDispatchLaneSyncRecord(syncedRecord())).toBe(true);
+  });
+
+  test("rejects the pair on other outcomes and unpaired presence", () => {
+    expect(
+      isDispatchLaneSyncRecord({
+        ...upToDateRecord(),
+        resolved: validResolved,
+        resolvedTotal: 2,
+      }),
+    ).toBe(false);
+    expect(
+      isDispatchLaneSyncRecord({
+        ...conflictedRecord(),
+        resolved: validResolved,
+        resolvedTotal: 2,
+      }),
+    ).toBe(false);
+    expect(
+      isDispatchLaneSyncRecord({
+        ...refusedFetchRecord("remote-unavailable"),
+        resolved: validResolved,
+        resolvedTotal: 2,
+      }),
+    ).toBe(false);
+    const withPair = syncedRecord({ resolved: validResolved, resolvedTotal: 2 });
+    const { resolvedTotal: _omittedTotal, ...withoutTotal } = withPair;
+    expect(isDispatchLaneSyncRecord(withoutTotal)).toBe(false);
+    const { resolved: _omittedResolved, ...withoutResolved } = withPair;
+    expect(isDispatchLaneSyncRecord(withoutResolved)).toBe(false);
+  });
+
+  test("rejects unsorted or duplicate paths, invalid lines, bad totals and shape", () => {
+    const invalid: readonly unknown[] = [
+      syncedRecord({
+        resolved: [
+          { path: "b.md", lines: ["last_updated"] },
+          { path: "a.md", lines: ["last_updated"] },
+        ],
+        resolvedTotal: 2,
+      }),
+      syncedRecord({
+        resolved: [
+          { path: "a.md", lines: ["last_updated"] },
+          { path: "a.md", lines: ["related_changes"] },
+        ],
+        resolvedTotal: 2,
+      }),
+      syncedRecord({
+        resolved: [{ path: "a.md", lines: [] }],
+        resolvedTotal: 1,
+      }),
+      syncedRecord({
+        resolved: [{ path: "a.md", lines: ["updated"] }],
+        resolvedTotal: 1,
+      }),
+      syncedRecord({
+        resolved: [{ path: "a.md", lines: ["related_changes", "last_updated"] }],
+        resolvedTotal: 1,
+      }),
+      syncedRecord({
+        resolved: [{ path: "a.md", lines: ["last_updated", "last_updated"] }],
+        resolvedTotal: 1,
+      }),
+      syncedRecord({
+        resolved: validResolved,
+        resolvedTotal: 1,
+      }),
+      syncedRecord({
+        resolved: [],
+        resolvedTotal: 0,
+      }),
+      syncedRecord({
+        resolved: [],
+        resolvedTotal: -1,
+      }),
+      syncedRecord({
+        resolved: [{ path: "a.md", lines: ["last_updated"], extra: true }],
+        resolvedTotal: 1,
+      }),
+      syncedRecord({
+        resolved: [{ path: "", lines: ["last_updated"] }],
+        resolvedTotal: 1,
+      }),
+      syncedRecord({
+        resolved: validResolved,
+        resolvedTotal: 1.5,
+      }),
+      { ...syncedRecord(), resolvedTotal: 1 },
+      { ...syncedRecord(), resolved: "not-a-list" },
+    ];
+    for (const record of invalid) expect(isDispatchLaneSyncRecord(record)).toBe(false);
+  });
+});

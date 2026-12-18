@@ -112,3 +112,72 @@ describe("TC-04 the production mapping names an execution failure", () => {
     }
   });
 });
+
+describe("TC-05 default 15000 ms timeout and timeout mapping", () => {
+  test("a configured probe passes the delivered default timeout of 15000 ms to the runner", async () => {
+    const root = configuredDirectory("commitlint-default-timeout");
+    try {
+      const seen: { readonly timeout: number; readonly file: string }[] = [];
+      const probe = createCommitlintProbe({
+        cwd: root,
+        runner: (file, _args, options) => {
+          seen.push({ file, timeout: options.timeout });
+          return Promise.resolve({ stdout: "", stderr: "", status: 0 });
+        },
+      });
+      const outcome = await probe.check(MESSAGE);
+      expect(outcome.status).toBe("valid");
+      expect(seen).toHaveLength(1);
+      expect(seen[0]?.timeout).toBe(15_000);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("an absent configuration returns absent with zero runner calls", async () => {
+    const root = scratchDirectory("commitlint-absent-config");
+    try {
+      let calls = 0;
+      const probe = createCommitlintProbe({
+        cwd: root,
+        runner: () => {
+          calls += 1;
+          return Promise.resolve({ stdout: "", stderr: "", status: 0 });
+        },
+      });
+      const outcome = await probe.check(MESSAGE);
+      expect(outcome).toEqual({ status: "absent", errors: [] });
+      expect(calls).toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a timed-out or killed child maps to one bounded timeout detail with no retry", async () => {
+    const root = configuredDirectory("commitlint-timeout");
+    try {
+      for (const result of [
+        { stdout: "", stderr: "", status: 1, timedOut: true },
+        { stdout: "", stderr: "", status: 1, killed: true },
+        { stdout: "", stderr: "", status: 1, spawnCode: "ETIMEDOUT" },
+      ] as const) {
+        let calls = 0;
+        const probe = createCommitlintProbe({
+          cwd: root,
+          runner: () => {
+            calls += 1;
+            return Promise.resolve(result);
+          },
+        });
+        const outcome = await probe.check(MESSAGE);
+        expect(outcome.status).toBe("invalid");
+        expect(outcome.errors).toEqual([
+          "commitlint could not be executed: timeout after 15000 ms",
+        ]);
+        expect(calls).toBe(1);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

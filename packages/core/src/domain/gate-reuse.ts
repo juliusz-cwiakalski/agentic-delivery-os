@@ -173,6 +173,9 @@ export const recordedGateOutcomeOf = (payload: unknown): RecordedGateOutcome | u
   if (typeof gateSet !== "string" || typeof headSha !== "string" || !Array.isArray(gates)) {
     return undefined;
   }
+  // RFIND-34: a gates array that mixes entries and non-records is malformed,
+  // not a filtered subset; refusing it keeps admission fail-closed.
+  if (!gates.every(isRecord)) return undefined;
   const tier = payload.tier === "fast" ? "fast" : payload.tier === "full" ? "full" : undefined;
   const productTreeHash = payload.productTreeHash;
   const baseTreeHash = payload.baseTreeHash;
@@ -185,14 +188,14 @@ export const recordedGateOutcomeOf = (payload: unknown): RecordedGateOutcome | u
     return {
       gateSet,
       headSha,
-      gates: gates.filter(isRecord),
+      gates: gates as readonly Readonly<Record<string, unknown>>[],
       ...(tier === undefined ? {} : { tier }),
     };
   }
   return {
     gateSet,
     headSha,
-    gates: gates.filter(isRecord),
+    gates: gates as readonly Readonly<Record<string, unknown>>[],
     ...(tier === undefined ? {} : { tier }),
     productTreeHash,
     baseTreeHash,

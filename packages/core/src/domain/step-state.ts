@@ -15,6 +15,12 @@ import {
   type CapsulePayload,
   type CapsuleStepDonePayload,
   type CapsuleWriter,
+  COMMAND_TELEMETRY_PARTS,
+  COMMAND_TELEMETRY_SCHEMA_ID,
+  type CommandTelemetryParts,
+  type CommandTelemetryRecord,
+  STEP_DONE_PART_BOUNDS_MS,
+  STEP_DONE_TOTAL_BOUND_MS,
   STEP_ID_PATTERN,
   STEP_ROLES,
   type StepRole,
@@ -208,5 +214,52 @@ export const buildStepReopenEvent = (input: {
       ]),
       payload: { phaseId: input.step, operation: "reopen", outcome: "landed" },
     },
+  };
+};
+
+/** One command telemetry record build: the eight parts and the identity fields. */
+export type CommandTelemetryRecordInput = {
+  readonly command: string;
+  readonly changeRef: string;
+  readonly step: string;
+  readonly phase: string;
+  readonly recordedAt: string;
+  readonly parts: CommandTelemetryParts;
+};
+
+/**
+ * Evaluate the declared step done bounds over a parts split and its total.
+ *
+ * Every part over its declared bound is listed in declaration order, and
+ * `totalMs` is listed last when it exceeds the declared total bound.
+ */
+export const evaluateCommandTelemetryBreaches = (
+  parts: CommandTelemetryParts,
+  totalMs: number,
+): readonly string[] => {
+  const breaches: string[] = [];
+  for (const part of COMMAND_TELEMETRY_PARTS) {
+    if (parts[part] > STEP_DONE_PART_BOUNDS_MS[part]) breaches.push(part);
+  }
+  if (totalMs > STEP_DONE_TOTAL_BOUND_MS) breaches.push("totalMs");
+  return breaches;
+};
+
+/** Build one pure `delivery.command.telemetry.v1` record from its parts. */
+export const buildCommandTelemetryRecord = (
+  input: CommandTelemetryRecordInput,
+): CommandTelemetryRecord => {
+  const totalMs = COMMAND_TELEMETRY_PARTS.reduce((sum, part) => sum + input.parts[part], 0);
+  return {
+    schemaId: COMMAND_TELEMETRY_SCHEMA_ID,
+    command: input.command,
+    changeRef: input.changeRef,
+    step: input.step,
+    phase: input.phase,
+    recordedAt: input.recordedAt,
+    totalMs,
+    parts: input.parts,
+    bounds: { ...STEP_DONE_PART_BOUNDS_MS, totalMs: STEP_DONE_TOTAL_BOUND_MS },
+    breaches: evaluateCommandTelemetryBreaches(input.parts, totalMs),
   };
 };

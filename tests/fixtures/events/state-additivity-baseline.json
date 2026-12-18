@@ -199,6 +199,7 @@
     "steer.ts:STEER_MESSAGE_RECORD_KIND": "steering.message",
     "steer.ts:STEER_OUTCOME_PAYLOAD_SCHEMA": "delivery.steering.outcome.v1",
     "steer.ts:STEER_OUTCOME_RECORD_KIND": "steering.outcome",
+    "step.ts:COMMAND_TELEMETRY_SCHEMA_ID": "delivery.command.telemetry.v1",
     "telemetry.ts:TELEMETRY_BASELINE_KEY_PREFIX": "harness.telemetry.baseline:",
     "telemetry.ts:TELEMETRY_BASELINE_RECORD_KIND": "harness.telemetry.baseline",
     "telemetry.ts:TELEMETRY_BASELINE_SCHEMA_ID": "delivery.harness.telemetry.baseline.v1",

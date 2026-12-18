@@ -1,0 +1,161 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-576
+branch: feat/GH-576/sync-resolve-front-matter-conflict
+status: PASS
+head_reviewed: ba7ff45975199cea2089e46ca47a5e52a9e21ad1
+delta_since: c9dd1249691286b2535927397d9818ebdf4646e0
+base: origin/main-tools@8ad9f4b3bc7703036284903298b5d3f8aa146ecf
+contract_revision: 19
+bundle: sha256:9384545808503816ca893e936ad1c2cb8d83008c4a83ca8548cfe2620813b11d
+findings_commit: 8e6ad504b7eb42dad20e824168062ea93e7d9a49
+verdict_commit: a2164aa39dde9d74f763e33372774ccd37c8a378
+summary: >-
+  The round-1 remediation holds. The seam now parses conflict hunks line-wise, keeps identical
+  lines verbatim and resolves every differing pair, fails closed on non-UTF-8 input, normalises
+  an EOF hunk to one newline and commits with a cleaned message; a replay of the ticket scenario on
+  all 330 front-matter documents at HEAD in one all-or-nothing merge resolved every document with
+  zero byte mismatches. No material finding stands. Three useful findings remain: a hunk whose
+  sides differ only by line endings has zero differing pairs and is merged with an empty resolved
+  entry the record validator refuses; the revision 19 doc-conformance pins were never added
+  (PH-04-S01 not redone) and the test-spec says they cover statements they do not; and the PH-03
+  re-landing has no pm-notes evidence entry.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 2
+  low: 1
+  info: 0
+spec_compliance: PASS
+spec_compliance_detail: >-
+  AC-01, AC-02 and AC-04 verified on repo-shaped fixtures and real documents (folded, adjacent-key,
+  two-hunk and list-only shapes); AC-09 verified for strict UTF-8, EOF newline and the cleaned
+  message; AC-03 and AC-06 unchanged since round 1 and green; AC-08 changeset, inventory,
+  typecheck, lint, format and boundaries green locally (the CI ts-aggregate job is not observable
+  here). AC-07's statements are in the six documents, but its pin clause is unmet because the
+  doc-conformance pins were not extended (RFIND-19). DEC-01 and DEC-04's "zero recognized
+  differing pairs fails closed" clause is not implemented (RFIND-18).
+plan_compliance: FAIL
+plan_compliance_detail: >-
+  OPEN_PHASES none in the event log (step.done for PH-01-S02 and PH-02-S01 re-landed, PH-02-S04
+  new, PH-03-S01 re-landed), but PH-04-S01 was re-scoped by revision 19 and never reopened or
+  redone, so its declared work is not landed (RFIND-19). EVIDENCE_MISSING: the PH-03 revision 19
+  re-landing (028f0a174) has no pm-notes entry (RFIND-20). SCOPE_DEVIATION none: all 7 changed
+  files since round 1 are inside declared phase paths; packages/cli/src/commands/sync.ts, the v1
+  inventory fixture, packages/core/src/contracts/index.ts and MERGE_GIT_OPERATIONS are unchanged.
+test_coverage_gaps: >-
+  No vector for a hunk with zero differing pairs (line-ending-only sides). No doc-conformance pin
+  for the line-wise rule, the parser fault set, strict UTF-8, EOF newline or the cleaned merge
+  commit message. No fault set under .jaiship/mutation/.
+findings:
+  - id: F-1
+    rfind: RFIND-18
+    severity: medium
+    confidence: high
+    category: correctness
+    materiality: useful
+    location: packages/adapters/src/git/merge.ts:355
+    message: >-
+      A hunk whose sides differ only by line endings has zero differing pairs and is passed
+      through: the seam answers merged with a resolved entry whose lines are [], and runLaneSync
+      returns state.write.failed after the merge commit landed with no record, where DEC-01,
+      DEC-04, the sync docs and TDR-0080 D5 promise conflicted with the merge aborted.
+    suggestion: >-
+      Return undefined when no differing pair was recognized, judge pair identity on content and
+      line ending, and add the two vectors.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-19
+    severity: medium
+    confidence: high
+    category: coverage
+    materiality: useful
+    location: tests/checks/doc-conformance.test.ts:5553
+    message: >-
+      PH-04-S01 was re-scoped by revision 19 but never redone: the doc-conformance pins assert
+      none of the revision 19 statements, PROOF-08 and AC-07's pin clause are unmet as written,
+      and test-spec-dispatch-engine.md line 178 states the pins cover them. .jaiship/mutation/ is
+      still absent, so the second half of RFIND-15 is unaddressed.
+    suggestion: >-
+      Reopen PH-04-S01, pin the revision 19 statements per document, make the test-spec sentence
+      true, and decide the mutation fault set.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-20
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: doc/changes/2026-12/2026-12-16--GH-576--sync-resolve-front-matter-conflict/chg-GH-576-pm-notes.yaml:1
+    message: >-
+      The PH-03 revision 19 re-landing has no pm-notes entry naming the phase commit and test
+      result, and the PH-01 handover was not regenerated after PH-01-S02 was reopened.
+    suggestion: Record one PH-03 note and regenerate the PH-01 handover from its draft.
+    suppressed: false
+    published_url: null
+    published_at: null
+closed_this_round:
+  - RFIND-12
+  - RFIND-13
+  - RFIND-14
+  - RFIND-15
+  - RFIND-16
+left_accepted:
+  - RFIND-08
+  - RFIND-17
+disposition:
+  RFIND-12: >-
+    Closed. Contract revision 19 states the line-wise rule; the seam keeps identical pair lines
+    verbatim; repo-shaped fixtures (folded guide style, two-hunk scaffold style, adjacent keys)
+    are in the suite. Reviewer replay of the ticket scenario on all 330 front-matter documents at
+    HEAD in one merge: synced, resolvedTotal 330, 0 byte mismatches of 330, two parents, clean
+    tree. The zero-differing-pair clause is RFIND-18.
+  RFIND-13: >-
+    Closed. A Latin-1 byte outside the hunks now answers conflicted with the lane bytes restored;
+    an EOF hunk without a newline ends in exactly one newline and the contract and docs state it.
+  RFIND-14: >-
+    Closed. The commit runs as `git -c commit.cleanup=strip commit --no-edit`; the message is the
+    merge subject only and commitlint exits 0 on it.
+  RFIND-15: >-
+    Closed for its test half: eight scripted real-git vectors (diff3 section, surplus marker,
+    same-key second hunk, unequal sides, empty side, marker outside a hunk, unterminated end
+    marker, unrecognised separator) each assert conflicted, one abort, head unchanged, clean tree.
+    The mutation fault set half is carried by RFIND-19.
+  RFIND-16: >-
+    Closed. The stored PH-03 handover digest 214688dc456ad952... over 193 bytes equals
+    `jaiship step handover GH-576 --phase PH-03`.
+reproduction:
+  cited_commands_green:
+    - "bun test tests/behaviour/dispatch-sync-real-git.test.ts: 45 pass / 0 fail"
+    - "bun test tests/behaviour/dispatch-sync-command.test.ts: 27 pass / 0 fail; dispatch-sync-bounds: 5 / 0; dispatch-lane-sync-record: 14 / 0"
+    - "bun test tests/structure/port-contract-inventory.test.ts: 16 pass / 0 fail"
+    - "bun test tests/checks/doc-conformance.test.ts: 109 pass / 0 fail"
+    - "bun test tests/structure/merge-contract.test.ts: 21 pass / 0 fail; tests/checks/merge-landing-retirement.test.ts: 7 / 0"
+    - "pnpm typecheck; biome lint and format on the two changed source files; changeset-precheck satisfied (25 changed paths)"
+    - "16 downstream static checks run individually: all exit 0"
+    - "jaiship plan validate GH-576: valid; jaiship review rounds allowed --round 2: allowed=yes"
+  aggregate_note: >-
+    The full test battery was not rerun: the host carried load 14-16 on 16 cores from other gate
+    batteries throughout this round, and round 1 showed that load turns the battery's 5 s budgets
+    red in suites untouched by this change. The CI ts-aggregate job remains the authority for
+    PROOF-09.
+  probes:
+    - "Ten real documents of every shape replayed one by one: all merged, bytes equal to the expected resolution, cleaned message"
+    - "All 330 front-matter documents at HEAD in one merge: synced, resolvedTotal 330, 0 byte mismatches, two parents, clean tree"
+    - "Filler matrix 0..5 lines between the keys: all merge with identical fillers preserved"
+    - "Folded hunk with CRLF endings and a BOM: bytes equal to the expected resolution"
+    - "Round-1 probes replayed: diff3 section, surplus marker, same-key second hunk, marker size 8, setext line, non-key line, all-or-nothing stay conflicted; second-file write failure still aborts once"
+    - "Zero differing pairs (line-ending-only sides) through runLaneSync: state.write.failed after the merge commit landed"
+    - "obligation mutate GH-576 --id PROOF-04: still refused, no fault set default declared"
+log_path: /tmp/opencode/gh576-review/r2
+probe_path: doc/changes/2026-12/2026-12-16--GH-576--sync-resolve-front-matter-conflict/.local
+next_step: PROCEED
+next_step_detail: >-
+  RFIND-18 and RFIND-19 return to the coder and RFIND-20 to the PM; each needs a fix or a PM
+  acceptance before dod. No further review round is earned.
+reviewed_at: 2026-12-17T00:03:25Z

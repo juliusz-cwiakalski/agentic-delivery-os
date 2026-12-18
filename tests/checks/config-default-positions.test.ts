@@ -5,12 +5,14 @@ import {
   type DefaultPositionManifest,
   PRODUCTION_CATALOG,
   resolveConfig,
+  resolveLaneSettings,
 } from "../../packages/core/src/index";
 import {
   checkConfigArtifacts,
   configArtifacts,
   generateConfigArtifacts,
 } from "../../scripts/checks/exports-parity";
+import { fileFacts } from "../fixtures/config/facts";
 
 const ROOT = process.cwd();
 
@@ -151,6 +153,126 @@ describe("TC-CONFIG-017/025 deterministic packed config artifacts", () => {
       );
     } finally {
       rmSync(directory, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("GH-571 characterization baseline of the existing lane numeric keys", () => {
+  test("resolved lane defaults remain and a wrong-typed numeric lane key fails keylessly at the schema layer", () => {
+    const resolved = resolveConfig();
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    const lane = resolveLaneSettings(resolved.value.values, resolved.value.origins);
+    expect(lane.ok).toBe(true);
+    if (!lane.ok) return;
+    expect(lane.value.livenessIntervalMs).toBe(30000);
+    expect(lane.value.resumeStartBoundMs).toBe(120000);
+    expect(lane.value.maxConcurrentLanes).toBe(1);
+
+    const wrong = resolveConfig({
+      sources: [
+        fileFacts(
+          "repository-committed",
+          {
+            lane: {
+              "liveness-interval": 30000,
+              "restart-budget": 3,
+              "resume-start-bound": "120000",
+            },
+          },
+          21,
+        ),
+      ],
+    });
+    expect(wrong.ok).toBe(false);
+    if (!wrong.ok) {
+      expect(wrong.error.code).toBe("config.value.invalid");
+      expect(wrong.error.layer).toBe("repository-committed");
+      expect(wrong.error).not.toHaveProperty("key");
+    }
+  });
+
+  test("provisioning-bound defaults to 120000, accepts an explicit positive integer, and validates its domain", () => {
+    const resolved = resolveConfig();
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    const lane = resolveLaneSettings(resolved.value.values, resolved.value.origins);
+    expect(lane.ok).toBe(true);
+    if (!lane.ok) return;
+    expect(lane.value.provisioningBoundMs).toBe(120000);
+    expect(resolved.value.origins["lane.provisioning-bound"]).toMatchObject({ layer: "defaults" });
+
+    const explicit = resolveConfig({
+      sources: [
+        fileFacts(
+          "repository-committed",
+          {
+            lane: {
+              "liveness-interval": 30000,
+              "restart-budget": 3,
+              "provisioning-bound": 90000,
+            },
+          },
+          22,
+        ),
+      ],
+    });
+    expect(explicit.ok).toBe(true);
+    if (explicit.ok) {
+      const explicitLane = resolveLaneSettings(explicit.value.values, explicit.value.origins);
+      expect(explicitLane.ok).toBe(true);
+      if (explicitLane.ok) expect(explicitLane.value.provisioningBoundMs).toBe(90000);
+      expect(explicit.value.origins["lane.provisioning-bound"]).toMatchObject({
+        layer: "repository-committed",
+      });
+    }
+
+    for (const invalid of [0, -1, 1.5]) {
+      const bad = resolveConfig({
+        sources: [
+          fileFacts(
+            "repository-committed",
+            {
+              lane: {
+                "liveness-interval": 30000,
+                "restart-budget": 3,
+                "provisioning-bound": invalid,
+              },
+            },
+            23,
+          ),
+        ],
+      });
+      expect(bad.ok, String(invalid)).toBe(true);
+      if (!bad.ok) continue;
+      const badLane = resolveLaneSettings(bad.value.values, bad.value.origins);
+      expect(badLane.ok, String(invalid)).toBe(false);
+      if (!badLane.ok) {
+        expect(badLane.error.code).toBe("config.value.invalid");
+        expect(badLane.error.key).toBe("lane.provisioning-bound");
+      }
+    }
+
+    const wrong = resolveConfig({
+      sources: [
+        fileFacts(
+          "repository-committed",
+          {
+            lane: {
+              "liveness-interval": 30000,
+              "restart-budget": 3,
+              "provisioning-bound": "120000",
+            },
+          },
+          24,
+        ),
+      ],
+    });
+    expect(wrong.ok).toBe(false);
+    if (!wrong.ok) {
+      expect(wrong.error.code).toBe("config.value.invalid");
+      expect(wrong.error.layer).toBe("repository-committed");
+      expect(wrong.error).not.toHaveProperty("key");
     }
   });
 });
