@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-574"
-revision: 40
-generatedBy: "contract add@0.1.0"
+revision: 41
+generatedBy: "contract set@0.1.0"
 title: "Use the affected test selection after a fix in a lane and take one green full quality-gates record before the pull request"
 kind: "feature"
 changeType: "chore"
@@ -370,6 +370,8 @@ work:
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-select", spec: {argv: ["bun", "test", "tests/gate/affected-select.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-workflow", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/workflow-guard-completion.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+  impactAnswers:
+    - {path: "tests/structure/contract-production-composition.test.ts", reason: "GH-544 impact-scan composition test pinned by createProductionImpactFacts; GH-574 changes only the base-leg staleness projection in production.ts and the late flag-confirmation token in workflow.ts, not impact scanning"}
 flags:
   active: ["contract", "protected-path", "irreversible", "thin-coverage"]
   removed: []
