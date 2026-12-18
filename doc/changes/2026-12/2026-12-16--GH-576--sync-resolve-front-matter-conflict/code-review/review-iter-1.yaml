@@ -1,0 +1,209 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-576
+branch: feat/GH-576/sync-resolve-front-matter-conflict
+status: FAIL
+head_reviewed: 8c8a047bf92e9248c50d1f9b4efc0c24a7ba85e1
+base: origin/main-tools@8ad9f4b3bc7703036284903298b5d3f8aa146ecf
+contract_revision: 9
+bundle: sha256:20e7d0f4b3d4049ceead68209b04eb24699006803e979f35ec590c4bb037e3cb
+findings_commit: 2098462fd02faaa01414c1d6442855245c3d2a5c
+verdict_commit: c9dd1249691286b2535927397d9818ebdf4646e0
+summary: >-
+  The merge seam, record, validator, renderer, changeset and six documents implement contract
+  revision 9 faithfully for the shapes the suite exercises, and every fail-closed arm holds under
+  real git (markerless modify/delete, diff3 section, surplus marker, same-key second hunk, over-cap
+  and unreadable file, write/add/commit failure after one abort, rerere and diff3 isolation). One
+  material design defect remains: DEC-01/DEC-04 assume per-key one-line hunks, but git folds changes
+  that sit within three lines of each other into one hunk, so a conflict differing only on the two
+  front-matter lines stays conflicted for 36 of the 285 front-matter documents at HEAD (reproduced
+  on doc/guides/engine-first-operations.md), while adjacent keys yield a two-line hunk the code
+  accepts contrary to the "one content line on each side" decision and doc wording; no committed
+  fixture carries a shape that exists in this repository.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 2
+  low: 3
+  info: 0
+spec_compliance: FAIL
+spec_compliance_detail: >-
+  AC-02, AC-03, AC-04, AC-05, AC-06, AC-07 and AC-09 verified by the cited suites run green and by
+  reviewer probes; AC-08 changeset, inventory, typecheck, lint, format and boundaries green locally
+  (the CI ts-aggregate gate is not observable here). AC-01 holds for adjacent keys and for keys at
+  least four lines apart but not for the folded shape, and DEC-04's "exactly one content line on
+  each side" is contradicted by the implementation the suite depends on (RFIND-12).
+plan_compliance: PASS
+plan_compliance_detail: >-
+  OPEN_PHASES none: step.done events exist for PH-01-S01..S04, PH-02-S01..S03, PH-03-S01 and
+  PH-04-S01..S02. EVIDENCE_MISSING none: each phase has a pm-notes notes entry naming the phase
+  commits de664312c, b698964ad, 8e5979ad2 and acbaf8740 with test results. SCOPE_DEVIATION none:
+  all 18 changed source, test and document files are inside declared phase paths (the other 6 are
+  the change's own capsule artifacts); packages/cli/src/commands/sync.ts, the v1 inventory
+  fixture, packages/core/src/contracts/index.ts and MERGE_GIT_OPERATIONS are unchanged.
+  `jaiship plan diff GH-576` refused, so the audit used a read-only git diff (RFIND-17). The
+  PH-03 handover carries a fabricated evidence digest (RFIND-16).
+test_coverage_gaps: >-
+  No fixture carries the two-hunk production shape (249 documents) or the folded shape (36
+  documents); the parser's rejection of a `|||||||` section, a surplus marker line and a
+  same-key second hunk is untested; no fault set is declared under .jaiship/mutation/.
+findings:
+  - id: F-1
+    rfind: RFIND-12
+    severity: high
+    confidence: high
+    category: plan-compliance
+    materiality: material
+    location: packages/adapters/src/git/merge.ts:335
+    message: >-
+      DEC-01/DEC-04 model the conflict as per-key one-line hunks. Git folds changes within three
+      lines of each other into one hunk, so with 1-3 unrelated lines between the keys the hunk
+      carries identical lines, the parser rejects it and the sync stays conflicted (36 of 285
+      front-matter documents at HEAD); with adjacent keys the hunk carries two lines per side,
+      which the code accepts and the suite requires, contrary to DEC-04 and the doc wording.
+    suggestion: >-
+      Revise DEC-01/DEC-04/AC-01 and the feature, guide, sync reference and TDR-0080 D5 statements
+      to the real boundary; pass identical line pairs through verbatim inside a hunk and require
+      every differing pair to be a recognized same-key line; add two-hunk, folded and
+      differing-pair fixtures built from real document shapes.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-13
+    severity: medium
+    confidence: high
+    category: correctness
+    materiality: useful
+    location: packages/adapters/src/git/merge.ts:560
+    message: >-
+      The conflicted file is decoded as UTF-8 and re-encoded, so a non-UTF-8 byte outside the
+      hunks is rewritten to U+FFFD and committed (Latin-1 0xE9 became EF BF BD in a merged blob);
+      a hunk at EOF without a trailing newline gains one. "Preserving every other byte" holds
+      only for valid UTF-8 ending in a newline.
+    suggestion: >-
+      Fail closed as conflicted when Buffer.from(text, "utf8") does not equal the read bytes, and
+      state or handle the EOF case.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-14
+    severity: low
+    confidence: high
+    category: spec-compliance
+    materiality: cosmetic
+    location: doc/changes/2026-12/2026-12-16--GH-576--sync-resolve-front-matter-conflict/chg-GH-576-contract.yaml:1
+    message: >-
+      The resolved merge commit keeps git's "# Conflicts:" commentary because `git commit
+      --no-edit` cleans whitespace only; neither the contract nor the docs state the message.
+      commitlint ignores the merge subject (exit 0), so no gate is affected.
+    suggestion: >-
+      Decide and state one: strip through a revised fixed argv, or record in DEC-01 and the sync
+      docs that the resolved merge commit carries the conflict commentary.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-15
+    severity: medium
+    confidence: high
+    category: coverage
+    materiality: useful
+    location: tests/behaviour/dispatch-sync-real-git.test.ts:489
+    message: >-
+      The suites never drive a `|||||||` diff3 section, a surplus marker line or a same-key second
+      hunk into the parser, and no fault set is declared under .jaiship/mutation/, so mutation
+      evidence is unavailable. Reviewer probes show each case stays conflicted with head, tree and
+      lane bytes untouched.
+    suggestion: Add the three vectors to TC-04/TC-10.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-16
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: doc/changes/2026-12/2026-12-16--GH-576--sync-resolve-front-matter-conflict/chg-GH-576-handovers.yaml:43
+    message: >-
+      The PH-03 handover carries a fabricated evidence digest (a1b2c3d4e5f6...) over an abridged
+      done line; `jaiship step handover GH-576 --phase PH-03` drafts 214688dc456ad952... The step
+      verb accepting an unverified digest is a pre-existing tool gap.
+    suggestion: >-
+      Regenerate the PH-03 handover from the draft when PH-03 is redone; file a ticket for the
+      unverified digest.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-17
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/cli/src/commands/plan.ts:142
+    message: >-
+      Pre-existing and outside the declared paths: `jaiship plan diff GH-576` and its
+      `--against origin/main-tools` form refuse with input.value.rejected "repository diff for
+      GH-576 could not be read". No open ticket tracks it.
+    suggestion: File a ticket; the scope audit used a read-only git diff.
+    suppressed: false
+    published_url: null
+    published_at: null
+reproduction:
+  cited_commands_green:
+    - "bun test tests/behaviour/dispatch-sync-real-git.test.ts: 32 pass / 0 fail"
+    - "bun test tests/behaviour/dispatch-sync-command.test.ts: 27 pass / 0 fail"
+    - "bun test tests/behaviour/dispatch-sync-bounds.test.ts: 5 pass / 0 fail"
+    - "bun test tests/behaviour/dispatch-lane-sync-record.test.ts: 14 pass / 0 fail"
+    - "bun test tests/structure/port-contract-inventory.test.ts: 16 pass / 0 fail"
+    - "bun test tests/checks/doc-conformance.test.ts: 109 pass / 0 fail"
+    - "bun test tests/structure/merge-contract.test.ts: 21 pass / 0 fail; tests/checks/merge-landing-retirement.test.ts: 7 pass / 0 fail"
+    - "pnpm check prefix: biome lint 4145 files, biome format 3997 files, build, typecheck (6 packages), changeset-precheck satisfied (1 changeset, 24 changed paths)"
+    - "16 downstream static checks run individually: all exit 0 (boundaries, allowlist, memory, forbidden-literals, naming, vocabulary, namespace, id-prefix, seat-binding, prompt, v1-frontmatter, help-guide, contract-schema, surface-map, retired-callers, exports-parity)"
+    - "jaiship plan validate GH-576: valid; jaiship lint change GH-576: all gates pass"
+  aggregate_note: >-
+    The full test battery on this host ran under load 14-16 on 16 cores with other gate batteries in
+    flight; its red results were 5 s timeouts in suites untouched by the change (ci-checks fault
+    battery, privacy-literals, TC-CHGSET-*, TC-SPEND-011) and one cross-device EXDEV in
+    tests/checks/ci-baseline-parity.test.ts (tmpfs /tmp); that suite passes with TMPDIR on the
+    repository device. No failure touches a GH-576 path; the CI ts-aggregate job remains the
+    authority for PROOF-09. The reviewer's own battery was stopped after 19 minutes under that
+    load (four other gate batteries were in flight) and is not a gate verdict.
+  probes:
+    - "Real documents, ticket scenario: doc/spec/features/feature-monorepo-scaffold-toolchain.md merged with both lines; doc/guides/engine-first-operations.md conflicted (one hunk of four lines per side)"
+    - "Filler matrix: 0-3 lines between the keys give one hunk; 4 or more give two one-line hunks"
+    - "Repaired RFIND-10 independently: a second-file write failure aborts once, returns failed merge-failed, restores both files, head unchanged"
+    - "rerere.autoupdate with a recorded resolution and zdiff3 style resolve normally"
+    - "Byte fidelity: Latin-1 byte replaced by EF BF BD; EOF hunk without newline gains one"
+    - "Resolved merge commit message: commitlint exit 0"
+    - "obligation mutate GH-576 --id PROOF-04: refused, no fault set default declared under .jaiship/mutation"
+settled_this_round:
+  - RFIND-09
+  - RFIND-10
+  - RFIND-11
+left_accepted:
+  - RFIND-08
+escalation:
+  finding: RFIND-12
+  flag: contract
+  add_ons: not reported by the add-batch answer (the flag is already active on GH-576)
+  nextCommand: jaiship contract classify GH-576 --confirm contract --role pm
+next_step: REVISION_REQUESTED
+next_step_detail: >-
+  RFIND-12 and RFIND-14 return to @contract-author through the PM (`jaiship contract revise GH-576
+  --reason RFIND-12 --from-file <form> --role contract-author`); once the revision lands reopen
+  delivery (`jaiship workflow reopen GH-576 delivery --reason RFIND-12`) for the parser pass-through,
+  the UTF-8 fail-closed check and the fixtures, then system_spec_update for the doc wording and a
+  regenerated PH-03 handover; request `jaiship review rounds allowed GH-576 --reader reviewer
+  --round 2` before round 2 (round_earned=yes). The fold still reads state gates on the pre-code
+  reader's verdict; reopen review_fix with --reason RFIND-12.
+log_path: /tmp/opencode/gh576-review
+probe_path: doc/changes/2026-12/2026-12-16--GH-576--sync-resolve-front-matter-conflict/.local
+reviewer_note: >-
+  The reviewer ran `jaiship lint change GH-576` (all gates pass); it appended gate.outcome sequence
+  71 to events.jsonl and that line was swept into the findings commit 2098462fd.
+reviewed_at: 2026-12-16T22:57:38Z
