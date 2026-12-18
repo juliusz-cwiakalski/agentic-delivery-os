@@ -1,10 +1,16 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-574"
-revision: 8
-generatedBy: "blockers sync@0.1.0"
+revision: 9
+generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-a43eaeb11459b045b77347800a11c74b"
+  key: "idem-c0338de1a7a6ee1708f83ee54c23fc2d"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "DoD criteriaProved is falsely blocked on a base-leg guard defect. Recorded base-leg gate.run events seq 215-222 carry mergeBase f7fbc020d4d160c00364aca707eeb9f859be28da, equal to git merge-base HEAD main-tools; the guard reports STALE \"the merge base moved\" because packages/cli/src/production.ts:10894-10901 compares the main-tools tip (5bfdb994d) to the recorded mergeBase while obligation-run.ts:472-474 performs the correct check. Choose: (A) authorize a minimal out-of-scope tooling fix at production.ts:10894-10901 in this lane (like the earlier workflow.ts fix), then refresh candidate obligations and run one fresh full quality-gates battery at the new HEAD; (B) authorize the workaround: merge main-tools (2 commits, 97 files) into the branch, refresh base and candidate legs, and run one fresh full quality-gates battery; or (C) stop GH-574 before DoD/PR and file the guard fix separately. Green quality-gates outcome seq 205 at 033de14c7 and fresh candidate obligations PROOF-01..07 at 99cf7f951 stand; no PR exists."
+    owner: "owner"
+    askedAt: "2026-12-18T10:54:23.884Z"
+    expires: "2026-12-19T12:00:00Z"
+    default: "C: stop GH-574 before DoD/PR and file the guard fix separately"
 decisions: []
