@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-574"
-revision: 38
-generatedBy: "contract set@0.1.0"
+revision: 39
+generatedBy: "contract path-sync@0.1.0"
 title: "Use the affected test selection after a fix in a lane and take one green full quality-gates record before the pull request"
 kind: "feature"
 changeType: "chore"
@@ -337,6 +337,7 @@ work:
         - {path: "tests/structure/content-inventory.test.ts", access: "read"}
         - {path: "tests/structure/defect-f1-merge-refusal-containment.test.ts", access: "read"}
         - {path: "tests/structure/merge-classification-conformance.test.ts", access: "read"}
+        - {path: "doc/changes/2026-12/2026-12-17--GH-574--lane-affected-tests-on-fix/code-review/review-iter-2.yaml", access: "read"}
       steps:
         - id: "PH-04-S01"
           action: "Extend tests/checks/agent-role-conformance.test.ts with the GH-574 current-truth case(after PH-03 writes the guide):assert doc/guides/change-lifecycle.md ### 9) quality_gates window states full battery/record via verify gates <workItemRef> --quality-gates,1 green full pre-PR,red→fixer affected no own full,PM 1 fresh full,PM gates-state run+one-run cap out-of-scope follow-ups,fixed affected command pnpm test:affected:run --base <the last green commit of the lane>,last-green lookup(events.jsonl gate.outcome head SHA,main-tools merge-base fallback),nothing-selected rule&5 condition tokens;assert doc/spec/features/feature-agents-and-commands.md, doc/spec/features/feature-quality-gates-and-pr.md, .opencode/README.md carry post-fix affected selection,battery-form record fields,5 conditions,current quality-gates behavior,neutral-executor sentence."
