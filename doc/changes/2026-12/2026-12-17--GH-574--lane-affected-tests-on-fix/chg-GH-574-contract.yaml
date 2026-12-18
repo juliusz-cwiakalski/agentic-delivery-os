@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-574"
-revision: 37
+revision: 38
 generatedBy: "contract set@0.1.0"
 title: "Use the affected test selection after a fix in a lane and take one green full quality-gates record before the pull request"
 kind: "feature"
@@ -305,6 +305,38 @@ work:
         - "doc/changes/2026-12/2026-12-17--GH-574--lane-affected-tests-on-fix/code-review/review-iter-1.yaml"
         - {path: "packages/cli/src/production.ts", access: "read"}
         - {path: "tests/acceptance/verification-evidence.acceptance.test.ts", access: "read"}
+        - {path: "doc/spec/features/feature-dispatch-engine.md", access: "read"}
+        - {path: "doc/spec/features/feature-provider-engine.md", access: "read"}
+        - {path: "tests/behaviour/audit-run-support.ts", access: "read"}
+        - {path: "tests/behaviour/daemon-start-detached.test.ts", access: "read"}
+        - {path: "tests/behaviour/definition-of-done-obligations.test.ts", access: "read"}
+        - {path: "tests/behaviour/dispatch-multi-repository.test.ts", access: "read"}
+        - {path: "tests/behaviour/dispatch-production-worktree.test.ts", access: "read"}
+        - {path: "tests/behaviour/harness-profile-composition-mount.test.ts", access: "read"}
+        - {path: "tests/behaviour/harness-version-window-refusal.test.ts", access: "read"}
+        - {path: "tests/behaviour/providers/github-cli-transport.test.ts", access: "read"}
+        - {path: "tests/behaviour/providers/gitlab-transport-selection.test.ts", access: "read"}
+        - {path: "tests/behaviour/seat-binding-admission.test.ts", access: "read"}
+        - {path: "tests/behaviour/seat-binding-hostile-env.test.ts", access: "read"}
+        - {path: "tests/behaviour/seat-binding-status-basis.test.ts", access: "read"}
+        - {path: "tests/behaviour/state-read-latency.test.ts", access: "read"}
+        - {path: "tests/behaviour/state-service-fallback.test.ts", access: "read"}
+        - {path: "tests/behaviour/telemetry-attribution.test.ts", access: "read"}
+        - {path: "tests/behaviour/workflow-fold.test.ts", access: "read"}
+        - {path: "tests/behaviour/workflow-next-output.test.ts", access: "read"}
+        - {path: "tests/checks/provider-entrypoint-reachability.test.ts", access: "read"}
+        - {path: "tests/checks/provider-zone-refusal.test.ts", access: "read"}
+        - {path: "tests/conformance/live/live-entrypoint.test.ts", access: "read"}
+        - {path: "tests/fixtures/ports/v1-contract-inventory.json", access: "read"}
+        - {path: "tests/gate/affected-declaration.test.ts", access: "read"}
+        - {path: "tests/gate/affected-map-consistency.test.ts", access: "read"}
+        - {path: "tests/gate/battery-durations-render.test.ts", access: "read"}
+        - {path: "tests/gate/battery-durations-run.test.ts", access: "read"}
+        - {path: "tests/gate/changeset-precheck-wiring.test.ts", access: "read"}
+        - {path: "tests/gate/gate-wiring-invariants.test.ts", access: "read"}
+        - {path: "tests/structure/content-inventory.test.ts", access: "read"}
+        - {path: "tests/structure/defect-f1-merge-refusal-containment.test.ts", access: "read"}
+        - {path: "tests/structure/merge-classification-conformance.test.ts", access: "read"}
       steps:
         - id: "PH-04-S01"
           action: "Extend tests/checks/agent-role-conformance.test.ts with the GH-574 current-truth case(after PH-03 writes the guide):assert doc/guides/change-lifecycle.md ### 9) quality_gates window states full battery/record via verify gates <workItemRef> --quality-gates,1 green full pre-PR,red→fixer affected no own full,PM 1 fresh full,PM gates-state run+one-run cap out-of-scope follow-ups,fixed affected command pnpm test:affected:run --base <the last green commit of the lane>,last-green lookup(events.jsonl gate.outcome head SHA,main-tools merge-base fallback),nothing-selected rule&5 condition tokens;assert doc/spec/features/feature-agents-and-commands.md, doc/spec/features/feature-quality-gates-and-pr.md, .opencode/README.md carry post-fix affected selection,battery-form record fields,5 conditions,current quality-gates behavior,neutral-executor sentence."
@@ -335,39 +367,6 @@ work:
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-select", spec: {argv: ["bun", "test", "tests/gate/affected-select.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-workflow", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/workflow-guard-completion.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-  impactAnswers:
-    - {path: "doc/spec/features/feature-dispatch-engine.md", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "doc/spec/features/feature-provider-engine.md", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/audit-run-support.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/daemon-start-detached.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/definition-of-done-obligations.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/dispatch-multi-repository.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/dispatch-production-worktree.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/harness-profile-composition-mount.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/harness-version-window-refusal.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/providers/github-cli-transport.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/providers/gitlab-transport-selection.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/seat-binding-admission.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/seat-binding-hostile-env.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/seat-binding-status-basis.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/state-read-latency.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/state-service-fallback.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/telemetry-attribution.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/workflow-fold.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/behaviour/workflow-next-output.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/checks/provider-entrypoint-reachability.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/checks/provider-zone-refusal.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/conformance/live/live-entrypoint.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/fixtures/ports/v1-contract-inventory.json", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/gate/affected-declaration.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/gate/affected-map-consistency.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/gate/battery-durations-render.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/gate/battery-durations-run.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/gate/changeset-precheck-wiring.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/gate/gate-wiring-invariants.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/structure/content-inventory.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/structure/defect-f1-merge-refusal-containment.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
-    - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "pre-existing read-only pin on a declared source path; not changed by GH-574"}
 flags:
   active: ["contract", "protected-path", "irreversible", "thin-coverage"]
   removed: []
