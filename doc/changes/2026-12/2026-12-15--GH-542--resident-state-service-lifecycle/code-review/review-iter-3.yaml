@@ -1,0 +1,382 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-542
+branch: fix/GH-542/resident-state-service-lifecycle
+seat: 1
+seat_count: 1
+contract_revision: 53
+reviewed_head: 6e2358c73347db1c3332f804d1030d082e83ee2e
+status: PASS
+summary: >-
+  Round 3, single seat, verdict pass (commit d118c9108). The four round-two findings are fixed and
+  were verified by reproduction with a binary built from the reviewed head; the verdict closes
+  RFIND-39, RFIND-40, RFIND-41 and RFIND-42. Every criterion was reproduced at the reviewed head,
+  and the aggregate gate passed un-lifted on the committed tree (16,743 pass, 0 fail). Nine useful
+  findings are raised and none is material, so no escalation applies and no further round is earned:
+  seven route to the PM, one to the coder (RFIND-49) and one to the contract author (RFIND-50). The
+  definition of done reads met false until those nine are accepted or resolved.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 4
+  low: 5
+  info: 0
+spec_compliance: PASS
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    rfind: RFIND-44
+    severity: medium
+    confidence: medium
+    category: process
+    materiality: useful
+    location: doc/changes/2026-12/2026-12-15--GH-542--resident-state-service-lifecycle/chg-GH-542-pm-notes.yaml:88
+    message: >-
+      The aggregate-gate evidence on record was produced under a lifted test budget and is described as
+      approved, while the record holds no approval of a lift. PH-14-S06: pnpm check 16,668 pass / 0 fail in
+      2,798 s ran with every bun:test timeout raised to 900,000 ms through an untracked preload and a PATH
+      wrapper (tmp/tmpdir/host-timeout-lift.ts, tmp/tmpdir/bin/bun), disclosed in pm-notes as a deviation. The
+      owner's recorded answer (commit 8d6eb4496) approved one remedy, a retry under lower host load, and said:
+      do not weaken tests or budgets and do not bypass gates. PH-16-S03: pnpm check 16,743 pass / 0 fail in
+      1,631 s is recorded as run with approved host accommodations; the preload's last recorded access is
+      2026-12-18T17:13:11+01:00, about three minutes before that aggregate began (it ended 17:43:17), so the
+      wrapper was in use in that session. Whether that aggregate itself was lifted is not determinable from
+      its log: its acceptance file ran 1.8 m, which is also the un-lifted pace.
+    suggestion: >-
+      Reword the PH-16-S03 note to name the accommodations actually used and under whose approval, and keep
+      gate and admission runs un-lifted. This reviewer's un-lifted run at the reviewed head passed, so the
+      owner's remedy suffices without a lift and CI remains the authority.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-45
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/core/src/domain/obligation-run.ts:161
+    message: >-
+      obligation run cannot record the AC-05 obligation. PROOF-06 cites the repository gate ts-aggregate and
+      resolveObligationRunCommand refuses a gate slot as not a policy vector
+      (packages/core/src/domain/obligation-run.ts:160-166); pnpm check is not on the merge-base command
+      allowlist (.jaiship/config.yaml commandPolicy.allow). Because an un-scoped candidate leg selects every
+      requiredForMerge obligation, jaiship obligation run GH-542 --leg candidate refuses whole (reproduced:
+      change.ref.unresolved, nothing recorded), so recording works only one --id at a time and PROOF-06 has no
+      recorded run on either leg. AC-05 is evidenced by CI and by this reviewer's direct run.
+    suggestion: >-
+      Outside this change's scope: a ticket must be filed, or the proof must cite a policy-admissible command.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-46
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/adapters/src/host/obligation-runner.ts:179
+    message: >-
+      The base leg cannot establish an expected-on-base result in this repository. materializeBase checks out
+      the merge-base tree and copies only the obligation's test files into it
+      (packages/adapters/src/host/obligation-runner.ts:160-200), so the tree carries no workspace links.
+      Reproduced: jaiship obligation run GH-542 --leg base --scope acceptance recorded ERROR with redKind
+      unresolved-import in 60 ms (Cannot find module '@delivery-os/core' from the acceptance file). Ten of the
+      eleven proof-cited test files import cli or adapters modules, which resolve workspace packages by name;
+      that they read the same way is inferred from their imports and was not run.
+    suggestion: >-
+      Outside this change's scope: a ticket must be filed, so the base tree is materialized with its workspace
+      links or the base leg runs from a linked checkout.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-47
+    severity: low
+    confidence: medium
+    category: process
+    materiality: useful
+    location: packages/core/src/domain/obligation-mutate.ts:334
+    message: >-
+      The removal check would report a false survived mutation for every obligation of this change.
+      runObligationMutation reverts every changed path that a work phase declares
+      (packages/core/src/domain/obligation-mutate.ts:334-344), and this contract's phases declare the change's
+      59 changed test files, including all eleven proof-cited test files. Nine of those existed at the merge
+      base, so the base tests would run on base source and pass, which the tool records as a material coverage
+      finding; the other two would be deleted. Computed from the contract and a read-only git diff (102 of 112
+      changed files reverted, only the change folder left at head); not run, for that reason.
+    suggestion: >-
+      Outside this change's scope: a ticket must be filed, so the removal check keeps the obligation's own
+      test file and its companions at head.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-48
+    severity: medium
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/core/src/domain/obligation-run.ts:756
+    message: >-
+      A recorded gate.run event can turn the branch's privacy check red. The payload's result carries the
+      command's raw output (packages/core/src/domain/obligation-run.ts:756), and the acceptance file prints
+      its compiled artifact path, so the PROOF-08 candidate event this reviewer recorded contained an absolute
+      user path. Reproduced: on that dirty tree three tests failed (tests/checks/privacy-literals.test.ts:775,
+      tests/checks/privacy-ci-wiring.test.ts:164 and :226; rule private.absolute-user-path at events.jsonl
+      line 317), and the review landing commits events.jsonl wholesale. The seventeen uncommitted gate.run
+      events this reviewer had appended (sixteen candidate PASS, one base ERROR) were therefore discarded
+      before any landing by restoring events.jsonl to its committed content (no commit, no other file
+      touched); the check is green again (0 violations) and the evidence bodies remain in the host vault.
+    suggestion: >-
+      Outside this change's scope: a ticket must be filed, so child output is redacted or omitted from the
+      event payload.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-49
+    severity: medium
+    confidence: high
+    category: code
+    materiality: useful
+    location: packages/adapters/src/service/transport.ts:400
+    message: >-
+      exchangeInProcess bounds only the reply poll: the socket is blocking
+      (packages/adapters/src/service/transport.ts:361), and connect (384) and the write loop (391-399) run
+      before the deadline is set (400), so timeoutMs does not bound them. Reproduced with the change's own
+      transport: against a listener stopped with SIGSTOP, exchanges 1 to 513 were each refused in about 10 ms
+      and exchange 514 never returned (killed at 45 s) once the listen backlog filled; against a healthy
+      server that delayed reading for 800 ms, a 4 MiB request with timeoutMs 100 returned after 813 ms.
+      Requests are small and replies are paged at 8 MiB, so the trigger is a live service that stops
+      accepting. A 4 MiB reply was byte-identical by sha256, so the re-armed write pointer is correct.
+    suggestion: >-
+      Make connect and write non-blocking under the same deadline (poll for writability), or set the deadline
+      before connect and bound the socket send timeout.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-50
+    severity: medium
+    confidence: medium
+    category: design
+    materiality: useful
+    location: packages/core/src/state/service/lock.ts:93
+    message: >-
+      The D-1.8 identity rule compares a wall-clock-derived value. readLinuxProcessStartTimeMs returns the
+      kernel boot time btime times 1000 plus the process's start ticks
+      (packages/adapters/src/daemon/process.ts:51), and classifyStateServiceLock recomputes it from the
+      current btime at every observation (packages/core/src/state/service/lock.ts:93). btime is the boot
+      instant expressed in the current wall clock, so a clock step shifts the observed start time of every
+      live process by the step: a live holder then reads stale, the next acquire removes and replaces its lock
+      (a second service on one root), other processes compose on the file path beside it, and state service
+      stop answers noop without signalling. By code reading; not reproduced, because stepping the clock needs
+      root and this host's btime was constant across the session. The same formula and failure (a live process
+      reported not running after a clock change) are documented by the psutil maintainers in psutil issue
+      2526, whose fix forms process identity from the monotonic start ticks; osquery issue 6911 reaches the
+      same conclusion for its pid-plus-start-time identity.
+    suggestion: >-
+      A stable identity would compare the start ticks with the boot id rather than a wall-clock time. That
+      changes TDR-0095 D-1.8, so it is a decision for the contract author; it becomes material once a clock
+      step is shown to make a live service read stale.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    rfind: RFIND-51
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: doc/changes/2026-12/2026-12-15--GH-542--resident-state-service-lifecycle/chg-GH-542-pm-notes.yaml
+    message: >-
+      Two completed phases have no PM evidence entry. PH-12 (two doc-syncer steps) and PH-13 (one
+      acceptance-author step) each carry a step.done event (capsule sequences 254 to 256) and a commit, but no
+      pm-notes notes entry names PH-12 or PH-13 with a phase commit and a test result. PH-13's commit
+      1e3941faf says expected-red inline, record result and records no counts, so the test-first evidence
+      PROOF-08 cites (round-two vectors expected-red before PH-14, passing after) is asserted, not on record.
+    suggestion: >-
+      Add one pm-notes notes entry per phase, naming the phase id, the phase commit and the test result,
+      before dod_check.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    rfind: RFIND-52
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/cli/src/commands/plan.ts:136
+    message: >-
+      jaiship plan diff GH-542 answers input.value.rejected, repository diff for GH-542 could not be read, on
+      a clean tree (packages/cli/src/commands/plan.ts:136-145), with the default base and with --against
+      origin/main-tools alike, so the advertised scope audit cannot run. This review audited scope against a
+      read-only git diff instead: all 102 changed files outside the change folder are declared phase paths, no
+      deviation.
+    suggestion: >-
+      Outside this change's scope: a ticket must be filed.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-18T18:52:50Z
+next_step: PROCEED
+next_step_detail: >-
+  PROCEED. No material finding stands, so the change leaves review_fix. Before dod_check the PM
+  settles the nine raised findings (accept with a reason and an expiry, or route RFIND-49 to the
+  coder and RFIND-50 to the contract author) and adds the PH-12 and PH-13 notes entries (RFIND-51).
+  No further review round is earned: the verdict command answered roundEarned false.
+notes:
+  structured_report:
+    status: PASS
+    round_verdict: pass
+    findings_count: "9 issues (0c / 0h / 4m / 5l / 0i)"
+    plan_status: INCOMPLETE
+    plan_gaps: EVIDENCE_MISSING
+    test_coverage_gaps: >-
+      None found: each of the sixteen test-file proofs names a file that ran and passed at the reviewed head
+      and in the aggregate, and PROOF-06 is the aggregate itself. The scenario-to-test matrix was not
+      re-derived this round. PH-13's expected-red record is asserted, not on record (RFIND-51).
+    next_step: PROCEED
+  resolved_findings_confirmed: >-
+    All four were reproduced as fixed with a binary built from the reviewed head (build 6e2358c, dirty
+    false). RFIND-40: with no bun or node on PATH, queue list, daemon start and daemon stop --mode immediate
+    each exit 0. RFIND-39: a unit-shaped daemon start --foreground writes over the socket, and the file and
+    socket views agree at every snapshot (3 = 3 and 4 = 4 records, the socket view seeing heartbeat ordinal
+    2). RFIND-42: with a lock naming a reused pid, state service stop answers noop and the stand-in process
+    is never signalled; with a silent genuine holder, daemon start refuses at 5,050 ms naming run state
+    service stop then retry, writes nothing, and then sends exactly one SIGTERM to the identified pid (exit
+    143). RFIND-41: one core constant-time digest (FNV-1a over Math.imul lanes, mathematically identical to
+    the BigInt form), two passes, 8 MiB in 115 ms, asserted by a bound on the elapsed time
+    (expect(elapsedMs).toBeLessThan(REPLAY_BOUND_MS)), not by a test timeout.
+  recorded_obligations: >-
+    Requested through jaiship obligation run at the reviewed head. The un-scoped candidate leg refuses whole
+    (change.ref.unresolved) because PROOF-06 cites a gate slot (RFIND-45). Per --id, sixteen obligations
+    recorded PASS on the candidate leg: PROOF-01, PROOF-02 and PROOF-15 (33 tests), PROOF-03 (17), PROOF-04
+    (18), PROOF-05 (15), PROOF-07 (42), PROOF-09 (16), PROOF-10 (8), PROOF-11 (5), PROOF-12 and PROOF-17
+    (6), PROOF-13 (64, 37 s), PROOF-14 and PROOF-16 (16), PROOF-08 (42, 109,622 ms against the 120,000 ms
+    policy cap). The acceptance base leg recorded ERROR with redKind unresolved-import (RFIND-46); no other
+    base leg was attempted. PROOF-06 (AC-05) cannot be recorded and was run directly instead
+    (aggregate_gate). None of these runs is in the capsule (RFIND-48): it holds no gate.run event for this
+    change, so the obligation facts read UNATTEMPTED on both legs at the current head. The evidence bodies
+    are in the host vault under change GH-542 at commit 6e2358c73 (jaiship evidence list GH-542 lists
+    seventeen records, tool-observed; the four opened with evidence show read available); their references
+    are under discarded_gate_run_evidence. By code reading and not reproduced: a recorded candidate run is
+    compared with the current head and its tree (packages/cli/src/production.ts, obligationProofFactsOf), so
+    the commit that lands the event would itself make it read STALE; offered for the ticket RFIND-45 and
+    RFIND-48 call for.
+  aggregate_gate: >-
+    This reviewer ran pnpm check un-lifted at the reviewed head on the committed tree: real bun 1.4.4 first
+    on an explicit PATH with no wrapper directory, default per-test timeouts, only the committed bunfig
+    preload, host load 2 to 3 on 16 cores with the single-battery slot free. Exit 0: lint, format and
+    typecheck pass; 16,743 tests pass, 0 fail, 213,259 expect calls across 1,982 files in 1,479.85 s; the
+    whole gate 1,525 s; zero timeouts; every stage reached; tree clean afterwards. The slowest file, the
+    acceptance suite at 1.8 m, matches the pace in the PH-16-S03 log. A first attempt was stopped by this
+    reviewer after about 7 minutes (exit 143, own SIGTERM) because it ran on the capsule dirtied by the
+    PROOF-08 event (RFIND-48); the clean rerun is the evidence. On record: PH-14-S06 16,668 pass / 0 fail in
+    2,798 s, run lifted and disclosed as a deviation; PH-16-S03 16,743 pass / 0 fail in 1,631 s (RFIND-44).
+  plan_audit: >-
+    plan validate: valid, 16 phases, 50 steps. 50 step.done events for exactly the 50 declared steps, so no
+    OPEN_PHASES. Scope: all 102 changed files outside the change folder are declared phase paths, so no
+    SCOPE_DEVIATION; audited against a read-only git diff because plan diff refuses (RFIND-52). Evidence: no
+    pm-notes notes entry names PH-12 or PH-13, so EVIDENCE_MISSING (RFIND-51). verify change still answers
+    verify.ledger.incomplete, which is the accepted RFIND-33 and is not re-raised. The watchlist reports
+    ownerGateRequired false, and the diff touches no CI workflow or test configuration path, so no owner
+    gate is open. No open exception and no waiver exists.
+  mutation: >-
+    No mutation was requested this round. No fault set is declared (no .jaiship/mutation directory and the
+    contract names none), so a fault-set run has nothing to apply. The removal check was not run: it would
+    revert the proofs' own test files with the source and record a false survived mutation as a material
+    coverage finding (RFIND-47). No copy was edited by hand.
+  reviewer_side_effects: >-
+    One. events.jsonl: seventeen gate.run events appended by this reviewer's obligation runs were
+    uncommitted when one of them (PROOF-08) failed the privacy check; before any landing the file was
+    restored to its committed content (301 events, byte-identical to the then head, no commit, no other file
+    touched), the recovery the review landing applies to its own failed write. Two. The first full gate run
+    was stopped by this reviewer (exit 143), see aggregate_gate. Three. The gate overwrote the untracked
+    scratch file tmp/tmpdir/gate-battery-timings.json. Four. Reviewer scratch stays outside the repository:
+    ~/.cache/gh542-r3-tmp (about 188 MB: workspaces ws1 to ws4, the binary built from the reviewed head
+    under artifact, and temporary directories left by the test runs) and the session logs (gh542-r3); no
+    process from this review is running. Five. One mistyped grep pattern printed this reviewer's whole
+    process environment, credentials included, into the session transcript; no value is repeated here, and
+    rotation is advised.
+  tooling_observations: >-
+    One. Verdict identity. review rounds allowed --allow records a ceiling raise through the verdict builder
+    (verdict pass, artifact ceiling-raised), so capsule sequence 301 already held this round's pass
+    identity; this reviewer's verdict was the idempotent replay the builder documents (appended 4: the
+    closures at sequences 311 to 314, commit d118c9108), and the capsule carries no separate verdict line
+    for the reviewer's act. Two. Builds. The installed binary reports build 174e954 while the merge base is
+    e9a1bc9; every jaiship command ran on the installed binary, and the behavioural checks on a binary built
+    from the reviewed head. Three. review finding list proposes a round-4 verdict as its next command; it
+    was not run, because round 4 is not earned (roundEarned false).
+  discarded_gate_run_evidence:
+    PROOF-01-candidate:
+      status: PASS
+      duration_ms: 1421
+      evidence: "529fd42efb560ee19b95baa4e5dcb7fde26a92071a01e9e3ed047efb6fb587e6"
+    PROOF-02-candidate:
+      status: PASS
+      duration_ms: 1470
+      evidence: "0dfdf27a911f0eeb33332c46b5e3f42e83e26e49372cbe6743c5b29549530231"
+    PROOF-03-candidate:
+      status: PASS
+      duration_ms: 297
+      evidence: "69a184c369e53cd8d97c128f1e10bc1a2f0add63751817ee0a094e7c44d6a563"
+    PROOF-04-candidate:
+      status: PASS
+      duration_ms: 978
+      evidence: "c46086c1ea42cc66bf94fad3d9bd814f157806380315213bf6bdeeb3677fe719"
+    PROOF-05-candidate:
+      status: PASS
+      duration_ms: 1332
+      evidence: "06a5b348997eb331e32a6f9d66cdc65f9ddb077996be98563987d14e2b811833"
+    PROOF-07-candidate:
+      status: PASS
+      duration_ms: 53
+      evidence: "f6399bd11cf13f2fcba7dbc27084033212ed55f73030e7c54a23cf3022424d78"
+    PROOF-08-candidate:
+      status: PASS
+      duration_ms: 109622
+      evidence: "31899a62869c2acd4df5890e573d9d7457a65c6e61a0dd66465be778cf03531d"
+    PROOF-08-base:
+      status: ERROR
+      duration_ms: 60
+      evidence: "0eceee3a084964a4cfeda3caa871306a32a8555fbba76aae68d62cba81a9a8b9"
+    PROOF-09-candidate:
+      status: PASS
+      duration_ms: 3266
+      evidence: "8d55e49c760efba927ad558624c6f310976ca4269d85866c6244ec9945ca1aed"
+    PROOF-10-candidate:
+      status: PASS
+      duration_ms: 27
+      evidence: "e3246299849c165b9826642d8f4c2f026c91cdb387298d5d8f81b0ea8e342636"
+    PROOF-11-candidate:
+      status: PASS
+      duration_ms: 58
+      evidence: "a0e4f13b6e1bc66b92c82b2484133a61f1f328120e5167b7a023975e701cfbc9"
+    PROOF-12-candidate:
+      status: PASS
+      duration_ms: 2218
+      evidence: "667108b90c4b7ce919c3aa3365860505a1e22f431ba32c7ca23ca9416b031ebf"
+    PROOF-13-candidate:
+      status: PASS
+      duration_ms: 37298
+      evidence: "e11f8a019d002813279e27270ed732524fb5adddaf889df175bd850517019636"
+    PROOF-14-candidate:
+      status: PASS
+      duration_ms: 2958
+      evidence: "4b9a0fe70f6f237fd0087dcbc47871ad41b26c3a7b443abfd586d98fdd3125c9"
+    PROOF-15-candidate:
+      status: PASS
+      duration_ms: 1470
+      evidence: "2d24b8e0161415ad20239147413e8b264fea2ac3fc73545552fb18f161347e9f"
+    PROOF-16-candidate:
+      status: PASS
+      duration_ms: 2987
+      evidence: "b475fc39a281ba46d67c500188e778ca18bba09c59b362271f883236e78eebdf"
+    PROOF-17-candidate:
+      status: PASS
+      duration_ms: 2295
+      evidence: "0952779bd02c0cb33597b5986e91e6805229595a7d8f1ed16a18c808ba0602ef"
