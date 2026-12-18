@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-571"
-revision: 50
-generatedBy: "contract revise@0.1.0"
+revision: 51
+generatedBy: "contract set@0.1.0"
 title: "Bound fresh lane provisioning by declared configuration"
 kind: "fix"
 changeType: "fix"
@@ -228,6 +228,31 @@ work:
     - {name: "cmd-lifecycle", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-worktree-lifecycle.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-doc", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+  impactAnswers:
+    - {path: "tests/behaviour/daemon-start-detached.test.ts", reason: "existing daemon detached-start test references the pre-existing daemonReentryEnvironment export in production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter daemon reentry environment behavior"}
+    - {path: "tests/behaviour/dispatch-multi-repository.test.ts", reason: "existing test references the pre-existing dispatchMultiRepositoryRefusalFrom export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/behaviour/dispatch-production-worktree.test.ts", reason: "existing test references the pre-existing createLaneLogSweep export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/behaviour/harness-profile-composition-mount.test.ts", reason: "existing test references the pre-existing HarnessProfileContext export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/behaviour/harness-version-window-refusal.test.ts", reason: "existing test references the pre-existing PROFILE_SUMMARY_MAX_CHARS export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/behaviour/providers/github-cli-transport.test.ts", reason: "existing test references the pre-existing resolveCompositionTransportSelection export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/behaviour/providers/gitlab-transport-selection.test.ts", reason: "existing test references the pre-existing resolveGitlabCompositionTransportSelection export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/behaviour/seat-binding-admission.test.ts", reason: "existing test references the pre-existing composeSeatBindingCoverageGate export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/behaviour/seat-binding-hostile-env.test.ts", reason: "existing test references the pre-existing sessionBindingEnvironmentEntries export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/behaviour/seat-binding-status-basis.test.ts", reason: "existing test references the pre-existing laneSeatSessionIds export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/behaviour/state-service-fallback.test.ts", reason: "existing test references the pre-existing composeProductionStateStore export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/behaviour/telemetry-attribution.test.ts", reason: "existing test references the pre-existing createProductionTelemetrySink export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/checks/provider-entrypoint-reachability.test.ts", reason: "existing test references the pre-existing createProductionProviderComposition export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/checks/provider-zone-refusal.test.ts", reason: "existing test references the pre-existing resolveProfileContextFrom export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/structure/content-inventory.test.ts", reason: "existing test references the pre-existing MERGE_COMPOSITION_GATE_FAMILY export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/structure/contract-production-composition.test.ts", reason: "existing test references the pre-existing createProductionImpactFacts export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/structure/defect-f1-merge-refusal-containment.test.ts", reason: "existing test references the pre-existing MERGE_COMPOSITION_GATE_FAMILY export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "existing test references the pre-existing MergeCompositionEmittableFamily export in packages/cli/src/production.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/behaviour/config-resolver.test.ts", reason: "existing test references the pre-existing resolvePollSettings export in packages/core/src/config/catalog.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/behaviour/coordinator-budget-config.test.ts", reason: "existing test references the pre-existing resolveCoordinatorSettings export in packages/core/src/config/catalog.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/behaviour/coordinator-config.test.ts", reason: "existing test references the pre-existing resolveCoordinatorSettings export in packages/core/src/config/catalog.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/behaviour/daemon-polling.test.ts", reason: "existing test references the pre-existing resolvePollSettings export in packages/core/src/config/catalog.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/fixtures/ports/v1-contract-inventory.json", reason: "existing fixture references the pre-existing CompactionScope export in packages/core/src/config/catalog.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
+    - {path: "tests/structure/verify-gates-suite-map-contract.test.ts", reason: "existing test references the pre-existing VERIFY_BRANCH export in packages/core/src/config/catalog.ts; GH-571 only changes lane provisioning timeout wiring and does not alter that behavior"}
 flags:
   active: ["thin-coverage", "irreversible"]
   removed: []
