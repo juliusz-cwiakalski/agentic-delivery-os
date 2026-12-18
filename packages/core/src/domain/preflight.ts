@@ -45,6 +45,13 @@ import {
 } from "./contract-document.js";
 import { mechanicalFinding } from "./contract-write.js";
 import { type RecordedGateOutcome, recordedGateOutcomeOf } from "./gate-reuse.js";
+import {
+  evaluateImpactPins,
+  type ImpactFacts,
+  impactBoundsDetail,
+  impactInputOf,
+  impactPinDetail,
+} from "./impact-scan.js";
 import { obligationGuardIssues } from "./obligation-status.js";
 
 /** The one gate-set identity a `preflight` run records (EVT-GATE-OUTCOME). */
@@ -58,6 +65,7 @@ export const PREFLIGHT_CHECK_IDS = [
   "literals",
   "gates",
   "obligations",
+  "impact",
   "typed-block",
 ] as const;
 
@@ -78,6 +86,7 @@ export const PREFLIGHT_MISS_CATEGORIES = [
   "command",
   "gate",
   "coverage",
+  "impact",
   "typed-block",
 ] as const;
 
@@ -92,6 +101,7 @@ export const PREFLIGHT_MISS_CODES = {
   command: "change.command.not-allowed",
   gate: "change.ref.unresolved",
   coverage: "change.coverage.missing",
+  impact: "change.impact.undeclared",
   "typed-block": "change.coverage.missing",
 } as const satisfies Readonly<Record<PreflightMissCategory, string>>;
 
@@ -262,6 +272,11 @@ export type PreflightRuntime = {
   readonly milestone?:
     | ContractMilestoneExpectation
     | ((changeRef: string) => Promise<ContractMilestoneExpectation | undefined>);
+  /**
+   * The offline reverse-index facts the impact check consults (GH-544 DEC-04).
+   * Absent reports the check skipped visibly.
+   */
+  readonly impact?: ImpactFacts;
 };
 
 /** The outcome: the report, or the first miss as the command envelope's refusal. */
@@ -967,6 +982,54 @@ const obligationCheck = (document: ContractDocument): PreflightCheckReport => {
   };
 };
 
+/** The impact check (GH-544 DEC-04): declared source paths vs undeclared pins. */
+const impactCheck = (
+  document: ContractDocument,
+  impact: ImpactFacts | undefined,
+): PreflightCheckReport => {
+  if (impact === undefined) {
+    return {
+      id: "impact",
+      status: "skipped",
+      checked: 0,
+      subject: "no impact facts",
+      misses: [],
+      detail: "no impact facts were supplied, so the impact check was skipped",
+    };
+  }
+  const input = impactInputOf(document);
+  let lookedUp = false;
+  const observed: ImpactFacts = {
+    ...impact,
+    referencesOf: (identifiers) => {
+      lookedUp = true;
+      return impact.referencesOf(identifiers);
+    },
+  };
+  const pins = evaluateImpactPins({ ...input, facts: observed });
+  const checked = new Set(input.workPaths.map((entry) => entry.path)).size;
+  const misses = pins.map((pin) =>
+    miss({
+      category: "impact",
+      check: "impact",
+      field: pin.path,
+      subject: pin.path,
+      detail: impactPinDetail(pin),
+    }),
+  );
+  const diagnostics = lookedUp ? impact.diagnostics?.() : undefined;
+  const detail =
+    diagnostics === undefined ? "" : impactBoundsDetail(diagnostics, impact.corpusFileCap);
+  return {
+    id: "impact",
+    status: misses.length > 0 ? "miss" : "pass",
+    checked,
+    subject: `${String(checked)} declared work paths`,
+    misses,
+    ...(detail.length > 0 ? { detail } : {}),
+  };
+};
+
 /**
  * Whether one typed-block check has an obligation.
  *
@@ -1211,6 +1274,7 @@ export const runPreflight = async (
   const literals = literalCheck({ literals: await runtime.literals(changeRef), runtime });
   const gates = gateCheck(runtime, parsedDocument);
   const obligations = obligationCheck(parsedDocument);
+  const impact = impactCheck(parsedDocument, runtime.impact);
   const typedBlockFacts =
     typeof runtime.typedBlock === "function"
       ? await runtime.typedBlock(changeRef)
@@ -1224,6 +1288,7 @@ export const runPreflight = async (
     literals.report,
     gates,
     obligations,
+    impact,
     typedBlock,
   ];
   const checks: readonly PreflightCheckReport[] = rawChecks;

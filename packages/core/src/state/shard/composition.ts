@@ -2,10 +2,13 @@
  * The shard-aware store composition (GH-487 API-01..05, TDR-0092 D-1/D-2/D-4).
  *
  * One port over a repository root. Every write resolves its shard by path
- * derivation from the record kind (and, for `document`, its family); a writer
- * takes only the resolved shard's fence; a read opens only the shard(s) its
- * keys name and a multi-shard read names each shard's atSeq and discloses an
- * unreadable shard. Two shards never share a fence, a write or a flush.
+ * derivation from the record kind (and, for `document`, its family); an
+ * explicit `workItemRef` writer takes only that change shard's fence, while a
+ * no-arg writer holds the repository group-store fence at the root (including
+ * when shards exist) and releasing the handle releases every held fence; a
+ * read opens only the shard(s) its keys name and a multi-shard read names each
+ * shard's atSeq and discloses an unreadable shard. Two shards never share a
+ * fence, a write or a flush.
  */
 import {
   isCanonicalChangeRef,
@@ -591,14 +594,12 @@ export const createShardedStateStore = (
         activeHandles.set(handle, { token, dirs });
         return { ok: true, value: { handle, token } };
       }
-      // A root that has never begun sharding keeps the delivered single-ledger
-      // fence; once a change shard exists, the no-arg handle is a capability and
-      // every write takes only its own shard's transient fence (GH-487 AC-01).
-      if (!options.edge.exists(changesDirectory(root))) {
-        const acquired = acquireDir(root, token);
-        if (!acquired.ok) return acquired;
-        dirs.set(root, acquired.value);
-      }
+      // A no-arg fence always holds the repository group-store fence at the
+      // root, including when a change shard exists (GH-545 AC-01). Group-routed
+      // appends reuse this held handle without a transient fence.
+      const acquired = acquireDir(root, token);
+      if (!acquired.ok) return acquired;
+      dirs.set(root, acquired.value);
       activeHandles.set(handle, { token, dirs });
       return { ok: true, value: { handle, token } };
     },

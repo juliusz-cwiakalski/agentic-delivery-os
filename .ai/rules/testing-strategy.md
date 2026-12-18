@@ -82,6 +82,34 @@ in the data file before it gets a narrow run.
   version, or an unresolvable base. A run that executes nothing says
   `nothing selected` and exits 0; it is never reported as a pass. The full
   `pnpm check` battery remains the gate.
+- After a fix in a lane, direct `@runner` to run
+  `pnpm test:affected:run --base <the last green commit of the lane>` and keep
+  that base for the next re-run. The last green commit of the lane is the head
+  SHA of the latest green `delivery.quality-gates.v1` record read from the
+  change's `events.jsonl` `gate.outcome` events (the latest `gate.outcome` event
+  whose `gateSet` starts with `delivery.quality-gates.v1` and whose gates all
+  report pass); when the lane has no green record yet, fall back to the merge
+  base with the integration branch `main-tools` (named in `AGENTS.md`). A run
+  executing nothing (e.g. `nothing selected`, such as `--base HEAD` after a
+  committed fix) is never reported green; the full battery runs before claiming
+  green.
+- For battery-form test runs only, the runner's `.meta.json` record carries
+  `selection`: `affected` for `pnpm test:affected:run --base <ref>` (including a
+  run that fails open to the whole battery) or `full` for an explicitly requested
+  whole-battery run such as `pnpm test` / `pnpm check`; `selection` is omitted
+  for narrow single-suite test commands and non-test commands. `base` records
+  the `--base <ref>` value when the affected selection ran, and
+  `failOpenCondition` records one of the five `FAIL_OPEN_CONDITIONS` when the
+  affected selection fails open: `unplaced-path`, `absent-map`,
+  `unparseable-map`, `unknown-version`, `unresolvable-base`. An unplaced path
+  still runs the whole battery.
+- Current quality-gates behavior: `verify gates <workItemRef> --quality-gates`
+  runs the full battery on every record, and one green full quality-gates record
+  is required before the pull request. After a red record the fixer verifies
+  with the affected selection and does not add a whole-battery run of its own;
+  the PM then takes one fresh full record. The PM's gates-state conventions run
+  (at `pm.md:459` / `doc/guides/change-lifecycle.md` line 410) and a true
+  one-run cap are recorded as out-of-scope follow-ups.
 
 ## Conventions
 

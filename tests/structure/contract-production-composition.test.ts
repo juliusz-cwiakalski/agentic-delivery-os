@@ -24,6 +24,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { evaluateImpactPins, impactBoundsDetail, impactPinDetail } from "@delivery-os/core";
 import {
   type BrandIdentity,
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
@@ -37,10 +38,14 @@ import {
   STEP_DONE_PART_BOUNDS_MS,
   STEP_DONE_TOTAL_BOUND_MS,
 } from "@delivery-os/core/contracts";
+import { parse as parseYaml } from "yaml";
 import type { ProviderTransport } from "../../packages/adapters/src/io/provider-transport";
 import type { CommandProgram } from "../../packages/cli/src/index";
 import { runCli } from "../../packages/cli/src/index";
-import { createProductionComposer } from "../../packages/cli/src/production";
+import {
+  createProductionComposer,
+  createProductionImpactFacts,
+} from "../../packages/cli/src/production";
 import { productionStateRoot } from "../fixtures/daemon/mount-harness";
 import { createRepository, git } from "../fixtures/projects/temp-repos";
 import { independentChecksum } from "../fixtures/state/harness";
@@ -159,7 +164,7 @@ export type Composition = {
 
 /** Build one real checkout with the production inputs and compose the program. */
 const buildComposition = async (
-  options: { readonly transport?: ProviderTransport } = {},
+  options: { readonly transport?: ProviderTransport; readonly seed?: (repo: string) => void } = {},
 ): Promise<Composition> => {
   // The production commit seam spawns git with the process environment; the
   // fixture pins it so a host signing config cannot break the commit.
@@ -190,6 +195,7 @@ const buildComposition = async (
   );
   mkdirSync(join(repo, FOLDER), { recursive: true });
   writeFileSync(join(repo, FOLDER, `chg-${REF}-pm-notes.yaml`), pmNotes(), "utf8");
+  options.seed?.(repo);
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "-m", "chore: seed the production inputs"]);
   git(repo, ["checkout", "-B", BRANCH]);
@@ -2680,4 +2686,923 @@ describe("GH-543 production step done hook and signing bypass with alreadyDone r
       else process.env.PATH = originalPath;
     }
   }, 60_000);
+});
+
+const IMPACT_PROBE_SOURCE = "packages/core/src/domain/impact-probe.ts";
+const IMPACT_PROBE_TEST = "tests/behaviour/impact-pin.test.ts";
+const IMPACT_PROBE_DOC = "doc/guides/impact-pin.md";
+const IMPACT_PROBE_SYMBOL = "impactProbeSymbol";
+const IMPACT_PROBE_LITERAL = "behaviour.probe.literal";
+
+const impactProbeSource = (): string =>
+  `export const ${IMPACT_PROBE_SYMBOL} = "${IMPACT_PROBE_LITERAL}";\n`;
+const impactProbeTest = (): string => `export const pin = ${IMPACT_PROBE_SYMBOL};\n`;
+const impactProbeDoc = (): string => `The guide quotes \`${IMPACT_PROBE_LITERAL}\`.\n`;
+
+const seedPinningCorpus = (repo: string): void => {
+  mkdirSync(join(repo, "tests/behaviour"), { recursive: true });
+  writeFileSync(join(repo, IMPACT_PROBE_TEST), impactProbeTest(), "utf8");
+  mkdirSync(join(repo, "doc/guides"), { recursive: true });
+  writeFileSync(join(repo, IMPACT_PROBE_DOC), impactProbeDoc(), "utf8");
+};
+
+const commitImpactSource = (repo: string): void => {
+  mkdirSync(join(repo, "packages/core/src/domain"), { recursive: true });
+  writeFileSync(join(repo, IMPACT_PROBE_SOURCE), impactProbeSource(), "utf8");
+  git(repo, ["add", IMPACT_PROBE_SOURCE]);
+  git(repo, ["commit", "-m", `feat(${REF}): land the impact probe source`]);
+};
+
+const commitImpactFixture = (repo: string): void => {
+  seedPinningCorpus(repo);
+  mkdirSync(join(repo, "packages/core/src/domain"), { recursive: true });
+  writeFileSync(join(repo, IMPACT_PROBE_SOURCE), impactProbeSource(), "utf8");
+  git(repo, ["add", IMPACT_PROBE_SOURCE, IMPACT_PROBE_TEST, IMPACT_PROBE_DOC]);
+  git(repo, ["commit", "-m", `feat(${REF}): seed the impact pin fixture`]);
+};
+
+const impactForm = (
+  options: {
+    readonly paths?: readonly string[];
+    readonly answers?: readonly { readonly path: string; readonly reason: string }[];
+  } = {},
+): string => {
+  const paths = options.paths ?? [IMPACT_PROBE_SOURCE];
+  let form = CONTRACT_FORM.replace(
+    'paths: ["packages/core/src/domain/probe.ts"]',
+    `paths: [${paths.map((path) => `"${path}"`).join(", ")}]`,
+  );
+  if (options.answers !== undefined) {
+    form = form.replace(
+      "work:\n  phases:",
+      [
+        "work:",
+        "  impactAnswers:",
+        ...options.answers.map(
+          (answer) => `    - {path: "${answer.path}", reason: "${answer.reason}"}`,
+        ),
+        "  phases:",
+      ].join("\n"),
+    );
+  }
+  return form;
+};
+
+const impactAnsweredWorkForm = (): string =>
+  [
+    "work:",
+    "  impactAnswers:",
+    `    - {path: "${IMPACT_PROBE_DOC}", reason: "the document already describes the behaviour"}`,
+    `    - {path: "${IMPACT_PROBE_TEST}", reason: "the test only asserts the existing symbol"}`,
+    "  phases:",
+    '    - {id: "PH-01", title: "Deliver the probe", goal: "the probe lands",',
+    `       criteria: ["AC-01"], paths: ["${IMPACT_PROBE_SOURCE}"], dependsOn: [],`,
+    '       verify: [{argv: ["git", "diff", "--check"], cwd: ".", origin: "author"}],',
+    '       steps: [{id: "PH-01-S01", action: "Write the probe", verify: [{gate: "pnpm check"}]}],',
+    "       handover: {required: false, nextInputs: []}}",
+    "",
+  ].join("\n");
+
+const capsuleEventsOf = (root: string): readonly { readonly kind?: string }[] => {
+  const path = join(root, FOLDER, "events.jsonl");
+  if (!existsSync(path)) return [];
+  return readFileSync(path, "utf8")
+    .split("\n")
+    .filter((line) => line.trim().length > 0)
+    .map((line) => JSON.parse(line) as { readonly kind?: string });
+};
+
+describe("TC-02 GH-544 production composition enforces undeclared impact pins", () => {
+  test("set refuses an undeclared pin with zero side effects and lands after declaring or answering it", async () => {
+    const variants: readonly [string, () => string][] = [
+      [
+        "declared",
+        () =>
+          impactForm({
+            paths: [IMPACT_PROBE_SOURCE, IMPACT_PROBE_DOC, IMPACT_PROBE_TEST],
+          }),
+      ],
+      [
+        "answered",
+        () =>
+          impactForm({
+            answers: [
+              { path: IMPACT_PROBE_DOC, reason: "the document already describes the behaviour" },
+              { path: IMPACT_PROBE_TEST, reason: "the test only asserts the existing symbol" },
+            ],
+          }),
+      ],
+    ];
+    for (const [name, acceptedForm] of variants) {
+      const composition = await buildComposition();
+      commitImpactFixture(composition.root);
+      mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+      const refusedPath = join(composition.root, `tmp/forms/refused-${name}.yaml`);
+      writeFileSync(refusedPath, impactForm(), "utf8");
+      const headBefore = git(composition.root, ["rev-parse", "HEAD"]).trim();
+      const contractPath = join(composition.root, FOLDER, `chg-${REF}-contract.yaml`);
+      const eventsPath = join(composition.root, FOLDER, "events.jsonl");
+
+      const refused = await run(composition, [
+        "contract",
+        "set",
+        REF,
+        "--from-file",
+        refusedPath,
+        "--role",
+        "contract-author",
+      ]);
+      expect(refused.exitCode, name).not.toBe(0);
+      const error = refused.envelope?.error as
+        | { readonly code?: unknown; readonly summary?: unknown }
+        | undefined;
+      expect(error?.code, name).toBe("change.impact.undeclared");
+      const refusalText = JSON.stringify(refused.envelope?.error ?? {});
+      expect(refusalText, name).toContain(IMPACT_PROBE_SOURCE);
+      expect(refusalText, name).toContain(IMPACT_PROBE_DOC);
+      expect(refusalText, name).toContain(IMPACT_PROBE_LITERAL);
+      expect(refusalText, name).toContain(
+        impactPinDetail({
+          sourcePath: IMPACT_PROBE_SOURCE,
+          path: IMPACT_PROBE_DOC,
+          identifier: IMPACT_PROBE_LITERAL,
+        }),
+      );
+      expect(existsSync(contractPath), name).toBe(false);
+      expect(existsSync(eventsPath), name).toBe(false);
+      expect(git(composition.root, ["rev-parse", "HEAD"]).trim(), name).toBe(headBefore);
+
+      const acceptedPath = join(composition.root, `tmp/forms/accepted-${name}.yaml`);
+      writeFileSync(acceptedPath, acceptedForm(), "utf8");
+      const landed = await run(composition, [
+        "contract",
+        "set",
+        REF,
+        "--from-file",
+        acceptedPath,
+        "--role",
+        "contract-author",
+      ]);
+      expect(landed.exitCode, name).toBe(0);
+      expect(dataOf(landed).revision, name).toBe(1);
+      expect(existsSync(contractPath), name).toBe(true);
+      expect(
+        capsuleEventsOf(composition.root).filter((event) => event.kind === "contract.written"),
+        name,
+      ).toHaveLength(1);
+      expect(git(composition.root, ["rev-parse", "HEAD"]).trim(), name).not.toBe(headBefore);
+    }
+  });
+
+  test("the production impact corpus skips a referring file over 256 KiB", async () => {
+    const composition = await buildComposition({
+      seed: (repo) => {
+        mkdirSync(join(repo, "packages/core/src/domain"), { recursive: true });
+        writeFileSync(join(repo, IMPACT_PROBE_SOURCE), impactProbeSource(), "utf8");
+        mkdirSync(join(repo, "tests/behaviour"), { recursive: true });
+        writeFileSync(
+          join(repo, IMPACT_PROBE_TEST),
+          `${"x".repeat(256 * 1024)}${IMPACT_PROBE_SYMBOL}\n`,
+          "utf8",
+        );
+      },
+    });
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const formPath = join(composition.root, "tmp/forms/oversized.yaml");
+    writeFileSync(formPath, impactForm(), "utf8");
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      formPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode).toBe(0);
+    expect(dataOf(written).revision).toBe(1);
+  });
+
+  test("the production impact corpus stops at the 5000-file cap before a later pinning file", async () => {
+    const composition = await buildComposition({
+      seed: (repo) => {
+        mkdirSync(join(repo, "packages/core/src/domain"), { recursive: true });
+        writeFileSync(join(repo, IMPACT_PROBE_SOURCE), impactProbeSource(), "utf8");
+        mkdirSync(join(repo, "tests/behaviour"), { recursive: true });
+        for (let index = 0; index < 5000; index += 1) {
+          writeFileSync(
+            join(repo, "tests/behaviour", `a${String(index).padStart(4, "0")}.test.ts`),
+            "export const filler = 1;\n",
+            "utf8",
+          );
+        }
+        writeFileSync(join(repo, IMPACT_PROBE_TEST), impactProbeTest(), "utf8");
+      },
+    });
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const formPath = join(composition.root, "tmp/forms/capped.yaml");
+    writeFileSync(formPath, impactForm(), "utf8");
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      formPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode).toBe(0);
+    expect(dataOf(written).revision).toBe(1);
+  });
+
+  test("revise refuses an undeclared pin and lint change and preflight report it until declared", async () => {
+    const composition = await buildComposition({ seed: seedPinningCorpus });
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const initialPath = join(composition.root, "tmp/forms/initial.yaml");
+    writeFileSync(initialPath, impactForm(), "utf8");
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      initialPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode).toBe(0);
+    expect(dataOf(written).revision).toBe(1);
+
+    commitImpactSource(composition.root);
+
+    const contractPath = join(composition.root, FOLDER, `chg-${REF}-contract.yaml`);
+    const eventsPath = join(composition.root, FOLDER, "events.jsonl");
+    const contractBytes = (): string => readFileSync(contractPath, "utf8");
+
+    const beforeLintFiles = nonEventFolderBytes(composition.root, FOLDER);
+    const beforeLintBytes = contractBytes();
+    const lintFail = await run(composition, ["lint", "change", REF]);
+    expect(lintFail.exitCode).toBe(1);
+    const lintError = lintFail.envelope?.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    const lintDetail = lintFail.envelope?.detail as
+      | {
+          readonly field?: unknown;
+          readonly report?: {
+            readonly findings?: readonly {
+              readonly code?: unknown;
+              readonly field?: unknown;
+              readonly identifier?: unknown;
+              readonly detail?: unknown;
+            }[];
+          };
+        }
+      | undefined;
+    expect(lintError?.code).toBe("change.impact.undeclared");
+    expect(lintDetail?.field).toBe(IMPACT_PROBE_DOC);
+    const lintFinding = lintDetail?.report?.findings?.find(
+      (finding) => finding.code === "change.impact.undeclared",
+    );
+    const sharedPinDetail = impactPinDetail({
+      sourcePath: IMPACT_PROBE_SOURCE,
+      path: IMPACT_PROBE_DOC,
+      identifier: IMPACT_PROBE_LITERAL,
+    });
+    expect(lintFinding).toMatchObject({
+      code: "change.impact.undeclared",
+      field: IMPACT_PROBE_DOC,
+      identifier: IMPACT_PROBE_LITERAL,
+    });
+    expect(String(lintFinding?.detail)).toContain(IMPACT_PROBE_SOURCE);
+    expect(lintFinding?.detail).toBe(sharedPinDetail);
+    expect(String(lintError?.summary)).toContain(IMPACT_PROBE_DOC);
+    expect(String(lintError?.summary)).toContain(IMPACT_PROBE_LITERAL);
+    expect(contractBytes()).toBe(beforeLintBytes);
+    expect(nonEventFolderBytes(composition.root, FOLDER)).toEqual(beforeLintFiles);
+
+    const beforePreflightFiles = nonEventFolderBytes(composition.root, FOLDER);
+    const preflightFail = await run(composition, ["preflight", REF]);
+    expect(preflightFail.exitCode).toBe(1);
+    const preflightError = preflightFail.envelope?.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    const preflightDetail = preflightFail.envelope?.detail as
+      | {
+          readonly field?: unknown;
+          readonly report?: {
+            readonly checks?: readonly {
+              readonly id?: unknown;
+              readonly status?: unknown;
+              readonly misses?: readonly {
+                readonly category?: unknown;
+                readonly check?: unknown;
+                readonly code?: unknown;
+                readonly field?: unknown;
+                readonly subject?: unknown;
+                readonly detail?: unknown;
+              }[];
+            }[];
+          };
+        }
+      | undefined;
+    expect(preflightError?.code).toBe("change.impact.undeclared");
+    expect(preflightDetail?.field).toBe(IMPACT_PROBE_DOC);
+    const impactCheck = preflightDetail?.report?.checks?.find((check) => check.id === "impact");
+    expect(impactCheck).toMatchObject({ id: "impact", status: "miss" });
+    const impactMiss = impactCheck?.misses?.[0];
+    expect(impactMiss).toMatchObject({
+      category: "impact",
+      check: "impact",
+      code: "change.impact.undeclared",
+      field: IMPACT_PROBE_DOC,
+      subject: IMPACT_PROBE_DOC,
+    });
+    expect(String(impactMiss?.detail)).toContain(IMPACT_PROBE_SOURCE);
+    expect(String(impactMiss?.detail)).toContain(IMPACT_PROBE_LITERAL);
+    expect(impactMiss?.detail).toBe(sharedPinDetail);
+    expect(contractBytes()).toBe(beforeLintBytes);
+    expect(nonEventFolderBytes(composition.root, FOLDER)).toEqual(beforePreflightFiles);
+
+    const reviseRefusedPath = join(composition.root, "tmp/forms/revise-refused.yaml");
+    writeFileSync(
+      reviseRefusedPath,
+      '{section: "criteria", item: {type: "example", statement: "the revised probe runs"}}\n',
+      "utf8",
+    );
+    const reviseHeadBefore = git(composition.root, ["rev-parse", "HEAD"]).trim();
+    const reviseBytesBefore = contractBytes();
+    const reviseEventsBefore = readFileSync(eventsPath, "utf8");
+    const reviseRefused = await run(composition, [
+      "contract",
+      "revise",
+      REF,
+      "--id",
+      "AC-01",
+      "--reason",
+      "tighten the criterion",
+      "--from-file",
+      reviseRefusedPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(reviseRefused.exitCode).not.toBe(0);
+    const reviseRefusalError = reviseRefused.envelope?.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(reviseRefusalError?.code).toBe("change.impact.undeclared");
+    expect(String(reviseRefusalError?.summary)).toContain(IMPACT_PROBE_DOC);
+    expect(String(reviseRefusalError?.summary)).toContain(IMPACT_PROBE_LITERAL);
+    expect(contractBytes()).toBe(reviseBytesBefore);
+    expect(readFileSync(eventsPath, "utf8")).toBe(reviseEventsBefore);
+    expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(reviseHeadBefore);
+
+    const clearedPath = join(composition.root, "tmp/forms/cleared.yaml");
+    writeFileSync(clearedPath, impactAnsweredWorkForm(), "utf8");
+    const cleared = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--section",
+      "work",
+      "--from-file",
+      clearedPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(cleared.exitCode).toBe(0);
+    expect(dataOf(cleared).revision).toBe(2);
+
+    const beforePassFiles = nonEventFolderBytes(composition.root, FOLDER);
+    const lintPass = await run(composition, ["lint", "change", REF]);
+    expect(lintPass.exitCode).toBe(0);
+    expect(dataOf(lintPass).verdict).toBe("pass");
+    expect(nonEventFolderBytes(composition.root, FOLDER)).toEqual(beforePassFiles);
+
+    const preflightPass = await run(composition, ["preflight", REF]);
+    expect(preflightPass.exitCode).toBe(0);
+    expect(dataOf(preflightPass).verdict).toBe("pass");
+    const passImpact = (dataOf(preflightPass).checks as readonly { readonly id?: unknown }[]).find(
+      (check) => check.id === "impact",
+    ) as { readonly id?: unknown; readonly status?: unknown } | undefined;
+    expect(passImpact?.status).toBe("pass");
+    expect(nonEventFolderBytes(composition.root, FOLDER)).toEqual(beforePassFiles);
+  });
+});
+
+const comparePinsByText = (
+  left: { readonly sourcePath: string; readonly path: string; readonly identifier: string },
+  right: { readonly sourcePath: string; readonly path: string; readonly identifier: string },
+): number =>
+  (left.sourcePath < right.sourcePath ? -1 : left.sourcePath > right.sourcePath ? 1 : 0) ||
+  (left.path < right.path ? -1 : left.path > right.path ? 1 : 0) ||
+  (left.identifier < right.identifier ? -1 : left.identifier > right.identifier ? 1 : 0);
+
+const lintWarningsOf = (outcome: {
+  readonly envelope?: Record<string, unknown>;
+}): readonly { readonly kind?: unknown; readonly detail?: unknown }[] => {
+  const data = outcome.envelope?.data as
+    | { readonly warnings?: readonly { readonly kind?: unknown; readonly detail?: unknown }[] }
+    | undefined;
+  const detail = outcome.envelope?.detail as
+    | {
+        readonly report?: {
+          readonly warnings?: readonly { readonly kind?: unknown; readonly detail?: unknown }[];
+        };
+      }
+    | undefined;
+  return data?.warnings ?? detail?.report?.warnings ?? [];
+};
+
+const preflightChecksOf = (outcome: {
+  readonly envelope?: Record<string, unknown>;
+}): readonly { readonly id?: unknown; readonly status?: unknown; readonly detail?: unknown }[] => {
+  const data = outcome.envelope?.data as
+    | { readonly checks?: readonly { readonly id?: unknown; readonly detail?: unknown }[] }
+    | undefined;
+  const detail = outcome.envelope?.detail as
+    | {
+        readonly report?: {
+          readonly checks?: readonly { readonly id?: unknown; readonly detail?: unknown }[];
+        };
+      }
+    | undefined;
+  return data?.checks ?? detail?.report?.checks ?? [];
+};
+
+describe("TC-12..17 GH-544 production impact scan bounds, diagnostics, caching and oversize sources", () => {
+  test("the production scan satisfies hermetic derivation, cutoff, determinism and corpus-bound properties over the seeded fixture", async () => {
+    const sourcePath = "packages/core/src/domain/impact-property-probe.ts";
+    const oversizePath = "tests/behaviour/impact-oversize.json";
+    const composition = await buildComposition({
+      seed: (repo) => {
+        mkdirSync(join(repo, "packages/core/src/domain"), { recursive: true });
+        writeFileSync(
+          join(repo, sourcePath),
+          [
+            'export const uniquePinnedSymbol = "behaviour.property.literal";',
+            "export const thricePinnedSymbol = 1;",
+            "export const fourTimesPinnedSymbol = 2;",
+            "const localOnlySymbol = 3;",
+            "// export const commentedPinnedSymbol = 4;",
+            "",
+          ].join("\n"),
+          "utf8",
+        );
+        mkdirSync(join(repo, "tests/behaviour"), { recursive: true });
+        writeFileSync(
+          join(repo, "tests/behaviour/impact-unique.test.ts"),
+          "uniquePinnedSymbol\nlocalOnlySymbol\n",
+          "utf8",
+        );
+        writeFileSync(
+          join(repo, "tests/behaviour/impact-literal.test.ts"),
+          "behaviour.property.literal\n",
+          "utf8",
+        );
+        for (const index of [1, 2, 3]) {
+          writeFileSync(
+            join(repo, `tests/behaviour/impact-thrice-${String(index)}.test.ts`),
+            "thricePinnedSymbol\n",
+            "utf8",
+          );
+        }
+        for (const index of [1, 2, 3, 4]) {
+          writeFileSync(
+            join(repo, `tests/behaviour/impact-four-${String(index)}.test.ts`),
+            "fourTimesPinnedSymbol\n",
+            "utf8",
+          );
+        }
+        writeFileSync(
+          join(repo, oversizePath),
+          `${"x".repeat(256 * 1024)}uniquePinnedSymbol\n`,
+          "utf8",
+        );
+      },
+    });
+
+    const facts = createProductionImpactFacts({ cwd: composition.root });
+    expect(facts.diagnostics?.()).toBeUndefined();
+    const pins = evaluateImpactPins({ workPaths: [{ path: sourcePath }], facts });
+    const again = evaluateImpactPins({
+      workPaths: [{ path: sourcePath }],
+      facts: createProductionImpactFacts({ cwd: composition.root }),
+    });
+    expect(again).toEqual(pins);
+    expect(pins).toEqual([...pins].sort(comparePinsByText));
+    expect(new Set(pins.map((pin) => `${pin.sourcePath}\u0000${pin.path}`)).size).toBe(pins.length);
+    const identifiers = new Set(pins.map((pin) => pin.identifier));
+    expect(identifiers.has("uniquePinnedSymbol")).toBe(true);
+    expect(identifiers.has("behaviour.property.literal")).toBe(true);
+    expect(identifiers.has("thricePinnedSymbol")).toBe(true);
+    expect(identifiers.has("fourTimesPinnedSymbol")).toBe(false);
+    expect(identifiers.has("localOnlySymbol")).toBe(false);
+    expect(identifiers.has("commentedPinnedSymbol")).toBe(false);
+    expect(pins.filter((pin) => pin.identifier === "thricePinnedSymbol")).toHaveLength(3);
+    for (const pin of pins) {
+      expect(pin.sourcePath).toBe(sourcePath);
+      expect(facts.referencesOf([pin.identifier]).length).toBeLessThanOrEqual(3);
+    }
+
+    const diagnostics = facts.diagnostics?.();
+    expect(diagnostics).toBeDefined();
+    if (diagnostics === undefined) return;
+    expect(diagnostics.truncated).toBe(false);
+    expect(diagnostics.skippedOversize).toContain(oversizePath);
+    expect(diagnostics.scannedFiles).toBeGreaterThan(0);
+
+    const boundedFacts = createProductionImpactFacts({
+      cwd: composition.root,
+      corpusFileCap: 2,
+      corpusBytesCap: 16 * 1024,
+    });
+    evaluateImpactPins({ workPaths: [{ path: sourcePath }], facts: boundedFacts });
+    const boundedDiagnostics = boundedFacts.diagnostics?.();
+    expect(boundedDiagnostics?.truncated).toBe(true);
+    if (boundedDiagnostics !== undefined) {
+      expect(impactBoundsDetail(boundedDiagnostics, boundedFacts.corpusFileCap)).toContain(
+        "2-file cap",
+      );
+    }
+  }, 60_000);
+
+  test("a declared source path over 256 KiB is scanned in full and its pin is refused at write time", async () => {
+    const largeSource = `${"// padding line\n".repeat(20_000)}${impactProbeSource()}`;
+    expect(largeSource.length).toBeGreaterThan(256 * 1024);
+    const composition = await buildComposition({
+      seed: (repo) => {
+        seedPinningCorpus(repo);
+        mkdirSync(join(repo, "packages/core/src/domain"), { recursive: true });
+        writeFileSync(join(repo, IMPACT_PROBE_SOURCE), largeSource, "utf8");
+      },
+    });
+
+    const facts = createProductionImpactFacts({ cwd: composition.root });
+    expect(facts.sourceText(IMPACT_PROBE_SOURCE)).toBe(largeSource);
+    expect(
+      evaluateImpactPins({
+        workPaths: [{ path: IMPACT_PROBE_SOURCE }],
+        facts,
+      }),
+    ).toEqual([
+      {
+        sourcePath: IMPACT_PROBE_SOURCE,
+        path: IMPACT_PROBE_DOC,
+        identifier: IMPACT_PROBE_LITERAL,
+      },
+      {
+        sourcePath: IMPACT_PROBE_SOURCE,
+        path: IMPACT_PROBE_TEST,
+        identifier: IMPACT_PROBE_SYMBOL,
+      },
+    ]);
+
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const formPath = join(composition.root, "tmp/forms/large-source.yaml");
+    writeFileSync(formPath, impactForm(), "utf8");
+    const refused = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      formPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(refused.exitCode).not.toBe(0);
+    const error = refused.envelope?.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(error?.code).toBe("change.impact.undeclared");
+    const refusalText = JSON.stringify(refused.envelope?.error ?? {});
+    expect(refusalText).toContain(IMPACT_PROBE_SOURCE);
+    expect(refusalText).toContain(IMPACT_PROBE_DOC);
+    expect(refusalText).toContain(IMPACT_PROBE_LITERAL);
+  });
+
+  test("corpus truncation and oversized corpus skips are disclosed in the lint warning and preflight impact detail", async () => {
+    const skippedPath = "tests/behaviour/impact-pin.test.ts";
+    const composition = await buildComposition({
+      seed: (repo) => {
+        mkdirSync(join(repo, "packages/core/src/domain"), { recursive: true });
+        writeFileSync(join(repo, IMPACT_PROBE_SOURCE), impactProbeSource(), "utf8");
+        mkdirSync(join(repo, "tests/behaviour"), { recursive: true });
+        writeFileSync(
+          join(repo, skippedPath),
+          `${"x".repeat(256 * 1024)}${IMPACT_PROBE_SYMBOL}\n`,
+          "utf8",
+        );
+      },
+    });
+    const oversizedFacts = createProductionImpactFacts({ cwd: composition.root });
+    expect(oversizedFacts.diagnostics?.()).toBeUndefined();
+    expect(oversizedFacts.referencesOf([IMPACT_PROBE_SYMBOL])).toEqual([]);
+    expect(oversizedFacts.diagnostics?.()).toEqual({
+      scannedFiles: 0,
+      truncated: false,
+      skippedOversize: [skippedPath],
+    });
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const formPath = join(composition.root, "tmp/forms/oversize.yaml");
+    writeFileSync(formPath, impactForm(), "utf8");
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      formPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode).toBe(0);
+
+    const lint = await run(composition, ["lint", "change", REF]);
+    const bounded = lintWarningsOf(lint).find(
+      (warning) => warning.kind === "change.impact.bounded",
+    );
+    expect(bounded?.detail).toContain(skippedPath);
+
+    const preflight = await run(composition, ["preflight", REF]);
+    const impactCheck = preflightChecksOf(preflight).find((check) => check.id === "impact");
+    expect(String(impactCheck?.detail)).toContain(skippedPath);
+  });
+
+  test("the production corpus truncates at 5000 files and discloses the truncation in lint and preflight", async () => {
+    const composition = await buildComposition({
+      seed: (repo) => {
+        mkdirSync(join(repo, "packages/core/src/domain"), { recursive: true });
+        writeFileSync(join(repo, IMPACT_PROBE_SOURCE), impactProbeSource(), "utf8");
+        mkdirSync(join(repo, "tests/behaviour"), { recursive: true });
+        for (let index = 0; index < 5000; index += 1) {
+          writeFileSync(
+            join(repo, "tests/behaviour", `a${String(index).padStart(4, "0")}.test.ts`),
+            "export const filler = 1;\n",
+            "utf8",
+          );
+        }
+        writeFileSync(join(repo, IMPACT_PROBE_TEST), impactProbeTest(), "utf8");
+      },
+    });
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const formPath = join(composition.root, "tmp/forms/capped.yaml");
+    writeFileSync(formPath, impactForm(), "utf8");
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      formPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode).toBe(0);
+
+    const lint = await run(composition, ["lint", "change", REF]);
+    const bounded = lintWarningsOf(lint).find(
+      (warning) => warning.kind === "change.impact.bounded",
+    );
+    expect(String(bounded?.detail)).toContain("truncated");
+
+    const preflight = await run(composition, ["preflight", REF]);
+    const impactCheck = preflightChecksOf(preflight).find((check) => check.id === "impact");
+    expect(String(impactCheck?.detail)).toContain("truncated");
+  }, 30_000);
+
+  test("tokenization is cached once per composition and never rescans corpus text per command", async () => {
+    const composition = await buildComposition({
+      seed: (repo) => {
+        mkdirSync(join(repo, "packages/core/src/domain"), { recursive: true });
+        writeFileSync(join(repo, IMPACT_PROBE_SOURCE), impactProbeSource(), "utf8");
+        mkdirSync(join(repo, "tests/behaviour"), { recursive: true });
+        writeFileSync(join(repo, IMPACT_PROBE_TEST), impactProbeTest(), "utf8");
+      },
+    });
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const refusedPath = join(composition.root, "tmp/forms/cache-refused.yaml");
+    writeFileSync(refusedPath, impactForm(), "utf8");
+    const refused = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      refusedPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(refused.exitCode).not.toBe(0);
+    const refusedError = refused.envelope?.error as { readonly code?: unknown } | undefined;
+    expect(refusedError?.code).toBe("change.impact.undeclared");
+
+    // A pinning file written after the composition built its cached token map
+    // is not scanned again by the same composition in write, lint or preflight.
+    writeFileSync(
+      join(composition.root, "tests/behaviour/impact-late.test.ts"),
+      `export const latePin = ${IMPACT_PROBE_SYMBOL};\n`,
+      "utf8",
+    );
+    const acceptedPath = join(composition.root, "tmp/forms/cache-accepted.yaml");
+    writeFileSync(
+      acceptedPath,
+      impactForm({
+        answers: [
+          {
+            path: IMPACT_PROBE_TEST,
+            reason: "the test only asserts the existing symbol",
+          },
+        ],
+      }),
+      "utf8",
+    );
+    const accepted = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      acceptedPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(accepted.exitCode).toBe(0);
+    expect(dataOf(accepted).revision).toBe(1);
+
+    const lint = await run(composition, ["lint", "change", REF]);
+    expect(lint.exitCode).toBe(0);
+    const preflight = await run(composition, ["preflight", REF]);
+    expect(preflight.exitCode).toBe(0);
+  });
+
+  test("the production index builder reads and tokenizes each corpus file once across many identifier lookups", async () => {
+    const composition = await buildComposition({
+      seed: (repo) => {
+        seedPinningCorpus(repo);
+        mkdirSync(join(repo, "packages/core/src/domain"), { recursive: true });
+        writeFileSync(join(repo, IMPACT_PROBE_SOURCE), impactProbeSource(), "utf8");
+      },
+    });
+    const reads = new Map<string, number>();
+    let directoryReads = 0;
+    let textReads = 0;
+    const facts = createProductionImpactFacts({
+      cwd: composition.root,
+      fs: {
+        readDirectory: (absolutePath) => {
+          directoryReads += 1;
+          return readdirSync(absolutePath, { withFileTypes: true });
+        },
+        readText: (absolutePath) => {
+          textReads += 1;
+          reads.set(absolutePath, (reads.get(absolutePath) ?? 0) + 1);
+          return readFileSync(absolutePath, "utf8");
+        },
+      },
+    });
+    expect(facts.diagnostics?.()).toBeUndefined();
+    expect(
+      evaluateImpactPins({
+        workPaths: [{ path: "packages/core/src/domain/absent-probe.ts" }],
+        facts,
+      }),
+    ).toEqual([]);
+    expect(directoryReads).toBe(0);
+    expect(textReads).toBe(0);
+    expect(facts.diagnostics?.()).toBeUndefined();
+    const first = facts.referencesOf([IMPACT_PROBE_SYMBOL]);
+    const second = facts.referencesOf([IMPACT_PROBE_SYMBOL, IMPACT_PROBE_LITERAL]);
+    const third = facts.referencesOf([
+      IMPACT_PROBE_SYMBOL,
+      IMPACT_PROBE_LITERAL,
+      "unrelatedIdentifier",
+    ]);
+    expect(first.length).toBeGreaterThan(0);
+    expect(second.length).toBeGreaterThanOrEqual(first.length);
+    expect(third).toEqual(second);
+    const corpusFiles = [...reads.keys()].filter(
+      (file) =>
+        file.startsWith(`${join(composition.root, "tests")}/`) ||
+        file.startsWith(`${join(composition.root, "doc")}/`),
+    );
+    expect(corpusFiles.length).toBeGreaterThan(0);
+    expect(directoryReads).toBeGreaterThan(0);
+    expect(textReads).toBeGreaterThan(0);
+    for (const file of corpusFiles) expect(reads.get(file), file).toBe(1);
+    expect(facts.diagnostics?.().scannedFiles).toBeGreaterThan(0);
+
+    writeFileSync(
+      join(composition.root, "tests/behaviour/impact-added-later.test.ts"),
+      `export const latePin = ${IMPACT_PROBE_SYMBOL};\n`,
+      "utf8",
+    );
+    expect(facts.referencesOf([IMPACT_PROBE_SYMBOL])).toEqual(first);
+    for (const file of corpusFiles) expect(reads.get(file), file).toBe(1);
+  });
+
+  test("every committed pnpm-lock.yaml semver resolution is at least 7.8.6 with no moderate semver advisory accepted", () => {
+    const root = process.cwd();
+    const lockText = readFileSync(join(root, "pnpm-lock.yaml"), "utf8");
+    const lock = parseYaml(lockText) as {
+      readonly packages?: Readonly<Record<string, unknown>>;
+      readonly snapshots?: Readonly<Record<string, unknown>>;
+    };
+    const snapshotKeys = [
+      ...Object.keys(lock.packages ?? {}),
+      ...Object.keys(lock.snapshots ?? {}),
+    ].filter((key) => key.startsWith("semver@"));
+    expect(snapshotKeys.length).toBeGreaterThan(0);
+    const atLeast = (version: string): boolean => {
+      const [major = 0, minor = 0, patch = 0] =
+        version
+          .split("-")[0]
+          ?.split(".")
+          .map((part) => Number.parseInt(part, 10)) ?? [];
+      if (major !== 7) return major > 7;
+      if (minor !== 8) return minor > 8;
+      return patch >= 6;
+    };
+    for (const key of snapshotKeys) {
+      const version = key.slice("semver@".length).replace(/\(.*\)$/u, "");
+      expect(atLeast(version), key).toBe(true);
+    }
+    const references = [...lockText.matchAll(/^\s+semver:\s+([0-9]+\.[0-9]+\.[0-9]+)/gmu)].map(
+      (match) => match[1] ?? "",
+    );
+    expect(references.length).toBeGreaterThan(0);
+    for (const version of references) expect(atLeast(version), version).toBe(true);
+    expect(lockText).not.toContain("semver@7.8.5");
+    expect(lockText).not.toContain("semver: 7.8.5");
+
+    const acceptedText = readFileSync(
+      join(root, "scripts/checks/vulnerability-accepted.json"),
+      "utf8",
+    );
+    const accepted = JSON.parse(acceptedText) as {
+      readonly accepted?: readonly Record<string, unknown>[];
+    };
+    expect(acceptedText).not.toContain("semver");
+    expect(acceptedText).not.toContain("GHSA-rfgr-cjwv-66j6");
+    expect(
+      (accepted.accepted ?? []).some((entry) =>
+        Object.values(entry).some((value) => {
+          const text = String(value);
+          return text.includes("semver") || text.includes("GHSA-rfgr-cjwv-66j6");
+        }),
+      ),
+    ).toBe(false);
+    const gateSource = readFileSync(join(root, "scripts/checks/vulnerability-gate.ts"), "utf8");
+    expect(gateSource).not.toContain("semver");
+    expect(gateSource).not.toContain("GHSA-rfgr-cjwv-66j6");
+  });
+
+  test("write, lint and preflight share impactInputOf, impactPinDetail, impactBoundsDetail and one answer type", () => {
+    const root = process.cwd();
+    for (const seam of [
+      "packages/core/src/domain/contract-write.ts",
+      "packages/core/src/domain/lint-change.ts",
+      "packages/core/src/domain/preflight.ts",
+    ]) {
+      const text = readFileSync(join(root, seam), "utf8");
+      expect(text, seam).toContain("impactInputOf");
+      expect(text, seam).toContain("impactPinDetail");
+      expect(text, seam).not.toContain("is referenced by");
+      expect(text, seam).not.toContain("workPaths:");
+      expect(text, seam).not.toContain("impactAnswers");
+      expect((text.match(/impactInputOf\(/gu) ?? []).length, seam).toBe(1);
+      expect((text.match(/impactPinDetail\(/gu) ?? []).length, seam).toBe(1);
+    }
+    for (const seam of [
+      "packages/core/src/domain/lint-change.ts",
+      "packages/core/src/domain/preflight.ts",
+    ]) {
+      const text = readFileSync(join(root, seam), "utf8");
+      expect(text, seam).toContain("impactBoundsDetail");
+      expect((text.match(/impactBoundsDetail\(/gu) ?? []).length, seam).toBe(1);
+      expect(text, seam).not.toContain("5000");
+    }
+    for (const indexFile of ["packages/core/src/domain/index.ts", "packages/core/src/index.ts"]) {
+      expect(readFileSync(join(root, indexFile), "utf8"), indexFile).toContain(
+        "impactBoundsDetail",
+      );
+    }
+    expect(
+      impactBoundsDetail(
+        { scannedFiles: 10, truncated: true, skippedOversize: ["tests/big.json"] },
+        777,
+      ),
+    ).toBe(
+      "the impact corpus walk reached the 777-file cap and was truncated; oversized corpus files were skipped: tests/big.json",
+    );
+    expect(
+      impactBoundsDetail({ scannedFiles: 10, truncated: false, skippedOversize: [] }, 777),
+    ).toBe("");
+    const impactSource = readFileSync(
+      join(root, "packages/core/src/domain/impact-scan.ts"),
+      "utf8",
+    );
+    expect(impactSource).toContain("export type ImpactAnswer = ContractImpactAnswer;");
+    expect(impactSource).not.toContain("type ImpactAnswer = {");
+    const contractTypes = readFileSync(
+      join(root, "packages/core/src/contracts/contract.ts"),
+      "utf8",
+    );
+    expect((contractTypes.match(/type ContractImpactAnswer\s*=/gu) ?? []).length).toBe(1);
+  });
 });

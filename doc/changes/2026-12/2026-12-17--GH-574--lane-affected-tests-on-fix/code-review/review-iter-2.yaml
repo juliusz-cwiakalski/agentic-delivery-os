@@ -1,0 +1,144 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-574
+branch: feat/GH-574/lane-affected-tests-on-fix
+status: PASS
+summary: >-
+  Local review round 2 (reader reviewer) of the owner-authorized PH-06 delta
+  at contract revision 38, base f7fbc020d, head be8377a1e. The delta is exactly
+  what AC-06/DEC-08 declare: packages/cli/src/production.ts loses only the
+  currentBaseRefHead read and the `currentBaseRefHead !== baseMergeBase` push
+  (12 lines deleted, nothing added), leaving base-leg staleness to
+  evaluateObligationRunStaleness over the recorded base-leg mergeBase and
+  `git merge-base HEAD main-tools`, consistent with
+  packages/core/src/domain/obligation-run.ts:472-474; the AC-02 moved-base
+  acceptance fixture now merges main-tools into BRANCH with every assertion
+  unchanged, and the two GH-574 cases in
+  tests/behaviour/workflow-guard-completion.test.ts cover fresh (main-tools
+  advances, merge base unmoved) and STALE (merge base moves). On this lane's
+  own capsule the installed pre-fix binary (build 5bfdb99) still prints every
+  obligation "PASS with STALE base leg: the merge base moved" and
+  criteriaProved=false, while the same `brief change GH-574` run from this
+  worktree's source prints criteriaProved=true. All six cited commands pass,
+  PROOF-08 is a fresh PASS 14/14 on the merge candidate with a base leg FAIL
+  (assertion-failure) 12 pass/2 fail, and scripts/gate/**, CI, bunfig.toml,
+  package.json and every test budget are unchanged. Five useful non-material
+  findings are recorded (RFIND-14..18): PH-06 step commits and their bodies do
+  not match the declared step scope, two commit bodies claim `ts-aggregate:
+  pass` without a run, PROOF-01..04 base legs record ERROR(environment) rather
+  than a red assertion, the pre-existing base-leg materialization cannot
+  resolve modules outside the checkout, and the lane's installed binary
+  predates the fix. None fails the round.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 3
+  low: 2
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: RFIND-14
+    severity: low
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-17--GH-574--lane-affected-tests-on-fix/events.jsonl:230
+    message: >-
+      PH-06 step commits do not match their declared step scope: 8bfe9d3af
+      (Step PH-06-S01) also lands the S02 production.ts edit and the S03
+      regression cases, while ba2e9f798 (S02) and 5ef754f74 (S03) add only
+      their step.done capsule line although their subjects describe those
+      edits.
+    suggestion: >-
+      Keep each commit's content inside its step's declared paths (step-event
+      commits plus `jaiship commit --from-phase PH-06`, as PH-05 did).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-15
+    severity: medium
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-17--GH-574--lane-affected-tests-on-fix/chg-GH-574-pm-notes.yaml:94
+    message: >-
+      Commit bodies 8bfe9d3af (11:27:41Z) and ba2e9f798 (11:31:16Z) carry
+      "- ts-aggregate: pass", but ts-aggregate is `pnpm check` (40-53 minutes
+      per recorded run), the delivery reopen landed 11:22:31Z, the last green
+      quality-gates record is sequence 205 at head 033de14c7 (before PH-06),
+      and no later record or run log exists.
+    suggestion: >-
+      Cite only checks actually run and record the correction in pm-notes; the
+      gates state must take the fresh full record for the PH-06 tree.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-16
+    severity: medium
+    confidence: high
+    category: coverage
+    location: tests/checks/agent-role-conformance.test.ts:423
+    message: >-
+      PROOF-01..04 base legs record ERROR(environment), not a red assertion
+      failure (events 215-218, reproduced as 238): on the merge base the TC-04
+      changeset read throws ENOENT for the file this change adds, and
+      obligation-run.ts:331-332 classifies any ENOENT as environment, so
+      `expectedOnBase: red` is never recorded as FAIL(assertion-failure).
+    suggestion: >-
+      Assert existsSync before the changeset read so the base leg fails by
+      assertion, then re-run the base leg.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-17
+    severity: low
+    confidence: high
+    category: process
+    location: packages/adapters/src/host/obligation-runner.ts:178
+    message: >-
+      Pre-existing, outside this change's scope: the base leg is materialized
+      under TMPDIR without node_modules, so with TMPDIR=/tmp
+      `obligation run --leg base --id PROOF-08` recorded ERROR
+      unresolved-import for '@delivery-os/core' (event 236) and only
+      TMPDIR=$PWD/tmp/tmpdir recorded FAIL(assertion-failure) 12 pass/2 fail
+      (event 237).
+    suggestion: >-
+      A ticket must be filed so a materialized base leg resolves the merge
+      base's own dependencies.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-18
+    severity: medium
+    confidence: high
+    category: process
+    location: packages/cli/src/production.ts:10745
+    message: >-
+      The lane's installed `jaiship` is build 5bfdb99 and still carries the
+      removed comparison: on this lane's own capsule it prints criteriaProved
+      false with every base leg STALE, while the worktree's source prints
+      criteriaProved true for the same events.
+    suggestion: >-
+      Run dod, `brief change` and `workflow next` through a binary built from
+      the fixed source until the installed one is rebuilt.
+    suppressed: false
+    published_url: null
+    published_at: null
+evidence:
+  - "git diff f7fbc020d...HEAD -- packages/cli/src/production.ts: 12 deletions, 0 additions (the read at 10748-10752 and the push at 10894-10901 only)"
+  - "git diff --stat f7fbc020d...HEAD -- scripts/ .github/ bunfig.toml package.json pnpm-lock.yaml tests/gate tests/types: empty; no .only/.skip/.todo or timeout added in tests/"
+  - "bun test --timeout 60000 tests/behaviour/workflow-guard-completion.test.ts: 14 pass, 0 fail, exit 0"
+  - "bun test --timeout 240000 tests/acceptance/verification-evidence.acceptance.test.ts: 13 pass, 0 fail, exit 0"
+  - "bunx biome lint / biome format on the four changed source and test files: clean; pnpm -F @delivery-os/cli typecheck, tsc -p tests/acceptance/tsconfig.verification-evidence.json, tsc -p tests/types/tsconfig.json: exit 0 each"
+  - "bun run scripts/checks/id-prefix-register.ts, new-code-naming.ts, surface-map.ts: OK each"
+  - "jaiship obligation run GH-574 --leg candidate (TMPDIR inside the checkout): PROOF-01..04 PASS 27/27, PROOF-05 PASS 17/17, PROOF-06 PASS 104/104, PROOF-07 and PROOF-08 PASS 14/14 on candidate be8377a1e (events 239-246)"
+  - "jaiship obligation run GH-574 --leg base --id PROOF-08: FAIL(assertion-failure) 12 pass/2 fail, mergeBase f7fbc020d (event 237); event 236 is the TMPDIR=/tmp unresolved-import attempt"
+  - "jaiship obligation mutate GH-574 --id PROOF-08 --removal --role reviewer: refused change.ref.unresolved 'the obligation PROOF-08 cites no command', the accepted RFIND-12 defect; not re-raised"
+  - "brief change GH-574 at the same events: installed binary build 5bfdb99 criteriaProved=false ('PASS with STALE base leg: the merge base moved'); bun packages/cli/bin/jaiship.ts criteriaProved=true, base legs ERROR/PASS/FAIL by record"
+  - "jaiship plan validate GH-574: verdict=valid; jaiship plan diff GH-574: refused input.value.rejected 'repository diff for GH-574 could not be read', so scope was audited with a read-only git diff of the declared paths; jaiship verify change GH-574: verify.ledger.incomplete because the pm-notes phases ledger is null for all eleven phases (pre-existing, not consumed by the dod guard); jaiship lint change GH-574: verdict pass (it appended change.lint.v1 event 247)"
+open_items:
+  - "No full quality-gates record exists for a head carrying PH-06; the gates state must take the fresh full record before the pull request."
+  - "RFIND-14..18 are useful and must be settled (closed, withdrawn or accepted) before the definition of done is met."
+  - "Candidate legs recorded at be8377a1e go stale on every later commit; re-run them on the final head before dod."
+reviewed_at: 2026-12-18T12:04:18Z
+next_step: PROCEED
