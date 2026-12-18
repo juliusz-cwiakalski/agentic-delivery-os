@@ -1,0 +1,130 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-544
+branch: feat/GH-544/contract-write-time-impact-scan
+status: FAIL
+summary: >-
+  Reviewer round 3 (ceiling) over contract revision 50 (head 98146a42a before
+  the finding commit; 27 remediation files since the round-2 verdict, all
+  declared). Every round-2 resolution was verified and stands. RFIND-24: the
+  stored contract carries 41 trimmed, specific work.impactAnswers and declares
+  131 work paths, the real evaluator over the real production facts yields 0
+  undeclared pins, the composed branch program passes lint step paths and the
+  preflight impact check, and the lane's recorded preflight at identical
+  contract bytes passed all eight checks. RFIND-25: the exact corpus count, pin
+  total and accepted-list pins are gone and no spec or guide page carries a
+  live measurement. RFIND-26: 0 of 8,821 export declarations are missed and
+  generator exports are derived. RFIND-27: no non-null assertion remains.
+  RFIND-28: diagnostics are undefined until the first lookup and the walk is
+  skipped when nothing is scanned. RFIND-29: one impactBoundsDetail helper with
+  the injectable cap serves both seams. Every cited command passes first-hand
+  (14, 16, 9, 3, 1, 30, 35, 13, 11, 150, 109, 98, 54 and 290 cases), and lint,
+  typecheck, changeset-precheck, pnpm audit, the vulnerability gate, the
+  surface-map check and the sixteen post-test checks exit 0. Two material
+  findings keep the round red: `pnpm check` exits 1 at format:check on the
+  delivered head (one unformatted line in doc-conformance.test.ts from
+  d74f87e23), and the last clause of TC-12 evaluates the merged change's
+  historical contract against the live tree in every future run, so an
+  unrelated later change that names one of 206 lightly referenced exports of
+  the fourteen declared sources fails the aggregate gate (reproduced twice); the
+  clause followed the round-2 reviewer suggestion, which was wrong to put that
+  check in a permanent test. The full battery was not re-run by the reviewer
+  (two sibling lane batteries held the host) and cannot pass while format:check
+  fails. Typed review commands ran through the branch build because the
+  installed 8ad9f4b3b binary refuses the stored contract. main-tools advanced
+  by three commits (GH-561, GH-549, GH-467) and `git merge-tree` reports
+  conflicts in doc/spec/features/feature-result-contract.md and
+  tests/checks/doc-conformance.test.ts, so the phase-11 sync needs a
+  conflict-resolving merge and a gate re-run on the synced head; the stored
+  contract keeps 0 pins on that merged tree.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    rfind: RFIND-32
+    severity: high
+    confidence: high
+    category: correctness
+    materiality: material
+    route: contract-author
+    location: tests/structure/contract-production-composition.test.ts:2126
+    message: >-
+      PROOF-15 and the last clause of TC-12 evaluate the historical GH-544
+      contract against the live corpus and the live content of its declared
+      sources; 206 of their 514 exports are referenced by at most two files, so
+      a later change naming one of them, or adding an export with its test,
+      creates a new pin on the merged change's contract and fails cmd-prod and
+      ts-aggregate. Reproduced on a copy of this tree (one test naming
+      CONTRACT_SCHEMA_VERSION gives 1 undeclared pin; a new export in
+      preflight.ts with one test gives 1). The clause was added on the round-2
+      reviewer suggestion.
+    suggestion: >-
+      Drop the stored-contract clause from PROOF-15 and TC-12 and take the
+      zero-pin evidence from the change's own lint and preflight gate outcomes
+      at the delivered head, or evaluate a frozen fixture contract and corpus.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-2
+    rfind: RFIND-33
+    severity: high
+    confidence: high
+    category: process
+    materiality: material
+    route: coder
+    location: tests/checks/doc-conformance.test.ts:5092
+    message: >-
+      `pnpm check` exits 1 at its second stage: format:check reports the
+      `stale: gh544Stale([...])` line introduced by d74f87e23, so the required
+      aggregate gate is red on the delivered head while PH-04-S02 claims it
+      confirmed.
+    suggestion: >-
+      Format the file, commit it through the commit primitive and record the
+      full run.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-3
+    rfind: RFIND-34
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    route: pm
+    location: packages/core/src/domain/contract-document.ts:1102
+    message: >-
+      Outside scope: the installed 8ad9f4b3b binary refuses every typed command
+      on this change with `work.impactAnswers undeclared field`, and any older
+      binary reading such a contract after merge fails the same way until a
+      build with the field is installed.
+    suggestion: Sequence the install before closeout and file a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+reviewed_at: 2026-12-16T21:07:10Z
+next_step: >-
+  REVISION_REQUESTED then RETURN_TO_DELIVERY. RFIND-32 is a revision request
+  the PM hands to @contract-author (`jaiship workflow reopen GH-544 contract
+  --reason RFIND-32`); RFIND-33 returns the change to delivery (`jaiship
+  workflow reopen GH-544 delivery --reason RFIND-33`); RFIND-34 is an
+  out-of-scope process finding for the PM. Round-2 resolutions RFIND-24..29
+  were verified and closed by this verdict. Round 3 was the ceiling, so a
+  fourth round needs `jaiship review rounds allowed GH-544 --reader reviewer
+  --round 4 --allow --reason <text>` before it starts. Escalation recorded for
+  RFIND-32: flag `contract`, add-ons the pre-code reader (due delivery) and a
+  consumer check (due gates), command `contract classify GH-544 --confirm
+  contract --role pm`. The typed commands must run through a build that reads
+  work.impactAnswers.

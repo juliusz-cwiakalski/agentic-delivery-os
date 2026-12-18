@@ -87,6 +87,12 @@ import {
   phaseIdentifierViolation,
 } from "./contract-identifiers.js";
 import { deriveContractPlan } from "./contract-scope.js";
+import {
+  evaluateImpactPins,
+  type ImpactFacts,
+  impactInputOf,
+  impactPinDetail,
+} from "./impact-scan.js";
 import { obligationGuardIssues } from "./obligation-status.js";
 import { validatePlanValue } from "./plan-validate.js";
 
@@ -593,6 +599,12 @@ export type ContractWriteRuntime = {
    * phase-title and projected-plan invariants still run.
    */
   readonly pathIsDirectory?: (path: string) => boolean;
+  /**
+   * The offline reverse-index facts the write-time impact gate consults
+   * (GH-544 DEC-03). Absent skips only this check; a set or revise write
+   * refuses an undeclared, unanswered pin with `change.impact.undeclared`.
+   */
+  readonly impact?: ImpactFacts;
 };
 
 /** The successful write's report: the transaction's facts plus the write's own. */
@@ -2369,6 +2381,20 @@ export const runContractWrite = async (
             code: invariant.code,
             detail: invariant.detail,
             field: invariant.field,
+          } satisfies ChangeTransactionRefusal;
+        }
+      }
+      if ((request.verb === "set" || request.verb === "revise") && runtime.impact !== undefined) {
+        const pin = evaluateImpactPins({
+          ...impactInputOf(document),
+          facts: runtime.impact,
+        })[0];
+        if (pin !== undefined) {
+          return {
+            ok: false,
+            code: "change.impact.undeclared",
+            field: pin.path,
+            detail: impactPinDetail(pin),
           } satisfies ChangeTransactionRefusal;
         }
       }

@@ -1,0 +1,93 @@
+version: 1
+iteration: 4
+mode: local
+work_item_ref: GH-544
+branch: feat/GH-544/contract-write-time-impact-scan
+status: PASS
+summary: >-
+  Reviewer round 4 (ceiling raised by the PM in commit d856c35cd) over contract
+  revision 51 (head 4f11784f6 before the finding commits; two remediation files
+  since the round-3 verdict, both declared). Both round-3 resolutions were
+  verified and closed. RFIND-32: TC-12 no longer reads the stored contract or
+  the live tree; it asserts derivation, the three-file cutoff, determinism and
+  corpus bounds over a seeded synthetic fixture, PROOF-15 forbids a permanent
+  live-tree assertion, and the stored contract (41 trimmed answers, 133 work
+  paths) yields 0 undeclared pins under the real evaluator; the composed branch
+  program passes lint step paths and the preflight impact check in a scratch
+  checkout, and the lane's recorded lint (nine of nine steps) and preflight
+  (eight of eight checks) passed on byte-identical contract bytes at 72b8bcc65.
+  RFIND-33: `pnpm format:check` exits 0 over 3,998 files. Re-run first-hand:
+  every cited command passes (14, 16, 9, 3, 1, 30, 35, 13, 11, 150, 109, 98, 54
+  and 290 cases), and lint, format:check, typecheck, changeset-precheck, pnpm
+  audit, the vulnerability gate, the surface-map check and the sixteen
+  post-test checks exit 0. The aggregate battery was not re-run (two sibling
+  lane batteries held the host); the lane's round-4 full run passed every
+  pre-test stage and failed nineteen load- and environment-sensitive tests in
+  files GH-544 does not touch, which is the accepted RFIND-30 territory, so the
+  green full gate is left to the quality-gates state and CI. Two non-material
+  findings were raised: the proof prose still describes a copied realistic
+  corpus that TC-12 no longer uses, and the ceiling raise is recorded as a
+  passing round-4 verdict no reviewer wrote. The round-4 pass verdict landed as
+  an idempotent replay of that raise record and closed RFIND-32 and RFIND-33;
+  the tool reports the round as not earned because the pure rule never reads a
+  raise. Typed commands ran through the branch build because the installed
+  8ad9f4b3b binary still refuses the stored contract.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 1
+  info: 1
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    rfind: RFIND-35
+    severity: info
+    confidence: high
+    category: contract
+    materiality: cosmetic
+    route: contract-author
+    location: tests/structure/contract-production-composition.test.ts:2016
+    message: >-
+      PROOF-15, the TC-12 case and the PH-02-S08 action still describe "a
+      realistic declared source set against a frozen copied tests/doc corpus and
+      fixture contract", while TC-12 runs one synthetic source against ten
+      seeded corpus files with no contract.
+    suggestion: Align the three phrases with the seeded fixture, or accept the
+      wording as change-record context.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-2
+    rfind: RFIND-36
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    route: pm
+    location: packages/cli/src/commands/review.ts:697
+    message: >-
+      Outside scope: the ceiling raise was recorded as a `review.verdict` pass
+      for round 4 under the review writer (capsule event 234, marked only by an
+      artifact field), the pure round rule never reads a raise so rounds 4 and
+      5 still answer allowed=false, and the raise occupies the reviewer's
+      round-4 pass event identity.
+    suggestion: File a ticket; related open tickets are #440 and #565.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+reviewed_at: 2026-12-16T23:59:11Z
+next_step: >-
+  PROCEED. No material finding stands. The PM settles RFIND-35 (cosmetic) and
+  RFIND-36 (useful, outside scope) by acceptance or a follow-up ticket, then
+  `jaiship workflow next GH-544` moves the change to quality gates, where the
+  full gate is recorded. main-tools has advanced since the merge base and
+  `git merge-tree` reports conflicts in doc/spec/features/feature-result-contract.md
+  and tests/checks/doc-conformance.test.ts, so the phase-11 sync needs a
+  conflict-resolving merge and a gate re-run on the synced head. Typed commands
+  on this change need a build that reads work.impactAnswers.

@@ -48,6 +48,7 @@ import {
   type ContractFailure,
   type ContractFlag,
   type ContractGoal,
+  type ContractImpactAnswer,
   type ContractInterfaceItem,
   type ContractKind,
   type ContractMilestoneExpectation,
@@ -169,6 +170,7 @@ type ValidatorMethod = {
     optional?: readonly string[],
   ) => Record<string, unknown> | undefined;
   line: (value: unknown, field: string) => string | undefined;
+  trimmedLine: (value: unknown, field: string) => string | undefined;
   text: (value: unknown, field: string) => string | undefined;
   lines: (value: unknown, field: string, minItems?: number) => readonly string[] | undefined;
   list: (value: unknown, field: string) => readonly unknown[] | undefined;
@@ -211,8 +213,25 @@ const createValidator = (): ValidatorMethod => {
     if (!isOneLineString(value)) {
       return fail(
         field,
-        typeof value === "string" ? "a one-line field carries a newline" : "expected a string",
+        typeof value !== "string"
+          ? "expected a string"
+          : value.length === 0
+            ? "expected a non-empty string"
+            : "a one-line field carries a newline",
       );
+    }
+    return value;
+  };
+
+  const trimmedLine = (value: unknown, field: string): string | undefined => {
+    if (typeof value !== "string") return fail(field, "expected a string");
+    if (value.length === 0) return fail(field, "expected a non-empty string");
+    if (value.includes("\n") || value.includes("\r")) {
+      return fail(field, "a one-line field carries a newline");
+    }
+    if (value.trim().length === 0) return fail(field, "expected a non-whitespace character");
+    if (value !== value.trim()) {
+      return fail(field, "leading or trailing whitespace is not allowed");
     }
     return value;
   };
@@ -390,6 +409,7 @@ const createValidator = (): ValidatorMethod => {
     fail,
     object,
     line,
+    trimmedLine,
     text,
     lines,
     list,
@@ -1097,7 +1117,7 @@ const parseWork = (
   value: unknown,
   validator: ContractValidator,
 ): ContractDocument["work"] | undefined => {
-  const work = validator.object(value, "work", ["phases"], ["commands"]);
+  const work = validator.object(value, "work", ["phases"], ["commands", "impactAnswers"]);
   if (work === undefined) return undefined;
   const commands: ContractCommandDefinition[] = [];
   if ("commands" in work) {
@@ -1110,6 +1130,20 @@ const parseWork = (
         const name = validator.line(record.name, `${field}.name`);
         const spec = validator.commandSpec(record.spec, `${field}.spec`);
         if (name && spec) commands.push({ name, spec });
+      }
+    }
+  }
+  const impactAnswers: ContractImpactAnswer[] = [];
+  if ("impactAnswers" in work) {
+    const items = validator.list(work.impactAnswers, "work.impactAnswers");
+    if (items !== undefined) {
+      for (const [index, item] of items.entries()) {
+        const field = `work.impactAnswers[${String(index)}]`;
+        const record = validator.object(item, field, ["path", "reason"]);
+        if (record === undefined) continue;
+        const path = validator.line(record.path, `${field}.path`);
+        const reason = validator.trimmedLine(record.reason, `${field}.reason`);
+        if (path && reason) impactAnswers.push({ path, reason });
       }
     }
   }
@@ -1209,7 +1243,11 @@ const parseWork = (
       });
     }
   }
-  return { phases, ...(commands.length === 0 ? {} : { commands }) };
+  return {
+    phases,
+    ...(commands.length === 0 ? {} : { commands }),
+    ...(impactAnswers.length === 0 ? {} : { impactAnswers }),
+  };
 };
 
 const parseFlags = (
@@ -1590,6 +1628,12 @@ export const emitContractDocument = (document: ContractDocument): string => {
       out.push(
         `    - {name: ${quote(definition.name)}, spec: ${flowCommandSpec(definition.spec)}}`,
       );
+    }
+  }
+  if (document.work.impactAnswers !== undefined && document.work.impactAnswers.length > 0) {
+    out.push("  impactAnswers:");
+    for (const answer of document.work.impactAnswers) {
+      out.push(`    - {path: ${quote(answer.path)}, reason: ${quote(answer.reason)}}`);
     }
   }
 
