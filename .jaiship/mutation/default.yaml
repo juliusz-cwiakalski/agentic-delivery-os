@@ -1,0 +1,5 @@
+name: default
+mutations:
+  - path: packages/adapters/src/git/merge.ts
+    find: "if (hunkCount === 0 || resolvedKeys.size === 0) return undefined;"
+    replace: "if (hunkCount === 0) return undefined;"

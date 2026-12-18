@@ -6209,3 +6209,289 @@ describe("GH-545 the reconciled pages state the group-store fence and clear-obse
     expect(failures).toEqual([]);
   });
 });
+
+/**
+ * GH-576 TC-08 — the four sync documents state the front-matter resolution
+ * rule, isolation, resolved/resolvedTotal (including zero-fit), unchanged
+ * conflicted behaviour and the failed merge-failed arm, and unchanged outcome
+ * vocabulary, grammar, exits and MERGE_GIT_OPERATIONS; the glossary row names
+ * the two additive members; TDR-0080 D5/D7 carry the amendment; the five
+ * fixed-group packages sit at minor in the lockstep changeset.
+ */
+type Gh576Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH576_PAGES = [
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/planning/oss-tooling/milestones/m4/commands/sync.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/quality/test-specs/test-spec-dispatch-engine.md",
+] as const;
+
+const GH576_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH576_CHANGESET = ".changeset/gh-576-sync-resolve-front-matter-conflict-minor.md";
+
+const GH576_ROWS: readonly Gh576Row[] = [
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "-c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>",
+      "Additive fields present exactly when the outcome is `synced` and a front-matter conflict was resolved by rule",
+      "The zero-fit form is `resolved: []` with `resolvedTotal >= 1`.",
+      "Every other conflict — any conflict on another line of the same document, in another conflicted file, a markerless or modify/delete path, a `diff3` `|||||||` section or another unrecognised marker shape, an unreadable or over-1048576-byte conflicted file, a multiline list, or a malformed date or non-work-item `related_changes` entry — fails resolution and stays `conflicted`",
+      "reports the existing `failed` arm with code `merge-failed` (never `conflicted`), restoring head and clean tree on the abort path.",
+      "The record outcome vocabulary, command grammar, exit projection, and `MERGE_GIT_OPERATIONS` union stay unchanged",
+      "both sides carry equal line counts and at least one line, paired by index",
+      "Identical pair lines (including identical intervening context lines inside a folded multi-line hunk, such as `owners`/`summary`/`links`) are preserved verbatim",
+      "with at most one differing pair per key per file and at least one recognized differing pair per conflicted file",
+      "a missing, unreadable, over-cap, or non-UTF-8 file (one whose UTF-8 decode/re-encode does not reproduce the read bytes) fails resolution",
+      "a resolvable hunk at EOF whose source lacked a trailing newline is written ending with one newline (a documented normalization)",
+      "git -c commit.cleanup=strip commit --no-edit",
+      "stripping git's `# Conflicts:` and `#\\t<path>` comment lines so the merge commit message carries only git's generated merge subject",
+      "a markerless or modify/delete path or a file with zero recognized differing pairs",
+      "a surplus marker line inside a hunk side; unequal hunk side line counts or an empty side",
+      "a repeated differing pair for the same key in one file (a second hunk or pair)",
+      "a multiline list or non-key differing line",
+      "the additive `resolved`/`resolvedTotal` fields",
+      "the human answer renders `resolved=<path>:<line>+<line>;...` only when `resolved` is non-empty and `resolvedTotal=<n>` whenever present (including the zero-fit form)",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m4/commands/sync.md",
+    required: [
+      "-c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>",
+      "`resolved` and `resolvedTotal` are additive fields present exactly when the outcome is `synced` and a front-matter conflict was resolved by rule",
+      "the zero-fit form is `resolved: []` with `resolvedTotal >= 1`",
+      "Every other conflict — another hunk line, another conflicted file, a markerless or modify/delete path, a `diff3` `|||||||` section or unrecognised marker shape, an unreadable or over-1048576-byte conflicted file, a multiline list, or a malformed date or non-work-item `related_changes` entry — stays `conflicted`",
+      "runs `git merge --abort` once and reports the existing `failed` arm with code `merge-failed` (never `conflicted`), restoring head and clean tree.",
+      "The outcome vocabulary, command grammar, exit projection, and `MERGE_GIT_OPERATIONS` union stay unchanged",
+      "no new verb, flag, CLI error identity, error-table row, or exit value is added.",
+      "must be strict UTF-8 (a decode/re-encode mismatch fails)",
+      "parsed line-wise with equal-length sides paired by index",
+      "Identical pair lines (including identical intervening context lines inside a folded multi-line hunk) are preserved verbatim",
+      "with leading indentation preserved, at least one recognized differing pair per conflicted file, and at most one differing pair per key",
+      "only differing pair lines are replaced, preserving every other byte (BOM, line endings, trailing newline, indentation) except that a resolvable hunk at EOF whose source lacked a trailing newline ends the file with one newline",
+      "git -c commit.cleanup=strip commit --no-edit",
+      "whose message carries only git's generated merge subject with no `# Conflicts:` or `#\\t<path>` commentary",
+      "a markerless/modify-delete path or zero recognized differing pairs",
+      "a surplus marker line inside a hunk side; unequal hunk side line counts or an empty side",
+      "a repeated differing pair for the same key (a second hunk or pair)",
+      "a multiline list or non-key differing line",
+      "A resolved merge reports outcome `synced` and exits `0`, and its two-parent merge commit carries only git's generated merge subject with no `# Conflicts:` commentary.",
+      "the additive `resolved` entries and `resolvedTotal`",
+    ],
+  },
+  {
+    page: "doc/guides/engine-first-operations.md",
+    required: [
+      "-c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>",
+      "fields present exactly when a resolution occurred (absent on a clean merge and on every other outcome)",
+      "the zero-fit form is `resolved: []` with `resolvedTotal >= 1`.",
+      "Any other conflict — another hunk line, another conflicted file, a markerless or modify/delete path, a `diff3` section or unrecognised marker shape, an unreadable or over-1048576-byte conflicted file, a multiline list, or a malformed date or non-work-item entry — stays `conflicted`",
+      "reports the existing `failed` arm with code `merge-failed`, never `conflicted`, restoring head and clean tree.",
+      "the outcome vocabulary, grammar, and exit projection are unchanged.",
+      "The `MERGE_GIT_OPERATIONS` union is unchanged",
+      "strict UTF-8 (UTF-8 decode/re-encode reproduces the read bytes)",
+      "parsed line-wise (equal-length sides paired by index)",
+      "identical pair lines, including identical intervening lines inside folded multi-line hunks, are preserved verbatim",
+      "with at least one recognized differing pair per conflicted file and at most one differing pair per key",
+      "a resolvable hunk at EOF whose source lacked a trailing newline ends the file with one newline",
+      "git -c commit.cleanup=strip commit --no-edit",
+      "carrying only git's generated merge subject with no `# Conflicts:` or `#\\t<path>` commentary",
+      "a markerless/modify-delete path or zero recognized differing pairs",
+      "a surplus marker line inside a hunk side; unequal hunk sides or an empty side",
+      "a repeated differing pair for the same key (a second hunk or pair)",
+      "a multiline list or non-key differing line",
+      "an unreadable, over-1048576-byte, or non-UTF-8 file",
+      "additive `resolved`/`resolvedTotal` fields present exactly when a resolution occurred",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-dispatch-engine.md",
+    required: [
+      "fixed-argv `-c rerere.enabled=false -c merge.conflictStyle=merge`",
+      "for GH-576 the additive `resolved`/`resolvedTotal` fields accepted only on a synced resolved record",
+      "the zero-entry form `resolved: []` only with `resolvedTotal >= 1`",
+      "including the zero-fit form `resolved: []` with `resolvedTotal >= 1`",
+      "the human answer naming `resolved=...` or omitting it when `resolved` is empty, and a clean synced merge carrying neither field.",
+      "fail-closed `conflicted` with merge aborted and tree untouched for a third hunk, another conflicted file, markerless/modify-delete, `diff3`/unrecognised markers, oversized/unreadable files, malformed dates and non-work-item entries",
+      "returning `failed` with code `merge-failed` after one abort with head and tree restored",
+      "The GH-576 doc-conformance assertions pin the reconciled feature, guide, sync reference, glossary row, test-spec, and TDR-0080 D5/D7 statements together with the unchanged outcome vocabulary, CLI grammar, exit projection, `MERGE_GIT_OPERATIONS` union, and five-package minor changeset.",
+      "repo-shaped single-line, adjacent-key multi-line, folded multi-line and two-hunk fixtures with identical intervening lines preserved verbatim",
+      "the declared parser fault set (a marker-like line outside a hunk, missing or unterminated markers, a `diff3` `|||||||` section, a surplus marker line inside a hunk side, unequal hunk sides or an empty side, a same-key second hunk or repeated differing pair, a differing non-key pair inside a folded hunk, a multiline list, and a non-UTF-8 file)",
+      "EOF hunk without trailing newline normalizing to one newline with other bytes preserved",
+      "the cleaned merge commit message carrying only git's merge subject with no `# Conflicts:` commentary",
+      "Those pins also cover the line-wise differing-pair rule, the parser fault set, strict UTF-8 and EOF newline normalization, and the cleaned merge commit message.",
+    ],
+  },
+];
+
+export const gh576Violations = (
+  rows: readonly Gh576Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH576_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-576 page set is not the declared four sync documents");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh576ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH576_CHANGESET}`];
+  const parts = changesetText.split(/^---$/m);
+  const frontmatter = parts[1] ?? "";
+  const parsed = parseYaml(frontmatter) as Record<string, unknown>;
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH576_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH576_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  return failures;
+};
+
+describe("GH-576 TC-08 the current truth states front-matter resolution and the release boundary", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the four declared sync documents state the rule, isolation, resolved fields and unchanged posture", () => {
+    expect(gh576Violations(GH576_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh576Violations(GH576_ROWS.slice(0, 3), pageText).join("\n")).toContain(
+      "is not the declared four sync documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH576_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh576Violations(GH576_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the glossary row names resolved and resolvedTotal without asserting the 512-byte figure", () => {
+    const row = read("doc/overview/glossary.md")
+      .split("\n")
+      .find((line) => line.startsWith("| `dispatch.lane-sync` record |"));
+    expect(row).toBeDefined();
+    if (row === undefined) return;
+    const normalized = flatDocText(row);
+    expect(normalized).toContain("the additive `resolved` and `resolvedTotal` members");
+    expect(normalized).not.toContain("resolved=<path>");
+  });
+
+  test("TDR-0080 D5 and D7 carry the in-place GH-576 amendment", () => {
+    const text = read("doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md");
+    const d5 = text.slice(text.indexOf("### D5:"), text.indexOf("### D6:"));
+    const d7 = text.slice(text.indexOf("### D7:"), text.indexOf("### D8:"));
+    expect(d5).toContain(
+      "Amended by GH-576: the one append-only sync merge invokes git with fixed-argv `-c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>`",
+    );
+    expect(d5).toContain(
+      "resolves a conflict by rule when every conflicted file is readable within 1048576 bytes",
+    );
+    expect(d5).toContain("later valid `YYYY-MM-DD` date wins");
+    expect(d5).toContain(
+      "deduplicated union preserving lane list order then base-only entries in base order",
+    );
+    expect(d5).toContain("the zero-fit form `resolved: []` and `resolvedTotal >= 1`");
+    expect(d5).toContain(
+      "fails closed as `conflicted` with the merge aborted and head and tree untouched",
+    );
+    expect(d5).toContain(
+      "reports the existing `failed` arm with code `merge-failed`, never `conflicted`",
+    );
+    expect(d5).toContain("is strict UTF-8");
+    expect(d5).toContain(
+      "parsed line-wise (equal-length sides paired by index; single-line, adjacent-key multi-line and folded multi-line hunks with identical lines preserved verbatim)",
+    );
+    expect(d5).toContain("at most one differing pair per key");
+    expect(d5).toContain(
+      "ending a resolvable EOF hunk that lacked a trailing newline with one newline",
+    );
+    expect(d5).toContain("git -c commit.cleanup=strip commit --no-edit");
+    expect(d5).toContain(
+      "whose message carries only git's generated merge subject with no `# Conflicts:` or `#\\t<path>` commentary",
+    );
+    expect(d5).toContain("zero recognized differing pairs");
+    expect(d5).toContain(
+      "a `diff3` `|||||||` section, a surplus marker line, unequal hunk sides or an empty side",
+    );
+    expect(d5).toContain("a same-key second hunk or repeated pair");
+    expect(d5).toContain("non-UTF-8 file");
+    expect(d7).toContain(
+      "the commit run as fixed-argv `git -c commit.cleanup=strip commit --no-edit`",
+    );
+    expect(d7).toContain(
+      "so the merge commit message carries only git's generated merge subject with no `# Conflicts:` or `#\\t<path>` commentary",
+    );
+    expect(d7).toContain(
+      "every declared parser fault fails closed as `conflicted` with the merge aborted and head and tree untouched",
+    );
+    expect(d7).toContain(
+      "`MERGE_GIT_OPERATIONS` is unchanged with no new member, the merge seam keeps its no-network contract, and the sync command grammar, exit projection, and record/answer outcome vocabulary are unchanged.",
+    );
+  });
+
+  test("the five fixed packages sit at minor in the GH-576 changeset and testkit is absent", () => {
+    const changeset = existsSync(join(ROOT, GH576_CHANGESET)) ? read(GH576_CHANGESET) : undefined;
+    expect(gh576ChangesetViolations(changeset)).toEqual([]);
+    expect(gh576ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh576ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/mcp at minor");
+    expect(
+      gh576ChangesetViolations(
+        `${changeset ?? ""}`.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+  });
+});
