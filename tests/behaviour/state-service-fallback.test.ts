@@ -312,7 +312,7 @@ describe("TC-06 the composition picks the file path, the service, or a refusal",
 /* -------------------------------------------------------------------------- */
 
 const SENTINEL = "UNRELATED-BULK-SENTINEL-7f3a9c";
-const ALLOWED_READ_PREFIX = /^(queue\.|dispatch\.|daemon\.)/u;
+const ALLOWED_READ_PREFIX = /^(queue\.|dispatch\.|daemon\.|merge\.held-landing:)/u;
 
 const isRecordValue = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -813,7 +813,7 @@ describe("AC-13 no unrelated record payload leaks over the service", () => {
 });
 
 describe("TC-04 live-service queue and lanes reads stay within allowed prefixes", () => {
-  test("TC-04 queue list, queue add and lanes list transmit only queue., dispatch. and daemon. records", async () => {
+  test("TC-04 queue list, queue add and lanes list transmit only queue., dispatch., daemon. and merge.held-landing: records", async () => {
     const live = await createLiveServiceCli("tc04", liveGroupRecords());
     try {
       const listed = await live.run(["queue", "list", "--json"]);

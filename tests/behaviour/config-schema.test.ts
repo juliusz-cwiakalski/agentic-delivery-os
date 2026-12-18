@@ -495,6 +495,23 @@ describe("TC-MERGE-003 merge config branch origin and classified validation", ()
     if (absent.ok) expect(absent.config.freshnessBoundSeconds).toBe(1800);
   });
 
+  test("merge.held-landing-budget defaults to 1800 seconds and refuses negative or non-finite values", () => {
+    const resolved = resolveConfig();
+    expect(resolved.ok).toBe(true);
+    if (resolved.ok) {
+      expect(resolved.value.values.merge).toMatchObject({ "held-landing-budget": 1800 });
+      expect(resolved.value.origins["merge.held-landing-budget"]).toMatchObject({
+        layer: "defaults",
+      });
+    }
+    for (const invalid of ["soon", -1, Number.POSITIVE_INFINITY, Number.NaN]) {
+      const read = mergeRuntime({ merge: { "held-landing-budget": invalid } }).readConfig("GH-301");
+      expect(read, String(invalid)).toMatchObject({ ok: false, code: "config.value.invalid" });
+    }
+    const validZero = mergeRuntime({ merge: { "held-landing-budget": 0 } }).readConfig("GH-301");
+    expect(validZero.ok).toBe(true);
+  });
+
   test("an invalid merge.gates declaration is a classified config failure", () => {
     const invalid = mergeRuntime({
       merge: { gates: { schemaVersion: "delivery.merge.gates.v1", entries: [] } },

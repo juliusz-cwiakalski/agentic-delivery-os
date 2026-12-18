@@ -48,6 +48,12 @@ export type MergeCommandRuntime = {
    * the delivered composition.
    */
   readonly releasePeakParks?: (changeRef: string) => boolean;
+  /**
+   * GH-568 AC-14: serialize a whole merge invocation for one change under the
+   * invoking store's identity so concurrent invocations cannot double-list,
+   * double-record or double-land. Absent runs immediately.
+   */
+  readonly runSerialized?: <T>(changeRef: string, run: () => Promise<T>) => Promise<T>;
 };
 
 type MergeFailureEnvelope = {
@@ -131,29 +137,41 @@ const declarationOf = (
   flags: Readonly<Record<string, string | true>>,
 ): MergeWaiverDeclaration | undefined => {
   const gateId = flags["--waive"];
-  const authorizer = flags["--waived-by"];
-  if (typeof gateId !== "string" || typeof authorizer !== "string") return undefined;
+  if (typeof gateId !== "string" || gateId.length === 0) return undefined;
+  const rawAuthorizer = flags["--waived-by"];
+  const authorizer = typeof rawAuthorizer === "string" ? rawAuthorizer : "";
   const reason = flags["--waive-reason"];
+  const fixTicket = flags["--waive-fix-ticket"];
   return {
     gateId,
     authorizer,
     ...(typeof reason === "string" ? { reason: reason.slice(0, MERGE_MAX_REASON_CHARS) } : {}),
+    ...(typeof fixTicket === "string" ? { fixTicket } : {}),
   };
 };
 
 const validWaiverGrammar = (flags: Readonly<Record<string, string | true>>): boolean => {
   const hasWaive = Object.hasOwn(flags, "--waive");
   const hasBy = Object.hasOwn(flags, "--waived-by");
-  if (hasWaive !== hasBy) return false;
-  if (!hasWaive) return true;
+  const hasFixTicket = Object.hasOwn(flags, "--waive-fix-ticket");
+  if (!hasWaive) return !hasBy && !hasFixTicket;
   const gateId = flags["--waive"];
+  if (typeof gateId !== "string" || gateId.length === 0) return false;
+  if (hasFixTicket) {
+    // OQ-01: a provided fix-ticket reference must be a canonical work-item ref;
+    // empty, whitespace, URL or slug values are refused at grammar time.
+    const ticket = flags["--waive-fix-ticket"];
+    if (typeof ticket !== "string" || !CHANGE_REF_GRAMMAR.test(ticket)) return false;
+  }
+  if (gateId === "ci-green") {
+    // GH-568 AC-05: missing principal, reason or fix ticket reach authorization
+    // so each declared refusal token answers, while a present blank principal
+    // also reaches it as unresolvable-principal.
+    return !hasBy || typeof flags["--waived-by"] === "string";
+  }
+  if (!hasBy) return false;
   const authorizer = flags["--waived-by"];
-  return (
-    typeof gateId === "string" &&
-    gateId.length > 0 &&
-    typeof authorizer === "string" &&
-    authorizer.trim().length > 0
-  );
+  return typeof authorizer === "string" && authorizer.trim().length > 0;
 };
 
 /** Build the merge command definition over the injected runtime. */
@@ -174,14 +192,17 @@ export const createMergeCommandDefinition = (runtime: MergeCommandRuntime): Comm
       return configFailure(configRead);
     }
     const declaration = declarationOf(invocation.flags);
-    const outcome = await runMergeTransaction({
-      changeRef: ref,
-      dryRun: invocation.flags["--dry-run"] === true,
-      reland: invocation.flags["--reland"] === true,
-      waiverDeclarations: declaration === undefined ? [] : [declaration],
-      config: configRead.config,
-      ports: runtime.createPorts(ref),
-    });
+    const run = () =>
+      runMergeTransaction({
+        changeRef: ref,
+        dryRun: invocation.flags["--dry-run"] === true,
+        reland: invocation.flags["--reland"] === true,
+        waiverDeclarations: declaration === undefined ? [] : [declaration],
+        config: configRead.config,
+        ports: runtime.createPorts(ref),
+      });
+    const outcome =
+      runtime.runSerialized === undefined ? await run() : await runtime.runSerialized(ref, run);
     if (outcome.kind === "merged") {
       // GH-495 DEC-06/RFIND-17: landing releases the ref's own peak-window park,
       // so a later dispatch admission is no longer refused
@@ -202,7 +223,7 @@ export const createMergeCommandDefinition = (runtime: MergeCommandRuntime): Comm
   };
   return {
     flags: ["--dry-run", "--waive-reason", "--reland"],
-    requiresValue: ["--waive", "--waived-by", "--waive-reason"],
+    requiresValue: ["--waive", "--waived-by", "--waive-reason", "--waive-fix-ticket"],
     positionals: { max: 1 },
     humanSuccess: true,
     humanText: (data, brand) => {

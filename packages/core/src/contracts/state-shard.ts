@@ -7,10 +7,10 @@
  * the selector grammar `state verify` accepts. No module here reads a path, a
  * clock or an environment.
  *
- * The table is the machine form of TDR-0092 D-1: 14 change-shard kinds by
+ * The table is the machine form of TDR-0092 D-1: 15 change-shard kinds by
  * kind, 46 group-store kinds by kind, one shard-local kind (`state.salvage`)
  * and one kind (`document`) placed by its document family, so routing is total
- * over all 62 delivered kinds.
+ * over all 63 delivered kinds.
  */
 
 /**
@@ -56,7 +56,7 @@ export const STATE_SHARD_ARCHIVE_DIRECTORY = "archive" as const;
 /** The split marker file name at the repository root. */
 export const STATE_SPLIT_MARKER_FILE = "split.default.json" as const;
 
-/** The fourteen change-shard record kinds (TDR-0092 D-1). */
+/** The fifteen change-shard record kinds (TDR-0092 D-1, GH-568). */
 export const STATE_CHANGE_SHARD_KINDS = [
   "phase.transition",
   "blocker.question",
@@ -64,6 +64,7 @@ export const STATE_CHANGE_SHARD_KINDS = [
   "merge.gate-verification",
   "merge.waiver",
   "merge.transaction",
+  "merge.held-landing",
   "closeout.operation",
   "economics.restart",
   "economics.budget-exhaustion",
@@ -138,7 +139,7 @@ export type StateChangeShardKind = (typeof STATE_CHANGE_SHARD_KINDS)[number];
 export type StateGroupShardKind = (typeof STATE_GROUP_SHARD_KINDS)[number];
 export type StateGroupDocumentName = (typeof STATE_GROUP_DOCUMENTS)[number];
 
-/** Every delivered record kind the routing table covers (62). */
+/** Every delivered record kind the routing table covers (63). */
 export const STATE_ROUTED_KINDS = [
   ...STATE_CHANGE_SHARD_KINDS,
   ...STATE_GROUP_SHARD_KINDS,
@@ -146,7 +147,7 @@ export const STATE_ROUTED_KINDS = [
   "document",
 ] as const;
 
-/** The total delivered kind count: 14 + 46 + 1 + 1. */
+/** The total delivered kind count: 15 + 46 + 1 + 1. */
 export const STATE_ROUTED_KIND_COUNT = STATE_ROUTED_KINDS.length;
 
 /**

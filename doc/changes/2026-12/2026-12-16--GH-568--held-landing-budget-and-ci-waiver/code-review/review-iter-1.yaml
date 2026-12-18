@@ -1,0 +1,26 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-568
+branch: feat/GH-568/held-landing-budget-and-ci-waiver
+status: FAIL
+summary: "Fresh reviewer obligation runs at candidate 8f399ecef exposed a material coverage defect: PROOF-01's derived command omits --timeout=60000, so tests/structure/config-contract.test.ts line 64 (~5.1s of 21 resolveConfig/Ajv compiles) crosses Bun's default 5s per-test timeout intermittently (three fresh FAILs, one PASS; the same command with --timeout=60000 passes 14/14 repeatedly). Otherwise the targeted behaviour/acceptance suites pass 117/117, the contract's command list and shortened actions address RFIND-31/32 claims, and the plan audit has all 29 steps recorded with per-phase notes; candidate proof legs PROOF-03..16 remain stale at the older candidate afa456eed/tree 98365a9aa, and the base leg has only PROOF-01 ERROR (other base legs unattempted). One reviewer mutation request (PROOF-15 removal) survived by design for an expected-green characterization obligation and was withdrawn as RFIND-33."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: coverage
+    location: tests/structure/config-contract.test.ts:64
+    message: "PROOF-01's candidate leg executes `bun test tests/structure/config-contract.test.ts` without `--timeout=60000`; the existing test at line 64 calls resolveConfig 21 times (~5.1s) and crosses Bun's default 5s per-test timeout intermittently. Fresh runs at candidate 8f399ecef/tree dd96f9c recorded FAIL three times (gate.run sequences 261, 264, 267; assertion-failure, 13/14 passed) and PASS once (sequence 262), while the same command with --timeout=60000 passes 14/14 repeatedly. (Recorded as RFIND-34, round 1, material, coverage.)"
+    suggestion: "Make the obligation leg run the timeout-bearing command (or reduce the test's repeated Ajv compilation below the default bound) and re-run PROOF-01 so AC-01 records a fresh PASS instead of a flaky FAIL."
+    suppressed: false
+reviewed_at: 2026-12-17T23:59:00Z
+next_step: CALL_CODER

@@ -60,6 +60,7 @@
         "ownerSource": "lane-lease-holder"
       }
     ],
+    "held": [],
     "gates": [
       {
         "id": "GH-7002:waiver",
@@ -274,6 +275,7 @@
     "omittedBySection": {
       "repositories": 0,
       "lanes": 0,
+      "held": 0,
       "gates": 0,
       "asks": 0,
       "actions": 0,

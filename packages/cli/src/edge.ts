@@ -321,6 +321,7 @@ import {
   BOARD_MAX_LANES,
   BOARD_MAX_REPOSITORIES,
   type BoardActionFact,
+  type BoardHeldFact,
   type BoardAskFact,
   type BoardLaneFact,
   type BoardOwnerHold,
@@ -397,6 +398,7 @@ import {
   type HarnessSeatBinding,
   type HarnessSessionPort,
   type HarnessTruncation,
+  type MergeHeldLandingRecord,
   type MergeDeliveryRequestInput,
   type MetricsReadSeams,
   type MetricsStateRead,
@@ -539,6 +541,7 @@ import {
   type MetricsLedgerComposition,
   phaseTransitionRecordKey,
   readActionRegistry,
+  readAllMergeHeldLandings,
   readAllMergeWaivers,
   readAuditLedger,
   readBlockerLedger,
@@ -1762,6 +1765,8 @@ export type VerifyGatesRuntimeOptions = {
   readonly capsule?: CapsuleProducerPort;
   /** The lifecycle quality-gates recorder seam (GH-517 API-2). */
   readonly qualityGates?: VerifyGatesCommandRuntime["qualityGates"];
+  /** The non-gating held-landing evaluator hook (GH-568). */
+  readonly afterBatteryEvaluation?: VerifyGatesCommandRuntime["afterBatteryEvaluation"];
   /**
    * The additive cross-repository seam (GH-310 F-3, F-6): the declared member
    * read plus the injected landing/review observations. Absent keeps the
@@ -1944,6 +1949,9 @@ export const createVerifyGatesCommandRuntime = (
     ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
     ...(options.capsule === undefined ? {} : { capsule: options.capsule }),
     ...(options.qualityGates === undefined ? {} : { qualityGates: options.qualityGates }),
+    ...(options.afterBatteryEvaluation === undefined
+      ? {}
+      : { afterBatteryEvaluation: options.afterBatteryEvaluation }),
     ...(options.members === undefined ? {} : { members: options.members }),
     ...(options.readSuiteMap === undefined ? {} : { readSuiteMap: options.readSuiteMap }),
     ...(options.readShape === undefined ? {} : { readShape: options.readShape }),
@@ -2006,12 +2014,42 @@ export type MergeCommandComposition = {
     | { readonly ok: true; readonly request: DeliveryRequest }
     | { readonly ok: false; readonly code: string }
   >;
+  /** GH-568 AC-05: the explicit ci-green waiver classifier read. */
+  readonly readCiFailureEvidence?: MergeTransactionPorts["readCiFailureEvidence"];
+  /** GH-568 AC-06: the fix-ticket listing capability gap, when unsupported. */
+  readonly readFixTicketListingGap?: MergeTransactionPorts["readFixTicketListingGap"];
+  /** GH-568 AC-06: the one bounded fix-ticket listing comment writer. */
+  readonly writeFixTicketListing?: MergeTransactionPorts["writeFixTicketListing"];
   readonly ownerPrincipal?: string | undefined;
   readonly baseRef?: string;
   readonly branch?: string;
   readonly nowIso: () => string;
   readonly nowMs: () => number;
   readonly newFenceToken: () => string;
+};
+
+const mergeInvocationQueues = new Map<string, Promise<void>>();
+
+/**
+ * One in-process FIFO gate per (store identity, change ref) so concurrent
+ * merge invocations sharing a state location serialize their whole transaction
+ * (GH-568 AC-14): one listing comment, one waiver record, one landing.
+ */
+const serializeMergeInvocation = async <T>(key: string, run: () => Promise<T>): Promise<T> => {
+  const previous = mergeInvocationQueues.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const tail = previous.then(() => gate);
+  mergeInvocationQueues.set(key, tail);
+  await previous;
+  try {
+    return await run();
+  } finally {
+    release();
+    if (mergeInvocationQueues.get(key) === tail) mergeInvocationQueues.delete(key);
+  }
 };
 
 /**
@@ -2022,7 +2060,17 @@ export const createMergeCommandRuntime = (
   composition: MergeCommandComposition,
 ): MergeCommandRuntime => {
   const policy = OWNER_GATE_SLA_POLICY;
+  const storeIdentity = (
+    composition as {
+      readonly store?: {
+        readonly identity?: { readonly stateDirectory?: string; readonly workspaceId?: string };
+      };
+    }
+  ).store?.identity;
+  const serializationScope = `${storeIdentity?.stateDirectory ?? "-"}:${storeIdentity?.workspaceId ?? "-"}`;
   return {
+    runSerialized: (changeRef, run) =>
+      serializeMergeInvocation(`${serializationScope}:${changeRef}`, run),
     readConfig: () => {
       const values = composition.values();
       const merge = values.merge;
@@ -2052,6 +2100,22 @@ export const createMergeCommandRuntime = (
           ok: false as const,
           code: "config.value.invalid",
           detail: "merge.gate-freshness must be a finite non-negative number of seconds",
+        };
+      }
+      const heldLandingBudget =
+        typeof merge === "object" && merge !== null && !Array.isArray(merge)
+          ? (merge as Record<string, unknown>)["held-landing-budget"]
+          : undefined;
+      if (
+        heldLandingBudget !== undefined &&
+        (typeof heldLandingBudget !== "number" ||
+          !Number.isFinite(heldLandingBudget) ||
+          heldLandingBudget < 0)
+      ) {
+        return {
+          ok: false as const,
+          code: "config.value.invalid",
+          detail: "merge.held-landing-budget must be a finite non-negative number of seconds",
         };
       }
       return {
@@ -2115,6 +2179,15 @@ export const createMergeCommandRuntime = (
       readBaseContainment: (sha) =>
         composition.git.isContained(sha, composition.baseRef ?? "main-tools"),
       readLandingGap: () => composition.landingGap(),
+      ...(composition.readCiFailureEvidence === undefined
+        ? {}
+        : { readCiFailureEvidence: composition.readCiFailureEvidence }),
+      ...(composition.readFixTicketListingGap === undefined
+        ? {}
+        : { readFixTicketListingGap: composition.readFixTicketListingGap }),
+      ...(composition.writeFixTicketListing === undefined
+        ? {}
+        : { writeFixTicketListing: composition.writeFixTicketListing }),
       land: (input) => composition.land(input),
       deleteBranch: async (input) => {
         if (input.branch === undefined) return "failed";
@@ -4919,6 +4992,31 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
       });
     }
 
+    const heldRead = readAllMergeHeldLandings(store);
+    const heldByRef = new Map<string, MergeHeldLandingRecord>();
+    if (heldRead.ok) {
+      for (const record of heldRead.records) heldByRef.set(record.changeRef, record);
+    }
+    const heldLandings: BoardHeldFact[] = [];
+    for (const [changeRef, record] of heldByRef) {
+      if (record.status !== "held") continue;
+      const wakeQuestionId = record.wakeQuestionId ?? record.wake?.questionId;
+      heldLandings.push({
+        ref: changeRef,
+        changeRef,
+        state: "held",
+        status: record.status,
+        headSha: record.headSha,
+        heldSince: record.heldSince,
+        ageMs: record.ageMs,
+        budgetSeconds: record.budgetSeconds,
+        failingChecks: record.failingChecks,
+        failureClass: record.failureClass,
+        ...(wakeQuestionId === undefined ? {} : { wakeQuestionId }),
+        ...(record.wake === undefined ? {} : { wake: record.wake }),
+      });
+    }
+
     let records: readonly OwnerGateSlaDecisionRecord[] = [];
     if (
       boardNeedsDecisionHistory({
@@ -4941,6 +5039,7 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
         gates: tracker.gates,
         lanes,
         ...(omittedLanes > 0 ? { omittedLanes } : {}),
+        heldLandings,
         asks,
         actions: actionFacts.ok ? actionFacts.facts : [],
         actionsSource: actionFacts.ok ? "available" : "unavailable",
@@ -7213,8 +7312,15 @@ export const createRetroCommandRuntime = (
           seed: (token) => seedRetroRegistry(options.store, token),
         },
         level: input.level,
+        nowMs: options.clock.nowMs(),
         ...(options.verifyArtifact === undefined ? {} : { verifyArtifact: options.verifyArtifact }),
         readFollowThrough: (level) => registryFollowThroughFor(options.store, level),
+        readHeldLandings: () => {
+          const read = readAllMergeHeldLandings(options.store);
+          return read.ok
+            ? { ok: true, records: read.records }
+            : { ok: false, ...(read.code === undefined ? {} : { code: read.code }) };
+        },
       }),
   };
 };
@@ -8795,12 +8901,19 @@ export const createLanesCommandRuntime = (
       parksRead.records.some(
         (record) => record.cause === "peak-window" && record.recoveryState === "parked",
       );
+    const heldRead = readAllMergeHeldLandings(composition.store);
+    const heldLandings: Record<string, MergeHeldLandingRecord> = {};
+    if (heldRead.ok) {
+      for (const record of heldRead.records) heldLandings[record.changeRef] = record;
+    }
     return {
       ok: true as const,
       data: foldLanes({
         schedule,
         economics: composition.economics ?? {},
         degraded,
+        heldLandings,
+        nowMs: composition.nowMs(),
         ...(daemon.ok ? { daemonLanes: daemon.records } : {}),
         // The (repository, ref)-keyed worktree-path join source (GH-404 F-7,
         // TC-SURFACES-002; review F-7): the NEWEST dispatch.lane record per

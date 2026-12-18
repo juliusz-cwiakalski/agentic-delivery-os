@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-COORDINATOR-SUPERVISION
 status: Current
 created: 2026-11-09
-last_updated: 2026-11-19
+last_updated: 2026-12-17
 owners: ["engineering"]
 service: delivery-os
 summary: "Coordinator supervision: the coordinator start/stop/status/tick family composed by the shipped entrypoint over the delivered harness session port, the append-only instance lease with a liveness-first atomic claim and one-record stale takeover, the two named state-fence rules, the recorded join-or-resume-or-spawn lifecycle decision, artifact-evidence stuck detection with the progress-bound corroborator, identity-verified kill-with-grace over the delivered DaemonProcessPort, the distinct per-epoch restart budget carried durably on the lease, loud owner-brief exhaustion escalation with a reserved render-first slot, wake-on-typed-question with the selected live/resume/spawn effect, the declared foreground supervision loop with its lifetime lease pair, the six additive coordinator.* records, the six coordinator config keys, the six coordinator error identities, and the deterministic delivery.coordinator.v1 observation payload. The delivered supervision engine is shared: the `loop` family is a second composition profile over the lease, the per-epoch budget, the stuck record pair, and the identity-verified kill under the distinct identity `loop-main`, while each profile keeps its own supervised target, predicate, and records."
 links:
-  related_changes: ["GH-241", "GH-348"]
+  related_changes: ["GH-241", "GH-348", "GH-568"]
   related_decisions:
     ["TDR-0017", "TDR-0018", "TDR-0056", "TDR-0057", "ADR-0003", "ODR-0003"]
   contracts:
@@ -340,6 +340,16 @@ reports the current cycle's `no-pickup` with a null question. A command that run
 no collection cycle (`start`, `stop`, `status`) projects the last durable wake
 instead, with a null effect because the wake record does not persist one. A failed
 delivery is `coordinator.wake.delivery-failed` at exit 2.
+
+The held-landing wake question is not a coordinator wake. Its evaluator runs
+only from a delivered write-capable command path — `workflow next` on `pr`
+completion, the PR-tail `push <ref>` bounded CI and budget wait, the
+`verify gates` battery path, and `merge` on a recorded `ci-green` failure — and
+appends its owner-audience `decision-needed` question itself once at the
+`merge.held-landing-budget` instant. It requires no supervisor, no coordinator tick, no loop cycle, no daemon and no
+external timer; it records no coordinator.wake record and claims no lane-session resume, and TDR-0056 C-8 is unchanged. Coordinator supervision still picks up only rank-1
+coordinator-audience questions through its own collection cycle, so a held
+landing is never routed through coordinator supervision.
 
 ## 8. Records, configuration, and the observation payload
 

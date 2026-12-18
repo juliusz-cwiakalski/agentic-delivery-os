@@ -26,6 +26,7 @@ import {
 import {
   ERROR_TABLE,
   MERGE_GATE_VERIFICATION_SCHEMA,
+  MERGE_MAX_HUMAN_BYTES,
   MERGE_TRANSACTION_SCHEMA,
   QUEUE_PARK_RECORD_KIND,
   type QueueParkRecord,
@@ -48,6 +49,7 @@ import {
   type MergeProductionHarness,
   type MergeProviderReply,
 } from "../fixtures/merge/production-composition";
+import { verificationRecord } from "../fixtures/merge/harness";
 import { createNoNetworkGuard } from "../fixtures/verify-gates/cases/network-guard";
 import {
   createVerifyGatesProductionHarness,
@@ -176,7 +178,7 @@ describe("TC-ENGINE-050 the production dry run is real, declared, and honest", (
     }
   });
 
-  test("the configuration branch exposes exactly the three declared keys", async () => {
+  test("the configuration branch exposes exactly the four declared keys", async () => {
     const { readFileSync } = await import("node:fs");
     const catalog = readFileSync(
       join(process.cwd(), "packages/core/src/config/catalog.ts"),
@@ -188,7 +190,7 @@ describe("TC-ENGINE-050 the production dry run is real, declared, and honest", (
         .slice(0, branch.indexOf("} as const satisfies"))
         .matchAll(/^\s{4}"?([a-z-]+)"?: \{/gmu),
     ].map((match) => match[1]);
-    expect(keys).toEqual(["gate-freshness", "gates", "deploy-expectations"]);
+    expect(keys).toEqual(["gate-freshness", "gates", "deploy-expectations", "held-landing-budget"]);
     for (const forbidden of ["owner-principal", "branch-name", "base-ref"]) {
       expect(catalog).not.toContain(forbidden);
     }
@@ -2048,6 +2050,343 @@ describe("GH-493 RFIND-05 a definite 4xx landing through the shipped mergeLandin
     } finally {
       harness.dispose();
       guard.restore();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-568 TC-06 — bounded fix-ticket listing on the production merge path    */
+/* ------------------------------------------------------------------------- */
+
+type CiWaiverReplyMode = {
+  readonly headSha: string;
+  readonly failingCheckName?: string;
+  readonly baseFailsSameName: boolean;
+  readonly commentStatus: number;
+};
+
+const seedCiFailureVerification = (harness: MergeProductionHarness): void => {
+  const base = verificationRecord();
+  const record = {
+    ...base,
+    changeRef: MERGE_PROD_REF,
+    headSha: harness.headSha,
+    verifiedAt: "2026-11-18T09:59:00.000Z",
+    gates: base.gates.map((gate) =>
+      gate.id === "ci-green"
+        ? {
+            ...gate,
+            verdict: "fail" as const,
+            reason: "ci-failed",
+            citation: {
+              ...gate.citation,
+              identity: { changeRef: MERGE_PROD_REF, headSha: harness.headSha },
+              names: [{ kind: "failed-jobs" as const, values: ["CI / test"], omitted: 0 }],
+              reasons: ["ci-failed" as const],
+            },
+          }
+        : gate,
+    ),
+  };
+  const appended = appendMergeGateVerification(harness.store, {
+    record: record as never,
+    fenceToken: "gh568-ci-waiver-seed",
+  });
+  if (!appended.ok) throw new Error(`ci failure seed refused: ${appended.error.code}`);
+};
+
+const ciWaiverReply =
+  (
+    mode: CiWaiverReplyMode,
+    fallback: (url: string) => MergeProviderReply,
+    events?: string[],
+  ): ((url: string) => MergeProviderReply) =>
+  (url) => {
+    if (url.endsWith("/merge")) events?.push("provider:land");
+    if (url.includes("/issues/900/comments")) {
+      events?.push("provider:comment");
+      return mode.commentStatus >= 400
+        ? { status: mode.commentStatus, body: { message: "synthetic comment write failure" } }
+        : { status: 201, body: { id: 501, body: "listing" } };
+    }
+    if (url.includes("/actions/runs")) {
+      return { status: 200, body: { total_count: 0, workflow_runs: [] } };
+    }
+    if (url.includes("/check-runs")) {
+      const failingName = mode.failingCheckName ?? "CI / test";
+      if (url.includes(mode.headSha)) {
+        return {
+          status: 200,
+          body: {
+            check_runs: [
+              { id: 7101, name: failingName, status: "completed", conclusion: "failure" },
+              { id: 7102, name: "CI / lint", status: "completed", conclusion: "success" },
+            ],
+          },
+        };
+      }
+      if (mode.baseFailsSameName) {
+        return {
+          status: 200,
+          body: {
+            check_runs: [
+              { id: 7201, name: failingName, status: "completed", conclusion: "failure" },
+              { id: 7202, name: "CI / lint", status: "completed", conclusion: "success" },
+            ],
+          },
+        };
+      }
+      return {
+        status: 200,
+        body: {
+          check_runs: [
+            { id: 7301, name: "CI / test", status: "completed", conclusion: "success" },
+            { id: 7302, name: "CI / lint", status: "completed", conclusion: "success" },
+          ],
+        },
+      };
+    }
+    return fallback(url);
+  };
+
+const ciWaiverArgs = (extra: readonly string[] = []): readonly string[] => [
+  "merge",
+  MERGE_PROD_REF,
+  "--waive",
+  "ci-green",
+  "--waived-by",
+  "reviewer-principal",
+  "--waive-reason",
+  "systemic CI failure",
+  "--waive-fix-ticket",
+  "GH-900",
+  ...extra,
+  "--json",
+];
+
+const commentRequestsOf = (harness: MergeProductionHarness) =>
+  harness.transportRequests.filter((request) => request.url.includes("/issues/900/comments"));
+
+describe("GH-568 TC-06 CI waiver listing on the production composition", () => {
+  test("an authorized waiver writes one bounded listing before the waiver record and landing", async () => {
+    const events: string[] = [];
+    const harness = createMergeProductionHarness({
+      label: "gh568-prod-ci-waiver",
+      stateStoreWrap: (store) =>
+        ({
+          ...store,
+          append: (handle: unknown, request: Record<string, unknown>) => {
+            events.push(`append:${String(request.kind ?? "unknown")}`);
+            return store.append(handle as never, request as never);
+          },
+        }) as StateStorePort,
+    });
+    try {
+      seedCiFailureVerification(harness);
+      const mode: CiWaiverReplyMode = {
+        headSha: harness.headSha,
+        baseFailsSameName: true,
+        commentStatus: 201,
+      };
+      harness.setReply((url) => ciWaiverReply(mode, harness.defaultReply, events)(url));
+
+      const run = await harness.run(ciWaiverArgs());
+      expect(run.exitCode, run.stderr).toBe(0);
+      const waivers = readMergeWaivers(harness.store, MERGE_PROD_REF);
+      expect(waivers.ok).toBe(true);
+      if (!waivers.ok) return;
+      expect(waivers.records).toHaveLength(1);
+      expect(waivers.records[0]).toMatchObject({
+        schema: "delivery.merge.waiver.v1",
+        gateId: "ci-green",
+        gateClass: "ci-failure",
+        authorizer: "reviewer-principal",
+        reason: "systemic CI failure",
+        failureClass: "systemic",
+        fixTicket: "GH-900",
+        authorizedAt: "2026-11-18T10:00:00.000Z",
+      });
+      expect(waivers.records[0]?.checks).toContain("CI / test");
+
+      const comments = commentRequestsOf(harness);
+      expect(comments).toHaveLength(1);
+      expect(comments[0]?.method).toBe("POST");
+      const body = String(comments[0]?.body ?? "");
+      for (const token of [
+        MERGE_PROD_REF,
+        "reviewer-principal",
+        "2026-11-18T10:00:00",
+        "systemic",
+        "CI / test",
+        "GH-900",
+        "systemic CI failure",
+      ]) {
+        expect(body, token).toContain(token);
+      }
+      expect(body.length).toBeLessThanOrEqual(MERGE_MAX_HUMAN_BYTES);
+
+      const commentIndex = events.indexOf("provider:comment");
+      const waiverIndex = events.indexOf("append:merge.waiver");
+      const landIndex = events.indexOf("provider:land");
+      expect(commentIndex).toBeGreaterThanOrEqual(0);
+      expect(waiverIndex).toBeGreaterThan(commentIndex);
+      expect(landIndex).toBeGreaterThan(waiverIndex);
+      expect(
+        harness.transportRequests.filter(
+          (request) => request.method === "PUT" && request.url.endsWith("/merge"),
+        ),
+      ).toHaveLength(1);
+      const transactions = readMergeTransactions(harness.store, MERGE_PROD_REF);
+      expect(transactions.ok && transactions.records).toHaveLength(1);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("dry-run evaluates authorization with no listing comment, no waiver record and no landing", async () => {
+    const harness = createMergeProductionHarness({
+      label: "gh568-prod-ci-waiver-dry",
+    });
+    try {
+      seedCiFailureVerification(harness);
+      const mode: CiWaiverReplyMode = {
+        headSha: harness.headSha,
+        baseFailsSameName: true,
+        commentStatus: 201,
+      };
+      harness.setReply((url) => ciWaiverReply(mode, harness.defaultReply)(url));
+
+      const run = await harness.run(ciWaiverArgs(["--dry-run"]));
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(commentRequestsOf(harness)).toHaveLength(0);
+      expect(
+        harness.transportRequests.filter((request) => request.url.endsWith("/merge")),
+      ).toHaveLength(0);
+      const waivers = readMergeWaivers(harness.store, MERGE_PROD_REF);
+      expect(waivers.ok && waivers.records).toEqual([]);
+      const transactions = readMergeTransactions(harness.store, MERGE_PROD_REF);
+      expect(transactions.ok && transactions.records).toEqual([]);
+      const authorizations = envelopeOf(run).data?.authorizations as
+        | readonly Record<string, unknown>[]
+        | undefined;
+      expect(authorizations?.[0]).toMatchObject({
+        gateId: "ci-green",
+        authorized: true,
+        gateClass: "ci-failure",
+      });
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("an adapter declaring no write-comment capability refuses fix-ticket-listing-unsupported", async () => {
+    const harness = createMergeProductionHarness({
+      label: "gh568-prod-ci-waiver-no-capability",
+      githubCapabilities: {
+        supportedOperations: [
+          "read-work-item",
+          "write-work-item",
+          "transition-work-item",
+          "read-delivery-request",
+          "write-delivery-request",
+          "read-pipeline-run",
+          "resolve-delivery-thread",
+          "merge-delivery-request",
+          "close-milestone",
+        ],
+        declaredGaps: [{ operation: "write-comment", reason: "provider-unsupported" }],
+        writableCarriers: [],
+        readableCarriers: [],
+      },
+    });
+    try {
+      seedCiFailureVerification(harness);
+      const mode: CiWaiverReplyMode = {
+        headSha: harness.headSha,
+        baseFailsSameName: true,
+        commentStatus: 201,
+      };
+      harness.setReply((url) => ciWaiverReply(mode, harness.defaultReply)(url));
+
+      const run = await harness.run(ciWaiverArgs());
+      expect(run.exitCode).toBe(exitOf("merge.waiver-unauthorized"));
+      const error = envelopeOf(run).error ?? {};
+      expect(error.code).toBe("merge.waiver-unauthorized");
+      expect(JSON.stringify(error)).toContain("fix-ticket-listing-unsupported");
+      expect(commentRequestsOf(harness)).toHaveLength(0);
+      expect(
+        harness.transportRequests.filter((request) => request.url.endsWith("/merge")),
+      ).toHaveLength(0);
+      const waivers = readMergeWaivers(harness.store, MERGE_PROD_REF);
+      expect(waivers.ok && waivers.records).toEqual([]);
+      const transactions = readMergeTransactions(harness.store, MERGE_PROD_REF);
+      expect(transactions.ok && transactions.records).toEqual([]);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("empty, whitespace, URL and slug fix-ticket references are refused input.value.rejected at grammar time", async () => {
+    const harness = createMergeProductionHarness({
+      label: "gh568-prod-ci-waiver-grammar",
+    });
+    try {
+      for (const bad of [
+        "",
+        "   ",
+        "feature-branch",
+        "GH-900/slug",
+        "https://github.com/owner/engine-first-merge/issues/900",
+      ]) {
+        const run = await harness.run([
+          "merge",
+          MERGE_PROD_REF,
+          "--waive",
+          "ci-green",
+          "--waived-by",
+          "reviewer-principal",
+          "--waive-reason",
+          "systemic CI failure",
+          "--waive-fix-ticket",
+          bad,
+          "--json",
+        ]);
+        expect(run.exitCode, JSON.stringify(bad)).toBe(1);
+        expect(envelopeOf(run).error?.code, JSON.stringify(bad)).toBe("input.value.rejected");
+        const waivers = readMergeWaivers(harness.store, MERGE_PROD_REF);
+        expect(waivers.ok && waivers.records).toEqual([]);
+      }
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("a failed listing comment write refuses with no waiver record and no landing", async () => {
+    const harness = createMergeProductionHarness({
+      label: "gh568-prod-ci-waiver-failed-listing",
+    });
+    try {
+      seedCiFailureVerification(harness);
+      const mode: CiWaiverReplyMode = {
+        headSha: harness.headSha,
+        baseFailsSameName: true,
+        commentStatus: 500,
+      };
+      harness.setReply((url) => ciWaiverReply(mode, harness.defaultReply)(url));
+
+      const run = await harness.run(ciWaiverArgs());
+      expect(run.exitCode).not.toBe(0);
+      expect(commentRequestsOf(harness)).toHaveLength(1);
+      expect(
+        harness.transportRequests.filter((request) => request.url.endsWith("/merge")),
+      ).toHaveLength(0);
+      const waivers = readMergeWaivers(harness.store, MERGE_PROD_REF);
+      expect(waivers.ok && waivers.records).toEqual([]);
+      const transactions = readMergeTransactions(harness.store, MERGE_PROD_REF);
+      expect(transactions.ok && transactions.records).toEqual([]);
+      expect(JSON.stringify(envelopeOf(run).error ?? "")).not.toContain("fallback.internal");
+    } finally {
+      harness.dispose();
     }
   });
 });

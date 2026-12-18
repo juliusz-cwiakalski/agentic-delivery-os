@@ -41,6 +41,7 @@ import { createNodeProcessPort, createUnixTransport } from "@delivery-os/adapter
 import {
   acquireFileConfig,
   changeLockFilePath,
+  commitlintExecFileRunner,
   createChangeLockPort,
   createChangeOpenItemsStore,
   createContractFileStore,
@@ -68,7 +69,6 @@ import {
   readDispatchAuthorityFact,
   readDispatchIdentityMarkerText,
   readHostIndexFile,
-  commitlintExecFileRunner,
   readLocalPmContext,
   readOwnerHoldMarker,
   readPmNotesText,
@@ -192,16 +192,17 @@ import {
   buildPrepWavePrompt,
   bundleReadReport,
   CHANGE_SECRET_PATTERNS,
-  changeFolderRecoveryGuidance,
   type ChangeRegisterGrammarValue,
   type ContextBundleTicket,
   type CoordinatorSettings,
   type CoverageFileFact,
+  changeFolderRecoveryGuidance,
   claimDispatchLease,
   classifyHarnessEvidence,
   classifyProjectStateLocation,
   classifyVerifyDocument,
   compareSeatBinding,
+  composeMessage,
   computeDeliveryOrder,
   computeSpendReport,
   contractConflictFlagsOf,
@@ -230,22 +231,25 @@ import {
   declaredBindingEntries,
   declaredPathsOfScope,
   deriveChangedLiteralsReport,
+  deriveCiFailureEvidence,
   deriveLaneWorktreeEnvironment,
   deriveMessageAreas,
   deriveWorkflowShape,
   detectPriorNamespace,
-  evaluateObligationRunStaleness,
-  evidenceVaultRules,
   dispatchLogsFamilyRoot,
   EvaluateVerifyChange,
   emptyHandoverGate,
   emptyOpenItemsDocument,
   evaluateCoordinatorRestartAdmission,
   evaluateHarnessModeAvailability,
+  evaluateHeldLanding,
   evaluateModelExpressibility,
+  evaluateObligationRunStaleness,
   evaluateRestartBudget,
   evaluateSeatBindingCoverage,
+  evidenceVaultRules,
   executeDispatchStop,
+  failingChecksOfPage,
   foldDispatchHandover,
   foldFindings,
   foldStepState,
@@ -255,13 +259,20 @@ import {
   globToRegExp,
   type HandoverEvidence,
   type HarnessSettings,
+  HELD_EVIDENCE_REFRESH_MS,
+  type HeldLandingEvaluationPorts,
+  type HeldLandingEvaluationResult,
+  type HeldLandingOpenRequestsRead,
   type HostIndexRootProbe,
   handoverEntryOf,
   harnessAgentIdentityViolation,
+  heldLandingAgeMs,
   isAsyncEffectIntent,
+  isGreenCheckRunPage,
+  isHeldBudgetDue,
   isLargeChange,
-  isLegacyChangeFolder,
   isLeaseStale,
+  isLegacyChangeFolder,
   isRunInFlight,
   joinFigures,
   joinSpendByRunId,
@@ -285,6 +296,9 @@ import {
   logByteLength,
   MAX_CHANGED_LITERALS,
   MAX_PATH_LITERALS,
+  MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT,
+  MERGE_HELD_LANDING_BUDGET_DEFAULT_SECONDS,
+  MESSAGE_TRAILER_KEYS,
   type MergeContractMetadataRead,
   type MergeCredentialFacts,
   type MergeRecordAtHeadRead,
@@ -294,6 +308,8 @@ import {
   measurementSeats,
   measurementStatus,
   mergeWorkflowTransitions,
+  messageLayerSources,
+  messageMetaOf,
   migrationBackupRoot,
   migrationRoots,
   newestLanePerRef,
@@ -338,7 +354,6 @@ import {
   proposeFlags,
   protectedTouches,
   queueParkRecordKey,
-  resolveObligationRunCommand,
   type RecordedGateOutcome,
   rankBlockerQuestions,
   readActiveLeases,
@@ -358,6 +373,7 @@ import {
   recoverQueueParks,
   releaseLandedPeakParks,
   releaseQueueLease,
+  renderedCommitBody,
   renderLogLine,
   renewDispatchLease,
   reposHandoverGateOf,
@@ -371,9 +387,11 @@ import {
   resolveDispatchLane,
   resolveHarnessInstance,
   resolveHarnessSettings,
+  resolveHeldLandingBudgetSeconds,
   resolveLaneSettings,
   resolveLaneWorktreePlacement,
   resolveLocalStateScopes,
+  resolveObligationRunCommand,
   resolveOwnerHoldFact,
   resolveProjectGroupMember,
   resolveQueueSettings,
@@ -389,12 +407,12 @@ import {
   runObservationOf,
   runPreflight,
   runStateApply,
-  scopeProjectKey,
   type SeatBindingCoverage,
   type SpendJoinEvent,
   type SpendJoinRecord,
   type SupervisionEconomicsWritePort,
   type SupervisionRestartAdmission,
+  scopeProjectKey,
   seatBindingVerificationView,
   selectDaemonReachability,
   selectProjectGroups,
@@ -424,11 +442,6 @@ import {
   workflowFactSourceOf,
   workflowStateOf,
   workflowTransitionsOf,
-  messageLayerSources,
-  composeMessage,
-  messageMetaOf,
-  MESSAGE_TRAILER_KEYS,
-  renderedCommitBody,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
@@ -438,7 +451,9 @@ import type {
   WorkflowShape,
 } from "@delivery-os/core/contracts";
 import {
+  type AdapterContract,
   BLOCKER_QUESTION_PAYLOAD_SCHEMA,
+  type BlockerQuestionRecord,
   type BrandIdentity,
   boundedLaneSeats,
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
@@ -452,11 +467,11 @@ import {
   CLOSEOUT_OPERATION_TIMEOUT_MS,
   type CloseoutMilestoneFacts,
   COMMIT_TYPES,
-  type CompactionBoundarySeam,
   CONTRACT_FILE_PATTERN,
   CONTRACT_MILESTONE_NONE,
   CONTRACT_SCHEMA_ID,
   type CommandFailureHarnessDetail,
+  type CompactionBoundarySeam,
   type ConfigErrorCode,
   type ConfigFailure,
   type ConfigNodeOrigins,
@@ -470,7 +485,6 @@ import {
   type CredentialPort,
   type CredentialReference,
   type DaemonReachability,
-  type MessageContext,
   type DaemonSettings,
   DELIVERY_RESULT_TOKENS,
   type DeliveryRequest,
@@ -529,6 +543,7 @@ import {
   MERGE_GATE_SET_SCHEMA_VERSION,
   MERGE_MERGED_READ_FALLBACK_LIMIT,
   type MergeDeliveryRequestInput,
+  type MessageContext,
   type MilestoneReadObservation,
   mergeLandingStatusClass,
   type ObligationCounts,
@@ -609,6 +624,7 @@ import {
   appendBlockerQuestion,
   appendEconomicsRestartEvent,
   appendMergeGateVerification,
+  appendMergeHeldLanding,
   createDaemonLockPort,
   createNodeStateEdge,
   createStateStore,
@@ -621,6 +637,7 @@ import {
   readEconomicsRecords,
   readLoopRecords,
   readMergeGateVerifications,
+  readMergeHeldLandings,
   readMergeTransactions,
   readSpendLedger,
   restoreShard,
@@ -646,6 +663,7 @@ import type {
 import type { PushCommandRuntime } from "./commands/push.js";
 import type { ReposRuntimeRead } from "./commands/repos.js";
 import type { SyncCommandRuntime } from "./commands/sync.js";
+import { VERIFY_GATES_CI_POLL_MS } from "./commands/verify-gates.js";
 import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
 import {
   type ConfigProgramOptions,
@@ -1355,6 +1373,12 @@ export type ProductionCompositionFacts = {
    * a recording transport so the truth read is proven without network access.
    */
   readonly githubTransport?: GithubClientOptions["transport"];
+  /**
+   * The tracker adapter capability declaration (GH-568 AC-06): production uses
+   * the GitHub adapter's own declaration; tests inject an omission to prove the
+   * fix-ticket listing refusal without recompiling the adapter.
+   */
+  readonly githubCapabilities?: AdapterContract["capabilities"];
   /**
    * The composition-edge transport selection (DM-10). Production supplies it
    * from `resolveCompositionTransportSelection`; tests and embedders may omit
@@ -3116,6 +3140,34 @@ export const resolveAnchorInContent = (path: string, text: string, anchor: strin
     "u",
   );
   return declaration.test(text);
+};
+
+const heldLandingEvaluationQueues = new Map<string, Promise<void>>();
+
+/**
+ * One in-process FIFO gate per (store identity, change ref) so concurrent
+ * held-landing evaluations sharing a state location serialize their whole
+ * hold/wake/clear pass (GH-568 AC-14): one current held record, one wake
+ * question, no duplicate or torn record.
+ */
+const serializeHeldLandingEvaluation = async <T>(
+  key: string,
+  run: () => Promise<T>,
+): Promise<T> => {
+  const previous = heldLandingEvaluationQueues.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const tail = previous.then(() => gate);
+  heldLandingEvaluationQueues.set(key, tail);
+  await previous;
+  try {
+    return await run();
+  } finally {
+    release();
+    if (heldLandingEvaluationQueues.get(key) === tail) heldLandingEvaluationQueues.delete(key);
+  }
 };
 
 /** One directory entry read by the production impact corpus walk. */
@@ -5201,6 +5253,207 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const lane = resolveLaneSettings(resolved.value.values, resolved.value.origins);
       return lane.ok ? lane.value.ciWaitMs : LANE_DEFAULTS.ciWaitMs;
     };
+
+    /** The resolved held-landing budget in seconds (absent yields 1800). */
+    const heldLandingBudgetSecondsNow = (): number => {
+      const configuration = mergeConfiguration();
+      if (!configuration.ok) return MERGE_HELD_LANDING_BUDGET_DEFAULT_SECONDS;
+      const merge = configuration.values.merge;
+      const raw = isRecord(merge) ? merge["held-landing-budget"] : undefined;
+      return resolveHeldLandingBudgetSeconds(
+        typeof raw === "number" && Number.isFinite(raw) && raw >= 0 ? raw : undefined,
+      );
+    };
+
+    /** The bounded open-request read the evaluator consumes (no gate facts). */
+    const readHeldLandingOpenRequests = async (): Promise<HeldLandingOpenRequestsRead> => {
+      const read = await client.listDeliveryRequests(TRUTH_PROVIDER_LIMIT);
+      if (!read.ok) return { ok: false, code: read.code };
+      return {
+        ok: true,
+        items: read.value.items.map((item) => ({
+          entityId: item.identity.entityId,
+          sourceRef: item.sourceRef,
+          ...(item.sourceHeadSha === undefined ? {} : { sourceHeadSha: item.sourceHeadSha }),
+        })),
+      };
+    };
+
+    /** The production evaluator ports bound to one change ref. */
+    const heldLandingPortsFor = (changeRef: string): HeldLandingEvaluationPorts => ({
+      readWorkflowState: () => foldedStateOf(changeRef),
+      readOpenRequests: readHeldLandingOpenRequests,
+      readHeldRecords: () => {
+        const read = readMergeHeldLandings(store, changeRef);
+        return read.ok ? { ok: true, records: read.records } : { ok: false, code: read.code };
+      },
+      appendHeldRecord: (record) => {
+        const appended = appendMergeHeldLanding(store, {
+          record,
+          fenceToken: newFenceToken(),
+        });
+        return appended.ok ? { ok: true } : { ok: false, code: appended.error.code };
+      },
+      appendWakeQuestion: (question: BlockerQuestionRecord) => {
+        const current = readBlockerLedger(store);
+        if (!current.ok) return { ok: false, code: current.error.code };
+        if (current.value.questions.some((entry) => entry.id === question.id)) {
+          return { ok: true };
+        }
+        const appended = appendBlockerQuestion(store, {
+          record: question,
+          fenceToken: newFenceToken(),
+          current: current.value,
+        });
+        if (appended.ok) return { ok: true };
+        // Crash-recovery or a concurrent winner: an existing deterministic id
+        // is success and never appends a duplicate.
+        const again = readBlockerLedger(store);
+        if (again.ok && again.value.questions.some((entry) => entry.id === question.id)) {
+          return { ok: true };
+        }
+        return { ok: false, code: appended.error.code };
+      },
+      readCheckRuns: async (sha) => {
+        const read = await client.readPipelineRun(sha, VERIFY_GATES_CI_RUN_LIMIT);
+        if (!read.ok) return { ok: false, code: read.code };
+        return {
+          ok: true,
+          value: { items: read.value.items, pageItemCount: read.value.pageItemCount },
+        };
+      },
+      readIntegrationHead: async () => {
+        const branch = await gitBranches.readBranch({ branch: dispatchBaseBranch });
+        return branch?.head;
+      },
+      readWorkflowRunEvidence: async (sha, options) => {
+        const read = await client.readWorkflowRunEvidence(sha, MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT, {
+          failingChecks: options.failingChecks,
+        });
+        return read.ok ? { ok: true, value: read.value } : { ok: false, code: read.code };
+      },
+    });
+
+    /** One non-gating evaluator pass; any fault yields absent. */
+    const heldLandingSerializationKey = (changeRef: string): string => {
+      const identity = (
+        store as {
+          readonly identity?: { readonly stateDirectory?: string; readonly workspaceId?: string };
+        }
+      ).identity;
+      return `${identity?.stateDirectory ?? "-"}:${identity?.workspaceId ?? "-"}:${changeRef}`;
+    };
+
+    const runHeldLandingEvaluationUnserialized = async (
+      changeRef: string,
+      options?: {
+        readonly pushedHead?: string;
+        readonly recordedCiGreenFailure?: boolean;
+      },
+    ): Promise<HeldLandingEvaluationResult | undefined> => {
+      try {
+        return await evaluateHeldLanding(
+          {
+            changeRef,
+            nowMs: nowMs(),
+            nowIso: nowIso(),
+            budgetSeconds: heldLandingBudgetSecondsNow(),
+            ...(options?.pushedHead === undefined ? {} : { pushedHead: options.pushedHead }),
+            ...(options?.recordedCiGreenFailure === true ? { recordedCiGreenFailure: true } : {}),
+          },
+          heldLandingPortsFor(changeRef),
+        );
+      } catch {
+        return undefined;
+      }
+    };
+
+    const runHeldLandingEvaluation = (
+      changeRef: string,
+      options?: {
+        readonly pushedHead?: string;
+        readonly recordedCiGreenFailure?: boolean;
+      },
+    ): Promise<HeldLandingEvaluationResult | undefined> =>
+      serializeHeldLandingEvaluation(heldLandingSerializationKey(changeRef), () =>
+        runHeldLandingEvaluationUnserialized(changeRef, options),
+      );
+
+    /**
+     * The PR-tail push bounded observation and budget wait (GH-568 API-07):
+     * polls the pushed head's check-run page within `lane.ci-wait` until a
+     * terminal observation while re-reading the open request for a matching
+     * `sourceHeadSha`, invokes the evidence pass once on termination, and on
+     * red waits through `merge.held-landing-budget` at the refresh cadence.
+     * Never changes the push verdict; appends nothing when CI stays
+     * non-terminal or the head never matches within the bound.
+     */
+    const observeHeldLandingAfterPush = async (
+      changeRef: string,
+      pushedHead: string,
+    ): Promise<void> => {
+      if (!/^[0-9a-f]{40}$/iu.test(pushedHead)) return;
+      const ciWaitMs = configuredCiWaitMs();
+      const startedAt = nowMs();
+      const pattern = branchConvention(changeRef);
+      const headMatches = async (): Promise<boolean> => {
+        const open = await readHeldLandingOpenRequests();
+        return (
+          open.ok &&
+          open.items.some(
+            (item) =>
+              item.sourceHeadSha === pushedHead &&
+              typeof item.sourceRef === "string" &&
+              pattern.test(item.sourceRef),
+          )
+        );
+      };
+      let matched = await headMatches();
+      let terminal: "red" | "green" | undefined;
+      for (;;) {
+        if (!matched) matched = await headMatches();
+        const page = await client.readPipelineRun(pushedHead, VERIFY_GATES_CI_RUN_LIMIT);
+        if (page.ok) {
+          if (failingChecksOfPage(page.value).length > 0) terminal = "red";
+          else if (isGreenCheckRunPage(page.value)) terminal = "green";
+        }
+        if (matched && terminal !== undefined) break;
+        const elapsed = nowMs() - startedAt;
+        if (ciWaitMs === 0 || elapsed >= ciWaitMs) return;
+        await dispatchDelay(
+          Math.min(VERIFY_GATES_CI_POLL_MS, Math.max(1, ciWaitMs - elapsed)),
+          "terminate-grace",
+        );
+      }
+      const evaluated = await runHeldLandingEvaluation(changeRef, { pushedHead });
+      if (terminal !== "red") return;
+      if (
+        evaluated === undefined ||
+        (evaluated.outcome !== "held" &&
+          evaluated.outcome !== "unchanged" &&
+          evaluated.outcome !== "cache-fresh")
+      ) {
+        return;
+      }
+      let current = evaluated;
+      for (;;) {
+        if (current.outcome === "cleared" || current.record?.status === "cleared") return;
+        const heldSince = current.heldSince ?? current.record?.heldSince;
+        if (heldSince === undefined) return;
+        const budgetSeconds = heldLandingBudgetSecondsNow();
+        const ageMs = heldLandingAgeMs(heldSince, nowMs()) ?? 0;
+        if (isHeldBudgetDue(ageMs, budgetSeconds)) return;
+        const remainingMs = Math.max(0, budgetSeconds * 1000 - ageMs);
+        await dispatchDelay(
+          Math.min(HELD_EVIDENCE_REFRESH_MS, Math.max(1, remainingMs)),
+          "terminate-grace",
+        );
+        const next = await runHeldLandingEvaluation(changeRef, { pushedHead });
+        if (next === undefined) return;
+        current = next;
+      }
+    };
+
     const gates = createVerifyGatesCommandRuntime({
       ciWaitMs: configuredCiWaitMs,
       sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
@@ -5213,6 +5466,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       nowMs,
       readSuiteMap,
       readShape: workflowShapeOf,
+      afterBatteryEvaluation: async ({ changeRef }) => {
+        await runHeldLandingEvaluation(changeRef);
+      },
       // GH-388 (DEC-1, F-1): the shipped composition supplies the delivered
       // fenced, post-append-verified merge-ledger append as the verify-gates
       // runtime's append seam, so the record the handler computes is the
@@ -5768,6 +6024,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // The merge git seam is built once so the resolution's bounded record read
     // and the transaction's mutation seam share the one injected child runner.
     const mergeGit = createGitMergeSeam({ cwd });
+    const adapterCapabilities = facts.githubCapabilities ?? GITHUB_ADAPTER_CONTRACT.capabilities;
 
     const mergeRuntimeBase = createMergeCommandRuntime({
       store,
@@ -5779,7 +6036,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       isBranchCheckedOutInLinkedWorktree: async (input) =>
         mergeGit.isBranchCheckedOutInLinkedWorktree(input),
       landingGap: () => {
-        const declared = GITHUB_ADAPTER_CONTRACT.capabilities;
+        const declared = adapterCapabilities;
         if (declared.supportedOperations.includes("merge-delivery-request")) {
           return undefined;
         }
@@ -5821,6 +6078,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // change-record read at a candidate head, and the convention-filtered
     // re-read backing. No ambient checkout branch or head participates.
     const merge = {
+      ...(mergeRuntimeBase.runSerialized === undefined
+        ? {}
+        : { runSerialized: mergeRuntimeBase.runSerialized }),
       readConfig: (changeRef: string) => {
         const configuration = mergeConfiguration();
         if (!configuration.ok) {
@@ -5840,6 +6100,67 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readContractAtHead: (headSha: string) => mergeContractAtHead(headSha, changeRef),
         readRequestDetail: (entityId?: string) => mergeRequestDetail(changeRef, entityId),
         readCiWorkflow: mergeCiWorkflow,
+        readCiFailureEvidence: async () => {
+          try {
+            const derived = await deriveCiFailureEvidence({
+              changeRef,
+              nowIso: nowIso(),
+              nowMs: nowMs(),
+              ports: heldLandingPortsFor(changeRef),
+            });
+            return derived.ok
+              ? {
+                  ok: true as const,
+                  failureClass: derived.failureClass,
+                  checks: derived.failingChecks,
+                }
+              : { ok: false as const, reason: derived.reason };
+          } catch {
+            return { ok: false as const, reason: "unavailable" as const };
+          }
+        },
+        readFixTicketListingGap: () => {
+          const declared = adapterCapabilities;
+          if (declared.supportedOperations.includes("write-comment")) return undefined;
+          return (
+            declared.declaredGaps.find((gap) => gap.operation === "write-comment")?.reason ??
+            "adapter-not-implemented"
+          );
+        },
+        writeFixTicketListing: async (input: {
+          readonly fixTicket: string;
+          readonly body: string;
+        }) => {
+          const issueNumber = changeRefNumberOf(input.fixTicket);
+          if (issueNumber === undefined) {
+            return { ok: false as const, code: "merge.transaction-aborted" };
+          }
+          const written = await client.writeComment({
+            entityId: issueNumber,
+            body: input.body,
+          });
+          if (written.ok) return { ok: true as const };
+          if (written.code === "config.credential.missing") {
+            return { ok: false as const, code: "config.credential.missing" };
+          }
+          if (written.code === "provider.payload.invalid") {
+            const status = written.httpStatus;
+            if (status === 401 || status === 403) {
+              return { ok: false as const, code: "provider.auth.rejected" };
+            }
+            return { ok: false as const, code: "provider.outage" };
+          }
+          if (written.code === "provider.not-found") {
+            return { ok: false as const, code: "provider.outage" };
+          }
+          return { ok: false as const, code: mergeReadCodeOf(written) };
+        },
+        afterRecordedCiGreenFailure: async (input: {
+          readonly changeRef: string;
+          readonly headSha: string;
+        }) => {
+          await runHeldLandingEvaluation(input.changeRef, { recordedCiGreenFailure: true });
+        },
       }),
       // GH-495 DEC-06: one typed queue act after a `merged` outcome releases the
       // landed ref's standing `peak-window` park only; an `owner-hold` or
@@ -9842,8 +10163,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return typeof branch === "string" && branch.length > 0 ? branch : undefined;
     };
     const pushRuntime: PushCommandRuntime = {
-      run: (changeRef) =>
-        runDispatchLanePush(
+      run: async (changeRef) => {
+        const result = await runDispatchLanePush(
           {
             repository: resolveProductionRepository(undefined, { persist: false }) ?? "",
             readBranchDeclaration: readChangeBranchDeclaration,
@@ -9871,7 +10192,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             nowIso,
           },
           { ref: changeRef },
-        ),
+        );
+        if (result.kind === "answered" && result.data.lanePush.verdict === "pushed") {
+          try {
+            await observeHeldLandingAfterPush(changeRef, result.data.lanePush.head);
+          } catch {
+            // The PR-tail bounded observation is non-gating on the push verdict.
+          }
+        }
+        return result;
+      },
     };
 
     // GH-412 — the sync before the pull request. One use case over the delivered
@@ -12248,6 +12578,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       nowIso,
       runId: "workflow-write",
       compaction: compactionBoundarySeam,
+      afterPrCompletion: async (changeRef) => {
+        await runHeldLandingEvaluation(changeRef);
+      },
     };
     const reviewRuntime: import("./commands/review.js").ReviewCommandRuntime = {
       read: (ref) => {

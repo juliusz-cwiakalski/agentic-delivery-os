@@ -455,3 +455,46 @@ describe("GH-532 compaction boundary seam on workflow next", () => {
     expect(seen.calls()).toBe(0);
   });
 });
+
+describe("GH-568 held-landing hook on workflow next pr completion", () => {
+  test("recording the pr completion invokes afterPrCompletion once with the change ref", async () => {
+    const events = [
+      completed("intake", 1),
+      completed("contract", 2),
+      completed("preflight", 3),
+      completed("pre_code_read", 4),
+      completed("delivery", 5),
+      completed("review", 6),
+      completed("gates", 7),
+      completed("dod", 8),
+    ];
+    const captured: CapturedCommit = { subject: undefined, body: undefined, files: undefined };
+    const calls: string[] = [];
+    const base = writingRuntimeOf(events, captured);
+    const runtime: WorkflowCommandRuntime = {
+      ...base,
+      guardFacts: () => ({
+        facts: { definitionOfDoneMet: true, requestOpen: true, ownerGatesCleared: true },
+        observations: [],
+        factSource: "events",
+      }),
+      afterPrCompletion: (changeRef) => {
+        calls.push(changeRef);
+      },
+    };
+    const definition = createWorkflowCommandDefinition(runtime);
+    const result = (await definition.handler({
+      command: "workflow",
+      flags: {},
+      argv: [],
+      positionals: ["next", "GH-999"],
+      brand: { binaryName: "jaiship" } as never,
+    })) as Record<string, unknown>;
+    expect(result.error).toBeUndefined();
+    expect(calls).toEqual(["GH-999"]);
+    expect(captured.subject).toBeDefined();
+    expect((result.data as Record<string, unknown>).completed).toMatchObject({
+      state: "pr",
+    });
+  });
+});
