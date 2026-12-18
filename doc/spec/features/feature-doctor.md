@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-DOCTOR
 status: Current
 created: 2026-11-06
-last_updated: 2026-11-24
+last_updated: 2026-12-16
 owners: ["engineering"]
 service: delivery-os
 summary: "The read-only doctor command and its bounded delivery.doctor.v1 report: five checks in fixed order (repo, tracker, provider, state, ci), the closed ok/fail/unreachable verdicts, eleven evidence sources, four evidence outcomes, twenty-three reasons, one closed hint template per condition, the structured httpStatus credential-rejection classification, credential presence facts carrying the classified source/reason/remedy projection with the source identity displayed for all four declared source styles, read limits of 50 tracker items and 20 check runs, machine/human bounds, the doctor.check.failed error identity with its deterministic failure summary, per-check containment, quota-free provider diagnosis, the delivery, retro-registry, and action-registry store verdicts in the state check, and zero-write execution."
 links:
-  related_changes: ["GH-224", "GH-229", "GH-232", "GH-236", "GH-277", "GH-279", "GH-280", "GH-286", "GH-288", "GH-287", "GH-394"]
+  related_changes: ["GH-224", "GH-229", "GH-232", "GH-236", "GH-277", "GH-279", "GH-280", "GH-286", "GH-288", "GH-287", "GH-394", "GH-571"]
   related_decisions: ["ADR-0003", "TDR-0005", "TDR-0019"]
   contracts:
     - "packages/core/src/contracts/doctor.ts"
@@ -372,7 +372,7 @@ The negative-control matrix covers a failed tracker read, an unattempted tracker
 
 ### Configuration
 
-Doctor adds no configuration key and no doctor configuration branch. Read limits and output bounds are contract constants. The edge injects the clock, the credential port, the repository facts, the GitHub client, the provider configuration read, the provider ledger read, and the local work-tree fact; the handler reads no ambient environment.
+Doctor adds no configuration key and no doctor configuration branch. The `lane.provisioning-bound` lane key adds no doctor configuration key, check, or hint; doctor's tolerant configuration read and its five checks stay unchanged. Read limits and output bounds are contract constants. The edge injects the clock, the credential port, the repository facts, the GitHub client, the provider configuration read, the provider ledger read, and the local work-tree fact; the handler reads no ambient environment.
 
 ### Observability
 

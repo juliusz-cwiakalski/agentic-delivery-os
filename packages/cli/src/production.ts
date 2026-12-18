@@ -449,7 +449,6 @@ import {
   CHANGE_LOCK_STALENESS_MS,
   CLOSEOUT_INTEGRATION_BASE,
   CLOSEOUT_MILESTONE_PAGE_SIZE,
-  CLOSEOUT_OPERATION_TIMEOUT_MS,
   type CloseoutMilestoneFacts,
   COMMIT_TYPES,
   type CompactionBoundarySeam,
@@ -7242,6 +7241,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           : { configuredWorktreeRoot: input.configuredWorktreeRoot }),
         ref: input.ref,
       });
+      const provisioningStartedAtMs = nowMs();
       // GH-495 API-02: the fresh provision re-creates at the recorded path when
       // one is missing, otherwise at the ref's placement path.
       const targetPath = recordedPath ?? placement.worktreePath;
@@ -7394,14 +7394,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         if (ran.status !== 0) {
           // F-9/F-11: the refusal names the step, the bound, the timeout fact,
           // and a bounded stderr tail — the operator sees WHY the child died.
+          const elapsedMs = Math.max(0, Math.trunc(nowMs() - provisioningStartedAtMs));
           const stderrTail =
             ran.stderr.trim().length === 0
               ? ""
               : ` stderr: ${ran.stderr.trim().slice(-LANE_PROVISIONING_STDERR_TAIL_CHARS)}`;
+          const retryAdvice = ran.timedOut
+            ? `raise lane.provisioning-bound and re-run jaiship dispatch ${input.ref}`
+            : `re-run jaiship dispatch ${input.ref}`;
           return rollback(
             "worktree-provision-refused",
             `the ${step.label} (${declaredStep}) failed in ${laneEnvironment.workingDirectory} ` +
-              `(${ran.timedOut ? "timed out" : `exit ${String(ran.status)}`} after a ${String(input.timeoutMs)} ms bound)${stderrTail}`,
+              `(${ran.timedOut ? "timed out" : `exit ${String(ran.status)}`} after a ${String(input.timeoutMs)} ms bound, elapsed ${String(elapsedMs)} ms)${stderrTail}; retry: ${retryAdvice}`,
           );
         }
       }
@@ -7925,7 +7929,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           disableWorktrees: lane.disableWorktrees === true,
           ...(configuredWorktreeRoot === undefined ? {} : { configuredWorktreeRoot }),
           baseRef: dispatchBaseBranch,
-          timeoutMs: CLOSEOUT_OPERATION_TIMEOUT_MS,
+          timeoutMs: lane.provisioningBoundMs,
         });
       },
       phaseLedger: phaseSummary,

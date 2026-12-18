@@ -235,6 +235,33 @@ export const INVALID_LANE_CASES: readonly InvalidLaneCase[] = [
     code: "config.value.invalid",
     key: "lane.resume-start-bound",
   },
+  // GH-571: the provisioning bound is an integer greater than zero. A STRING
+  // falls at the config schema layer keylessly (named by the branch), while
+  // integer-domain violations fail semantically at the key itself.
+  {
+    id: "provisioning-bound-string",
+    lane: { "liveness-interval": 30000, "restart-budget": 3, "provisioning-bound": "120000" },
+    code: "config.value.invalid",
+    key: "lane",
+  },
+  {
+    id: "provisioning-bound-zero",
+    lane: { "liveness-interval": 30000, "restart-budget": 3, "provisioning-bound": 0 },
+    code: "config.value.invalid",
+    key: "lane.provisioning-bound",
+  },
+  {
+    id: "provisioning-bound-negative",
+    lane: { "liveness-interval": 30000, "restart-budget": 3, "provisioning-bound": -1 },
+    code: "config.value.invalid",
+    key: "lane.provisioning-bound",
+  },
+  {
+    id: "provisioning-bound-non-integer",
+    lane: { "liveness-interval": 30000, "restart-budget": 3, "provisioning-bound": 1.5 },
+    code: "config.value.invalid",
+    key: "lane.provisioning-bound",
+  },
 ] as const;
 
 /** A valid raised resume-start bound (GH-426 DM-4). */
