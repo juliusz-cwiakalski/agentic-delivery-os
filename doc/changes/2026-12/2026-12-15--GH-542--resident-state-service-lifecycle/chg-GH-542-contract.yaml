@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-542"
-revision: 52
-generatedBy: "contract set@0.1.0"
+revision: 53
+generatedBy: "contract path-sync@0.1.0"
 title: "Own the resident state service lifecycle from the daemon, report it through the production doctor, and migrate once with a verified backup"
 kind: "fix"
 changeType: "fix"
@@ -824,6 +824,7 @@ work:
         - {path: "doc/decisions/TDR-0095-daemon-owned-state-service-lifecycle-migrated-verdict.md", access: "read"}
         - {path: "doc/decisions/00-index.md", access: "read"}
         - {path: "doc/decisions/00-register.md", access: "read"}
+        - "tests/checks/operation-count-pages.test.ts"
       steps:
         - id: "PH-16-S01"
           action: "Update tests/behaviour/state-service-spec-current-truth.test.ts to pin round-two reconciled pages: feature-resident-daemon exact C-10/D-1.9 sentence, feature-state-layer exact C-2/liveness/stop-reference/cost sentences, nonfunctional State layer/liveness/8 MiB bound entries alongside restart-to-first-served-read wording, D-1.8 unified liveness/stop/refusal naming/capability-gap manual remedy, D-2.2 two constant-time byte digests over bytes as read, revised TDR index/register round-two sentences, retained round-one pins and existing changeset checks; run cmd-docs."
