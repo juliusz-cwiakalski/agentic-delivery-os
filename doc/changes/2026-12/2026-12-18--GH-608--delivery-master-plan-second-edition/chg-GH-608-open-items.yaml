@@ -1,0 +1,16 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-608"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-eee7551144d1fc6828a8be00d77f24e4"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Artifact gap found by jaiship verify change GH-608 (RFIND-02): chg-GH-608-pm-notes.yaml lacks the required top-level key phases, so jaiship lint GH-608 answers lint.keys.missing and jaiship verify change GH-608 exits 1 with result=failed. Does the PM add the phases map before dod_check?"
+    owner: "pm"
+    askedAt: "2026-12-18T22:54:58.855Z"
+    expires: "2026-12-25"
+    default: "Yes: the PM adds a phases map of eleven null-timestamp entries, as the merged precedents GH-543, GH-571, GH-574, GH-576, GH-542 and GH-545 carry it, then re-runs jaiship lint GH-608 and jaiship verify change GH-608"
+decisions: []
