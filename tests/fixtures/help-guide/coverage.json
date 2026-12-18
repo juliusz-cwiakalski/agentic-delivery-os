@@ -49,7 +49,8 @@
     "doc/planning/oss-tooling/milestones/m6/commands/review.md",
     "doc/planning/oss-tooling/milestones/m6/commands/obligation.md",
     "doc/planning/oss-tooling/milestones/m6/commands/message.md",
-    "doc/planning/oss-tooling/milestones/m6/commands/evidence.md"
+    "doc/planning/oss-tooling/milestones/m6/commands/evidence.md",
+    "doc/planning/oss-tooling/milestones/m1/commands/doctor.md"
   ],
   "commands": [
     "status",
@@ -93,7 +94,8 @@
     "review",
     "obligation",
     "message",
-    "evidence"
+    "evidence",
+    "doctor"
   ],
   "targets": [
     {

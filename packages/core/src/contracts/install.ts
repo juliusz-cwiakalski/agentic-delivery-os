@@ -263,6 +263,17 @@ export type InstallStatusPayload = {
   readonly pathBlock: InstallPathBlockRecord | null;
   /** The definitions condition, always present when the surface produces it (DM-4). */
   readonly definitions?: InstallDefinitionsStatusGroup;
+  /** The resident state-service condition derived from the one status verdict (GH-542 API-3). */
+  readonly service?: {
+    readonly state: "running" | "not-running";
+    readonly next?: string;
+    readonly pid?: number;
+  };
+  /** The group-shard migration condition derived from the same verdict (GH-542 API-3). */
+  readonly shard?: {
+    readonly state: "migrated" | "not-migrated";
+    readonly next?: string;
+  };
 };
 
 /** The outcome vocabulary the human renderer and the machine data share. */
@@ -439,6 +450,27 @@ export type InstallRuntime = {
   readonly migration?: InstallMigrationRuntime;
   /** The optional test-only fault port; production never supplies it. */
   readonly fault?: InstallFaultPort;
+  /**
+   * The one read-only state-service status verdict (GH-542 API-3): supplied by
+   * the production composition so `install status` reports `service`/`shard`
+   * groups without writing state.
+   */
+  readonly readStateServiceStatus?: () => Promise<
+    | {
+        readonly data: {
+          readonly service: {
+            readonly state: "running" | "not-running";
+            readonly next?: string;
+          };
+          readonly shard: {
+            readonly state: "migrated" | "not-migrated";
+            readonly next?: string;
+          };
+          readonly pid?: number;
+        };
+      }
+    | { readonly error: unknown }
+  >;
 };
 
 /** The identity-bearing artifact check the slot and the dev gate share. */

@@ -133,7 +133,7 @@ describe("TC-DAEMON-041 fixture (a): stripped PATH with a home", () => {
       expect(failure.error.code).toBe("daemon.state-recovery-failed");
       expect(failure.error.summary ?? "").toContain("readiness");
       expect("data" in (result as object)).toBe(false);
-      expect(harness.clock.sleeps()).toHaveLength(20);
+      expect(harness.clock.sleeps()).toHaveLength(600);
       expect(harness.clock.sleeps()).not.toContain(51);
 
       // Nothing was acquired, appended, or held.

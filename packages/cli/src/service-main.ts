@@ -10,11 +10,13 @@
  * command handlers stay free of any runtime call.
  */
 import { existsSync, readdirSync } from "node:fs";
+import { createNodeProcessPort } from "@delivery-os/adapters/daemon";
 import {
   acquireStateServiceLock,
   createStateServiceEngine,
   createStateServiceGroupCommitWriter,
   createStateServiceServer,
+  daemonScopeDigest,
   decodeStateServiceFrame,
   encodeStateServiceFrame,
   encodeStateServiceSnapshot,
@@ -31,6 +33,7 @@ import {
   type StateServiceEngine,
   startOutboxDrain,
   stateServiceAvailability,
+  stateServiceDigest,
 } from "@delivery-os/core";
 import {
   isCanonicalChangeRef,
@@ -63,6 +66,7 @@ import type {
   StateServiceMigrateData,
   StateServiceStatsData,
   StateServiceStatusData,
+  StateServiceStopData,
 } from "./commands/state-service.js";
 
 /** Everything the service runtime reads; no runtime call is composed here. */
@@ -400,6 +404,7 @@ type ComposedShardInspection =
       readonly sourceDigest: string;
       readonly byteCount: number;
       readonly recordCount: number;
+      readonly sourceText: string;
       readonly snapshot: ReturnType<typeof parseStateServiceSnapshot>;
       readonly alreadyFresh: boolean;
     }
@@ -446,11 +451,12 @@ const inspectComposedShard = (composition: StateServiceComposition): ComposedSha
   const sealedText = listSealedSegments(stateEdge, storeDirectory)
     .map((segment) => edge.readText(segment.path) ?? "")
     .join("");
+  const sourceText = `${sealedText}${composed.activeText}`;
   const verified = loadComposedStateServiceEngine({
     records: composed.records,
     activeText: composed.activeText,
     activeOffset: composed.activeOffset,
-    sourceText: `${sealedText}${composed.activeText}`,
+    sourceText,
     schemaVersion: STATE_SCHEMA_VERSION,
   });
   if (!verified.ok) {
@@ -474,6 +480,7 @@ const inspectComposedShard = (composition: StateServiceComposition): ComposedSha
     sourceDigest: verified.sourceDigest,
     byteCount: verified.byteCount,
     recordCount: verified.recordCount,
+    sourceText,
     snapshot,
     // Freshness is the current composed head, never the marker alone: an append
     // after the migration makes the snapshot stale (GH-518 RFIND-13).
@@ -485,27 +492,168 @@ const inspectComposedShard = (composition: StateServiceComposition): ComposedSha
   };
 };
 
+const utf8Length = (text: string): number => new TextEncoder().encode(text).length;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const parseMigrationMarker = (text: string): StateServiceMigrationMarker | undefined => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(parsed)) return undefined;
+  if (parsed.schema !== STATE_SERVICE_MIGRATION_SCHEMA) return undefined;
+  const sourceDigest = parsed.sourceDigest;
+  const byteCount = parsed.byteCount;
+  const recordCount = parsed.recordCount;
+  const perRootCounts = parsed.perRootCounts;
+  const completedAt = parsed.completedAt;
+  if (typeof sourceDigest !== "string" || sourceDigest.length === 0) return undefined;
+  if (typeof byteCount !== "number" || !Number.isInteger(byteCount) || byteCount < 0) {
+    return undefined;
+  }
+  if (typeof recordCount !== "number" || !Number.isInteger(recordCount) || recordCount < 0) {
+    return undefined;
+  }
+  if (typeof completedAt !== "string" || completedAt.length === 0) return undefined;
+  if (!isRecord(perRootCounts)) return undefined;
+  const counts: Record<string, number> = {};
+  for (const [key, value] of Object.entries(perRootCounts)) {
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 0) return undefined;
+    counts[key] = value;
+  }
+  const backupPath = parsed.backupPath;
+  const backupDigest = parsed.backupDigest;
+  if (backupPath !== undefined && typeof backupPath !== "string") return undefined;
+  if (backupDigest !== undefined && typeof backupDigest !== "string") return undefined;
+  return {
+    schema: STATE_SERVICE_MIGRATION_SCHEMA,
+    sourceDigest,
+    byteCount,
+    recordCount,
+    perRootCounts: counts,
+    completedAt,
+    ...(backupPath === undefined ? {} : { backupPath }),
+    ...(backupDigest === undefined ? {} : { backupDigest }),
+  };
+};
+
 const migrateShard = (composition: StateServiceComposition, dryRun: boolean): MigrationOutcome => {
   const edge = composition.edge;
+  const activation = shardActivation(composition);
   const inspected = inspectComposedShard(composition);
   if (!inspected.ok) return inspected;
   const { engine, alreadyFresh } = inspected;
   let snapshotsWritten = 0;
-  if (!alreadyFresh && !dryRun) {
+  const writeSnapshot = (): void => {
     edge.writeSnapshotAtomically(
       composition.snapshotPath,
       encodeStateServiceSnapshot(engine.snapshot()),
     );
+    snapshotsWritten = 1;
+  };
+  if (activation === "migrated") {
+    if (!dryRun && !alreadyFresh) writeSnapshot();
+    return {
+      ok: true,
+      data: {
+        root: composition.primaryRoot,
+        snapshot: composition.snapshotPath,
+        seq: engine.currentSeq(),
+        byteOffset: engine.currentByteOffset(),
+        records: inspected.recordCount,
+        snapshotsWritten,
+        alreadyFresh,
+        result: dryRun ? "dry-run" : "already-current",
+      },
+    };
+  }
+
+  const workspaceEncoded = encodeURIComponent(composition.workspaceId);
+  const backupPath = `migration-backup.${workspaceEncoded}.${inspected.sourceDigest}.jsonl`;
+  const backupAbs = `${composition.primaryRoot}/${backupPath}`;
+  if (edge.exists(backupAbs)) {
+    const existingText = edge.readText(backupAbs);
+    if (existingText === undefined || existingText !== inspected.sourceText) {
+      return {
+        ok: false,
+        code: "state.schema.mismatch",
+        summary:
+          `the migration backup ${backupPath} (expected ${inspected.byteCount} bytes, ` +
+          `digest ${inspected.sourceDigest}) differs from this store extent; ` +
+          "move it aside, then run state service migrate",
+      };
+    }
+  } else if (!dryRun) {
+    const cleanupBackupAttempt = (): void => {
+      try {
+        for (const name of readdirSync(composition.primaryRoot)) {
+          if (name.startsWith(`${backupPath}.tmp-`)) {
+            composition.edge.remove(`${composition.primaryRoot}/${name}`);
+          }
+        }
+      } catch {
+        // Best-effort cleanup of a same-directory temporary partial.
+      }
+      if (composition.edge.exists(backupAbs)) composition.edge.remove(backupAbs);
+    };
+    try {
+      edge.writeSnapshotAtomically(backupAbs, inspected.sourceText);
+    } catch {
+      cleanupBackupAttempt();
+      return {
+        ok: false,
+        code: "state.write.failed",
+        summary:
+          `the migration backup ${backupPath} could not be written; ` +
+          "run state service migrate once the cause is removed",
+      };
+    }
+    const readbackText = edge.readText(backupAbs);
+    const readback =
+      readbackText === undefined
+        ? undefined
+        : loadVerifiedStateServiceEngine({
+            text: readbackText,
+            schemaVersion: STATE_SCHEMA_VERSION,
+          });
+    if (
+      readbackText === undefined ||
+      readbackText !== inspected.sourceText ||
+      utf8Length(readbackText) !== inspected.byteCount ||
+      readback === undefined ||
+      !readback.ok ||
+      readback.recordCount !== inspected.recordCount ||
+      readback.byteCount !== inspected.byteCount ||
+      readback.sourceDigest !== inspected.sourceDigest
+    ) {
+      cleanupBackupAttempt();
+      return {
+        ok: false,
+        code: "state.write.failed",
+        summary:
+          `the migration backup ${backupPath} failed readback verification; ` +
+          "run state service migrate once the cause is removed",
+      };
+    }
+  }
+
+  if (!dryRun) {
+    if (!alreadyFresh) writeSnapshot();
     const marker: StateServiceMigrationMarker = {
       schema: STATE_SERVICE_MIGRATION_SCHEMA,
       sourceDigest: inspected.sourceDigest,
       byteCount: inspected.byteCount,
       recordCount: inspected.recordCount,
-      perRootCounts: { [composition.primaryRoot]: inspected.recordCount },
+      perRootCounts: { [composition.workspaceId]: inspected.recordCount },
       completedAt: new Date(edge.now()).toISOString(),
+      backupPath,
+      backupDigest: inspected.sourceDigest,
     };
     edge.writeSnapshotAtomically(composition.migrationPath, `${JSON.stringify(marker)}\n`);
-    snapshotsWritten = 1;
   }
   return {
     ok: true,
@@ -517,31 +665,140 @@ const migrateShard = (composition: StateServiceComposition, dryRun: boolean): Mi
       records: inspected.recordCount,
       snapshotsWritten,
       alreadyFresh,
-      result: dryRun ? "dry-run" : alreadyFresh ? "already-current" : "migrated",
+      result: dryRun ? "dry-run" : "migrated",
     },
   };
 };
 
+/** The composed source's byte size from sealed segment and ledger sizes alone. */
+const composedSourceByteSize = (composition: StateServiceComposition): number => {
+  const stateEdge = composedStateEdge(composition);
+  const storeDirectory = storeDirectoryOf(composition.ledgerPath);
+  let total = 0;
+  for (const segment of listSealedSegments(stateEdge, storeDirectory)) {
+    total += composition.edge.byteSize(segment.path);
+  }
+  if (composition.edge.exists(composition.ledgerPath)) {
+    total += composition.edge.byteSize(composition.ledgerPath);
+  }
+  return total;
+};
+
 /**
- * The shard's activation verdict (GH-518 DEC-04, RFIND-13): the sidecar marker
- * and snapshot must be present and consistent, and the snapshot must still be
- * the current composed head. An append after the migration makes it stale, so
- * `status` and `ensure` agree and the guidance names `migrate` again.
+ * The bounded marker gate (TDR-0095 D-2.2/D-2.5): marker presence, schema,
+ * required members, and byteCount not greater than the composed source's
+ * byte-size sum from sealed segments and the active ledger. Reads no store
+ * bytes, snapshot or backup.
  */
-const shardActivation = (composition: StateServiceComposition): "migrated" | "not-migrated" => {
+const markerGate = (
+  composition: StateServiceComposition,
+):
+  | { readonly status: "migrated"; readonly marker: StateServiceMigrationMarker }
+  | { readonly status: "not-migrated" } => {
   const markerText = composition.edge.exists(composition.migrationPath)
     ? composition.edge.readText(composition.migrationPath)
     : undefined;
-  if (markerText === undefined) return "not-migrated";
-  try {
-    const marker = JSON.parse(markerText) as Partial<StateServiceMigrationMarker>;
-    const inspected = inspectComposedShard(composition);
-    if (!inspected.ok || inspected.snapshot === undefined) return "not-migrated";
-    if (marker.recordCount !== inspected.snapshot.seq) return "not-migrated";
-    return inspected.alreadyFresh ? "migrated" : "not-migrated";
-  } catch {
-    return "not-migrated";
+  if (markerText === undefined) return { status: "not-migrated" };
+  const marker = parseMigrationMarker(markerText);
+  if (marker === undefined) return { status: "not-migrated" };
+  if (marker.byteCount > composedSourceByteSize(composition)) return { status: "not-migrated" };
+  return { status: "migrated", marker };
+};
+
+/** Whether the marker's recorded leading extent still describes the composed source. */
+const extentMatches = (
+  composition: StateServiceComposition,
+  marker: StateServiceMigrationMarker,
+): boolean => {
+  const stateEdge = composedStateEdge(composition);
+  const storeDirectory = storeDirectoryOf(composition.ledgerPath);
+  const chunks: Uint8Array[] = [];
+  let remaining = marker.byteCount;
+  for (const segment of listSealedSegments(stateEdge, storeDirectory)) {
+    if (remaining <= 0) break;
+    const bytes = composition.edge.readFrom(segment.path, 0);
+    const take = Math.min(remaining, bytes.length);
+    chunks.push(bytes.subarray(0, take));
+    remaining -= take;
   }
+  if (remaining > 0) {
+    const activeBytes = composition.edge.exists(composition.ledgerPath)
+      ? composition.edge.readFrom(composition.ledgerPath, 0)
+      : new Uint8Array(0);
+    const take = Math.min(remaining, activeBytes.length);
+    chunks.push(activeBytes.subarray(0, take));
+    remaining -= take;
+  }
+  if (remaining !== 0) return false;
+  const single = chunks.length === 1 ? chunks[0] : undefined;
+  let prefixBytes: Uint8Array;
+  if (single !== undefined) {
+    prefixBytes = single;
+  } else {
+    const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+    const joined = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      joined.set(chunk, offset);
+      offset += chunk.length;
+    }
+    prefixBytes = joined;
+  }
+  let recordCount = 0;
+  let lineStart = 0;
+  for (;;) {
+    const newline = prefixBytes.indexOf(10, lineStart);
+    if (newline === -1) {
+      if (prefixBytes.length > lineStart) recordCount += 1;
+      break;
+    }
+    if (newline > lineStart) recordCount += 1;
+    lineStart = newline + 1;
+  }
+  return (
+    recordCount === marker.recordCount && stateServiceDigest(prefixBytes) === marker.sourceDigest
+  );
+};
+
+/** Whether the marker's named backup still exists with its byte count and digest. */
+const backupMatches = (
+  composition: StateServiceComposition,
+  marker: StateServiceMigrationMarker,
+): boolean => {
+  if (marker.backupPath === undefined && marker.backupDigest === undefined) return true;
+  if (marker.backupPath === undefined || marker.backupDigest === undefined) return false;
+  const backupPath = marker.backupPath;
+  if (
+    backupPath.length === 0 ||
+    backupPath.startsWith("/") ||
+    backupPath.includes("/") ||
+    backupPath.includes("\\") ||
+    backupPath === "." ||
+    backupPath === ".."
+  ) {
+    return false;
+  }
+  const backupAbs = `${composition.primaryRoot}/${backupPath}`;
+  if (!composition.edge.exists(backupAbs)) return false;
+  const backupBytes = composition.edge.readFrom(backupAbs, 0);
+  return (
+    backupBytes.length === marker.byteCount &&
+    stateServiceDigest(backupBytes) === marker.backupDigest
+  );
+};
+
+/**
+ * The one migration verdict (TDR-0095 D-2, GH-542 API-2): the bounded marker
+ * gate, the leading-extent byte digest and record count, and the named
+ * backup's byte count and digest. Snapshot presence and freshness are never
+ * consulted; a per-record chain verification is not part of the verdict.
+ */
+const shardActivation = (composition: StateServiceComposition): "migrated" | "not-migrated" => {
+  const gate = markerGate(composition);
+  if (gate.status === "not-migrated") return "not-migrated";
+  if (!extentMatches(composition, gate.marker)) return "not-migrated";
+  if (!backupMatches(composition, gate.marker)) return "not-migrated";
+  return "migrated";
 };
 
 /** The exact command that fixes one missing condition, brand-derived. */
@@ -549,6 +806,12 @@ const nextCommandFor = (composition: StateServiceComposition, verb: string): str
   composition.binaryName === undefined
     ? `state service ${verb}`
     : `${composition.binaryName} state service ${verb}`;
+
+/** The live process start instant observed through the process port, or the edge fallback. */
+const processStartMsForLock = (edge: StateServiceEdgePort): number => {
+  const observed = createNodeProcessPort().startTimeMs?.(edge.processId());
+  return observed ?? edge.processStartMs();
+};
 
 /** Run the resident service until stop; returns the served shard sequences. */
 const runForeground = async (
@@ -570,9 +833,10 @@ const runForeground = async (
   const record: StateServiceLockRecord = {
     token: lockToken,
     pid: edge.processId(),
-    processStartMs: edge.processStartMs(),
+    processStartMs: processStartMsForLock(edge),
     buildId: composition.buildId,
     acquiredAtMs: edge.now(),
+    scope: daemonScopeDigest(composition.primaryRoot),
   };
   const acquired = acquireStateServiceLock(edge, composition.lockPath, record);
   if (acquired.state === "held") {
@@ -583,13 +847,49 @@ const runForeground = async (
     };
   }
 
+  // The first-start trigger (TDR-0095 D-2.2/D-2.5): after acquiring the lock
+  // and before loading or listening, read the bounded marker gate. A gate
+  // not-migrated migrates once; a gate migrated loads under the delivered rule
+  // and, only when that load read the whole source (usedSnapshot === false),
+  // evaluates the extent depth before listening and migrates once when it
+  // answers not-migrated. The backup check never runs inside runForeground.
+  const gate = markerGate(composition);
+  if (gate.status === "not-migrated") {
+    const migrated = migrateShard(composition, false);
+    if (!migrated.ok) {
+      releaseStateServiceLock(edge, composition.lockPath, record.token);
+      return { ok: false, code: migrated.code, summary: migrated.summary };
+    }
+  }
+
   // Start loads the fresh snapshot plus only the ledger suffix; an absent or
   // stale snapshot does one full verified load and rewrites the snapshot, so a
   // restart stays bounded by the snapshot cadence and never re-verifies the
   // whole ledger on a fresh start (DEC-03). `state service migrate` remains the
   // explicit operator path that also writes the sidecar migration marker.
+  // A snapshot is fresh only when its recorded prefix still ends at the
+  // current ledger head; a snapshot that an append left behind (or a shorter
+  // or replaced ledger) is stale and takes the whole-source verified load,
+  // which atomically rebuilds it. The edge view hides only a stale snapshot
+  // from the loader's own prefix-freshness shortcut; writes still reach the
+  // real edge so the rebuild lands at the composed snapshot path.
+  const snapshotText = edge.exists(composition.snapshotPath)
+    ? edge.readText(composition.snapshotPath)
+    : undefined;
+  const snapshot = snapshotText === undefined ? undefined : parseStateServiceSnapshot(snapshotText);
+  const ledgerSize = edge.exists(composition.ledgerPath)
+    ? edge.byteSize(composition.ledgerPath)
+    : 0;
+  const loadPort: StateServiceEdgePort =
+    snapshot === undefined || snapshot.byteLength === ledgerSize
+      ? edge
+      : {
+          ...edge,
+          exists: (path) => (path === composition.snapshotPath ? false : edge.exists(path)),
+          readText: (path) => (path === composition.snapshotPath ? undefined : edge.readText(path)),
+        };
   const loaded = loadStateServiceShard({
-    port: edge,
+    port: loadPort,
     snapshotPath: composition.snapshotPath,
     ledgerPath: composition.ledgerPath,
     schemaVersion: STATE_SCHEMA_VERSION,
@@ -598,6 +898,17 @@ const runForeground = async (
   if (!loaded.ok) {
     releaseStateServiceLock(edge, composition.lockPath, record.token);
     return { ok: false, code: loaded.code, summary: loaded.detail };
+  }
+  if (
+    gate.status === "migrated" &&
+    loaded.value.usedSnapshot === false &&
+    !extentMatches(composition, gate.marker)
+  ) {
+    const migrated = migrateShard(composition, false);
+    if (!migrated.ok) {
+      releaseStateServiceLock(edge, composition.lockPath, record.token);
+      return { ok: false, code: migrated.code, summary: migrated.summary };
+    }
   }
   const engine: StateServiceEngine = loaded.value.engine;
   const writer = createStateServiceGroupCommitWriter(edge, engine);
@@ -904,7 +1215,11 @@ const runForeground = async (
 /** Whether the socket probe reaches a live service. */
 const probeReachable = async (composition: StateServiceComposition): Promise<boolean> => {
   const frame = await queryService(composition, { operation: "status" }, 1_000);
-  return frame !== undefined && frame.frame === "response";
+  return (
+    frame !== undefined &&
+    frame.frame === "response" &&
+    (frame.body as { readonly root?: unknown }).root === composition.primaryRoot
+  );
 };
 
 /** Compose the `state service` runtime over the injected composition. */
@@ -912,6 +1227,14 @@ export const createStateServiceRuntime = (
   composition: StateServiceComposition,
 ): StateServiceCommandRuntime => {
   const availability = () => stateServiceAvailability(composition.edge, composition.lockPath);
+  const ownScope = daemonScopeDigest(composition.primaryRoot);
+  const ownAvailability = () => {
+    const current = availability();
+    if (!current.live || current.record === undefined) return { live: false as const };
+    if (current.identified !== true) return { live: false as const };
+    if (current.record.scope !== ownScope) return { live: false as const };
+    return { live: true as const, record: current.record };
+  };
 
   return {
     start: async ({ foreground }) => {
@@ -935,6 +1258,17 @@ export const createStateServiceRuntime = (
       if (current.record.pid === composition.edge.processId()) {
         return { data: { result: "noop", pid: current.record.pid } };
       }
+      if (current.identified !== true) {
+        const result: StateServiceStopData & { readonly detail: string } = {
+          result: "noop",
+          pid: current.record.pid,
+          detail:
+            `the state service lock holder pid ${current.record.pid} cannot be verified; ` +
+            "confirm the holder with the host's process tools, stop it by its pid, or remove " +
+            `${composition.lockPath} once it is gone`,
+        };
+        return { data: result };
+      }
       const signalled = composition.edge.signalProcess(current.record.pid, "SIGTERM");
       return signalled
         ? { data: { result: "stopped", pid: current.record.pid } }
@@ -942,7 +1276,7 @@ export const createStateServiceRuntime = (
     },
 
     status: async (): Promise<{ data: StateServiceStatusData } | Failure> => {
-      const current = availability();
+      const current = ownAvailability();
       const reachable = current.live ? await probeReachable(composition) : false;
       const statusFrame = reachable
         ? await queryService(composition, { operation: "status" }, 1_000)
@@ -1052,7 +1386,7 @@ export const createStateServiceRuntime = (
     ensure: async ({ dryRun }): Promise<{ data: StateServiceEnsureData } | Failure> => {
       const migrated = migrateShard(composition, dryRun);
       if (!migrated.ok) return failure(migrated.code, migrated.summary);
-      const running = availability().live;
+      const running = ownAvailability().live;
       const activation = shardActivation(composition);
       return {
         data: {

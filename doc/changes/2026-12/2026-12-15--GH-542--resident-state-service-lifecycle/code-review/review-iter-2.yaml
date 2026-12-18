@@ -1,0 +1,260 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-542
+branch: fix/GH-542/resident-state-service-lifecycle
+seat: 1
+seat_count: 1
+contract_revision: 38
+reviewed_head: 86e654f3c01a415b97a0b9c0a4ad253d65db9936
+status: FAIL
+summary: >-
+  Round 2, single seat; no verdict recorded (the PM coordinates the single round verdict
+  after this report). The five round-1 material findings are genuinely fixed and not
+  weakened: the readiness probe is in process and cast-free, the start reads the bounded
+  marker gate with the extent depth only on a whole-source load and never the backup, the
+  runtime-level restart pin is restored (188.8 ms on the 50,000-record store, zero
+  whole-ledger, extent or backup reads), the detached child window is derived from the
+  child lifecycle and settles, and the marker is keyed by a workspace identifier with no
+  host path; the useful and cosmetic fixes hold as well. Scope is exact (86 changed paths
+  equal the 86 declared), 35 of 35 steps are landed, every cited command is green and the
+  aggregate run reached the tests with lint, format, typecheck and changeset-precheck
+  clean. The round still fails on two new material findings, both reproduced with a binary
+  built from the reviewed head in the product's own unit shape: a daemon start composes its
+  store before ensure spawns the service and stays on the offline file path beside the live
+  service it started, so socket writes to the group store are refused and socket reads are
+  stale (RFIND-39, design); and the regular client transport still needs bun or node on
+  PATH in the compiled binary, so under the daemon unit's PATH a live own-root service
+  refuses reads and a daemon restart after a crash fails (RFIND-40, environment). Three
+  further useful findings are recorded and never fail the round.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 2
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    rfind: RFIND-39
+    severity: high
+    confidence: high
+    category: design
+    materiality: material
+    location: packages/core/src/app/daemon-runtime.ts:431
+    message: >-
+      The daemon composes its store once, before ensure spawns the service, and never
+      recomposes it. In the unit's ExecStart shape (daemon start --foreground) it therefore
+      stays on the offline file path for its whole life beside the live service it started:
+      socket writes to the group store are refused state.service.unavailable, socket
+      readers see only what existed when the service loaded, and the write lands on the
+      file path once the daemon stops. Reproduced in a fresh host root with bun on PATH;
+      the control with the service as the only writer succeeds. Neither the contract nor
+      TDR-0095 decides this, against the record's own rule that two writers never share a
+      root.
+    suggestion: >-
+      Decide and pin which store the daemon uses once it has ensured a live service (ensure
+      before the store decision, or a recomposition after ensure) and that no process
+      writes a root offline while a service for that root is live. Prove it with a test
+      that drives a unit-shaped start through the composed order and then asserts that a
+      second process's socket read sees the daemon's later records and that its socket
+      write lands.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-40
+    severity: high
+    confidence: high
+    category: environment
+    materiality: material
+    location: packages/adapters/src/service/transport.ts:207
+    message: >-
+      The regular client transport resolves its runtime from process.execPath only when its
+      basename is bun or node, then from the daemon entry's shebang, then from PATH. In the
+      compiled binary none of these answer under the daemon unit's PATH (this host's user
+      manager lists neither runtime), so with a live own-root service queue list exits 2
+      with state.service.unavailable and daemon start --foreground fails
+      daemon.state-recovery-failed. After a daemon crash the unit's Restart=on-failure
+      cannot restore the daemon. The in-process probe fixed RFIND-24 for readiness only.
+    suggestion: >-
+      Make regular exchanges independent of a runtime on PATH in the compiled binary (an
+      in-process transport or a runtime resolved from the running binary), and cover it
+      with a test that does not run under a bun or node execPath.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-41
+    severity: medium
+    confidence: high
+    category: performance
+    materiality: useful
+    location: packages/cli/src/service-main.ts:675
+    message: >-
+      Every reported verdict read (state service status, install status, doctor) hashes the
+      leading extent and the whole backup with a per-byte BigInt FNV. On a 93.6 MB store at
+      load 15 to 21 the head binary took 28 to 33 s for state service status, 35 s for
+      install status and 58 s for doctor; one 89 MiB digest alone took 17.6 s against 58 ms
+      to read the file. The digest form was meant to avoid seconds per read and does not,
+      and the tests pin the read count, never the time.
+    suggestion: >-
+      Replace the per-byte BigInt loop with a constant-time numeric digest in one place
+      (the function is duplicated in engine.ts and service-main.ts), or let the reported
+      surfaces establish the backup by size and identity rather than a full hash on every
+      read; add a time bound to one reported-read test.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-42
+    severity: medium
+    confidence: high
+    category: design
+    materiality: useful
+    location: packages/cli/src/service-main.ts:1265
+    message: >-
+      The identity-mismatch and scope-absent refusals name state service stop as the
+      remedy, but stop and the composition decide liveness by pid alone. With a lock naming
+      a live pid with another start time, daemon start failed with a bare
+      daemon.state-recovery-failed before the lifecycle's named refusal was reached, and
+      state service stop answered result=stopped and SIGTERMed that unrelated process.
+    suggestion: >-
+      Let state service stop and the composition apply the same pid-plus-start-time
+      identity rule the lifecycle applies, and have a start that fails in the composition
+      name the holder and the remedy rather than a bare recovery failure.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-43
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/core/src/app/daemon.ts:236
+    message: >-
+      Out of scope (daemon.ts is unchanged by this change): a start that removes a stale
+      lock and then fails before its instance record lands leaves the durable record
+      acquired with no lock file, and appendDaemonInstance then refuses every later start
+      at daemon.instance. Reached here through the RFIND-39 and RFIND-40 start refusals.
+    suggestion: File a ticket to re-arm the takeover when the lock file is gone and the durable acquisition is stale.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-16T20:35:11Z
+next_step: REMEDIATE
+next_step_detail: >-
+  REMEDIATE. RFIND-40 and RFIND-41 return to the coder through the PM (workflow reopen GH-542
+  delivery --reason RFIND-40); RFIND-39 and RFIND-42 are revision requests the PM hands to
+  the contract author (contract revise GH-542 --reason RFIND-39); RFIND-43 is the PM's
+  ticket. Escalation for RFIND-39, design and material: the classify read for its path
+  (`jaiship contract classify GH-542 --paths packages/core/src/app/daemon-runtime.ts`, a read
+  that writes nothing) proposes thin-coverage and first-of-a-kind, both already active on
+  GH-542, so it earns no new flag; declaring one is the PM's act. RFIND-40 is environment
+  and material on a surface the environment-bound flag covers. A further round is earned by
+  the material findings and is requested through review rounds allowed before it starts.
+notes:
+  resolved_findings_confirmed: >-
+    RFIND-24 fixed for readiness: the production probe connects over the in-process
+    createNodeServiceTransport and the request frame is encoded without a cast; the head
+    binary's daemon start --foreground succeeded under the unit PATH with the service ready
+    in 3.4 s, 3.1 s and 2.8 s (the round-1 head exited 2 after 5.6 s). The committed tests
+    do discriminate a revert to the synchronous spawn transport, because their socket server
+    runs in the test process. The same root cause remains on the regular transport
+    (RFIND-40). RFIND-25 fixed: markerGate reads the marker and the file sizes only
+    (listSealedSegments is a directory listing), the extent depth runs only when
+    usedSnapshot is false, backupMatches is unreachable from runForeground, and the
+    reported surfaces read the full depth as a digest and record count. RFIND-26 fixed: the
+    restart test drives runtime.start over a migrated appended store and requires zero
+    whole-ledger readText, zero extent reads below the marker's byteCount, zero backup
+    reads, a listen within 1,000 ms and byte-identical marker and backup; it measured
+    188.8 ms. RFIND-27 fixed: the window is max(heartbeatIntervalMs, lockStalenessMs) over
+    the 50 ms poll (600 polls at the defaults); the tests acquire at poll 25 and pin one
+    SIGTERM with no SIGKILL. RFIND-28 fixed inside the lifecycle (a reused pid is unknown,
+    never signalled); the remedy it names is RFIND-42. RFIND-29 fixed: the lock carries the
+    scope digest computed over the same string on both sides (primaryRoot equals the
+    stateDirectory in production), own, foreign and unknown are classified, a foreign
+    holder takes the file path with zero socket frames, and the running fact is per root
+    without a pid. RFIND-30 fixed: the runtime's stop returns the service outcome, the
+    foreground command awaits the stop, and a clean daemon stop exited 0 in 1.6 s with no
+    process, lock or socket left. RFIND-31 fixed with four predicate tests. RFIND-35 fixed
+    (the as never cast is gone). RFIND-36 fixed (the foreground sentence is stated once).
+    RFIND-38 fixed: the production workspace identifier is the literal default, and the
+    real marker read perRootCounts {"default": 3} with a relative digest-named backupPath
+    and no host path.
+  plan_audit: >-
+    No OPEN_PHASES (35 of 35 step.done events, one per declared step, no duplicate). No
+    SCOPE_DEVIATION (86 changed non-capsule paths equal the 86 declared paths; TDR-0090 is
+    byte-unchanged). Evidence: the PH-07..PH-11 pm-notes entry names each phase's commits
+    and test results; I ran the doc-distribution-guard myself (exit 0, 96 docs). The
+    capsule's last recorded preflight (sequence 204) carries commands miss under the code
+    change.command.not-allowed, which the preflight also uses for a cited command that
+    exited non-zero; a passing admission writes nothing, and every later step landed. One
+    evidence gap, recorded here and not as a finding: PH-11-S03 declares the ts-aggregate
+    gate and the coder's own entry reports no clean aggregate, so PROOF-06 is still owed at
+    quality_gates. The foreground-lifetime change in daemon-compose.ts (await settled)
+    landed under PH-09-S02's report-the-stop-outcome action and was re-anchored in
+    path-sync 38 with its mutant fixture.
+  commands_run: >-
+    Logs under /tmp/opencode/gh542-r2. context bundle (revision 38, bundle
+    sha256:63e630c8); context get for goal, criteria, facts, decisions, proofs, flags and
+    work; contract show (64 KiB bound, command definitions read from the stored file's
+    commands block); plan validate verdict=valid tier=full; gh issue view 542; review
+    finding list before (38) and after (43). With TMPDIR on the checkout's device and
+    default Bun options: cmd-daemon 33/0, cmd-service 26/0, cmd-restart 33/0, cmd-checks
+    54/0, cmd-install 17/0, cmd-doctor 18/0, cmd-docs 38/0, cmd-inventory 13/0,
+    decision-record 7/0, acceptance 33/0 in 160 s, cmd-postinstall 94/0, cmd-parity 252/0.
+  aggregate_gate: >-
+    PROOF-06 was not reproduced as exit 0 in this environment. Run 1, pnpm check with the
+    GH-540 environment (TMPDIR on the checkout's device, GIT_CONFIG_GLOBAL=/dev/null) and no
+    timeout relaxation, 53.5 minutes at load 18 to 22: exit 1 with 16491 pass, 4 skip and 6
+    fail; lint, format:check, typecheck for every package and changeset-precheck passed,
+    and the only 6 fail lines in the run are in 5 files this change does not touch. The 16
+    static stages after the tests, run one by one, all exited 0. The six: TC-PRIVACY-008,
+    TC-PRIVACY-020, TC-WIRE-002 and TC-SPEND-011 exceeded the default 5 s test timeout;
+    TC-PARITY-003 took 83.8 s against its 60 s bound; TC-XHERM-002 fails because the
+    precedent TMPDIR lies inside the checkout, which that test forbids. Run 2, the five
+    files with BUN_OPTIONS=--timeout=60000 and a TMPDIR outside any checkout at load 22 to
+    23: 70 pass, 2 fail (TC-SPEND-011 observed p95 2130.66 ms against 2000 ms; TC-PARITY-003
+    97 s). Run 3, each alone at load 21 to 23: spend-join-performance passes;
+    dispatch-parity-battery still fails TC-PARITY-003 at 97 s. No base timing was taken for
+    TC-PARITY-003. No remediation-related test failed, so no finding; the CI default
+    remains the authority and the clean aggregate is still owed.
+  reproduction: >-
+    A binary built from head 86e654f with bun run scripts/build-binary.ts, run under the
+    systemd user PATH from systemctl --user show-environment (no bun or node; the installed
+    binary is an ELF executable and the daemon unit sets no PATH). E1, daemon start
+    --foreground under the unit PATH: service ready in 3.4 s; queue list under the same PATH
+    exits 2 state.service.unavailable and succeeds with bun on PATH; daemon stop exits 0
+    in 1.6 s. E2, control, the service alone: a socket queue add lands. E3, a daemon
+    SIGKILL followed by a unit-shaped restart: daemon.state-recovery-failed under the unit
+    PATH, no daemon running. E5, after that failed takeover: every later start refused at
+    daemon.instance. E6, fresh host root with bun on PATH throughout: service at seq 3
+    while the daemon had written 10 records offline, a socket queue add refused, the socket
+    daemon status showing only the first heartbeat, and the write landing after the stop.
+    Reused pid: with a lock naming my own stand-in process and another start time, daemon
+    start failed bare and state service stop killed the stand-in (exit 143). Reported-read
+    cost: a 93.6 MB store seeded through the group writer, then state service status 28.7,
+    27.8, 32.8 and 32.3 s, install status 34.6 s, doctor 58.2 s. Ticket AC-03 in the
+    compiled binary: install status prints the service and shard lines at exit 0 and the
+    doctor's state check fails naming service not-running and shard migrated.
+  mutation: >-
+    obligation mutate was requested for PROOF-12 with the reviewer role and refused
+    change.ref.unresolved because no fault set is declared under .jaiship/mutation.
+    Disclosed, not a finding; no mutant ran and no copy was edited by hand.
+  reviewer_side_effects: >-
+    Two departures from the brief are disclosed. Early in the round I ran
+    `jaiship lint change GH-542`, which appended one gate.outcome event (sequence 227, all
+    gates pass) to events.jsonl; I had been told not to edit events, so I restored the file
+    to its committed bytes with `git restore --source=HEAD --worktree` (blob identical to
+    HEAD, 226 events, clean tree) and from then on ran no capsule-writing command. The
+    command definitions are served by neither context get nor contract show, so I read the
+    stored contract's commands block (lines 614 to 625) directly rather than the whole file.
+  observed_once: >-
+    daemon status prints its result and then does not exit while the daemon is live
+    (killed at 20 to 30 s, three times) and exits normally when the daemon is down. The
+    installed base binary (build 8ad9f4b) behaves identically, so it is not attributable to
+    this change; no finding. All scratch processes were stopped; scratch directories are
+    under tmp/tmpdir/gh542-* and /tmp/opencode/gh542-r2.

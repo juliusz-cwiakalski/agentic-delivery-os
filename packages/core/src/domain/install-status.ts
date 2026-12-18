@@ -195,6 +195,15 @@ export const assembleInstallStatus = (input: {
   readonly stateFormat?: InstallStateFormatVerdict;
   readonly pathBlock?: InstallPathBlockRecord;
   readonly definitions?: InstallDefinitionsStatusGroup;
+  readonly service?: {
+    readonly state: "running" | "not-running";
+    readonly next?: string;
+    readonly pid?: number;
+  };
+  readonly shard?: {
+    readonly state: "migrated" | "not-migrated";
+    readonly next?: string;
+  };
 }): InstallStatusPayload => ({
   schemaVersion: INSTALL_STATUS_SCHEMA,
   running: input.running,
@@ -206,4 +215,6 @@ export const assembleInstallStatus = (input: {
   ...(input.stateFormat === undefined ? {} : { stateFormat: input.stateFormat }),
   pathBlock: input.pathBlock ?? null,
   ...(input.definitions === undefined ? {} : { definitions: input.definitions }),
+  ...(input.service === undefined ? {} : { service: input.service }),
+  ...(input.shard === undefined ? {} : { shard: input.shard }),
 });

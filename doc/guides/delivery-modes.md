@@ -16,8 +16,8 @@ references:
   - "Delivery vehicle: #142"
   - "Related change: GH-146"
 links:
-  related_changes: ["GH-435", "GH-146", "GH-148", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-280", "GH-286", "GH-288", "GH-348", "GH-365", "GH-436"]
-  decisions: ["TDR-0002", "TDR-0056", "TDR-0057"]
+  related_changes: ["GH-435", "GH-146", "GH-148", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-280", "GH-286", "GH-288", "GH-348", "GH-365", "GH-436", "GH-542"]
+  decisions: ["TDR-0002", "TDR-0056", "TDR-0057", "TDR-0095"]
 ---
 
 # Delivery Modes
@@ -278,15 +278,62 @@ session is created. Read-only
 inspection (`status`, `queue list`, `queue plan`, `lanes`, and `queue watch`)
 remains available and reports the hold; `status` carries it in its digest as
 `providers.evidence.ownerHold`, while `queue list`, `queue plan`, `lanes`, and
-`queue watch` report it on their own production surfaces. When the `doctor`
-command is composed (a `DoctorComposition` is
-supplied; the production composer supplies none today), its provider check stays
-`ok` while appending one non-failing annotation reason and a bounded detail.
+`queue watch` report it on their own production surfaces. `doctor` is mounted
+in production as the forty-third and last prompt-required family with the
+complete `DoctorComposition`: its provider check stays `ok` while appending one
+non-failing annotation reason and a bounded detail, and its state check reports
+the per-root resident state service running fact and shard facts from one
+bounded read-only full-depth verdict read, naming `state service start` (or
+starting the daemon) and `state service migrate` when either is not ready. That
+reported depth is two constant-time byte digests over bytes as read through one
+core FNV-1a digest, and a reported read over an 8 MiB migrated store completes
+within 1,000 ms (TDR-0095 D-2.2).
 
 The **owner hold** is distinct from the **owner gate**: the hold is a global
 operator pause that stops new delivery work, while the owner gate is a per-work
 item approval condition (`no-owner-gate`). A hold does not replace, satisfy, or
 waive an owner gate, and an owner gate does not pause unrelated work.
+
+### Host verification of daemon and state-service upgrades
+
+When a change upgrades the daemon unit or the resident state service lifecycle,
+the install-to-daemon-restart chain is verified on the host by the answered
+CEO-owned PR-gate host verification action under delegated autonomous authority
+— a delegated CEO action at the PR gate, not a human wait. The artifact-changing
+`install` paths and `install migrate` refuse a live daemon unless `--stop-daemon`
+is given, stop it through the delivered stop path (which stops the resident
+state service cleanly only when its lock holder serves the daemon's own
+root; a foreign or unknown holder is left running and reported) and restart
+nothing; the daemon unit is restarted outside
+the CLI, and the daemon start takes the daemon lock, ensures the state service
+on the new build, binds its store to it and only then writes its first record,
+so the daemon's records cross the service's socket and no process writes a root
+offline beside a live service of that root (TDR-0095 C-10, D-1.9), with no manual
+start. The service lock's liveness is one identity rule for every reader — a
+record is live only when its pid is alive and the recorded process start time is
+the live process's own; any other record is stale and is replaced at the next
+acquire, is read as no live service on the file path and is never signalled —
+and where no start time can be observed the record reads live and unidentified
+with the manual remedy (confirm the holder with the host's process tools, stop
+it by its pid, or remove `<host root>/state-service.lock` once it is gone) while
+`state service stop` signals nothing and answers `noop`, and every composition
+and lifecycle refusal names the holder's pid and build, whether it serves this
+root, and the remedy. At a quiet window after the PR is ready, the CEO installs
+the PR-head candidate, confirms `state service status` reports `running=true` and
+`shards=migrated` without manual start, restarts the daemon unit on the new
+build and confirms the service runs on it, stops the daemon in `drain` and
+`immediate` modes with an in-flight lane confirming the service stops cleanly
+while the lane keeps running, observes the cross-root check with a daemon and
+its service live for one root (a read-only command in a second root
+answers on the file path behind the one warning line and not
+`state.service.unavailable`, the served root's command answers over the
+socket with no warning, the second root's `state service status` and `install
+status` report the service not running and its doctor reports
+`state.service-not-running` with its existing fix hint, and the second root's
+daemon start is refused with the named conflict while the first service is
+untouched), records the observed command output as PR/change evidence, and
+restores the prior install on failure. The PM keeps the action
+visible at the PR gate until the observed host evidence lands.
 
 ### `ADOS_HOOK_ENV_V1` protocol and scope
 

@@ -10,7 +10,19 @@
  * of the same ledger.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
@@ -20,6 +32,7 @@ import {
 } from "../../packages/cli/src/service-main";
 import {
   STATE_SCHEMA_VERSION,
+  STATE_SERVICE_MIGRATION_SCHEMA,
   type StateStoreIdentity,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
@@ -28,6 +41,7 @@ import {
   createStateServiceEngine,
   createStateServiceGroupCommitWriter,
   loadVerifiedStateServiceEngine,
+  stateServiceDigest,
 } from "../../packages/core/src/state/service/index";
 
 const RECORDS = 240;
@@ -164,7 +178,11 @@ describe("TC-07 migration idempotency, resumption and continuity", () => {
       expect(marker.schema).toBe("delivery.state.migration.v1");
       expect(marker.recordCount).toBe(RECORDS);
       expect(marker.byteCount).toBe(Buffer.byteLength(ledgerText));
-      expect(marker.perRootCounts[root]).toBe(RECORDS);
+      expect(marker.perRootCounts[composition.workspaceId]).toBe(RECORDS);
+      expect(Object.keys(marker.perRootCounts)).toEqual([composition.workspaceId]);
+      const markerText = readFileSync(composition.migrationPath, "utf8");
+      expect(markerText).not.toContain(hostRoot);
+      expect(markerText).not.toContain(root);
       expect(marker.sourceDigest).toMatch(/^[0-9a-f]{16}$/);
       expect(Number.isNaN(Date.parse(marker.completedAt))).toBe(false);
 
@@ -244,7 +262,6 @@ describe("TC-07 migration idempotency, resumption and continuity", () => {
 // concurrent fenced writer never makes the migration report a tear.
 // ---------------------------------------------------------------------------
 
-import { existsSync, mkdirSync } from "node:fs";
 import { buildRecord } from "../../packages/core/src/state/ledger";
 
 const ARCHIVE = "archive";
@@ -464,3 +481,534 @@ const concatWriterSource = (ledgerPath: string): string => {
     'console.log("done");',
   ].join("\n");
 };
+
+// ---------------------------------------------------------------------------
+// GH-542 PH-03 (AC-04) — one marker-consistency migration verdict, the
+// extent-named atomic readback-verified relative backup, identical reuse,
+// corrupt/foreign refusal and repair, collision states and the result
+// vocabulary.
+// ---------------------------------------------------------------------------
+
+const digestOfText = (text: string): string => {
+  const loaded = loadVerifiedStateServiceEngine({ text });
+  if (!loaded.ok) throw new Error(`fixture ledger did not verify: ${loaded.code} ${loaded.detail}`);
+  return loaded.sourceDigest;
+};
+
+const seededParks = (
+  base: string,
+  sequences: readonly number[],
+): {
+  readonly composition: StateServiceComposition;
+  readonly records: readonly ReturnType<typeof buildRecord>[];
+  readonly text: string;
+  readonly digest: string;
+} => {
+  const { composition } = preparedComposition(base);
+  const records = sequences.map((sequence) => parkRecord(sequence));
+  writeJsonl(composition.ledgerPath, records);
+  const text = records.map((record) => `${JSON.stringify(record)}\n`).join("");
+  return { composition, records, text, digest: digestOfText(text) };
+};
+
+const fnv1a64BigInt = (bytes: Uint8Array): string => {
+  let hash = 14695981039346656037n;
+  for (const byte of bytes) {
+    hash ^= BigInt(byte);
+    hash = (hash * 1099511628211n) & 0xffffffffffffffffn;
+  }
+  return hash.toString(16).padStart(16, "0");
+};
+
+const deterministicBytes = (length: number, seed: number): Uint8Array => {
+  let state = seed >>> 0;
+  const bytes = new Uint8Array(length);
+  for (let index = 0; index < length; index += 1) {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    bytes[index] = (state >>> 24) & 0xff;
+  }
+  return bytes;
+};
+
+const backupNameOfDigest = (digest: string): string => `migration-backup.default.${digest}.jsonl`;
+
+const markerOf = (composition: StateServiceComposition): Record<string, unknown> =>
+  JSON.parse(readFileSync(composition.migrationPath, "utf8")) as Record<string, unknown>;
+
+describe("GH-542 PH-03 one verdict and extent-named verified backup", () => {
+  test("first start migrates once with an extent-named atomic verified relative backup before listening", async () => {
+    const base = mkdtempSync(join(tmpdir(), "gh542-first-start-"));
+    try {
+      const { composition, text, digest, records } = seededParks(base, [1, 2, 3]);
+      const root = composition.primaryRoot;
+      const backupAbs = join(root, backupNameOfDigest(digest));
+      const events: string[] = [];
+      const baseEdge = composition.edge;
+      const wrapped: StateServiceComposition = {
+        ...composition,
+        edge: {
+          ...baseEdge,
+          writeSnapshotAtomically: (path, content) => {
+            if (path === backupAbs) events.push("backup");
+            else if (path === composition.snapshotPath) events.push("snapshot");
+            else if (path === composition.migrationPath) events.push("marker");
+            baseEdge.writeSnapshotAtomically(path, content);
+          },
+          waitForStopSignal: async () => {},
+        },
+        transport: {
+          ...composition.transport,
+          listen: async () => {
+            events.push("listen");
+          },
+        },
+      };
+      const runtime = createStateServiceRuntime(wrapped);
+      const started = await runtime.start({ foreground: true });
+      expect("error" in started).toBe(false);
+      expect(events.slice(0, 4)).toEqual(["backup", "snapshot", "marker", "listen"]);
+
+      const marker = markerOf(composition);
+      expect(marker.schema).toBe(STATE_SERVICE_MIGRATION_SCHEMA);
+      expect(marker.sourceDigest).toBe(digest);
+      expect(marker.byteCount).toBe(Buffer.byteLength(text));
+      expect(marker.recordCount).toBe(records.length);
+      expect((marker.perRootCounts as Record<string, number>)[composition.workspaceId]).toBe(
+        records.length,
+      );
+      const markerText = readFileSync(composition.migrationPath, "utf8");
+      expect(markerText).not.toContain(composition.hostRoot);
+      expect(markerText).not.toContain(root);
+      expect(marker.backupPath).toBe(backupNameOfDigest(digest));
+      expect(marker.backupDigest).toBe(digest);
+      expect(readFileSync(backupAbs, "utf8")).toBe(text);
+      if (process.platform !== "win32") {
+        expect(statSync(backupAbs).mode & 0o777).toBe(0o600);
+      }
+      expect(existsSync(composition.snapshotPath)).toBe(true);
+      expect(existsSync(composition.lockPath)).toBe(false);
+
+      const markerBytes = readFileSync(composition.migrationPath);
+      const backupBytes = readFileSync(backupAbs);
+      const again = await runtime.migrate({ dryRun: false });
+      if ("error" in again) throw new Error(`migrate failed: ${again.error.summary}`);
+      expect(again.data.result).toBe("already-current");
+      expect(again.data.snapshotsWritten).toBe(0);
+      expect(readFileSync(composition.migrationPath).equals(markerBytes)).toBe(true);
+      expect(readFileSync(backupAbs).equals(backupBytes)).toBe(true);
+      const status = await runtime.status();
+      if ("error" in status) throw new Error(`status failed: ${status.error.summary}`);
+      expect(status.data.shard).toEqual({ state: "migrated" });
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("an append between starts stays migrated with no rewrite and a stale snapshot rebuild reports already-current", async () => {
+    const base = mkdtempSync(join(tmpdir(), "gh542-append-migrated-"));
+    try {
+      const { composition, text, digest, records } = seededParks(base, [1, 2, 3]);
+      const root = composition.primaryRoot;
+      const backupAbs = join(root, backupNameOfDigest(digest));
+      const runtime = createStateServiceRuntime(composition);
+      const first = await runtime.migrate({ dryRun: false });
+      if ("error" in first) throw new Error(`first migrate failed: ${first.error.summary}`);
+      expect(first.data.result).toBe("migrated");
+      expect(first.data.snapshotsWritten).toBe(1);
+      const markerBytes = readFileSync(composition.migrationPath);
+      const backupBytes = readFileSync(backupAbs);
+
+      const appended = buildRecord("park", "key-4", 4, { sequence: 4 });
+      appendFileSync(composition.ledgerPath, `${JSON.stringify(appended)}\n`);
+      expect(readFileSync(composition.ledgerPath, "utf8")).toBe(
+        `${text}${JSON.stringify(appended)}\n`,
+      );
+
+      const status = await runtime.status();
+      if ("error" in status) throw new Error(`status failed: ${status.error.summary}`);
+      expect(status.data.shard).toEqual({ state: "migrated" });
+
+      const ensured = await runtime.ensure({ dryRun: false });
+      if ("error" in ensured) throw new Error(`ensure failed: ${ensured.error.summary}`);
+      expect(ensured.data.result).toBe("already-current");
+      expect(ensured.data.snapshotsWritten).toBe(1);
+      expect(ensured.data.shard).toEqual({ state: "migrated" });
+      expect(ensured.data.started).toBe(false);
+      expect(ensured.data.records).toBe(records.length + 1);
+      expect(readFileSync(composition.migrationPath).equals(markerBytes)).toBe(true);
+      expect(readFileSync(backupAbs).equals(backupBytes)).toBe(true);
+
+      const settled = await runtime.ensure({ dryRun: false });
+      if ("error" in settled) throw new Error(`settled ensure failed: ${settled.error.summary}`);
+      expect(settled.data.result).toBe("already-current");
+      expect(settled.data.snapshotsWritten).toBe(0);
+      expect(readFileSync(composition.migrationPath).equals(markerBytes)).toBe(true);
+      expect(readFileSync(backupAbs).equals(backupBytes)).toBe(true);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("a pre-GH-542 marker without backup facts reads migrated with no backup written", async () => {
+    const base = mkdtempSync(join(tmpdir(), "gh542-pre-marker-"));
+    try {
+      const { composition, text, digest, records } = seededParks(base, [1, 2, 3]);
+      const legacyMarker = {
+        schema: STATE_SERVICE_MIGRATION_SCHEMA,
+        sourceDigest: digest,
+        byteCount: Buffer.byteLength(text),
+        recordCount: records.length,
+        perRootCounts: { [composition.workspaceId]: records.length },
+        completedAt: "2026-12-15T10:00:00Z",
+      };
+      writeFileSync(composition.migrationPath, `${JSON.stringify(legacyMarker)}\n`, {
+        mode: 0o600,
+      });
+      const markerBytes = readFileSync(composition.migrationPath);
+      const runtime = createStateServiceRuntime(composition);
+
+      const status = await runtime.status();
+      if ("error" in status) throw new Error(`status failed: ${status.error.summary}`);
+      expect(status.data.shard).toEqual({ state: "migrated" });
+
+      const ensured = await runtime.ensure({ dryRun: false });
+      if ("error" in ensured) throw new Error(`ensure failed: ${ensured.error.summary}`);
+      expect(ensured.data.result).toBe("already-current");
+      expect(ensured.data.shard).toEqual({ state: "migrated" });
+      expect(readFileSync(composition.migrationPath).equals(markerBytes)).toBe(true);
+      expect(
+        readdirSync(composition.primaryRoot).filter((name) => name.startsWith("migration-backup.")),
+      ).toEqual([]);
+
+      const dry = await runtime.migrate({ dryRun: true });
+      if ("error" in dry) throw new Error(`dry migrate failed: ${dry.error.summary}`);
+      expect(dry.data.result).toBe("dry-run");
+      expect(
+        readdirSync(composition.primaryRoot).filter((name) => name.startsWith("migration-backup.")),
+      ).toEqual([]);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("identical existing backup bytes are reused without a write", async () => {
+    const base = mkdtempSync(join(tmpdir(), "gh542-backup-reuse-"));
+    try {
+      const { composition, text, digest, records } = seededParks(base, [1, 2, 3]);
+      const backupAbs = join(composition.primaryRoot, backupNameOfDigest(digest));
+      writeFileSync(backupAbs, text, { mode: 0o600 });
+      const oldTime = new Date("2020-01-01T00:00:00Z");
+      utimesSync(backupAbs, oldTime, oldTime);
+      const reusedMtime = statSync(backupAbs).mtimeMs;
+      const runtime = createStateServiceRuntime(composition);
+
+      const migrated = await runtime.migrate({ dryRun: false });
+      if ("error" in migrated) throw new Error(`migrate failed: ${migrated.error.summary}`);
+      expect(migrated.data.result).toBe("migrated");
+      expect(migrated.data.snapshotsWritten).toBe(1);
+      expect(statSync(backupAbs).mtimeMs).toBe(reusedMtime);
+      expect(readFileSync(backupAbs, "utf8")).toBe(text);
+      const marker = markerOf(composition);
+      expect(marker.backupPath).toBe(backupNameOfDigest(digest));
+      expect(marker.backupDigest).toBe(digest);
+      expect(marker.recordCount).toBe(records.length);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("a corrupt or foreign same-path file is refused untouched then repaired after moving it aside", async () => {
+    const base = mkdtempSync(join(tmpdir(), "gh542-backup-corrupt-"));
+    try {
+      const { composition, text, digest } = seededParks(base, [1, 2, 3]);
+      const backupAbs = join(composition.primaryRoot, backupNameOfDigest(digest));
+      const foreignText = "FOREIGN-CORRUPT-BACKUP-CONTENT\n";
+      writeFileSync(backupAbs, foreignText, { mode: 0o600 });
+      const foreignBytes = readFileSync(backupAbs);
+      const runtime = createStateServiceRuntime(composition);
+
+      const refused = await runtime.migrate({ dryRun: false });
+      expect("error" in refused).toBe(true);
+      if ("error" in refused) {
+        expect(refused.error.code).toBe("state.schema.mismatch");
+        expect(refused.error.summary).toContain(backupNameOfDigest(digest));
+        expect(refused.error.summary).toContain(String(Buffer.byteLength(text)));
+        expect(refused.error.summary).toContain(digest);
+        expect(refused.error.summary).toMatch(/move it aside/i);
+        expect(refused.error.summary).toContain("state service migrate");
+      }
+      expect(readFileSync(backupAbs).equals(foreignBytes)).toBe(true);
+      expect(existsSync(composition.migrationPath)).toBe(false);
+      expect(existsSync(composition.snapshotPath)).toBe(false);
+
+      const dry = await runtime.migrate({ dryRun: true });
+      expect("error" in dry).toBe(true);
+      if ("error" in dry) expect(dry.error.code).toBe("state.schema.mismatch");
+      expect(readFileSync(backupAbs).equals(foreignBytes)).toBe(true);
+
+      let listenCalls = 0;
+      const startComposition: StateServiceComposition = {
+        ...composition,
+        transport: {
+          ...composition.transport,
+          listen: async () => {
+            listenCalls += 1;
+          },
+        },
+      };
+      const started = await createStateServiceRuntime(startComposition).start({
+        foreground: true,
+      });
+      expect("error" in started).toBe(true);
+      if ("error" in started) expect(started.error.code).toBe("state.schema.mismatch");
+      expect(listenCalls).toBe(0);
+      expect(existsSync(composition.lockPath)).toBe(false);
+      expect(readFileSync(backupAbs).equals(foreignBytes)).toBe(true);
+      expect(existsSync(composition.migrationPath)).toBe(false);
+      expect(existsSync(composition.snapshotPath)).toBe(false);
+
+      const orphanAbs = join(composition.primaryRoot, `${backupNameOfDigest(digest)}.orphan`);
+      renameSync(backupAbs, orphanAbs);
+      const repaired = await runtime.migrate({ dryRun: false });
+      if ("error" in repaired) throw new Error(`repair failed: ${repaired.error.summary}`);
+      expect(repaired.data.result).toBe("migrated");
+      const marker = markerOf(composition);
+      expect(marker.backupPath).toBe(backupNameOfDigest(digest));
+      expect(marker.backupDigest).toBe(digest);
+      expect(readFileSync(backupAbs, "utf8")).toBe(text);
+      expect(existsSync(orphanAbs)).toBe(true);
+      expect(readFileSync(orphanAbs, "utf8")).toBe(foreignText);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("an injected backup write or readback failure removes partial files and refuses with no snapshot or marker", async () => {
+    const writeBase = mkdtempSync(join(tmpdir(), "gh542-backup-write-fail-"));
+    try {
+      const { composition, text, digest } = seededParks(writeBase, [1, 2]);
+      const backupAbs = join(composition.primaryRoot, backupNameOfDigest(digest));
+      const baseEdge = composition.edge;
+      const writeFail: StateServiceComposition = {
+        ...composition,
+        edge: {
+          ...baseEdge,
+          writeSnapshotAtomically: (path, content) => {
+            if (path === backupAbs) {
+              baseEdge.writeSnapshotAtomically(`${path}.tmp-injected`, "partial-backup");
+              throw new Error("injected backup write failure");
+            }
+            baseEdge.writeSnapshotAtomically(path, content);
+          },
+        },
+      };
+      const failed = await createStateServiceRuntime(writeFail).migrate({ dryRun: false });
+      expect("error" in failed).toBe(true);
+      if ("error" in failed) {
+        expect(failed.error.code).toBe("state.write.failed");
+        expect(failed.error.summary).toContain(backupNameOfDigest(digest));
+      }
+      expect(existsSync(backupAbs)).toBe(false);
+      expect(
+        readdirSync(composition.primaryRoot).filter((name) =>
+          name.startsWith(`${backupNameOfDigest(digest)}.tmp-`),
+        ),
+      ).toEqual([]);
+      expect(existsSync(composition.migrationPath)).toBe(false);
+      expect(existsSync(composition.snapshotPath)).toBe(false);
+      expect(existsSync(composition.lockPath)).toBe(false);
+      expect(String(text).length).toBeGreaterThan(0);
+    } finally {
+      rmSync(writeBase, { recursive: true, force: true });
+    }
+
+    const verifyBase = mkdtempSync(join(tmpdir(), "gh542-backup-verify-fail-"));
+    try {
+      const { composition, digest } = seededParks(verifyBase, [1, 2]);
+      const backupAbs = join(composition.primaryRoot, backupNameOfDigest(digest));
+      const baseEdge = composition.edge;
+      const verifyFail: StateServiceComposition = {
+        ...composition,
+        edge: {
+          ...baseEdge,
+          writeSnapshotAtomically: (path, content) => {
+            if (path === backupAbs) {
+              baseEdge.writeSnapshotAtomically(
+                path,
+                content.slice(0, Math.max(0, content.length - 10)),
+              );
+              return;
+            }
+            baseEdge.writeSnapshotAtomically(path, content);
+          },
+        },
+      };
+      const failed = await createStateServiceRuntime(verifyFail).migrate({ dryRun: false });
+      expect("error" in failed).toBe(true);
+      if ("error" in failed) {
+        expect(failed.error.code).toBe("state.write.failed");
+        expect(failed.error.summary).toContain("readback");
+      }
+      expect(existsSync(backupAbs)).toBe(false);
+      expect(
+        readdirSync(composition.primaryRoot).filter((name) =>
+          name.startsWith(`${backupNameOfDigest(digest)}.tmp-`),
+        ),
+      ).toEqual([]);
+      expect(existsSync(composition.migrationPath)).toBe(false);
+      expect(existsSync(composition.snapshotPath)).toBe(false);
+    } finally {
+      rmSync(verifyBase, { recursive: true, force: true });
+    }
+  });
+
+  test("restored, interrupted-append and post-split stores each take their own backup and keep earlier backups", async () => {
+    const restoredBase = mkdtempSync(join(tmpdir(), "gh542-restored-"));
+    try {
+      const { composition, records, digest } = seededParks(restoredBase, [1, 2, 3]);
+      const runtime = createStateServiceRuntime(composition);
+      const first = await runtime.migrate({ dryRun: false });
+      if ("error" in first) throw new Error(`first migrate failed: ${first.error.summary}`);
+      const backupA = join(composition.primaryRoot, backupNameOfDigest(digest));
+      const backupABytes = readFileSync(backupA);
+
+      const restoredRecords = records.slice(0, 2);
+      writeJsonl(composition.ledgerPath, restoredRecords);
+      const restoredText = restoredRecords.map((record) => `${JSON.stringify(record)}\n`).join("");
+      const digestB = digestOfText(restoredText);
+      expect(digestB).not.toBe(digest);
+
+      const status = await runtime.status();
+      if ("error" in status) throw new Error(`status failed: ${status.error.summary}`);
+      expect(status.data.shard).toEqual({ state: "not-migrated", next: "state service migrate" });
+
+      const repaired = await runtime.migrate({ dryRun: false });
+      if ("error" in repaired) throw new Error(`repair failed: ${repaired.error.summary}`);
+      expect(repaired.data.result).toBe("migrated");
+      const marker = markerOf(composition);
+      expect(marker.sourceDigest).toBe(digestB);
+      expect(marker.backupPath).toBe(backupNameOfDigest(digestB));
+      const backupB = join(composition.primaryRoot, backupNameOfDigest(digestB));
+      expect(readFileSync(backupB, "utf8")).toBe(restoredText);
+      expect(readFileSync(backupA).equals(backupABytes)).toBe(true);
+    } finally {
+      rmSync(restoredBase, { recursive: true, force: true });
+    }
+
+    const interruptedBase = mkdtempSync(join(tmpdir(), "gh542-interrupted-"));
+    try {
+      const { composition, text, digest } = seededParks(interruptedBase, [1, 2, 3]);
+      const backupA = join(composition.primaryRoot, backupNameOfDigest(digest));
+      writeFileSync(backupA, text, { mode: 0o600 });
+      const backupABytes = readFileSync(backupA);
+      const appendedRecord = buildRecord("park", "key-4", 4, { sequence: 4 });
+      appendFileSync(composition.ledgerPath, `${JSON.stringify(appendedRecord)}\n`);
+      const appendedText = `${text}${JSON.stringify(appendedRecord)}\n`;
+      const digestB = digestOfText(appendedText);
+      expect(digestB).not.toBe(digest);
+      const runtime = createStateServiceRuntime(composition);
+      const migrated = await runtime.migrate({ dryRun: false });
+      if ("error" in migrated) throw new Error(`migrate failed: ${migrated.error.summary}`);
+      expect(migrated.data.result).toBe("migrated");
+      const marker = markerOf(composition);
+      expect(marker.sourceDigest).toBe(digestB);
+      expect(marker.backupPath).toBe(backupNameOfDigest(digestB));
+      const backupB = join(composition.primaryRoot, backupNameOfDigest(digestB));
+      expect(readFileSync(backupB, "utf8")).toBe(appendedText);
+      expect(readFileSync(backupA).equals(backupABytes)).toBe(true);
+    } finally {
+      rmSync(interruptedBase, { recursive: true, force: true });
+    }
+
+    const splitBase = mkdtempSync(join(tmpdir(), "gh542-post-split-"));
+    try {
+      const { composition, records, digest } = seededParks(splitBase, [1, 2, 3, 4]);
+      const runtime = createStateServiceRuntime(composition);
+      const first = await runtime.migrate({ dryRun: false });
+      if ("error" in first) throw new Error(`first migrate failed: ${first.error.summary}`);
+      const backupA = join(composition.primaryRoot, backupNameOfDigest(digest));
+      const backupABytes = readFileSync(backupA);
+
+      mkdirSync(join(composition.primaryRoot, ARCHIVE), { recursive: true });
+      const sealed = records.slice(0, 2);
+      const active = records.slice(2, 3);
+      writeJsonl(join(composition.primaryRoot, ARCHIVE, "1-2.jsonl"), sealed);
+      writeJsonl(composition.ledgerPath, active);
+      const composedText = `${sealed.map((record) => `${JSON.stringify(record)}\n`).join("")}${active.map((record) => `${JSON.stringify(record)}\n`).join("")}`;
+      const digestB = digestOfText(composedText);
+      expect(digestB).not.toBe(digest);
+
+      const status = await runtime.status();
+      if ("error" in status) throw new Error(`status failed: ${status.error.summary}`);
+      expect(status.data.shard).toEqual({ state: "not-migrated", next: "state service migrate" });
+
+      const migrated = await runtime.migrate({ dryRun: false });
+      if ("error" in migrated) throw new Error(`migrate failed: ${migrated.error.summary}`);
+      expect(migrated.data.result).toBe("migrated");
+      const marker = markerOf(composition);
+      expect(marker.sourceDigest).toBe(digestB);
+      expect(marker.backupPath).toBe(backupNameOfDigest(digestB));
+      const backupB = join(composition.primaryRoot, backupNameOfDigest(digestB));
+      expect(readFileSync(backupB, "utf8")).toBe(composedText);
+      expect(readFileSync(backupA).equals(backupABytes)).toBe(true);
+    } finally {
+      rmSync(splitBase, { recursive: true, force: true });
+    }
+  });
+
+  test("dry-run writes no backup, snapshot or marker on a not-migrated store", async () => {
+    const base = mkdtempSync(join(tmpdir(), "gh542-dry-run-"));
+    try {
+      const { composition, text, digest } = seededParks(base, [1, 2]);
+      const runtime = createStateServiceRuntime(composition);
+      const dry = await runtime.migrate({ dryRun: true });
+      if ("error" in dry) throw new Error(`dry run failed: ${dry.error.summary}`);
+      expect(dry.data.result).toBe("dry-run");
+      expect(dry.data.snapshotsWritten).toBe(0);
+      expect(dry.data.records).toBe(2);
+      expect(existsSync(join(composition.primaryRoot, backupNameOfDigest(digest)))).toBe(false);
+      expect(existsSync(composition.migrationPath)).toBe(false);
+      expect(existsSync(composition.snapshotPath)).toBe(false);
+      expect(readFileSync(composition.ledgerPath, "utf8")).toBe(text);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("GH-542 core digest identity and reported read cost", () => {
+  test("stateServiceDigest is 16-char lowercase hex FNV-1a byte-identical to BigInt on edge vectors and 64 random buffers", () => {
+    const encoder = new TextEncoder();
+    const mb16 = new Uint8Array(1 << 24);
+    for (let index = 0; index < mb16.length; index += 1) mb16[index] = index & 0xff;
+    const vectors: readonly Uint8Array[] = [
+      new Uint8Array(0),
+      Uint8Array.of(0x00),
+      Uint8Array.of(0xff),
+      encoder.encode("Zażółć gęślą jaźń — 多字节 UTF-8 😀"),
+      deterministicBytes(1 << 16, 7),
+      mb16,
+    ];
+    for (const vector of vectors) {
+      const actual = stateServiceDigest(vector);
+      expect(actual).toMatch(/^[0-9a-f]{16}$/);
+      expect(actual).toBe(fnv1a64BigInt(vector));
+    }
+    for (let index = 0; index < 64; index += 1) {
+      const bytes = deterministicBytes(index * 17, 0x9e3779b9 + index);
+      const actual = stateServiceDigest(bytes);
+      expect(actual).toMatch(/^[0-9a-f]{16}$/);
+      expect(actual).toBe(fnv1a64BigInt(bytes));
+    }
+    const base = mkdtempSync(join(tmpdir(), "gh542-digest-marker-"));
+    try {
+      const { composition, text, digest } = seededParks(base, [1, 2, 3]);
+      expect(digest).toMatch(/^[0-9a-f]{16}$/);
+      expect(digest).toBe(fnv1a64BigInt(encoder.encode(text)));
+      expect(digest).toBe(stateServiceDigest(encoder.encode(text)));
+      expect(composition.primaryRoot.length).toBeGreaterThan(0);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  }, 60_000);
+});

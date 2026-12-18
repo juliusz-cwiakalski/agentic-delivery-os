@@ -80,6 +80,20 @@ export const renderInstallStatus = (payload: Record<string, unknown>): string =>
       report.pathBlock === null ? "none" : `${report.pathBlock.file} (${report.pathBlock.marker})`
     }`,
     ...(report.definitions === undefined ? [] : definitionsStatusLines(report.definitions)),
+    ...(report.service === undefined
+      ? []
+      : [
+          `service: ${report.service.state}${
+            report.service.next === undefined ? "" : ` — next ${report.service.next}`
+          }${report.service.pid === undefined ? "" : ` (pid ${String(report.service.pid)})`}`,
+        ]),
+    ...(report.shard === undefined
+      ? []
+      : [
+          `shard: ${report.shard.state}${
+            report.shard.next === undefined ? "" : ` — next ${report.shard.next}`
+          }`,
+        ]),
   ];
   if (report.stateFormat !== undefined) {
     lines.push(`state-format: accepted ${report.stateFormat.accepted}`);

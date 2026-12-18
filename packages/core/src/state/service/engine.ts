@@ -68,20 +68,33 @@ const utf8Length = (text: string): number => new TextEncoder().encode(text).leng
 const digestKey = (kind: string, key: string, checksum: string): string =>
   `${kind}\u0000${key}\u0000${checksum}`;
 
-const FNV_OFFSET_BASIS = 14695981039346656037n;
-const FNV_PRIME = 1099511628211n;
-const MASK_64 = 0xffffffffffffffffn;
+/**
+ * The one constant-time FNV-1a 64-bit digest over bytes as read (GH-542
+ * DEC-06, RFIND-41): the 64-bit state is carried in two 32-bit lanes with
+ * `Math.imul`, so it hashes multi-megabyte extents without per-byte BigInt
+ * allocation. The result is 16 lowercase hex characters, byte-identical to the
+ * BigInt FNV-1a 64-bit value over the same bytes.
+ */
+export const stateServiceDigest = (bytes: Uint8Array): string => {
+  let high = 0xcbf29ce4;
+  let low = 0x84222325;
+  for (let index = 0; index < bytes.length; index += 1) {
+    low = (low ^ (bytes[index] as number)) >>> 0;
+    // low * 0x1b3 fits exactly in a double (below 2^41); the carry is the
+    // high 32 bits of that 64-bit product, and the high lane multiplies by
+    // both prime limbs through Math.imul's int32 wrap.
+    const product = low * 435;
+    const carry = Math.floor(product / 4294967296);
+    const nextHigh = (Math.imul(high, 435) + Math.imul(low, 256) + carry) >>> 0;
+    low = product >>> 0;
+    high = nextHigh;
+  }
+  return `${high.toString(16).padStart(8, "0")}${low.toString(16).padStart(8, "0")}`;
+};
 
 /** The FNV-1a 64-bit digest of the verified ledger bytes (migration evidence). */
-const ledgerTextDigest = (text: string): string => {
-  const bytes = new TextEncoder().encode(text);
-  let hash = FNV_OFFSET_BASIS;
-  for (const byte of bytes) {
-    hash ^= BigInt(byte);
-    hash = (hash * FNV_PRIME) & MASK_64;
-  }
-  return hash.toString(16).padStart(16, "0");
-};
+const ledgerTextDigest = (text: string): string =>
+  stateServiceDigest(new TextEncoder().encode(text));
 
 /** The verify-once migration load outcome (AC-07, DEC-07). */
 export type StateServiceVerifiedLoad =

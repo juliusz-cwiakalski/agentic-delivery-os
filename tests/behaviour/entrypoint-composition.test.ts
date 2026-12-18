@@ -57,6 +57,7 @@ const EXPECTED: readonly PromptRequiredCommand[] = [
   "obligation",
   "message",
   "evidence",
+  "doctor",
 ];
 
 const withExtras = (): CommandProgram => {
@@ -65,7 +66,6 @@ const withExtras = (): CommandProgram => {
     commands: {
       ...base.commands,
       config: { handler: () => ({ data: {} }) },
-      doctor: { handler: () => ({ data: {} }) },
       db: { handler: () => ({ data: {} }) },
       watchdog: { handler: () => ({ data: {} }) },
       board: { handler: () => ({ data: {} }) },
@@ -95,7 +95,7 @@ describe("TC-ENTRY-009 composition honesty", () => {
   test("extra registrations are dropped, not advertised", () => {
     const selected = selectPromptRequiredProgram(withExtras());
     expect(Object.keys(selected.commands).sort()).toEqual([...EXPECTED].sort());
-    for (const absent of ["mcp", "config", "doctor"]) {
+    for (const absent of ["mcp", "config", "db", "watchdog"]) {
       expect(Object.keys(selected.commands)).not.toContain(absent);
     }
   });

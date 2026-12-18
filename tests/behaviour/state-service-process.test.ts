@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -18,18 +19,32 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createNodeProcessPort } from "../../packages/adapters/src/daemon/index";
 import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
 import { createStateCommandDefinition } from "../../packages/cli/src/commands/state";
+import { composeProductionStateStore } from "../../packages/cli/src/production";
+import {
+  createStateServiceRuntime,
+  type StateServiceComposition,
+} from "../../packages/cli/src/service-main";
 import {
   renderStateServiceUnit,
   stateServiceUnitName,
 } from "../../packages/core/src/app/state-service-supervisor";
-import type { StateServiceOperationRequest } from "../../packages/core/src/contracts/index";
+import type {
+  StateServiceEdgePort,
+  StateServiceOperationRequest,
+  StateStoreIdentity,
+} from "../../packages/core/src/contracts/index";
+import { daemonScopeDigest } from "../../packages/core/src/domain/daemon-lock";
 import { buildRecord } from "../../packages/core/src/state/ledger";
 import {
   acquireStateServiceLock,
+  parseStateServiceLock,
   readStateServiceLock,
   releaseStateServiceLock,
+  stateServiceAvailability,
+  stateServiceLockLive,
 } from "../../packages/core/src/state/service/index";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 import {
@@ -41,6 +56,8 @@ import {
 import { runComposed, stateRootOf } from "../fixtures/state/shard-harness";
 import { SYNTHETIC_BRAND } from "../golden/helpers";
 
+const observedOwnStartMs = (): number => createNodeProcessPort().startTimeMs?.(process.pid) ?? 1;
+
 describe("TC-09 single instance and unit", () => {
   test("a second start is refused and the unit carries KillMode=process with no PartOf", () => {
     const root = mkdtempSync(join(tmpdir(), "gh489-process-"));
@@ -51,7 +68,7 @@ describe("TC-09 single instance and unit", () => {
       const first = {
         token: "lock-first",
         pid: process.pid,
-        processStartMs: 1,
+        processStartMs: observedOwnStartMs(),
         buildId: "build-a",
         acquiredAtMs: edge.now(),
       };
@@ -108,7 +125,7 @@ describe("TC-09 single instance and unit", () => {
       const acquired = acquireStateServiceLock(edge, lockPath, {
         token: "lock-live",
         pid: process.pid,
-        processStartMs: 1,
+        processStartMs: observedOwnStartMs(),
         buildId: "build-live",
         acquiredAtMs: edge.now(),
       });
@@ -116,6 +133,201 @@ describe("TC-09 single instance and unit", () => {
       expect(readStateServiceLock(edge, lockPath)?.token).toBe("lock-live");
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("GH-542 lock scope member", () => {
+  test("the lock record carries an optional scope and rejects a malformed scope", () => {
+    const root = mkdtempSync(join(tmpdir(), "gh542-lock-scope-"));
+    try {
+      chmodSync(root, 0o700);
+      const edge = createNodeServiceEdge();
+      const lockPath = join(root, "state-service.lock");
+      const scoped = {
+        token: "lock-scoped",
+        pid: process.pid,
+        processStartMs: observedOwnStartMs(),
+        buildId: "build-scoped",
+        acquiredAtMs: edge.now(),
+        scope: "da0123456789abcd",
+      };
+      expect(acquireStateServiceLock(edge, lockPath, scoped).state).toBe("acquired");
+      expect(readStateServiceLock(edge, lockPath)).toEqual(scoped);
+
+      const legacy = JSON.stringify({
+        token: "lock-legacy",
+        pid: 1,
+        processStartMs: 1,
+        buildId: "build-legacy",
+        acquiredAtMs: 1,
+      });
+      expect(parseStateServiceLock(legacy)?.scope).toBeUndefined();
+      expect(
+        parseStateServiceLock(
+          JSON.stringify({
+            token: "lock-bad-scope",
+            pid: 1,
+            processStartMs: 1,
+            buildId: "build-bad",
+            acquiredAtMs: 1,
+            scope: 42,
+          }),
+        ),
+      ).toBeUndefined();
+      expect(
+        parseStateServiceLock(
+          JSON.stringify({
+            token: "empty-scope",
+            pid: 1,
+            processStartMs: 1,
+            buildId: "build-empty",
+            acquiredAtMs: 1,
+            scope: "",
+          }),
+        ),
+      ).toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("GH-542 lock liveness identity predicate", () => {
+  test("a live pid with a different recorded start time is stale and acquire replaces it", () => {
+    const root = mkdtempSync(join(tmpdir(), "gh542-lock-reused-"));
+    try {
+      chmodSync(root, 0o700);
+      const real = createNodeServiceEdge();
+      const edge: StateServiceEdgePort = {
+        ...real,
+        isProcessAlive: () => true,
+        processStartTimeMs: () => 1_000,
+      };
+      const lockPath = join(root, "state-service.lock");
+      edge.tryCreate(
+        lockPath,
+        `${JSON.stringify({
+          token: "stale-token",
+          pid: 4_242,
+          processStartMs: 999,
+          buildId: "old-build",
+          acquiredAtMs: 1,
+        })}\n`,
+      );
+      expect(stateServiceLockLive(edge, lockPath)).toBeUndefined();
+      expect(stateServiceAvailability(edge, lockPath)).toEqual({ live: false });
+      const acquired = acquireStateServiceLock(edge, lockPath, {
+        token: "fresh-token",
+        pid: process.pid,
+        processStartMs: 1_000,
+        buildId: "new-build",
+        acquiredAtMs: 2,
+      });
+      expect(acquired.state).toBe("acquired");
+      expect(readStateServiceLock(edge, lockPath)?.token).toBe("fresh-token");
+      expect(stateServiceAvailability(edge, lockPath).identified).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("an edge without a start-time capability reads a live pid as live but unidentified", () => {
+    const root = mkdtempSync(join(tmpdir(), "gh542-lock-capability-"));
+    try {
+      chmodSync(root, 0o700);
+      const real = createNodeServiceEdge();
+      const edge: StateServiceEdgePort = {
+        ...real,
+        isProcessAlive: () => true,
+      };
+      const lockPath = join(root, "state-service.lock");
+      const record = {
+        token: "live-ident",
+        pid: 4_243,
+        processStartMs: 1,
+        buildId: "build-a",
+        acquiredAtMs: 1,
+      };
+      edge.tryCreate(lockPath, `${JSON.stringify(record)}\n`);
+      expect(stateServiceAvailability(edge, lockPath)).toEqual({
+        live: true,
+        record,
+        identified: false,
+      });
+      expect(stateServiceLockLive(edge, lockPath)?.token).toBe("live-ident");
+      const second = acquireStateServiceLock(edge, lockPath, {
+        token: "second",
+        pid: process.pid,
+        processStartMs: observedOwnStartMs(),
+        buildId: "build-a",
+        acquiredAtMs: 2,
+      });
+      expect(second.state).toBe("held");
+      if (second.state === "held") expect(second.holder.token).toBe("live-ident");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("status reads a capability-gap holder as not running and stop answers noop with the manual remedy", async () => {
+    const base = tempHostRoot("capability-stop");
+    try {
+      const root = join(base, "root");
+      const hostRoot = join(base, "host");
+      for (const directory of [root, hostRoot]) {
+        mkdirSync(directory, { recursive: true, mode: 0o700 });
+        chmodSync(directory, 0o700);
+      }
+      const baseComposition = compositionForRoot(root, hostRoot);
+      const copy = { ...(baseComposition.edge as unknown as Record<string, unknown>) };
+      delete copy.processStartTimeMs;
+      const signals: string[] = [];
+      const edge: StateServiceEdgePort = {
+        ...(copy as unknown as StateServiceEdgePort),
+        isProcessAlive: (pid) => pid === 4_244,
+        signalProcess: (_pid, signal) => {
+          signals.push(signal);
+          return true;
+        },
+      };
+      edge.tryCreate(
+        baseComposition.lockPath,
+        `${JSON.stringify({
+          token: "cap-token",
+          pid: 4_244,
+          processStartMs: 1,
+          buildId: baseComposition.buildId,
+          acquiredAtMs: 1,
+          scope: daemonScopeDigest(root),
+        })}\n`,
+      );
+      const runtime = createStateServiceRuntime({ ...baseComposition, edge });
+      const status = await runtime.status();
+      expect("data" in status, JSON.stringify(status)).toBe(true);
+      if ("data" in status) {
+        expect(status.data.running).toBe(false);
+        expect(status.data.pid).toBeUndefined();
+      }
+      const stopped = await runtime.stop();
+      expect(stopped).toMatchObject({ data: { result: "noop", pid: 4_244 } });
+      const text = JSON.stringify(stopped).toLowerCase();
+      expect(text).toContain("4244");
+      expect(text).toMatch(/confirm|host process tools|stop it by/);
+      expect(text).toContain("state-service.lock");
+      expect(text).not.toContain("state service stop");
+      expect(signals).toEqual([]);
+      expect(readStateServiceLock(edge, baseComposition.lockPath)?.token).toBe("cap-token");
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("the node service edge exposes processStartTimeMs from the shared process start read", () => {
+    const edge = createNodeServiceEdge();
+    expect(typeof edge.processStartTimeMs).toBe("function");
+    if (process.platform === "linux") {
+      expect(edge.processStartTimeMs?.(process.pid)).toBe(observedOwnStartMs());
     }
   });
 });
@@ -469,6 +681,11 @@ describe("GH-518 AC-04 status guidance, idempotent ensure and the stopped-servic
       expect(existsSync(markerPath)).toBe(true);
       const snapshotBytes = readFileSync(snapshotPath);
       const markerBytes = readFileSync(markerPath);
+      const markerBefore = JSON.parse(markerBytes.toString("utf8")) as {
+        readonly backupPath: string;
+      };
+      const backupPath = join(stateRoot, markerBefore.backupPath);
+      const backupBytes = readFileSync(backupPath);
       // ensure never starts the resident service: no lock, no process.
       expect(fileNamesUnder(root).filter((name) => name === "state-service.lock")).toEqual([]);
 
@@ -480,25 +697,27 @@ describe("GH-518 AC-04 status guidance, idempotent ensure and the stopped-servic
       expect(secondData["alreadyFresh"]).toBe(true);
       expect(readFileSync(snapshotPath).equals(snapshotBytes)).toBe(true);
       expect(readFileSync(markerPath).equals(markerBytes)).toBe(true);
+      expect(readFileSync(backupPath).equals(backupBytes)).toBe(true);
 
       // The status line follows the marker: the shard now reads migrated.
       const status = await runComposed(root, ["state", "service", "status", "--json"]);
       expect(dataOfRun(status)["shard"]).toEqual({ state: "migrated" });
 
-      // A post-migration append moves the ledger head, so both `status` and
-      // `ensure` must agree that the shard is stale (GH-518 RFIND-13).
+      // TDR-0095 D-2 re-pin: a post-migration append extends the composed
+      // source beyond the marker's recorded extent. The store stays migrated;
+      // ensure re-migrates nothing and rewrites neither marker nor backup, and
+      // only the stale snapshot projection rebuilds (already-current).
       const appended = await runComposed(root, storeWriteArgv("window-gh518-ensure-2"));
       expect(appended.exitCode).toBe(0);
       const staleStatus = await runComposed(root, ["state", "service", "status", "--json"]);
-      expect(dataOfRun(staleStatus)["shard"]).toEqual({
-        state: "not-migrated",
-        next: `${BINARY} state service migrate`,
-      });
+      expect(dataOfRun(staleStatus)["shard"]).toEqual({ state: "migrated" });
       const reEnsured = await runComposed(root, ["state", "service", "ensure", "--json"]);
       expect(reEnsured.exitCode).toBe(0);
-      expect(dataOfRun(reEnsured)["result"]).toBe("migrated");
+      expect(dataOfRun(reEnsured)["result"]).toBe("already-current");
       expect(dataOfRun(reEnsured)["snapshotsWritten"]).toBe(1);
       expect(dataOfRun(reEnsured)["shard"]).toEqual({ state: "migrated" });
+      expect(readFileSync(markerPath).equals(markerBytes)).toBe(true);
+      expect(readFileSync(backupPath).equals(backupBytes)).toBe(true);
       const freshStatus = await runComposed(root, ["state", "service", "status", "--json"]);
       expect(dataOfRun(freshStatus)["shard"]).toEqual({ state: "migrated" });
     } finally {
@@ -545,5 +764,249 @@ describe("GH-518 AC-04 status guidance, idempotent ensure and the stopped-servic
     } finally {
       removeRoot(root);
     }
+  });
+});
+
+/* ---------------- GH-542 S04 foreign-root arbitration and per-root running - */
+
+const tempHostRoot = (label: string): string => {
+  const root = mkdtempSync(join(tmpdir(), `gh542-${label}-`));
+  chmodSync(root, 0o700);
+  return root;
+};
+
+const compositionForRoot = (root: string, hostRoot: string): StateServiceComposition => {
+  const edge = createNodeServiceEdge();
+  return {
+    buildId: "gh542-process-test-build",
+    primaryRoot: root,
+    workspaceId: "default",
+    hostRoot,
+    socketPath: join(hostRoot, "state-service.sock"),
+    lockPath: join(hostRoot, "state-service.lock"),
+    snapshotPath: join(root, "snapshot.default.json"),
+    ledgerPath: join(root, "ledger.default.jsonl"),
+    migrationPath: join(root, "migration.default.json"),
+    telemetryPath: join(root, "service-telemetry.default.jsonl"),
+    auditPath: join(root, "service-audit.default.jsonl"),
+    edge,
+    transport: {
+      listen: async () => undefined,
+      connect: async () => {
+        throw new Error("no socket in the unit fixture");
+      },
+      close: async () => undefined,
+    },
+    store: {} as never,
+    unit: "jaiship-state.service",
+    newToken: () => "gh542-process-test-token",
+    binaryName: "jaiship",
+  };
+};
+
+const failingOfflineStore = (_identity: StateStoreIdentity): never => {
+  throw new Error("offline store must not be built");
+};
+
+describe("GH-542 composition arbitration under a live host lock", () => {
+  const ABSENT_WARNING = "no resident state service is live: using the offline O(1) file path";
+  const DISABLED_WARNING = "state service disabled (--no-service): using the offline file path";
+
+  const withTwoRoots = async (
+    label: string,
+    body: (input: {
+      readonly hostRoot: string;
+      readonly rootA: string;
+      readonly rootB: string;
+      readonly identityB: StateStoreIdentity;
+    }) => Promise<void> | void,
+  ): Promise<void> => {
+    const base = tempHostRoot(label);
+    try {
+      const hostRoot = join(base, "host");
+      const rootA = join(base, "root-a");
+      const rootB = join(base, "root-b");
+      for (const directory of [hostRoot, rootA, rootB]) {
+        mkdirSync(directory, { recursive: true, mode: 0o700 });
+        chmodSync(directory, 0o700);
+      }
+      const identityB = makeIdentity(rootB);
+      await body({ hostRoot, rootA, rootB, identityB });
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  };
+
+  test("a live foreign holder takes the file path with the absent-service warning and zero socket frames", async () => {
+    await withTwoRoots("arb-foreign", async ({ hostRoot, rootA, rootB, identityB }) => {
+      const compositionA = compositionForRoot(rootA, hostRoot);
+      const acquired = acquireStateServiceLock(createNodeServiceEdge(), compositionA.lockPath, {
+        token: "foreign-lock",
+        pid: process.pid,
+        processStartMs: observedOwnStartMs(),
+        buildId: compositionA.buildId,
+        acquiredAtMs: 1,
+        scope: daemonScopeDigest(rootA),
+      });
+      expect(acquired.state).toBe("acquired");
+      let exchanges = 0;
+      let offlineCalls = 0;
+      const composed = composeProductionStateStore({
+        identity: identityB,
+        hostRoot,
+        noService: false,
+        processId: 4_242,
+        processStartMs: 1,
+        buildId: compositionA.buildId,
+        environment: {},
+        serviceClientTransport: () => ({
+          exchange: () => {
+            exchanges += 1;
+            return [];
+          },
+        }),
+        offline: () => {
+          offlineCalls += 1;
+          return {} as never;
+        },
+      });
+      expect(composed.decision).toEqual({ kind: "file", warning: ABSENT_WARNING });
+      expect(exchanges).toBe(0);
+      expect(offlineCalls).toBe(1);
+      expect(rootB).not.toBe(rootA);
+    });
+  });
+
+  test("an own-root silent holder and a scope-less silent holder stay refused unavailable", async () => {
+    await withTwoRoots("arb-silent", async ({ hostRoot, rootA, identityB }) => {
+      const compositionA = compositionForRoot(rootA, hostRoot);
+      let exchanges = 0;
+      const exchange = () => ({
+        exchange: () => {
+          exchanges += 1;
+          return [];
+        },
+      });
+      for (const mode of ["own", "unknown"] as const) {
+        rmSync(compositionA.lockPath, { force: true });
+        const acquired = acquireStateServiceLock(createNodeServiceEdge(), compositionA.lockPath, {
+          token: `${mode}-lock`,
+          pid: process.pid,
+          processStartMs: observedOwnStartMs(),
+          buildId: compositionA.buildId,
+          acquiredAtMs: 1,
+          ...(mode === "own" ? { scope: daemonScopeDigest(rootA) } : {}),
+        });
+        expect(acquired.state).toBe("acquired");
+        let offlineCalls = 0;
+        const composed = composeProductionStateStore({
+          identity: identityB,
+          hostRoot,
+          noService: false,
+          processId: 4_242,
+          processStartMs: 1,
+          buildId: compositionA.buildId,
+          environment: {},
+          serviceClientTransport: () => exchange(),
+          offline: () => {
+            offlineCalls += 1;
+            return {} as never;
+          },
+        });
+        if (mode === "own") {
+          // The lock's scope names another root than identityB: file path.
+          expect(composed.decision).toEqual({ kind: "file", warning: ABSENT_WARNING });
+          expect(offlineCalls).toBe(1);
+        } else {
+          expect(composed.decision).toEqual({
+            kind: "unavailable",
+            code: "state.service.unavailable",
+          });
+          expect(offlineCalls).toBe(0);
+        }
+      }
+      // The invoking root's own silent holder is refused, never file-fallback.
+      rmSync(compositionA.lockPath, { force: true });
+      const identityA = makeIdentity(rootA);
+      acquireStateServiceLock(createNodeServiceEdge(), compositionA.lockPath, {
+        token: "own-a",
+        pid: process.pid,
+        processStartMs: observedOwnStartMs(),
+        buildId: compositionA.buildId,
+        acquiredAtMs: 1,
+        scope: daemonScopeDigest(rootA),
+      });
+      const ownA = composeProductionStateStore({
+        identity: identityA,
+        hostRoot,
+        noService: false,
+        processId: 4_242,
+        processStartMs: 1,
+        buildId: compositionA.buildId,
+        environment: {},
+        serviceClientTransport: () => exchange(),
+        offline: () => failingOfflineStore(identityA),
+      });
+      expect(ownA.decision).toEqual({
+        kind: "unavailable",
+        code: "state.service.unavailable",
+      });
+      let disabledOffline = 0;
+      const disabled = composeProductionStateStore({
+        identity: identityA,
+        hostRoot,
+        noService: true,
+        processId: 4_242,
+        processStartMs: 1,
+        buildId: compositionA.buildId,
+        environment: {},
+        serviceClientTransport: () => exchange(),
+        offline: () => {
+          disabledOffline += 1;
+          return {} as never;
+        },
+      });
+      expect(disabled.decision).toEqual({ kind: "file", warning: DISABLED_WARNING });
+      expect(disabledOffline).toBe(1);
+      expect(exchanges).toBeGreaterThan(0);
+    });
+  });
+
+  test("per-root status reports running only for the holder's own project root and omits pid otherwise", async () => {
+    await withTwoRoots("per-root-status", async ({ hostRoot, rootA, rootB }) => {
+      const compositionA = compositionForRoot(rootA, hostRoot);
+      const compositionB = compositionForRoot(rootB, hostRoot);
+      const observedStart = createNodeProcessPort().startTimeMs?.(process.pid) ?? 1;
+      const acquired = acquireStateServiceLock(createNodeServiceEdge(), compositionA.lockPath, {
+        token: "own-root-live",
+        pid: process.pid,
+        processStartMs: observedStart,
+        buildId: compositionA.buildId,
+        acquiredAtMs: 1,
+        scope: daemonScopeDigest(rootA),
+      });
+      expect(acquired.state).toBe("acquired");
+      const runtimeA = createStateServiceRuntime(compositionA);
+      const runtimeB = createStateServiceRuntime(compositionB);
+
+      const statusA = await runtimeA.status();
+      expect("data" in statusA).toBe(true);
+      if ("data" in statusA) {
+        expect(statusA.data.running).toBe(true);
+        expect(statusA.data.pid).toBe(process.pid);
+        expect(statusA.data.service).toEqual({ state: "running" });
+      }
+
+      const statusB = await runtimeB.status();
+      expect("data" in statusB).toBe(true);
+      if ("data" in statusB) {
+        expect(statusB.data.running).toBe(false);
+        expect(statusB.data.pid).toBeUndefined();
+        expect(statusB.data.service).toEqual({
+          state: "not-running",
+          next: "jaiship state service start",
+        });
+      }
+    });
   });
 });

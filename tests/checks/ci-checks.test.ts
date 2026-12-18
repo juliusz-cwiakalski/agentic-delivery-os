@@ -288,6 +288,59 @@ describe("vulnerability gate", () => {
     expect(evaluateReport(report, other)).toHaveLength(1);
   });
 
+  test("a non-zero audit exit with zero own vulnerability counts fails closed", () => {
+    const report = {
+      metadata: {
+        vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0 },
+      },
+      advisories: {},
+    };
+    const failures = validateVulnerabilities(ROOT, () => ({
+      status: 1,
+      stdout: JSON.stringify(report),
+      stderr: "",
+    }));
+    expect(failures.some((message) => message.includes("fails closed"))).toBe(true);
+  });
+
+  test("inner-shape drift with empty vulnerability counts and no advisories fails closed", () => {
+    const report = { metadata: { vulnerabilities: {} } };
+    const failures = validateVulnerabilities(ROOT, () => ({
+      status: 1,
+      stdout: JSON.stringify(report),
+      stderr: "",
+    }));
+    expect(failures.some((message) => message.includes("fails closed"))).toBe(true);
+  });
+
+  test("a parsed moderate-only non-zero audit report is accepted", () => {
+    const report = {
+      metadata: {
+        vulnerabilities: { info: 0, low: 1, moderate: 2, high: 0, critical: 0 },
+      },
+      advisories: {
+        "1": { severity: "moderate", module_name: "pkg", title: "moderate issue" },
+      },
+    };
+    expect(
+      validateVulnerabilities(ROOT, () => ({
+        status: 1,
+        stdout: JSON.stringify(report),
+        stderr: "",
+      })),
+    ).toEqual([]);
+  });
+
+  test("unparseable audit output fails closed", () => {
+    const failures = validateVulnerabilities(ROOT, () => ({
+      status: 1,
+      stdout: "not json at all",
+      stderr: "audit failed",
+    }));
+    expect(failures.some((message) => message.includes("not JSON"))).toBe(true);
+    expect(failures.some((message) => message.includes("fails closed"))).toBe(true);
+  });
+
   test("an expired acceptance is dropped at load time", () => {
     const directory = mkdtempSync(join(tmpdir(), "vuln-accepted-"));
     try {

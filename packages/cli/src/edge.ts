@@ -4243,6 +4243,32 @@ export type DoctorComposition = {
   readonly readActionState?: () => DoctorStateStoresRead;
   /** The per-run owner-hold reader supplied by the production composition. */
   readonly readOwnerHold?: () => OwnerHoldFact;
+  /** The shared read-only state-service verdict reader (GH-542 API-4). */
+  readonly readStateService?: () =>
+    | Promise<
+        | {
+            readonly service?: {
+              readonly state: "running" | "not-running";
+              readonly next?: string;
+            };
+            readonly shard?: {
+              readonly state: "migrated" | "not-migrated";
+              readonly next?: string;
+            };
+          }
+        | undefined
+      >
+    | {
+        readonly service?: {
+          readonly state: "running" | "not-running";
+          readonly next?: string;
+        };
+        readonly shard?: {
+          readonly state: "migrated" | "not-migrated";
+          readonly next?: string;
+        };
+      }
+    | undefined;
 };
 
 type DoctorLedgerSnapshot =
@@ -4450,64 +4476,77 @@ export const createDoctorCommandRuntime = (
         announcements: read.value.announcements,
       };
     },
-    readStateStores: (): DoctorStateStoresRead => {
-      const read = ledger();
-      if (!read.ok) {
-        return {
-          ok: false,
-          reason: doctorStateReason(read.error.code),
-          failureCode: read.error.code,
+    readStateStores: async (): Promise<DoctorStateStoresRead> => {
+      const readStoreFacts = (): DoctorStateStoresRead => {
+        const read = ledger();
+        if (!read.ok) {
+          return {
+            ok: false,
+            reason: doctorStateReason(read.error.code),
+            failureCode: read.error.code,
+          };
+        }
+        const base: DoctorStateStoresRead = {
+          ok: true,
+          verifiedEmpty: read.value.evidence?.verifiedEmpty ?? false,
+          recordCount: read.value.evidence?.recordCount ?? 0,
+          stores: [
+            {
+              name: "delivery",
+              verdict: read.value.evidence?.verifiedEmpty === true ? "verified-empty" : "valid",
+            },
+          ],
         };
-      }
-      const base: DoctorStateStoresRead = {
-        ok: true,
-        verifiedEmpty: read.value.evidence?.verifiedEmpty ?? false,
-        recordCount: read.value.evidence?.recordCount ?? 0,
-        stores: [
-          {
-            name: "delivery",
-            verdict: read.value.evidence?.verifiedEmpty === true ? "verified-empty" : "valid",
-          },
-        ],
+        const retro = options.readRetroState?.();
+        if (retro !== undefined && !retro.ok) return retro;
+        const action = options.readActionState?.();
+        if (action !== undefined && !action.ok) return action;
+        if (retro === undefined && action === undefined) return base;
+        return {
+          ok: true,
+          verifiedEmpty:
+            base.verifiedEmpty &&
+            (retro === undefined || retro.verifiedEmpty) &&
+            (action === undefined || action.verifiedEmpty),
+          // All three stores share the delivery ledger (the reviewed PIN-4
+          // single-store decision); `base.recordCount` already includes their
+          // artifacts, so adding their counts would double-count them.
+          recordCount: base.recordCount,
+          stores: [
+            ...(base.stores ?? []),
+            ...(retro?.stores ??
+              (retro === undefined
+                ? []
+                : [
+                    {
+                      name: "retro-registry",
+                      verdict: retro.verifiedEmpty
+                        ? ("verified-empty" as const)
+                        : ("valid" as const),
+                    },
+                  ])),
+            ...(action?.stores ??
+              (action === undefined
+                ? []
+                : [
+                    {
+                      name: "action-registry",
+                      verdict: action.verifiedEmpty
+                        ? ("verified-empty" as const)
+                        : ("valid" as const),
+                    },
+                  ])),
+          ],
+        };
       };
-      const retro = options.readRetroState?.();
-      if (retro !== undefined && !retro.ok) return retro;
-      const action = options.readActionState?.();
-      if (action !== undefined && !action.ok) return action;
-      if (retro === undefined && action === undefined) return base;
+      const storeFacts = readStoreFacts();
+      if (!storeFacts.ok || options.readStateService === undefined) return storeFacts;
+      const serviceFacts = await options.readStateService();
+      if (serviceFacts === undefined) return storeFacts;
       return {
-        ok: true,
-        verifiedEmpty:
-          base.verifiedEmpty &&
-          (retro === undefined || retro.verifiedEmpty) &&
-          (action === undefined || action.verifiedEmpty),
-        // All three stores share the delivery ledger (the reviewed PIN-4
-        // single-store decision); `base.recordCount` already includes their
-        // artifacts, so adding their counts would double-count them.
-        recordCount: base.recordCount,
-        stores: [
-          ...(base.stores ?? []),
-          ...(retro?.stores ??
-            (retro === undefined
-              ? []
-              : [
-                  {
-                    name: "retro-registry",
-                    verdict: retro.verifiedEmpty ? ("verified-empty" as const) : ("valid" as const),
-                  },
-                ])),
-          ...(action?.stores ??
-            (action === undefined
-              ? []
-              : [
-                  {
-                    name: "action-registry",
-                    verdict: action.verifiedEmpty
-                      ? ("verified-empty" as const)
-                      : ("valid" as const),
-                  },
-                ])),
-        ],
+        ...storeFacts,
+        ...(serviceFacts.service === undefined ? {} : { service: serviceFacts.service }),
+        ...(serviceFacts.shard === undefined ? {} : { shard: serviceFacts.shard }),
       };
     },
     ...(options.readOwnerHold === undefined ? {} : { readOwnerHold: options.readOwnerHold }),

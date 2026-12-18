@@ -164,7 +164,7 @@ describe("TC-CONFORM-006 the both-directions proof is non-vacuous", () => {
   test("a coverage row for an unmounted family fails in the reverse direction", () => {
     withTempTree((root) => {
       const coverage = readCoverage(root);
-      writeCoverage(root, { ...coverage, commands: [...coverage.commands, "doctor"] });
+      writeCoverage(root, { ...coverage, commands: [...coverage.commands, "config"] });
       expect(
         runHelpGuideCoverage(root).some((failure) =>
           failure.detail.includes("inventory names a non-prompt-required command"),

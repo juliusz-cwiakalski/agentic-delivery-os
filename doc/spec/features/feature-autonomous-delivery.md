@@ -6,13 +6,13 @@ ados_distribution: internal
 id: SPEC-AUTONOMOUS-DELIVERY
 status: Current
 created: 2026-07-07
-last_updated: 2026-12-07
+last_updated: 2026-12-16
 owners: ["engineering"]
 service: delivery-os
 summary: "The unattended delivery neighborhood of the lifecycle: the two autonomous modes (Mode A — autonomous CEO loop; Mode B — manual batch), the delivery-script set declared by scripts/install.sh (opencode-session.sh, deliver-ticket.sh, lib/dispatch-authority.sh, batch-deliver.sh, ceo-loop.sh, pm-liveness.sh, lint-commit-range.sh), the AI-vs-script split, and the behavioral invariants (INV-DM-1..6) that keep unattended delivery converging instead of burning tokens. Mode A has two equivalent operator surfaces: the typed `jaiship loop start|stop|status|log|reset` family, a composition profile over the delivered supervision engine, and the retained `scripts/ceo-loop.sh` fallback. Liveness is multi-signal: recursive session-tree message traffic (parent_id traversal of the current message store; opencode 1.19.3 keeps messages in message and parts in part, while session_message is a legacy table that is empty on the reference store) PLUS git/worktree activity; a race-free delivering marker tells ceo-loop.sh the CEO is blocked on a delivery, while the typed loop reads the delivered dispatch/daemon lane records as its corroborator. deliver-ticket.sh does not merge. Since GH-148, deliver-ticket.sh and batch-deliver.sh are platform-aware: they auto-detect GitHub vs GitLab (env override > git remote > glab auth > default github) and route tracker/MR operations through a dispatch seam with JSON normalization, so GitLab deliveries report accurate results and populated PR URLs; ceo-loop.sh is unchanged (it delegates delivery and merges, so needs no platform detection)."
 links:
-  related_changes: ["GH-435", "GH-142", "GH-108", "GH-146", "GH-148", "GH-150", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-242", "GH-239", "GH-280", "GH-286", "GH-288", "GH-268", "GH-313", "GH-293", "GH-348", "GH-354", "GH-365", "GH-386", "GH-412", "GH-413", "GH-416", "GH-418", "GH-436"]
-  decisions: ["TDR-0002", "TDR-0056", "TDR-0057", "TDR-0058"]
+  related_changes: ["GH-435", "GH-142", "GH-108", "GH-146", "GH-148", "GH-150", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-242", "GH-239", "GH-280", "GH-286", "GH-288", "GH-268", "GH-313", "GH-293", "GH-348", "GH-354", "GH-365", "GH-386", "GH-412", "GH-413", "GH-416", "GH-418", "GH-436", "GH-542"]
+  decisions: ["TDR-0002", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0095"]
   guides:
     - "doc/guides/delivery-modes.md"
     - "doc/guides/autonomous-batch-delivery.md"
@@ -143,11 +143,22 @@ Autonomous Delivery is the unattended neighborhood of the delivery lifecycle: it
   carries the additive evidence-level `providers.evidence.ownerHold` member in
   its digest, and `queue list`, `queue plan`, `lanes`, and `queue watch` report
   the hold on their own production surfaces.
-  `doctor`, when
-  a `DoctorComposition` is supplied (the command-runtime/test-harness layer; the
-  production composer supplies none today), keeps the provider check `ok` with
-  the `owner-hold` annotation reason and an appended bounded detail. There is
-  **no** new park cause, state record
+  `doctor` is mounted in production as the forty-third and last
+  prompt-required family with the complete `DoctorComposition`, including the
+  owner-hold reader and the shared state-service verdict reader, so its provider
+  check stays `ok` with the `owner-hold` annotation reason and an appended
+  bounded detail while its state check reports the per-root resident state
+  service running fact and shard facts from one shared read-only full-depth
+  verdict read and names the start or migrate fix. That reported depth is two
+  constant-time byte digests over bytes as read through one core FNV-1a digest,
+  and a reported read over an 8 MiB migrated store completes within 1,000 ms;
+  the daemon runtime binds its store to the ensured service before its first
+  record so no process writes a root offline beside a live service of that root
+  (TDR-0095 C-10, D-1.9, D-2.2), and the service lock's liveness is one identity
+  rule — live only when the pid is alive and the recorded process start time is
+  the live process's own, any other record stale and replaced at the next
+  acquire. This hold adds **no** new
+  park cause, state record
   kind, seventh queue-ready condition, tenth status section, status reason,
   doctor verdict, doctor summary count, or doctor condition; `queue ready` is
   unchanged and does not report the hold; a mid-flight session is not killed.
@@ -300,6 +311,10 @@ The guiding principle is the **AI-vs-script split**: the expensive, stateless, j
 | CI guard | Mutation sandbox | `scripts/.tests/test-delivery-mutation-sandbox.sh` breaks the result emission in a temp copy and asserts the harness fails on `TC-DT-SF-12` while the unmutated copy passes and no tracked file changes |
 
 ## Operational & Support
+
+### PR-gate host verification for daemon and state-service upgrades
+
+When a change alters the daemon unit or the resident state service lifecycle, host verification of the install-to-daemon-restart chain is an answered CEO-owned PR-gate host verification action under delegated autonomous authority — a delegated CEO action at the PR gate, not a human wait. After the PR is ready, at a quiet window the CEO builds and installs the PR-head candidate, confirms `state service status` reports `running=true` and `shards=migrated` without manual start, restarts the daemon unit on the new build and confirms the service runs on it with the daemon storing through the ensured service before its first record (no offline append beside the live service; TDR-0095 C-10, D-1.9) and the lock liveness following the one identity rule (pid alive and recorded process start time the live process's own; any other record stale, replaced at the next acquire, answer noop on stop and never signalled); stops the daemon in `drain` and `immediate` modes with an in-flight lane confirming the service stops cleanly while the lane keeps running, observes the cross-project check with a daemon and its service live for one project (a read-only command in a second project answers on the file path behind the one warning line and not `state.service.unavailable`, the served project's command answers over the socket with no warning, the second project's `state service status` and `install status` report the service not running and its doctor reports `state.service-not-running` with its existing fix hint, and the second project's daemon start is refused with the named conflict while the first service is untouched), records the observed command output as PR/change evidence, and restores the prior install on failure. The PM keeps the action visible at the PR gate until the observed host evidence lands; in-repo post-install and daemon-lifecycle tests remain the runnable in-repo evidence and are never claimed as host proof.
 
 ### Configuration
 

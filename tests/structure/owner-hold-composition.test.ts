@@ -2,9 +2,10 @@
  * TC-HOLDEDGE-001/002 + TC-HOLDNEG-003 (GH-280) — the production composition
  * supplies one per-pass owner-hold fact to the queue, lanes, claim, watch,
  * dispatch, and status surfaces; a removed supply changes behaviour; and core
- * stays ambient-free. The doctor fact carriage is proven at the command-runtime
- * layer only: no production `DoctorComposition` exists (D20). The production
- * resident daemon is deliberately not a claim source (GAP-T7/D14).
+ * stays ambient-free. The production composer now supplies the `DoctorComposition`
+ * with `readOwnerHold` and `readStateService`; the doctor fact carriage is proven
+ * at the command-runtime layer. The production resident daemon is deliberately
+ * not a claim source (GAP-T7/D14).
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -113,6 +114,8 @@ describe("TC-HOLDEDGE-001 the queue composition supplies the fact to every CLI s
     expect(production).toContain("resolveOwnerHoldFact({");
     expect(production).toContain("readOwnerHoldMarker(");
     expect(production).toContain("readOwnerHold,");
+    // GH-542 API-4: the doctor composition receives the owner-hold and state-service facts
+    expect(production).toContain("readStateService: async () => {");
     // GH-347 DEC-1: the dispatch mount passes the fact to the atomic claim
     expect(production).toContain("ownerHold: readOwnerHold(),");
     const mcpServe = readFileSync(join(ROOT, "packages/mcp/src/serve.ts"), "utf8");
