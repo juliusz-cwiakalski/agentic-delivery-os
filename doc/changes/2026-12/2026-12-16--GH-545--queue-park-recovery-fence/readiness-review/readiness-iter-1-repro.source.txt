@@ -1,0 +1,215 @@
+// DoR round-1 reproduction of GH-545's reported facts on the base tree (scratch, git-ignored).
+// A passing assertion here means the ticket's base behaviour was reproduced.
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  createNodeStateEdge,
+  createStateStore,
+} from "../../../../../../packages/core/src/state/index";
+import {
+  declareQueueEntry,
+  queueParkRecordKey,
+  readQueueIncidents,
+  readQueueParks,
+  recoverQueueParks,
+} from "../../../../../../packages/core/src/app/index";
+import { evaluateParkRecord, createParkRecord } from "../../../../../../packages/core/src/domain/index";
+import {
+  STATE_SCHEMA_VERSION,
+  QUEUE_PARK_RECORD_KIND,
+  type QueueParkRecord,
+} from "../../../../../../packages/core/src/contracts/index";
+
+const REF = "GH-545";
+const REPO = "repo-alpha";
+const identityFor = (root: string) => ({
+  level: "local" as const,
+  workspaceId: "default",
+  fenceNamespace: "cli",
+  schemaVersion: STATE_SCHEMA_VERSION,
+  stateDirectory: root,
+});
+const open = (root: string, waitMs?: number) =>
+  createStateStore(identityFor(root), {
+    driver: "jsonl",
+    edge: createNodeStateEdge(),
+    ...(waitMs === undefined ? {} : { fenceWaitMs: waitMs }),
+  });
+const makeRoot = (label: string) => mkdtempSync(join(tmpdir(), `gh545-dor-${label}-`));
+
+const seedShardAndPark = (root: string, overrides: Partial<QueueParkRecord> = {}) => {
+  const store = open(root);
+  const shard = store.acquireFence("seed-shard", "GH-1");
+  if (!shard.ok) throw new Error(`shard fence ${shard.error.code}`);
+  const seeded = store.append(shard.value.handle, {
+    kind: "phase.transition",
+    recordKey: "phase.transitions:GH-1",
+    payload: { changeRef: "GH-1" },
+    workItemRef: "GH-1",
+  });
+  store.releaseFence(shard.value.handle);
+  if (!seeded.ok) throw new Error(`shard seed ${seeded.error.code}`);
+  const entry = declareQueueEntry(store, {
+    ref: REF,
+    repository: REPO,
+    repositoryRoot: "/work/repo-alpha",
+    priority: 1,
+    recordedAt: "2026-12-15T06:00:00Z",
+    fenceToken: "seed-entry",
+  });
+  if (!entry.ok) throw new Error("entry seed");
+  const nowMs = Date.now();
+  const park: QueueParkRecord = {
+    ...createParkRecord({
+      ref: REF,
+      repository: REPO,
+      cause: "provider-window",
+      condition: { type: "provider-window", expiresAt: new Date(nowMs - 60_000).toISOString() },
+      recheckMs: 60_000,
+      evaluatedAt: new Date(nowMs - 120_000).toISOString(),
+      recordedAt: "2026-12-15T06:00:00Z",
+    }),
+    ...overrides,
+  };
+  const handle = store.acquireFence("seed-park");
+  if (!handle.ok) throw new Error(`park fence ${handle.error.code}`);
+  const appended = store.append(handle.value.handle, {
+    kind: QUEUE_PARK_RECORD_KIND,
+    recordKey: queueParkRecordKey(REF),
+    payload: park as never,
+  });
+  store.releaseFence(handle.value.handle);
+  if (!appended.ok) throw new Error(`park seed ${appended.error.code}`);
+  return park;
+};
+
+describe("GH-545 ticket reproduction on base", () => {
+  test("R1 no-arg acquireFence on a sharded root holds no group fence", () => {
+    const root = makeRoot("r1");
+    try {
+      seedShardAndPark(root);
+      const first = open(root, 0);
+      const second = open(root, 0);
+      const held = first.acquireFence("writer-a");
+      expect(held.ok).toBe(true);
+      // Ticket: a capability handle without the group store fence -> status is not held.
+      expect(first.fenceStatus().held).toBe(false);
+      // Ticket root cause: a competing no-arg acquisition succeeds while the first is "held".
+      const competitor = second.acquireFence("writer-b");
+      expect(competitor.ok).toBe(true);
+      if (competitor.ok) second.releaseFence(competitor.value.handle);
+      first.releaseFence(held.value.handle);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("R2 a clear-observed marker with a clear condition evaluates stuck", () => {
+    const nowMs = Date.parse("2026-12-15T10:12:42Z");
+    const record: QueueParkRecord = {
+      ...createParkRecord({
+        ref: REF,
+        repository: REPO,
+        cause: "provider-window",
+        condition: { type: "provider-window", expiresAt: "2026-12-15T10:00:00Z" },
+        recheckMs: 60_000,
+        evaluatedAt: "2026-12-15T10:11:25Z",
+        recordedAt: "2026-12-15T10:11:25Z",
+      }),
+      recoveryState: "clear-observed",
+      clearObservedAt: "2026-12-15T10:11:25.523Z",
+    };
+    const evaluation = evaluateParkRecord(record, nowMs, {
+      providerAvailable: true,
+      leaseHeldRepositories: [],
+    });
+    expect(evaluation.state).toBe("stuck");
+  });
+
+  test("R3 an orphaned clear-observed marker stays stuck on the next pass", () => {
+    const root = makeRoot("r3");
+    try {
+      const park = seedShardAndPark(root, {
+        recoveryState: "clear-observed",
+        clearObservedAt: new Date(Date.now() - 30_000).toISOString(),
+      });
+      expect(park.recoveryState).toBe("clear-observed");
+      const store = open(root);
+      const pass = recoverQueueParks(store, {
+        nowIso: new Date().toISOString(),
+        nowMs: Date.now(),
+        context: { providerAvailable: true, leaseHeldRepositories: [] },
+        fenceToken: "dor-pass",
+      });
+      expect(pass.ok).toBe(true);
+      if (pass.ok) {
+        expect(pass.value.recovered).toEqual([]);
+        expect(pass.value.stuck).toEqual([REF]);
+      }
+      const parks = readQueueParks(store);
+      expect(parks.ok).toBe(true);
+      if (parks.ok) expect(parks.records.at(-1)?.recoveryState).toBe("clear-observed");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test(
+    "R4 two concurrent offline passes on one sharded root leave a torn/orphan/duplicate outcome",
+    async () => {
+      const anomalies: Record<string, number> = {};
+      const rounds = 24;
+      for (let round = 0; round < rounds; round += 1) {
+        const root = makeRoot(`r4-${round}`);
+        try {
+          seedShardAndPark(root);
+          const startAt = Date.now() + 350;
+          const children = ["a", "b"].map((name) =>
+            Bun.spawn({
+              cmd: [process.execPath, join(import.meta.dir, "child.ts"), root, String(startAt), `pass-${name}`],
+              stdout: "pipe",
+              stderr: "pipe",
+            }),
+          );
+          const outputs: string[] = [];
+          for (const child of children) {
+            const text = await new Response(child.stdout).text();
+            await child.exited;
+            outputs.push(text.trim());
+          }
+          const results = outputs.map((text) => {
+            try {
+              return JSON.parse(text) as Record<string, unknown>;
+            } catch {
+              return { ok: false, kind: "process", code: "unparsable", raw: text.slice(0, 200) };
+            }
+          });
+          const store = open(root);
+          const parks = readQueueParks(store);
+          const incidents = readQueueIncidents(store);
+          const states = parks.ok ? parks.records.map((record) => record.recoveryState) : ["read-failed"];
+          const incidentCount = incidents.ok ? incidents.records.length : -1;
+          const recoveredReports = results.filter((r) => Array.isArray(r.recovered) && (r.recovered as string[]).length > 0).length;
+          const failed = results.filter((r) => r.ok !== true);
+          const markers = states.filter((s) => s === "clear-observed").length;
+          const recovered = states.filter((s) => s === "recovered").length;
+          let anomaly = "clean";
+          if (failed.length > 0) anomaly = `pass-failed:${String(failed[0]?.code)}`;
+          else if (recoveredReports !== 1) anomaly = `recovered-reported-${recoveredReports}x`;
+          else if (markers !== 1 || recovered !== 1 || incidentCount !== 1)
+            anomaly = `history-markers-${markers}-recovered-${recovered}-incidents-${incidentCount}`;
+          anomalies[anomaly] = (anomalies[anomaly] ?? 0) + 1;
+          if (round === 0 || anomaly !== "clean") console.log(`round ${round}: ${anomaly} :: ${outputs.join(" | ")}`);
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }
+      console.log("R4 tally", JSON.stringify(anomalies));
+      // The ticket reports a non-atomic pass; at least one of the rounds must show it on base.
+      expect(Object.keys(anomalies).some((k) => k !== "clean")).toBe(true);
+    },
+    180_000,
+  );
+});

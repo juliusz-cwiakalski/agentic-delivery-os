@@ -8,8 +8,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import {
   compactContract,
   emitContractDocument,
+  type ImpactFacts,
   LINT_CHANGE_FAILURE_CODES,
   LINT_CHANGE_GATE_SET,
+  LINT_CHANGE_WARNING_KINDS,
   type LintChangeOutcome,
   lintChange,
   parseContractValue,
@@ -216,6 +218,128 @@ describe("TC-LINT-005 canonical, budget, duplicate, reference and provenance cod
     const cleanOutcome = lintChange(clean.runtime, CHANGE_REF);
     clean.dispose();
     expect(cleanOutcome.ok).toBe(true);
+  });
+});
+
+const IMPACT_SOURCE = "packages/core/src/domain/impact-scan.ts";
+const IMPACT_PIN = "tests/behaviour/contract-write-refusals.test.ts";
+const IMPACT_IDENTIFIER = "impactLintSymbol";
+
+const lintImpactFacts = (): ImpactFacts => ({
+  sourceText: (path) =>
+    path === IMPACT_SOURCE ? `export const ${IMPACT_IDENTIFIER} = 1;\n` : undefined,
+  referencesOf: (identifiers) =>
+    identifiers.includes(IMPACT_IDENTIFIER)
+      ? [{ path: IMPACT_PIN, identifier: IMPACT_IDENTIFIER }]
+      : [],
+});
+
+const impactContract = (
+  mutate: (value: Record<string, unknown>) => void = () => undefined,
+): string => {
+  const value = baseValue();
+  const work = value.work as { phases: Record<string, unknown>[] };
+  const phase = work.phases[0];
+  if (phase === undefined) throw new Error("the lint fixture declares no phase");
+  phase.paths = [IMPACT_SOURCE];
+  mutate(value);
+  return canonical(value);
+};
+
+describe("TC-03 GH-544 lint change step 4 reports undeclared pins and clears declared or answered ones", () => {
+  test("an undeclared pin fails step 4 with the pinning file and linking identifier", async () => {
+    const target = createHarness({
+      contract: impactContract(),
+      diff: [IMPACT_SOURCE],
+      impact: lintImpactFacts(),
+    });
+    harness = target;
+    const bytesBefore = target.contractBytes();
+    const outcome = lintChange(target.runtime, CHANGE_REF);
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) throw new Error("the undeclared impact pin passed");
+    expect(outcome.code).toBe("change.impact.undeclared");
+    expect(outcome.field).toBe(IMPACT_PIN);
+    expect(outcome.detail).toContain(IMPACT_SOURCE);
+    expect(outcome.detail).toContain(IMPACT_IDENTIFIER);
+    const report = outcome.report;
+    if (report === undefined) throw new Error("the refusal carries no report");
+    expect(report.reachedStep).toBe("paths");
+    expect(report.steps.map((step) => step.id)).toEqual([...CONTRACT_LINT_STEP_IDS]);
+    expect(report.findings).toEqual([
+      {
+        code: "change.impact.undeclared",
+        field: IMPACT_PIN,
+        identifier: IMPACT_IDENTIFIER,
+        detail: `the declared source path ${IMPACT_SOURCE} is referenced by ${IMPACT_PIN} through identifier ${IMPACT_IDENTIFIER}`,
+      },
+    ]);
+    expect(report.counts).toEqual({ "change.impact.undeclared": 1 });
+    expect(LINT_CHANGE_FAILURE_CODES).toContain("change.impact.undeclared");
+
+    const run = await target.run(["change", CHANGE_REF]);
+    expect(run.exitCode).toBe(1);
+    expect((run.envelope?.error as { readonly code?: unknown } | undefined)?.code).toBe(
+      "change.impact.undeclared",
+    );
+    expect(target.contractBytes()).toBe(bytesBefore);
+  });
+
+  test("declaring the pin in work, proofs.tests or goal.docs or answering it clears the finding", () => {
+    const variants: readonly [
+      string,
+      (value: Record<string, unknown>) => void,
+      readonly string[],
+    ][] = [
+      [
+        "work path",
+        (value) => {
+          const work = value.work as { phases: Record<string, unknown>[] };
+          work.phases[0] = { ...work.phases[0], paths: [IMPACT_SOURCE, IMPACT_PIN] };
+        },
+        [IMPACT_SOURCE, IMPACT_PIN],
+      ],
+      [
+        "proofs.tests",
+        (value) => {
+          const proofs = value.proofs as { tests: Record<string, unknown>[] };
+          proofs.tests[0] = { ...proofs.tests[0], path: IMPACT_PIN };
+        },
+        [IMPACT_SOURCE],
+      ],
+      [
+        "goal.docs",
+        (value) => {
+          (value.goal as Record<string, unknown>).docs = [IMPACT_PIN];
+        },
+        [IMPACT_SOURCE],
+      ],
+      [
+        "impactAnswers",
+        (value) => {
+          (value.work as Record<string, unknown>).impactAnswers = [
+            { path: IMPACT_PIN, reason: "the pinning test only asserts the existing symbol" },
+          ];
+        },
+        [IMPACT_SOURCE],
+      ],
+    ];
+    for (const [name, mutate, diff] of variants) {
+      const target = createHarness({
+        contract: impactContract(mutate),
+        diff,
+        impact: lintImpactFacts(),
+      });
+      try {
+        const outcome = lintChange(target.runtime, CHANGE_REF);
+        expect(outcome.ok, name).toBe(true);
+        if (outcome.ok) {
+          expect(outcome.report.steps[3]?.status, name).toBe("pass");
+        }
+      } finally {
+        target.dispose();
+      }
+    }
   });
 });
 
@@ -685,5 +809,169 @@ describe("TC-LINT-001 an unreadable milestone source is disclosed and applies no
     expect(unread.report.disclosures).toEqual([
       "the milestone source is unreadable; the milestone rule was not applied",
     ]);
+  });
+});
+
+describe("TC-14 GH-544 lint change reports corpus bounds as a non-gating change.impact.bounded warning", () => {
+  const noPinsFacts = (diagnostics?: {
+    readonly scannedFiles: number;
+    readonly truncated: boolean;
+    readonly skippedOversize: readonly string[];
+  }): ImpactFacts => ({
+    sourceText: (path) =>
+      path === IMPACT_SOURCE ? `export const ${IMPACT_IDENTIFIER} = 1;\n` : undefined,
+    referencesOf: () => [],
+    ...(diagnostics === undefined ? {} : { diagnostics: () => diagnostics }),
+  });
+
+  test("truncation and oversized corpus skips emit one non-gating warning keeping findings and steps", async () => {
+    expect(LINT_CHANGE_WARNING_KINDS).toContain("change.impact.bounded");
+    const variants: readonly [
+      string,
+      {
+        readonly scannedFiles: number;
+        readonly truncated: boolean;
+        readonly skippedOversize: readonly string[];
+      },
+      readonly string[],
+    ][] = [
+      [
+        "truncated",
+        { scannedFiles: 5000, truncated: true, skippedOversize: [] },
+        ["truncated", "5000"],
+      ],
+      [
+        "oversized",
+        { scannedFiles: 2, truncated: false, skippedOversize: ["tests/big.json", "doc/big.md"] },
+        ["tests/big.json", "doc/big.md"],
+      ],
+      [
+        "both",
+        { scannedFiles: 5000, truncated: true, skippedOversize: ["tests/big.json"] },
+        ["truncated", "tests/big.json"],
+      ],
+    ];
+    for (const [name, diagnostics, phrases] of variants) {
+      const target = createHarness({
+        contract: impactContract(),
+        diff: [IMPACT_SOURCE],
+        impact: noPinsFacts(),
+        diagnostics,
+      });
+      try {
+        const outcome = lintChange(target.runtime, CHANGE_REF);
+        expect(outcome.ok, name).toBe(true);
+        if (!outcome.ok) continue;
+        expect(outcome.report.reachedStep, name).toBe("measures");
+        expect(
+          outcome.report.steps.map((step) => step.id),
+          name,
+        ).toEqual([...CONTRACT_LINT_STEP_IDS]);
+        expect(outcome.report.findings, name).toEqual([]);
+        const warning = outcome.report.warnings.find(
+          (entry) => entry.kind === "change.impact.bounded",
+        );
+        expect(warning, name).toMatchObject({ kind: "change.impact.bounded", field: "work" });
+        for (const phrase of phrases) expect(String(warning?.detail), name).toContain(phrase);
+
+        const run = await target.run(["change", CHANGE_REF]);
+        expect(run.exitCode, name).toBe(0);
+        const data = run.envelope?.data as {
+          readonly verdict?: unknown;
+          readonly warnings?: readonly { readonly kind?: unknown }[];
+        };
+        expect(data.verdict, name).toBe("pass");
+        expect(
+          data.warnings?.some((entry) => entry.kind === "change.impact.bounded"),
+          name,
+        ).toBe(true);
+      } finally {
+        target.dispose();
+      }
+    }
+  });
+
+  test("diagnostics are lazy and skipped when no source path is scanned", () => {
+    let calls = 0;
+    const facts: ImpactFacts = {
+      sourceText: () => undefined,
+      referencesOf: () => [],
+      diagnostics: () => {
+        calls += 1;
+        return { scannedFiles: 2, truncated: true, skippedOversize: ["tests/big.json"] };
+      },
+    };
+    const target = createHarness({
+      contract: canonical(baseValue()),
+      impact: facts,
+    });
+    try {
+      const outcome = lintChange(target.runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      expect(calls).toBe(0);
+      expect(outcome.report.warnings.some((entry) => entry.kind === "change.impact.bounded")).toBe(
+        false,
+      );
+    } finally {
+      target.dispose();
+    }
+  });
+
+  test("the bounds warning uses the shared helper and injected corpus file cap", () => {
+    const facts: ImpactFacts = {
+      sourceText: (path) =>
+        path === IMPACT_SOURCE ? `export const ${IMPACT_IDENTIFIER} = 1;\n` : undefined,
+      referencesOf: () => [],
+      corpusFileCap: 1234,
+      diagnostics: () => ({
+        scannedFiles: 1234,
+        truncated: true,
+        skippedOversize: ["tests/big.json"],
+      }),
+    };
+    const target = createHarness({
+      contract: impactContract(),
+      diff: [IMPACT_SOURCE],
+      impact: facts,
+    });
+    try {
+      const outcome = lintChange(target.runtime, CHANGE_REF);
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      const warning = outcome.report.warnings.find(
+        (entry) => entry.kind === "change.impact.bounded",
+      );
+      expect(String(warning?.detail)).toContain("1234-file cap");
+      expect(String(warning?.detail)).toContain("tests/big.json");
+      expect(String(warning?.detail)).not.toContain("5000");
+    } finally {
+      target.dispose();
+    }
+  });
+
+  test("clean or absent diagnostics emit no change.impact.bounded warning", () => {
+    for (const [name, diagnostics] of [
+      ["clean", { scannedFiles: 2, truncated: false, skippedOversize: [] }],
+      ["absent", undefined],
+    ] as const) {
+      const target = createHarness({
+        contract: impactContract(),
+        diff: [IMPACT_SOURCE],
+        impact: noPinsFacts(),
+        ...(diagnostics === undefined ? {} : { diagnostics }),
+      });
+      try {
+        const outcome = lintChange(target.runtime, CHANGE_REF);
+        expect(outcome.ok, name).toBe(true);
+        if (!outcome.ok) continue;
+        expect(
+          outcome.report.warnings.some((entry) => entry.kind === "change.impact.bounded"),
+          name,
+        ).toBe(false);
+      } finally {
+        target.dispose();
+      }
+    }
   });
 });
