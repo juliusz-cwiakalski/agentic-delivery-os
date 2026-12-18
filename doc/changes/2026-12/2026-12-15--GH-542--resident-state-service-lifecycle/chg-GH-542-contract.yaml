@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-542"
-revision: 51
+revision: 52
 generatedBy: "contract set@0.1.0"
 title: "Own the resident state service lifecycle from the daemon, report it through the production doctor, and migrate once with a verified backup"
 kind: "fix"
@@ -935,6 +935,7 @@ work:
     - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "existing test; unaffected"}
     - {path: "tests/structure/supervision-nonregression.test.ts", reason: "existing test; unaffected"}
     - {path: "tests/types/daemon-protocol.type-test.ts", reason: "existing test; unaffected"}
+    - {path: "tests/structure/contract-production-composition.test.ts", reason: "base GH-544 test pin on GH-542-declared packages/cli/src/production.ts; not touched by GH-542"}
 flags:
   active: ["contract", "environment-bound", "first-of-a-kind", "thin-coverage", "security", "data", "irreversible", "protected-path"]
   removed: []
