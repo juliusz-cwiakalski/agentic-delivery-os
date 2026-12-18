@@ -6413,3 +6413,156 @@ describe("GH-544 TC-07 the current-truth pages state the write-time impact scan 
     }
   });
 });
+
+/**
+ * GH-545 — the four reconciled current-truth pages state the sharded group-store
+ * fence versus the explicit shard-local fence, clear-observed clear-condition
+ * recovery preserving `clearObservedAt` without a second marker, the not-clear
+ * stuck finding and claim refusal, and production dispatch recovery before any
+ * session so a second dispatch does not fail `queue.park-condition-stuck`.
+ */
+type Gh545Row = {
+  readonly page: string;
+  readonly stale: readonly string[];
+  readonly required: readonly string[];
+};
+
+const GH545_PAGES = [
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-peak-pausing.md",
+  "doc/spec/features/feature-dispatch-engine.md",
+] as const;
+
+const GH545_ROWS: readonly Gh545Row[] = [
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    stale: [
+      "so a writer resolves its shard by pure path derivation and never takes a repository-wide fence",
+    ],
+    required: [
+      "a no-arg `acquireFence(token)` always holds the repository group-store fence at the root, including when a `changes/` shard container exists, while releasing the handle releases every held fence",
+      "On a sharded root the no-arg acquisition always holds the repository group-store fence at the root, including when a change shard exists, while an explicit `workItemRef` acquisition holds only that canonical change shard's fence; releasing the handle releases every held fence",
+      "A clear-observed marker re-evaluates its recorded condition immediately without the recheck delay: a cleared condition evaluates resumable and the next mutating recovery pass appends the recovered record and a `park-auto-recovery` incident directly, preserving `clearObservedAt` and appending no second marker, while a not-clear marker stays stuck with the report-only finding and `queue.park-condition-stuck` claim refusal",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-scheduling-engine.md",
+    stale: [
+      "A marker without a later `recovered` record is the stuck class",
+      "An active park is re-evaluated only once the recheck interval",
+    ],
+    required: [
+      "An active park in `parked` state is re-evaluated only once the recheck interval recorded on that park has elapsed since the last evaluation",
+      "A durable `clear-observed` marker re-evaluates its recorded condition immediately without the recheck delay — a cleared condition evaluates resumable and a not-clear condition evaluates stuck — and an unrecovered clear-observed park remains active occupancy in `activeParkRecords` until recovery lands.",
+      "a pass over a clear-observed record whose condition is clear completes it directly with the `recovered` record and the `park-auto-recovery` incident, preserving the recorded `clearObservedAt` and appending no second marker",
+      "A clear-observed marker whose recorded condition is not clear is the stuck class: a report-only finding on reads at exit 0 and a `queue.park-condition-stuck` refusal on a claim at exit 1.",
+      "an expired standing park the pass cannot recover (a not-clear clear-observed marker or a failed recovery append) refuses the run as a classified failure",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-peak-pausing.md",
+    stale: [
+      "the clear-observed marker, the recovered record, and the `park-auto-recovery` incident",
+      "An expired park the pass cannot recover refuses the run before any session exists",
+    ],
+    required: [
+      "`recoverQueueParks`, the same pass the queue-mutation paths invoke: a parked park keeps the clear-observed marker then the recovered record and the `park-auto-recovery` incident, while a clear-condition clear-observed marker completes directly with its recovered record and incident, preserving `clearObservedAt` and appending no second marker",
+      "a second dispatch does not fail `queue.park-condition-stuck` once the marker has recovered",
+      "An expired park the pass cannot recover — a clear-observed marker whose condition is not clear, or a recovery append that fails — still refuses the run before any session exists with a classified `queue.park-condition-stuck` failure, no new episode, and no park written",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    stale: [
+      "an unrecoverable park refuses the run before any session exists with its classified failure",
+    ],
+    required: [
+      "a parked park lands the clear-observed marker then the recovered record and the `park-auto-recovery` incident, while a clear-condition clear-observed marker completes directly with its recovered record and incident, preserving `clearObservedAt` and appending no second marker",
+      "so a second dispatch does not fail `queue.park-condition-stuck` once the marker has recovered",
+      "a not-clear or refused park still refuses the run before any session exists with its classified `queue.park-condition-stuck` failure",
+    ],
+  },
+];
+
+export const gh545Violations = (
+  rows: readonly Gh545Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH545_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-545 page set is not the declared four");
+  }
+  for (const row of rows) {
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-545 the reconciled pages state the group-store fence and clear-observed recovery", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the four declared pages are reconciled in both directions", () => {
+    expect(gh545Violations(GH545_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every stale arm fails by name", () => {
+    expect(gh545Violations(GH545_ROWS.slice(0, 3), pageText).join("\n")).toContain(
+      "is not the declared four",
+    );
+    const failures: string[] = [];
+    for (const row of GH545_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh545Violations(GH545_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every required arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH545_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh545Violations(GH545_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});

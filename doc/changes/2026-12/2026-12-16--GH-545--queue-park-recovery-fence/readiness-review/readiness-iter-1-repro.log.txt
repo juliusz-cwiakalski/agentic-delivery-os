@@ -1,0 +1,37 @@
+bun test v1.4.4 (38afee6c8)
+
+doc/changes/2026-12/2026-12-16--GH-545--queue-park-recovery-fence/.local/dor-repro/repro.test.ts:
+round 0: pass-failed:state.store.torn :: {"ok":true,"recovered":["GH-545"],"stuck":[]} | {"ok":false,"kind":"state","code":"state.store.torn"}
+round 1: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":["GH-545"],"stuck":[]}
+round 2: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":["GH-545"],"stuck":[]}
+round 3: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":["GH-545"],"stuck":[]}
+round 4: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":["GH-545"],"stuck":[]}
+round 5: pass-failed:state.store.torn :: {"ok":true,"recovered":["GH-545"],"stuck":[]} | {"ok":false,"kind":"state","code":"state.store.torn"}
+round 6: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":[],"stuck":["GH-545"]}
+round 7: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":[],"stuck":["GH-545"]}
+round 8: pass-failed:state.store.torn :: {"ok":true,"recovered":["GH-545"],"stuck":[]} | {"ok":false,"kind":"state","code":"state.store.torn"}
+round 9: pass-failed:state.store.torn :: {"ok":true,"recovered":["GH-545"],"stuck":[]} | {"ok":false,"kind":"state","code":"state.store.torn"}
+round 10: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":["GH-545"],"stuck":[]}
+round 11: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":["GH-545"],"stuck":[]}
+round 12: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":["GH-545"],"stuck":[]}
+round 13: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":["GH-545"],"stuck":[]}
+round 14: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":["GH-545"],"stuck":[]}
+round 15: pass-failed:state.store.torn :: {"ok":true,"recovered":["GH-545"],"stuck":[]} | {"ok":false,"kind":"state","code":"state.store.torn"}
+round 16: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":["GH-545"],"stuck":[]}
+round 17: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":["GH-545"],"stuck":[]}
+round 18: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":["GH-545"],"stuck":[]}
+round 19: pass-failed:state.store.torn :: {"ok":true,"recovered":["GH-545"],"stuck":[]} | {"ok":false,"kind":"state","code":"state.store.torn"}
+round 20: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":["GH-545"],"stuck":[]}
+round 21: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":["GH-545"],"stuck":[]}
+round 22: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":["GH-545"],"stuck":[]}
+round 23: pass-failed:state.store.torn :: {"ok":false,"kind":"state","code":"state.store.torn"} | {"ok":true,"recovered":["GH-545"],"stuck":[]}
+R4 tally {"pass-failed:state.store.torn":24}
+
+ 4 pass
+ 0 fail
+ 11 expect() calls
+Ran 4 tests across 1 file. [10.38s]
+
+real	0m10,387s
+user	0m18,305s
+sys	0m2,027s

@@ -9,13 +9,20 @@
 import { describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readQueueParks } from "../../packages/core/src/app/index";
+import {
+  queueParkRecordKey,
+  readQueueIncidents,
+  readQueueParks,
+} from "../../packages/core/src/app/index";
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
+import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
+import { createNodeStateEdge, createStateStore } from "../../packages/core/src/state/index";
 import {
   createProductionQueueHarness,
   DEFAULT_MODE_PROVIDER_PROFILES_CONFIG,
   makeCheckout,
   makeHarnessHome,
+  PROVIDER_PROFILES_CONFIG,
   PROVIDER_PROFILES_CONFIG_FILE,
   removeHome,
 } from "../fixtures/queue/production/harness";
@@ -266,6 +273,145 @@ describe("GH-527 AC-05 production composition parses the weekday window and hono
         expect(parks.records.filter((park) => park.cause === "peak-window")).toHaveLength(0);
       },
       seams,
+    );
+  }, 30_000);
+});
+
+describe("GH-545 TC-05 production dispatch recovers an expired clear-observed peak-window park", () => {
+  test("the first dispatch recovers before any session and neither of two dispatches reports queue.park-condition-stuck", async () => {
+    await withComposition(
+      "gh545-prod-clear-observed",
+      PROVIDER_PROFILES_CONFIG,
+      async (harness) => {
+        expect((await harness.run(["queue", "add", "GH-413", "--json"])).exitCode).toBe(0);
+        const entry = harness.ledgerEntries().find((candidate) => candidate.ref === "GH-413");
+        const repository = entry?.repository ?? "github.com/owner/repo";
+        const identity = {
+          level: "local" as const,
+          workspaceId: "default",
+          fenceNamespace: "cli",
+          schemaVersion: STATE_SCHEMA_VERSION,
+          stateDirectory: harness.stateDirectory,
+        };
+        const seedStore = createStateStore(identity, {
+          driver: "jsonl",
+          edge: createNodeStateEdge(),
+        });
+        const park = {
+          schema: "delivery.queue.park.v1",
+          ref: "GH-413",
+          repository,
+          cause: "peak-window",
+          conditionType: "provider-window",
+          condition: { type: "provider-window", expiresAt: "2026-11-07T09:00:00.000Z" },
+          recheckMs: 60_000,
+          evaluatedAt: "2026-11-07T09:00:00.000Z",
+          recoveryState: "clear-observed",
+          clearObservedAt: "2026-11-07T09:00:00.000Z",
+          providerProfile: "delivery",
+          until: "2026-11-07T09:00:00.000Z",
+          graceDeadline: "2026-11-07T08:00:20.000Z",
+          windowEnd: "2026-11-07T09:00:00.000Z",
+          stoppedAt: "2026-11-07T08:00:20.000Z",
+          preservation: "preserved",
+          episodeId: "episode-old",
+          recordedAt: "2026-11-07T09:00:00.000Z",
+        };
+        const parkFence = seedStore.acquireFence("seed-park");
+        expect(parkFence.ok).toBe(true);
+        if (!parkFence.ok) return;
+        const parkAppend = seedStore.append(parkFence.value.handle, {
+          kind: "queue.park",
+          recordKey: queueParkRecordKey("GH-413"),
+          payload: park as never,
+        });
+        expect(parkAppend.ok).toBe(true);
+        seedStore.releaseFence(parkFence.value.handle);
+        // Create one canonical change shard so the state root is sharded.
+        const shardFence = seedStore.acquireFence("seed-shard", "GH-413");
+        expect(shardFence.ok).toBe(true);
+        if (!shardFence.ok) return;
+        const shardAppend = seedStore.append(shardFence.value.handle, {
+          kind: "phase.transition",
+          recordKey: "phase.transitions:GH-413",
+          payload: { changeRef: "GH-413" },
+          workItemRef: "GH-413",
+        });
+        expect(shardAppend.ok).toBe(true);
+        seedStore.releaseFence(shardFence.value.handle);
+
+        const spawnObservations: {
+          readonly latestState: string | undefined;
+          readonly recoveryIncidents: number;
+        }[] = [];
+        Object.defineProperty(harness.spawns, "push", {
+          configurable: true,
+          value: (...items: unknown[]) => {
+            const observer = createStateStore(identity, {
+              driver: "jsonl",
+              edge: createNodeStateEdge(),
+            });
+            const parksAtSpawn = readQueueParks(observer);
+            const incidentsAtSpawn = readQueueIncidents(observer);
+            spawnObservations.push({
+              latestState: parksAtSpawn.ok
+                ? parksAtSpawn.records[parksAtSpawn.records.length - 1]?.recoveryState
+                : undefined,
+              recoveryIncidents: incidentsAtSpawn.ok
+                ? incidentsAtSpawn.records.filter(
+                    (incident) => incident.type === "park-auto-recovery",
+                  ).length
+                : -1,
+            });
+            return Reflect.apply(Array.prototype.push, harness.spawns, items);
+          },
+        });
+
+        const first = await harness.run(["dispatch", "GH-413", "--json"]);
+        const firstEnvelope = first.envelope as
+          | {
+              readonly error?: { readonly code?: string };
+              readonly data?: { readonly error?: { readonly code?: string } };
+            }
+          | undefined;
+        expect(firstEnvelope?.error?.code).not.toBe("queue.park-condition-stuck");
+        expect(firstEnvelope?.data?.error?.code).not.toBe("queue.park-condition-stuck");
+        expect(harness.spawns.length).toBeGreaterThan(0);
+        expect(spawnObservations[0]?.latestState).toBe("recovered");
+        expect(spawnObservations[0]?.recoveryIncidents).toBe(1);
+
+        const reopened = createStateStore(identity, {
+          driver: "jsonl",
+          edge: createNodeStateEdge(),
+        });
+        const parks = readQueueParks(reopened);
+        expect(parks.ok).toBe(true);
+        if (parks.ok) {
+          const latest = parks.records[parks.records.length - 1];
+          expect(latest?.recoveryState).toBe("recovered");
+          expect(latest?.clearObservedAt).toBe("2026-11-07T09:00:00.000Z");
+          expect(
+            parks.records.filter((record) => record.recoveryState === "recovered"),
+          ).toHaveLength(1);
+        }
+        const incidents = readQueueIncidents(reopened);
+        expect(incidents.ok).toBe(true);
+        if (incidents.ok) {
+          expect(
+            incidents.records.filter((incident) => incident.type === "park-auto-recovery"),
+          ).toHaveLength(1);
+        }
+
+        const second = await harness.run(["dispatch", "GH-413", "--json"]);
+        const secondEnvelope = second.envelope as
+          | {
+              readonly error?: { readonly code?: string };
+              readonly data?: { readonly error?: { readonly code?: string } };
+            }
+          | undefined;
+        expect(secondEnvelope?.error?.code).not.toBe("queue.park-condition-stuck");
+        expect(secondEnvelope?.data?.error?.code).not.toBe("queue.park-condition-stuck");
+      },
     );
   }, 30_000);
 });

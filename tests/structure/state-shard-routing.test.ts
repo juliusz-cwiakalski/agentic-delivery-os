@@ -328,6 +328,8 @@ describe("AC-27 a shard is 0700/0600 and a widened shard refuses state.permissio
       expect(modeOf(shardLedger)).toBe(0o600);
 
       chmodSync(shard, 0o755);
+      const released = store.releaseFence(handle);
+      expect(released.ok).toBe(true);
       const reopened = openStore(root);
       const denied = append(reopened, acquire(reopened, "writer-2"), {
         kind: "commit.telemetry",
@@ -365,6 +367,8 @@ describe("AC-27 a shard is 0700/0600 and a widened shard refuses state.permissio
       if (shardLedger === undefined) return;
       chmodSync(shardLedger, 0o644);
 
+      const released = store.releaseFence(handle);
+      expect(released.ok).toBe(true);
       const reopened = openStore(root);
       const denied = append(reopened, acquire(reopened, "writer-2"), {
         kind: "commit.telemetry",

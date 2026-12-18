@@ -3236,11 +3236,13 @@ export type QueueParkRecoveryResult =
   | QueueLeaseFailure;
 
 /**
- * Mutating park pass: for every latest park whose condition evaluated clear,
- * append the durable clear-observed marker first, then attempt recovery with a
- * `park-auto-recovery` incident. If the recovery append is refused, the marker
- * persists and the pass returns `queue.park-condition-stuck`. Reads never call
- * this; a park seen only by a read is reported, never recovered.
+ * Mutating park pass: a clear-condition parked record appends the durable
+ * clear-observed marker, then the recovered record with a `park-auto-recovery`
+ * incident; a clear-observed record whose condition is clear appends the
+ * recovered record and incident directly without a second marker, preserving
+ * `clearObservedAt`. A not-clear marker stays stuck, and a refused recovery
+ * append reports the ref stuck while the prior marker remains latest. Reads
+ * never call this; a park seen only by a read is reported, never recovered.
  */
 export const recoverQueueParks = (
   store: StateStorePort,
@@ -3297,19 +3299,27 @@ export const recoverQueueParks = (
         continue;
       }
       if (evaluation?.state !== "resumable") continue;
-      const marker = clearObservedRecord(record, {
-        nowIso: request.nowIso,
-        nowMs: request.nowMs,
-      });
-      const markerWrite = appendLeaseRecords(store, acquired.value.handle, [
-        {
-          kind: QUEUE_PARK_RECORD_KIND,
-          recordKey: queueParkRecordKey(record.ref),
-          payload: marker as unknown as StateJsonValue,
-        },
-      ]);
-      if (!markerWrite.ok) return markerWrite;
-      const recovery = recoveredRecord(marker, {
+      // A record already in clear-observed skips a second marker and completes
+      // directly; a parked record records the marker first (GH-545 AC-03).
+      let recoveryBase = record;
+      let clearObservedAt = record.clearObservedAt ?? request.nowIso;
+      if (record.recoveryState !== "clear-observed") {
+        const marker = clearObservedRecord(record, {
+          nowIso: request.nowIso,
+          nowMs: request.nowMs,
+        });
+        const markerWrite = appendLeaseRecords(store, acquired.value.handle, [
+          {
+            kind: QUEUE_PARK_RECORD_KIND,
+            recordKey: queueParkRecordKey(record.ref),
+            payload: marker as unknown as StateJsonValue,
+          },
+        ]);
+        if (!markerWrite.ok) return markerWrite;
+        recoveryBase = marker;
+        clearObservedAt = marker.clearObservedAt ?? request.nowIso;
+      }
+      const recovery = recoveredRecord(recoveryBase, {
         nowIso: request.nowIso,
         nowMs: request.nowMs,
       });
@@ -3320,7 +3330,7 @@ export const recoverQueueParks = (
         ...(record.repository === undefined ? {} : { repository: record.repository }),
         evidence: [
           { key: "condition", value: record.conditionType },
-          { key: "clearObservedAt", value: marker.clearObservedAt ?? request.nowIso },
+          { key: "clearObservedAt", value: clearObservedAt },
           { key: "evaluatedAt", value: request.nowIso },
           {
             key: "observationGapMs",
