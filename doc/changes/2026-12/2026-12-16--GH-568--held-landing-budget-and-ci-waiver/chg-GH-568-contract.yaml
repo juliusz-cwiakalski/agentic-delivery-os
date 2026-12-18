@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-568"
-revision: 41
-generatedBy: "contract set@0.1.0"
+revision: 42
+generatedBy: "contract revise@0.1.0"
 title: "A held landing has a time budget and a non-own CI failure can be waived with a fix-ticket record"
 kind: "feature"
 changeType: "feat"
