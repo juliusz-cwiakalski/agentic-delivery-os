@@ -27,7 +27,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { obligationEnvironmentFingerprint } from "@delivery-os/core";
+import { capsulePhaseEventKey, obligationEnvironmentFingerprint } from "@delivery-os/core";
 import { evidenceVaultRules } from "@delivery-os/core";
 import type { BrandIdentity, CapsuleEvent, CredentialPort } from "@delivery-os/core/contracts";
 import { createNodeEvidenceVaultStore } from "../../packages/adapters/src/host/evidence-vault";
@@ -538,6 +538,15 @@ const run = (probe: Probe, argv: readonly string[]): Promise<Run> =>
 const dataOf = (outcome: Run): Record<string, unknown> =>
   (outcome.envelope?.data ?? {}) as Record<string, unknown>;
 
+const factById = (
+  data: Record<string, unknown>,
+  id: string,
+): Record<string, unknown> | undefined => {
+  const facts = data.facts;
+  if (!Array.isArray(facts)) return undefined;
+  return (facts as Record<string, unknown>[]).find((fact) => fact.id === id);
+};
+
 const eventsOf = (repo: string, ref: string): CapsuleEvent[] => {
   const file = join(repo, folderOf(ref), "events.jsonl");
   if (!existsSync(file)) return [];
@@ -701,6 +710,53 @@ describe("TC-43 the tool records each state completion when its guard passes", (
     for (const state of ["gates", "dod", "pr"]) {
       expect(completions.get(state)).toBe(1);
     }
+  });
+
+  test("GH-574 main-tools advancing without moving the merge base leaves the proof fresh", async () => {
+    const ref = "GH-914";
+    const probe = await buildProbe([ref], (repo) => {
+      seedChange(repo, ref, `${gatesReadyEvents(ref)}${complete(ref, 11, "gates")}`);
+    });
+    seedFreshProof(probe, ref, "PROOF-01");
+
+    const branch = git(probe.root, ["rev-parse", "--abbrev-ref", "HEAD"]).trim();
+    git(probe.root, ["checkout", "main-tools"]);
+    writeFileSync(join(probe.root, "UNRELATED.md"), "an unrelated change\n", "utf8");
+    git(probe.root, ["add", "UNRELATED.md"]);
+    git(probe.root, ["commit", "-m", "chore: unrelated change on main-tools"]);
+    git(probe.root, ["checkout", branch]);
+
+    const status = await run(probe, ["workflow", "status", ref]);
+    expect(status.exitCode).toBe(0);
+    const data = dataOf(status);
+    expect(data.state).toBe("dod");
+    const fact = factById(data, "criteriaProved");
+    expect(fact?.met).toBe(true);
+    expect(String(fact?.reason ?? "")).not.toContain("STALE");
+    expect(String(fact?.reason ?? "")).not.toContain("the merge base moved");
+  });
+
+  test("GH-574 main-tools including the branch commit makes the base leg STALE", async () => {
+    const ref = "GH-915";
+    const probe = await buildProbe([ref], (repo) => {
+      seedChange(repo, ref, `${gatesReadyEvents(ref)}${complete(ref, 11, "gates")}`);
+    });
+    git(probe.root, ["commit", "--allow-empty", "-m", "feat: advance the branch"]);
+    const branch = git(probe.root, ["rev-parse", "--abbrev-ref", "HEAD"]).trim();
+    seedFreshProof(probe, ref, "PROOF-01");
+
+    git(probe.root, ["checkout", "main-tools"]);
+    git(probe.root, ["merge", "--ff-only", branch]);
+    git(probe.root, ["checkout", branch]);
+
+    const status = await run(probe, ["workflow", "status", ref]);
+    expect(status.exitCode).toBe(0);
+    const data = dataOf(status);
+    expect(data.state).toBe("dod");
+    const fact = factById(data, "criteriaProved");
+    expect(fact?.met).toBe(false);
+    expect(String(fact?.reason ?? "")).toContain("STALE base leg");
+    expect(String(fact?.reason ?? "")).toContain("the merge base moved");
   });
 
   test("a red or unknown guard, and a state already complete, append nothing", async () => {
@@ -1135,6 +1191,99 @@ describe("GH-517 TC-06 flag confirmation before preflight and the late reopen", 
 
     // A replay appends nothing: the next run completes the reopened preflight
     // over the recorded outcome and confirmation, and no second reopen lands.
+    const replayed = await run(probe, ["workflow", "next", ref]);
+    expect(replayed.exitCode).toBe(0);
+    expect(dataOf(replayed).completed).toMatchObject({ state: "preflight" });
+    expect(
+      eventsOf(probe.root, ref).filter((event) => {
+        const payload = event.payload as Record<string, unknown>;
+        return (
+          event.kind === "phase.transition" &&
+          payload.phaseId === "preflight" &&
+          payload.operation === "reopen"
+        );
+      }),
+    ).toHaveLength(1);
+  });
+
+  test("a 64-hex confirmation key shortens the displayed commit-body token while deriving the event key from the full key", async () => {
+    const ref = "GH-908";
+    const confirmationKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    const probe = await buildProbe([ref], (repo) => {
+      seedChange(repo, ref, `${preflightReady(ref)}${flagConfirmed(ref, 5, 1)}`, {
+        lint: "pass",
+        flags: ["contract"],
+      });
+    });
+    const completed = await run(probe, ["workflow", "next", ref]);
+    expect(completed.exitCode).toBe(0);
+    expect(dataOf(completed).completed).toMatchObject({ state: "preflight" });
+    expect(dataOf(completed).state).toBe("pre_code_read");
+
+    // The late confirmation carries a full 64-hex event key.
+    const folder = join(probe.root, folderOf(ref));
+    const lateConfirmation = `${JSON.stringify({
+      schemaId: "delivery.capsule.event.v3",
+      sequence: 7,
+      eventKey: confirmationKey,
+      workItemRef: ref,
+      runId: "seed",
+      kind: "change.classified",
+      writer: "contract",
+      occurredAt: "2026-12-07T10:00:00.000Z",
+      payload: {
+        flag: "contract",
+        flags: ["contract"],
+        revision: 2,
+        reason: "confirmed contract",
+        changeRef: ref,
+      },
+    })}\n`;
+    writeFileSync(
+      join(folder, "events.jsonl"),
+      `${readFileSync(join(folder, "events.jsonl"), "utf8")}${lateConfirmation}`,
+      "utf8",
+    );
+
+    const reopened = await run(probe, ["workflow", "next", ref]);
+    expect(reopened.exitCode).toBe(0);
+    expect(dataOf(reopened).state).toBe("preflight");
+    expect(dataOf(reopened).reopened).toMatchObject({
+      state: "preflight",
+      operation: "reopen",
+      ordinal: 0,
+    });
+    const reopenEvents = eventsOf(probe.root, ref).filter((event) => {
+      const payload = event.payload as Record<string, unknown>;
+      return (
+        event.kind === "phase.transition" &&
+        payload.phaseId === "preflight" &&
+        payload.operation === "reopen"
+      );
+    });
+    expect(reopenEvents).toHaveLength(1);
+    expect(reopenEvents[0]?.payload).toEqual({
+      phaseId: "preflight",
+      operation: "reopen",
+      outcome: "landed",
+    });
+    expect(reopenEvents[0]?.eventKey).toBe(
+      capsulePhaseEventKey({
+        changeRef: ref,
+        phaseId: "preflight",
+        operation: "reopen",
+        transitionId: `flag-confirmed:${confirmationKey}`,
+      }),
+    );
+    const body = git(probe.root, ["log", "-1", "--format=%B"]);
+    const reasonLines = body
+      .split("\n")
+      .filter((line) => line.startsWith("reason flag-confirmed:"));
+    expect(reasonLines).toHaveLength(1);
+    expect(reasonLines[0]?.length ?? Infinity).toBeLessThanOrEqual(72);
+    expect(reasonLines[0]).toBe(`reason flag-confirmed:${confirmationKey.slice(0, 16)}`);
+
+    // A replay appends no second reopen.
     const replayed = await run(probe, ["workflow", "next", ref]);
     expect(replayed.exitCode).toBe(0);
     expect(dataOf(replayed).completed).toMatchObject({ state: "preflight" });
