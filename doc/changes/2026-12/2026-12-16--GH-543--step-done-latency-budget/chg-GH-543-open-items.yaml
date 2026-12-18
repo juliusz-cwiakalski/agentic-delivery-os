@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-543"
-revision: 7
+revision: 8
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-e6d083150631d3af13e69bafaabeea04"
+  key: "idem-4173fb41fc401323d2992164c4147a5e"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "origin/main-tools advanced during r10 to e9a1bc979 (GH-544/545/574, three commits after merge-base f7fbc020d), so at dod the base legs of every required proof read STALE (the merge base moved) and criteriaProved is false even after re-running base PROOF-01 at f7fbc020d. jaiship sync GH-543 at HEAD c1688db57 returned outcome=conflicted (behind=true, consumed=false, recorded=true) on 5 paths: doc/guides/change-lifecycle.md, doc/spec/features/feature-preflight.md, doc/spec/features/feature-state-layer.md, packages/core/src/domain/preflight.ts, tests/structure/contract-production-composition.test.ts. Question: authorize reconciling the behind base outside the spent sync budget by merging fetched origin/main-tools e9a1bc979 into fix/GH-543/step-done-latency-budget as a normal merge commit (no history rewrite), resolving those conflicts, then re-running the full-tier verify gate-run at the new merge candidate with host accommodations, refreshing base and candidate obligation legs, and completing dod -> pr without merging the PR?"
-    owner: "owner"
-    askedAt: "2026-12-18T15:40:13.570Z"
-    expires: "2026-12-19T23:59:59Z"
-    default: "Pause GH-543 at dod; do not merge the base branch or open the PR until the owner authorizes manual base reconciliation and conflict resolution."
+questions: []
 decisions: []
