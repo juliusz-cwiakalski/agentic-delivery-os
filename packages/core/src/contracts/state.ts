@@ -396,6 +396,21 @@ export type StateStorePort = {
     readonly records: readonly StateRecord[];
     readonly evidence: StateReadEvidence;
   }>;
+  /**
+   * Bounded recent-record read (GH-543 RFIND-17): verified records from a
+   * constant-size tail window of the active ledger whose key starts with
+   * `prefix`. Cost is independent of ledger history, so commit-effect closures
+   * never scan a mature ledger under the shared fence. The whole-ledger view
+   * stays `readRecords` and `verify`. Optional so a service-backed or embedder
+   * port that predates it keeps its declared surface and callers fall back.
+   */
+  readRecentRecords?(
+    prefix: string | undefined,
+    maxBytes?: number,
+  ): StateResult<{
+    readonly records: readonly StateRecord[];
+    readonly evidence: StateReadEvidence;
+  }>;
   append(handle: StateFenceHandle, request: StateAppendRequest): StateResult<StateAppendOutcome>;
   /**
    * Append several requests under an already-held fence (GH-486 AC-05, API-3):

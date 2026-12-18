@@ -4056,11 +4056,16 @@ const GH517_ROWS: readonly Gh517Row[] = [
   },
   {
     page: "doc/spec/features/feature-preflight.md",
-    stale: ["and again at admission to delivery"],
+    stale: [
+      "and again at admission to delivery",
+      "the `step done` admission guard keeps its own check",
+      "The first `step done` write keeps its admission guard.",
+      "the `step done` guard blocks or admits",
+    ],
     required: [
       "A completed preflight is durable",
       "never re-runs the check",
-      "the `step done` write keeps its declared admission guard",
+      "the `step done` write keeps its declared admission guard: an open step is admitted from the latest recorded `change.preflight.v1` gate outcome and never runs preflight or executes any cited command inline",
     ],
   },
   {
@@ -4942,6 +4947,236 @@ describe("GH-530 TC-08 the seven current-truth pages state the read recovery gui
         const injected = (page: string): string | undefined =>
           page === row.page ? original.split(phrase).join("") : pageText(page);
         const found = gh530Violations(GH530_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-543 TC-09 — the current-truth reconciliation for the step done latency
+ * budget: six feature pages, two M6 reference pages and one guide state
+ * recorded-outcome admission and executor-attested evidence without inline
+ * cited commands or the old fresh guard, alreadyDone before admission, the
+ * eight-part delivery.command.telemetry.v1 split, bounds and breaches,
+ * commitlint 15000 ms, the 2500 ms per-batch fence wait, zero hook and signing
+ * durations, async commit telemetry and two-batch state closure, with no stale
+ * sentence denying them. A self-contained page-claim table in the GH-530 idiom.
+ */
+type Gh543Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH543_PAGES = [
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-commit-primitive.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-telemetry-v2.md",
+  "doc/spec/features/feature-command-policy.md",
+  "doc/spec/features/feature-preflight.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/step.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+  "doc/guides/change-lifecycle.md",
+] as const;
+
+const GH543_BOUNDARY =
+  "**Step done boundary.** Recorded-outcome admission executes no inline cited command execution; `alreadyDone` is checked before admission; rendered step verify verdicts are executor-attested with preflight, coder/step evidence, verify gates and the merge transaction backing verification; the eight-part `delivery.command.telemetry.v1` split reports bounds and breaches; commitlint keeps its 15000 ms default timeout; the 2500 ms per-batch fence wait bound (`STEP_DONE_FENCE_WAIT_MS`) sits within `stateWriteMs` 6000 ms; hooks and signing are bypassed with zero hook and signing bypass durations; commit telemetry is async; and two-batch state closure lands in at most two fenced `appendBatch` state writes with one tree read.";
+
+const GH543_SURFACES = [
+  GH543_BOUNDARY,
+  "`alreadyDone` is checked before admission",
+  "executor-attested",
+  "`delivery.command.telemetry.v1`",
+  "15000 ms",
+  "`STEP_DONE_FENCE_WAIT_MS` 2500 ms",
+  "zero hook and signing bypass durations",
+  "commit telemetry is async",
+  "two-batch state closure",
+] as const;
+
+const GH543_STALE = [
+  "the `step done` admission guard keeps its own check",
+  "The first `step done` write keeps its admission guard.",
+  "the `step done` guard blocks or admits",
+  "the `step done` admission guard blocks or admits",
+  "re-runs the cited commands",
+  "step done executes the cited commands inline",
+  "appends the `commit.telemetry` record synchronously",
+] as const;
+
+const GH543_ROWS: readonly Gh543Row[] = [
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      ...GH543_SURFACES,
+      "An open `step done` is admitted from the latest recorded `change.preflight.v1` `gate.outcome` in the capsule events and never runs preflight or executes any cited command inline.",
+      "One `step done` call returns an additive `data.telemetry` record under schema `delivery.command.telemetry.v1`",
+      "drained idempotently exactly once",
+    ],
+    stale: [...GH543_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-commit-primitive.md",
+    required: [
+      ...GH543_SURFACES,
+      "A `step done` commit passes `deferTelemetry: true`, so `runCommitAct` skips its synchronous `appendTelemetry`",
+      "Its admission reads the latest recorded `change.preflight.v1` gate outcome and executes no cited command inline",
+      "Step done also closes its commit effect in at most two fenced `appendBatch` state writes with one shared git tree read",
+    ],
+    stale: [...GH543_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      ...GH543_SURFACES,
+      "**Step done state closure and admission:**",
+      "Step done admission reads the latest recorded `change.preflight.v1` gate outcome and executes no cited command inline",
+      "`alreadyDone` is checked before admission, so a rerun performs no admission, commitlint, hook, signing or commit work.",
+    ],
+    stale: [...GH543_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-telemetry-v2.md",
+    required: [
+      ...GH543_SURFACES,
+      "A `step done` call emits its own host-local operational record",
+      "Step done admission itself reads the latest recorded `change.preflight.v1` gate outcome and executes no cited command inline",
+      "Step done defers commit telemetry to one async outbox intent drained idempotently",
+    ],
+    stale: [...GH543_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-command-policy.md",
+    required: [
+      ...GH543_SURFACES,
+      "`step done` admission does not run the command-policy runner or any cited command inline.",
+      "`alreadyDone: true` with `appended: false`",
+      "commit telemetry is deferred to one async outbox intent drained idempotently",
+    ],
+    stale: [...GH543_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-preflight.md",
+    required: [
+      ...GH543_SURFACES,
+      "**Step done admission reuses the recorded outcome.**",
+      "An open `step done` write consults that same recorded outcome through its admission guard without executing any cited command inline",
+      "Step done passes deferred commit telemetry, so one async outbox telemetry intent carries the `commit.telemetry` row and is drained idempotently",
+    ],
+    stale: [...GH543_STALE],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/step.md",
+    required: [
+      ...GH543_SURFACES,
+      "## Admission",
+      "## Command telemetry and commit closure",
+      "verify verdicts rendered into the landing commit are executor-attested:",
+    ],
+    stale: [...GH543_STALE],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    required: [
+      ...GH543_SURFACES,
+      "executor-attested and verification stays backed by the recorded preflight",
+      "The commitlint default timeout is 15000 ms",
+      "`alreadyDone` is checked before admission, so a done-step rerun returns",
+    ],
+    stale: [...GH543_STALE],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      ...GH543_SURFACES,
+      "**Step done admission and latency budget.**",
+      "An open `step done` is admitted from the latest recorded `change.preflight.v1` outcome without executing any cited command inline",
+      "Rendered step verify verdicts in the landing commit are executor-attested",
+    ],
+    stale: [...GH543_STALE],
+  },
+];
+
+export const gh543Violations = (
+  rows: readonly Gh543Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH543_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push(
+      "GH-543 page set is not the declared nine (six feature pages, two M6 reference pages and one guide)",
+    );
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    for (const phrase of row.stale) {
+      if (text.includes(phrase)) failures.push(`${row.page}: stale phrase present: ${phrase}`);
+    }
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`${row.page}: missing required phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-543 TC-09 the nine current-truth pages state the step done latency budget", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the nine declared pages carry every required phrase and no stale denial", () => {
+    expect(GH543_PAGES.length).toBe(9);
+    expect(gh543Violations(GH543_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact: six feature pages, two M6 reference pages and one guide", () => {
+    const failures = gh543Violations(GH543_ROWS.slice(0, 8), pageText).join("\n");
+    expect(failures).toContain(
+      "GH-543 page set is not the declared nine (six feature pages, two M6 reference pages and one guide)",
+    );
+  });
+
+  test("the stale arms are non-vacuous: injecting a retired sentence fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH543_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh543Violations(GH543_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every required arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH543_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? original.split(phrase).join("") : pageText(page);
+        const found = gh543Violations(GH543_ROWS, injected).join("\n");
         if (!found.includes(`missing required phrase: ${phrase}`)) {
           failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
         }

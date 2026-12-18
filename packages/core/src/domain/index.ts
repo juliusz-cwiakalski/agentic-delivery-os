@@ -295,6 +295,7 @@ export {
   type CommitActRequest,
   type CommitActScope,
   type CommitActSuccess,
+  type CommitActTimingObservation,
   type CommitExcluded,
   messageText,
   runCommitAct,
@@ -1101,6 +1102,8 @@ export {
   type PreflightTypedBlockCheck,
   type PreflightTypedBlockFacts,
   type PreflightTypedBlockState,
+  type RecordedAdmissionDecision,
+  recordedAdmissionDecision,
   runPreflight,
   typedBlockFactsOf,
 } from "./preflight.js";
@@ -1977,10 +1980,13 @@ export {
   validateSteerSend,
 } from "./steer.js";
 export {
+  buildCommandTelemetryRecord,
   buildStepDoneEvent,
   buildStepReopenEvent,
+  type CommandTelemetryRecordInput,
   declaredStepIds,
   doneCountOf,
+  evaluateCommandTelemetryBreaches,
   foldStepState,
   isStepId,
   phaseOfStep,

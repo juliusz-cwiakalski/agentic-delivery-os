@@ -41,6 +41,7 @@ import { createNodeProcessPort, createUnixTransport } from "@delivery-os/adapter
 import {
   acquireFileConfig,
   changeLockFilePath,
+  commitlintExecFileRunner,
   createChangeLockPort,
   createChangeOpenItemsStore,
   createContractFileStore,
@@ -68,7 +69,6 @@ import {
   readDispatchAuthorityFact,
   readDispatchIdentityMarkerText,
   readHostIndexFile,
-  commitlintExecFileRunner,
   readLocalPmContext,
   readOwnerHoldMarker,
   readPmNotesText,
@@ -133,6 +133,7 @@ import {
   createCommandPolicyRunner,
   createHostSpawnRunner,
   createHostSpawnStarter,
+  createNodeCommandTelemetryStore,
   createNodeCompactionTelemetryStore,
   createNodeEvidenceVaultStore,
   createNodeMutationStore,
@@ -192,16 +193,17 @@ import {
   buildPrepWavePrompt,
   bundleReadReport,
   CHANGE_SECRET_PATTERNS,
-  changeFolderRecoveryGuidance,
   type ChangeRegisterGrammarValue,
   type ContextBundleTicket,
   type CoordinatorSettings,
   type CoverageFileFact,
+  changeFolderRecoveryGuidance,
   claimDispatchLease,
   classifyHarnessEvidence,
   classifyProjectStateLocation,
   classifyVerifyDocument,
   compareSeatBinding,
+  composeMessage,
   computeDeliveryOrder,
   computeSpendReport,
   contractConflictFlagsOf,
@@ -260,8 +262,8 @@ import {
   harnessAgentIdentityViolation,
   isAsyncEffectIntent,
   isLargeChange,
-  isLegacyChangeFolder,
   isLeaseStale,
+  isLegacyChangeFolder,
   isRunInFlight,
   joinFigures,
   joinSpendByRunId,
@@ -285,6 +287,7 @@ import {
   logByteLength,
   MAX_CHANGED_LITERALS,
   MAX_PATH_LITERALS,
+  MESSAGE_TRAILER_KEYS,
   type MergeContractMetadataRead,
   type MergeCredentialFacts,
   type MergeRecordAtHeadRead,
@@ -294,6 +297,8 @@ import {
   measurementSeats,
   measurementStatus,
   mergeWorkflowTransitions,
+  messageLayerSources,
+  messageMetaOf,
   migrationBackupRoot,
   migrationRoots,
   newestLanePerRef,
@@ -354,10 +359,12 @@ import {
   readQueueEntries,
   readQueueParks,
   readTelemetryAsyncIntent,
+  recordedAdmissionDecision,
   recordedGateOutcomeOf,
   recoverQueueParks,
   releaseLandedPeakParks,
   releaseQueueLease,
+  renderedCommitBody,
   renderLogLine,
   renewDispatchLease,
   reposHandoverGateOf,
@@ -387,14 +394,14 @@ import {
   runGateRun,
   runLaneSync,
   runObservationOf,
-  runPreflight,
   runStateApply,
-  scopeProjectKey,
   type SeatBindingCoverage,
   type SpendJoinEvent,
   type SpendJoinRecord,
+  STEP_DONE_FENCE_WAIT_MS,
   type SupervisionEconomicsWritePort,
   type SupervisionRestartAdmission,
+  scopeProjectKey,
   seatBindingVerificationView,
   selectDaemonReachability,
   selectProjectGroups,
@@ -424,11 +431,6 @@ import {
   workflowFactSourceOf,
   workflowStateOf,
   workflowTransitionsOf,
-  messageLayerSources,
-  composeMessage,
-  messageMetaOf,
-  MESSAGE_TRAILER_KEYS,
-  renderedCommitBody,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
@@ -451,11 +453,11 @@ import {
   CLOSEOUT_MILESTONE_PAGE_SIZE,
   type CloseoutMilestoneFacts,
   COMMIT_TYPES,
-  type CompactionBoundarySeam,
   CONTRACT_FILE_PATTERN,
   CONTRACT_MILESTONE_NONE,
   CONTRACT_SCHEMA_ID,
   type CommandFailureHarnessDetail,
+  type CompactionBoundarySeam,
   type ConfigErrorCode,
   type ConfigFailure,
   type ConfigNodeOrigins,
@@ -469,7 +471,6 @@ import {
   type CredentialPort,
   type CredentialReference,
   type DaemonReachability,
-  type MessageContext,
   type DaemonSettings,
   DELIVERY_RESULT_TOKENS,
   type DeliveryRequest,
@@ -528,6 +529,7 @@ import {
   MERGE_GATE_SET_SCHEMA_VERSION,
   MERGE_MERGED_READ_FALLBACK_LIMIT,
   type MergeDeliveryRequestInput,
+  type MessageContext,
   type MilestoneReadObservation,
   mergeLandingStatusClass,
   type ObligationCounts,
@@ -578,6 +580,7 @@ import {
   STATUS_OWNER_ATTENTION_LABELS,
   STATUS_SOURCE_ITEM_LIMIT,
   type StateJsonValue,
+  type StateSafeLocation,
   type StateServiceClientTransportPort,
   type StateStoreIdentity,
   type StateStorePort,
@@ -644,6 +647,7 @@ import type {
 } from "./commands/projects.js";
 import type { PushCommandRuntime } from "./commands/push.js";
 import type { ReposRuntimeRead } from "./commands/repos.js";
+import type { StepCommitOptions } from "./commands/step.js";
 import type { SyncCommandRuntime } from "./commands/sync.js";
 import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
 import {
@@ -883,15 +887,25 @@ const productionStateOptions = (
   additions: {
     readonly indexed?: boolean;
     readonly fenceWaitMs?: number;
+    /** The effective ceiling this invocation's store fence wait is clamped to. */
+    readonly maxFenceWaitMs?: number;
     readonly telemetry?: (entry: StateTelemetryEntry) => void;
   } = {},
-) => ({
-  driver:
-    additions.indexed === true && edge.indexAvailable() ? ("sqlite" as const) : ("jsonl" as const),
-  edge,
-  ...(additions.fenceWaitMs === undefined ? {} : { fenceWaitMs: additions.fenceWaitMs }),
-  ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
-});
+) => {
+  const requestedFenceWaitMs =
+    additions.maxFenceWaitMs === undefined
+      ? additions.fenceWaitMs
+      : Math.min(additions.fenceWaitMs ?? additions.maxFenceWaitMs, additions.maxFenceWaitMs);
+  return {
+    driver:
+      additions.indexed === true && edge.indexAvailable()
+        ? ("sqlite" as const)
+        : ("jsonl" as const),
+    edge,
+    ...(requestedFenceWaitMs === undefined ? {} : { fenceWaitMs: requestedFenceWaitMs }),
+    ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
+  };
+};
 
 /** The bounded provider page the truth read addresses. */
 const TRUTH_PROVIDER_LIMIT = STATUS_SOURCE_ITEM_LIMIT;
@@ -1645,7 +1659,8 @@ const withWarning = (result: unknown, warning: string): unknown => {
 const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePort => {
   const verifyShards = store.verifyShards;
   const salvagePreview = store.salvagePreview;
-  return {
+  const readRecentRecords = store.readRecentRecords;
+  const wrapped: StateStorePort = {
     identity: store.identity,
     read: (request) => store.read(request),
     readRecords: (prefix) => store.readRecords(prefix),
@@ -1670,9 +1685,11 @@ const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePor
       mark();
       return store.replaceDocument(handle, request);
     },
-    acquireFence: (token) => {
+    acquireFence: (token, workItemRef) => {
       mark();
-      return store.acquireFence(token);
+      return workItemRef === undefined
+        ? store.acquireFence(token)
+        : store.acquireFence(token, workItemRef);
     },
     releaseFence: (handle) => {
       mark();
@@ -1702,6 +1719,18 @@ const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePor
       ? {}
       : { verifyShards: (selector?: string) => verifyShards(selector) }),
   };
+  if (readRecentRecords !== undefined) {
+    Object.defineProperty(wrapped, "readRecentRecords", {
+      value: (prefix: string | undefined, maxBytes?: number) =>
+        maxBytes === undefined
+          ? readRecentRecords.call(store, prefix)
+          : readRecentRecords.call(store, prefix, maxBytes),
+      enumerable: false,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return wrapped;
 };
 
 /** Append one lazy warning to a handler outcome when the predicate became true. */
@@ -3674,6 +3703,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ...(invocation?.fenceWaitMs === undefined
               ? {}
               : { fenceWaitMs: invocation.fenceWaitMs }),
+            ...(invocation?.command === "step" && invocation.stepVerb === "done"
+              ? { maxFenceWaitMs: STEP_DONE_FENCE_WAIT_MS }
+              : {}),
             telemetry: telemetrySink,
           }),
         ),
@@ -4269,6 +4301,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       cwd,
       phaseCommit: true,
       nowIso,
+      nowMs,
       newFenceToken,
       readChangeFolder,
       // GH-436 F-8: the shipped `commit --from-phase` reads the stored phase's
@@ -10013,18 +10046,26 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         artifacts,
       };
     };
-    const commitRenderedRequest = async (request: {
-      readonly files: readonly string[];
-      readonly subject: string;
-      readonly body?: string;
-      readonly message?: {
-        readonly templateId: string;
-        readonly templateVersion: string;
-        readonly contextHash: string;
-      };
-    }): Promise<
+    const commitRenderedRequest = async (
+      request: {
+        readonly files: readonly string[];
+        readonly subject: string;
+        readonly body?: string;
+        readonly message?: {
+          readonly templateId: string;
+          readonly templateVersion: string;
+          readonly contextHash: string;
+        };
+      },
+      options?: StepCommitOptions,
+    ): Promise<
       | { readonly ok: true; readonly sha: string }
-      | { readonly ok: false; readonly code: string; readonly detail: string }
+      | {
+          readonly ok: false;
+          readonly code: string;
+          readonly detail: string;
+          readonly location?: StateSafeLocation;
+        }
     > => {
       const header = /^([a-z]+)\(([^)]+)\): (.+)$/u.exec(request.subject);
       if (header === null) {
@@ -10074,8 +10115,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           breaking: false,
           ...(request.message === undefined ? {} : { message: request.message }),
         },
+        ...(options?.deferTelemetry === true ? { deferTelemetry: true } : {}),
+        ...(options?.observeTiming === undefined ? {} : { observeTiming: options.observeTiming }),
       });
       if (outcome.kind === "failure") {
+        if (outcome.stateFailure !== undefined) {
+          return {
+            ok: false,
+            code: outcome.stateFailure.code,
+            detail: outcome.detail ?? outcome.stateFailure.code,
+            location: outcome.stateFailure.location,
+          };
+        }
         return { ok: false, code: outcome.code, detail: outcome.detail ?? "the primitive refused" };
       }
       if (outcome.kind === "no-pending-work") {
@@ -10087,12 +10138,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * The typed-write seam (GH-521 PH-05, AC-09). A producer hands over the
      * context it built; a bare subject string is refused, never rendered here.
      */
-    const commitTypedWrite = async (request: {
-      readonly files: readonly string[];
-      readonly message: MessageContext;
-    }): Promise<
+    const commitTypedWrite = async (
+      request: {
+        readonly files: readonly string[];
+        readonly message: MessageContext;
+      },
+      options?: StepCommitOptions,
+    ): Promise<
       | { readonly ok: true; readonly sha: string }
-      | { readonly ok: false; readonly code: string; readonly detail: string }
+      | {
+          readonly ok: false;
+          readonly code: string;
+          readonly detail: string;
+          readonly location?: StateSafeLocation;
+        }
     > => {
       const context: unknown = request.message;
       if (
@@ -10146,8 +10205,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             contextHash: rendered.contextHash,
           },
         },
+        ...(options?.deferTelemetry === true ? { deferTelemetry: true } : {}),
+        ...(options?.observeTiming === undefined ? {} : { observeTiming: options.observeTiming }),
       });
       if (outcome.kind === "failure") {
+        if (outcome.stateFailure !== undefined) {
+          return {
+            ok: false,
+            code: outcome.stateFailure.code,
+            detail: outcome.detail ?? outcome.stateFailure.code,
+            location: outcome.stateFailure.location,
+          };
+        }
         return { ok: false, code: outcome.code, detail: outcome.detail ?? "the primitive refused" };
       }
       if (outcome.kind === "no-pending-work") {
@@ -10162,14 +10231,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       files: readonly string[],
       message: string | MessageContext,
       body?: string,
+      options?: StepCommitOptions,
     ) =>
       typeof message === "string"
-        ? commitRenderedRequest({
-            files,
-            subject: message,
-            ...(body === undefined ? {} : { body }),
-          })
-        : commitTypedWrite({ files, message });
+        ? commitRenderedRequest(
+            {
+              files,
+              subject: message,
+              ...(body === undefined ? {} : { body }),
+            },
+            options,
+          )
+        : commitTypedWrite({ files, message }, options);
     const commitRuntime = createCommitCommandRuntime(commitOptions);
     const changeArm: import("./commands/blockers.js").ChangeArmRuntime = {
       clockIso: nowIso,
@@ -12074,9 +12147,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       };
       return total(located.folder);
     };
-    // GH-436 DEC-15: the admission guard runs the preflight again on the
-    // current base before the delivery state is reported and before the first
-    // step write. A pass writes no artifact byte; a miss carries its RFIND-.
+    // GH-543 DEC-01: step done admission reads the latest recorded preflight
+    // gate.outcome from the capsule events and never runs
+    // preflight or executes a cited command. alreadyDone is checked in step.ts
+    // before this admission callback runs.
     const admission = async (
       ref: string,
     ): Promise<
@@ -12088,15 +12162,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           readonly finding?: string;
         }
     > => {
-      const outcome = await runPreflight(preflightRuntime, ref);
-      return outcome.ok
-        ? { ok: true }
-        : {
-            ok: false,
-            code: outcome.code,
-            detail: outcome.detail,
-            ...(outcome.finding === undefined ? {} : { finding: outcome.finding }),
-          };
+      const events = readChangeEvents(ref);
+      if (!events.ok) return { ok: false, code: events.code, detail: events.detail };
+      return recordedAdmissionDecision({ changeRef: ref, events: events.events });
     };
     // GH-532 PH-03-S02 (API-4, OQ-01): resolve the compaction branch per
     // boundary scope and supply the host-local telemetry sink while leaving the
@@ -12200,6 +12268,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       commit: commitWritePort,
       messageMeta,
       nowIso,
+      nowMs,
+      commandTelemetry: {
+        append: (record) =>
+          createNodeCommandTelemetryStore(stateDirectory, record.changeRef).append(record),
+      },
       runId: "step-write",
       compaction: compactionBoundarySeam,
     };
@@ -12605,6 +12678,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       preflight: {
         preflight: preflightRuntime,
         readHeadSha: () => commitRuntime.currentHead(),
+        readEvents: (ref: string) => {
+          const events = readChangeEvents(ref);
+          return events.ok ? events.events : [];
+        },
         capsule: { append: (request: CapsuleProducerRequest) => changeCapsule.append(request) },
       },
       plan: { changesDirectory, fs: notesFs, readDiff: plan.readDiff },
