@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-608"
 revision: 2
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Rewrite the delivery master plan as the second edition: the order of record for every pending ticket of M3 to M7"
 kind: "docs"
 changeType: "docs"
@@ -122,7 +122,7 @@ work:
     - {name: "cmd-03", spec: {argv: ["bun", "test", "tests/checks/planning-truth.test.ts", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-04", spec: {argv: ["git", "diff", "--name-only", "main-tools...HEAD"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["contract"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A repository text check may refuse a line of the supplied second-edition plan text.", mitigation: "Run the forbidden-literals and privacy suites and the document tests in PH-01; if a line is refused, change the least needed, list it in the PR and report the defect as an issue comment."}
