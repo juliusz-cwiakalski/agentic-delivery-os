@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-608"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "Rewrite the delivery master plan as the second edition: the order of record for every pending ticket of M3 to M7"
 kind: "docs"
 changeType: "docs"
@@ -124,7 +124,10 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "A repository text check may refuse a line of the supplied second-edition plan text.", mitigation: "Run the forbidden-literals and privacy suites and the document tests in PH-01; if a line is refused, change the least needed, list it in the PR and report the defect as an issue comment."}
+    - {id: "RSK-02", statement: "The tracker may move while the change is in flight, tempting an edit of the plan text after an issue lands or closes.", mitigation: "Deliver the text as given; section 10 makes the tracker the live status and a change to the order is an amendment after merge."}
+    - {id: "RSK-03", statement: "The lane may pick up an unintended edit outside the four files or change line endings.", mitigation: "PH-01 and PH-02 check git diff --name-only main-tools...HEAD and the document tests, and the plan file is compared with the issue block at newline line endings."}
 notes:
   - {name: "classification-note", readBy: ["pm", "readiness-reviewer"], text: "contract classify GH-608 --paths doc/planning/oss-tooling/README.md,doc/planning/oss-tooling/delivery-master-plan.md,doc/planning/concepts/structured-change-artifacts/17-roadmap.md,doc/planning/concepts/structured-change-artifacts/README.md --role pm proposed only first-of-a-kind from delivered-change history: no delivered change contract declared the planning path. No surfaceMap pattern and no protected path matches doc/planning/** (VFACT-03), so no active flag is carried; the PM removes first-of-a-kind with contract classify --remove first-of-a-kind --reason citing VFACT-03."}
   - {name: "second-edition-source", readBy: ["coder", "reviewer"], text: "The plan file text is the fenced block under 'The second edition' in GH-608's body (644 lines, newline line endings, the three first-edition amendment entries carried word for word); the four replacements are the old/new blocks under 'The three other files: four replacements', found by content at tip 460251345. A text defect is reported as an issue comment and delivered as given; only a line a repository check refuses is changed, minimally, and listed in the pull request."}
