@@ -11234,10 +11234,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const currentCandidate = candidateHeadOf();
       const currentTree = candidateTreeDigestOf();
       const currentMergeBase = await mergeBaseOf();
-      const currentBaseRefHead = await gitBranches
-        .readBranch({ branch: CLOSEOUT_INTEGRATION_BASE })
-        .then((branch) => branch?.head)
-        .catch(() => undefined);
       const currentEnvironment = obligationRunEnvironment;
       const readContext = {
         repositoryId: cloneKey,
@@ -11380,14 +11376,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             },
           });
           const baseReasons = [...baseStaleness.reasons];
-          if (
-            currentBaseRefHead !== undefined &&
-            baseMergeBase !== undefined &&
-            currentBaseRefHead !== baseMergeBase &&
-            !baseReasons.includes("the merge base moved")
-          ) {
-            baseReasons.push("the merge base moved");
-          }
           if (baseStatus === "STALE" && baseReasons.length === 0) {
             baseReasons.push("the base leg was recorded STALE");
           }
