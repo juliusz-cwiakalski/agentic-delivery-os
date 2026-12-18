@@ -3,11 +3,11 @@ ados_distribution: redistributable
 id: GUIDE-ENGINE-FIRST-OPERATIONS
 status: Current
 created: 2026-11-18
-last_updated: 2026-12-15
+last_updated: 2026-12-17
 owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
-related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529"]
+related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-576"]
   related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089"]
 ---
 
@@ -593,7 +593,62 @@ re-reports the newest record plus `behind` without fetching, and the attempts
 digest carries `sync:<outcome>` in the reserved evidence. A conflicted sync names
 the paths and aborts the merge; an unmet merge precondition is the delivered
 `merge.transaction-aborted`; neither creates a pull request and neither consumes
-the lane's sync iteration. A lane whose tail stopped downstream re-enters at
+the lane's sync iteration.
+
+The sync merge invokes git with fixed-argv
+`-c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>`
+so local `rerere` cache and `diff3` conflict style cannot alter the markers. A
+conflict whose every conflicted file is readable within 1048576 bytes, strict
+UTF-8 (UTF-8 decode/re-encode reproduces the read bytes), and whose every
+git-produced conflict hunk is parsed line-wise (equal-length sides paired by
+index) resolves by rule: identical pair lines, including identical intervening
+lines inside folded multi-line hunks, are preserved verbatim; every differing
+pair must be a same-key front-matter line on `last_updated` (strict valid
+`YYYY-MM-DD` calendar date, later date wins) or `related_changes` (single-line
+inline flow list of work item keys matching `^[A-Z][A-Z0-9]*-[0-9]+$`,
+deduplicated union preserving lane list order first then base-only entries in
+base order, serialized as a double-quoted inline flow sequence preserving
+indentation), with at least one recognized differing pair per conflicted file
+and at most one differing pair per key. Single-line, adjacent-key multi-line and
+folded multi-line hunks all resolve; only differing pair lines are replaced
+(preserving every other byte including BOM, line endings, and trailing newline;
+a resolvable hunk at EOF whose source lacked a trailing newline ends the file
+with one newline), the resolved files are staged with `git add -- <paths>`, and
+the two-parent merge commit completes with fixed-argv
+`git -c commit.cleanup=strip commit --no-edit` carrying only git's generated
+merge subject with no `# Conflicts:` or `#\t<path>` commentary. The outcome is
+the existing `synced` with `iteration: 1`, `headAfter`, `consumed: true`, and
+additive `resolved`/`resolvedTotal` fields present exactly when a resolution
+occurred (absent on a clean merge and on every other outcome); `resolved` entries
+`{path, lines}` are sorted by unique path with lines in `last_updated`,
+`related_changes` order and cut to the largest whole-entry prefix fitting the
+1024-byte record while `resolvedTotal` keeps the full count; the zero-fit form is
+`resolved: []` with `resolvedTotal >= 1`. `--check` echoes both from the newest
+record, the human answer renders `resolved=<path>:<line>+<line>;...` only when
+`resolved` is non-empty and `resolvedTotal=<n>` whenever present (including the
+zero-fit form) within the unchanged 16-line and 2048-byte bounds, and the outcome
+vocabulary, grammar, and exit projection are unchanged. The parser fault set
+fails closed as `conflicted` with the merge aborted and head and tree untouched
+and no resolved fields: a markerless/modify-delete path or zero recognized
+differing pairs; a marker-like line outside a hunk; a missing or unterminated
+marker; a `diff3` `|||||||` section; a surplus marker line inside a hunk side;
+unequal hunk sides or an empty side; a differing pair that is not a recognized
+front-matter line, has different keys, or has a malformed date/list value; a
+repeated differing pair for the same key (a second hunk or pair); a multiline
+list or non-key differing line; and an unreadable, over-1048576-byte, or
+non-UTF-8 file. Any other conflict — another hunk line, another conflicted file,
+a markerless or modify/delete path, a `diff3` section or unrecognised marker
+shape, an unreadable or over-1048576-byte conflicted file, a multiline list, or
+a malformed date or non-work-item entry — stays `conflicted` with
+`paths`/`pathsTotal`, the merge aborted and the head and tree untouched, with no
+resolved fields. A resolved-file write failure, a non-zero `git add -- <paths>`,
+or a non-zero `git -c commit.cleanup=strip commit --no-edit` after staging runs
+`git merge --abort` once and reports the existing `failed` arm with code
+`merge-failed`, never `conflicted`, restoring head and clean tree. The
+`MERGE_GIT_OPERATIONS` union is unchanged; the conflict-path staging, commit,
+and abort belong to the existing declared `append-only-merge` member.
+
+A lane whose tail stopped downstream re-enters at
 `sync <ref>`: a spent lane still fetches and answers `up-to-date` when its branch
 contains the base, and is refused only when a merge would be needed. A
 recorded-lane resume (`--resume-prompt` with a resolved recorded lane carrying a
