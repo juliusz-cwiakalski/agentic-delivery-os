@@ -54,6 +54,7 @@ describe("TC-ECON-070 the lane keys own their defaults and semantics", () => {
       minPaidBalancePerLane: 0,
       ciWaitMs: 1800000,
       resumeStartBoundMs: 120000,
+      provisioningBoundMs: 120000,
     });
     expect(resolved.origins["lane.liveness-interval"]).toMatchObject({ layer: "defaults" });
     expect(resolved.origins["lane.restart-budget"]).toMatchObject({ layer: "defaults" });
@@ -70,6 +71,7 @@ describe("TC-ECON-070 the lane keys own their defaults and semantics", () => {
       minPaidBalancePerLane: 0,
       ciWaitMs: 1800000,
       resumeStartBoundMs: 120000,
+      provisioningBoundMs: 120000,
     });
     expect(resolved.origins["lane.liveness-interval"]).toMatchObject({
       layer: "repository-committed",
@@ -90,6 +92,7 @@ describe("TC-ECON-070 the lane keys own their defaults and semantics", () => {
       "liveness-interval",
       "max-concurrent-lanes",
       "min-paid-balance-per-lane",
+      "provisioning-bound",
       "restart-budget",
       "resume-start-bound",
     ]);
@@ -282,6 +285,7 @@ describe("TC-LANEBUDGET-004 the four lane keys validate and default as declared"
       "liveness-interval",
       "max-concurrent-lanes",
       "min-paid-balance-per-lane",
+      "provisioning-bound",
       "restart-budget",
       "resume-start-bound",
     ]);
