@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-541"
-revision: 62
-generatedBy: "contract add@0.1.0"
+revision: 63
+generatedBy: "contract set@0.1.0"
 title: "Re-sync open lanes through the engine, deliver the lane environment, and park non-lane sessions in peak"
 kind: "feature"
 changeType: "feat"
@@ -546,6 +546,60 @@ work:
     - {name: "cmd-03", spec: {argv: ["bun", "test", "--timeout=60000", "tests/checks/provider-policy-credential-canary.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-04", spec: {argv: ["bun", "test", "--timeout=60000", "tests/checks/no-shell-dispatch.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-05", spec: {argv: ["bun", "test", "--timeout=60000", "tests/conformance/loop/loop-parity-battery.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+  impactAnswers:
+    - {path: "doc/spec/features/feature-adapter-ports.md", reason: "Existing contract doc quotes an unchanged exported contract literal; GH-541 leaves this member untouched."}
+    - {path: "doc/spec/features/feature-branding-seam.md", reason: "Existing contract doc quotes an unchanged exported contract literal; GH-541 leaves this member untouched."}
+    - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", reason: "Existing contract doc quotes an unchanged exported contract literal; GH-541 leaves this member untouched."}
+    - {path: "doc/spec/features/feature-privacy-guard.md", reason: "Existing contract doc quotes an unchanged exported contract literal; GH-541 leaves this member untouched."}
+    - {path: "doc/spec/features/feature-provider-engine.md", reason: "Existing contract doc quotes an unchanged exported contract literal; GH-541 leaves this member untouched."}
+    - {path: "doc/spec/features/feature-state-layer.md", reason: "Existing contract doc quotes an unchanged exported contract literal; GH-541 leaves this member untouched."}
+    - {path: "tests/behaviour/config-schema.test.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/behaviour/daemon-start-detached.test.ts", reason: "Existing test pins an unchanged production export; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/dispatch-conditions-projection.test.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/behaviour/dispatch-delivered-evidence-divergence.test.ts", reason: "Existing test pins an unchanged ledger helper; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/dispatch-divergence-count.test.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/behaviour/dispatch-evidence-class.test.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/behaviour/dispatch-evidence-record.test.ts", reason: "Existing test pins an unchanged ledger helper; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/dispatch-lane-push-fold.test.ts", reason: "Existing test pins an unchanged ledger helper; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/dispatch-lane-push-record.test.ts", reason: "Existing test pins an unchanged ledger helper; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/dispatch-lane-push.test.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/behaviour/dispatch-multi-repository.test.ts", reason: "Existing test pins an unchanged production export; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/dispatch-resolve-diagnostics.test.ts", reason: "Existing test pins an unchanged ledger helper; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/dispatch-resolve-result.test.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/behaviour/dispatch-sync-bounds.test.ts", reason: "Existing sync bounds test pins the unchanged renderSyncText renderer; GH-541 adds renderOpenSyncText beside it without modifying this test or its behavior."}
+    - {path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", reason: "Existing test pins an unchanged ledger helper; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/harness-profile-composition-mount.test.ts", reason: "Existing test pins an unchanged production export; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/harness-version-window-refusal.test.ts", reason: "Existing test pins an unchanged production export; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/projects-handover.test.ts", reason: "Existing test pins an unchanged ledger helper; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/providers/github-cli-transport.test.ts", reason: "Existing test pins an unchanged production export; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/providers/gitlab-transport-selection.test.ts", reason: "Existing test pins an unchanged production export; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/seat-binding-hostile-env.test.ts", reason: "Existing test pins an unchanged production export; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/seat-binding-pivot.test.ts", reason: "Existing test pins an unchanged ledger helper; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/seat-binding-status-basis.test.ts", reason: "Existing test pins an unchanged production export; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/state-service-fallback.test.ts", reason: "Existing test pins an unchanged production export; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/behaviour/telemetry-attribution.test.ts", reason: "Existing test pins an unchanged production export; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/checks/changeset-release-verdict.test.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/checks/dispatch-contract-invariance.test.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/checks/dispatch-reserved-word.test.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/checks/privacy-ci-wiring.test.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/checks/provider-entrypoint-reachability.test.ts", reason: "Existing test pins an unchanged production export; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/checks/provider-zone-refusal.test.ts", reason: "Existing test pins an unchanged production export; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/fixtures/dispatch/lane-sync-record.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/fixtures/dispatch/ledger.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/fixtures/dispatch/sync-harness.ts", reason: "Existing fixture pins an unchanged sync outcome type; GH-541 extends the sync flow without changing this helper."}
+    - {path: "tests/fixtures/events/state-additivity-baseline.json", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/fixtures/projects/production.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/fixtures/projects/temp-repos.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/fixtures/result/code-corpora/false-positives.json", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/golden/dispatch-status-seats.test.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/structure/branding-contract.test.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/structure/contract-production-composition.test.ts", reason: "Existing test pins an unchanged production export; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/structure/defect-f1-merge-refusal-containment.test.ts", reason: "Existing test pins an unchanged production export; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/structure/dispatch-attempts-count-rule.test.ts", reason: "Existing test pins an unchanged ledger helper; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/structure/dispatch-authority-view.test.ts", reason: "Existing test pins an unchanged ledger helper; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/structure/dispatch-contract.test.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
+    - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "Existing test pins an unchanged production export; GH-541 leaves its behavior and this test untouched."}
+    - {path: "tests/types/dispatch-contract.type-test.ts", reason: "Existing test pins an unchanged public export; GH-541 leaves this symbol and this test untouched."}
 flags:
   active: ["thin-coverage", "first-of-a-kind", "contract", "protected-path", "irreversible"]
   removed: []
