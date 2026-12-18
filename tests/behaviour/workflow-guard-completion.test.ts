@@ -538,6 +538,15 @@ const run = (probe: Probe, argv: readonly string[]): Promise<Run> =>
 const dataOf = (outcome: Run): Record<string, unknown> =>
   (outcome.envelope?.data ?? {}) as Record<string, unknown>;
 
+const factById = (
+  data: Record<string, unknown>,
+  id: string,
+): Record<string, unknown> | undefined => {
+  const facts = data.facts;
+  if (!Array.isArray(facts)) return undefined;
+  return (facts as Record<string, unknown>[]).find((fact) => fact.id === id);
+};
+
 const eventsOf = (repo: string, ref: string): CapsuleEvent[] => {
   const file = join(repo, folderOf(ref), "events.jsonl");
   if (!existsSync(file)) return [];
@@ -701,6 +710,53 @@ describe("TC-43 the tool records each state completion when its guard passes", (
     for (const state of ["gates", "dod", "pr"]) {
       expect(completions.get(state)).toBe(1);
     }
+  });
+
+  test("GH-574 main-tools advancing without moving the merge base leaves the proof fresh", async () => {
+    const ref = "GH-914";
+    const probe = await buildProbe([ref], (repo) => {
+      seedChange(repo, ref, `${gatesReadyEvents(ref)}${complete(ref, 11, "gates")}`);
+    });
+    seedFreshProof(probe, ref, "PROOF-01");
+
+    const branch = git(probe.root, ["rev-parse", "--abbrev-ref", "HEAD"]).trim();
+    git(probe.root, ["checkout", "main-tools"]);
+    writeFileSync(join(probe.root, "UNRELATED.md"), "an unrelated change\n", "utf8");
+    git(probe.root, ["add", "UNRELATED.md"]);
+    git(probe.root, ["commit", "-m", "chore: unrelated change on main-tools"]);
+    git(probe.root, ["checkout", branch]);
+
+    const status = await run(probe, ["workflow", "status", ref]);
+    expect(status.exitCode).toBe(0);
+    const data = dataOf(status);
+    expect(data.state).toBe("dod");
+    const fact = factById(data, "criteriaProved");
+    expect(fact?.met).toBe(true);
+    expect(String(fact?.reason ?? "")).not.toContain("STALE");
+    expect(String(fact?.reason ?? "")).not.toContain("the merge base moved");
+  });
+
+  test("GH-574 main-tools including the branch commit makes the base leg STALE", async () => {
+    const ref = "GH-915";
+    const probe = await buildProbe([ref], (repo) => {
+      seedChange(repo, ref, `${gatesReadyEvents(ref)}${complete(ref, 11, "gates")}`);
+    });
+    git(probe.root, ["commit", "--allow-empty", "-m", "feat: advance the branch"]);
+    const branch = git(probe.root, ["rev-parse", "--abbrev-ref", "HEAD"]).trim();
+    seedFreshProof(probe, ref, "PROOF-01");
+
+    git(probe.root, ["checkout", "main-tools"]);
+    git(probe.root, ["merge", "--ff-only", branch]);
+    git(probe.root, ["checkout", branch]);
+
+    const status = await run(probe, ["workflow", "status", ref]);
+    expect(status.exitCode).toBe(0);
+    const data = dataOf(status);
+    expect(data.state).toBe("dod");
+    const fact = factById(data, "criteriaProved");
+    expect(fact?.met).toBe(false);
+    expect(String(fact?.reason ?? "")).toContain("STALE base leg");
+    expect(String(fact?.reason ?? "")).toContain("the merge base moved");
   });
 
   test("a red or unknown guard, and a state already complete, append nothing", async () => {
