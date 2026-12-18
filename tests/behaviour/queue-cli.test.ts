@@ -63,7 +63,7 @@ const seedPark = (
     ref: input.ref,
     repository: "github.com/owner/repo-alpha",
     cause: "provider-window",
-    condition: { type: "provider-window", expiresAt: "2026-11-07T09:00:00Z" },
+    condition: { type: "provider-window", expiresAt: "2026-11-07T11:00:00Z" },
     recheckMs: 60_000,
     evaluatedAt: NOW_ISO,
     recordedAt: NOW_ISO,

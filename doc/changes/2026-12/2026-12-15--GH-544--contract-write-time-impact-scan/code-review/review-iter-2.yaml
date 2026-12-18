@@ -1,0 +1,213 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-544
+branch: feat/GH-544/contract-write-time-impact-scan
+status: FAIL
+summary: >-
+  Reviewer round 2 over contract revision 46 (head 7a1040927 before the
+  finding commit; remediation delta of 37 files since 4ce5e4a9e). Every round-1
+  resolution was verified on code, tests and artifacts and stands: the narrowed
+  derivation and three-file cutoff bring GH-544's own paths from 30,334 to 44
+  pins (513 identifiers over 14 declared sources), declared sources are read
+  without the corpus byte cap, corpus truncation and oversize skips are
+  disclosed (the real branch program emits change.impact.bounded naming the two
+  oversize fixtures), whitespace-only reasons are refused, the corpus is
+  tokenized once per composition (44-pin evaluation 118 ms), the three seams
+  share impactInputOf, impactPinDetail and one answer type, the irreversible
+  flag is active (surface-map check OK) and pnpm-lock.yaml resolves semver
+  7.8.6 with the registry integrity (pnpm audit --audit-level high exit 0,
+  vulnerability gate OK, frozen-lockfile install OK). Every cited proof file
+  passes first-hand (13, 14, 7, 3, 1, 30, 35, 13, 11, 150, 109, 97, 54 cases)
+  and lint, format:check, typecheck, changeset-precheck and all sixteen
+  post-test checks exit 0. Two material contract findings keep the round red:
+  the change's own contract still leaves its 44 pins undeclared and unanswered
+  (lint change GH-544 under the composed branch program exits 1 with
+  change.impact.undeclared, and TC-12 asserts that failure), and the
+  realistic-corpus proof pins live repository state (scannedFiles 3920, exactly
+  44 pins, an accepted-list length of one), so the next change that adds a test
+  or doc file fails the aggregate gate. The full battery was not re-run by the
+  reviewer because two sibling lane batteries held the host; the lane's last two
+  full runs each carry one environment failure (TC-XHERM-002, TC-PARITY-003,
+  the latter reproduced under load), so PROOF-14 has no green full run on this
+  head. Plan scope is exact (59 changed code, doc and test files, all declared;
+  nine step.done events; four phase commits); one declared path is unchanged
+  against the merge base.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 2
+  low: 4
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    rfind: RFIND-24
+    severity: high
+    confidence: high
+    category: contract
+    materiality: material
+    route: contract-author
+    location: tests/structure/contract-production-composition.test.ts:2135
+    message: >-
+      GH-544's own contract (revision 46) declares none of the 41 referring
+      files and carries 0 work.impactAnswers, so it keeps 44 undeclared pins
+      under its own gate; several are tests of modules this change modifies
+      that its plan neither cites nor runs, and TC-12 asserts the failure as
+      expected behaviour.
+    suggestion: >-
+      Declare the true pins and answer the type-only references in one contract
+      revision that also drops the stale declared path, then make TC-12 assert
+      zero undeclared pins for the stored contract.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-2
+    rfind: RFIND-25
+    severity: high
+    confidence: high
+    category: contract
+    materiality: material
+    route: contract-author
+    location: tests/structure/contract-production-composition.test.ts:2166
+    message: >-
+      PROOF-15, AC-02 and PROOF-20 turn one-time measurements into permanent
+      gate assertions (scannedFiles 3920, exactly 44 pins, a path list read
+      from GH-544's stored contract, an accepted-list length of one); one added
+      corpus file makes scannedFiles 3921, so every later change that adds a
+      test or doc file fails cmd-prod and ts-aggregate.
+    suggestion: >-
+      Rewrite the predicates and tests as hermetic bounds and properties and
+      keep the measurement in the change record, not in the spec pages.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-3
+    rfind: RFIND-26
+    severity: low
+    confidence: high
+    category: correctness
+    materiality: useful
+    route: coder
+    location: packages/core/src/domain/impact-scan.ts:266
+    message: >-
+      The declaration pattern does not accept `export function* NAME`; a
+      differential check over 8,820 export declarations finds one missed
+      generator export (packages/core/src/app/watch.ts:219).
+    suggestion: Accept `function*` in the declaration pattern and add the case.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-4
+    rfind: RFIND-27
+    severity: low
+    confidence: high
+    category: code-quality
+    materiality: useful
+    route: coder
+    location: packages/core/src/domain/impact-scan.ts:156
+    message: >-
+      Seven `!` non-null assertions on indexed reads, against
+      .ai/rules/typescript.md line 19; the only module under core/src/domain
+      with one.
+    suggestion: Use guarded reads or `?? ""`.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-5
+    rfind: RFIND-28
+    severity: medium
+    confidence: high
+    category: performance
+    materiality: useful
+    route: coder
+    location: packages/core/src/domain/lint-change.ts:921
+    message: >-
+      `diagnostics()` forces the corpus walk on every lint change and preflight
+      run before any lookup, about 3 s even for a contract with no source path;
+      `lint change GH-544` takes 3.9 to 4.0 s wall against 1.1 s with the base
+      build.
+    suggestion: Derive the diagnostics from the first lookup and skip them when
+      nothing was scanned.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-6
+    rfind: RFIND-29
+    severity: low
+    confidence: high
+    category: code-quality
+    materiality: cosmetic
+    route: coder
+    location: packages/core/src/domain/preflight.ts:889
+    message: >-
+      The diagnostics sentence is built twice and hardcodes the 5000-file cap
+      while the cap is injectable.
+    suggestion: One impactBoundsDetail helper.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-7
+    rfind: RFIND-30
+    severity: medium
+    confidence: medium
+    category: process
+    materiality: useful
+    route: pm
+    location: tests/conformance/dispatch/dispatch-parity-battery.test.ts:1
+    message: >-
+      Outside scope: no full pnpm check run on the remediated head is green
+      (lane logs show TC-XHERM-002 and TC-PARITY-003, the timeout reproduced
+      under load in a file GH-544 does not touch). A ticket must be filed.
+    suggestion: >-
+      File a ticket and record a green full run or CI ts-aggregate on the final
+      head for PROOF-14.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+  - id: F-8
+    rfind: RFIND-31
+    severity: low
+    confidence: medium
+    category: process
+    materiality: useful
+    route: pm
+    location: packages/core/src/messages/render.ts:175
+    message: >-
+      Outside scope (read from pm-notes note 11, not reproduced): the message
+      body wrap cannot split one long token, and a lifecycle commit landed only
+      after an ignored dist file was hand-patched. A ticket must be filed.
+    suggestion: File a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+    published_comment_id: null
+    published_thread_id: null
+reviewed_at: 2026-12-16T14:44:24Z
+next_step: >-
+  REVISION_REQUESTED then RETURN_TO_DELIVERY. RFIND-24 and RFIND-25 are
+  revision requests the PM hands to @contract-author (`jaiship workflow reopen
+  GH-544 contract --reason RFIND-24`); RFIND-26..29 return the change to
+  delivery (`jaiship workflow reopen GH-544 delivery --reason RFIND-26`);
+  RFIND-30 and RFIND-31 are out-of-scope process findings for the PM to accept
+  or file. Round 1 resolutions RFIND-10..18 were verified and closed by this
+  verdict. Escalation recorded for RFIND-24 and RFIND-25: flag `contract`,
+  add-ons the pre-code reader (due delivery) and a consumer check (due gates),
+  command `contract classify GH-544 --confirm contract --role pm`. A third
+  round is the ceiling and must be requested with `jaiship review rounds
+  allowed GH-544 --reader reviewer --round 3` before it starts.
