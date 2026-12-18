@@ -1,10 +1,16 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-574"
-revision: 10
+revision: 11
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-35f28f9d1d86454bc8ecec0109f75e10"
+  key: "idem-3b7dd77a6eab340099de0e20a458fa20"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "pr-state sync refused sync-budget-exhausted: branch feat/GH-574/lane-affected-tests-on-fix is behind fetched main-tools head 5bfdb994dfdd4adff9a85cbb8b3d316d3c31c072, consumed=true (the one lane merge iteration was already spent on 2026-12-17), recorded=false, exit 1. Per the sync-first rule no post-sync gate, push, CI read, or PR was created and no merge/history rewrite was done. Green quality-gates outcome seq 272 at 389a9dab5 and DoD at fd1b3c347 stand; state is pr at HEAD af5a96a51. Owner/operator action needed to reconcile the behind lane (e.g. merge fetched main-tools head into the branch outside the spent sync budget) so PM can re-run sync GH-574 and continue the PR tail."
+    owner: "owner"
+    askedAt: "2026-12-18T13:14:16.163Z"
+    expires: "2026-12-19T12:00:00Z"
+    default: "Stop GH-574 in pr state until an operator/supervisor reconciles the behind lane (branch contains fetched main-tools head 5bfdb994d); then re-run sync GH-574 and continue the PR tail"
 decisions: []
