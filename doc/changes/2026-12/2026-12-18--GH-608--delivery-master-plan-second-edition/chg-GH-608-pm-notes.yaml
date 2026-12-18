@@ -1,0 +1,9 @@
+change_id: GH-608
+title: "Rewrite the delivery master plan as the second edition: the order of record for every pending ticket of M3 to M7"
+branch: docs/GH-608/delivery-master-plan-second-edition
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+notes:
+  - text: "Intake. Ticket GH-608 is OPEN with labels change/documentation/priority:high and milestone `M6: Efficient change delivery` attached. No change folder, branch, or pull request existed; worktree was detached at main-tools tip 9ac2460e1 (equal to origin/main-tools after fetch); branch `docs/GH-608/delivery-master-plan-second-edition` created from that tip. Scope: replace `doc/planning/oss-tooling/delivery-master-plan.md` with the issue body's full second-edition text (644 lines) and apply the four exact replacements in `doc/planning/concepts/structured-change-artifacts/17-roadmap.md` (two), `doc/planning/concepts/structured-change-artifacts/README.md` (one) and `doc/planning/oss-tooling/README.md` (one), nothing else. Out of scope: tracker edits (issues the plan places, labels, milestones, comments), tickets without a milestone, other planning documents, change artifacts of first-edition tickets; no rewording in the lane; a defect in the text is reported as an issue comment and the lane delivers the text as given. Spec cross-check: no `doc/spec/**` page references or states the delivery master plan; the document is a planning document under `doc/planning/`, outside the doc-distribution guard enumeration and requiring no distribution marker. Ticket cites checks `bun run scripts/checks/forbidden-literals.ts`, `bun run scripts/checks/privacy-literals.ts`, and the document tests under `tests/checks/`. Acceptance fully specified in the ticket; no blocking question found."
+    type: info
+    date: "2026-12-18"
