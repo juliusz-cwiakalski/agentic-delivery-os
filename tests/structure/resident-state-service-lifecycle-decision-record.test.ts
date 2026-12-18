@@ -189,5 +189,4 @@ describe("PH-06 TDR-0095 is a scoped successor with its anchors", () => {
       "Revised at review round 2 it adds `C-10` and `D-1.9` (the daemon's store bound to its ensured service before its first record), amends one more reading of D6 — its liveness, now the coordinator's identity rule (`D-1.8`) — and bounds `D-2.2`'s reported read.",
     );
   });
-
 });
