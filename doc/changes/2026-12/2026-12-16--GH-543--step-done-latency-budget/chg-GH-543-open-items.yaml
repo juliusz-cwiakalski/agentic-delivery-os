@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-543"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-ca6f4a121e7ae8b0d2d5838dbb6058d3"
+  key: "idem-71b5b29a365dc5077ed44c704add6fb7"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Shared-host load stayed above the agreed <~10 resume condition: full-tier jaiship verify gate-run GH-543 --tier full at HEAD 3059a6826 (r9, 3714s) exited 1 with 16593 pass / 1 fail of 16594; sole failure TC-SPEND-011 p95=2625.80ms vs 2000ms budget, zero functional failures, load 13.6-17.7 with concurrent peer full-battery lanes. Question: pause peer full-battery lanes or wait for host load below ~10 before rerunning the full-tier gate-run?"
-    owner: "owner"
-    askedAt: "2026-12-17T23:57:28.340Z"
-    expires: "2026-12-18T23:59:59Z"
-    default: "Resume GH-543 at gates when host load is below ~10 (pausing or waiting out concurrent full-battery lanes if needed): refresh candidate obligation legs at the final head, rerun jaiship verify gate-run GH-543 --tier full with the existing host accommodations, keep latency assertions and budgets unchanged, no PR until green, then proceed dod -> pr."
+questions: []
 decisions: []
