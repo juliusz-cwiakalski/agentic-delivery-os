@@ -8681,7 +8681,6 @@ describe("GH-584 TC-07 the current-truth pages state path-sync --from-diff and t
   });
 });
 
-
 /**
  * GH-581 TC-06 — the reconciled lifecycle guide, spec pages and m6 command
  * reference pages state the delivery-completion static check gate: the
