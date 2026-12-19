@@ -384,5 +384,27 @@ dependencies, test seam); "none" means no command-specific instance found beyond
   command/needs, evidence from the census/composition root, and an implied follow-up ticket title;
   no tracker ticket was created.
 
-Documentation reconciliation against `doc/spec/features/feature-cli-entrypoint.md` (VFACT-04) and the
-PH-02 scope confirmation remain for phase **PH-02** (`doc-syncer`), dispatched separately by the PM.
+## 6. Current-truth documentation reconciliation (PH-02)
+
+- **No current-truth spec page changes:** reading `doc/spec/features/feature-cli-entrypoint.md`
+  against the discovery findings confirms the spec already states the observed current truth — the
+  43 prompt-required families, the `--version`/`--help` self-description return before composition
+  (no state, network, git, or configuration read), the no-store `events` family (compiled taxonomy),
+  and the production composer wiring. This discovery makes no production change, adds no command and
+  changes no command behaviour, so no current-truth document needs an edit (contract `goal.docs` is
+  `none`; VFACT-04 holds as written).
+- **Follow-up documentation handoff (proposed ticket only):** if a future change adopts the
+  per-command composition floor in production, that change reconciles
+  `doc/spec/features/feature-cli-entrypoint.md` with the delivered composition and ordering; the
+  proposed ticket titles are recorded in section 4 (R-02, R-03, R-06) and promotion of the census
+  script or prototype beyond the change folder is proposed as a separate ticket (OQ-01). No tracker
+  ticket was created or modified.
+- **Branch-diff scope confirmation (AC-05 / PROOF-05):** `git diff --name-only
+  origin/main-tools...HEAD` lists only the declared change-folder artifacts under
+  `doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/` (contract, pm-notes,
+  `events.jsonl`, `measurements.md`, `command-needs-census.ts`, `composition-floor-prototype.ts`).
+  No `packages/`, `scripts/`, `tests/`, `schemas/`, `.opencode/`, `.github/`, `package.json`,
+  `.changeset/` or listed read-only context file is changed, and no changeset is added.
+- **Stated constraints confirmed in this report:** runs are local-only and credential-free (section
+  "Scope and method statements"), lane size is **S**, and accessibility, compatibility and migration
+  are **N/A**.
