@@ -4,7 +4,10 @@
  * credential-entry capacity demonstrably intact.
  */
 import { describe, expect, test } from "bun:test";
+import { PRODUCTION_DEFAULTS } from "../../packages/core/src/config/defaults";
+import { resolveHarnessSettings } from "../../packages/core/src/config/harness";
 import type {
+  ConfigValue,
   HarnessExecutionEnvironmentDescriptor,
   ProviderProfileSeat,
 } from "../../packages/core/src/contracts/index";
@@ -54,15 +57,20 @@ describe("TC-LANE-001 the shipped lane environment is model-only", () => {
     expect(entryValues).toEqual([...Object.values(SEAT_MODELS)].sort());
   });
 
-  test("the descriptor built from shipped settings declares no credential entry", () => {
-    const descriptor: HarnessExecutionEnvironmentDescriptor = {
-      environment: [
-        { kind: "variable", name: "FIXTURE_MODEL", optional: false },
-        { kind: "variable", name: "FIXTURE_OPTIONAL", optional: true },
-      ],
-    };
-    const credentialEntries = descriptor.environment.filter((entry) => entry.kind === "credential");
-    expect(credentialEntries).toEqual([]);
+  test("the descriptor built from shipped settings declares only the github-read credential entry", () => {
+    const resolved = resolveHarnessSettings(
+      PRODUCTION_DEFAULTS as unknown as Readonly<Record<string, ConfigValue>>,
+    );
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    const credentialEntries = resolved.value.environment.filter(
+      (entry) => "credentialRef" in entry,
+    );
+    expect(credentialEntries).toEqual([{ name: "GITHUB_TOKEN", credentialRef: "github-read" }]);
+    const variables = resolved.value.environment
+      .filter((entry) => !("credentialRef" in entry))
+      .map((entry) => entry.name);
+    expect(variables).toEqual(["PATH", "HOME", "TMPDIR", "DELIVERY_WORK_PATH"]);
   });
 
   test("control: an operator-declared credential entry keeps the delivered spawn-time behaviour", () => {

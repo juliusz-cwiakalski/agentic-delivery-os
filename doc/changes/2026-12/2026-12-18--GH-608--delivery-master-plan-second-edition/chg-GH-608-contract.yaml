@@ -1,0 +1,140 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-608"
+revision: 3
+generatedBy: "contract revise@0.1.0"
+title: "Rewrite the delivery master plan as the second edition: the order of record for every pending ticket of M3 to M7"
+kind: "docs"
+changeType: "docs"
+deliveryRequest:
+  title: "docs(GH-608): publish the second edition of the delivery master plan"
+  description: "Replace doc/planning/oss-tooling/delivery-master-plan.md with the 644-line second-edition text (2026-12-18) from GH-608's body and apply the four exact replacements in doc/planning/concepts/structured-change-artifacts/17-roadmap.md (two), doc/planning/concepts/structured-change-artifacts/README.md (one) and doc/planning/oss-tooling/README.md (one). Nothing else changes: no code, test, other document or tracker edit."
+squash:
+  commitTitle: "docs(GH-608): publish the second edition of the delivery master plan"
+  commitMessage: "Replace doc/planning/oss-tooling/delivery-master-plan.md with the second edition (2026-12-18) of the delivery master plan, the order of record for every pending ticket of M3 to M7, carrying the first edition's three amendment entries word for word, and apply the four exact replacements that make three pointer documents name the second edition. No code, test, other document or tracker edit changes."
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "doc/planning/oss-tooling/delivery-master-plan.md is the second edition (2026-12-18) of the delivery master plan, the order of record for every pending ticket of M3 to M7, and the three documents that point at it name the second edition, with no other document, code, test or tracker edit."
+  docs:
+    - "doc/planning/oss-tooling/delivery-master-plan.md"
+    - "doc/planning/concepts/structured-change-artifacts/17-roadmap.md"
+    - "doc/planning/concepts/structured-change-artifacts/README.md"
+    - "doc/planning/oss-tooling/README.md"
+  scope:
+    in:
+      - "Replace doc/planning/oss-tooling/delivery-master-plan.md with the full second-edition text (644 lines, newline endings) from the block 'The second edition' of GH-608's body, byte-for-byte."
+      - "Apply the four exact old-to-new replacements from GH-608's body: two in doc/planning/concepts/structured-change-artifacts/17-roadmap.md, one in doc/planning/concepts/structured-change-artifacts/README.md and one in doc/planning/oss-tooling/README.md, changing nothing else."
+    interfaces: []
+  nonGoals:
+    - {id: "NG-01", statement: "No tracker edit: no issue body, label, milestone or comment changes for any ticket the plan places or any open ticket without a milestone."}
+    - {id: "NG-02", statement: "No rewording of the plan text in the lane; a text defect is reported as an issue comment and delivered as given, except the least edit a repository check refuses, listed in the pull request."}
+    - {id: "NG-03", statement: "No change to code, tests, schemas, configuration, prompts, definitions, doc/spec/** pages or any other document beyond the four scoped files, and no edit to the first edition's change artifacts."}
+    - {id: "NG-04", statement: "No distribution marker or license header is added to any of the four planning documents."}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given doc/planning/oss-tooling/delivery-master-plan.md after delivery, when the text block 'The second edition' is extracted from GH-608's body and compared with the file with line endings read as newlines, then the comparison yields no difference and the file carries all 644 lines including the three first-edition amendment entries word for word."}
+  - {id: "AC-02", type: "example", statement: "Given the branch diff against main-tools, when git diff main-tools...HEAD is read, then it names the four scoped files and, in the three pointer files, only the lines of the four replacements: two in 17-roadmap.md, one in structured-change-artifacts/README.md and one in oss-tooling/README.md."}
+  - {id: "AC-03", type: "example", statement: "Given doc/planning after delivery, when git grep -n \"every pending ticket of M3 to M6\" doc/planning is run, then it returns no match, and the three first-edition amendment entries in section 11 of the plan match the tip word for word."}
+  - {id: "AC-04", type: "example", statement: "Given the delivered planning text, when bun run scripts/checks/forbidden-literals.ts, bun run scripts/checks/privacy-literals.ts and the document tests under tests/checks/ run, then every command exits 0."}
+  - {id: "AC-05", type: "example", statement: "Given the pull request file list after delivery, when it is checked against the scope, then it names only the four scoped files and the GH-608 change folder, with no code, no test, no other document and no tracker edit."}
+  - {id: "AC-06", type: "example", statement: "Given the change diff and doc/spec pages, when doc-syncer reconciles the planning documents, then no doc/spec/** page is edited and no doc/spec/** page references or states the delivery master plan, and the changed paths remain the four scoped files plus the change folder."}
+facts:
+  - {id: "VFACT-01", statement: "GH-608's body carries the complete second-edition plan text and the four exact replacements for the three pointer files.",
+     check: {kind: "command", target: ["gh", "issue", "view", "608", "--repo", "juliusz-cwiakalski/agentic-delivery-os", "--json", "body"], observed: "The body holds the fenced block under 'The second edition' with the 644-line plan text and the section 'The three other files: four replacements' naming the four old/new pairs at tip 460251345."}}
+  - {id: "VFACT-02", statement: "At base 9ac2460e1 the plan file is the 297-line first edition and each of the four old text blocks occurs once in its pointer file.",
+     check: {kind: "read", target: ["doc/planning/oss-tooling/delivery-master-plan.md", "doc/planning/concepts/structured-change-artifacts/17-roadmap.md", "doc/planning/concepts/structured-change-artifacts/README.md", "doc/planning/oss-tooling/README.md"], observed: "The plan title is `# Delivery master plan: every pending ticket of M3 to M6`; the old blocks occur once each in their pointer files, and `every pending ticket of M3 to M6` occurs in the plan title, the T4 item and the oss-tooling README row."}}
+  - {id: "VFACT-03", statement: "The four scoped paths match no surfaceMap flag pattern and no protected path; contract classify GH-608 --paths <four> --role pm proposed only first-of-a-kind from delivered-change history and wrote nothing.",
+     check: {kind: "command", target: ["jaiship", "contract", "classify", "GH-608", "--paths", "doc/planning/oss-tooling/README.md,doc/planning/oss-tooling/delivery-master-plan.md,doc/planning/concepts/structured-change-artifacts/17-roadmap.md,doc/planning/concepts/structured-change-artifacts/README.md", "--role", "pm"], observed: "proposed flags (1): first-of-a-kind source=history, no delivered change declared doc/planning/oss-tooling/README.md; nothing was written; no surfaceMap pattern and no protected path matched."}}
+  - {id: "VFACT-04", statement: "The pm-notes declares the attached milestone, delivery mode and branch the contract must equal.",
+     check: {kind: "read", target: ["doc/changes/2026-12/2026-12-18--GH-608--delivery-master-plan-second-edition/chg-GH-608-pm-notes.yaml", "doc/changes/2026-12/2026-12-18--GH-608--delivery-master-plan-second-edition/chg-GH-608-pm-notes.yaml#milestone"], observed: "milestone reads `M6: Efficient change delivery`, delivery_mode is autonomous and branch is docs/GH-608/delivery-master-plan-second-edition; the contract declares the same milestone."}}
+  - {id: "VFACT-05", statement: "No doc/spec/** page references or states the delivery master plan, and the four planning files sit outside the doc-distribution guard requiring no marker.",
+     check: {kind: "read", target: ["doc/spec/features/feature-delivery-order.md", "doc/planning/oss-tooling/delivery-master-plan.md"], observed: "A search of doc/spec for delivery-master-plan or delivery master plan returned no match; the planning files are under doc/planning, outside the doc-distribution guard enumeration, so no marker is added."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "How many phases and what shape does this docs-only rewrite take?", choice: "Two phases: PH-01 publishes the four files, PH-02 reconciles the documentation as executor doc-syncer; kind and changeType docs; the derived shape is light with no active flag.",
+   why: "The ticket scopes the change to four planning documents, and PH-02 records the docsReconciled outcome with no doc/spec edit, matching the GH-470 docs precedent.", consequences: ["The work section declares four files and four verify commands.", "No changeset or acceptance test is needed because no product code or current-truth spec changes."], status: "accepted"}
+  - {id: "DEC-02", question: "Should the lane correct defects in the supplied second-edition plan text?", choice: "No: deliver the text as given; only the least edit a repository check refuses is allowed and each such change is listed in the pull request.",
+   why: "The ticket's scope forbids rewording in the lane and says a defect is reported as an issue comment; the one exception is a line a repository check refuses.", consequences: ["The reviewer compares the file with the issue block byte-for-byte at newline line endings.", "A check refusal that forces an edit is disclosed in the pull request and as an issue comment."], status: "accepted"}
+  - {id: "DEC-03", question: "Which flags does this change carry given that classification proposes first-of-a-kind from delivered-change history?", choice: "No flag is active or removed by this contract write; the PM disposes the history-sourced first-of-a-kind proposal with --remove citing VFACT-03.",
+   why: "VFACT-03 shows no surfaceMap pattern and no protected path matches, and the contract author does not confirm or remove flags.", consequences: ["flags.active and flags.removed stay empty and the change derives the light shape.", "The PM removes first-of-a-kind with contract classify --remove first-of-a-kind --reason naming VFACT-03."], status: "accepted"}
+  - {id: "DEC-04", question: "Do the four planning files need a distribution marker or a doc/spec edit?", choice: "No: add no marker and edit no doc/spec page; PH-02 records that no doc/spec page references or states the delivery master plan.",
+   why: "VFACT-05 shows the planning files sit outside the doc-distribution guard and no doc/spec page references the plan.", consequences: ["The diff remains the four planning files plus the change folder.", "PH-02's executor is doc-syncer with no doc/spec write."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "What does the lane do if a repository check refuses a line of the supplied second-edition text?",
+   default: "Change the least needed to make the check pass, list every change in the pull request and report the defect as an issue comment; otherwise deliver the text as given."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "The delivered plan file no longer carries the first-edition wording 'every pending ticket of M3 to M6'.", observable: "The exit status of git diff --no-index --exit-code -G with the pattern 'every pending ticket of M3 to M6' comparing /dev/null with doc/planning/oss-tooling/delivery-master-plan.md.", predicate: "The command exits 0: no line of the delivered plan file matches the first-edition phrase; on the merge base the same command exits 1 because the 297-line first edition contains the phrase.", method: "command", notProven: "It does not prove the exact byte equality with the GH-608 body block, the 644-line LF count or the three first-edition amendment entries; per the RFIND-01 agreement the byte comparison stays a recorded reviewer check and is not machine-pinned.", command: {cite: "cmd-05"}, expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "The three pointer files change only in the lines of the four declared replacements; any other changed line fails.", observable: "The exit status of git diff --exit-code with --ignore-matching-lines matching the declared old/new replacement lines across main-tools...HEAD restricted to the three pointer files.", predicate: "The command exits 0: every added or removed line in doc/planning/concepts/structured-change-artifacts/17-roadmap.md, doc/planning/concepts/structured-change-artifacts/README.md and doc/planning/oss-tooling/README.md between main-tools and HEAD matches the declared replacement-line pattern; a line outside the four replacements leaves the diff non-empty and exits 1.", method: "command", notProven: "On the merge base the diff is empty so the check holds vacuously and does not prove the replacements exist; PROOF-09 proves the old wording is gone, and exact new-line presence is part of the recorded reviewer comparison per the RFIND-01 agreement.", command: {cite: "cmd-06"}, expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "The phrase 'every pending ticket of M3 to M6' is absent from doc/planning.", observable: "The exit status of git diff --exit-code -G with the phrase over the empty tree restricted to doc/planning.", predicate: "The command exits 0: diffing the empty tree against the working tree with -G 'every pending ticket of M3 to M6' finds no matching line in any tracked file under doc/planning; on the merge base it exits 1. This mirrors the ticket's git grep check, because the command policy admits git diff and not git grep.", method: "command", notProven: "It does not prove the three first-edition amendment entries match the issue tip word for word, and it does not check the disappearance of every first-edition sentence: 13 such sentences remain outside section 11 (RFIND-06) because the ticket wording overstates this and NG-02 forbids editing the text; report as an issue comment on GH-608, no delivery change.", command: {cite: "cmd-07"}, expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "The forbidden-literals scan accepts the new planning text.", observable: "The exit status of bun test tests/checks/forbidden-literals.test.ts over the delivered tree, which imports scripts/checks/forbidden-literals.ts and scans the delivered tree.", predicate: "The suite exits 0: the delivered-state scan covers 7/7 scope classes with 0 violations and the registry is baseline-anchored and exactly shaped.", method: "command", notProven: "It proves the forbidden-literal scan and its registry shape only; it proves nothing about privacy or the document tests, which PROOF-05 and PROOF-06 cover.", command: {cite: "cmd-01"}, expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-04", establishes: "The privacy-literals scan accepts the new planning text.", observable: "The exit status of bun test tests/checks/privacy-literals.test.ts over the delivered tree, including its live-tree green case.", predicate: "The suite exits 0 with no privacy-literal violation reported and its live-tree green case passing.", method: "command", notProven: "It proves the privacy scan only; it proves nothing about forbidden literals or the document tests, which PROOF-04 and PROOF-06 cover.", command: {cite: "cmd-02"}, expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-04", establishes: "The document tests under tests/checks/ accept the delivered planning text.", observable: "The exit status of bun test tests/checks/planning-truth.test.ts tests/checks/doc-conformance.test.ts over the delivered tree.", predicate: "The command exits 0 with every test passing and no failure.", method: "command", notProven: "It proves the planning-truth and doc-conformance suites only; it proves nothing about other document tests or the scans, which AC-04 reads in the lane gate.", command: {cite: "cmd-03"}, expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-05", establishes: "No path outside the four scoped planning files and the GH-608 change folder differs between main-tools and HEAD.", observable: "The exit status of git diff --exit-code main-tools...HEAD over the worktree excluding the four scoped planning files and the GH-608 change folder.", predicate: "The command exits 0: every path changed between main-tools and HEAD lies in doc/planning/oss-tooling/delivery-master-plan.md, doc/planning/concepts/structured-change-artifacts/17-roadmap.md, doc/planning/concepts/structured-change-artifacts/README.md, doc/planning/oss-tooling/README.md or doc/changes/2026-12/2026-12-18--GH-608--delivery-master-plan-second-edition/**; any code, test, schema, config or other document path exits 1.", method: "command", notProven: "It checks the committed branch diff only; it does not read the pull request file list, uncommitted files or tracker state, and no tracker edit is machine-checked.", command: {cite: "cmd-08"}, expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-06", establishes: "No doc/spec page references or states the delivery master plan.", observable: "The exit status of git diff --exit-code -G over the empty tree restricted to doc/spec with the delivery-master-plan pattern.", predicate: "The command exits 0: diffing the empty tree against the working tree with -G 'delivery[- ]master[- ]plan|every pending ticket of M3' finds no matching line in any tracked file under doc/spec; the command is green on the merge base and the candidate.", method: "command", notProven: "It proves the absence of a doc/spec reference only; that no doc/spec page is edited and the changed paths stay the four scoped files plus the change folder is proved by PROOF-07, and doc-syncer's reconciliation record stays a phase step.", command: {cite: "cmd-09"}, expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-02", establishes: "The three pointer files no longer carry the first-edition phrase 'every pending ticket of M3 to M6'.", observable: "The exit status of git diff --exit-code -G with the phrase over the empty tree restricted to the three pointer files.", predicate: "The command exits 0: no line in doc/planning/concepts/structured-change-artifacts/17-roadmap.md, doc/planning/concepts/structured-change-artifacts/README.md or doc/planning/oss-tooling/README.md matches 'every pending ticket of M3 to M6'; on the merge base the old pointer lines match and the command exits 1.", method: "command", notProven: "It proves the old pointer wording is gone only; exact new-line presence is covered by PROOF-02's changed-line allowlist and the recorded reviewer comparison, and no test pins the wording.", command: {cite: "cmd-10"}, expectedOnBase: "red", requiredForMerge: true}
+  tests: []
+work:
+  phases:
+    - id: "PH-01"
+      title: "Publish the second-edition delivery master plan"
+      goal: "Replace the plan file with the ticket's second-edition text and apply the four pointer replacements, changing nothing else."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
+      paths:
+        - "doc/planning/oss-tooling/delivery-master-plan.md"
+        - "doc/planning/concepts/structured-change-artifacts/17-roadmap.md"
+        - "doc/planning/concepts/structured-change-artifacts/README.md"
+        - "doc/planning/oss-tooling/README.md"
+      steps:
+        - id: "PH-01-S01"
+          action: "Replace doc/planning/oss-tooling/delivery-master-plan.md with the 644-line second-edition text extracted from GH-608's body, keeping newline line endings and its three amendment entries."
+          verify: [{cite: "cmd-01"}, {cite: "cmd-02"}]
+        - id: "PH-01-S02"
+          action: "Apply the two replacements in 17-roadmap.md and the one in each README from GH-608's body, preserving every other line."
+          verify: [{cite: "cmd-04"}]
+        - id: "PH-01-S03"
+          action: "Run the forbidden-literals scan, the privacy scan and the document tests; if a check refuses a line, make the least edit, list it in the PR and report the defect as an issue comment."
+          verify: [{cite: "cmd-01"}, {cite: "cmd-02"}, {cite: "cmd-03"}]
+      verify: [{cite: "cmd-01"}, {cite: "cmd-02"}, {cite: "cmd-03"}, {cite: "cmd-04"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Reconcile planning documentation with spec"
+      goal: "Record that the second-edition plan needs no doc/spec edit and that the change stays within the four planning files."
+      criteria: ["AC-06"]
+      paths:
+        - {path: "doc/planning/oss-tooling/delivery-master-plan.md", access: "read"}
+        - {path: "doc/planning/concepts/structured-change-artifacts/17-roadmap.md", access: "read"}
+        - {path: "doc/planning/concepts/structured-change-artifacts/README.md", access: "read"}
+        - {path: "doc/planning/oss-tooling/README.md", access: "read"}
+      steps:
+        - id: "PH-02-S01"
+          action: "Read the change diff and doc/spec pages, confirm no doc/spec page references the plan and no path outside the scope changed, and record the reconciliation."
+          verify: [{cite: "cmd-03"}, {cite: "cmd-04"}]
+      verify: [{cite: "cmd-01"}, {cite: "cmd-02"}, {cite: "cmd-03"}, {cite: "cmd-04"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+  commands:
+    - {name: "cmd-01", spec: {argv: ["bun", "test", "tests/checks/forbidden-literals.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-02", spec: {argv: ["bun", "test", "tests/checks/privacy-literals.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-03", spec: {argv: ["bun", "test", "tests/checks/planning-truth.test.ts", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-04", spec: {argv: ["git", "diff", "--name-only", "main-tools...HEAD"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-05", spec: {argv: ["git", "diff", "--no-index", "--exit-code", "-G", "every pending ticket of M3 to M6", "/dev/null", "doc/planning/oss-tooling/delivery-master-plan.md"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-06", spec: {argv: ["git", "diff", "--exit-code", "-I", "The order of record of every pending ticket is|this epic is its line A|second edition, 2026-12-18|#442 and #443|M3 to M6|M3 to M7|open tickets of this epic|delivery-master-plan\\.md`\\.", "main-tools...HEAD", "--", "doc/planning/concepts/structured-change-artifacts/17-roadmap.md", "doc/planning/concepts/structured-change-artifacts/README.md", "doc/planning/oss-tooling/README.md"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-07", spec: {argv: ["git", "diff", "--exit-code", "-G", "every pending ticket of M3 to M6", "4b825dc642cb6eb9a060e54bf8d69288fbee4904", "--", "doc/planning"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-08", spec: {argv: ["git", "diff", "--exit-code", "main-tools...HEAD", "--", ".", ":(exclude)doc/planning/oss-tooling/delivery-master-plan.md", ":(exclude)doc/planning/concepts/structured-change-artifacts/17-roadmap.md", ":(exclude)doc/planning/concepts/structured-change-artifacts/README.md", ":(exclude)doc/planning/oss-tooling/README.md", ":(exclude)doc/changes/2026-12/2026-12-18--GH-608--delivery-master-plan-second-edition/**"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-09", spec: {argv: ["git", "diff", "--exit-code", "-G", "delivery[- ]master[- ]plan|every pending ticket of M3", "4b825dc642cb6eb9a060e54bf8d69288fbee4904", "--", "doc/spec"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-10", spec: {argv: ["git", "diff", "--exit-code", "-G", "every pending ticket of M3 to M6", "4b825dc642cb6eb9a060e54bf8d69288fbee4904", "--", "doc/planning/concepts/structured-change-artifacts/17-roadmap.md", "doc/planning/concepts/structured-change-artifacts/README.md", "doc/planning/oss-tooling/README.md"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: ["contract"]
+  removed: []
+  risks:
+    - {id: "RSK-01", statement: "A repository text check may refuse a line of the supplied second-edition plan text.", mitigation: "Run the forbidden-literals and privacy suites and the document tests in PH-01; if a line is refused, change the least needed, list it in the PR and report the defect as an issue comment."}
+    - {id: "RSK-02", statement: "The tracker may move while the change is in flight, tempting an edit of the plan text after an issue lands or closes.", mitigation: "Deliver the text as given; section 10 makes the tracker the live status and a change to the order is an amendment after merge."}
+    - {id: "RSK-03", statement: "The lane may pick up an unintended edit outside the four files or change line endings.", mitigation: "PH-01 and PH-02 check git diff --name-only main-tools...HEAD and the document tests, and the plan file is compared with the issue block at newline line endings."}
+notes:
+  - {name: "classification-note", readBy: ["pm", "readiness-reviewer"], text: "contract classify GH-608 --paths doc/planning/oss-tooling/README.md,doc/planning/oss-tooling/delivery-master-plan.md,doc/planning/concepts/structured-change-artifacts/17-roadmap.md,doc/planning/concepts/structured-change-artifacts/README.md --role pm proposed only first-of-a-kind from delivered-change history: no delivered change contract declared the planning path. No surfaceMap pattern and no protected path matches doc/planning/** (VFACT-03), so no active flag is carried; the PM removes first-of-a-kind with contract classify --remove first-of-a-kind --reason citing VFACT-03."}
+  - {name: "second-edition-source", readBy: ["coder", "reviewer"], text: "The plan file text is the fenced block under 'The second edition' in GH-608's body (644 lines, newline line endings, the three first-edition amendment entries carried word for word); the four replacements are the old/new blocks under 'The three other files: four replacements', found by content at tip 460251345. A text defect is reported as an issue comment and delivered as given; only a line a repository check refuses is changed, minimally, and listed in the pull request."}

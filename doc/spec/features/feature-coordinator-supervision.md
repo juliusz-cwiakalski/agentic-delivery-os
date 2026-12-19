@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-COORDINATOR-SUPERVISION
 status: Current
 created: 2026-11-09
-last_updated: 2026-11-19
+last_updated: 2026-12-16
 owners: ["engineering"]
 service: delivery-os
 summary: "Coordinator supervision: the coordinator start/stop/status/tick family composed by the shipped entrypoint over the delivered harness session port, the append-only instance lease with a liveness-first atomic claim and one-record stale takeover, the two named state-fence rules, the recorded join-or-resume-or-spawn lifecycle decision, artifact-evidence stuck detection with the progress-bound corroborator, identity-verified kill-with-grace over the delivered DaemonProcessPort, the distinct per-epoch restart budget carried durably on the lease, loud owner-brief exhaustion escalation with a reserved render-first slot, wake-on-typed-question with the selected live/resume/spawn effect, the declared foreground supervision loop with its lifetime lease pair, the six additive coordinator.* records, the six coordinator config keys, the six coordinator error identities, and the deterministic delivery.coordinator.v1 observation payload. The delivered supervision engine is shared: the `loop` family is a second composition profile over the lease, the per-epoch budget, the stuck record pair, and the identity-verified kill under the distinct identity `loop-main`, while each profile keeps its own supervised target, predicate, and records."
 links:
-  related_changes: ["GH-241", "GH-348"]
+  related_changes: ["GH-241", "GH-348", "GH-541"]
   related_decisions:
     ["TDR-0017", "TDR-0018", "TDR-0056", "TDR-0057", "ADR-0003", "ODR-0003"]
   contracts:
@@ -176,7 +176,19 @@ kind and execution descriptor, and a declared coordinator prompt. The `spawn` an
 `resume` effects therefore run against a real delivered adapter; no
 coordinator-local harness is invented, and no capability a selected harness kind
 declares is reported as a gap. `deliver` and `collect` are not invoked by this
-profile.
+profile. Before a `spawn` or `resume` effect calls the harness port, production
+runs a pre-spawn peak clearance: it resolves the configured base profile
+(`provider.profiles.preferenceChain.base`) and its effective peak rules directly
+from project configuration, evaluates the open effective window against the
+injected clock and production zone facts, and while a window is open waits
+`max(1, Date.parse(windowEnd) - nowMs())` through the injected `sessionPeakDelay`
+(default an unref'd timer) before re-evaluating; no harness spawn or resume call
+occurs while a window is open. `attach` and liveness are not gated, a disabled or
+rule-less or absent base profile and a non-governing day proceed immediately, and
+no queue park record is written because non-lane sessions have no canonical
+work-item ref. This parking is pre-spawn only: an already-running non-lane session
+is not watched, parked, or recorded, and the lane-only in-flight residual does not
+cover outside-lane sessions.
 
 Four facts remain genuinely absent from the delivered surface, and each is
 disclosed rather than fabricated:

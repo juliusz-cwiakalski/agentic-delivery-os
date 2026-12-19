@@ -728,7 +728,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "seatBindingVerificationView",
   ],
   "core/src/app/dispatch-lane-push.ts": ["runDispatchLanePush"],
-  "core/src/app/dispatch-lane-sync.ts": ["runLaneSync"],
+  "core/src/app/dispatch-lane-sync.ts": ["OPEN_SYNC_MAX_CANDIDATES", "runLaneSync", "runOpenSync"],
   "adapters/src/file/dispatch-authority.ts": [
     "dispatchAuthorityDocumentName",
     "dualRunDispatchAuthority",
@@ -1649,6 +1649,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "DISPATCH_LANE_SYNC_CAUSES",
     "DISPATCH_LANE_SYNC_KEY_PREFIX",
     "DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES",
+    "DISPATCH_LANE_SYNC_OPEN_SYNC_TRIGGER",
     "DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA",
     "DISPATCH_LANE_SYNC_RECORD_KIND",
     "DISPATCH_LANE_SYNC_RECORD_OUTCOMES",
@@ -3883,7 +3884,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "cli/src/production-behind.ts": ["createBehindClosures"],
   "cli/src/output/push-text.ts": ["renderPushText"],
-  "cli/src/output/sync-text.ts": ["renderSyncText"],
+  "cli/src/output/sync-text.ts": ["renderOpenSyncText", "renderSyncText"],
   "cli/src/output/commit-text.ts": ["renderCommitHuman"],
   "cli/src/output/change-brief-text.ts": ["renderChangeBriefText"],
   "cli/src/output/context-text.ts": [

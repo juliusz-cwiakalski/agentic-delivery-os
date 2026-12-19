@@ -3,9 +3,11 @@
  * (builder level; the session-port observation completes in Phase 3).
  */
 import { describe, expect, test } from "bun:test";
+import { createEnvironmentCredentialPort } from "../../packages/adapters/src/credentials/index";
 import { ERROR_TABLE } from "../../packages/core/src/contracts/index";
 import { buildHarnessSpawnEnvironment } from "../../packages/core/src/domain/harness-spawn-env";
 import { canonicalHarnessJson } from "../../packages/core/src/domain/index";
+import { fixtureBrand } from "../fixtures/credentials/cases";
 import {
   CANARY_CREDENTIAL_SOURCE,
   CANARY_DECOY_CREDENTIAL,
@@ -271,5 +273,38 @@ describe("TC-HDA-018 credentials stay strictly required", () => {
     expect(built.error.code).toBe("config.credential.missing");
     expect(built.error.field).toBe(DECLARED_CREDENTIAL_VARIABLE);
     expect(canonicalHarnessJson(built.error)).not.toContain("synthetic-credential-material");
+  });
+});
+
+describe("GH-541 shipped github-read credential entry", () => {
+  test("resolves GITHUB_TOKEN through the literal source key, never the raw reference name", () => {
+    const tokenValue = "synthetic-gh541-github-token";
+    const built = buildHarnessSpawnEnvironment({
+      descriptor: {
+        kind: "opencode",
+        workDirectory: "/lane",
+        environment: [
+          { kind: "variable", name: "DELIVERY_WORK_PATH" },
+          {
+            kind: "credential",
+            name: "GITHUB_TOKEN",
+            reference: {
+              referenceName: "github-read",
+              sourceKey: { style: "literal", name: "GITHUB_TOKEN" },
+            },
+          },
+        ],
+      },
+      parentEnvironment: { GITHUB_TOKEN: tokenValue, "github-read": "wrong-source" },
+      credentials: createEnvironmentCredentialPort({
+        environment: { GITHUB_TOKEN: tokenValue, "github-read": "wrong-source" },
+        brand: fixtureBrand,
+      }),
+      record: { DELIVERY_WORK_PATH: "/lane" },
+    });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.value.GITHUB_TOKEN).toBe(tokenValue);
+    expect(Object.hasOwn(built.value, "github-read")).toBe(false);
   });
 });
