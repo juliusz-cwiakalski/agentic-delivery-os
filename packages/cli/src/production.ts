@@ -5096,6 +5096,211 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return { occurrences, filesRead, truncated, skippedOversized, unreadable };
     };
 
+    let activePreflightFolder: string | undefined;
+    let activePreflightRef: string | undefined;
+    let activePreflightFingerprint: string | undefined;
+    const preflightCacheMaxEntries = 8;
+    const preflightCacheMaxBytes = 65_536;
+    const preflightCacheVersion = 1;
+    const utf8Bytes = (text: string): number => new TextEncoder().encode(text).length;
+    const preflightScratchPath = (path: string): boolean =>
+      path.split("/").some((segment) => segment === ".local");
+    const preflightFolderRelative = (changeRef: string): string | undefined => {
+      const located = contractStore.resolve(changeRef);
+      if (!located.ok) return undefined;
+      const absolute = isAbsolute(located.folder) ? located.folder : join(cwd, located.folder);
+      return relativePath(cwd, absolute).replace(/\\/gu, "/");
+    };
+    const preflightExcludedFromFingerprint = (
+      path: string,
+      folder: string | undefined,
+    ): boolean => {
+      if (preflightScratchPath(path)) return true;
+      if (folder !== undefined && folder.length > 0) {
+        if (path === folder || path.startsWith(`${folder}/`)) return true;
+      }
+      return false;
+    };
+    const hashText = (text: string): string => createHash("sha256").update(text).digest("hex");
+    const hashBytes = (bytes: string | Uint8Array): string =>
+      createHash("sha256").update(bytes).digest("hex");
+    const preflightInputFingerprintDigest = (changeRef: string): string => {
+      const folder = preflightFolderRelative(changeRef);
+      const entries = new Map<string, string>();
+      const tree = processGitRunner("git", ["ls-tree", "-r", "-z", "--full-tree", "HEAD"], { cwd });
+      if (tree.status === 0) {
+        for (const record of tree.stdout.split("\0")) {
+          if (record.length === 0) continue;
+          const tab = record.indexOf("\t");
+          if (tab <= 0) continue;
+          const header = record.slice(0, tab).split(" ");
+          const mode = header[0];
+          const type = header[1];
+          const blobSha = header[2];
+          const path = record.slice(tab + 1);
+          if (type !== "blob" || mode === undefined || blobSha === undefined) continue;
+          if (preflightExcludedFromFingerprint(path, folder)) continue;
+          entries.set(path, `tree:${mode}:${blobSha}`);
+        }
+      } else {
+        entries.set("<head-unreadable>", String(tree.status));
+      }
+      const status = processGitRunner(
+        "git",
+        ["status", "--porcelain=v1", "-z", "-uall", "--no-renames"],
+        { cwd },
+      );
+      if (status.status === 0) {
+        for (const record of status.stdout.split("\0")) {
+          if (record.length < 4) continue;
+          const path = record.slice(3);
+          if (preflightExcludedFromFingerprint(path, folder)) continue;
+          const absolute = join(cwd, path);
+          let marker: string;
+          try {
+            const info = lstatSync(absolute);
+            if (info.isSymbolicLink()) {
+              marker = `work:link:${hashText(readlinkSync(absolute))}`;
+            } else if (info.isFile()) {
+              marker = `work:file:${hashBytes(readFileSync(absolute))}`;
+            } else {
+              marker = "work:non-file";
+            }
+          } catch {
+            marker = "work:deleted";
+          }
+          entries.set(path, marker);
+        }
+      } else {
+        entries.set("<status-unreadable>", String(status.status));
+      }
+      const digest = createHash("sha256");
+      const ordered = [...entries.entries()].sort(([left], [right]) =>
+        left.localeCompare(right, "en"),
+      );
+      for (const [path, marker] of ordered) {
+        digest.update(path);
+        digest.update("\0");
+        digest.update(marker);
+        digest.update("\n");
+      }
+      return digest.digest("hex");
+    };
+    const preflightLifecyclePath = (relative: string, changeRef: string): boolean => {
+      if (relative === "events.jsonl") return true;
+      if (relative.startsWith(".local/")) return true;
+      if (relative.startsWith("candidates/")) return true;
+      if (relative.startsWith("readiness-review/") || relative.startsWith("code-review/")) {
+        return true;
+      }
+      if (relative === `chg-${changeRef}-contract.yaml`) return true;
+      if (relative.startsWith(`chg-${changeRef}-`) && relative.endsWith(".yaml")) return true;
+      if (relative.startsWith("readiness-") && relative.endsWith(".md")) return true;
+      return false;
+    };
+    const preflightChangeFolderDigest = (changeRef: string): string => {
+      const located = contractStore.resolve(changeRef);
+      const digest = createHash("sha256");
+      if (!located.ok) return digest.digest("hex");
+      const folder = isAbsolute(located.folder) ? located.folder : join(cwd, located.folder);
+      const files: string[] = [];
+      const walk = (directory: string, prefix: string): void => {
+        let entries: readonly {
+          readonly name: string;
+          isDirectory(): boolean;
+          isFile(): boolean;
+        }[];
+        try {
+          entries = readdirSync(directory, { withFileTypes: true });
+        } catch {
+          return;
+        }
+        const sorted = [...entries].sort((left, right) =>
+          left.name.localeCompare(right.name, "en"),
+        );
+        for (const entry of sorted) {
+          const relative = prefix.length === 0 ? entry.name : `${prefix}/${entry.name}`;
+          if (entry.isDirectory()) {
+            if (
+              relative === ".local" ||
+              relative === "candidates" ||
+              relative === "readiness-review" ||
+              relative === "code-review"
+            ) {
+              continue;
+            }
+            walk(join(directory, entry.name), relative);
+            continue;
+          }
+          if (!entry.isFile()) continue;
+          if (preflightLifecyclePath(relative, changeRef)) continue;
+          files.push(relative);
+        }
+      };
+      walk(folder, "");
+      for (const file of files.sort((left, right) => left.localeCompare(right, "en"))) {
+        digest.update(file);
+        digest.update("\0");
+        try {
+          digest.update(readFileSync(join(folder, file)));
+        } catch {
+          digest.update("<unreadable>");
+        }
+        digest.update("\n");
+      }
+      return digest.digest("hex");
+    };
+    const preflightCacheFile = (folder: string): string =>
+      join(folder, ".local", "preflight-check-cache.json");
+    const readPreflightCacheEntries = (folder: string): Record<string, string> => {
+      try {
+        const file = preflightCacheFile(folder);
+        if (!existsSync(file)) return {};
+        const raw = readFileSync(file, "utf8");
+        if (utf8Bytes(raw) > preflightCacheMaxBytes) return {};
+        const parsed: unknown = JSON.parse(raw);
+        if (!isRecord(parsed) || parsed.version !== preflightCacheVersion) return {};
+        const entries = parsed.entries;
+        if (!isRecord(entries)) return {};
+        const result: Record<string, string> = {};
+        for (const [key, value] of Object.entries(entries)) {
+          if (typeof value === "string") result[key] = value;
+        }
+        return Object.keys(result).length > preflightCacheMaxEntries ? {} : result;
+      } catch {
+        return {};
+      }
+    };
+    const writePreflightCacheEntries = (folder: string, entries: Record<string, string>): void => {
+      try {
+        const ordered = Object.entries(entries);
+        while (ordered.length > preflightCacheMaxEntries) ordered.shift();
+        let serialized = "";
+        while (ordered.length > 0) {
+          serialized = JSON.stringify({
+            version: preflightCacheVersion,
+            entries: Object.fromEntries(ordered),
+          });
+          if (utf8Bytes(serialized) <= preflightCacheMaxBytes) break;
+          ordered.shift();
+        }
+        if (ordered.length === 0) return;
+        const directory = join(folder, ".local");
+        mkdirSync(directory, { recursive: true });
+        writeFileSync(preflightCacheFile(folder), serialized, "utf8");
+      } catch {
+        // A cache write failure is non-gating disposable scratch.
+      }
+    };
+    const preflightBaseFingerprintFor = (changeRef: string): string => {
+      if (activePreflightRef === changeRef && activePreflightFingerprint !== undefined) {
+        return activePreflightFingerprint;
+      }
+      const computed = preflightInputFingerprintDigest(changeRef);
+      if (activePreflightRef === changeRef) activePreflightFingerprint = computed;
+      return computed;
+    };
+
     /**
      * The `preflight` composition (GH-435 F-5, AC-F5-1..AC-F5-8): the stored
      * contract, the merge-base allowlist, the confined policy runner, the CI gate
@@ -5108,6 +5313,39 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const configured = verifyConfigurationNode("preflight-max-concurrent-commands");
         return typeof configured === "number" ? configured : 2;
       })(),
+      inputFingerprint: (changeRef: string, checkId: string) => {
+        const base = preflightBaseFingerprintFor(changeRef);
+        return checkId === "commands"
+          ? `${base}|change-folder:${preflightChangeFolderDigest(changeRef)}`
+          : base;
+      },
+      checkCache: {
+        get: (key: string) => {
+          if (activePreflightFolder === undefined) return undefined;
+          try {
+            const entries = readPreflightCacheEntries(activePreflightFolder);
+            const value = entries[key];
+            return typeof value === "string" ? value : undefined;
+          } catch {
+            return undefined;
+          }
+        },
+        put: (key: string, value: string) => {
+          if (activePreflightFolder === undefined) return;
+          if (utf8Bytes(value) > preflightCacheMaxBytes) return;
+          try {
+            const entries = readPreflightCacheEntries(activePreflightFolder);
+            const next: Record<string, string> = {};
+            for (const [existingKey, existingValue] of Object.entries(entries)) {
+              if (existingKey !== key) next[existingKey] = existingValue;
+            }
+            next[key] = value;
+            writePreflightCacheEntries(activePreflightFolder, next);
+          } catch {
+            // A cache failure is non-gating disposable scratch.
+          }
+        },
+      },
       read: (changeRef: string) => {
         const located = contractStore.resolve(changeRef);
         if (!located.ok) return { ok: false, reason: "missing" as const };
@@ -5118,6 +5356,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ? { ok: false, reason: "legacy" as const, folder }
             : { ok: false, reason: "missing" as const };
         }
+        activePreflightFolder = isAbsolute(located.folder)
+          ? located.folder
+          : join(cwd, located.folder);
+        activePreflightRef = changeRef;
+        activePreflightFingerprint = undefined;
         return { ok: true, folder, file: located.file, bytes: text };
       },
       yaml: { parse: (text: string) => contractYamlParse(text) },

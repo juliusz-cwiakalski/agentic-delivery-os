@@ -193,6 +193,13 @@ export type HarnessOptions = {
   readonly headSha?: string | (() => string);
   readonly nowMs?: () => number;
   readonly maxConcurrentCommands?: number;
+  readonly checkCache?: {
+    readonly get: (key: string) => string | undefined;
+    readonly put: (key: string, value: string) => void;
+  };
+  readonly inputFingerprint?:
+    | string
+    | ((changeRef: string, checkId: string) => Promise<string> | string);
 };
 
 export type PreflightHarness = {
@@ -265,6 +272,10 @@ export const createPreflightHarness = (options: HarnessOptions = {}): PreflightH
     ...(options.maxConcurrentCommands === undefined
       ? {}
       : { maxConcurrentCommands: options.maxConcurrentCommands }),
+    ...(options.checkCache === undefined ? {} : { checkCache: options.checkCache }),
+    ...(options.inputFingerprint === undefined
+      ? {}
+      : { inputFingerprint: options.inputFingerprint }),
     read: (changeRef) => {
       const path = join(folder, `chg-${changeRef}-contract.yaml`);
       if (!existsSync(path)) return { ok: false, reason: "missing" };

@@ -8,13 +8,15 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { runPreflight } from "@delivery-os/core";
+import { type ImpactFacts, runPreflight } from "@delivery-os/core";
 import { resolveAnchorInContent } from "../../packages/cli/src/production";
 import {
   baseValue,
   CHANGE_REF,
   canonical,
   createPreflightHarness,
+  DECLARED_PATH,
+  FOLDER,
 } from "../fixtures/contract/preflight/harness";
 
 const reportOf = async (harness: ReturnType<typeof createPreflightHarness>) => {
@@ -231,5 +233,331 @@ describe("TC-PREFLIGHT-001c a test-case id, a heading and a list index resolve a
         "TC-LAYER-001",
       ),
     ).toBe(false);
+  });
+});
+
+const normalizeReport = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(normalizeReport);
+  if (typeof value === "object" && value !== null) {
+    const result: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      if (key === "disposition" || key === "durationMs") continue;
+      result[key] = normalizeReport(entry);
+    }
+    return result;
+  }
+  return value;
+};
+
+const cachedCheckIds = (entries: ReadonlyMap<string, string>): readonly string[] =>
+  [...entries.values()].map((raw) => {
+    const parsed = JSON.parse(raw) as { readonly checkId?: unknown };
+    return typeof parsed.checkId === "string" ? parsed.checkId : "";
+  });
+
+describe("GH-595 bounded per-check result reuse", () => {
+  test("reuses passing non-tracker checks after a cited-path-only revision with zero reused reader calls and whole-report equality", async () => {
+    const original = canonical(baseValue());
+    const revisedValue = baseValue();
+    const revisedFacts = revisedValue.facts as Record<string, unknown>[];
+    const firstFact = revisedFacts[0];
+    if (firstFact === undefined) throw new Error("the fixture declares no fact");
+    const factCheck = firstFact.check as Record<string, unknown>;
+    factCheck.target = "packages/core/src/domain/impact-scan.ts#impactInputOf";
+    const revised = canonical(revisedValue);
+    expect(revised).not.toBe(original);
+
+    const entries = new Map<string, string>();
+    let cacheGets = 0;
+    let cachePuts = 0;
+    const cache = {
+      get: (key: string): string | undefined => {
+        cacheGets += 1;
+        return entries.get(key);
+      },
+      put: (key: string, value: string): void => {
+        cachePuts += 1;
+        entries.set(key, value);
+      },
+    };
+    const reads = {
+      pathExists: 0,
+      anchorResolves: 0,
+      versionResolves: 0,
+      runCommand: 0,
+      literals: 0,
+      searchLiteral: 0,
+      impactReferences: 0,
+      typedBlock: 0,
+    };
+    const harness = createPreflightHarness({
+      contract: original,
+      checkCache: cache,
+      inputFingerprint: "gh595-reuse-fingerprint",
+    });
+    try {
+      const baseRuntime = harness.runtime;
+      const impact: ImpactFacts = {
+        sourceText: (path) =>
+          path === DECLARED_PATH ? "export const preflightProbe = 1;\n" : undefined,
+        referencesOf: () => {
+          reads.impactReferences += 1;
+          return [];
+        },
+      };
+      let tick = 0;
+      const runtime = {
+        ...baseRuntime,
+        nowMs: () => {
+          tick += 10;
+          return tick;
+        },
+        pathExists: (path: string) => {
+          reads.pathExists += 1;
+          return baseRuntime.pathExists(path);
+        },
+        anchorResolves: (path: string, anchor: string) => {
+          reads.anchorResolves += 1;
+          return baseRuntime.anchorResolves(path, anchor);
+        },
+        versionResolves: (version: string) => {
+          reads.versionResolves += 1;
+          return baseRuntime.versionResolves(version);
+        },
+        runCommand: (cited: Parameters<typeof baseRuntime.runCommand>[0]) => {
+          reads.runCommand += 1;
+          return baseRuntime.runCommand(cited);
+        },
+        literals: async (changeRef: string) => {
+          reads.literals += 1;
+          return baseRuntime.literals(changeRef);
+        },
+        searchLiteral: (literal: string) => {
+          reads.searchLiteral += 1;
+          return baseRuntime.searchLiteral(literal);
+        },
+        impact,
+        typedBlock: async () => {
+          reads.typedBlock += 1;
+          return { state: "read" as const, checks: [] };
+        },
+      };
+      const beforeFiles = harness.folderFiles();
+      const first = await runPreflight(runtime, CHANGE_REF);
+      expect(first.ok).toBe(true);
+      if (!first.ok) throw new Error("the first preflight run failed");
+      expect(first.report.checks.map((check) => check.disposition)).toEqual(
+        Array.from({ length: 8 }, () => "re-run"),
+      );
+      // All seven passing non-tracker checks are cached; typed-block passes but is never cached.
+      expect(entries.size).toBe(7);
+      expect(cachedCheckIds(entries).sort()).toEqual([
+        "citations",
+        "commands",
+        "gates",
+        "impact",
+        "literals",
+        "obligations",
+        "versions",
+      ]);
+      for (const raw of entries.values()) {
+        const parsed = JSON.parse(raw) as {
+          readonly result?: { readonly report?: { readonly status?: unknown } };
+        };
+        expect(parsed.result?.report?.status).toBe("pass");
+      }
+      expect(first.report.commands.length).toBe(3);
+      expect(first.report.commands.every((command) => (command.durationMs ?? 0) > 0)).toBe(true);
+
+      // Only one cited path changes: citations re-runs and the six other
+      // passing non-tracker checks reuse with zero reader calls.
+      harness.writeContract(revised);
+      reads.pathExists = 0;
+      reads.anchorResolves = 0;
+      reads.versionResolves = 0;
+      reads.runCommand = 0;
+      reads.literals = 0;
+      reads.searchLiteral = 0;
+      reads.impactReferences = 0;
+      reads.typedBlock = 0;
+      const second = await runPreflight(runtime, CHANGE_REF);
+      expect(second.ok).toBe(true);
+      if (!second.ok) throw new Error("the warm preflight run failed");
+      expect(
+        Object.fromEntries(second.report.checks.map((check) => [check.id, check.disposition])),
+      ).toEqual({
+        citations: "re-run",
+        versions: "reused",
+        commands: "reused",
+        literals: "reused",
+        gates: "reused",
+        obligations: "reused",
+        impact: "reused",
+        "typed-block": "re-run",
+      });
+      expect(reads.versionResolves).toBe(0);
+      expect(reads.runCommand).toBe(0);
+      expect(reads.literals).toBe(0);
+      expect(reads.searchLiteral).toBe(0);
+      expect(reads.impactReferences).toBe(0);
+      expect(reads.pathExists + reads.anchorResolves).toBeGreaterThan(0);
+      expect(reads.typedBlock).toBe(1);
+      for (const check of second.report.checks) {
+        if (check.disposition === "reused") expect(check.durationMs).toBe(0);
+        else expect(check.durationMs ?? 0).toBeGreaterThan(0);
+      }
+      expect(second.report.commands.every((command) => command.durationMs === 0)).toBe(true);
+      const nonDurationCommandFields = (
+        record: (typeof first.report.commands)[number],
+      ): Record<string, unknown> => ({
+        argv: record.argv,
+        cwd: record.cwd,
+        origin: record.origin,
+        outcome: record.outcome,
+        ...(record.exitCode === undefined ? {} : { exitCode: record.exitCode }),
+        result: record.result,
+        decisionId: record.decisionId,
+      });
+      expect(second.report.commands.map(nonDurationCommandFields)).toEqual(
+        first.report.commands.map(nonDurationCommandFields),
+      );
+      expect(normalizeReport(second.report)).toEqual(normalizeReport(first.report));
+      expect(second.report.docProposals).toEqual(first.report.docProposals);
+      expect(second.report.commandCounts).toEqual(first.report.commandCounts);
+      expect(second.report.literals).toEqual(first.report.literals);
+      expect(entries.size).toBeLessThanOrEqual(8);
+      expect(cacheGets).toBeGreaterThan(0);
+      expect(cachePuts).toBeGreaterThanOrEqual(7);
+      expect(harness.folderFiles()).toEqual(beforeFiles);
+      expect(harness.contractBytes()).toBe(revised);
+      expect(harness.events().filter((event) => event.kind === "review.verdict")).toEqual([]);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("never reuses non-pass or tracker-derived results and recovers from missing, corrupt, oversized and throwing cache entries", async () => {
+    // 1. Non-pass miss and skipped results are never stored or reused.
+    const failingEntries = new Map<string, string>();
+    const versionFails = createPreflightHarness({
+      versionResolves: () => false,
+      checkCache: {
+        get: (key) => failingEntries.get(key),
+        put: (key, value) => {
+          failingEntries.set(key, value);
+        },
+      },
+      inputFingerprint: "gh595-nonpass",
+      typedBlock: { state: "read", checks: [] },
+    });
+    try {
+      const first = await runPreflight(versionFails.runtime, CHANGE_REF);
+      expect(first.ok).toBe(false);
+      if (first.ok) throw new Error("the failing version fixture passed");
+      expect(cachedCheckIds(failingEntries)).not.toContain("versions");
+      expect(cachedCheckIds(failingEntries)).not.toContain("impact");
+      expect(cachedCheckIds(failingEntries)).not.toContain("typed-block");
+      const second = await runPreflight(versionFails.runtime, CHANGE_REF);
+      expect(second.ok).toBe(false);
+      if (second.ok) throw new Error("the second failing version fixture passed");
+      const byId = Object.fromEntries(
+        second.report.checks.map((check) => [check.id, check.disposition]),
+      );
+      expect(byId.versions).toBe("re-run");
+      expect(byId.impact).toBe("re-run");
+      expect(byId["typed-block"]).toBe("re-run");
+    } finally {
+      versionFails.dispose();
+    }
+
+    // 2. Missing, corrupt, oversized and throwing cache entries run the checks
+    //    fresh and leave the verdict unchanged without writing an artifact.
+    const entries = new Map<string, string>();
+    const harness = createPreflightHarness({
+      checkCache: {
+        get: (key) => entries.get(key),
+        put: (key, value) => {
+          entries.set(key, value);
+        },
+      },
+      inputFingerprint: "gh595-cache-failures",
+    });
+    try {
+      const beforeContract = harness.contractBytes();
+      const beforeFiles = harness.folderFiles();
+      const first = await runPreflight(harness.runtime, CHANGE_REF);
+      expect(first.ok).toBe(true);
+      if (!first.ok) throw new Error("the cache failure fixture did not pass");
+      expect(entries.size).toBe(6);
+
+      for (const key of entries.keys()) entries.set(key, "{not-json");
+      const corrupt = await runPreflight(harness.runtime, CHANGE_REF);
+      expect(corrupt.ok).toBe(true);
+      if (!corrupt.ok) throw new Error("the corrupt-cache run failed");
+      expect(corrupt.report.checks.every((check) => check.disposition === "re-run")).toBe(true);
+
+      for (const key of entries.keys()) entries.set(key, "x".repeat(70_000));
+      const oversized = await runPreflight(harness.runtime, CHANGE_REF);
+      expect(oversized.ok).toBe(true);
+      if (!oversized.ok) throw new Error("the oversized-cache run failed");
+      expect(oversized.report.checks.every((check) => check.disposition === "re-run")).toBe(true);
+
+      const throwing = await runPreflight(
+        {
+          ...harness.runtime,
+          checkCache: {
+            get: () => {
+              throw new Error("cache read failed");
+            },
+            put: () => {
+              throw new Error("cache write failed");
+            },
+          },
+        },
+        CHANGE_REF,
+      );
+      expect(throwing.ok).toBe(true);
+      if (!throwing.ok) throw new Error("the throwing-cache run failed");
+      expect(throwing.report.checks.every((check) => check.disposition === "re-run")).toBe(true);
+      expect(harness.contractBytes()).toBe(beforeContract);
+      expect(harness.folderFiles()).toEqual(beforeFiles);
+    } finally {
+      harness.dispose();
+    }
+
+    // 3. A cited command naming a path under the change folder is never reused.
+    const value = baseValue();
+    const work = value.work as Record<string, unknown>;
+    const commands = work.commands as Record<string, unknown>[];
+    const definition = commands[0];
+    if (definition === undefined) throw new Error("the fixture declares no command");
+    const spec = definition.spec as Record<string, unknown>;
+    spec.argv = ["bun", "test", `${FOLDER}/probe.test.ts`];
+    const folderEntries = new Map<string, string>();
+    const folderHarness = createPreflightHarness({
+      contract: canonical(value),
+      checkCache: {
+        get: (key) => folderEntries.get(key),
+        put: (key, value) => {
+          folderEntries.set(key, value);
+        },
+      },
+      inputFingerprint: "gh595-change-folder-command",
+    });
+    try {
+      const first = await runPreflight(folderHarness.runtime, CHANGE_REF);
+      expect(first.ok).toBe(true);
+      const runsAfterFirst = folderHarness.runs.length;
+      expect(cachedCheckIds(folderEntries)).not.toContain("commands");
+      const second = await runPreflight(folderHarness.runtime, CHANGE_REF);
+      expect(second.ok).toBe(true);
+      if (second.ok) {
+        const commandCheck = second.report.checks.find((check) => check.id === "commands");
+        expect(commandCheck?.disposition).toBe("re-run");
+      }
+      expect(folderHarness.runs.length).toBeGreaterThan(runsAfterFirst);
+    } finally {
+      folderHarness.dispose();
+    }
   });
 });

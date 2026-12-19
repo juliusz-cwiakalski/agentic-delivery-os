@@ -3606,3 +3606,222 @@ describe("TC-12..17 GH-544 production impact scan bounds, diagnostics, caching a
     expect((contractTypes.match(/type ContractImpactAnswer\s*=/gu) ?? []).length).toBe(1);
   });
 });
+
+describe("GH-595 production preflight bounded per-check reuse", () => {
+  test("reuses passing checks from the git-ignored bounded .local cache across lifecycle appends and re-runs after a working-tree edit", async () => {
+    const composition = await buildComposition({
+      seed: (repo) => {
+        writeFileSync(join(repo, ".gitignore"), "doc/changes/**/.local/\ntmp/\n", "utf8");
+      },
+    });
+    mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+    const formPath = join(composition.root, "tmp/forms/form.yaml");
+    writeFileSync(formPath, CONTRACT_FORM, "utf8");
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      formPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode, JSON.stringify(written.envelope)).toBe(0);
+    const folderPath = join(composition.root, FOLDER);
+    const contractPath = join(folderPath, `chg-${REF}-contract.yaml`);
+    const eventsPath = join(folderPath, "events.jsonl");
+    const cachePath = join(folderPath, ".local", "preflight-check-cache.json");
+    const cacheRelative = `${FOLDER}/.local/preflight-check-cache.json`;
+    const normalizeReport = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(normalizeReport);
+      if (typeof value === "object" && value !== null) {
+        const result: Record<string, unknown> = {};
+        for (const [key, entry] of Object.entries(value)) {
+          if (key === "disposition" || key === "durationMs") continue;
+          result[key] = normalizeReport(entry);
+        }
+        return result;
+      }
+      return value;
+    };
+    const reportOf = (outcome: { readonly envelope?: Record<string, unknown> }) => {
+      const data = dataOf(outcome) as Record<string, unknown> | undefined;
+      const detail = outcome.envelope?.detail as Record<string, unknown> | undefined;
+      const source = data ?? (detail?.report as Record<string, unknown> | undefined) ?? {};
+      const report = { ...source };
+      delete report.gateOutcome;
+      return report;
+    };
+    const checksOf = (outcome: { readonly envelope?: Record<string, unknown> }) =>
+      reportOf(outcome).checks as readonly Record<string, unknown>[];
+    const dispositionOf = (outcome: { readonly envelope?: Record<string, unknown> }) =>
+      Object.fromEntries(checksOf(outcome).map((check) => [String(check.id), check.disposition]));
+    const gateEvents = (): readonly Record<string, unknown>[] =>
+      readFileSync(eventsPath, "utf8")
+        .split("\n")
+        .filter((line) => line.length > 0)
+        .map((line) => JSON.parse(line) as Record<string, unknown>)
+        .filter((entry) => entry.kind === "gate.outcome");
+    const topEntries = (): readonly string[] =>
+      readdirSync(folderPath, { withFileTypes: true })
+        .map((entry) => entry.name)
+        .filter((name) => name !== ".local")
+        .sort();
+
+    const beforeTop = topEntries();
+    const first = await run(composition, ["preflight", REF]);
+    expect(first.exitCode, JSON.stringify(first.envelope)).toBe(0);
+    expect(reportOf(first).verdict).toBe("pass");
+    expect(checksOf(first).every((check) => check.disposition === "re-run")).toBe(true);
+    expect(topEntries()).toEqual(beforeTop);
+    expect(existsSync(cachePath)).toBe(true);
+    expect(statSync(cachePath).size).toBeLessThanOrEqual(65_536);
+    const firstCache = JSON.parse(readFileSync(cachePath, "utf8")) as {
+      readonly version?: unknown;
+      readonly entries?: Record<string, string>;
+    };
+    expect(firstCache.version).toBe(1);
+    expect(Object.keys(firstCache.entries ?? {}).length).toBeGreaterThan(0);
+    expect(Object.keys(firstCache.entries ?? {}).length).toBeLessThanOrEqual(8);
+    expect(git(composition.root, ["check-ignore", cacheRelative]).trim()).toBe(cacheRelative);
+    expect(gateEvents().length).toBe(1);
+
+    // 2. A second consecutive run after the recorded gate.outcome reuses the
+    //    passing non-tracker checks, including commands with durationMs 0.
+    const second = await run(composition, ["preflight", REF]);
+    expect(second.exitCode, JSON.stringify(second.envelope)).toBe(0);
+    const secondDispositions = dispositionOf(second);
+    for (const id of [
+      "citations",
+      "versions",
+      "commands",
+      "literals",
+      "gates",
+      "obligations",
+      "impact",
+    ]) {
+      expect(secondDispositions[id], id).toBe("reused");
+    }
+    expect(secondDispositions["typed-block"]).toBe("re-run");
+    const secondCommands = reportOf(second).commands as readonly Record<string, unknown>[];
+    expect(secondCommands.length).toBeGreaterThan(0);
+    expect(secondCommands.every((command) => command.durationMs === 0)).toBe(true);
+    expect(normalizeReport(reportOf(second))).toEqual(normalizeReport(reportOf(first)));
+
+    // 3. Tool-written change-folder lifecycle files are carved out of the
+    //    commands hash and never bust commands reuse.
+    writeFileSync(join(folderPath, `chg-${REF}-open-items.yaml`), "openItems: []\n", "utf8");
+    writeFileSync(
+      join(folderPath, `chg-${REF}-handovers.yaml`),
+      "schemaVersion: change.handover.v1\nhandovers: []\n",
+      "utf8",
+    );
+    mkdirSync(join(folderPath, "candidates"), { recursive: true });
+    writeFileSync(join(folderPath, "candidates/c1.yaml"), "id: CAND-01\n", "utf8");
+    mkdirSync(join(folderPath, "readiness-review"), { recursive: true });
+    writeFileSync(join(folderPath, "readiness-review/round.md"), "# readiness\n", "utf8");
+    mkdirSync(join(folderPath, "code-review"), { recursive: true });
+    writeFileSync(join(folderPath, "code-review/notes.md"), "# code review\n", "utf8");
+    writeFileSync(join(folderPath, "readiness-iter-1.md"), "# readiness iteration\n", "utf8");
+    const afterLifecycle = await run(composition, ["preflight", REF]);
+    expect(afterLifecycle.exitCode, JSON.stringify(afterLifecycle.envelope)).toBe(0);
+    expect(dispositionOf(afterLifecycle).commands).toBe("reused");
+
+    // 4. A contract revision that changes only the cited path appends
+    //    contract.written; commands stay reusable while citations re-runs.
+    const reviseForm = join(composition.root, "tmp/forms/revise-fact.yaml");
+    writeFileSync(
+      reviseForm,
+      [
+        'section: "facts"',
+        "item:",
+        '  statement: "the delivery profile declares seats"',
+        "  check:",
+        '    kind: "read"',
+        '    target: ".jaiship/config.yaml#provider.profiles.profiles.delivery"',
+        '    observed: "the seats resolve"',
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+    const headBeforeRevise = git(composition.root, ["rev-parse", "HEAD"]).trim();
+    const revised = await run(composition, [
+      "contract",
+      "revise",
+      REF,
+      "--id",
+      "VFACT-01",
+      "--reason",
+      "change only the cited path",
+      "--from-file",
+      reviseForm,
+      "--role",
+      "contract-author",
+    ]);
+    expect(revised.exitCode, JSON.stringify(revised.envelope)).toBe(0);
+    const revisedHead = git(composition.root, ["rev-parse", "HEAD"]).trim();
+    expect(revisedHead).not.toBe(headBeforeRevise);
+    expect(readFileSync(eventsPath, "utf8")).toContain('"kind":"contract.written"');
+    const contractAfterRevise = readFileSync(contractPath, "utf8");
+    const afterRevise = await run(composition, ["preflight", REF]);
+    expect(afterRevise.exitCode, JSON.stringify(afterRevise.envelope)).toBe(0);
+    const reviseDispositions = dispositionOf(afterRevise);
+    expect(reviseDispositions.citations).toBe("re-run");
+    for (const id of ["versions", "commands", "literals", "gates", "obligations", "impact"]) {
+      expect(reviseDispositions[id], id).toBe("reused");
+    }
+    expect(reviseDispositions["typed-block"]).toBe("re-run");
+
+    // 5. Another run after the recorded gate.outcome still reuses commands.
+    const afterReviseAgain = await run(composition, ["preflight", REF]);
+    expect(afterReviseAgain.exitCode, JSON.stringify(afterReviseAgain.envelope)).toBe(0);
+    expect(dispositionOf(afterReviseAgain).commands).toBe("reused");
+    expect(reportOf(afterReviseAgain).verdict).toBe("pass");
+
+    // 6. An uncommitted working-tree edit at the same HEAD re-runs affected
+    //    checks and records red then green.
+    const configPath = join(composition.root, ".jaiship/config.yaml");
+    const configBytes = readFileSync(configPath, "utf8");
+    const gatesBeforeRed = gateEvents().length;
+    writeFileSync(configPath, "commandPolicy:\n  allow:\n    - [git, diff]\n", "utf8");
+    const red = await run(composition, ["preflight", REF]);
+    expect(red.exitCode).toBe(1);
+    expect(dispositionOf(red).citations).toBe("re-run");
+    const redEvents = gateEvents();
+    expect(redEvents.length).toBe(gatesBeforeRed + 1);
+    expect(
+      ((redEvents[redEvents.length - 1]?.payload ?? {}) as { readonly headSha?: unknown }).headSha,
+    ).toBe(revisedHead);
+    expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(revisedHead);
+
+    writeFileSync(configPath, configBytes, "utf8");
+    const greenAgain = await run(composition, ["preflight", REF]);
+    expect(greenAgain.exitCode, JSON.stringify(greenAgain.envelope)).toBe(0);
+    const greenEvents = gateEvents();
+    expect(greenEvents.length).toBe(redEvents.length + 1);
+    expect(
+      ((greenEvents[greenEvents.length - 1]?.payload ?? {}) as { readonly headSha?: unknown })
+        .headSha,
+    ).toBe(revisedHead);
+    expect(git(composition.root, ["rev-parse", "HEAD"]).trim()).toBe(revisedHead);
+
+    // 7. The cache stays bounded at the declared path, git-ignored, and no
+    //    preflight run writes a contract, finding or capsule artifact.
+    expect(statSync(cachePath).size).toBeLessThanOrEqual(65_536);
+    const finalCache = JSON.parse(readFileSync(cachePath, "utf8")) as {
+      readonly entries?: Record<string, string>;
+    };
+    expect(Object.keys(finalCache.entries ?? {}).length).toBeLessThanOrEqual(8);
+    expect(git(composition.root, ["check-ignore", cacheRelative]).trim()).toBe(cacheRelative);
+    expect(readFileSync(contractPath, "utf8")).toBe(contractAfterRevise);
+    expect(existsSync(join(folderPath, `chg-${REF}-findings.yaml`))).toBe(false);
+    const eventKinds = readFileSync(eventsPath, "utf8")
+      .split("\n")
+      .filter((line) => line.length > 0)
+      .map((line) => (JSON.parse(line) as { readonly kind?: unknown }).kind);
+    expect(eventKinds).toContain("contract.written");
+    expect(eventKinds).toContain("gate.outcome");
+    expect(eventKinds).not.toContain("review.verdict");
+    expect(eventKinds.filter((kind) => kind === "contract.written").length).toBe(2);
+  }, 180_000);
+});
