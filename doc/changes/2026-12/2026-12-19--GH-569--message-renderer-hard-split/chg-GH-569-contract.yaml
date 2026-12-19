@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-569"
-revision: 15
+revision: 16
 generatedBy: "contract revise@0.1.0"
 title: "workflow next refuses the late flag-confirmation preflight reopen: 79-char body line exceeds the 72-char cap"
 kind: "fix"
@@ -163,7 +163,7 @@ flags:
   active: ["thin-coverage", "irreversible"]
   removed: []
   risks:
-    - {id: "RSK-01", statement: "An over-width token still overruns the validator if the wrap misses a body section (paragraph or list item).", mitigation: "Both paragraph and list paths call wrapMessageText; regression tests cover paragraph and list-item widths with hard-split token reconstruction and no body line over 72."}
+    - {id: "RSK-01", statement: "An over-width token still overruns the validator in the evidence body section (render.ts emits `- <line>` directly, not via wrapMessageText) and in authored or other body sections outside NG-05; within this change's paragraph and list-item scope an over-width token overruns if the wrap misses either path.", mitigation: "Both paragraph and list paths call wrapMessageText and regression tests cover paragraph and list-item widths with hard-split token reconstruction and no body line over 72; the residual unwrapped-evidence defect is explicitly out of scope (NG-05) and proposed as a follow-up ticket to the PM (no ticket created in this change)."}
     - {id: "RSK-02", statement: "The behavior change to the shared renderer could alter existing golden messages.", mitigation: "The golden fixture byte-equality test stays in the suite and runs in PH-01 verifies (cmd-render-tests)."}
     - {id: "RSK-03", statement: "Irreversible sign-off is owed for the .changeset/** path.", mitigation: "Rollback is reverting the change commits; no schema, data or state migration; owner gate materialized at dod."}
 notes:
