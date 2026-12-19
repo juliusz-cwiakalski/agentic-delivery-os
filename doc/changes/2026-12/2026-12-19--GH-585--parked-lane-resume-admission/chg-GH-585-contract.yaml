@@ -248,7 +248,7 @@ work:
     - {path: "tests/structure/queue-removal-contract.test.ts", reason: "existing reference to removeQueueDependency targets existing behavior in packages/core/src/app/queue.ts; this change leaves that behavior unchanged"}
     - {path: "tests/structure/queue-surface.test.ts", reason: "existing reference to queueIncidentRecordKey targets existing behavior in packages/core/src/app/queue.ts; this change leaves that behavior unchanged"}
 flags:
-  active: ["thin-coverage", "irreversible"]
+  active: ["thin-coverage", "irreversible", "contract"]
   removed: []
   risks: []
 notes:
