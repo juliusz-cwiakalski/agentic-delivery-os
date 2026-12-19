@@ -779,6 +779,7 @@ export {
   type RecordedGateOutcome,
   recordedGateOutcomeOf,
   recordedGateTier,
+  recordedPathOnlyLintOutcome,
   sameGateIdentity,
 } from "./gate-reuse.js";
 export {

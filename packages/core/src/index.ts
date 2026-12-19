@@ -2114,6 +2114,7 @@ export {
   recordedFailedJobs,
   recordedGateOutcomeOf,
   recordedGateTier,
+  recordedPathOnlyLintOutcome,
   recordedWaiverAuthorizer,
   recoveredRecord,
   referenceViolations,

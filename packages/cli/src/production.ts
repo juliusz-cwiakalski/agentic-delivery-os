@@ -364,6 +364,7 @@ import {
   readTelemetryAsyncIntent,
   recordedAdmissionDecision,
   recordedGateOutcomeOf,
+  recordedPathOnlyLintOutcome,
   recoverQueueParks,
   releaseLandedPeakParks,
   releaseQueueLease,
@@ -12481,6 +12482,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (!events.ok) return { ok: false, code: events.code, detail: events.detail };
       const currentHeadSha = await commitRuntime.currentHead();
       const pathOnlyMissClearable = await (async (): Promise<boolean> => {
+        // Cheap necessary-condition gate: only a recorded path-only lint
+        // outcome can make the clearability evaluation need the diff and
+        // worktree facts. The evaluation itself remains the single authority.
+        const recordedLint = recordedPathOnlyLintOutcome({
+          events: events.events,
+          gateSet: "change.lint.v1",
+          pathReasons: ["change.paths.unmodified", "change.paths.out-of-scope"],
+        });
+        if (recordedLint.status !== "path-only") return false;
         const read = contractRead(ref);
         if (!read.ok) return false;
         const mergeBase = await mergeBaseOf();
