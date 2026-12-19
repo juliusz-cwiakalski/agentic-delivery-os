@@ -73,6 +73,11 @@ same nine states until the capsule events are the only source.
   `pnpm check:boundaries` and `bun run scripts/checks/new-code-naming.ts`, or
   the ordered unique subset a contract cites in the optional additive
   `work.staticChecks` field from those same four cheap checks (no migration).
+  The default runner is the adapters host seam `createHostSpawnTreeRunner` in
+  `packages/adapters/src/host/index.ts` beside `createHostSpawnRunner`; it
+  forwards `SIGINT`, `SIGTERM` and `SIGHUP` received by the CLI process to the
+  check process group and keeps the `SIGKILL` escalation timer referenced until
+  it fires.
   The checks run sequentially under a shared 180 000 ms total budget; a failing
   check or timeout records no completion, stops before review and returns
   `verify.gates.failed` naming the check, the reported failing file and a
