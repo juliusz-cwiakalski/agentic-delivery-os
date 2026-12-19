@@ -9,6 +9,7 @@
  */
 import type { AuditReadOutcome, AuditReadQuery, AuditReadResult } from "./audit.js";
 import type { Result } from "./index.js";
+import type { CiFailureClass, MergeHeldLandingStatus } from "./merge.js";
 import type { PhaseTransitionRecord } from "./registry.js";
 import type { SpendTokenTotals } from "./spend.js";
 import type {
@@ -589,7 +590,19 @@ export type RetroFollowThroughRegistryEntry = {
   readonly artifactRef?: string;
 };
 
-/** The four-key report data shape (DM-6, AC-F5-1). */
+/** One bounded held-landing episode listed by the window report (GH-568 AC-09). */
+export type RetroHeldLandingEntry = {
+  readonly ref: string;
+  readonly headSha: string;
+  readonly heldSince: string;
+  readonly ageMs: number;
+  readonly failureClass: CiFailureClass;
+  readonly failingChecks: readonly string[];
+  readonly status: MergeHeldLandingStatus;
+  readonly wakeQuestionId?: string;
+};
+
+/** The four-key report data shape (DM-6, AC-F5-1) plus the window listing. */
 export type RetroReportData = {
   readonly level: RetroLevelName;
   readonly findings: readonly RetroFinding[];
@@ -597,6 +610,10 @@ export type RetroReportData = {
   readonly evidenceRefs: readonly string[];
   /** The cited spend figures and disclosure (GH-291 AC-F8-1). */
   readonly spend?: RetroSpendEvidence;
+  /** Window-level bounded held-landing listing (GH-568 AC-09). */
+  readonly heldLandings?: readonly RetroHeldLandingEntry[];
+  /** Episodes beyond the bounded window listing cap (GH-568 AC-09). */
+  readonly heldLandingsOmitted?: number;
 };
 
 /** The bounded export bundle (DM-7). */

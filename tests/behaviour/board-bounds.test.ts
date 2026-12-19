@@ -6,12 +6,14 @@ import { describe, expect, test } from "bun:test";
 import {
   BOARD_HUMAN_SECTION_CAPS,
   BOARD_MAX_GATES,
+  BOARD_MAX_HELD,
   BOARD_MAX_HUMAN_BYTES,
   BOARD_MAX_HUMAN_LINES,
   BOARD_MAX_MACHINE_BYTES,
 } from "../../packages/core/src/contracts/index";
 import { boardData, boardGates, createBoardHarness } from "../fixtures/board/harness";
 import { gateFact, HOUR_MS, ownerReviewGate } from "../fixtures/board/matrix";
+import { heldLanding } from "../fixtures/board/sections";
 
 const gateSet = (count: number): ReturnType<typeof ownerReviewGate>[] =>
   Array.from({ length: count }, (_, index) =>
@@ -185,6 +187,7 @@ describe("TC-BOARD-082 omission arithmetic", () => {
       expect(data?.omittedBySection).toEqual({
         repositories: 0,
         lanes: 1,
+        held: 0,
         gates: 0,
         asks: 1,
         actions: 0,
@@ -197,6 +200,35 @@ describe("TC-BOARD-082 omission arithmetic", () => {
       expect(lanesRows).toHaveLength(20);
       expect(askRows).toHaveLength(8);
       expect(parkRows).toHaveLength(8);
+    } finally {
+      board.cleanup();
+    }
+  });
+});
+
+describe("GH-568 board held bounds", () => {
+  test("the held row cap and human cap count every drop and mark it", async () => {
+    const heldLandings = Array.from({ length: BOARD_MAX_HELD + 1 }, (_, index) =>
+      heldLanding({
+        ref: `GH-93${String(index).padStart(2, "0")}`,
+        changeRef: `GH-93${String(index).padStart(2, "0")}`,
+      }),
+    );
+    const board = createBoardHarness({
+      repositories: [
+        { key: "repository-a", gates: [], lanes: [], asks: [], parks: [], heldLandings },
+      ],
+    });
+    try {
+      const json = await board.run([], { json: true });
+      const data = boardData(json);
+      expect(((data?.held ?? []) as readonly unknown[]).length).toBe(BOARD_MAX_HELD);
+      expect((data?.omittedBySection as Record<string, number> | undefined)?.held).toBe(1);
+      expect(data?.omitted).toBe(1);
+      expect(data?.truncated).toBe(true);
+      const human = await board.run([], { json: false });
+      expect(human.stdout).toContain("HELD +");
+      expect(human.stdout).toContain("more held omitted");
     } finally {
       board.cleanup();
     }

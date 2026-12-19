@@ -232,7 +232,7 @@ describe("TC-VOCAB-005 / TC-HOLDQUEUE-011 / TC-HOLDNEG-002 closed sets are exact
 
   test("lane states and blocking reasons come only from the declared sets", () => {
     expect([...QUEUE_LANE_STATES]).toEqual(closedSets.laneStates);
-    expect(QUEUE_LANE_STATES).toHaveLength(6);
+    expect(QUEUE_LANE_STATES).toHaveLength(7);
     // D16/DoR-2: exact two-way ordered equality against the named fixture
     // arrays. A single token added, removed, reordered, or renamed fails here.
     expect([...QUEUE_LANE_IDLE_REASONS]).toEqual(closedSets.laneIdleReasons);
@@ -584,7 +584,7 @@ describe("TC-VOCAB-001 lease/park/incident round-trip through the ledgers", () =
 describe("TC-LANES-006 / TC-VOCAB-003 lane vocabulary and collector resolution", () => {
   test("lane states are exactly six and no stored lane record kind exists", () => {
     expect([...QUEUE_LANE_STATES]).toEqual(closedSets.laneStates);
-    expect(QUEUE_LANE_STATES).toHaveLength(6);
+    expect(QUEUE_LANE_STATES).toHaveLength(7);
     const kinds = QUEUE_RECORD_DECLARATIONS.map((declaration) => declaration.kind);
     expect(kinds.some((kind) => kind.includes("lane"))).toBe(false);
   });

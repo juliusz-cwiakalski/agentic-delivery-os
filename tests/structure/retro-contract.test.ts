@@ -168,6 +168,18 @@ describe("TC-RETRO-001 contract vocabulary and data-only shapes", () => {
       "followThrough",
       "evidenceRefs",
       "spend",
+      "heldLandings",
+      "heldLandingsOmitted",
+    ]);
+    expect(fieldNames(source, "RetroHeldLandingEntry")).toEqual([
+      "ref",
+      "headSha",
+      "heldSince",
+      "ageMs",
+      "failureClass",
+      "failingChecks",
+      "status",
+      "wakeQuestionId",
     ]);
     expect(fieldNames(source, "RetroExportBundle")).toEqual(
       expect.arrayContaining(["schemaId", "limit", "truncated", "chain", "records"]),

@@ -96,6 +96,7 @@ const oneLaneData = (data: QueueLanesData, ref: string): QueueLanesData => {
       idle: lane?.state === "idle-with-reason" ? 1 : 0,
       parked: lane?.state === "parked" ? 1 : 0,
       failed: lane?.state === "failed" ? 1 : 0,
+      held: lane?.state === "held" ? 1 : 0,
     },
   };
 };

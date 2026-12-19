@@ -172,8 +172,9 @@ export const CONTRACT_BASELINE: ContractBaseline = {
   // and its eleven nodes (schemaVersion, flags, the seven pattern lists,
   // protected, thinCoverageBelow). GH-529 adds the `provider.peakDefaults`
   // record branch leaf. GH-532 adds the `compaction` branch and its keys.
+  // GH-568 adds the `merge.held-landing-budget` leaf.
   // GH-571 adds the `lane.provisioning-bound` leaf.
-  configurationKeyCount: 135,
+  configurationKeyCount: 136,
   opencode: {
     supportedOperations: [
       "spawn",
