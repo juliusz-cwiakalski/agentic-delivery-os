@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-591"
-revision: 17
+revision: 18
 generatedBy: "contract revise@0.1.0"
 title: "Make TC-SPEND-011 load-robust and spend join linear per runId index"
 kind: "fix"
@@ -88,7 +88,7 @@ proofs:
     - {id: "PROOF-04", criterion: "AC-04", establishes: "The release boundary is the five-package minor lockstep changeset and the aggregate CI gate exits 0 over the completed branch with all cited suites, docs pins and static checks green.", observable: "The CI `ts-aggregate` job running `pnpm check` over the completed branch and the added `.changeset/gh-591-spend-join-linear-and-robust-p95-minor.md`.", predicate: "The ts-aggregate job exits 0: changeset-precheck accepts .changeset/gh-591-spend-join-linear-and-robust-p95-minor.md (exactly the five fixed-group packages at minor, testkit absent, non-empty body), and lint, format:check, typecheck, changeset-precheck, tests (including spend-join-performance TC-SPEND-011, spend-join-determinism GH-591 case, doc-conformance GH-591 case and the existing spend suites), check:boundaries, prompt-conformance, help-guide-coverage, exports-parity and the remaining aggregate chain steps are green; package exports and tests/structure inventory are unchanged.", method: "command", notProven: "It does not prove wall-clock timing under concurrent load (TC-SPEND-011 gates CPU time and deterministic examinations), does not prove CI-host environment parity beyond running pnpm check, and a transient flake outside this change is not proven.", command: {gate: "ts-aggregate"}, expectedOnBase: "green", requiredForMerge: true}
   tests:
     - {id: "TC-01", path: "tests/checks/spend-join-performance.test.ts", case: "TC-SPEND-011 performance > 10 000 records fold within a per-fold deterministic event-examination bound on one instrumented fold and CPU-time p95 <= 2000 ms over 20 uninstrumented samples with wall-clock p95 reference, timeout and documented reference-load header"}
-    - {id: "TC-02", path: "tests/checks/spend-join-determinism.test.ts", case: "GH-591 indexed join preserves exact attribution, dedupe, ambiguous/missing/unattributed ordering and byte identity"}
+    - {id: "TC-02", path: "tests/checks/spend-join-determinism.test.ts", case: "GH-591 indexed join preserves exact attribution, shared-runId records, dedupe, interleaved non-sorted ambiguous candidates, Map-hostile runIds __proto__/constructor/empty, reportPhases divergence, missing/unattributed ordering, sorted entries and byte identity; characterization case green on base before the index edit"}
     - {id: "TC-03", path: "tests/checks/doc-conformance.test.ts", case: "GH-591 TC-03 the spend performance-budget docs state the indexed linear join and load-robust measurement method and the changeset names five packages at minor"}
 work:
   phases:
