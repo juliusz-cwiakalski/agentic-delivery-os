@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
 revision: 2
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
 changeType: "fix"
@@ -349,7 +349,7 @@ work:
     - {path: "tests/types/cross-repository-report.type-test.ts", reason: "existing reference to a pre-existing symbol that GH-614 leaves unchanged while adapting the quality-gates bound and timed-out record"}
     - {path: "tests/types/verify-gates-suite-map.type-test.ts", reason: "existing reference to a pre-existing symbol that GH-614 leaves unchanged while adapting the quality-gates bound and timed-out record"}
 flags:
-  active: []
+  active: ["contract", "thin-coverage"]
   removed: []
   risks: []
 notes:
