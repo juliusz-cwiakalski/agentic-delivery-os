@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-617"
-revision: 4
+revision: 5
 generatedBy: "contract revise@0.1.0"
 title: "verify gates exits 2 with fallback.internal after the green record was written, and contract revise reports fallback.internal 12 times in 29 hours"
 kind: "fix"
@@ -166,7 +166,7 @@ work:
         - "doc/spec/features/feature-state-layer.md"
       steps:
         - id: "PH-03-S01"
-          action: "Reconcile the three current-truth pages by addition while preserving existing required phrases: doc/spec/features/feature-verify-gates.md adds that a green --quality-gates run exits 0 after writing its gate.outcome record, the quality-gates human output is a bounded deterministic summary, and a post-record presentation failure is reported on stderr as warning identity post-success-render-failed rather than fallback.internal or exit 2 while the gate.outcome shape is unchanged; doc/spec/features/feature-result-contract.md adds the additive optional CommandResultDetail.underlying member single-line identifier-only at most 128 characters projected only on runCli-derived fallback.internal reports while a handler-returned refusal declaring the (fallback, fallback.internal) containment pair including the entrypoint containment envelopes stays byte-stable without detail or telemetry, the closed derivation and discriminator and no-raw-text/no-secret rule, and the host-local best-effort failure telemetry artifact `<state root>/failure-telemetry.<workspace>.jsonl` with schema delivery.failure.telemetry.v1 and closed fields schemaId, runId, identity, underlying, exitCode and recordedAt; doc/spec/features/feature-state-layer.md adds that failure telemetry is a host-local append-only non-record artifact beside telemetry, never a state record, ledger record or derived document, with an unwritable sink changing no exit or payload."
+          action: "Add to three pages, keeping required phrases. feature-verify-gates.md: green --quality-gates exits 0 after gate.outcome record, bounded deterministic summary, post-record failure stderr warning identity post-success-render-failed, not fallback.internal/exit 2, shape unchanged. feature-result-contract.md: optional additive single-line identifier-only CommandResultDetail.underlying (<=128) only on runCli-derived fallback.internal, handler-returned (fallback, fallback.internal)/entrypoint containment envelopes byte-stable, no detail/telemetry, closed derivation/discriminator, no raw text/secrets, best-effort `<state root>/failure-telemetry.<workspace>.jsonl` (schema delivery.failure.telemetry.v1; fields schemaId/runId/identity/underlying/exitCode/recordedAt). feature-state-layer.md: failure telemetry host-local append-only non-record beside telemetry, never state/ledger/derived; unwritable sink changes no exit/payload."
           verify: [{cite: "cmd-docs"}]
       verify: [{cite: "cmd-docs"}]
       dependsOn: ["PH-02"]
