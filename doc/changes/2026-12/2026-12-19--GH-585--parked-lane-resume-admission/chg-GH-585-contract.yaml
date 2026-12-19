@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-585"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Admit concurrent resuming parked lanes on the offline state store"
 kind: "fix"
 changeType: "fix"
@@ -248,7 +248,7 @@ work:
     - {path: "tests/structure/queue-removal-contract.test.ts", reason: "existing reference to removeQueueDependency targets existing behavior in packages/core/src/app/queue.ts; this change leaves that behavior unchanged"}
     - {path: "tests/structure/queue-surface.test.ts", reason: "existing reference to queueIncidentRecordKey targets existing behavior in packages/core/src/app/queue.ts; this change leaves that behavior unchanged"}
 flags:
-  active: []
+  active: ["thin-coverage", "irreversible"]
   removed: []
   risks: []
 notes:
