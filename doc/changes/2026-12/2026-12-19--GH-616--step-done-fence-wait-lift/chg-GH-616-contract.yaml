@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-616"
-revision: 18
-generatedBy: "contract revise@0.1.0"
+revision: 19
+generatedBy: "contract path-sync@0.1.0"
 title: "Lift the step done fence wait clamp for explicit asks and name the largest askable wait"
 kind: "fix"
 changeType: "fix"
@@ -254,6 +254,7 @@ work:
         - "tests/checks/doc-conformance.test.ts"
         - {path: ".changeset/gh-616-step-done-fence-wait-lift-minor.md", edit: "add"}
         - {path: "tests/acceptance/gh-616-step-done-fence-wait-lift.acceptance.test.ts", access: "read"}
+        - "tests/structure/state-scope.test.ts"
       steps:
         - id: "PH-05-S01"
           action: "Extend tests/checks/doc-conformance.test.ts with the GH-616 page-claim block TC-06 pinning the ten page statements (default, lift, refusal with printed detail, one-time guidance, no retry loop), the nine frozen pages keeping the frozen Step done boundary sentence byte-identical with the adjacent unasked-caller qualifier, and planted stale-phrase detection that does not flag the frozen sentence; keep existing frozen assertions green."
