@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-611"
-revision: 25
+revision: 26
 generatedBy: "contract revise@0.1.0"
 title: "Keep lane leases live under lock contention and resolve stale-snapshot admission"
 kind: "fix"
@@ -37,6 +37,7 @@ goal:
     - {id: "NG-02", statement: "No state-store refactor and no fix for offline store corruption or concurrent resumes (#585); reproduce the two scope:unresolved admission paths separately, and keep non-state.lock.busy state failures on next-cadence retry."}
     - {id: "NG-03", statement: "No resident daemon (#395, #542), no park recovery marker (#545), no schema, record kind, configuration key, delay reason or migration change."}
     - {id: "NG-04", statement: "No new proof test file, no new exported symbol requiring contract-inventory growth, and no changes outside the declared paths."}
+    - {id: "NG-05", statement: "probe"}
 criteria:
   - {id: "AC-01", type: "example", statement: "Given disjoint live lanes and state.lock.busy delaying renewal, when a parked lane is resumed under load, then every in-fence live lease absent from the pre-fence snapshot (including a stale-then-renewed lease and a disjoint lane lease acquired or taken over during the claimant's own bounded fence wait) is resolved between fence holds inside the one claim invocation and the resumed lane is admitted on its first attempt; checked by a behaviour test in tests/behaviour/dispatch-lane-overlap-admission.test.ts."}
   - {id: "AC-02", type: "example", statement: "Given a lease stale at the pre-fence snapshot and live at the fenced read, or any other in-fence live lease absent from the pre-fence snapshot (including a disjoint lane lease acquired or taken over during the claimant's own bounded fence wait), when admission runs, then the claim waits one claim-fence step, resolves outside the fence only the leases the fenced read found live and the snapshot lacks, and re-enters the fence inside the same single claim invocation, admitting on the resolved scope or refusing only overlap/unreadable; no scope:unresolved refusal is produced for the mismatch, a mismatch that outlives the lease-TTL counted budget refuses scope:unresolved only with cause:retry-exhausted (or cause:snapshot-fixed for a fixed snapshot with no resolver), and both pins hold: one claim invocation and no filesystem read under the fence; checked by the GH-611 stale-snapshot case in tests/behaviour/dispatch-lane-overlap-admission.test.ts, whose production-composition parity case drives the composed production program through tests/fixtures/dispatch/parity/harness.ts and proves packages/cli/src/production.ts claimLease supplies the resolver, and whose core cases cover the stale-then-renewed lease, fixed-snapshot and budget causes."}
