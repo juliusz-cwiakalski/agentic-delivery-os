@@ -6748,18 +6748,26 @@ describe("GH-576 TC-08 the current truth states front-matter resolution and the 
 
 /**
  * GH-584 TC-07 — the current-truth reconciliation for `contract path-sync
- * --from-diff` and the head-freshness `step done` refusal: the eleven named
+ * --from-diff` and the head-freshness `step done` refusal: the sixteen named
  * spec pages (including the five pages stating the preflight-only admission
  * rule), the contract, step and workflow reference pages, the CLI command
  * registry and the change-lifecycle guide state the mode, commit-trailer
  * attribution skipped on contract-write commits read through a literal
- * pathspec, the phase-never-empties removal policy and emptying refusal naming
- * the phase and the `--from-file` form, the deleted-or-renamed declared path
- * refusal naming the remove or revise action, the protected-path block,
+ * pathspec, the phase-never-empties removal policy judged on the net
+ * reconciled phase result after additions with the emptying refusal naming the
+ * phase and the `--from-file` form and instructing to include the replacement
+ * add path in the same form, the deleted-or-renamed declared path refusal
+ * naming the remove or revise action with replacement-add guidance, the
+ * over-cap `change.budget.exceeded` refusal naming the `--from-file` route,
+ * the single exported `evaluatePathSyncFromDiff` clearability evaluation
+ * covering emptying, live map findings, impact pins and the 4 KiB payload
+ * budget cap with no private predicate copy, the protected-path block,
  * unchanged criteria proofs and phases and the step done refusal wording with
- * the `pathOnlyMissClearable` boundary and the stale `lint change` branch with
- * no contradicting old admission sentence; the five GH-543 rows pin the
- * reconciled admission; and the five-package minor changeset lands.
+ * the `pathOnlyMissClearable` boundary and the stale `lint change` branch
+ * running first before clearability with one fresh lint run per step in the
+ * non-clearable state and no contradicting old admission sentence; the five
+ * GH-543 rows pin the reconciled admission; and the five-package minor
+ * changeset lands.
  */
 type Gh584Row = {
   readonly page: string;
@@ -6812,6 +6820,19 @@ const GH584_COMMON = [
   "`:(literal)<path>`",
   "`pathOnlyMissClearable`",
   "admits under the preflight decision",
+  "net reconciled phase result after additions",
+  "include the replacement add path in the same",
+  "replacement-add guidance",
+  "the `--from-file` route",
+  "`change.budget.exceeded`",
+  "4 KiB capsule payload cap",
+  "split the moved paths across",
+  "`evaluatePathSyncFromDiff`",
+  "single exported clearability evaluation",
+  "no private predicate copy",
+  "before clearability is evaluated",
+  "stale check runs first",
+  "one fresh lint run per step",
 ] as const;
 
 const GH584_STALE = [
@@ -6828,6 +6849,9 @@ const GH584_STALE = [
   "equals the current HEAD it names `jaiship contract path-sync <ref> --from-diff --role coder`, and when",
   "regardless of phase completion, adds",
   "declares them, adding",
+  "a removal that would leave a phase with no effective declared path refuses whole",
+  "a removal that would leave a phase with no effective declared path is refused",
+  "when a removal would leave a phase with no effective declared path so a phase never empties",
 ] as const;
 
 const GH584_ROWS: readonly Gh584Row[] = [

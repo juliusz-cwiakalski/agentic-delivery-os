@@ -69,8 +69,7 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
   clears its pin). A removal that would leave a phase with no effective
   declared path refuses whole `change.schema.invalid` at field `paths` naming
   the phase and the `--from-file` form, and a declared write path the diff
-  deleted or renamed refuses whole naming the `--from-file` remove or revise
-  action.
+  deleted or renamed refuses whole naming the `--from-file` remove or revise action with replacement-add guidance (include the replacement add path in the same `--from-file` form when removing a phase's last path).
 - `--expect-revision <n>`, `--expect-generation <g>` — the value the writer read.
   A mismatch is `change.revision.stale` or `change.generation.stale` and reports
   the observed value.
@@ -119,10 +118,13 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
   `change.paths.unmodified` or `change.paths.out-of-scope`, counting `skipped`
   as passing): each unmodified declared write path is removed from every phase
   and exact step path that declares it regardless of phase completion while
-  every phase retains at least one effective declared path (a removal that
-  would leave a phase with no effective declared path refuses whole
-  `change.schema.invalid` at field `paths` naming the phase and the
-  `--from-file` form, so a phase never empties), each
+  every phase retains at least one effective declared path (emptying is judged
+  on the net reconciled phase result after additions attributed to the phase,
+  so a replacement path added in the same diff prevents the refusal, and a
+  removal that would still leave a phase with no effective declared path
+  refuses whole `change.schema.invalid` at field `paths` naming the phase and
+  the `--from-file` form and instructing the caller to include the replacement
+  add path in the same form, so a phase never empties), each
   out-of-scope diff path outside the change folder (a deleted path with
   `edit: delete`) is added to the phase
   attributed by a bounded 20-commit newest-first per-path walk that reads each
@@ -130,12 +132,12 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
   match only that exact path and skips
   commits carrying a `Contract-Revision` trailer and trailerless commits (last
   declared phase fallback), a declared write path the diff deleted or renamed
-  refuses whole naming the `--from-file` remove or revise action
+  refuses whole naming the `--from-file` remove or revise action with replacement-add guidance (include the replacement add path in the same `--from-file` form when removing a phase's last path)
   (`jaiship contract path-sync <ref> --from-file --role coder`), a modified
   protected path blocks the write whole
   and is never added, criteria proofs and phases stay unchanged, and one
   revision and one `contract.written` event record the reason naming every
-  moved path and target phase with head-derived same-head replay.
+  moved path and target phase with head-derived same-head replay. An over-cap generated `path-sync --from-diff` event payload (over the 4 KiB capsule payload cap) refuses whole `change.budget.exceeded` at field `paths` naming the `--from-file` route (`jaiship contract path-sync <ref> --from-file --role coder`) to split the moved paths across bounded 32-entry forms with zero bytes, no event and no commit. One exported domain function `evaluatePathSyncFromDiff` is the single exported clearability evaluation: it covers net-result emptying, live map findings, impact pins on the reconciled draft and the 4 KiB payload budget cap, and both the write trigger and production admission consume it with no private predicate copy.
 - `contract classify` writes only `flags` and raises no content revision. With
   neither `--confirm` nor `--remove` it is the propose read: it prints each
   proposed flag with the fact that proposed it and writes no event, byte or
@@ -182,13 +184,18 @@ The reconciliation removes each declared write path absent from the diff from
 every phase and exact step path that declares it regardless of phase
 completion while every phase retains at least one effective declared path, so
 a mid-delivery run also removes later phases' not-yet-modified declared paths
-unless a removal would leave a phase with no effective declared path: that
-refuses whole `change.schema.invalid` at field `paths` naming the phase and
-the `--from-file` form, so a phase never empties. A declared write path the
-diff deleted or renamed (a non-path `change.ref.unresolved` lint refusal)
-refuses whole `change.schema.invalid` at field `paths` naming the path and the
-`--from-file` remove or revise action (`jaiship contract path-sync <ref>
---from-file --role coder`), not a dead-end. It adds each out-of-scope diff
+while emptying is judged on the net reconciled phase result after additions
+attributed to the phase: a replacement path added to the phase in the same
+diff prevents the refusal, and a removal that would still leave a phase with
+no effective declared path refuses whole `change.schema.invalid` at field
+`paths` naming the phase and the `--from-file` form and instructing the caller
+to include the replacement add path in the same form, so a phase never empties.
+A declared write path the diff deleted or renamed (a non-path
+`change.ref.unresolved` lint refusal) refuses whole `change.schema.invalid` at
+field `paths` naming the path and the `--from-file` remove or revise action
+with replacement-add guidance (include the replacement add path in the same
+`--from-file` form when removing a phase's last path) (`jaiship contract
+path-sync <ref> --from-file --role coder`), not a dead-end. It adds each out-of-scope diff
 path outside the change folder
 to the phase attributed by the newest commit touching it within a bounded
 20-commit newest-first per-path walk that reads each path through a literal
@@ -222,7 +229,8 @@ without naming a dead-end command when `pathOnlyMissClearable` is false (the
 diff reconciliation would refuse whole, including removing a phase's last
 declared write path), and names
 `jaiship lint change <ref>` when the outcome is stale or a `contract.written`
-event follows it.
+event follows it; the stale check runs first, before clearability is evaluated,
+so one fresh lint run per step in the non-clearable state is intended.
 
 ## Write-time invariant gate
 

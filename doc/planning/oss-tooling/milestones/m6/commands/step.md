@@ -44,7 +44,7 @@ prompts.
 
 ## What lands
 
-- `step done` admission refuses a path-only red `change.lint.v1` outcome at the current HEAD naming `jaiship contract path-sync <ref> --from-diff --role coder` only when `pathOnlyMissClearable` is not false and otherwise admits under the preflight decision without naming a dead-end command, and names `jaiship lint change <ref>` when the outcome is stale or a `contract.written` event follows it, never executing either command inline; `contract path-sync --from-diff` removes unmodified declared write paths from every declaring phase while every phase retains at least one effective declared path (a removal that would leave a phase with no effective declared path refuses whole `change.schema.invalid` at field `paths` naming the phase and the `--from-file` form so a phase never empties), attributes out-of-scope diff paths by a 20-commit walk that reads each path through a literal pathspec (`:(literal)<path>`) so glob metacharacters match only that exact path and skips commits carrying a `Contract-Revision` trailer and trailerless commits, refuses whole a declared write path the diff deleted or renamed naming the `--from-file` remove or revise action, blocks on a modified `change.map.protected` path, stores a deleted diff path with `edit: delete`, evaluates impact pins on the reconciled draft, leaves criteria, proofs and phases unchanged, and records one revision and one `contract.written` event with head-derived same-head replay.
+- `step done` admission refuses a path-only red `change.lint.v1` outcome at the current HEAD naming `jaiship contract path-sync <ref> --from-diff --role coder` only when `pathOnlyMissClearable` is not false and otherwise admits under the preflight decision without naming a dead-end command, and names `jaiship lint change <ref>` when the outcome is stale or a `contract.written` event follows it, never executing either command inline; `contract path-sync --from-diff` removes unmodified declared write paths from every declaring phase while every phase retains at least one effective declared path (emptying is judged on the net reconciled phase result after additions attributed to the phase, so a replacement path added in the same diff prevents the refusal, and a removal that would still leave a phase with no effective declared path refuses whole `change.schema.invalid` at field `paths` naming the phase and the `--from-file` form and instructing the caller to include the replacement add path in the same form so a phase never empties), attributes out-of-scope diff paths by a 20-commit walk that reads each path through a literal pathspec (`:(literal)<path>`) so glob metacharacters match only that exact path and skips commits carrying a `Contract-Revision` trailer and trailerless commits, refuses whole a declared write path the diff deleted or renamed naming the `--from-file` remove or revise action with replacement-add guidance (include the replacement add path in the same `--from-file` form when removing a phase's last path), blocks on a modified `change.map.protected` path, stores a deleted diff path with `edit: delete`, evaluates impact pins on the reconciled draft, leaves criteria, proofs and phases unchanged, and records one revision and one `contract.written` event with head-derived same-head replay. An over-cap generated `path-sync --from-diff` event payload (over the 4 KiB capsule payload cap) refuses whole `change.budget.exceeded` at field `paths` naming the `--from-file` route (`jaiship contract path-sync <ref> --from-file --role coder`) to split the moved paths across bounded 32-entry forms with zero bytes, no event and no commit. One exported domain function `evaluatePathSyncFromDiff` is the single exported clearability evaluation: it covers net-result emptying, live map findings, impact pins on the reconciled draft and the 4 KiB payload budget cap, and both the write trigger and production admission consume it with no private predicate copy.
 - `step done` appends one `step.done` event carrying the step, its phase, the
   role and, when given, the session. The append is gating: a refused append is
   the command's refusal, and the capsule bytes are restored, so nothing survives
@@ -99,16 +99,20 @@ naming a dead-end command, and when the
 recorded `headSha` differs from the current HEAD or a `contract.written` event
 follows the lint outcome (stale) it names `jaiship lint change <ref>`; absent,
 green, non-path-only or non-path-reason lint outcomes leave the preflight
-decision unchanged, and no cited command executes inline.
+decision unchanged, and no cited command executes inline. The stale check runs first, before clearability is evaluated, so one fresh lint run per step in the non-clearable state is intended.
 `jaiship contract path-sync <ref> --from-diff --role contract-author|coder`
 reconciles declared paths from the diff only after that current-HEAD path-only
 red `change.lint.v1` outcome with no live surface-map finding and no impact pin
 surviving reconciliation on the reconciled draft: it removes
 each unmodified declared write path from every phase and exact step path that
 declares it regardless of phase completion while every phase retains at least
-one effective declared path (a removal that would leave a phase with no
-effective declared path refuses whole `change.schema.invalid` at field `paths`
-naming the phase and the `--from-file` form, so a phase never empties), adds
+one effective declared path (emptying is judged on the net reconciled phase
+result after additions attributed to the phase, so a replacement path added in
+the same diff prevents the refusal, and a removal that would still leave a
+phase with no effective declared path refuses whole `change.schema.invalid` at
+field `paths` naming the phase and the `--from-file` form and instructing the
+caller to include the replacement add path in the same form, so a phase never
+empties), adds
 each out-of-scope diff path
 outside the change folder (a deleted path stored with `edit: delete`) to the
 phase attributed by a bounded 20-commit
