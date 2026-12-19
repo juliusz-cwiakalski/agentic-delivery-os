@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-569"
 revision: 4
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "workflow next refuses the late flag-confirmation preflight reopen: 79-char body line exceeds the 72-char cap"
 kind: "fix"
 changeType: "fix"
@@ -159,7 +159,7 @@ work:
     - {path: "doc/guides/change-lifecycle.md", reason: "Existing lifecycle guide names lowerFirst only in the phase-title derived commit-subject rule; GH-569 does not change lowerFirst or phase title derivation and leaves the GH-574 first-16-hex statement untouched."}
     - {path: "doc/planning/oss-tooling/milestones/m6/commands/contract.md", reason: "Existing contract command reference names lowerFirst only in the phase-title derived commit-subject rule; GH-569 does not change lowerFirst or phase title derivation."}
 flags:
-  active: []
+  active: ["thin-coverage", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "An over-width token still overruns the validator if the wrap misses a body section (paragraph or list item).", mitigation: "Both paragraph and list paths call wrapMessageText; regression tests cover paragraph and list-item widths with hard-split token reconstruction and no body line over 72."}
