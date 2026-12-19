@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-MERGE-VERIFY-DEPLOY
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-13
+last_updated: 2026-12-17
 owners: ["engineering"]
 service: delivery-os
 summary: "The merge transaction and verify-deploy engine: the config-declared versioned gate registry shared by verify gates and merge, the fenced EVT-1 gate-verification record and the freshness envelope that accepts records from both producers — the verify-gates battery projection and the merge dry-run merge-applicable projection — under total equality of the full-declared-sequence gate-set identity, the post-verification tracker and CI probe extended to every not-green declared required job with its recorded-or-probe attribution, owner-gate classification as merge authority, recorded authorized waivers, the one composed provider-side squash landing whose title and message are derived from the change contract at the asserted head (squash, else deliveryRequest, else the compatibility path), with the divergent-title and unreadable-record refusals, an evaluated, normalized, or refused landing subject under the repository commitlint contract, and an exact-head guard, the total mergeability refusal taxonomy and its closed sync-required reason pair, the retained local landing and refresh capabilities with no composed caller, the post-landing branch-deletion deferral to closeout while a linked worktree holds the branch, the recorded landing identity's provider provenance and the truthful `shaOnBase` third state, the verify deploy trace verdict taxonomy, the recorded merge commit that anchors closeout's merged-diff sweep, the credential-condition refusal's name-shaped evidence (the declared reference, the resolved source identity, and the classified source/reason/remedy projection — never material), the merged-in base a synced lane carries with `merge.sync-required` as the run-time backstop for a base that moved after the fetch, the CI-only `verify gates <ref> --head <sha>` head read that appends no verification record so it never feeds the freshness envelope, the landed-ref release of a standing `peak-window` park after a `merged` outcome (leaving an `owner-hold` or `liveness-stall` park byte-unchanged), and the merge.* / verify.deploy.* error identities."
 links:
-  related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404", "GH-412", "GH-445", "GH-436", "GH-495", "GH-496", "GH-493", "GH-520"]
+  related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404", "GH-412", "GH-445", "GH-436", "GH-495", "GH-496", "GH-493", "GH-520", "GH-541", "GH-568"]
   related_decisions: ["ADR-0003", "ADR-0004", "ADR-0014", "PDR-0003", "TDR-0031", "TDR-0033", "ADR-0012", "TDR-0094"]
   contracts:
     - "packages/core/src/contracts/merge.ts"
@@ -45,16 +45,16 @@ the request's asserted head), the base reference from the declared integration
 base, and the **owner principal** from the provider-resolved repository owner:
 the owner component of the checkout's normalized `host/owner/name` identity,
 resolved through the delivered identity policy with no new configuration key.
-The declared `merge` configuration keys stay exactly `gate-freshness`,
-`gates`, and `deploy-expectations`.
+The declared `merge` configuration keys are `gate-freshness`, `gates`,
+`deploy-expectations`, and `held-landing-budget`.
 
 The configuration document is resolved once per invocation, before the
 transaction reads anything. An absent document keeps the delivered defaults; a
 document that cannot be read or resolved is refused by its own classified
 identity instead of being replaced by an empty map — a malformed document is
 `config.file.malformed`, and an invalid `merge` value (a refused `merge.gates`
-set, or a `gate-freshness` that is not a finite non-negative number) is
-`config.value.invalid`. Each is a declared `config` row at its declared
+set, or a `gate-freshness` or `held-landing-budget` that is not a finite
+non-negative number) is `config.value.invalid`. Each is a declared `config` row at its declared
 projection (exit `1`), reached before any provider read and before any
 verification or transaction append, and never the contained `fallback.internal`.
 
@@ -210,6 +210,7 @@ delivered deletion: return the checkout to the base, then delete.
 | `merge <ref> --dry-run` | Evaluate the merge-applicable set, append one verification record, land nothing: no waiver record, no transaction record, no git mutation, never `result=merged`/`squash=`. |
 | `merge <ref> --reland` | Proceed past a recorded `landing-unverified` exactly once through the unchanged freshness envelope, probe and gate evaluation, landing at most once; a recorded `merged` transaction replays with no landing, and with no recorded transaction it refuses `merge.transaction-aborted` with detail `no-landing-unverified`. |
 | `merge <ref> --waive <gate-id> --waived-by <principal>` | Declare an override; the authorizer is verified before any record or mutation. |
+| `merge <ref> --waive ci-green --waived-by <principal> --waive-reason <text> --waive-fix-ticket <ref>` | Waive a non-own CI failure class (`systemic`, `flaky`, or `infrastructure`) with a principal, a non-empty reason and a fix-ticket reference; class `own` is refused for every principal, and the fix ticket receives one bounded comment listing before the waiver is recorded. |
 | `verify deploy <ref>` | Read the deploy-job trace once and render `verdict=verified|unknown|failed`. |
 
 Refusals are classified errors at exit 1 (or exit 2 for platform faults and
@@ -328,7 +329,14 @@ performs no fetch: it reads the head it verified and the provider's mergeability
 `merge.sync-required` remains the backstop for a base that moved after the lane's
 fetch — `dirty` when the request reads conflicting with no landing attempt, and
 `behind-unconfirmed` when the provider refused and the one bounded re-read cannot
-separate an out-of-date head from another protection rule.
+separate an out-of-date head from another protection rule. The post-landing
+`jaiship sync --open` re-sync runs the same bounded fetch, behind test and
+append-only merge per open lane per invocation in that lane's worktree under the
+separate engine re-sync budget (`trigger: "open-sync"`, no `iteration`), verifies
+each synced head at the full tier with green gate reuse, and publishes only a
+verified synced head through the delivered lane push use case (one
+`dispatch.lane-push` record and a provider branch update); `merge` stays
+byte-identical and performs no fetch or push.
 
 ## Change-branch resolution and convergence
 
@@ -470,6 +478,91 @@ verdict. An owner-gate failure with no declaration refuses
 a gate with a recorded owner-gate waiver is collected as `waiver`-kind with its
 recorded authorizer, while an unwaived gate stays `owner-review` with
 `waivedBy: null`; the board payload schema remains `delivery.board.v1`.
+
+A `ci-green` waiver is the gate-class-specific path for a classified non-own CI
+failure: `jaiship merge <ref> --waive ci-green --waived-by <principal>
+--waive-reason <text> --waive-fix-ticket <ref>`. The declaration accepts
+`systemic`, `flaky`, and `infrastructure` for any resolvable principal and
+refuses class `own` (including the `unavailable-own` fallback) for every
+principal through the existing `merge.waiver-unauthorized` row, reported with
+the `own-failure-class` reason token. A missing or blank principal is
+`unresolvable-principal`, an absent or empty reason is `reason-required`, and an
+absent or blank fix ticket is `fix-ticket-required`, all on that same row; when
+the tracker adapter declares no `write-comment` capability the declaration
+refuses `fix-ticket-listing-unsupported` before recording. The waiver is
+appended as `delivery.merge.waiver.v1` (kind `merge.waiver`, gate class
+`ci-failure`) with the additive `checks`, `failureClass`, and `fixTicket`
+fields, and the fix ticket receives exactly one bounded comment listing the
+waived checks, class, reason, principal and change ref before the waiver record
+is written. A dry-run merge resolves and classifies the declaration but writes
+no listing and no waiver record. The four additive refusal tokens reuse
+`merge.waiver-unauthorized`: no new error row and no new domain kind is added.
+
+## Held landing and CI failure classification
+
+A held landing is the recorded state of a red pull request whose evaluated
+`ci-green` check has failed, bounded by `merge.held-landing-budget` in seconds
+(default 1800 seconds; the declared comparator is `>=`, and a non-finite or
+negative value is refused `config.value.invalid`). The **evaluated head** is the full-hex
+`sourceHeadSha` returned by the delivered open-request read at evaluation time;
+at the PR-tail it is the full-hex head just pushed by the final `push <ref>`
+(the `dispatch.lane-push` head) confirmed equal to the open request's
+`sourceHeadSha`. Eligibility requires folded workflow state `pr`, an open
+delivery request whose `sourceHeadSha` equals the evaluated head, and the
+evaluator's own bounded CI evidence read observing red — at least one normalized
+failing check-run or a workflow run conclusion `startup_failure`. A
+recorded `ci-green` failure is a `merge.gate-verification` record with schema
+`delivery.merge.gate-verification.v1`, `headSha` equal to the evaluated head and
+a `gates` entry with id `ci-green` and verdict `fail`; a workflow-start failure
+is recorded as the failing check `workflow-start:<workflowName>` and classified
+`infrastructure`.
+
+The episode record is the change-shard kind `merge.held-landing` under the key
+prefix `merge.held-landing:` with payload schema
+`delivery.merge.held-landing.v1`. It carries `changeRef`, `headSha`,
+`heldSince`, `observedAt`, `ageMs`, `budgetSeconds`, bounded `failingChecks`
+(at most 8 names of at most 160 characters), `failureClass`,
+`classificationBasis`, `status` (`held` or `cleared`), and the optional single
+wake reference with its `wakeQuestionId`. The newest record per change and head
+decides current state: a changed head starts a new episode, an unchanged red
+observation at the same head appends nothing, green appends one `cleared`
+record, and unavailable or truncated evidence appends nothing and never clears.
+Held age is `nowMs` minus `heldSince`. Inside the same head and inside
+`HELD_EVIDENCE_REFRESH_MS` (300000 ms) of the record's `observedAt`, no evidence
+HTTP read is issued and the same-head record is reused; at or beyond the
+budget the pass appends the deterministic owner-audience `decision-needed`
+question once (see [Verify Gates](feature-verify-gates.md#held-landing-evaluation)).
+
+Classification is pure over the bounded evidence bundle through the shared
+classifier and applies the closed precedence `infrastructure` > `systemic` >
+`flaky` > `own`. A `workflow-start:` check or `workflowStartFailed` flag is
+`infrastructure`. A failing check whose name matches a failure on the
+integration base head or on at most 3 other open requests is `systemic`
+(declared check/job-name granularity; test-level identity is not read). The
+classifier is episode-level flaky on a still-red episode whose same-head
+attempt history carries any failed-then-passing rerun job or check in
+`rerunPassedChecks`, even when the currently failing names differ. Any unavailable, timed-out, truncated or over-budget evidence read never
+upgrades the class and yields class `own` with basis `unavailable-own`.
+
+Each evidence pass spends at most `MERGE_EVIDENCE_MAX_REQUESTS` (16) HTTP
+requests in the declared fixed order: at most 4 base reads (the failing head page
+and the integration-branch page), 3 peer check-run pages
+(`CI_EVIDENCE_PEER_PR_LIMIT` 3), and 9 workflow-run/attempt/job requests
+(`MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET` 9: one workflow-runs list read of at
+most 10 runs (`MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT`), at most 3 prioritized-run
+attempts-list reads (`MERGE_EVIDENCE_ATTEMPTS_LIST_READS`), and at most 5 jobs
+reads one per selected attempt (`MERGE_EVIDENCE_JOBS_READS`), with at most 5
+attempts per run (`MERGE_EVIDENCE_ATTEMPT_LIMIT`)). The additive GitHub reader
+`readWorkflowRunEvidence` supplies the normalized runs, attempts, jobs,
+`startupFailureWorkflows` and `rerunPassedChecks`; the read is adapter-local and
+adds no closed operation token, and non-GitHub providers classify `own`. The
+pure evaluator pass is invoked from the delivered write-capable command paths —
+`workflow next` on `pr` completion, the PR-tail `push <ref>` bounded CI and
+budget wait, the `verify gates` battery path, and `merge` when it records a
+`ci-green` gate-verification failure — with no supervisor, coordinator tick or
+loop cycle required. The wake question is appended once at the declared budget
+and surfaces on the blocker surfaces named in [Typed Blocker and Question
+Channel](feature-blockers.md).
 
 ## Mergeability refusal taxonomy
 
@@ -646,8 +739,11 @@ identity.
 
 - The five built-in gate ids stay reserved and mandatory in any declared set.
 - `merge --dry-run` performs zero mutations: it appends one verification record
-  and never a waiver record, a transaction record, a git mutation,
-  `result=merged`, or `squash=`.
+  and never a waiver record, a transaction record, a git mutation, a fix-ticket
+  listing, `result=merged`, or `squash=`.
+- The held-landing pass is bounded at `MERGE_EVIDENCE_MAX_REQUESTS` 16 requests
+  per pass, reuses a same-head record inside `HELD_EVIDENCE_REFRESH_MS` (300000
+  ms), and never appends from an unavailable or truncated read.
 - The landing pair is derived once per invocation from the change contract read
   at the request's asserted head, in the declared order: `squash`, else
   `deliveryRequest`, else the compatibility path's provider-asserted subject and
@@ -699,6 +795,13 @@ identity.
 The enduring coverage map is the [merge and verify-deploy test specification](../../quality/test-specs/test-spec-merge-verify-deploy.md). The enduring coverage spans the production composition's reachability and classification (`merge-production-composition`, `merge-dry-run`, `merge-classification`, `merge-classification-conformance`), the landing mechanism, its contract-derived title and message, and its evaluated landing subject (`merge-landing`, `merge-landing-metadata`, `merge-landing-metadata-compat`, `merge-delivery-metadata-divergent`, `merge-delivery-metadata-unreadable`, `merge-head-guard`, `merge-landing-retirement`, `merge-landing-subject`, `merge-landing-subject-refusal`, `merge-landing-contract`), the refusal taxonomy (`merge-refusal-taxonomy`, `merge-refusal-surface`, `merge-refusal-rows`), the required-check contract and attribution (`merge-required-job-probe`, `merge-probe`, `merge-check-path-scan`), the retained git-seam capabilities (`merge-git-seam-capabilities`), the post-landing deferral for a branch held by a linked worktree over real repositories (`merge-production-composition`, `dispatch-production-worktree`), idempotent replay (`merge-convergence`), and the named-defect regressions `defect-f1-merge-refusal-containment` and `defect-f8-serial-merge-churn`. The shipped verify-gates composition's record persistence and its counting and narrowed-refusal no-append posture (`verify-gates-persistence`), the native `verify gates` → `merge` landing sequence, the absence fail-closed cell, the byte-exact remediation pin, the shipped-record identity fixture, and the recorded-verdict consumption cells extend that map. The determinism, budget, bounds, state-write, privacy, and verify-gates rows of that specification are unchanged.
 
 ## Related
+
+The post-landing `jaiship sync --open` re-sync re-synchronises open lanes and
+delivery requests through the bounded fetch/behind/append-only merge under the
+separate engine re-sync budget, full-tier verification with green gate reuse, and
+verified-head publication through the delivered lane push use case; `merge` stays
+byte-identical and runs no fetch, push, or automatic re-sync inside its
+transaction.
 
 [Verify Gates](feature-verify-gates.md) · [Owner-Gate SLA](feature-owner-gate-sla.md) ·
 [Configuration Layer](feature-config-layer.md) · [State Layer](feature-state-layer.md) ·

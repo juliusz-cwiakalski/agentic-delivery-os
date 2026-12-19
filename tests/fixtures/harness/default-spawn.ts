@@ -37,6 +37,7 @@ export type ControlledParent = {
   readonly argvDumpPath: string;
   readonly markerPath: string;
   readonly pathValue: string;
+  readonly githubToken: string;
   readonly canaries: Readonly<Record<string, string>>;
   readonly parentEnvironment: Readonly<Record<string, string>>;
   readonly dispose: () => void;
@@ -47,6 +48,7 @@ export const CANARY_OC_ADOS_MAIN_MODEL = "canary-oc-ados-main-model-gh277";
 export const CANARY_OC_ADOS_SMALL_MODEL = "canary-oc-ados-small-model-gh277";
 export const CANARY_DECOY_MODEL = "canary-harness-model-decoy-gh277";
 export const CANARY_PARENT_WORK_PATH = "canary-parent-work-path-gh277";
+export const SYNTHETIC_GITHUB_TOKEN = "canary-github-token-gh541";
 
 const RUNTIME_PATH = "/usr/bin:/bin";
 
@@ -88,6 +90,8 @@ export type ControlledParentOptions = {
   readonly omitHome?: boolean;
   /** Omit PATH entirely (the builder then reports the required entry). */
   readonly omitPath?: boolean;
+  /** Omit GITHUB_TOKEN (the builder then reports the required credential). */
+  readonly omitGithubToken?: boolean;
 };
 
 /** Build one controlled parent environment and the synthetic executable. */
@@ -124,6 +128,7 @@ export const createControlledParent = (options: ControlledParentOptions = {}): C
     ...(options.omitPath === true ? {} : { PATH: pathValue }),
     ...(options.omitHome === true ? {} : { HOME: homeDirectory }),
     ...(options.tmpdirValue === undefined ? {} : { TMPDIR: options.tmpdirValue }),
+    ...(options.omitGithubToken === true ? {} : { GITHUB_TOKEN: SYNTHETIC_GITHUB_TOKEN }),
   };
 
   return {
@@ -136,6 +141,7 @@ export const createControlledParent = (options: ControlledParentOptions = {}): C
     argvDumpPath,
     markerPath,
     pathValue,
+    githubToken: SYNTHETIC_GITHUB_TOKEN,
     canaries,
     parentEnvironment,
     dispose: () => rmSync(root, { recursive: true, force: true }),
@@ -165,10 +171,16 @@ export const repairedDefaultDescriptor = (
       ? {
           kind: "credential" as const,
           name: entry.name,
-          reference: {
-            referenceName: entry.credentialRef,
-            sourceKey: { style: "literal" as const, name: entry.credentialRef },
-          },
+          reference:
+            entry.credentialRef === "github-read"
+              ? {
+                  referenceName: "github-read",
+                  sourceKey: { style: "literal" as const, name: "GITHUB_TOKEN" },
+                }
+              : {
+                  referenceName: entry.credentialRef,
+                  sourceKey: { style: "literal" as const, name: entry.credentialRef },
+                },
         }
       : {
           kind: "variable" as const,
@@ -192,11 +204,44 @@ export const legacyDefaultDescriptor = (
   ],
 });
 
-const unusedCredentials: CredentialPort = {
-  resolve: () => {
-    throw new Error("the default allowlist declares no credential entry");
+/** Resolve the literal source-key credentials from the controlled parent record. */
+const environmentCredentials = (
+  environment: Readonly<Record<string, string | undefined>>,
+): CredentialPort => ({
+  resolve: (reference) => {
+    const key = reference.sourceKey;
+    if (key.style !== "literal") {
+      return {
+        ok: false as const,
+        code: "config.credential.missing" as const,
+        domainKind: "config" as const,
+        category: "user" as const,
+        retryable: false as const,
+        consequence: "not_landed" as const,
+        projectionClass: "user-validation" as const,
+        reason: "source-not-supported" as const,
+        remedy: "declare a literal source key for the fixture, then re-run",
+      };
+    }
+    const value = environment[key.name];
+    if (value === undefined || value === "") {
+      return {
+        ok: false as const,
+        code: "config.credential.missing" as const,
+        domainKind: "config" as const,
+        category: "user" as const,
+        retryable: false as const,
+        consequence: "not_landed" as const,
+        projectionClass: "user-validation" as const,
+        source: `literal:${key.name}`,
+        reason: "variable-absent" as const,
+        remedy:
+          "declare the credential value in the environment variable named by the literal source key, then re-run",
+      };
+    }
+    return { ok: true as const, material: { value } };
   },
-};
+});
 
 export type SyntheticOpencode = {
   readonly port: HarnessSessionPort;
@@ -228,7 +273,7 @@ export const createSyntheticOpencode = (input: {
       buildHarnessSpawnEnvironment({
         descriptor,
         parentEnvironment: input.parentEnvironment,
-        credentials: unusedCredentials,
+        credentials: environmentCredentials(input.parentEnvironment),
         record: input.record ?? { DELIVERY_WORK_PATH: descriptor.workDirectory },
       }),
     classify: classifyHarnessEvidence,
@@ -243,6 +288,7 @@ export const expectedChildKeys = (input: {
   readonly tmpdirPresent: boolean;
 }): readonly string[] => [
   "DELIVERY_WORK_PATH",
+  "GITHUB_TOKEN",
   "HOME",
   "PATH",
   ...(input.tmpdirPresent ? ["TMPDIR"] : []),

@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-SPEND
 status: Current
 created: 2026-11-07
-last_updated: 2026-12-01
+last_updated: 2026-12-19
 owners: ["engineering"]
 service: delivery-os
 summary: "The Learn-family spend read side: the read-only `spend [--ref <ref>] [--phase <phase>] [--breakdown <field>] [--amplification] [--window-evidence --from <iso> --through <iso>] [--json]` command folding the closeout-captured harness.telemetry session-group and capture-outcome records, the v2 per-step and session-baseline telemetry families, and phase.transition history into five-class token totals, calls, per-agent/model roll-ups, capture-time per-phase attribution with the named unknown fallback, restart counts over the union of run identities, the TDR-0011 resume-amplification ratio with the additive progressRun field and named restart-loop prefill re-pay events, the additive v2 cost totals, five-dimension breakdowns, per-phase timing summaries, the telemetry-state disclosure, the window-scoped zero-spend evidence for peak-pause episodes with its closed four-value exclusion-reason set and classified telemetry absence, the DEC-5 reconciliation disclosure against summed harness session totals at the stated 0.02 tolerance, the closed degradation disclosure, bounded deterministic human and machine output with breakdown-aware truncation, the single spend.telemetry-absent error row, and the status digest section 8 projection fed by the same fold; plus the `spend change` subcommand and its `delivery.spend.change.v1` projection over the delivered report and the `runId` cost join."
 links:
-  related_changes: ["GH-236", "GH-240", "GH-291", "GH-294", "GH-299", "GH-335", "GH-381", "GH-384", "GH-413", "GH-434"]
+  related_changes: ["GH-236", "GH-240", "GH-291", "GH-294", "GH-299", "GH-335", "GH-381", "GH-384", "GH-413", "GH-434", "GH-591"]
   related_decisions: ["TDR-0011", "ADR-0003", "TDR-0004", "TDR-0005", "TDR-0040"]
   contracts:
     - "packages/core/src/contracts/spend.ts"
@@ -304,7 +304,7 @@ function createSpendCommandRuntime(options: SpendCompositionOptions): SpendComma
 | Bounded output | Machine payload ≤ 65 536 UTF-8 bytes; human digest ≤ 200 lines and ≤ 16 384 UTF-8 bytes; truncation is deterministic, tail-ordered, and marked. |
 | Determinism | Byte-identical output for identical store content, injected clock, and injected run-id; zero model calls; declared ordering keys. |
 | Read-only and log-only | Zero state writes, zero fences, zero harness-store reads, zero spawns, zero network, zero credential resolution; all reads verified. |
-| Fold latency and bounded work | p95 ≤ 500 ms at 1 000 captured records and ≤ 2 s at 10 000 in the reference environment; CI gates the bounded work (one verified read per family, one fold, no per-record re-reads, no network). |
+| Fold latency and bounded work | Retained reference budget: p95 ≤ 500 ms at 1 000 captured records and ≤ 2 s at 10 000. The spend join is an event-by-runId indexed linear join: one `eventsByRunId` index built once in input order before the record loop, with no per-record event scan. `tests/checks/spend-join-performance.test.ts` TC-SPEND-011 gates a deterministic event-examination bound on one instrumented fold (≤ 8 x (records + events) = 160 000 numeric-index reads) and process CPU-time p95 ≤ 2 s over 20 uninstrumented samples at 10 000 records via `process.cpuUsage()` (nearest-rank p95, explicit 60 000 ms timeout); wall-clock p95 is a non-gated reference, so the verdict is the same on an idle host and under concurrent gate-battery load. CI also gates the bounded work (one verified read per family, one fold, no per-record re-reads, no network). |
 | Privacy | Statistics and identity references only; redaction chokepoint unchanged. |
 | Contract sync | The machine and documented error tables agree on the `spend` row bidirectionally; no exit literals outside the projection module. |
 | Offline evidence | Every reporting path is proven on fixture-seeded temp stores; zero live harness stores, credentials, or network. |

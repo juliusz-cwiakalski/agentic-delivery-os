@@ -157,6 +157,7 @@ describe("TC-MERGE-020 board consumes recorded waivers", () => {
         "audience",
         "collectors",
         "gates",
+        "held",
         "lanes",
         "omitted",
         "omittedBySection",

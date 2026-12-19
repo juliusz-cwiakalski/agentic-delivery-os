@@ -156,6 +156,12 @@ export type WorkflowCommandRuntime = {
   ) => WorkflowGuardRead | Promise<WorkflowGuardRead>;
   /** The optional compaction boundary seam; absence preserves base behavior. */
   readonly compaction?: CompactionBoundarySeam;
+  /**
+   * The non-gating held-landing evaluator hook (GH-568): invoked once after a
+   * `workflow next` records the `pr` completion. A hook failure never changes
+   * the command outcome.
+   */
+  readonly afterPrCompletion?: (changeRef: string) => Promise<void> | void;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -619,6 +625,13 @@ const nextHandler = async (
         ...(guardRead.factSources === undefined ? {} : { factSources: guardRead.factSources }),
         factObservations: guardRead.observations,
       });
+      if (fold.state === "pr" && runtime.afterPrCompletion !== undefined) {
+        try {
+          await runtime.afterPrCompletion(changeRef);
+        } catch {
+          // The held-landing evaluator is non-gating on the completion.
+        }
+      }
     }
   }
   const compactionDirective = await evaluateCompactionBoundaryFor({

@@ -72,7 +72,7 @@ The repository must have an `.opencode/opencode.jsonc` with the GitHub MCP serve
       "type": "local",
       "command": ["npx", "-y", "@modelcontextprotocol/server-github"],
       "environment": {
-        "GITHUB_PERSONAL_ACCESS_TOKEN": "{env:GITHUB_API_TOKEN}"
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "{env:GITHUB_TOKEN}"
       },
       "enabled": true
     }
@@ -87,7 +87,7 @@ The repository must have an `.opencode/opencode.jsonc` with the GitHub MCP serve
 }
 ```
 
-Set the `GITHUB_API_TOKEN` environment variable with a personal access token that has `repo`, `read:org`, and `user` permissions.
+Set the `GITHUB_TOKEN` environment variable with a personal access token that has `repo`, `read:org`, and `user` permissions. The shipped harness environment delivers the declared `github-read` credential as `GITHUB_TOKEN` at session spawn, and the GitHub MCP server reads `{env:GITHUB_TOKEN}`.
 
 ## Resolve/Unresolve PR Review Threads (GraphQL via `gh`)
 

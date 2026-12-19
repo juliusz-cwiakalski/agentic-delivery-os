@@ -24,6 +24,7 @@
  */
 import {
   type CapsuleEvent,
+  CONTRACT_COMMAND_ORIGINS,
   CONTRACT_MAX_BYTES,
   type ContractCommandSlot,
   type ContractDocument,
@@ -33,6 +34,7 @@ import {
 import { acceptancePhaseOrderInputOf, acceptancePhaseOrderViolation } from "./acceptance-guard.js";
 import {
   type CitedCommand,
+  COMMAND_RUN_OUTCOMES,
   type CommandReviewerRecord,
   citedCommands,
   commandReviewerBundle,
@@ -57,6 +59,7 @@ import {
   impactPinDetail,
 } from "./impact-scan.js";
 import { obligationGuardIssues } from "./obligation-status.js";
+import { sha256Hex } from "./sha256.js";
 
 /** The one gate-set identity a `preflight` run records (EVT-GATE-OUTCOME). */
 export const PREFLIGHT_GATE_SET = "change.preflight.v1" as const;
@@ -149,6 +152,10 @@ export type PreflightCheckReport = {
   readonly subject: string;
   readonly misses: readonly PreflightMiss[];
   readonly detail?: string;
+  /** The measured check duration in milliseconds; zero when no clock is injected. */
+  readonly durationMs?: number;
+  /** Whether this run executed the check or replayed a cached passing result. */
+  readonly disposition?: "re-run" | "reused";
 };
 
 /** The whole run's report (DM-5). */
@@ -265,6 +272,19 @@ export type PreflightRuntime = {
   readonly literalCaps?: () => readonly string[];
   /** The offline search over the four declared surfaces. */
   readonly searchLiteral: (literal: string) => PreflightLiteralSearch;
+  /**
+   * The literal-search scope and exclusion policy the injected
+   * `searchLiteral` applies; it keys the cached literals result so a policy
+   * change re-runs the check.
+   */
+  readonly literalSearchPolicy?: () => {
+    readonly version: number;
+    readonly roots: readonly {
+      readonly root: string;
+      readonly surface: PreflightLiteralSurface;
+    }[];
+    readonly exclusions: readonly string[];
+  };
   /** The gate names the CI configuration declares. */
   readonly gateNames: readonly string[];
   /**
@@ -287,6 +307,25 @@ export type PreflightRuntime = {
    * Absent reports the check skipped visibly.
    */
   readonly impact?: ImpactFacts;
+  /** Optional injected clock for per-check and per-command duration measurement. */
+  readonly nowMs?: () => number;
+  /**
+   * The maximum cited commands in flight when the commands check runs. Absent
+   * reads the shipped default 2; an integer >= 1 is required.
+   */
+  readonly maxConcurrentCommands?: number;
+  /**
+   * The runtime input fingerprint that keys cached per-check results; a
+   * function receives the change ref and the check id being keyed.
+   */
+  readonly inputFingerprint?:
+    | string
+    | ((changeRef: string, checkId: string) => Promise<string> | string);
+  /** The bounded disposable per-check result cache; absent runs every check fresh. */
+  readonly checkCache?: {
+    readonly get: (key: string) => string | undefined;
+    readonly put: (key: string, value: string) => void;
+  };
 };
 
 /** The outcome: the report, or the first miss as the command envelope's refusal. */
@@ -318,6 +357,29 @@ const isRecordValue = (value: unknown): value is Record<string, unknown> =>
 
 const gatePassesAdmission = (verdict: unknown): boolean =>
   verdict === "pass" || verdict === "green" || verdict === "skipped";
+
+/** The shipped cited-command concurrency cap when the runtime declares none. */
+const DEFAULT_MAX_CONCURRENT_COMMANDS = 2;
+
+/** The typed configuration key the cited-command concurrency cap is validated at. */
+const MAX_CONCURRENT_COMMANDS_KEY = "verify.preflight-max-concurrent-commands";
+
+const clockNow = (runtime: PreflightRuntime): number => runtime.nowMs?.() ?? 0;
+
+/** A non-negative integer elapsed duration from the optional injected clock. */
+const elapsedSince = (runtime: PreflightRuntime, startedAt: number): number => {
+  const elapsed = Math.trunc((runtime.nowMs?.() ?? 0) - startedAt);
+  return Number.isFinite(elapsed) && elapsed > 0 ? elapsed : 0;
+};
+
+/** The configured cap, or undefined when the declared value is outside its domain. */
+const configuredMaxConcurrentCommands = (runtime: PreflightRuntime): number | undefined => {
+  const configured = runtime.maxConcurrentCommands;
+  if (configured === undefined) return DEFAULT_MAX_CONCURRENT_COMMANDS;
+  return typeof configured === "number" && Number.isInteger(configured) && configured >= 1
+    ? configured
+    : undefined;
+};
 
 /**
  * Decide step done admission from the latest recorded `change.preflight.v1`
@@ -669,6 +731,7 @@ const readRefusal = (read: PreflightFileRead): PreflightOutcome => {
       checked: 0,
       subject: "",
       misses: [],
+      durationMs: 0,
     })),
     misses: [],
     commands: [],
@@ -720,6 +783,49 @@ const readRefusal = (read: PreflightFileRead): PreflightOutcome => {
       subject: "contract",
       section: "unreadable",
     }),
+    writtenBytes: 0,
+    report,
+  };
+};
+
+/** The configuration refusal: an invalid concurrency cap stops before any check runs. */
+const invalidConfigRefusal = (
+  runtime: PreflightRuntime,
+  changeRef: string,
+  file: string,
+): PreflightOutcome => {
+  const detail = `${MAX_CONCURRENT_COMMANDS_KEY} must be an integer >= 1; received ${String(runtime.maxConcurrentCommands)}`;
+  const finding = mechanicalFinding({
+    check: "preflight:config",
+    subject: MAX_CONCURRENT_COMMANDS_KEY,
+    section: "config.value.invalid",
+  });
+  const report: PreflightReport = {
+    changeRef,
+    file,
+    verdict: "fail",
+    checks: PREFLIGHT_CHECK_IDS.map((id) => ({
+      id,
+      status: "skipped" as const,
+      checked: 0,
+      subject: "",
+      misses: [],
+      durationMs: 0,
+    })),
+    misses: [],
+    commands: [],
+    commandCounts: { ran: 0, failed: 0, refused: 0 },
+    literals: [],
+    docProposals: [],
+    tree: { worktree: runtime.worktreeRoot },
+    counts: { checked: 0, misses: 0, byCategory: {} },
+  };
+  return {
+    ok: false,
+    code: "config.value.invalid",
+    field: MAX_CONCURRENT_COMMANDS_KEY,
+    detail,
+    finding,
     writtenBytes: 0,
     report,
   };
@@ -829,24 +935,52 @@ const versionCheck = (
 const commandCheck = async (
   runtime: PreflightRuntime,
   document: ContractDocument,
+  maxConcurrentCommands: number,
 ): Promise<{
   readonly report: PreflightCheckReport;
   readonly records: readonly CommandReviewerRecord[];
 }> => {
+  const cited = citedCommands(document);
+  const runs: (PreflightCommandRun | undefined)[] = cited.map(() => undefined);
+  let next = 0;
+  let rejected = false;
+  const worker = async (): Promise<void> => {
+    while (!rejected && next < cited.length) {
+      const index = next;
+      next += 1;
+      const current = cited[index];
+      if (current === undefined) return;
+      const startedAt = clockNow(runtime);
+      try {
+        const run = await runtime.runCommand(current);
+        const durationMs = elapsedSince(runtime, startedAt);
+        runs[index] = { ...run, record: { ...run.record, durationMs } };
+      } catch (error) {
+        // A rejected runner stops every worker from pulling further citations
+        // and propagates the rejection unchanged.
+        rejected = true;
+        throw error;
+      }
+    }
+  };
+  const workerCount = Math.min(maxConcurrentCommands, cited.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
   const misses: PreflightMiss[] = [];
   const records: CommandReviewerRecord[] = [];
   let checked = 0;
-  for (const cited of citedCommands(document)) {
+  for (const [index, current] of cited.entries()) {
+    const run = runs[index];
+    if (run === undefined) continue;
     checked += 1;
-    const run = await runtime.runCommand(cited);
     records.push(run.record);
     if (run.denial !== undefined) {
       misses.push(
         miss({
           category: "command",
           check: "commands",
-          field: cited.field,
-          subject: cited.argv.join(" "),
+          field: current.field,
+          subject: current.argv.join(" "),
           detail: run.denial.detail,
           decisionId: run.denial.decisionId,
         }),
@@ -858,22 +992,22 @@ const commandCheck = async (
         miss({
           category: "command",
           check: "commands",
-          field: cited.field,
-          subject: cited.argv.join(" "),
+          field: current.field,
+          subject: current.argv.join(" "),
           detail: "the cited command did not run",
         }),
       );
       continue;
     }
-    const expected = expectedExitOf(document, cited);
+    const expected = expectedExitOf(document, current);
     const observed = run.exitCode ?? 0;
     if (observed !== expected) {
       misses.push(
         miss({
           category: "command",
           check: "commands",
-          field: cited.field,
-          subject: cited.argv.join(" "),
+          field: current.field,
+          subject: current.argv.join(" "),
           detail: `the cited command exited ${String(observed)}; the contract expects ${String(expected)}`,
         }),
       );
@@ -1059,7 +1193,7 @@ const obligationCheck = (document: ContractDocument): PreflightCheckReport => {
 
 /** The impact check (GH-544 DEC-04): declared source paths vs undeclared pins. */
 const impactCheck = (
-  document: ContractDocument,
+  input: ReturnType<typeof impactInputOf>,
   impact: ImpactFacts | undefined,
 ): PreflightCheckReport => {
   if (impact === undefined) {
@@ -1072,7 +1206,6 @@ const impactCheck = (
       detail: "no impact facts were supplied, so the impact check was skipped",
     };
   }
-  const input = impactInputOf(document);
   let lookedUp = false;
   const observed: ImpactFacts = {
     ...impact,
@@ -1220,6 +1353,276 @@ export const typedBlockFactsOf = (
   return { state: "absent", checks: [] };
 };
 
+const PREFLIGHT_CHECK_CACHE_VERSION = 1;
+const PREFLIGHT_CHECK_CACHE_MAX_ENTRY_BYTES = 65_536;
+
+const utf8ByteLength = (text: string): number => new TextEncoder().encode(text).length;
+
+const isStringArray = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((entry) => typeof entry === "string");
+
+const isCachedCommandRecord = (value: unknown): value is CommandReviewerRecord => {
+  if (!isRecordValue(value)) return false;
+  const { argv, cwd, origin, outcome, exitCode, result, decisionId } = value;
+  if (!isStringArray(argv) || typeof cwd !== "string") return false;
+  if (typeof origin !== "string" || !CONTRACT_COMMAND_ORIGINS.some((entry) => entry === origin)) {
+    return false;
+  }
+  if (typeof outcome !== "string" || !COMMAND_RUN_OUTCOMES.some((entry) => entry === outcome)) {
+    return false;
+  }
+  if (exitCode !== undefined && (typeof exitCode !== "number" || !Number.isInteger(exitCode))) {
+    return false;
+  }
+  return typeof result === "string" && typeof decisionId === "string";
+};
+
+const isCachedLiteralOccurrence = (value: unknown): value is PreflightLiteralOccurrence => {
+  if (!isRecordValue(value)) return false;
+  return (
+    typeof value.literal === "string" &&
+    typeof value.path === "string" &&
+    typeof value.surface === "string" &&
+    PREFLIGHT_LITERAL_SURFACES.some((surface) => surface === value.surface)
+  );
+};
+
+type CachedCheckResult = {
+  readonly report: PreflightCheckReport;
+  readonly docProposals?: readonly string[];
+  readonly commands?: readonly CommandReviewerRecord[];
+  readonly literals?: readonly PreflightLiteralOccurrence[];
+};
+
+const parseCachedCheck = (
+  raw: string | undefined,
+  checkId: PreflightCheckId,
+): CachedCheckResult | undefined => {
+  if (typeof raw !== "string" || raw.length === 0) return undefined;
+  if (utf8ByteLength(raw) > PREFLIGHT_CHECK_CACHE_MAX_ENTRY_BYTES) return undefined;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  if (!isRecordValue(value)) return undefined;
+  if (value.version !== PREFLIGHT_CHECK_CACHE_VERSION || value.checkId !== checkId) {
+    return undefined;
+  }
+  const result = value.result;
+  if (!isRecordValue(result)) return undefined;
+  const rawReport = result.report;
+  if (!isRecordValue(rawReport)) return undefined;
+  if (rawReport.id !== checkId || rawReport.status !== "pass") return undefined;
+  const checked = rawReport.checked;
+  if (typeof checked !== "number" || !Number.isInteger(checked) || checked < 0) return undefined;
+  const subject = rawReport.subject;
+  if (typeof subject !== "string") return undefined;
+  if (!Array.isArray(rawReport.misses) || rawReport.misses.length > 0) return undefined;
+  const detail = rawReport.detail;
+  if (detail !== undefined && typeof detail !== "string") return undefined;
+  const report: PreflightCheckReport = {
+    id: checkId,
+    status: "pass",
+    checked,
+    subject,
+    misses: [],
+    ...(detail === undefined ? {} : { detail }),
+  };
+  if (checkId === "citations") {
+    if (!isStringArray(result.docProposals)) return undefined;
+    return { report, docProposals: result.docProposals };
+  }
+  if (checkId === "commands") {
+    const commands = result.commands;
+    if (!Array.isArray(commands) || !commands.every(isCachedCommandRecord)) return undefined;
+    return { report, commands: commands.map((record) => ({ ...record, durationMs: 0 })) };
+  }
+  if (checkId === "literals") {
+    const literals = result.literals;
+    if (!Array.isArray(literals) || !literals.every(isCachedLiteralOccurrence)) return undefined;
+    return { report, literals };
+  }
+  return { report };
+};
+
+const serializeCachedCheck = (
+  checkId: PreflightCheckId,
+  result: CachedCheckResult,
+): string | undefined => {
+  const report = {
+    id: result.report.id,
+    status: "pass" as const,
+    checked: result.report.checked,
+    subject: result.report.subject,
+    misses: [] as readonly PreflightMiss[],
+    ...(result.report.detail === undefined ? {} : { detail: result.report.detail }),
+  };
+  const commands =
+    result.commands === undefined
+      ? undefined
+      : result.commands.map((record) => ({
+          argv: record.argv,
+          cwd: record.cwd,
+          origin: record.origin,
+          outcome: record.outcome,
+          ...(record.exitCode === undefined ? {} : { exitCode: record.exitCode }),
+          result: record.result,
+          decisionId: record.decisionId,
+        }));
+  const serialized = JSON.stringify({
+    version: PREFLIGHT_CHECK_CACHE_VERSION,
+    checkId,
+    result: {
+      report,
+      ...(result.docProposals === undefined ? {} : { docProposals: result.docProposals }),
+      ...(commands === undefined ? {} : { commands }),
+      ...(result.literals === undefined ? {} : { literals: result.literals }),
+    },
+  });
+  return utf8ByteLength(serialized) > PREFLIGHT_CHECK_CACHE_MAX_ENTRY_BYTES
+    ? undefined
+    : serialized;
+};
+
+const readCachedCheck = (
+  runtime: PreflightRuntime,
+  key: string,
+  checkId: PreflightCheckId,
+): CachedCheckResult | undefined => {
+  const cache = runtime.checkCache;
+  if (cache === undefined) return undefined;
+  let raw: string | undefined;
+  try {
+    raw = cache.get(key);
+  } catch {
+    return undefined;
+  }
+  return parseCachedCheck(raw, checkId);
+};
+
+const writeCachedCheck = (
+  runtime: PreflightRuntime,
+  key: string,
+  checkId: PreflightCheckId,
+  result: CachedCheckResult,
+): void => {
+  const cache = runtime.checkCache;
+  if (cache === undefined) return;
+  const serialized = serializeCachedCheck(checkId, result);
+  if (serialized === undefined) return;
+  try {
+    cache.put(key, serialized);
+  } catch {
+    // A cache failure is non-gating: the check result stands on its own.
+  }
+};
+
+const uniqueSortedStrings = (values: readonly string[]): readonly string[] =>
+  [...new Set(values)].sort((left, right) => left.localeCompare(right, "en"));
+
+const citationsProjection = (runtime: PreflightRuntime, document: ContractDocument): unknown => ({
+  readFacts: document.facts
+    .filter((fact) => fact.check.kind === "read")
+    .map((fact) => ({ id: fact.id, target: fact.check.target })),
+  factCount: document.facts.length,
+  docPaths: uniqueSortedStrings(
+    document.work.phases
+      .flatMap((phase) => phase.paths.map((entry) => entry.path))
+      .filter((path) => path.startsWith("doc/spec/")),
+  ),
+  pathCaps: runtime.pathCaps?.() ?? null,
+});
+
+const versionsProjection = (document: ContractDocument): unknown => ({
+  versions: document.facts
+    .filter((fact) => fact.check.kind === "version")
+    .map((fact) => ({ id: fact.id, target: fact.check.target })),
+});
+
+const commandsProjection = (runtime: PreflightRuntime, document: ContractDocument): unknown => ({
+  commands: citedCommands(document).map((cited) => ({
+    argv: cited.argv,
+    cwd: cited.cwd,
+    origin: cited.origin,
+    field: cited.field,
+    identifier: cited.identifier,
+    expectedExit: expectedExitOf(document, cited),
+  })),
+  maxConcurrentCommands: runtime.maxConcurrentCommands ?? DEFAULT_MAX_CONCURRENT_COMMANDS,
+  gateNames: runtime.gateNames,
+});
+
+/** The literal-search scope policy the production walk applies (DEC-08). */
+const DEFAULT_LITERAL_SEARCH_POLICY = {
+  version: 1,
+  roots: [
+    { root: "packages", surface: "repository" },
+    { root: "scripts", surface: "repository" },
+    { root: "tools", surface: "repository" },
+    { root: "tests", surface: "tests" },
+    { root: ".github", surface: "ci" },
+    { root: "doc", surface: "documentation" },
+  ],
+  exclusions: ["<changeFolder>/**", ".local/**"],
+} as const;
+
+const literalsProjection = (runtime: PreflightRuntime, document: ContractDocument): unknown => ({
+  declaredPaths: document.work.phases.flatMap((phase) => [
+    ...phase.paths.map((entry) => entry.path),
+    ...phase.steps.flatMap((step) => (step.paths ?? []).map((entry) => entry.path)),
+  ]),
+  literalSearchPolicy: runtime.literalSearchPolicy?.() ?? DEFAULT_LITERAL_SEARCH_POLICY,
+});
+
+const gatesProjection = (runtime: PreflightRuntime, document: ContractDocument): unknown => ({
+  phases: document.work.phases.map((phase) => ({
+    id: phase.id,
+    gates: phase.verify.flatMap((slot) => (slot.kind === "gate" ? [slot.name] : [])),
+    steps: phase.steps.map((step) => ({
+      id: step.id,
+      gates: step.verify.flatMap((slot) => (slot.kind === "gate" ? [slot.name] : [])),
+    })),
+  })),
+  obligations: document.proofs.obligations.map((obligation) => ({
+    id: obligation.id,
+    gate: obligation.command?.kind === "gate" ? obligation.command.name : null,
+  })),
+  gateNames: runtime.gateNames,
+});
+
+const obligationsProjection = (document: ContractDocument): unknown => ({
+  criteria: document.criteria,
+  proofs: document.proofs,
+});
+
+const impactProjection = (
+  runtime: PreflightRuntime,
+  input: ReturnType<typeof impactInputOf>,
+): unknown => ({
+  input,
+  hasFacts: runtime.impact !== undefined,
+  corpusFileCap: runtime.impact?.corpusFileCap ?? null,
+});
+
+const commandTouchesChangeFolder = (
+  document: ContractDocument,
+  read: { readonly folder: string; readonly file: string },
+): boolean => {
+  const normalizedFolder = read.folder.replace(/\\/gu, "/").replace(/\/+$/u, "");
+  const folderName =
+    normalizedFolder
+      .split("/")
+      .filter((segment) => segment.length > 0)
+      .at(-1) ?? "";
+  const fileBase = read.file.replace(/\\/gu, "/").split("/").at(-1) ?? "";
+  const needles = [normalizedFolder, folderName, fileBase].filter((needle) => needle.length > 0);
+  if (needles.length === 0) return false;
+  const tokens = citedCommands(document).flatMap((cited) => [cited.cwd, ...cited.argv]);
+  return tokens.some((token) => needles.some((needle) => token.includes(needle)));
+};
+
 /**
  * Run the ordered checks over one stored contract.
  *
@@ -1236,6 +1639,11 @@ export const runPreflight = async (
   const read = runtime.read(changeRef);
   if (!read.ok) return readRefusal(read);
 
+  const maxConcurrentCommands = configuredMaxConcurrentCommands(runtime);
+  if (maxConcurrentCommands === undefined) {
+    return invalidConfigRefusal(runtime, changeRef, read.file);
+  }
+
   const milestoneExpectation =
     typeof runtime.milestone === "function"
       ? await runtime.milestone(changeRef)
@@ -1251,6 +1659,7 @@ export const runPreflight = async (
     subject: "",
     misses: [],
     detail,
+    durationMs: 0,
   });
 
   const budget = checkContractBytes(read.bytes);
@@ -1313,6 +1722,7 @@ export const runPreflight = async (
           checked: 1,
           subject: read.file,
           misses: [missEntry],
+          durationMs: 0,
         },
         ...PREFLIGHT_CHECK_IDS.slice(1).map((id) =>
           skipped(id, "the contract does not parse, so nothing after the citations check ran"),
@@ -1343,34 +1753,150 @@ export const runPreflight = async (
   }
 
   const parsedDocument = document.document;
-  const citations = citationCheck(runtime, parsedDocument);
-  const versions = versionCheck(runtime, parsedDocument);
-  const commands = await commandCheck(runtime, parsedDocument);
-  const literals = literalCheck({ literals: await runtime.literals(changeRef), runtime });
-  const gates = gateCheck(runtime, parsedDocument);
-  const obligations = obligationCheck(parsedDocument);
-  const impact = impactCheck(parsedDocument, runtime.impact);
-  const typedBlockFacts =
-    typeof runtime.typedBlock === "function"
-      ? await runtime.typedBlock(changeRef)
-      : runtime.typedBlock;
-  const typedBlock = typedBlockCheck(parsedDocument, typedBlockFacts);
+  const impactInput = impactInputOf(parsedDocument);
+  const cacheEnabled = runtime.checkCache !== undefined;
+  const fingerprintFor = async (checkId: PreflightCheckId): Promise<string | undefined> => {
+    if (!cacheEnabled) return undefined;
+    try {
+      const base =
+        typeof runtime.inputFingerprint === "function"
+          ? await runtime.inputFingerprint(changeRef, checkId)
+          : (runtime.inputFingerprint ?? "");
+      return `${base}|milestone:${JSON.stringify(milestoneExpectation ?? null)}`;
+    } catch {
+      return undefined;
+    }
+  };
+  type CheckExecution = {
+    readonly report: PreflightCheckReport;
+    readonly docProposals?: readonly string[];
+    readonly commands?: readonly CommandReviewerRecord[];
+    readonly literals?: readonly PreflightLiteralOccurrence[];
+  };
+  const executeCheck = async (input: {
+    readonly id: PreflightCheckId;
+    readonly cacheable: boolean;
+    readonly projection?: () => unknown;
+    readonly run: () => Promise<CheckExecution> | CheckExecution;
+  }): Promise<CheckExecution> => {
+    let key: string | undefined;
+    if (cacheEnabled && input.cacheable && input.projection !== undefined) {
+      try {
+        const fingerprint = await fingerprintFor(input.id);
+        if (fingerprint !== undefined) {
+          key = sha256Hex(
+            JSON.stringify({
+              version: PREFLIGHT_CHECK_CACHE_VERSION,
+              checkId: input.id,
+              projection: input.projection(),
+              fingerprint,
+            }),
+          );
+        }
+      } catch {
+        key = undefined;
+      }
+      if (key !== undefined) {
+        const cached = readCachedCheck(runtime, key, input.id);
+        if (cached !== undefined) {
+          return {
+            report: { ...cached.report, durationMs: 0, disposition: "reused" },
+            ...(cached.docProposals === undefined ? {} : { docProposals: cached.docProposals }),
+            ...(cached.commands === undefined ? {} : { commands: cached.commands }),
+            ...(cached.literals === undefined ? {} : { literals: cached.literals }),
+          };
+        }
+      }
+    }
+    const startedAt = clockNow(runtime);
+    const fresh = await input.run();
+    const durationMs = elapsedSince(runtime, startedAt);
+    const report: PreflightCheckReport = { ...fresh.report, durationMs, disposition: "re-run" };
+    if (key !== undefined && fresh.report.status === "pass") {
+      writeCachedCheck(runtime, key, input.id, fresh);
+    }
+    return { ...fresh, report };
+  };
+
+  const citations = await executeCheck({
+    id: "citations",
+    cacheable: true,
+    projection: () => citationsProjection(runtime, parsedDocument),
+    run: () => {
+      const check = citationCheck(runtime, parsedDocument);
+      return { report: check.report, docProposals: check.proposals };
+    },
+  });
+  const versions = await executeCheck({
+    id: "versions",
+    cacheable: true,
+    projection: () => versionsProjection(parsedDocument),
+    run: () => ({ report: versionCheck(runtime, parsedDocument) }),
+  });
+  const commands = await executeCheck({
+    id: "commands",
+    cacheable: !commandTouchesChangeFolder(parsedDocument, read),
+    projection: () => commandsProjection(runtime, parsedDocument),
+    run: async () => {
+      const check = await commandCheck(runtime, parsedDocument, maxConcurrentCommands);
+      return { report: check.report, commands: check.records };
+    },
+  });
+  const literals = await executeCheck({
+    id: "literals",
+    cacheable: true,
+    projection: () => literalsProjection(runtime, parsedDocument),
+    run: async () => {
+      const literalSet = await runtime.literals(changeRef);
+      const check = literalCheck({ literals: literalSet, runtime });
+      return { report: check.report, literals: check.occurrences };
+    },
+  });
+  const gates = await executeCheck({
+    id: "gates",
+    cacheable: true,
+    projection: () => gatesProjection(runtime, parsedDocument),
+    run: () => ({ report: gateCheck(runtime, parsedDocument) }),
+  });
+  const obligations = await executeCheck({
+    id: "obligations",
+    cacheable: true,
+    projection: () => obligationsProjection(parsedDocument),
+    run: () => ({ report: obligationCheck(parsedDocument) }),
+  });
+  const impact = await executeCheck({
+    id: "impact",
+    cacheable: true,
+    projection: () => impactProjection(runtime, impactInput),
+    run: () => ({ report: impactCheck(impactInput, runtime.impact) }),
+  });
+  const typedBlock = await executeCheck({
+    id: "typed-block",
+    cacheable: false,
+    run: async () => {
+      const typedBlockFacts =
+        typeof runtime.typedBlock === "function"
+          ? await runtime.typedBlock(changeRef)
+          : runtime.typedBlock;
+      return { report: typedBlockCheck(parsedDocument, typedBlockFacts) };
+    },
+  });
 
   const rawChecks: readonly PreflightCheckReport[] = [
     citations.report,
-    versions,
+    versions.report,
     commands.report,
     literals.report,
-    gates,
-    obligations,
-    impact,
-    typedBlock,
+    gates.report,
+    obligations.report,
+    impact.report,
+    typedBlock.report,
   ];
   const checks: readonly PreflightCheckReport[] = rawChecks;
   const misses = checks.flatMap((check) => check.misses);
   const byCategory: Record<string, number> = {};
   for (const entry of misses) byCategory[entry.category] = (byCategory[entry.category] ?? 0) + 1;
-  const bundle = commandReviewerBundle(commands.records);
+  const bundle = commandReviewerBundle(commands.commands ?? []);
   const headSha = runtime.headSha === undefined ? undefined : await runtime.headSha();
 
   const report: PreflightReport = {
@@ -1382,9 +1908,9 @@ export const runPreflight = async (
     ...(misses[0] === undefined ? {} : { finding: misses[0].finding }),
     commands: bundle.commands,
     commandCounts: { ran: bundle.ran, failed: bundle.failed, refused: bundle.refused },
-    literals: literals.occurrences,
+    literals: literals.literals ?? [],
     ...(milestoneUnreadable ? { disclosures: [MILESTONE_UNREADABLE_DISCLOSURE] } : {}),
-    docProposals: citations.proposals,
+    docProposals: citations.docProposals ?? [],
     tree: {
       worktree: runtime.worktreeRoot,
       ...(headSha === undefined ? {} : { headSha }),

@@ -938,6 +938,21 @@ export {
   mergeVerificationAgeMs,
 } from "./merge-freshness.js";
 export {
+  type CiFailureClassification,
+  type CiFailureEvidenceBundle,
+  classifyCiFailure,
+  heldLandingAgeMs,
+  heldLandingBudgetMs,
+  heldLandingWakeQuestionId,
+  isCiFailureEvidenceIncomplete,
+  isHeldBudgetDue,
+  isHeldEvidenceFresh,
+  MERGE_EVIDENCE_READ_ORDER,
+  type MergeEvidenceRequestPlan,
+  mergeEvidenceRequestPlan,
+  resolveHeldLandingBudgetSeconds,
+} from "./merge-held-landing.js";
+export {
   batteryGateEntries,
   declaredGateSetOf,
   enforcedMergeGateEntries,

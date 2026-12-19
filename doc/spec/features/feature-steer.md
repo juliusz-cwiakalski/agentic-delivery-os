@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-STEER
 status: Current
 created: 2026-11-16
-last_updated: 2026-11-16
+last_updated: 2026-12-17
 owners: ["engineering"]
 service: delivery-os
 summary: "The `steer` family and the shared typed message record: `send` files one bounded owner note with drawn defaults (kind `request`, priority `normal`, ttl `24h`, ref `null`) and a derived origin block, `list` renders the queued/landed/expired groups side by side, `read` is the boundary read point where every due note lands in one rank-ordered batch with a complete receipt, `ttl-elapsed` is a classified non-applied outcome, a closed boundary declines without applying or recording, and the open owner asks batch with the delivered drawn-default join, and `complete` closes a landed note against its proving artifact; three additive `steering.*` state kinds with derived lifecycle and fenced verified appends, the registered-secret-value guard over every content path, the three `steer` error identities with a closed two-segment allowlist, machine `data` ≤ 65 536 bytes and a bounded human view with counted drops, and the mount as the 23rd prompt-required family."
 links:
-  related_changes: ["GH-230", "GH-297", "GH-298"]
+  related_changes: ["GH-230", "GH-297", "GH-298", "GH-568"]
   related_decisions: ["PDR-0003", "ADR-0003", "TDR-0012"]
   contracts:
     - "packages/core/src/contracts/steer.ts"
@@ -248,7 +248,7 @@ The three `steer` rows are exact kind-first two-segment codes registered under a
 ### Delivered limits
 
 - **Asks join facts.** The production composition supplies no defaultable-gate facts to the read point, so a production `steer read` projects `drawnDefault: null` and `defaultState: "none"` for every ask. The join seam is injected and the payload derives `none`/`pending`/`applied` from whatever facts the composition supplies; a composition that supplies the PDR-0003 defaultable map lights the drawn default without a contract change.
-- **No board surfacing.** Steering notes appear on `steer list`, not on the board: the board keeps its four sections and its payload, and its ask schema remains the declared extension point for any later board surfacing.
+- **No board surfacing.** Steering notes appear on `steer list`, not on the board: the board keeps its declared sections and its payload, and its ask schema remains the declared extension point for any later board surfacing.
 - **Read answer scope.** The read answer lists the notes it considered, so already-resolved notes are not replayed there; the historical record is `steer list`.
 - **No history query, prune, or compaction.** Records accumulate append-only; the read point resolves each note once, so steady-state growth is bounded by the filing rate.
 - **Completion has no `age` member.** The `complete` projection is the declared four-member record; aging is measured on `send`, `list`, and `read`.

@@ -5,7 +5,14 @@
  */
 import { describe, expect, test } from "bun:test";
 import { deriveChangedLiterals, runPreflight } from "@delivery-os/core";
-import { CHANGE_REF, createPreflightHarness } from "../fixtures/contract/preflight/harness";
+import {
+  baseValue,
+  CHANGE_REF,
+  canonical,
+  createPreflightHarness,
+  DECLARED_PATH,
+  KNOWN_GATE,
+} from "../fixtures/contract/preflight/harness";
 
 const SAMPLES = 200;
 const PREFLIGHT_BUDGET_MS = 60_000;
@@ -111,6 +118,151 @@ describe("TC-NFR-006 the observed p95 is recorded with its environment and the s
         );
       }
       expect(typeof p95).toBe("number");
+    } finally {
+      harness.dispose();
+    }
+  });
+});
+
+/**
+ * GH-595 TC-04 — the structural 30-phase case. It runs at least 20 samples
+ * through the in-memory harness, asserts non-negative integer durationMs on
+ * every check and cited command, computes and logs the command, runner
+ * fingerprint, per-check and per-command p50/p95 split, remainder and each
+ * sample's preflight duration excluding summed cited command durations and the
+ * per-check duration sum. It asserts no host wall-clock bound in CI and is
+ * explicitly distinct from the PROOF-05 manual idle reference-tree measurement.
+ */
+const THIRTY_PHASE_SAMPLES = 20;
+const THIRTY_PHASE_SAMPLE_COMMAND = "bun test tests/checks/contract-performance.test.ts";
+
+const thirtyPhaseValue = (): Record<string, unknown> => {
+  const value = baseValue();
+  const work = value.work;
+  if (typeof work !== "object" || work === null) throw new Error("the fixture work is absent");
+  const commandNames = ["suite", "probe-a", "probe-b"] as const;
+  const commands = commandNames.map((name) => ({
+    name,
+    spec: {
+      argv: ["bun", "test", `tests/behaviour/${name}.test.ts`],
+      cwd: ".",
+      origin: "author",
+      expect: { exit: 0 },
+    },
+  }));
+  const phases = Array.from({ length: 30 }, (_, index) => {
+    const number = index + 1;
+    const id = `PH-${String(number).padStart(2, "0")}`;
+    const previous = `PH-${String(number - 1).padStart(2, "0")}`;
+    return {
+      id,
+      title: `Deliver structural preflight fixture phase ${String(number)}`,
+      goal: `the structural fixture phase ${String(number)} lands`,
+      criteria: ["AC-01", "AC-02"],
+      paths: [DECLARED_PATH],
+      steps: [],
+      verify: [{ cite: commandNames[index % commandNames.length] }, { gate: KNOWN_GATE }],
+      dependsOn: number === 1 ? [] : [previous],
+      handover: { required: false, nextInputs: [] },
+    };
+  });
+  return {
+    ...value,
+    work: {
+      ...work,
+      commands,
+      phases,
+    },
+  };
+};
+
+describe("GH-595 TC-04 the 30-phase structural preflight fixture logs its split without a wall-clock assertion", () => {
+  test("at least 20 samples report per-check and per-command durationMs, split, remainder and exclusion arithmetic", async () => {
+    const value = thirtyPhaseValue();
+    const phases = (value.work as { readonly phases?: readonly unknown[] } | undefined)?.phases;
+    expect(phases).toHaveLength(30);
+    const contract = canonical(value);
+    expect(contract).toContain("PH-30");
+    const harness = createPreflightHarness({ contract, nowMs: () => performance.now() });
+    try {
+      const sampleDurations: number[] = [];
+      const excludedDurations: number[] = [];
+      const remainders: number[] = [];
+      const checkDurations = new Map<string, number[]>();
+      const commandDurations = new Map<string, number[]>();
+      let citedCommandCount = 0;
+      let timedOutCommandCount = 0;
+
+      for (let sample = 0; sample < THIRTY_PHASE_SAMPLES; sample += 1) {
+        const started = performance.now();
+        const outcome = await runPreflight(harness.runtime, CHANGE_REF);
+        const elapsed = performance.now() - started;
+        expect(outcome.ok).toBe(true);
+        const report = outcome.report;
+        expect(report.checks).toHaveLength(8);
+        let checkSum = 0;
+        for (const check of report.checks) {
+          expect(check.disposition).toBe("re-run");
+          expect(Number.isInteger(check.durationMs)).toBe(true);
+          expect(check.durationMs ?? -1).toBeGreaterThanOrEqual(0);
+          const duration = check.durationMs ?? 0;
+          checkSum += duration;
+          const samples = checkDurations.get(check.id) ?? [];
+          samples.push(duration);
+          checkDurations.set(check.id, samples);
+        }
+        let commandSum = 0;
+        for (const command of report.commands) {
+          expect(Number.isInteger(command.durationMs)).toBe(true);
+          expect(command.durationMs ?? -1).toBeGreaterThanOrEqual(0);
+          const duration = command.durationMs ?? 0;
+          commandSum += duration;
+          const key = command.argv.join(" ");
+          const samples = commandDurations.get(key) ?? [];
+          samples.push(duration);
+          commandDurations.set(key, samples);
+          if (command.outcome === "failed" && /timeout/i.test(command.result)) {
+            timedOutCommandCount += 1;
+          }
+        }
+        citedCommandCount = report.commands.length;
+        expect(citedCommandCount).toBeGreaterThanOrEqual(30);
+        const excluded = Math.max(0, elapsed - commandSum);
+        const remainder = Math.max(0, elapsed - commandSum - checkSum);
+        expect(Number.isFinite(excluded)).toBe(true);
+        expect(excluded).toBeGreaterThanOrEqual(0);
+        expect(Number.isFinite(remainder)).toBe(true);
+        expect(remainder).toBeGreaterThanOrEqual(0);
+        sampleDurations.push(elapsed);
+        excludedDurations.push(excluded);
+        remainders.push(remainder);
+      }
+
+      const checkSplit = [...checkDurations.entries()]
+        .sort(([left], [right]) => left.localeCompare(right, "en"))
+        .map(
+          ([id, samples]) =>
+            `${id}:p50=${percentile(samples, 0.5).toFixed(3)}ms,p95=${percentile(samples, 0.95).toFixed(3)}ms`,
+        )
+        .join(",");
+      const commandSplit = [...commandDurations.entries()]
+        .sort(([left], [right]) => left.localeCompare(right, "en"))
+        .map(
+          ([key, samples]) =>
+            `${key}:p50=${percentile(samples, 0.5).toFixed(3)}ms,p95=${percentile(samples, 0.95).toFixed(3)}ms`,
+        )
+        .join(",");
+      // eslint-disable-next-line no-console -- the structural observation is the artifact
+      console.log(
+        `gh595-preflight-structural: samples=${String(THIRTY_PHASE_SAMPLES)} command="${THIRTY_PHASE_SAMPLE_COMMAND}" runner=${fingerprint()} phases=30 citedCommands=${String(citedCommandCount)} perCheck=[${checkSplit}] perCommand=[${commandSplit}] sampleP50=${percentile(sampleDurations, 0.5).toFixed(3)}ms sampleP95=${percentile(sampleDurations, 0.95).toFixed(3)}ms excludedCommandsP50=${percentile(excludedDurations, 0.5).toFixed(3)}ms excludedCommandsP95=${percentile(excludedDurations, 0.95).toFixed(3)}ms remainderP50=${percentile(remainders, 0.5).toFixed(3)}ms remainderP95=${percentile(remainders, 0.95).toFixed(3)}ms timedOut=${String(timedOutCommandCount)} scope=in-memory-structural-distinct-from-PROOF-05-manual-idle-reference-tree-measurement`,
+      );
+
+      // No host wall-clock bound is asserted in CI: the values are logged
+      // observations only, distinct from the manual reference-tree measurement.
+      expect(sampleDurations).toHaveLength(THIRTY_PHASE_SAMPLES);
+      expect(typeof percentile(sampleDurations, 0.95)).toBe("number");
+      expect(typeof percentile(excludedDurations, 0.95)).toBe("number");
+      expect(typeof percentile(remainders, 0.95)).toBe("number");
     } finally {
       harness.dispose();
     }

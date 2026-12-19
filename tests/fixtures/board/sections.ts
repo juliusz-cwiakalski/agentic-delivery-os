@@ -9,6 +9,7 @@
 import type {
   BoardActionFact,
   BoardAskFact,
+  BoardHeldFact,
   BoardLaneFact,
   BoardOwnerHold,
   BoardParkedFact,
@@ -89,6 +90,20 @@ export const boardAction = (overrides: Partial<BoardActionFact> = {}): BoardActi
   window: "window-a",
   windowOpenCount: 1,
   windowLimit: 3,
+  ...overrides,
+});
+
+export const heldLanding = (overrides: Partial<BoardHeldFact> = {}): BoardHeldFact => ({
+  ref: "GH-3001",
+  changeRef: "GH-3001",
+  state: "held",
+  status: "held",
+  headSha: "c".repeat(40),
+  heldSince: "2026-11-06T11:58:00Z",
+  ageMs: 120_000,
+  budgetSeconds: 1800,
+  failingChecks: ["CI / test"],
+  failureClass: "own",
   ...overrides,
 });
 

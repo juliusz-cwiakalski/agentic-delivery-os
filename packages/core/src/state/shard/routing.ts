@@ -11,7 +11,7 @@
  * The delivered raw store stays kind-agnostic for a record that names no change
  * (the base compatibility rule): an unknown kind with no `workItemRef` keeps
  * landing in the group store exactly as delivered. Totality is claimed over the
- * 62 delivered kinds; the refusal guards the change-scoped surface.
+ * 63 delivered kinds; the refusal guards the change-scoped surface.
  */
 import {
   asyncOutboxRefOfKey,
@@ -31,7 +31,7 @@ const CHANGE_KINDS: ReadonlySet<string> = new Set(STATE_CHANGE_SHARD_KINDS);
 const GROUP_KINDS: ReadonlySet<string> = new Set(STATE_GROUP_SHARD_KINDS);
 const SALVAGE_KINDS: ReadonlySet<string> = new Set(STATE_SHARD_LOCAL_KINDS);
 
-/** True when the kind is one of the fourteen change-shard kinds. */
+/** True when the kind is one of the fifteen change-shard kinds. */
 export const isChangeShardKind = (kind: string): boolean => CHANGE_KINDS.has(kind);
 
 /** True when the kind is one of the forty-six group-store kinds. */
@@ -195,6 +195,7 @@ const CHANGE_KEY_PREFIXES = [
   "merge.transaction:",
   "merge.waiver:",
   "merge.gate-verification:",
+  "merge.held-landing:",
   "economics/",
   "harness.telemetry:",
   "harness.telemetry.capture:",

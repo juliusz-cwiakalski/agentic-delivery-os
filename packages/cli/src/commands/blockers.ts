@@ -25,6 +25,7 @@ import {
   messageMetaOf,
   type OwnerAddOnReport,
   projectBlockerLaneResume,
+  rankBlockerQuestions,
   type RankedOpenItem,
   rankedOpenItems,
   obligationWaiverEventKey,
@@ -599,6 +600,16 @@ const changeListHandler = (
   const read = changeRead(runtime, ref);
   if (!read.ok) return read.failure;
   const ranked = rankedOpenItems(read.document);
+  const ledger = runtime.readBlockers();
+  const typedQuestions = ledger.ok
+    ? rankBlockerQuestions(
+        ledger.value.questions,
+        ledger.value.answers,
+        runtime.clock.nowMs(),
+      ).open.filter(
+        (question) => question.ref === ref || (question.ref === null && question.lane === ref),
+      )
+    : [];
   return {
     data: {
       arm: "change",
@@ -607,6 +618,7 @@ const changeListHandler = (
       blockers: read.document.blockers,
       questions: read.document.questions,
       decisions: read.document.decisions,
+      ...(typedQuestions.length === 0 ? {} : { typedQuestions }),
       ranked: ranked.map((entry: RankedOpenItem) => ({
         list: entry.list,
         ref: entry.item.ref,

@@ -368,6 +368,8 @@ const MERGE_BRANCH = {
         artifacts: { type: "array", items: { type: "string" } },
       },
     },
+    // GH-568: the held-landing budget in seconds; defaults to 1800.
+    "held-landing-budget": { type: "number" },
   },
 } as const satisfies CatalogField;
 
@@ -381,11 +383,14 @@ const MERGE_BRANCH = {
  * for the map.
  *
  * `verify.tiers` declares the ordered step identifiers per tier and
- * `verify.evidence-paths` the extra evidence-only prefixes. The branch declares
- * their shape only; the pure reader in `#domain` owns the closed step
- * vocabulary, the tier membership, the full tier's chain order and the closed
- * evidence-path grammar. Every key is default absent: no tier and no extra
- * prefix is invented.
+ * `verify.evidence-paths` the extra evidence-only prefixes.
+ * `verify.preflight-max-concurrent-commands` is the maximum cited commands in
+ * flight when the preflight commands check runs (integer >= 1, shipped default
+ * 2 in `PRODUCTION_DEFAULTS`). The branch declares their shape only; the pure
+ * reader in `#domain` owns the closed step vocabulary, the tier membership, the
+ * full tier's chain order, the closed evidence-path grammar and the preflight
+ * cap domain. Every key is default absent in the catalog: no tier, no extra
+ * prefix and no cap value is invented here.
  */
 export const VERIFY_BRANCH = {
   type: "object",
@@ -415,6 +420,7 @@ export const VERIFY_BRANCH = {
       },
     },
     "evidence-paths": { type: "array", items: { type: "string" } },
+    "preflight-max-concurrent-commands": { type: "number" },
   },
 } as const satisfies CatalogField;
 

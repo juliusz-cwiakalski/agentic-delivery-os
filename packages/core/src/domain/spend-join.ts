@@ -142,10 +142,19 @@ export const joinSpendByRunId = (input: SpendJoinInput): SpendJoinResult => {
   const unattributed: SpendJoinUnattributed[] = [];
   const ambiguous: SpendJoinAmbiguous[] = [];
   const recordingRunIds = new Set(input.records.map((record) => record.runId));
+  const eventsByRunId = new Map<string, SpendJoinEvent[]>();
+  for (const event of input.events) {
+    const bucket = eventsByRunId.get(event.runId);
+    if (bucket === undefined) {
+      eventsByRunId.set(event.runId, [event]);
+    } else {
+      bucket.push(event);
+    }
+  }
 
   for (const record of input.records) {
     const seenCandidates = new Set<string>();
-    const candidates = input.events.filter((event) => {
+    const candidates = (eventsByRunId.get(record.runId) ?? []).filter((event) => {
       if (event.runId !== record.runId) return false;
       const identity =
         event.kind === "phase.transition"

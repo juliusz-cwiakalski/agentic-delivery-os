@@ -127,6 +127,7 @@ describe("TC-F1-006 the crafted title is verbatim and the message is the fixed t
         "--dry-run",
         "--reland",
         "--waive",
+        "--waive-fix-ticket",
         "--waive-reason",
         "--waived-by",
       ]);

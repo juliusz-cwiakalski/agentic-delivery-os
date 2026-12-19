@@ -80,12 +80,36 @@ describe("TC-SEATB-CONF-001 the committed block", () => {
     }
   });
 
-  test("nothing else in the document changed", () => {
+  test("nothing else in the document changed except the declared MCP token reference", () => {
     const delivered = parse(DELIVERED);
     const prechange = parse(PRECHANGE);
-    for (const key of ["$schema", "default_agent", "mcp", "tools"]) {
+    for (const key of ["$schema", "default_agent", "tools"]) {
       expect(delivered[key]).toEqual(prechange[key]);
     }
+    const mcpWithDeclaredToken = (mcp: unknown): unknown => {
+      const copy = JSON.parse(JSON.stringify(mcp)) as Record<string, unknown>;
+      const github = copy["github-mcp"];
+      if (typeof github === "object" && github !== null && !Array.isArray(github)) {
+        const environment = (github as Record<string, unknown>).environment;
+        if (
+          typeof environment === "object" &&
+          environment !== null &&
+          !Array.isArray(environment)
+        ) {
+          (environment as Record<string, unknown>).GITHUB_PERSONAL_ACCESS_TOKEN =
+            "{env:GITHUB_TOKEN}";
+        }
+      }
+      return copy;
+    };
+    expect(mcpWithDeclaredToken(delivered.mcp)).toEqual(mcpWithDeclaredToken(prechange.mcp));
+    expect(delivered.mcp).toEqual(mcpWithDeclaredToken(prechange.mcp));
+    const deliveredMcp = delivered.mcp as {
+      readonly "github-mcp"?: { readonly environment?: Record<string, unknown> };
+    };
+    expect(deliveredMcp["github-mcp"]?.environment?.GITHUB_PERSONAL_ACCESS_TOKEN).toBe(
+      "{env:GITHUB_TOKEN}",
+    );
     const deliveredAgents = agentMap(delivered);
     const prechangeAgents = agentMap(prechange);
     for (const [agent, entry] of Object.entries(deliveredAgents)) {

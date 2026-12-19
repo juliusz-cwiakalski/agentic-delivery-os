@@ -66,7 +66,12 @@ describe("TC-SMAP-001 the suite constants are declared exactly once", () => {
     if (verify.type !== "object") return;
     // GH-520 API-5: the branch declares the delivered suite map plus the two
     // declared tier keys; the whole key set is pinned in its declared order.
-    expect(Object.keys(verify.fields)).toEqual(["suite-map", "tiers", "evidence-paths"]);
+    expect(Object.keys(verify.fields)).toEqual([
+      "suite-map",
+      "tiers",
+      "evidence-paths",
+      "preflight-max-concurrent-commands",
+    ]);
     const mapField = verify.fields["suite-map"];
     expect(mapField?.type).toBe("object");
     expect(mapField?.default).toBeUndefined();
@@ -86,6 +91,9 @@ describe("TC-SMAP-001 the suite constants are declared exactly once", () => {
     expect(evidenceField?.type).toBe("array");
     expect(evidenceField?.default).toBeUndefined();
     if (evidenceField?.type === "array") expect(evidenceField.items).toEqual({ type: "string" });
+    const preflightCapField = verify.fields["preflight-max-concurrent-commands"];
+    expect(preflightCapField?.type).toBe("number");
+    expect(preflightCapField?.default).toBeUndefined();
     const text = read("packages/core/src/config/catalog.ts");
     expect(text.split("verify: VERIFY_BRANCH").length - 1).toBe(1);
   });

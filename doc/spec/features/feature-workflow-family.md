@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-WORKFLOW-FAMILY
 status: Current
 created: 2026-12-07
-last_updated: 2026-12-16
+last_updated: 2026-12-17
 owners: ["engineering"]
 service: delivery-os
 summary: "The workflow family and the state it folds: the nine shipped states parameterized by the light, flagged and phased shapes, the step position read from the same events, the declarative exit guards and their three verdicts (including the `flagsConfirmed` and `ownerGatesCleared` facts, a `criteriaProved` fact read from recorded `gate.run` obligation statuses with an available vault body, attempted base leg and authorized unexpired waivers, and a `gatesGreen` fact that a reused full-tier `gate.outcome` satisfies at the current head while a fast-tier outcome never does), the single durable completion the tool records when a guard passes over the recorded gate outcome and cleared by an explicit reopen or the one late-confirmation reopen, `workflow status` and `workflow next`, the RFIND-/VFACT- reopen, the one late-confirmation preflight reopen keyed by the confirmation event, the step family that records progress as a `step.done` event over `PH-<nn>-S<nn>`, the one committed handover file under `change.handover.v1`, the commit messages the step, the completion and the reopen render through the typed `delivery.message.context.v1` service, and the `commit --from-phase` message derived from the phase title, its criteria, its landed steps and its handover with no model call, where the derived subject's type comes from `commitTypeForPhase` (`chore` for `PH-nn`) and the contract write-time gate bounds the phase title to the derived 72-code-unit phase commit subject (maximum title length `68 - type.length - changeRef.length` code units), and the optional lifecycle compaction boundary seam on `step done` and `workflow next`, which evaluates the typed `compaction` policy against observed usage through a separate observation-only usage observer and invocation-only compaction port and on a trigger returns a structured directive or invokes the port with trigger-only host-local telemetry."
 links:
-  related_changes: ["GH-436", "GH-437", "GH-410", "GH-458", "GH-517", "GH-520", "GH-521", "GH-526", "GH-530", "GH-532", "GH-438", "GH-543", "GH-584"]
+  related_changes: ["GH-436", "GH-437", "GH-410", "GH-458", "GH-517", "GH-520", "GH-521", "GH-526", "GH-530", "GH-532", "GH-438", "GH-543", "GH-568", "GH-584"]
   related_decisions: ["ODR-0008", "TDR-0094"]
   contracts:
     - "packages/core/src/contracts/workflow.ts"
@@ -117,6 +117,18 @@ A flag confirmation that lands after a recorded `preflight` completion reopens `
 `workflow status <ref>` prints the change, its shape, its flags, the folded state, the branch and the next block. Its payload is `delivery.workflow.v1`.
 
 `workflow next <ref>` prints the state, the phase, the step, the agent, the bundle command and the guards when the state needs no judgment. When the state needs judgment, it names the question and the options instead: the review round and its verdict commands, the pre-code reader's round and ceiling, or the PM's definition-of-done evidence.
+
+A `workflow next` invocation that records the pr completion is one delivered
+write-capable command path for the held-landing evaluator: after the completion
+is recorded, the shipped composition invokes the pure held-landing evaluator
+pass once as a non-gating hook, so a hook failure never changes the recorded
+completion, output, or exit. The pass reads the folded `pr` state, the open
+delivery request's `sourceHeadSha` as the evaluated head, and its own bounded CI
+evidence; it records a `merge.held-landing` episode on red for a held landing, appends one wake
+question at the declared budget, and clears on green. It requires no
+supervisor, coordinator tick or loop cycle, and this path performs no loop-cycle question publication; every other held-landing entry point is named
+in [Verify Gates](feature-verify-gates.md#held-landing-evaluation) and [Dispatch
+Engine](feature-dispatch-engine.md#lane-push-record).
 
 The read surfaces `contract show`, `workflow status`, `lint change`, `preflight` and `brief change` return `change.file.legacy` for a legacy folder and `change.schema.invalid` for a contract whose `schemaVersion` is incompatible or whose YAML is corrupt or malformed, each at exit `1`. Each carries the exact one-line guidance "Read the existing artifacts in <folder>, then recreate the change through jaiship commands without hand-editing tool-owned state." with the inspected repository-relative folder path substituted. The failure sets `summary` to the existing detail followed by that sentence and sets `remediationHint` to that sentence, so the guidance appears in both human stderr (the summary line) and the `--json` error envelope (as both `summary` and `remediationHint`). The three fixture classes (a legacy folder, an incompatible `schemaVersion` and corrupt or malformed contract YAML) are the acceptance matrix; no production unreadable-read path is claimed, and an unreadable injected domain lint or preflight read keeps its existing refusal identity (`lint.document.unreadable` for `lint change` and `change.ref.unresolved` for `preflight`). Error-table rows, codes, category, retryability, consequence and projection class stay unchanged, and non-legacy missing behavior keeps its existing codes and detail with the error-table remediation hint and no recovery guidance: `change.schema.invalid` with the no-contract-is-stored detail (`no contract is stored`) for `contract show`, `workflow status` and `brief change`, `lint.target.missing` for `lint change` and `change.ref.unresolved` for `preflight`. No migration logic, automatic repair, artifact write, created contract, compatibility-projection change or prompt change is added; the guidance is message-only.
 

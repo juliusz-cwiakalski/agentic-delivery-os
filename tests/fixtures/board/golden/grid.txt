@@ -1,5 +1,6 @@
 example-product board  audience=owner  scope=repository  selection=current  repositories=1  collectors=tracker:available,lanes:available
 LANES
+HELD
 GATES +2 more gates omitted
 example-repository  GH-1704:owner-review  owner-review  GH-1704  age=unknown:activity-timestamp-absent  sla=escalated  default=null  waivedBy=null  owner=owner  cond=owner-review:escalated
 example-repository  GH-1705:owner-review  owner-review  GH-1705  age=unknown:activity-timestamp-unparseable  sla=escalated  default=null  waivedBy=null  owner=owner  cond=owner-review:escalated

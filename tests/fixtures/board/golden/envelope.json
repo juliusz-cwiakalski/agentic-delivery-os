@@ -14,6 +14,7 @@
       "example-repository"
     ],
     "lanes": [],
+    "held": [],
     "gates": [
       {
         "id": "GH-1704:owner-review",
@@ -146,6 +147,7 @@
     "omittedBySection": {
       "repositories": 0,
       "lanes": 0,
+      "held": 0,
       "gates": 0,
       "asks": 0,
       "actions": 0,
