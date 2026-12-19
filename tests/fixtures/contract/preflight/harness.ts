@@ -179,6 +179,7 @@ export type HarnessOptions = {
   readonly literalCaps?: () => readonly string[];
   readonly pathCaps?: () => readonly string[];
   readonly searchLiteral?: (literal: string) => PreflightLiteralSearch;
+  readonly literalSearchPolicy?: NonNullable<PreflightRuntime["literalSearchPolicy"]>;
   readonly typedBlock?: PreflightTypedBlockFacts;
   /** The injected offline impact facts (GH-544); absent reports impact skipped. */
   readonly impact?: ImpactFacts;
@@ -304,6 +305,9 @@ export const createPreflightHarness = (options: HarnessOptions = {}): PreflightH
         skippedOversized: 0,
         unreadable: [],
       })),
+    ...(options.literalSearchPolicy === undefined
+      ? {}
+      : { literalSearchPolicy: options.literalSearchPolicy }),
     gateNames: options.gateNames ?? [KNOWN_GATE, "TS aggregate check"],
     ...(options.typedBlock === undefined ? {} : { typedBlock: options.typedBlock }),
     ...(options.impact === undefined

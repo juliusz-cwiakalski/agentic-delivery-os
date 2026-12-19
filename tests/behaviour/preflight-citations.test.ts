@@ -6,7 +6,7 @@
  * DM-5).
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ImpactFacts, runPreflight } from "@delivery-os/core";
 import { resolveAnchorInContent } from "../../packages/cli/src/production";
@@ -255,6 +255,14 @@ const cachedCheckIds = (entries: ReadonlyMap<string, string>): readonly string[]
     return typeof parsed.checkId === "string" ? parsed.checkId : "";
   });
 
+const keyForCheck = (entries: ReadonlyMap<string, string>, checkId: string): string | undefined => {
+  for (const [key, raw] of entries) {
+    const parsed = JSON.parse(raw) as { readonly checkId?: unknown };
+    if (parsed.checkId === checkId) return key;
+  }
+  return undefined;
+};
+
 describe("GH-595 bounded per-check result reuse", () => {
   test("reuses passing non-tracker checks after a cited-path-only revision with zero reused reader calls and whole-report equality", async () => {
     const original = canonical(baseValue());
@@ -294,6 +302,19 @@ describe("GH-595 bounded per-check result reuse", () => {
       contract: original,
       checkCache: cache,
       inputFingerprint: "gh595-reuse-fingerprint",
+      searchLiteral: (literal) => ({
+        occurrences: [
+          {
+            literal,
+            path: "packages/core/src/domain/command-policy.ts",
+            surface: "repository",
+          },
+        ],
+        filesRead: 4,
+        truncated: false,
+        skippedOversized: 0,
+        unreadable: [],
+      }),
     });
     try {
       const baseRuntime = harness.runtime;
@@ -368,6 +389,14 @@ describe("GH-595 bounded per-check result reuse", () => {
       }
       expect(first.report.commands.length).toBe(3);
       expect(first.report.commands.every((command) => (command.durationMs ?? 0) > 0)).toBe(true);
+      expect(first.report.literals).toHaveLength(2);
+      expect(
+        first.report.literals.every(
+          (occurrence) =>
+            occurrence.path === "packages/core/src/domain/command-policy.ts" &&
+            occurrence.surface === "repository",
+        ),
+      ).toBe(true);
 
       // Only one cited path changes: citations re-runs and the six other
       // passing non-tracker checks reuse with zero reader calls.
@@ -425,6 +454,34 @@ describe("GH-595 bounded per-check result reuse", () => {
       expect(second.report.docProposals).toEqual(first.report.docProposals);
       expect(second.report.commandCounts).toEqual(first.report.commandCounts);
       expect(second.report.literals).toEqual(first.report.literals);
+
+      // DEC-08: the warm report equals a fresh re-run at the same inputs
+      // including report.literals even with the populated cache file present.
+      const warmReport = normalizeReport(second.report);
+      const warmLiterals = second.report.literals;
+      const localDirectory = join(harness.folder, ".local");
+      mkdirSync(localDirectory, { recursive: true });
+      const cacheFile = join(localDirectory, "preflight-check-cache.json");
+      writeFileSync(
+        cacheFile,
+        JSON.stringify({ version: 1, entries: Object.fromEntries(entries) }),
+        "utf8",
+      );
+      const cacheBytes = readFileSync(cacheFile, "utf8");
+      expect(cacheBytes).toContain("preflightprobe");
+      reads.searchLiteral = 0;
+      const fresh = await runPreflight(
+        { ...runtime, checkCache: { get: () => undefined, put: () => {} } },
+        CHANGE_REF,
+      );
+      expect(fresh.ok).toBe(true);
+      if (!fresh.ok) throw new Error("the fresh preflight run failed");
+      expect(reads.searchLiteral).toBe(2);
+      expect(normalizeReport(fresh.report)).toEqual(warmReport);
+      expect(fresh.report.literals).toEqual(warmLiterals);
+      expect(fresh.report.literals).toHaveLength(2);
+      expect(readFileSync(cacheFile, "utf8")).toBe(cacheBytes);
+
       expect(entries.size).toBeLessThanOrEqual(8);
       expect(cacheGets).toBeGreaterThan(0);
       expect(cachePuts).toBeGreaterThanOrEqual(7);
@@ -434,6 +491,54 @@ describe("GH-595 bounded per-check result reuse", () => {
     } finally {
       harness.dispose();
     }
+  });
+
+  test("keys the literals result by the literal-search scope and exclusion policy", async () => {
+    const policy = {
+      version: 1,
+      roots: [
+        { root: "packages", surface: "repository" as const },
+        { root: "scripts", surface: "repository" as const },
+        { root: "tools", surface: "repository" as const },
+        { root: "tests", surface: "tests" as const },
+        { root: ".github", surface: "ci" as const },
+        { root: "doc", surface: "documentation" as const },
+      ],
+      exclusions: ["<changeFolder>/**", ".local/**"],
+    };
+    const keyForPolicy = async (
+      literalSearchPolicy?: () => typeof policy,
+    ): Promise<string | undefined> => {
+      const entries = new Map<string, string>();
+      const harness = createPreflightHarness({
+        checkCache: {
+          get: (key) => entries.get(key),
+          put: (key, value) => {
+            entries.set(key, value);
+          },
+        },
+        inputFingerprint: "gh595-literal-policy",
+        ...(literalSearchPolicy === undefined ? {} : { literalSearchPolicy }),
+      });
+      try {
+        const outcome = await runPreflight(harness.runtime, CHANGE_REF);
+        expect(outcome.ok).toBe(true);
+        return keyForCheck(entries, "literals");
+      } finally {
+        harness.dispose();
+      }
+    };
+    const defaultKey = await keyForPolicy();
+    const explicitKey = await keyForPolicy(() => policy);
+    expect(defaultKey).toBeDefined();
+    expect(explicitKey).toBe(defaultKey);
+    const versionKey = await keyForPolicy(() => ({ ...policy, version: 2 }));
+    const exclusionKey = await keyForPolicy(() => ({
+      ...policy,
+      exclusions: ["<changeFolder>/**"],
+    }));
+    expect(versionKey).not.toBe(defaultKey);
+    expect(exclusionKey).not.toBe(defaultKey);
   });
 
   test("never reuses non-pass or tracker-derived results and recovers from missing, corrupt, oversized and throwing cache entries", async () => {

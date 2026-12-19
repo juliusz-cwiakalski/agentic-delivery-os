@@ -54,6 +54,7 @@ const appendPreflightGate = async (
   runtime: PreflightCommandRuntime,
   changeRef: string,
   report: PreflightReport,
+  refusalCode?: string,
 ): Promise<
   | {
       readonly appended: boolean;
@@ -75,11 +76,22 @@ const appendPreflightGate = async (
       detail: "the head SHA is unreadable, so no gate.outcome was appended",
     };
   }
-  const gates = report.checks.map((check) => ({
-    gateId: check.id,
-    verdict: check.status,
-    reason: check.misses[0]?.code ?? (check.detail === undefined ? "clean" : "noted"),
-  }));
+  const gates = report.checks.map((check) =>
+    refusalCode === undefined
+      ? {
+          gateId: check.id,
+          verdict: check.status,
+          reason: check.misses[0]?.code ?? (check.detail === undefined ? "clean" : "noted"),
+        }
+      : {
+          // A configuration refusal ran no check: every recorded gate stays
+          // non-admitting (never `pass` or `skipped`) with the refusal code as
+          // its reason, while the payload keys stay the delivered three.
+          gateId: check.id,
+          verdict: "error",
+          reason: refusalCode,
+        },
+  );
   // RFIND-31: a verdict change at the same HEAD must land as a new event even
   // when an earlier event carried the same payload (green -> red -> green). The
   // key carries the gate payload and the previous preflight event key; when
@@ -155,7 +167,13 @@ const runTarget = async (
     };
   }
   const outcome: PreflightOutcome = await runPreflight(runtime.preflight, changeRef);
-  const disclosure = await appendPreflightGate(runtime, changeRef, outcome.report);
+  const configRefusal = !outcome.ok && outcome.code === "config.value.invalid";
+  const disclosure = await appendPreflightGate(
+    runtime,
+    changeRef,
+    outcome.report,
+    configRefusal ? outcome.code : undefined,
+  );
   const payload = {
     ...outcome.report,
     ...(disclosure === undefined ? {} : { gateOutcome: disclosure }),
@@ -164,7 +182,7 @@ const runTarget = async (
     return {
       ok: false,
       error: {
-        kind: "change",
+        kind: outcome.code.startsWith("config.") ? "config" : "change",
         code: outcome.code,
         summary: [
           outcome.detail,

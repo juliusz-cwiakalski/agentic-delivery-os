@@ -262,6 +262,19 @@ export type PreflightRuntime = {
   readonly literalCaps?: () => readonly string[];
   /** The offline search over the four declared surfaces. */
   readonly searchLiteral: (literal: string) => PreflightLiteralSearch;
+  /**
+   * The literal-search scope and exclusion policy the injected
+   * `searchLiteral` applies; it keys the cached literals result so a policy
+   * change re-runs the check.
+   */
+  readonly literalSearchPolicy?: () => {
+    readonly version: number;
+    readonly roots: readonly {
+      readonly root: string;
+      readonly surface: PreflightLiteralSurface;
+    }[];
+    readonly exclusions: readonly string[];
+  };
   /** The gate names the CI configuration declares. */
   readonly gateNames: readonly string[];
   /**
@@ -855,16 +868,24 @@ const commandCheck = async (
   const cited = citedCommands(document);
   const runs: (PreflightCommandRun | undefined)[] = cited.map(() => undefined);
   let next = 0;
+  let rejected = false;
   const worker = async (): Promise<void> => {
-    while (next < cited.length) {
+    while (!rejected && next < cited.length) {
       const index = next;
       next += 1;
       const current = cited[index];
       if (current === undefined) return;
       const startedAt = clockNow(runtime);
-      const run = await runtime.runCommand(current);
-      const durationMs = elapsedSince(runtime, startedAt);
-      runs[index] = { ...run, record: { ...run.record, durationMs } };
+      try {
+        const run = await runtime.runCommand(current);
+        const durationMs = elapsedSince(runtime, startedAt);
+        runs[index] = { ...run, record: { ...run.record, durationMs } };
+      } catch (error) {
+        // A rejected runner stops every worker from pulling further citations
+        // and propagates the rejection unchanged.
+        rejected = true;
+        throw error;
+      }
     }
   };
   const workerCount = Math.min(maxConcurrentCommands, cited.length);
@@ -1458,11 +1479,26 @@ const commandsProjection = (runtime: PreflightRuntime, document: ContractDocumen
   gateNames: runtime.gateNames,
 });
 
-const literalsProjection = (document: ContractDocument): unknown => ({
+/** The literal-search scope policy the production walk applies (DEC-08). */
+const DEFAULT_LITERAL_SEARCH_POLICY = {
+  version: 1,
+  roots: [
+    { root: "packages", surface: "repository" },
+    { root: "scripts", surface: "repository" },
+    { root: "tools", surface: "repository" },
+    { root: "tests", surface: "tests" },
+    { root: ".github", surface: "ci" },
+    { root: "doc", surface: "documentation" },
+  ],
+  exclusions: ["<changeFolder>/**", ".local/**"],
+} as const;
+
+const literalsProjection = (runtime: PreflightRuntime, document: ContractDocument): unknown => ({
   declaredPaths: document.work.phases.flatMap((phase) => [
     ...phase.paths.map((entry) => entry.path),
     ...phase.steps.flatMap((step) => (step.paths ?? []).map((entry) => entry.path)),
   ]),
+  literalSearchPolicy: runtime.literalSearchPolicy?.() ?? DEFAULT_LITERAL_SEARCH_POLICY,
 });
 
 const gatesProjection = (runtime: PreflightRuntime, document: ContractDocument): unknown => ({
@@ -1734,7 +1770,7 @@ export const runPreflight = async (
   const literals = await executeCheck({
     id: "literals",
     cacheable: true,
-    projection: () => literalsProjection(parsedDocument),
+    projection: () => literalsProjection(runtime, parsedDocument),
     run: async () => {
       const literalSet = await runtime.literals(changeRef);
       const check = literalCheck({ literals: literalSet, runtime });

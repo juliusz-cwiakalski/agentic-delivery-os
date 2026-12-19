@@ -5015,6 +5015,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       { root: ".github", surface: "ci" as const },
       { root: "doc", surface: "documentation" as const },
     ];
+    const LITERAL_SEARCH_POLICY_VERSION = 1;
+    const LITERAL_SEARCH_EXCLUSIONS = ["<changeFolder>/**", ".local/**"] as const;
     const LITERAL_SEARCH_FILE_CAP = 5000;
     const LITERAL_SEARCH_BYTES_CAP = 256 * 1024;
     /** F-23: the changed-line diff is read at this bound and the bound disclosed. */
@@ -5031,6 +5033,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const changedLiteralDisclosure: string[] = [];
     /** The offline literal search: a bounded worktree walk, no git, no network. */
     const searchLiteral = (literal: string): PreflightLiteralSearch => {
+      const liveChangeFolder = (() => {
+        if (activePreflightFolder === undefined) return undefined;
+        const relative = relativePath(cwd, activePreflightFolder).replace(/\\/gu, "/");
+        return relative.length === 0 || relative === "." || relative.startsWith("../")
+          ? undefined
+          : relative;
+      })();
+      const excluded = (relative: string): boolean =>
+        preflightScratchPath(relative) ||
+        (liveChangeFolder !== undefined &&
+          (relative === liveChangeFolder || relative.startsWith(`${liveChangeFolder}/`)));
       const occurrences: {
         literal: string;
         path: string;
@@ -5065,14 +5078,22 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           }
           for (const entry of entries) {
             const path = join(current, entry.name);
+            const relative = relativePath(cwd, path).replace(/\\/gu, "/");
             if (entry.isDirectory()) {
-              if (entry.name === "node_modules" || entry.name === "dist" || entry.name === ".git") {
+              if (
+                entry.name === "node_modules" ||
+                entry.name === "dist" ||
+                entry.name === ".git" ||
+                entry.name === ".local"
+              ) {
                 continue;
               }
+              if (excluded(relative)) continue;
               stack.push(path);
               continue;
             }
             if (!entry.isFile()) continue;
+            if (excluded(relative)) continue;
             seen += 1;
             if (seen > LITERAL_SEARCH_FILE_CAP) {
               truncated = true;
@@ -5086,9 +5107,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               }
               filesRead += 1;
               if (!text.includes(literal)) continue;
-              occurrences.push({ literal, path: relativePath(cwd, path), surface });
+              occurrences.push({ literal, path: relative, surface });
             } catch {
-              unreadable.push(relativePath(cwd, path));
+              unreadable.push(relative);
             }
           }
         }
@@ -5487,6 +5508,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       literalCaps: () => changedLiteralDisclosure,
       pathCaps: pathWalkCaps,
       searchLiteral,
+      literalSearchPolicy: () => ({
+        version: LITERAL_SEARCH_POLICY_VERSION,
+        roots: LITERAL_SEARCH_ROOTS.map(({ root, surface }) => ({ root, surface })),
+        exclusions: LITERAL_SEARCH_EXCLUSIONS,
+      }),
       gateNames: ciGateNames(),
       milestone: (changeRef: string) => resolveMilestoneExpectation(changeRef),
       impact: impactFacts,

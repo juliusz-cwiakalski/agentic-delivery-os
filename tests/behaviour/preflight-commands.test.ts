@@ -431,4 +431,79 @@ describe("GH-595 preflight timing, concurrency and cap configuration", () => {
 
     expect(COMMAND_POLICY_RUN_TIMEOUT_MS).toBe(120_000);
   });
+
+  test("a rejected runCommand stops workers pulling further citations and propagates the rejection", async () => {
+    const contract = contractWithCommandCount(4);
+    const seen: string[] = [];
+    const error = new Error("the policy runner rejected the citation");
+    let resolveFirst: (() => void) | undefined;
+    let rejectSecond: ((reason: Error) => void) | undefined;
+    const runCommand = (cited: {
+      readonly argv: readonly string[];
+      readonly origin: string;
+    }): Promise<PreflightCommandRun> => {
+      const key = cited.argv.join(" ");
+      seen.push(key);
+      if (seen.length === 1) {
+        return new Promise<PreflightCommandRun>((resolve) => {
+          resolveFirst = () =>
+            resolve({
+              ran: true,
+              exitCode: 0,
+              stdout: "ok\n",
+              record: {
+                argv: cited.argv,
+                cwd: ".",
+                origin: cited.origin as "author",
+                outcome: "ran",
+                exitCode: 0,
+                result: "exit 0: ok",
+                decisionId: "cpol-first",
+              },
+            });
+        });
+      }
+      if (seen.length === 2) {
+        return new Promise<PreflightCommandRun>((_resolve, reject) => {
+          rejectSecond = reject;
+        });
+      }
+      return Promise.resolve({
+        ran: true,
+        exitCode: 0,
+        stdout: "ok\n",
+        record: {
+          argv: cited.argv,
+          cwd: ".",
+          origin: cited.origin as "author",
+          outcome: "ran",
+          exitCode: 0,
+          result: "exit 0: ok",
+          decisionId: `cpol-${seen.length}`,
+        },
+      });
+    };
+    const harness = createPreflightHarness({
+      contract,
+      runCommand,
+      maxConcurrentCommands: 2,
+    });
+    try {
+      const pendingRun = runPreflight(harness.runtime, CHANGE_REF);
+      await drainMicrotasks(() => seen.length === 2);
+      expect(seen).toEqual([
+        "bun test tests/behaviour/probe-a.test.ts",
+        "bun test tests/behaviour/probe-b.test.ts",
+      ]);
+      rejectSecond?.(error);
+      await expect(pendingRun).rejects.toBe(error);
+      expect(seen).toHaveLength(2);
+      resolveFirst?.();
+      for (let turn = 0; turn < 16; turn += 1) await Promise.resolve();
+      expect(seen).toHaveLength(2);
+      expect(harness.runs).toHaveLength(2);
+    } finally {
+      harness.dispose();
+    }
+  });
 });
