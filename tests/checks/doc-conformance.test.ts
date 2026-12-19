@@ -7830,3 +7830,268 @@ describe("GH-595 TC-06 the preflight documents state timing, reuse, concurrency 
     expect(gh595ChangesetViolations(emptied).join("\n")).toContain("the changeset body is empty");
   });
 });
+
+/**
+ * GH-591 TC-03 — the three performance-budget documents state the
+ * event-by-runId indexed linear spend join, the load-robust TC-SPEND-011
+ * measurement method (per-fold deterministic event-examination bound on one
+ * instrumented fold plus process CPU-time p95 <= 2 s over 20 uninstrumented
+ * samples at 10 000 records with wall-clock p95 as a non-gated reference) and
+ * the retained budget (p95 <= 500 ms at 1 000 and <= 2 s at 10 000), each page
+ * carries last_updated: 2026-12-19 and links.related_changes including GH-591,
+ * the test header names the method, bounds, timeout and reference load, and the
+ * five-package minor lockstep changeset exists with testkit absent and a
+ * non-empty body.
+ */
+type Gh591Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH591_PAGES = [
+  "doc/spec/features/feature-spend.md",
+  "doc/spec/features/feature-cost-join.md",
+  "doc/spec/nonfunctional.md",
+] as const;
+
+const GH591_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH591_CHANGESET = ".changeset/gh-591-spend-join-linear-and-robust-p95-minor.md";
+const GH591_PERF_TEST = "tests/checks/spend-join-performance.test.ts";
+
+const GH591_ROWS: readonly Gh591Row[] = [
+  {
+    page: "doc/spec/features/feature-spend.md",
+    required: [
+      "Retained reference budget: p95 ≤ 500 ms at 1 000 captured records and ≤ 2 s at 10 000.",
+      "The spend join is an event-by-runId indexed linear join: one `eventsByRunId` index built once in input order before the record loop, with no per-record event scan.",
+      "`tests/checks/spend-join-performance.test.ts` TC-SPEND-011 gates a deterministic event-examination bound on one instrumented fold (≤ 8 x (records + events) = 160 000 numeric-index reads) and process CPU-time p95 ≤ 2 s over 20 uninstrumented samples at 10 000 records via `process.cpuUsage()` (nearest-rank p95, explicit 60 000 ms timeout); wall-clock p95 is a non-gated reference",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-cost-join.md",
+    required: [
+      "The join is linear in the record count and the event count via one `eventsByRunId` index keyed by `runId` built once in input order before the record loop, so each record reads only its own bucket with no per-record event scan.",
+      "`tests/checks/spend-join-performance.test.ts` TC-SPEND-011 gates a deterministic event-examination bound on one instrumented fold (≤ 8 x (records + events) = 160 000 numeric-index reads) and process CPU-time p95 ≤ 2 s over 20 uninstrumented samples at 10 000 records via `process.cpuUsage()` (nearest-rank p95, explicit 60 000 ms timeout), with wall-clock p95 as a non-gated reference; the retained budget (p95 ≤ 500 ms at 1 000 and ≤ 2 s at 10 000) gives the same verdict on an idle host and under concurrent gate-battery load.",
+    ],
+  },
+  {
+    page: "doc/spec/nonfunctional.md",
+    required: [
+      "event-by-runId indexed linear join (one `eventsByRunId` index built once in input order, no per-record event scan): retained budget p95 ≤ 500 ms at 1,000 captured records and ≤ 2 s at 10,000 in the reference environment.",
+      "`tests/checks/spend-join-performance.test.ts` TC-SPEND-011 gates a deterministic event-examination bound on one instrumented fold (≤ 8 x (records + events) = 160 000 numeric-index reads) and process CPU-time p95 ≤ 2 s over 20 uninstrumented samples at 10 000 records via `process.cpuUsage()` (nearest-rank p95, explicit 60 000 ms timeout), with wall-clock p95 as a non-gated reference",
+      "`tests/checks/spend-join-performance.test.ts`, `tests/behaviour/spend-performance.test.ts`, `spend-readonly.test.ts`",
+    ],
+  },
+];
+
+const GH591_HEADER_PHRASES: readonly string[] = [
+  "measured with a load-robust method (TDR-0096; NFR-9)",
+  "Deterministic event-examination bound on one instrumented fold: the event list is wrapped in a numeric-index-counting Proxy whose counter starts at zero for that fold, and the fold must read at most 8 x (records + events) = 160 000 event indices (8 * (10 000 + 10 000)).",
+  "Process CPU-time budget over 20 uninstrumented folds at 10 000 records: no Proxy is applied to the timed folds; each collects process.cpuUsage() and performance.now(), and the nearest-rank p95 at index 18 (ceil(0.95 * 20) - 1) must satisfy process CPU-time p95 <= 2 000 ms (2000 ms budget).",
+  "Wall-clock p95 over the 20 uninstrumented samples is printed as a non-gated reference only; wall clock is never asserted.",
+  "Explicit 60 000 ms timeout for the test.",
+  "Documented concurrent gate-battery reference load: sibling bun test and pnpm typecheck gate batteries on the shared 16-CPU host at load average about 11-23",
+];
+
+const gh591FrontMatterViolations = (page: string, text: string): string[] => {
+  const failures: string[] = [];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+  if (match === null) {
+    failures.push(`${page}: missing YAML front matter`);
+    return failures;
+  }
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    failures.push(`${page}: unparseable YAML front matter`);
+    return failures;
+  }
+  if (parsed.last_updated !== "2026-12-19") {
+    failures.push(`${page}: last_updated is not 2026-12-19`);
+  }
+  const links = parsed.links as Record<string, unknown> | undefined;
+  const related = links?.related_changes;
+  const relatedList = Array.isArray(related) ? related.map((entry) => String(entry)) : [];
+  if (!relatedList.includes("GH-591")) {
+    failures.push(`${page}: links.related_changes does not include GH-591`);
+  }
+  return failures;
+};
+
+export const gh591Violations = (
+  rows: readonly Gh591Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH591_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-591 page set is not the declared three performance-budget documents");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    failures.push(...gh591FrontMatterViolations(row.page, text));
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+/** Strip the leading block-comment framing and normalize whitespace. */
+export const gh591HeaderBody = (text: string): string => {
+  const comment = /^\s*\/\*\*([\s\S]*?)\*\//.exec(text)?.[1] ?? text;
+  const stripped = comment
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*\*\s?/, ""))
+    .join(" ");
+  return flatDocText(stripped);
+};
+
+export const gh591HeaderViolations = (normalizedHeader: string): string[] =>
+  GH591_HEADER_PHRASES.filter((phrase) => !normalizedHeader.includes(flatDocText(phrase))).map(
+    (phrase) => `test header: missing required phrase: ${phrase}`,
+  );
+
+export const gh591ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH591_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH591_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH591_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if ((match[2] ?? "").trim().length === 0) {
+    failures.push("the changeset body is empty");
+  }
+  return failures;
+};
+
+describe("GH-591 TC-03 the performance-budget docs, test header and release boundary are pinned", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the three performance-budget docs state the indexed linear join, method, budget and front matter", () => {
+    expect(gh591Violations(GH591_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh591Violations(GH591_ROWS.slice(0, 2), pageText).join("\n")).toContain(
+      "is not the declared three performance-budget documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH591_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh591Violations(GH591_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      const staleDate = (page: string): string | undefined =>
+        page === row.page
+          ? original.replace("last_updated: 2026-12-19", "last_updated: 2026-12-18")
+          : pageText(page);
+      if (
+        !gh591Violations(GH591_ROWS, staleDate)
+          .join("\n")
+          .includes("last_updated is not 2026-12-19")
+      ) {
+        failures.push(`${row.page}: stale last_updated was not detected`);
+      }
+      const missingChange = (page: string): string | undefined =>
+        page === row.page ? original.replace(/GH-591/g, "GH-000") : pageText(page);
+      if (
+        !gh591Violations(GH591_ROWS, missingChange)
+          .join("\n")
+          .includes("links.related_changes does not include GH-591")
+      ) {
+        failures.push(`${row.page}: missing GH-591 related_changes entry was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the test header names the method, bounds, CPU budget, wall reference, timeout and reference load", () => {
+    const raw = read(GH591_PERF_TEST);
+    const header = gh591HeaderBody(raw);
+    expect(gh591HeaderViolations(header)).toEqual([]);
+    const failures: string[] = [];
+    for (const phrase of GH591_HEADER_PHRASES) {
+      const found = gh591HeaderViolations(withoutPhrase(header, phrase)).join("\n");
+      if (!found.includes(`missing required phrase: ${phrase}`)) {
+        failures.push(`removed header phrase was not detected: ${phrase}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the five fixed packages sit at minor in the GH-591 changeset with testkit absent and a non-empty body", () => {
+    const changeset = existsSync(join(ROOT, GH591_CHANGESET)) ? read(GH591_CHANGESET) : undefined;
+    expect(gh591ChangesetViolations(changeset)).toEqual([]);
+    expect(gh591ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh591ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh591ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    expect(
+      gh591ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/sixth": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    const frontMatter = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(changeset ?? "")?.[0] ?? "";
+    expect(gh591ChangesetViolations(`${frontMatter}\n  \n`).join("\n")).toContain(
+      "the changeset body is empty",
+    );
+    expect(gh591ChangesetViolations("no front matter").join("\n")).toContain(
+      "no parseable front matter",
+    );
+  });
+});
