@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-584"
-revision: 8
-generatedBy: "contract add@0.1.0"
+revision: 9
+generatedBy: "contract set@0.1.0"
 title: "Reconcile contract paths from the diff and name path-sync in step done refusal"
 kind: "feature"
 changeType: "feat"
@@ -30,7 +30,7 @@ goal:
       - "Record one revision and one contract.written event throughCommand path-sync whose reason names every moved path and target phase, with generatedBy contract path-sync@0.1.0, one commit and replay-safe idempotency; change no criterion, fact, decision, proof, phase, command, flag or note and preserve every identifier."
       - "Keep change.map.protected and change.map.narrowed blocking: a modified protected path refuses path-sync from diff whole with zero bytes, no event and no commit and is never added; any non-path failing gate or live map or impact finding refuses whole."
       - "Extend recorded step done admission so that when the latest recorded change.preflight.v1 outcome admits but the latest recorded change.lint.v1 outcome is red only at step paths with reason change.paths.unmodified or change.paths.out-of-scope, step done refuses naming jaiship contract path-sync <ref> --from-diff --role coder without executing any cited command inline."
-      - "Reconcile current-truth specs, the contract and step reference pages, the command registry, change-lifecycle guide and contract help, add the minor changeset, and keep the aggregate gate green."
+      - "Reconcile current-truth specs, the contract and step reference pages, the command registry and change-lifecycle guide, update the contract help usage line, add the minor changeset, and keep the aggregate gate green."
     interfaces:
       - {id: "API-1", surface: "contract path-sync --from-diff", impact: "added", contract: "jaiship contract path-sync <ref> --from-diff --role contract-author|coder is mutually exclusive with --from-file; it triggers only when the latest recorded change.lint.v1 gate.outcome for the current HEAD has step paths as its only non-passing gate with reason change.paths.unmodified or change.paths.out-of-scope and injected surface-map and impact facts report no non-path finding, removes each unmodified declared write path from every phase and exact step path that declares it, adds each out-of-scope diff path outside the change folder to the phase attributed by its newest touching commit (Phase: PH-nn or Step: PH-nn-Snn trailer, else last declared phase), edits only declared paths, preserves identifiers and all other sections, records one revision and one contract.written event with throughCommand path-sync, sections [work], a reason naming moved paths and target phases and generatedBy contract path-sync@0.1.0, lands one commit and replays identically; every refusal writes zero bytes, appends no event and creates no commit."}
       - {id: "API-2", surface: "step done recorded admission", impact: "modified", contract: "recordedAdmissionDecision keeps the latest change.preflight.v1 behavior (green admits, red/absent/malformed refuse naming jaiship preflight <ref>) and, when preflight admits, reads the latest recorded change.lint.v1 gate.outcome: if its only non-passing gate is step paths with reason change.paths.unmodified or change.paths.out-of-scope it refuses change.ref.unresolved with a deterministic mechanical finding and detail naming jaiship contract path-sync <ref> --from-diff --role coder; absent, green or non-path-only lint outcomes leave the preflight decision unchanged, no cited command is executed inline, and alreadyDone still returns before admission."}
@@ -205,7 +205,7 @@ work:
       executor: "doc-syncer"
   commands:
     - {name: "cmd-paths", spec: {argv: ["bun", "test", "tests/behaviour/lint-change.test.ts", "tests/behaviour/contract-write-transaction.test.ts", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
-    - {name: "cmd-admission", spec: {argv: ["bun", "test", "tests/behaviour/admission-preflight.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-admission", spec: {argv: ["bun", "test", "tests/behaviour/admission-preflight.test.ts", "tests/behaviour/lint-change.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts", "tests/checks/help-guide-coverage.test.ts", "tests/checks/contract-plugin-current.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
   impactAnswers:
@@ -246,6 +246,7 @@ work:
     - {path: "tests/behaviour/preflight-typed-block.test.ts", reason: "references typedBlockFactsOf from an unchanged surface; this change does not alter that identifier"}
     - {path: "tests/checks/contract-bounds.test.ts", reason: "references PreflightReport from an unchanged surface; this change does not alter that identifier"}
     - {path: "tests/fixtures/contract/preflight/harness.ts", reason: "references PreflightCommandRun from an unchanged surface; this change does not alter that identifier"}
+    - {path: "tests/behaviour/admission-preflight.test.ts", reason: "existing recorded-admission suite exercises the unchanged preflight decision; this change adds the path-only lint case in lint-change.test.ts"}
 flags:
   active: []
   removed: []
