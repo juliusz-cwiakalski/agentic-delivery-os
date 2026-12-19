@@ -16,6 +16,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -42,6 +43,9 @@ const GITHUB_TOKEN_ENV = ["GITHUB", "TOKEN"].join("_");
 const ACCEPTANCE_CREDENTIAL_ENV = ["ACCEPTANCE", "CREDENTIAL"].join("_");
 const FENCE_WORKSPACE = "default";
 const FENCE_RELEASE_DELAY_MS = 3200;
+// The fence staleness window is 30 s; refresh the held fence well inside it so
+// the 60 s ask's 30 s refusal observes a live holder, not a stale-recoverable one.
+const FENCE_KEEPALIVE_MS = 1000;
 
 const PREFLIGHT_CHECK_IDS = [
   "citations",
@@ -368,6 +372,25 @@ const holdFences = (scratch: Scratch): HeldFences => {
 
 const releaseFences = (paths: readonly string[]): void => {
   for (const path of paths) rmSync(path, { force: true });
+};
+
+const fenceContentNow = (): string =>
+  `${JSON.stringify({
+    namespace: "cli",
+    token: "holder",
+    acquiredAtMs: Date.now(),
+  })}\n`;
+
+// Replace the held fence atomically so a concurrent reader never sees a
+// half-written fence (which the store treats as stale and recoverable).
+const refreshFences = (paths: readonly string[]): string => {
+  const content = fenceContentNow();
+  for (const path of paths) {
+    const temporary = `${path}.refresh.${process.pid}`;
+    writeFileSync(temporary, content, { mode: 0o600 });
+    renameSync(temporary, path);
+  }
+  return content;
 };
 
 const dataOf = (run: CliRun): Record<string, unknown> => asRecord(run.envelope?.data) ?? {};
@@ -721,16 +744,28 @@ describe("AC-08 command-level step done fence wait refusal and lift", () => {
   test("one production --wait-ms 60000 refusal is the single 30 s cap case reporting bound 30000 and maxWaitMs 30000", async () => {
     const scratch = createScratch(seededSecretEnvironment());
     const fences = holdFences(scratch);
+    let liveContent = fences.content;
     const ledgersBefore = ledgerFilesUnder(scratch.stateRoot);
     const eventsBefore = readFileSync(scratch.eventsPath, "utf8");
     const headBefore = headOf(scratch);
     const commitsBefore = commitCountOf(scratch);
 
+    // Hold the fence live across the whole 30 s wait: the 30,000 ms staleness
+    // window equals the wait cap, so a frozen holder would be stale-recovered
+    // and the command would land instead of refusing.
+    const keepAlive = setInterval(() => {
+      liveContent = refreshFences(fences.paths);
+    }, FENCE_KEEPALIVE_MS);
     const startedAt = Date.now();
-    const run = await runStepDone(scratch, {
-      json: true,
-      flags: ["--wait-ms", "60000"],
-    });
+    let run: CliRun;
+    try {
+      run = await runStepDone(scratch, {
+        json: true,
+        flags: ["--wait-ms", "60000"],
+      });
+    } finally {
+      clearInterval(keepAlive);
+    }
     const wallElapsedMs = Date.now() - startedAt;
 
     expect({ exitCode: run.exitCode, code: errorOf(run)?.code }).toEqual({
@@ -748,12 +783,18 @@ describe("AC-08 command-level step done fence wait refusal and lift", () => {
     const summary = String(error.summary ?? "");
     expect(summary).toContain("state.lock.busy");
     expect(summary).toContain("bound 30000");
+    expect(summary).toMatch(/waited\s+\d+\s+ms/u);
+    expect(summary).toMatch(/attempts\s+\d+/u);
     expect(summary).toContain("maxWaitMs 30000");
+    const printed = `${run.stdout}\n${run.stderr}`;
+    expect(printed).toContain("state.lock.busy");
+    expect(printed).toContain("bound 30000");
+    expect(printed).toContain("maxWaitMs 30000");
     assertNoSecretOrAbsolutePath(run, scratch);
 
     for (const path of fences.paths) {
       expect(existsSync(path)).toBe(true);
-      expect(readFileSync(path, "utf8")).toBe(fences.content);
+      expect(readFileSync(path, "utf8")).toBe(liveContent);
     }
     expect(ledgerFilesUnder(scratch.stateRoot)).toEqual(ledgersBefore);
     expect(readFileSync(scratch.eventsPath, "utf8")).toBe(eventsBefore);
