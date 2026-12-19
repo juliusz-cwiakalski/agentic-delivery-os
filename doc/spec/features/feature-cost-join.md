@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-COST-JOIN
 status: Current
 created: 2026-12-01
-last_updated: 2026-12-13
+last_updated: 2026-12-19
 owners: ["engineering"]
 service: delivery-os
 summary: "The `runId` cost join and its `spend change` projection: the pure `delivery.spend.join.v1` fold that attributes each captured telemetry record to exactly one phase or gate event or lists it as unattributed, missing or ambiguous, the four figures it produces, the declared `attributionDivergence` disclosure against the embedded report's capture-time attribution, `delivery.spend.change.v1` with its selection grammars, its landed-change read without a worktree, its bounds and its refusals, and the additive outbox member that names a pending, dead-lettered or dropped async effect instead of rendering a zero."
 links:
-  related_changes: ["GH-434", "GH-490"]
+  related_changes: ["GH-434", "GH-490", "GH-591"]
   related_decisions: ["ODR-0002"]
   contracts:
     - "packages/core/src/contracts/spend.ts"
@@ -174,7 +174,7 @@ The join is total over its inputs, performs no I/O, reads no clock and no enviro
 
 ### 5.2 Determinism and performance
 
-Identical records, events and report produce byte-identical join and projection output: the phase and gate entries are ordered by key, the divergence entries by phase, and the digests are deterministic with a fixed truncation order. The join is linear in the record count and the event count with no per-record re-read; the reference budget is one fold over the fixtures with no network.
+Identical records, events and report produce byte-identical join and projection output: the phase and gate entries are ordered by key, the divergence entries by phase, and the digests are deterministic with a fixed truncation order. The join is linear in the record count and the event count via one `eventsByRunId` index keyed by `runId` built once in input order before the record loop, so each record reads only its own bucket with no per-record event scan. `tests/checks/spend-join-performance.test.ts` TC-SPEND-011 gates a deterministic event-examination bound on one instrumented fold (≤ 8 x (records + events) = 160 000 numeric-index reads) and process CPU-time p95 ≤ 2 s over 20 uninstrumented samples at 10 000 records via `process.cpuUsage()` (nearest-rank p95, explicit 60 000 ms timeout), with wall-clock p95 as a non-gated reference; the retained budget (p95 ≤ 500 ms at 1 000 and ≤ 2 s at 10 000) gives the same verdict on an idle host and under concurrent gate-battery load. The reference budget is one fold over the fixtures with no network.
 
 ## 6. Quality Assurance Strategy
 
