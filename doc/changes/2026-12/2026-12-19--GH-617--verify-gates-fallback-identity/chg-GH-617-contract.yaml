@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-617"
-revision: 5
+revision: 6
 generatedBy: "contract revise@0.1.0"
 title: "verify gates exits 2 with fallback.internal after the green record was written, and contract revise reports fallback.internal 12 times in 29 hours"
 kind: "fix"
@@ -210,7 +210,7 @@ work:
             - "tests/checks/error-table-sync.test.ts"
           verify: [{cite: "cmd-error-table"}]
         - id: "PH-04-S03"
-          action: "Confirm release and spec-reconciliation completeness: the reconciled pages state the delivered behavior and telemetry contract; the five-package minor changeset and doc pins are green; cmd-typecheck, cmd-boundaries, cmd-docs, cmd-error-table, cmd-state-telemetry, cmd-golden, cmd-alias-baseline and the cited behaviour/structure suites are green and the entrypoint alias-baseline suites entrypoint-two-bins, identity-override and provider-alias-baseline stay green with the invalidOverrideStatusJson cell byte-unchanged because the DEC-02 discriminator leaves handler-returned (fallback, fallback.internal) refusals unprojected; the ts-aggregate gate (pnpm check) exits 0 with changeset-precheck, doc-conformance, error-table sync, result-contract, golden and all aggregate steps green; rollback reverts the source, test, golden, doc and changeset commits together with no stored-data change, no migration and no feature flag."
+          action: "Confirm release and spec-reconciliation completeness: reconciled pages state the delivered behavior and telemetry contract; five-package minor changeset and doc pins are green; cmd-typecheck, cmd-boundaries, cmd-docs, cmd-error-table, cmd-state-telemetry, cmd-golden, cmd-alias-baseline and cited behaviour/structure suites are green, with entrypoint alias-baseline suites entrypoint-two-bins, identity-override and provider-alias-baseline green and the invalidOverrideStatusJson cell byte-unchanged because the DEC-02 discriminator leaves handler-returned (fallback, fallback.internal) refusals unprojected; ts-aggregate (pnpm check) exits 0 with changeset-precheck, doc-conformance, error-table sync, result-contract, golden and all aggregate steps green; rollback reverts source, test, golden, doc and changeset commits together with no stored-data change, no migration and no feature flag."
           paths:
             - {path: "doc/spec/features/feature-verify-gates.md", access: "read"}
             - {path: "doc/spec/features/feature-result-contract.md", access: "read"}
