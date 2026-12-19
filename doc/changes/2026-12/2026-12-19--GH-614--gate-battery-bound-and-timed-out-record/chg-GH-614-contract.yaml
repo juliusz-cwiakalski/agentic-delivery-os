@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 1
+revision: 2
 generatedBy: "contract set@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
@@ -246,10 +246,22 @@ work:
         - {path: "tests/behaviour/quality-gates-execution-evidence.test.ts", access: "read"}
         - {path: "tests/checks/doc-conformance.test.ts", access: "read"}
         - {path: "doc/spec/features/feature-verify-gates.md", access: "read"}
+        - {path: "doc/spec/features/feature-config-layer.md", access: "read"}
+        - {path: "doc/spec/features/feature-quality-gates-and-pr.md", access: "read"}
+        - {path: "doc/guides/change-lifecycle.md", access: "read"}
+        - {path: "doc/planning/oss-tooling/cli-command-registry.md", access: "read"}
         - {path: "package.json", access: "read"}
       steps:
         - id: "PH-04-S01"
           action: "Run every cited proof and invariant command: cmd-quality-gates-evidence, cmd-suite-map-contract, cmd-gates-output, cmd-gates-persistence, cmd-gates-lifecycle, cmd-content-inventory, cmd-port-inventory, cmd-docs and cmd-typecheck all exit 0; confirm the existing verify-gates-lifecycle and persistence assertions stay green and the reconciled docs satisfy the spec-reconciliation obligation."
+          paths:
+            - {path: "tests/behaviour/verify-gates-lifecycle.test.ts", access: "read"}
+            - {path: "tests/behaviour/verify-gates-persistence.test.ts", access: "read"}
+            - {path: "tests/behaviour/verify-gates-output.test.ts", access: "read"}
+            - {path: "tests/behaviour/quality-gates-execution-evidence.test.ts", access: "read"}
+            - {path: "tests/checks/doc-conformance.test.ts", access: "read"}
+            - {path: "doc/spec/features/feature-verify-gates.md", access: "read"}
+            - {path: "package.json", access: "read"}
           verify: [{cite: "cmd-quality-gates-evidence"}, {cite: "cmd-suite-map-contract"}, {cite: "cmd-gates-output"}, {cite: "cmd-gates-persistence"}, {cite: "cmd-gates-lifecycle"}, {cite: "cmd-content-inventory"}, {cite: "cmd-port-inventory"}, {cite: "cmd-docs"}, {cite: "cmd-typecheck"}]
         - id: "PH-04-S02"
           action: "Confirm the release and spec-reconciliation obligations: the declared aggregate command scripts.check and its step list are unchanged, the gate-set identity delivery.quality-gates.v1, reasons aggregate-check-passed/aggregate-check-failed/aggregate-check-timed-out and merge identity delivery.merge.gates.v1 are unchanged, packages/core/src/contracts/error-table.ts has no new row, the five reconciled docs are current and the aggregate ts-aggregate gate passes over the completed change."
