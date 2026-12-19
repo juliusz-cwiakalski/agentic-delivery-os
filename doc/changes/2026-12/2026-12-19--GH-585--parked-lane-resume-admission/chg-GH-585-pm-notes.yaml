@@ -46,3 +46,6 @@ notes:
   - text: "Retro: step.done derived message body is capped at 1200 characters; contract-author step actions must be short summaries (~<=550 chars) since the full detail lives in criteria/decisions/proofs/tests. First PH-01 landing consumed two contract rework cycles (foreign refs, then body length). Prevent recurrence: contract-author should keep step actions concise from the first pass."
     type: retro
     date: "2026-12-19"
+  - text: "PH-02 (Implement concurrent resuming-lane admission) complete: steps PH-02-S01 (42d6f9635) and PH-02-S02 (8cbba858f) recorded done by @coder; all four source files (packages/core/src/app/queue.ts, packages/core/src/app/dispatch-lane.ts, packages/cli/src/production.ts, packages/cli/src/edge.ts) landed in 42d6f9635. Tests: pnpm typecheck PASS; dispatch-lane-overlap-admission.test.ts 37 pass/0 fail; six consumer suites 67 pass/0 fail; queue-park-causes-s17.test.ts 7 pass/0 fail; dispatch-composition 27 pass; content-inventory 14 pass. No separate phase commit because worktree had no pending work after the step commits (commit.staging-blocked-untracked / skipped-no-pending-work; no commitlint refusal). Next: PH-03."
+    type: info
+    date: "2026-12-19"
