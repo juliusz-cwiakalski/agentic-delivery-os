@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-591"
-revision: 19
+revision: 20
 generatedBy: "contract revise@0.1.0"
 title: "Make TC-SPEND-011 load-robust and spend join linear per runId index"
 kind: "fix"
@@ -94,22 +94,22 @@ work:
   phases:
     - id: "PH-01"
       title: "Make spend join linear with a runId event index"
-      goal: "packages/core/src/domain/spend-join.ts builds one eventsByRunId Map once before the record loop and replaces the per-record input.events.filter scan with the bucket for the record runId, preserving exact candidate identity dedupe, ambiguous/missing/unattributed ordering, sorted phase/gate entries and reportPhases divergence with unchanged exports and signatures; tests/checks/spend-join-determinism.test.ts gains a semantic-equivalence case and the existing spend-join behaviour, privacy and bounds suites stay green."
+      goal: "Characterization first: tests/checks/spend-join-determinism.test.ts gains the expanded GH-591 semantic-equivalence case (sharing runIds, interleaved non-sorted ambiguous candidates, Map-hostile runIds __proto__/constructor/empty, reportPhases divergence, missing/unattributed order, dedupe, sorted entries) and runs green on the base join before any source edit; then packages/core/src/domain/spend-join.ts builds one eventsByRunId Map once before the record loop and replaces the per-record input.events.filter scan with the bucket for the record runId, preserving exact candidate identity dedupe, ambiguous/missing/unattributed ordering, divergence, sorted phase/gate entries and unchanged exports and signatures."
       criteria: ["AC-03"]
       paths:
         - "packages/core/src/domain/spend-join.ts"
         - "tests/checks/spend-join-determinism.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Edit packages/core/src/domain/spend-join.ts: before `for (const record of input.records)` build `const eventsByRunId = new Map<string, SpendJoinEvent[]>();` and iterate `for (const event of input.events)` once appending each event to its `event.runId` bucket in input order; inside the record loop replace `input.events.filter(...)` with `(eventsByRunId.get(record.runId) ?? []).filter(...)` keeping the candidate runId check, identity `phase:${event.phase}:${event.runId}` / `gate:${event.gateSet}:${event.runId}`, and per-record `seenCandidates` dedupe unchanged; leave ambiguous mapping, unattributed entries, recordingRunIds, the trailing missing loop over input.events, sorted phase/gate entries, reportPhases divergence, types and exports unchanged; touch no other file."
-          paths:
-            - "packages/core/src/domain/spend-join.ts"
-          verify: [{cite: "cmd-join-det"}, {cite: "cmd-spend-behaviour"}]
-        - id: "PH-01-S02"
-          action: "Extend tests/checks/spend-join-determinism.test.ts with a GH-591 semantic-equivalence case (TC-02) building a mixed fixture: attributed phase and gate records, one runId with two events of the same identity (deduped to one candidate), one runId with two distinct events (ambiguous with candidates in input order), events with no telemetry record (missing entries in input order), records with no event (unattributed entries in record order), and multiple phases/gates (entries sorted by key); assert exact basis counts, arrays, candidate/missing ordering and totals, keep the twenty-run byte-identity test green, and name the case so it reads as the indexed join semantics guard."
+          action: "Characterization first: extend tests/checks/spend-join-determinism.test.ts with the GH-591 semantic-equivalence case (TC-02) and run cmd-join-det green on the unmodified base join before touching packages/core/src/domain/spend-join.ts. Fixture kills index mutants: records sharing one runId; interleaved non-sorted ambiguous distinct candidates for one runId (candidate order preserved in input order, not grouped by id); Map-hostile runIds `__proto__`, `constructor` and empty string; reportPhases divergence cases; missing events in input order; unattributed records in record order; duplicate identical-identity events deduped per record (`phase:<phase>:<runId>` / `gate:<gateSet>:<runId>` first occurrence); sorted phase/gate entries and totals; twenty-run byte identity. Assert exact expected basis counts, arrays, candidate/missing/unattributed order, divergence entries and sorted totals."
           paths:
             - "tests/checks/spend-join-determinism.test.ts"
           verify: [{cite: "cmd-join-det"}]
+        - id: "PH-01-S02"
+          action: "Edit packages/core/src/domain/spend-join.ts: before `for (const record of input.records)` build `const eventsByRunId = new Map<string, SpendJoinEvent[]>();` and iterate `for (const event of input.events)` once appending each event to its `event.runId` bucket in input order; inside the record loop replace `input.events.filter(...)` with `(eventsByRunId.get(record.runId) ?? []).filter(...)` keeping the candidate runId check, identity `phase:${event.phase}:${event.runId}` / `gate:${event.gateSet}:${event.runId}`, and per-record `seenCandidates` dedupe unchanged; leave ambiguous mapping, unattributed entries, recordingRunIds, the trailing missing loop over input.events, reportPhases divergence, sorted phase/gate entries, types and exports unchanged; touch no other file."
+          paths:
+            - "packages/core/src/domain/spend-join.ts"
+          verify: [{cite: "cmd-join-det"}, {cite: "cmd-spend-behaviour"}]
       verify: [{cite: "cmd-join-det"}, {cite: "cmd-spend-behaviour"}]
       dependsOn: []
       handover:
