@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The daemon-free scheduling engine: one fenced, replay-idempotent queue graph; per-member entries for a cross-repository change keyed by the derived `<canonicalChangeRef>@<repoKey>` ref with one lane per member, per-member dependency edges, release, and landing removal, and the landed-ref release of a standing `peak-window` park at the merge command edge, and the additive `data.members[]` on `queue add`; readiness re-derived on the delivered six-condition model with scheduler sources; a global owner-hold gate that outranks parks and provider windows; repo-exclusive and per-lane (`worktree`) leases with a fence-token claim, release, and evidenced stale takeover, under the per-repository lane cap and the declared budget; build weight as a per-runner resource class; producer-before-consumer batching with a producer-bound deploy-verified gate; a declared total precedence in which closing beats opening; parks with per-type recheck, a durable clear-observed marker, recovery incidents, and the classified stuck finding, over the closed six-cause park vocabulary (`peak-window`, `owner-hold`, and the supervised-stall cause `liveness-stall` riding the delivered condition types, battery-written only and refused by name on the operator path); the complete queue lifecycle — reason-bearing append-only removal whose append position decides presence, the `dep add`/`dep remove` edge grammar, the per-ref single-flight admission refusal that names the holder at the envelope root, and bounded tracker-truth reconciliation; the queue and lanes command surfaces with bounded payloads, closed vocabularies, truthful daemon-down degradation, the `peakEnforcement` machine read, the additive `leaseHolder`, `until`, `worktreePath`, `behind`, `seatBounds`, and per-seat read fields, and truthful read-surface exits, with `queue list`, `queue add` and `lanes list` reading only `queue.`, `dispatch.*` and `daemon.*` family prefixes over the live resident state service; and the additive record kinds, error rows, collector ids, and typed configuration branch, all synchronized in-change; seven proof-backed integrity properties (claim, park, reconcile, CRUD, reason-bearing removal, single-flight, append-position presence) each with a declared control and no behaviour widening; the typed dispatch engine claims and releases a per-lane lease for one-shot execution."
 links:
-  related_changes: ["GH-435", "GH-237", "GH-176", "GH-222", "GH-225", "GH-226", "GH-235", "GH-182", "GH-240", "GH-238", "GH-242", "GH-239", "GH-273", "GH-280", "GH-286", "GH-288", "GH-292", "GH-294", "GH-295", "GH-309", "GH-310", "GH-297", "GH-347", "GH-349", "GH-404", "GH-410", "GH-412", "GH-413", "GH-422", "GH-436", "GH-495", "GH-531", "GH-541", "GH-545", "GH-568"]
+  related_changes: ["GH-435", "GH-237", "GH-176", "GH-222", "GH-225", "GH-226", "GH-235", "GH-182", "GH-240", "GH-238", "GH-242", "GH-239", "GH-273", "GH-280", "GH-286", "GH-288", "GH-292", "GH-294", "GH-295", "GH-309", "GH-310", "GH-297", "GH-347", "GH-349", "GH-404", "GH-410", "GH-412", "GH-413", "GH-422", "GH-436", "GH-495", "GH-531", "GH-541", "GH-545", "GH-568", "GH-611"]
   related_decisions: ["ADR-0003", "TDR-0005", "ODR-0003", "TDR-0026", "TDR-0027", "TDR-0030", "TDR-0050", "TDR-0080", "TDR-0082"]
   contracts:
     - "packages/core/src/contracts/queue.ts"
@@ -97,10 +97,21 @@ than discovering work by hand.
   lease's recorded ref. The fence is held only for one write and its
   staleness window is a distinct mechanism from the lease TTL. The per-repository
   **lane cap** `lane.max-concurrent-lanes` (positive integer, shipped default `1`)
-  bounds concurrent lane leases, and above cap `1` the capacity refusal appends
-  `cap:<n>; live:<n>` to the `queue.lease-conflict` detail and names the newest
-  other-ref live lease; a cap above `1` with `lane.disable-worktrees: true` is
-  refused at configuration validation. The **declared budget**
+  bounds concurrent lane leases, and the capacity refusal names `lane-cap` at
+  every cap, with `cap:<n>; live:<n>` appended to the `queue.lease-conflict`
+  detail and the newest other-ref live lease named only above cap `1`, and
+  `requesting-scope:unreadable` when the requesting ref's own declared scope is
+  unreadable; a cap above `1` with `lane.disable-worktrees: true` is
+  refused at configuration validation. On the dispatch lane claim's stale
+  same-ref arm under either holder, the recorded session's published run state is
+  read once outside the fence through the delivered session-introspection seam
+  and bound to the fence entry it precedes: a stale same-ref lease younger than
+  two TTLs with a run in flight refuses `queue.single-flight` under either
+  holder; otherwise the lease is renewed or taken over as delivered. Under
+  contention, a renewal refused `state.lock.busy` retries one derived step
+  (`queue.lease-ttl / 8`) after the refusal returns, at least one millisecond, as a new wake of the
+  renewing loop with no new delay reason, while every other failure keeps
+  next-cadence retry and the default `queue.lease-ttl` stays `90000` ms. The **declared budget**
   (`lane.min-paid-balance-per-lane`, default `0`, and `lane.paid-balance`, absent
   by default) and the lane's **one sync iteration** are further admission
   conditions decided inside the same claim (a recorded-lane resume skips only the
@@ -358,18 +369,35 @@ than discovering work by hand.
   the dispatch family's admission verdict from the live lease it observes atomically
   with its append, in one fixed order: a live lease that already records the
   requested ref is a clean pre-session refusal with `queue.single-flight` and the
-  holder at the envelope root; a live lane count at or above
-  `lane.max-concurrent-lanes` refuses `queue.lease-conflict` (with the capacity
-  detail above cap `1`); a budget that cannot fund the lane refuses
+  holder at the envelope root; a stale same-ref lease younger than two TTLs with
+  a run in flight is refused `queue.single-flight` under either holder after the
+  recorded session's published run state is read once outside the fence and bound
+  to the fence entry it precedes; declared-path overlap, an unreadable live scope,
+  or a live `repo-exclusive` lease refuses `queue.lease-conflict`, its bounded
+  detail carrying `overlap:<refs>; shared:<paths>` or `scope:unreadable;
+  ref:<ref>` / `scope:repo-exclusive; ref:<ref>`, while a disjoint scope is
+  admitted independent of the numeric cap and a claim composed without a
+  live-scope reader keeps the lane-cap refusal at or above
+  `lane.max-concurrent-lanes`, naming `lane-cap` at every cap (with `cap:<n>;
+  live:<n>` only above cap `1`) and `requesting-scope:unreadable` for an
+  unreadable requesting scope; a budget that cannot fund the lane refuses
   `queue.budget-unmet`; and a fresh dispatch whose requesting ref's own
   lane-sync family carries a consumed iteration refuses
   `queue.sync-budget-exhausted` (a recorded-lane resume skips only that refusal).
-  No refusal appends a lease, attempt, lane, or queue record, starts a session,
-  or publishes an event. The dispatch caller passes the no-renewal flag, so a live
-  same-ref lease is a refusal under any holder — including its own — and never a
-  renewal. Fence contention is waited out through the injected delay within the
-  lease TTL and then re-decided; a fence that never frees returns its typed
-  `state.*` row. After a completed or aborted run the lease is released through the
+  Inside the dispatch claim, the claim resolves a live lease absent from the
+  pre-fence snapshot between fence holds inside one claim invocation and never
+  reads files under the fence:
+  each mismatch round waits one `claim-fence` step, asks the composition's
+  resolver only for the leases the fenced read found live and the snapshot lacks,
+  and re-enters the fence, refusing `scope:unresolved` with
+  `cause:retry-exhausted` (or `cause:snapshot-fixed` for a fixed snapshot with no
+  resolver) only after the lease-TTL budget is spent. No refusal appends a lease,
+  attempt, lane, or queue record, starts a session, or publishes an event. The
+  dispatch caller passes the no-renewal flag, so a live same-ref lease is a
+  refusal under any holder — including its own — and never a renewal. Fence
+  contention is waited out through the injected delay within the lease TTL and
+  then re-decided; a fence that never frees returns its typed `state.*` row.
+  After a completed or aborted run the lease is released through the
   same path. A one-shot `dispatch <ref>` reads and writes scheduling state with no
   daemon, control socket, or background process, so dispatch keeps working
   daemon-down.
@@ -605,13 +633,15 @@ intents, and every requester/state pair has exactly one outcome:
 | Path | Live lease state | Outcome | Lease record | Session |
 |---|---|---|---|---|
 | dispatch family | records the requested ref, any holder | `queue.single-flight`, exit 1, envelope-root `detail.holder` | none | none |
-| dispatch family | live lane count at or above the cap, work item not live | `queue.lease-conflict`, exit 1; above cap `1` the detail appends `cap:<n>; live:<n>` and names the newest other-ref live lease | none | none |
+| dispatch family | a stale same-ref lease younger than two TTLs whose recorded session's run is in flight (confirmed outside the fence, bound to one fence entry) | `queue.single-flight`, exit 1, envelope-root `detail.holder`, bounded detail stating the stale lease and the in-flight session | none | none |
+| dispatch family | declared-path overlap, an unreadable live scope, a live `repo-exclusive` lease, or a residual `scope:unresolved` after the lease-TTL re-resolution budget | `queue.lease-conflict`, exit 1; detail `overlap:<refs>; shared:<paths>`, `scope:unreadable; ref:<ref>`, `scope:repo-exclusive; ref:<ref>`, or `scope:unresolved; ref:<ref>; cause:retry-exhausted` (or `cause:snapshot-fixed`) | none | none |
+| dispatch family | live lane count at or above the cap, work item not live (claim composed without a live-scope reader), or a requesting ref whose own declared scope is unreadable | `queue.lease-conflict`, exit 1; detail names `lane-cap` at every cap, `cap:<n>; live:<n>` and the newest other-ref live lease only above cap `1`, and `requesting-scope:unreadable` for the unreadable requesting scope | none | none |
 | dispatch family | a fresh dispatch whose requesting ref consumed its own sync iteration (skipped only for a recorded-lane resume) | `queue.sync-budget-exhausted`, exit 1, detail `lane:<ref>; iteration:<n>` | none | none |
 | dispatch family | the declared budget cannot fund a further lane | `queue.budget-unmet`, exit 1 | none | none |
-| dispatch family | nothing live, or a stale lease on the requested ref | claimed under the per-lane key | one `acquired`, or `taken-over` with incident evidence | the dispatch proceeds |
+| dispatch family | nothing live, or a stale lease on the requested ref with no confirmed in-flight run (idle, unknown, no session-introspection capability, or at least two TTLs old) | claimed under the per-lane key | one `acquired`, own-holder `renewed` or `taken-over` with incident evidence | the dispatch proceeds |
 | `queue claim` | same ref, caller's own holder | `renewed` | one `renewed` | none; a claim starts no session |
 | `queue claim` | same ref, another holder | `queue.single-flight`, exit 1, envelope-root `detail.holder` | none | none |
-| `queue claim` | another ref, any holder | `queue.lease-conflict`, exit 1 | none | none |
+| `queue claim` | another ref, any holder | `queue.lease-conflict`, exit 1, detail `scope:repo-exclusive; ref:<ref>` for a live other-ref lease | none | none |
 | `queue claim` | no live lease | `claimed` | one `acquired` | none |
 | `queue claim` | stale lease | taken over with incident evidence | one `taken-over` | none |
 

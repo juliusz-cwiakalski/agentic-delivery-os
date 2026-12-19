@@ -7,7 +7,7 @@ last_updated: 2026-12-17
 owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
-related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576"]
+related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-611"]
   related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089"]
 ---
 
@@ -170,12 +170,14 @@ A refused second lane is one of four identities, and each names what to fix:
 
 | Refusal | Meaning | Remedy |
 |---|---|---|
-| `queue.single-flight` (exit `1`) | The same work item already has a live lane; the envelope-root `detail.holder` names the holder. | Wait for that lane to end, or resume it instead of dispatching again. |
-| `queue.lease-conflict` (exit `1`) | The lane cap is full and this work item is not live. Above cap `1` the bounded detail reads `cap:<n>; live:<n>` and names the newest other-ref live lease. | Wait for a lane to end, raise `lane.max-concurrent-lanes` if the host can carry more, or close out a merged lane. |
+| `queue.single-flight` (exit `1`) | The same work item already has a live lane, or a stale same-ref lease younger than two TTLs whose recorded session's run is in flight; the envelope-root `detail.holder` names the holder, and the stale same-ref lease/in-flight session refusal carries a bounded detail stating the stale lease and the in-flight session. | Wait for that lane to end, or resume it instead of dispatching again. For the stale same-ref lease/in-flight session refusal, wait for the session's run to end or end it, then retry; the refusal lifts at the latest at two TTLs. |
+| `queue.lease-conflict` (exit `1`) | One of the claim's admission conditions refuses this lane: declared-path overlap, whose bounded detail names `overlap:<refs>; shared:<paths>`; unreadable scope, whose detail names `scope:unreadable; ref:<ref>` for a live lane or `requesting-scope:unreadable` for the requesting ref's own scope; unresolved scope, whose detail names `scope:unresolved; ref:<ref>` with `cause:retry-exhausted` or `cause:snapshot-fixed`; repo-exclusive lease, whose detail names `scope:repo-exclusive; ref:<ref>`; or lane cap at every cap, whose detail names `lane-cap`, with `cap:<n>; live:<n>` only above cap `1` and the newest other-ref live lease. | declared-path overlap: wait for or sequence behind the named lane; unreadable scope: restore or inspect the named lane's or requesting ref's worktree contract or plan, then retry; unresolved scope: retry, then inspect the named ref's lane record; repo-exclusive lease: wait for the operator or daemon holder to release or expire; lane cap: wait for a lane to end, raise lane.max-concurrent-lanes, or close out a merged lane. |
 | `queue.budget-unmet` (exit `1`) | The declared budget cannot fund a further lane. The summary names the floor, the required total, and the declared balance or its absence. | Declare `lane.paid-balance` at least `lane.min-paid-balance-per-lane × (live + 1)`, or lower the floor. |
 | `queue.sync-budget-exhausted` (exit `1`) | A fresh dispatch whose requesting ref already consumed its own sync iteration; the claim detail `lane:<ref>; iteration:<n>` projects into `error.summary`. | Resume the recorded lane with `--resume-prompt` (which skips only this refusal), or let the lane finish; there is no second merge per fresh lane claim. |
 
-At cap `1` no capacity text appears, so the delivered refusal is unchanged. Every
+At cap `1` the bounded detail still names `lane-cap`, with no `cap:` or `live:`
+counts; above cap `1` it reads `lane-cap; cap:<n>; live:<n>` and names the newest
+other-ref live lease. Every
 refusal appends nothing, starts no session, and leaves no partial lease or
 worktree. A live `repo-exclusive` lease — the operator `queue claim` and the
 daemon still acquire one — fills every slot, so a repository under those paths
