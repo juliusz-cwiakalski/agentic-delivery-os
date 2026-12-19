@@ -8254,3 +8254,181 @@ describe("GH-569 TC-05 the five-package minor changeset shape is pinned", () => 
     ).toContain("the changeset body is empty");
   });
 });
+
+/* ------------------------------------------------------------------------- */
+/* GH-611 TC-05 — the guide rows and reconciled specs pin every condition,   */
+/* remedy and exact sentence of the lease-liveness and admission change.     */
+/* ------------------------------------------------------------------------- */
+
+const GH611_GUIDE = "doc/guides/engine-first-operations.md";
+const GH611_DISPATCH_SPEC = "doc/spec/features/feature-dispatch-engine.md";
+const GH611_SCHEDULING_SPEC = "doc/spec/features/feature-scheduling-engine.md";
+
+const GH611_CONFLICT_PAIRS = [
+  {
+    condition: "declared-path overlap",
+    remedy: "wait for or sequence behind the named lane",
+  },
+  {
+    condition: "unreadable scope",
+    remedy:
+      "restore or inspect the named lane's or requesting ref's worktree contract or plan, then retry",
+  },
+  {
+    condition: "unresolved scope",
+    remedy: "retry, then inspect the named ref's lane record",
+  },
+  {
+    condition: "repo-exclusive lease",
+    remedy: "wait for the operator or daemon holder to release or expire",
+  },
+  {
+    condition: "lane cap",
+    remedy: "wait for a lane to end, raise lane.max-concurrent-lanes, or close out a merged lane",
+  },
+] as const;
+
+const GH611_CONFLICT_TOKENS = [
+  "cause:retry-exhausted",
+  "cause:snapshot-fixed",
+  "requesting-scope:unreadable",
+  "lane-cap",
+] as const;
+
+const GH611_SINGLE_FLIGHT_TOKENS = [
+  "stale same-ref lease",
+  "in-flight session",
+  "wait for the session's run to end or end it, then retry",
+  "two TTLs",
+] as const;
+
+const GH611_DISPATCH_PINS = [
+  "an in-fence live lease absent from the pre-fence snapshot is re-resolved outside the fence after one `claim-fence` wait step and re-entered inside the same claim invocation",
+  "the critical section holds no filesystem read",
+  "before the fence",
+  "a renewal refused `state.lock.busy` is retried one derived retry step (`queue.lease-ttl / 8`) after the refusal returns",
+  "a stale same-ref lease younger than two TTLs whose recorded session's run is in flight refuses `queue.single-flight` under either holder",
+  "a mismatch that outlives the lease-TTL budget refuses `scope:unresolved` with `cause:retry-exhausted` (or `cause:snapshot-fixed` for a fixed snapshot with no resolver)",
+  "the lane-cap refusal names `lane-cap` at every cap",
+] as const;
+
+const GH611_DISPATCH_ROWS = [
+  "| a stale same-ref lease younger than two TTLs whose recorded session's run is in flight",
+  "| an in-fence live lease absent from the pre-fence snapshot outlives the lease-TTL re-resolution budget",
+  "| a claim composed without a live-scope reader at or above `lane.max-concurrent-lanes`",
+] as const;
+
+const GH611_SCHEDULING_PINS = [
+  "the claim resolves a live lease absent from the pre-fence snapshot between fence holds inside one claim invocation and never reads files under the fence",
+  "a renewal refused `state.lock.busy` retries one derived step (`queue.lease-ttl / 8`) after the refusal returns",
+  "a stale same-ref lease younger than two TTLs with a run in flight refuses `queue.single-flight` under either holder; otherwise the lease is renewed or taken over as delivered",
+] as const;
+
+const GH611_SCHEDULING_ROWS = [
+  "| dispatch family | a stale same-ref lease younger than two TTLs whose recorded session's run is in flight",
+  "| dispatch family | live lane count at or above the cap",
+] as const;
+
+const gh611Flat = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+const gh611TableRow = (guideText: string, code: string): string => {
+  const row = guideText.split("\n").find((line) => line.trimStart().startsWith(`| \`${code}\``));
+  return row === undefined ? "" : gh611Flat(row);
+};
+
+export const gh611Violations = (input: {
+  readonly guideText: string;
+  readonly dispatchText: string;
+  readonly schedulingText: string;
+}): string[] => {
+  const failures: string[] = [];
+  const conflictRow = gh611TableRow(input.guideText, "queue.lease-conflict");
+  if (conflictRow.length === 0) {
+    failures.push(`${GH611_GUIDE}: missing queue.lease-conflict row`);
+  } else {
+    for (const pair of GH611_CONFLICT_PAIRS) {
+      const expected = gh611Flat(`${pair.condition}: ${pair.remedy}`);
+      if (!conflictRow.includes(expected)) {
+        failures.push(
+          `${GH611_GUIDE}: queue.lease-conflict missing condition/remedy pair: ${expected}`,
+        );
+      }
+    }
+    for (const token of GH611_CONFLICT_TOKENS) {
+      if (!conflictRow.includes(token)) {
+        failures.push(`${GH611_GUIDE}: queue.lease-conflict missing token: ${token}`);
+      }
+    }
+  }
+  const singleFlightRow = gh611TableRow(input.guideText, "queue.single-flight");
+  if (singleFlightRow.length === 0) {
+    failures.push(`${GH611_GUIDE}: missing queue.single-flight row`);
+  } else {
+    for (const token of GH611_SINGLE_FLIGHT_TOKENS) {
+      if (!singleFlightRow.includes(token)) {
+        failures.push(`${GH611_GUIDE}: queue.single-flight missing token: ${token}`);
+      }
+    }
+  }
+  const dispatch = gh611Flat(input.dispatchText);
+  for (const phrase of GH611_DISPATCH_PINS) {
+    if (!dispatch.includes(gh611Flat(phrase))) {
+      failures.push(`${GH611_DISPATCH_SPEC}: missing dispatch pin: ${phrase}`);
+    }
+  }
+  for (const row of GH611_DISPATCH_ROWS) {
+    if (!dispatch.includes(gh611Flat(row))) {
+      failures.push(`${GH611_DISPATCH_SPEC}: missing dispatch admission row: ${row}`);
+    }
+  }
+  const scheduling = gh611Flat(input.schedulingText);
+  for (const phrase of GH611_SCHEDULING_PINS) {
+    if (!scheduling.includes(gh611Flat(phrase))) {
+      failures.push(`${GH611_SCHEDULING_SPEC}: missing scheduling pin: ${phrase}`);
+    }
+  }
+  for (const row of GH611_SCHEDULING_ROWS) {
+    if (!scheduling.includes(gh611Flat(row))) {
+      failures.push(`${GH611_SCHEDULING_SPEC}: missing scheduling admission row: ${row}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-611 TC-05 the guide rows and reconciled specs pin every condition, remedy and exact sentence", () => {
+  const pages = (): {
+    readonly guideText: string;
+    readonly dispatchText: string;
+    readonly schedulingText: string;
+  } => ({
+    guideText: read(GH611_GUIDE),
+    dispatchText: read(GH611_DISPATCH_SPEC),
+    schedulingText: read(GH611_SCHEDULING_SPEC),
+  });
+
+  test("the queue.lease-conflict and queue.single-flight rows and the spec pins are complete", () => {
+    expect(gh611Violations(pages())).toEqual([]);
+  });
+
+  test("removing a remedy, a dispatch pin, or a scheduling pin fails by name", () => {
+    const base = pages();
+    const removedRemedy = gh611Violations({
+      ...base,
+      guideText: base.guideText.replace(
+        "wait for a lane to end, raise lane.max-concurrent-lanes, or close out a merged lane",
+        "",
+      ),
+    });
+    expect(removedRemedy.join("\n")).toContain("lane cap: wait for a lane to end");
+    const removedDispatch = gh611Violations({
+      ...base,
+      dispatchText: base.dispatchText.replaceAll("claim-fence", "claim-WAIT"),
+    });
+    expect(removedDispatch.join("\n")).toContain("missing dispatch pin");
+    const removedScheduling = gh611Violations({
+      ...base,
+      schedulingText: base.schedulingText.replaceAll("queue.single-flight", "queue.OTHER"),
+    });
+    expect(removedScheduling.join("\n")).toContain("missing scheduling pin");
+  });
+});
