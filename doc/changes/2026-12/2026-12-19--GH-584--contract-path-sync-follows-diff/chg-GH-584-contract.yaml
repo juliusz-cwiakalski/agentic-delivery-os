@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-584"
-revision: 20
-generatedBy: "contract classify@0.1.0"
+revision: 21
+generatedBy: "contract path-sync@0.1.0"
 title: "Reconcile contract paths from the diff and name path-sync in step done refusal"
 kind: "feature"
 changeType: "feat"
@@ -144,6 +144,8 @@ work:
         - "tests/fixtures/contract/write/harness.ts"
         - "tests/behaviour/lint-change.test.ts"
         - "tests/structure/content-inventory.test.ts"
+        - "packages/core/src/domain/lint-change.ts"
+        - "tests/structure/contract-production-composition.test.ts"
       steps:
         - id: "PH-01-S01"
           action: "Add a shared pure helper in gate-reuse.ts, a leaf module importing neither lint-change, contract-write nor preflight, taking the lint gate set and path reason codes as arguments, that reads the latest recorded change.lint.v1 gate.outcome and reports whether step paths is its only non-passing gate (a verdict outside pass and skipped) with reason change.paths.unmodified or change.paths.out-of-scope, consumed by contract-write and preflight without a domain import cycle, and update the gate-reuse.ts content-inventory allowance for any new executable export"
