@@ -248,7 +248,7 @@ work:
     - {path: "tests/fixtures/contract/preflight/harness.ts", reason: "references PreflightCommandRun from an unchanged surface; this change does not alter that identifier"}
     - {path: "tests/behaviour/admission-preflight.test.ts", reason: "existing recorded-admission suite exercises the unchanged preflight decision; this change adds the path-only lint case in lint-change.test.ts"}
 flags:
-  active: ["irreversible"]
+  active: ["irreversible", "contract", "thin-coverage"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The newest commit touching an added path may lack Step or Phase trailers (manual, merge or squash commits), mis-attributing the path if the fallback is wrong.", mitigation: "Attribution falls back deterministically to the last declared phase in work.phases order and names the target phase in the revision reason; OQ-03 records a later older-commit walk if needed."}
