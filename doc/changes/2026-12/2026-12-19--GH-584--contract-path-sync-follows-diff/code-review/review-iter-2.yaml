@@ -1,0 +1,271 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-584
+branch: feat/GH-584/contract-path-sync-follows-diff
+base_ref: 9ac2460e1d50a77bc945fa6720bd9240694965f0
+head_sha: 84bd8ca7884fe2bf3906986acc6392c3b55cb2db
+contract_revision: 21
+status: FAIL
+summary: >-
+  Round-2 review of GH-584 at candidate 84bd8ca78 against the ticket, contract revision 21 and its plan projection.
+  The round-1 material findings are fixed: RFIND-13 (impact pins read the reconciled draft) and RFIND-21 (first-of-a-kind
+  declared) are verified by the passing proof suites and a production reproduction in an isolated clone. The
+  round FAILS on two new material findings. RFIND-25 (contract): when a phase that has not started loses its
+  last declared write path the write-time plan invariant refuses the revision, so mid-delivery --from-diff
+  cannot land and the AC-05 step done refusal dead-ends. RFIND-26 (process): the contract was edited outside
+  the contract family and restored outside the commit primitive, so lint change fails on the candidate and
+  the two PH-03 step actions still carry a foreign tracker literal that blocks step done. Five further findings
+  are useful or cosmetic.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 2
+  low: 2
+  info: 1
+spec_compliance: FAIL
+plan_compliance: PASS
+verification:
+  commands:
+  - >-
+    jaiship context bundle GH-584 --for reviewer --ref GH-584 — shape phased; flags irreversible, contract,
+    thin-coverage, first-of-a-kind; state gates; revision 21
+  - jaiship plan validate GH-584 — valid (contract projection)
+  - >-
+    jaiship obligation run GH-584 --leg candidate --id PROOF-01 .. PROOF-07 (per id; the whole-set run is
+    refused on PROOF-08, RFIND-24 accepted) — PASS 27/27 for PROOF-01..06, PASS 129/129 for PROOF-07, candidate
+    84bd8ca78, gate.run events 148-154
+  - >-
+    jaiship evidence show GH-584 — seven candidate records at 84bd8ca78, bodies available, trust tool-observed,
+    tree 769a540d8357
+  - >-
+    PROOF-08 (AC-08, ts-aggregate) — not runnable through the tool (not a policy vector); manual aggregate
+    below
+  - bun test tests/behaviour/lint-change.test.ts — 27 pass / 0 fail
+  - cmd-paths and admission cases — 47 pass / 0 fail
+  - bun test tests/checks/doc-conformance.test.ts — 161 pass / 0 fail
+  - >-
+    bun test tests/structure/contract-production-composition.test.ts — 40 pass / 0 fail
+  - bun run scripts/checks/surface-map.ts — OK
+  - pnpm typecheck — pass
+  - >-
+    jaiship lint change GH-584 at 84bd8ca78 — FAIL change.provenance.missing at provenance (RFIND-26); reproduced
+    with the installed binary and with the candidate's own CLI in the clone
+  - >-
+    jaiship obligation mutate GH-584 --id PROOF-01 --removal --role reviewer — refused: the obligation cites
+    no command; a mutation needs one to run
+  - >-
+    jaiship obligation run GH-584 --leg base --scope acceptance — refused: no obligation matches leg base
+    scope acceptance
+  - >-
+    ./scripts/lint-commit-range.sh --base 9ac2460e1 — VERDICT PASS (91 commits, 0 offending) at 84bd8ca78
+  - >-
+    git diff 9ac2460e1...HEAD --check — clean; scope audit — 30 changed files outside the change folder, all
+    inside declared phase or step paths
+  - >-
+    pnpm check with TMPDIR isolated — no aggregate verdict: stopped by the reviewer after about 29 minutes with
+    five environment timeouts recorded; see aggregate_gate
+  aggregate_gate: >-
+    AC-08 is not established by this round. The run started on 84bd8ca78 under a host load of about 10 with
+    four concurrent gate batteries (lanes GH-581, GH-569, GH-591 and this one). After about 29 minutes it was
+    still inside its test battery, so I stopped my own run by exact PID (the eight descendants of my pnpm check
+    shell, each with a working directory under this worktree; no pattern or host-wide signal): the log ends
+    with exit 143 and carries no aggregate verdict, and the steps after test never ran. Before the stop five
+    tests had failed by the 5000 ms budget: TC-PRIVACY-020, TC-WIRE-002, TC-CHGSET-044, TC-CHGSET-024,
+    TC-CHGSET-030. All five live in files the diff does not touch (tests/checks/privacy-literals.test.ts,
+    privacy-ci-wiring.test.ts, changeset-release-verdict.test.ts, changeset-precheck.test.ts) and exercise
+    git and pnpm subprocesses; an isolated re-run of tests/checks/changeset-precheck.test.ts under the same
+    load took 33.7 s wall for 0.97 s CPU and timed out once more, and a plain git commit in a fresh temporary
+    repository took 811 ms. Kind: environment (timeout), not an assertion failure. The tests after the point
+    reached were not run, so this round says nothing about them. Per PROOF-08 a step that fails once must be
+    re-run; the quality-gates phase owns that run on the remediated candidate, ideally on a quieter host.
+    Log: tmp/opencode/review-r2/pnpm-check.log.
+  production_reproduction: >-
+    Isolated clone of 84bd8ca78 (pnpm install --frozen-lockfile, pnpm -r build, CLI from source, separate
+    HOME and state dir). Fixture GH-9001 (PH-01 one added path, PH-02 one untouched existing path): preflight
+    pass; lint change change.paths.unmodified at work.phases[1].paths[0]; step done PH-01-S01 refused naming
+    contract path-sync GH-9001 --from-diff; that command refused change.schema.invalid (plan.schema.invalid:
+    scope.files missing at phase 2) with zero bytes, no event and no commit; --from-file removing the same
+    last path refused identically; step done refused again. Fixture GH-9002 (undeclared test importing a declared
+    source file): lint change change.paths.out-of-scope; --from-diff landed revision 2; the next lint change
+    passed. Fixture with a step action naming GH-543: step done exits 2 fallback.internal. Outputs: tmp/opencode/review-r2/clone-logs/.
+  resolved:
+  - >-
+    RFIND-13 — impact pins evaluated on the reconciled draft; regression cases pass in tests/behaviour/lint-change.test.ts
+    and the GH-9002 production reproduction lands
+  - RFIND-14 — deleted paths stored as edit delete; regression cases pass
+  - >-
+    RFIND-15 — adapter tests for readPathCommitMessages and deletedPathsSince and the production --from-diff
+    composition test; 40 pass / 0 fail
+  - >-
+    RFIND-16 — TC-02 fixture commit carries the Contract-Revision and Phase trailer; TC-03 carries an undeclared
+    protected-path case
+  - >-
+    RFIND-18 — live map and impact refusal details name the clearing action; regression cases pass
+  - >-
+    RFIND-19 — lazy candidate-only per-path reads; production composition suite 40 pass / 0 fail
+  - >-
+    RFIND-20 — recordedAdmissionDecision docstring states the current behaviour
+  - >-
+    RFIND-21 — first-of-a-kind is declared in the bundle flags and the classified change
+  plan_audit:
+    status: ALL_STEPS_DONE
+    open_phases: []
+    scope_deviation: []
+    evidence_missing:
+    - >-
+      PH-03 re-landing (PH-03-S01, PH-03-S02; commits b8f4f7944, 84bd8ca78) has no pm-notes notes: entry (RFIND-30)
+    note: >-
+      Every declared step PH-01-S01..S04, PH-02-S01..S02 and PH-03-S01..S03 has a step.done event with no
+      outstanding reopen; each plan phase has a pm-notes entry naming the phase id, its commits and a test
+      result; 30 changed files outside the change folder all sit inside declared paths.
+  watchlist: >-
+    Touches: two test files (tests/behaviour/lint-change.test.ts, tests/checks/doc-conformance.test.ts) and
+    three relative imports. No CI workflow or test configuration is touched; ownerGateRequired is false and
+    ownerGatePaths is empty. No owner gate is opened by this diff.
+  still_open_from_round_1: >-
+    RFIND-22 (process, useful, PM): PH-03 was recorded complete with its own gate unmet. Reported, not re-raised.
+findings:
+- id: F-1
+  rfind: RFIND-25
+  severity: high
+  confidence: high
+  category: contract
+  location: packages/core/src/domain/contract-write.ts:1719
+  message: >-
+    Mid-delivery --from-diff cannot land the removal that AC-01, DEC-03, RSK-06 and OQ-04 prescribe, and the
+    AC-05 step done refusal then dead-ends. Removing every unmodified declared write path from a phase that
+    has not started empties it (contract-write.ts:1719 deletes step.paths); the write-time plan invariant
+    refuses plan.schema.invalid (scope.files missing, phase declares no scope), so lint stays red at that
+    head, the named command refuses with zero bytes, and no command the refusals name clears it. Reproduced
+    end to end on an isolated clone built from 84bd8ca78 with the CLI from source (fixture GH-9001). For a
+    multi-phase change a path-only miss therefore stops every step, the opposite of the ticket title.
+  suggestion: >-
+    Decide and record a converging policy in the contract (a phase never empties and AC-05 refuses only when
+    --from-diff can land, or the plan projection accepts an emptied phase), reconcile RSK-06, OQ-04, the changeset
+    and the sixteen docs, and add a multi-phase mid-delivery proof case.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+- id: F-2
+  rfind: RFIND-26
+  severity: high
+  confidence: high
+  category: process
+  location: doc/changes/2026-12/2026-12-19--GH-584--contract-path-sync-follows-diff/chg-GH-584-contract.yaml:212
+  message: >-
+    jaiship lint change GH-584 fails on the candidate with change.provenance.missing (the commit that wrote
+    the contract carries no tool trailer; steps 1-7 pass). Cause: step commit e06f8849e swept a stored contract
+    edited outside the contract family (no contract.written event) and 84bd8ca78 restored the revision 21
+    bytes by a direct commit outside the commit primitive. Root cause: the PH-03-S01 and PH-03-S02 actions
+    carry the foreign literal GH-543, so step done for a reopened step exits 2 fallback.internal (reproduced
+    on the clone).
+  suggestion: >-
+    Revise the two actions through the contract family, which re-lands the contract with its tool trailer;
+    then re-run lint change, record it green, and record the incident in pm-notes.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+- id: F-3
+  rfind: RFIND-27
+  severity: medium
+  confidence: high
+  category: code
+  location: packages/core/src/domain/lint-change.ts:878
+  message: >-
+    A declared modify path that the diff deletes or renames is never reconciled: lint's existence check runs
+    before the diff rules and records change.ref.unresolved, a non-path reason, so --from-diff refuses and
+    names jaiship lint change <ref>, which reports the same finding again. Established in the delivered transaction
+    and command definition. No stall: step done admits a non-path lint outcome.
+  suggestion: >-
+    Treat a declared path present in deletedPaths as touched and store or drop it as edit delete, or name
+    the --from-file remove action in the non-path refusal.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+- id: F-4
+  rfind: RFIND-28
+  severity: low
+  confidence: high
+  category: process
+  location: .opencode/agents/coder.md:175
+  message: >-
+    Outside this change: coder.md (:175, :213 and the generated .ados-claude/agents/coder.md) and contract-author.md
+    still teach only contract path-sync --from-file, so a coder that follows its prompt meets --from-diff
+    only through the step done refusal. A ticket must be filed for @toolsmith (source prompt plus plugin regeneration).
+  suggestion: >-
+    File a ticket adding the --from-diff mode to the coder and contract-author prompts and regenerating the
+    plugin.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+- id: F-5
+  rfind: RFIND-29
+  severity: low
+  confidence: high
+  category: code
+  location: packages/adapters/src/git/index.ts:729
+  message: >-
+    readPathCommitMessages passes the path to git log as a pathspec, so a repository path containing a glob
+    metacharacter reads commits that touch other files and mis-attributes the path to a step commit. Reproduced
+    with the built adapter in a temporary repository holding dir/a*b.ts and dir/axxb.ts: both commits were
+    returned; git log with ':(literal)dir/a*b.ts' returns one.
+  suggestion: >-
+    Compose :(literal)<path> in the adapter or run git with --literal-pathspecs.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+- id: F-6
+  rfind: RFIND-30
+  severity: medium
+  confidence: high
+  category: process
+  location: doc/changes/2026-12/2026-12-19--GH-584--contract-path-sync-follows-diff/chg-GH-584-pm-notes.yaml:52
+  message: >-
+    PH-03-S01 and PH-03-S02 were reopened and re-landed (step.done events 146 and 147; commits b8f4f7944 and
+    84bd8ca78) with no pm-notes entry naming the re-landing commits or a test result, unlike the PH-01 and
+    PH-02 remediation entries. Plan audit gap: EVIDENCE_MISSING for the PH-03 re-landing; the definition-of-done
+    per-phase evidence cannot show what the re-landed steps delivered.
+  suggestion: >-
+    Record a PH-03 remediation note naming both commits, the test result read on them and the contract restore.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+- id: F-7
+  rfind: RFIND-31
+  severity: info
+  confidence: high
+  category: process
+  location: doc/changes/2026-12/2026-12-19--GH-584--contract-path-sync-follows-diff/chg-GH-584-pm-notes.yaml:43
+  message: >-
+    The round-1 review note names the report code-review/review-iter-1.yaml, which exists neither in the change
+    folder nor in the branch history; the round-1 findings survive only as review.finding events, and a re-review
+    cannot load the previous iteration.
+  suggestion: Correct the note, or restore the file through the commit primitive.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+reviewed_at: '2026-12-19T08:59:00Z'
+next_step: >-
+  REVISION_REQUESTED and RETURN_TO_DELIVERY. RFIND-25 (material, contract) returns to @contract-author through
+  the PM: jaiship contract revise GH-584 --reason RFIND-25 --from-file <form> --role contract-author; the
+  flag is contract, already declared, with add-ons the pre-code reader (due delivery) and a consumer check
+  (due gates): jaiship contract classify GH-584 --confirm contract --role pm. RFIND-26 (material, process)
+  and RFIND-28, RFIND-30, RFIND-31 go to the PM. RFIND-27 and RFIND-29 (code) return to the coder behind a
+  declared plan step once the contract decision is recorded: jaiship workflow reopen GH-584 delivery --reason
+  RFIND-25. A third round is the ceiling and is earned by the material findings; request it with jaiship review
+  rounds allowed GH-584 --reader reviewer --round 3.
