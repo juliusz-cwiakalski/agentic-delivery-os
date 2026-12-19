@@ -14,13 +14,21 @@ import { queueLeaseRecordKey } from "../../packages/core/src/app/queue";
 import {
   BOARD_LANE_PHASE_UNKNOWN_REASONS,
   type DispatchLaneRecord,
+  MERGE_HELD_LANDING_RECORD_KIND,
+  MERGE_HELD_LANDING_SCHEMA,
   OWNER_GATE_SLA_POLICY,
   QUEUE_LEASE_RECORD_KIND,
   QUEUE_LEASE_SCHEMA,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
-import { boardLanes, createBoardHarness } from "../fixtures/board/harness";
-import { BOARD_REPOSITORY, deliveringLane, failedLane, idleLane } from "../fixtures/board/sections";
+import { boardData, boardLanes, createBoardHarness } from "../fixtures/board/harness";
+import {
+  BOARD_REPOSITORY,
+  deliveringLane,
+  failedLane,
+  heldLanding,
+  idleLane,
+} from "../fixtures/board/sections";
 import { createSelectionHarness } from "../fixtures/board/selection";
 import { upToDateRecord } from "../fixtures/dispatch/lane-sync-record";
 import { makeAuditStore } from "../fixtures/state/harness";
@@ -371,6 +379,138 @@ describe("GH-412 F-1 the board join reads each project's own store", () => {
       const run = await harness.run(["board"]);
       expect(run.exitCode).toBe(0);
       expect(familyReads).toHaveLength(0);
+    } finally {
+      harness.dispose();
+    }
+  });
+});
+
+describe("GH-568 board HELD section", () => {
+  test("renders HELD immediately after LANES with live age, class and checks", async () => {
+    const board = createBoardHarness({
+      repositories: [
+        {
+          key: BOARD_REPOSITORY,
+          gates: [],
+          lanes: [deliveringLane()],
+          asks: [],
+          parks: [],
+          heldLandings: [heldLanding({ heldSince: "2026-11-06T11:58:00Z", ageMs: 999 })],
+        },
+      ],
+    });
+    try {
+      const run = await board.run([], { json: true });
+      expect(run.exitCode).toBe(0);
+      const data = boardData(run);
+      const rows = (data?.held ?? []) as readonly Record<string, unknown>[];
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        repository: BOARD_REPOSITORY,
+        ref: "GH-3001",
+        state: "held",
+        headSha: "c".repeat(40),
+        heldSince: "2026-11-06T11:58:00Z",
+        ageMs: 120_000,
+        budgetSeconds: 1800,
+        failingChecks: ["CI / test"],
+        failureClass: "own",
+      });
+      expect((data?.omittedBySection as Record<string, number> | undefined)?.held).toBe(0);
+      const human = await board.run([], { json: false });
+      const lines = human.stdout.trimEnd().split("\n");
+      const labels = lines
+        .filter((line) => /^(LANES|HELD|GATES|ASKS|ACTIONS|PARKED)/u.test(line))
+        .map((line) => line.split(" ")[0]);
+      expect(labels).toEqual(["LANES", "HELD", "GATES", "ASKS", "ACTIONS", "PARKED"]);
+      expect(human.stdout).toContain("GH-3001");
+      expect(human.stdout).toContain("state=held");
+      expect(human.stdout).toContain("class=own");
+    } finally {
+      board.cleanup();
+    }
+  });
+
+  test("cleared or absent held records yield no row and no held write", async () => {
+    const board = createBoardHarness({
+      repositories: [
+        {
+          key: BOARD_REPOSITORY,
+          gates: [],
+          lanes: [],
+          asks: [],
+          parks: [],
+          heldLandings: [
+            heldLanding({
+              ref: "GH-3010",
+              changeRef: "GH-3010",
+              status: "cleared",
+              state: undefined,
+            }),
+          ],
+        },
+      ],
+      throwOnMutation: true,
+    });
+    try {
+      const run = await board.run([], { json: true });
+      expect(run.exitCode).toBe(0);
+      expect((boardData(run)?.held ?? []) as readonly unknown[]).toEqual([]);
+      expect((boardData(run)?.omittedBySection as Record<string, number> | undefined)?.held).toBe(
+        0,
+      );
+      expect(board.recorder.calls).toEqual([]);
+    } finally {
+      board.cleanup();
+    }
+  });
+
+  test("the real board edge reads held landings from the listed project's own store", async () => {
+    const harness = createSelectionHarness({
+      label: "gh568-board-held",
+      repositories: [{ cloneKey: "beta" }],
+      invokingKey: "beta",
+    });
+    try {
+      const store = harness.storeFor("beta");
+      const fence = store.acquireFence("seed-held-beta", "GH-3100");
+      expect(fence.ok).toBe(true);
+      if (!fence.ok) return;
+      try {
+        const appended = store.append(fence.value.handle, {
+          kind: MERGE_HELD_LANDING_RECORD_KIND,
+          recordKey: "merge.held-landing:GH-3100",
+          workItemRef: "GH-3100",
+          payload: {
+            schema: MERGE_HELD_LANDING_SCHEMA,
+            changeRef: "GH-3100",
+            headSha: "e".repeat(40),
+            heldSince: "2026-11-06T11:58:00Z",
+            observedAt: "2026-11-06T11:58:00Z",
+            ageMs: 0,
+            budgetSeconds: 1800,
+            failingChecks: ["CI / test"],
+            failureClass: "systemic",
+            classificationBasis: "observed",
+            status: "held",
+            recordedAt: "2026-11-06T11:58:00Z",
+          },
+        });
+        expect(appended.ok).toBe(true);
+      } finally {
+        store.releaseFence(fence.value.handle);
+      }
+      const run = await harness.run(["board", "--project", "beta"]);
+      expect(run.exitCode).toBe(0);
+      const held = (run.data?.held ?? []) as readonly Record<string, unknown>[];
+      expect(held).toHaveLength(1);
+      expect(held[0]).toMatchObject({
+        repository: "beta",
+        ref: "GH-3100",
+        state: "held",
+        ageMs: 120_000,
+        failureClass: "systemic",
+      });
     } finally {
       harness.dispose();
     }

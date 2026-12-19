@@ -110,6 +110,29 @@ const deletePath = (tree: Record<string, unknown>, path: readonly string[]): voi
   delete current[path[path.length - 1] as string];
 };
 
+type CompiledValidators = {
+  readonly partial: ReturnType<typeof compileTrustedSchema>;
+  readonly final: ReturnType<typeof compileTrustedSchema>;
+};
+
+let productionValidators: CompiledValidators | undefined;
+
+const validatorsFor = (catalog: ConfigCatalog): CompiledValidators => {
+  if (catalog !== PRODUCTION_CATALOG) {
+    return {
+      partial: compileTrustedSchema(catalog, true),
+      final: compileTrustedSchema(catalog, false),
+    };
+  }
+  if (productionValidators === undefined) {
+    productionValidators = {
+      partial: compileTrustedSchema(catalog, true),
+      final: compileTrustedSchema(catalog, false),
+    };
+  }
+  return productionValidators;
+};
+
 const toRaw = (raw: string, field: CatalogField): unknown => {
   if (field.nullable && raw === "null") return null;
   if (field.type === "string") return raw;
@@ -319,8 +342,7 @@ export function resolveConfig(
       return fail("config.value.invalid", "defaults");
     }
   }
-  const partial = compileTrustedSchema(catalog, true);
-  const final = compileTrustedSchema(catalog, false);
+  const { partial, final } = validatorsFor(catalog);
   const origins: Record<string, ConfigOrigin> = {};
   const values: Record<string, unknown> = {};
   const warnings: ConfigWarning[] = [];

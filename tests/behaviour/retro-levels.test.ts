@@ -150,6 +150,30 @@ describe("TC-RETRO-059 omitted level defaults to change and the locked surface h
     expect(explicit.exitCode).toBe(0);
   });
 
+  test("report accepts the window level while collect keeps the owning-story refusal", async () => {
+    const fixture = makeRetroDir("level-window-report");
+    const report = await runRetro(["retro", "report", "--level", "window", "--json"], fixture, {
+      report: {
+        nowMs: Date.parse("2026-12-16T12:00:00.000Z"),
+        readHeldLandings: () => ({ ok: true, records: [] }),
+      },
+    });
+    expect(report.exitCode).toBe(0);
+    expect(report.data).toMatchObject({
+      level: "window",
+      heldLandings: [],
+      heldLandingsOmitted: 0,
+    });
+    expect(fixture.auditQueries).toEqual([]);
+    expect(fixture.stateFamilyReads).toEqual([]);
+    expect(fixture.noteReads).toEqual([]);
+
+    const collect = await runRetro(["retro", "collect", "--level", "window", "--json"], fixture);
+    expect(collect.exitCode).toBe(1);
+    expect(codeOf(collect.error)).toBe("input.value.rejected");
+    expect(collect.stderr).toContain("owning story");
+  });
+
   test("--json is accepted globally and --ref is not on the locked surface", async () => {
     const { fixture } = await seedCollected("level-json");
     const stated = await runRetro(["retro", "report", "--level", "change", "--json"], fixture);

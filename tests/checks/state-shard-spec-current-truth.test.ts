@@ -5,7 +5,7 @@
  *
  * The assertions read the committed pages: the state-layer, resident-daemon,
  * event-taxonomy and non-functional pages and the `state` command reference
- * name the shard layout, the total 62-kind routing, the document-family rule,
+ * name the shard layout, the total 63-kind routing, the document-family rule,
  * the 16,777,216-byte seal and its manifest, the derived base, the selectable
  * `state verify`, the restore, the closeout/reopen behaviour and the one-time
  * split with its dual-run gate. No reconciled page keeps a sentence this
@@ -44,12 +44,12 @@ const FALSIFIED: readonly { readonly page: string; readonly pattern: RegExp }[] 
 ];
 
 describe("PH-05 the current truth states the delivered shard container and retention", () => {
-  test("the state-layer page names the shard layout, the 62-kind routing and the document families", () => {
+  test("the state-layer page names the shard layout, the 63-kind routing and the document families", () => {
     expectTokens(STATE_LAYER, read(STATE_LAYER), [
       "<root>/changes/<canonicalRef>/",
       "repository group store",
-      "62 delivered",
-      "14 change-shard kinds",
+      "63 delivered",
+      "15 change-shard kinds",
       "46 group-store kinds",
       "state.salvage",
       "document:phase-state.<REF>.json",
@@ -107,7 +107,7 @@ describe("PH-05 the current truth states the delivered shard container and reten
 
   test("the event-taxonomy page names the shard homes of the state kinds it observes", () => {
     expectTokens(EVENT_TAXONOMY, read(EVENT_TAXONOMY), [
-      "62 delivered kinds",
+      "63 delivered kinds",
       "repository group store",
       "phase.transition",
       "change shard",

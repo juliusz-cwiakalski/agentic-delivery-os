@@ -77,6 +77,7 @@ describe("TC-ACTION-020 the actions surface is additive under the kept identity"
       BOARD_MAX_LANES,
       BOARD_MAX_PARKED,
       BOARD_MAX_ACTIONS,
+      BOARD_MAX_HELD,
       BOARD_SECTION_DROP_ORDER,
       BOARD_SECTION_ORDER,
       BOARD_SCHEMA_VERSION,
@@ -87,11 +88,27 @@ describe("TC-ACTION-020 the actions surface is additive under the kept identity"
     expect(BOARD_MAX_ASKS).toBe(8);
     expect(BOARD_MAX_PARKED).toBe(8);
     expect(BOARD_MAX_ACTIONS).toBe(8);
-    expect([...BOARD_SECTION_ORDER]).toEqual(["lanes", "gates", "asks", "actions", "parked"]);
-    expect([...BOARD_SECTION_DROP_ORDER]).toEqual(["parked", "asks", "actions", "lanes", "gates"]);
-    // The four delivered sections keep their relative order and the new
-    // section never displaces them.
-    const delivered = BOARD_SECTION_ORDER.filter((section) => section !== "actions");
+    expect([...BOARD_SECTION_ORDER]).toEqual([
+      "lanes",
+      "held",
+      "gates",
+      "asks",
+      "actions",
+      "parked",
+    ]);
+    expect([...BOARD_SECTION_DROP_ORDER]).toEqual([
+      "parked",
+      "asks",
+      "actions",
+      "lanes",
+      "held",
+      "gates",
+    ]);
+    // The delivered sections keep their relative order and the new sections
+    // never displace them.
+    const deliveredWithoutHeld = BOARD_SECTION_ORDER.filter((section) => section !== "held");
+    const delivered = deliveredWithoutHeld.filter((section) => section !== "actions");
     expect(delivered).toEqual(["lanes", "gates", "asks", "parked"]);
+    expect(BOARD_MAX_HELD).toBe(8);
   });
 });
