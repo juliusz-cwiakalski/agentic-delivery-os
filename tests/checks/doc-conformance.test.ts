@@ -6730,3 +6730,216 @@ describe("GH-576 TC-08 the current truth states front-matter resolution and the 
     ).toContain("does not name exactly the five fixed-group packages");
   });
 });
+
+/**
+ * GH-581 TC-06 — the reconciled lifecycle guide, spec pages and m6 command
+ * reference pages state the delivery-completion static check gate: the
+ * production default real-spawn runner over the default four cheap checks or a
+ * contract's restricted `work.staticChecks` subset under a 180 000 ms budget,
+ * the bounded redacted `verify.gates.failed` refusal naming the check, failing
+ * file and tail and routing back to the coder, the fail-closed
+ * `verify.gates.unavailable` absent seam, the no-full-battery limit, the coder
+ * one-line rule and the unchanged quality gates, gate tiers and gate sets.
+ */
+type Gh581Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH581_PAGES = [
+  "doc/guides/change-lifecycle.md",
+  "doc/spec/features/feature-contract.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-delivery-lifecycle.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-agents-and-commands.md",
+  "doc/spec/features/feature-command-policy.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
+] as const;
+
+const GH581_ROWS: readonly Gh581Row[] = [
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      "At delivery completion, `workflow next <workItemRef>` runs the repository's static checks before review through the production default runner",
+      "`pnpm lint`, `pnpm format:check`, `pnpm check:boundaries` and new-code naming",
+      "or the ordered subset the contract cites in `work.staticChecks` from those same four cheap checks, sharing a 180 000 ms total budget",
+      "A failure or timeout stops the lane before review with `verify.gates.failed` naming the check, the failing file when reported and a redacted output tail of at most 512 characters",
+      "routes the refusal back to `@coder` to fix and re-run `workflow next`",
+      "an absent static-check runner seam fails closed with `verify.gates.unavailable`",
+      "never runs `pnpm check` or a whole-repository `bun test`",
+      "the full battery and the quality gates phase stay after review unchanged",
+      "Review starts only after the delivery completion's static checks are clean",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-contract.md",
+    required: [
+      "the optional additive `work.staticChecks` citation restricted to the four cheap static checks that resolves tool-origin `GATE_STEP_TABLE` vectors outside the authored-command policy",
+      "leaves an absent field on the default four with no migration",
+      "default four `DELIVERY_STATIC_CHECK_IDS` apply",
+      "Existing contracts without the field re-emit byte-identically and no migration runs",
+      "refused `change.schema.invalid` at `work.staticChecks` or `work.staticChecks[i]`",
+      "including `typecheck`, `test-structure` and `test`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      "the production default runner — a real-spawn runner that starts each `GATE_STEP_TABLE` argv vector as a child process in the repository cwd",
+      "the default four cheap checks (`pnpm lint`, `pnpm format:check`, `pnpm check:boundaries` and `bun run scripts/checks/new-code-naming.ts`)",
+      "ordered unique subset the contract cites in `work.staticChecks` from those same four",
+      "share a 180 000 ms total wall-clock budget (`DELIVERY_STATIC_CHECK_BUDGET_MS` `180_000`)",
+      "returns the existing `verify.gates.failed` refusal naming the check identifier, the failing repository-relative file when reported (never invented when absent) and a redacted output tail of at most 512 characters",
+      "appends no completion event and commits nothing",
+      "An absent static-check runner seam fails closed with `verify.gates.unavailable`",
+      "never run `pnpm check` or a whole-repository `bun test`, append no `gate.outcome` event, add no gate set",
+      "run in neither `step done` nor the `review` or `gates` states",
+      "full battery and the quality gates phase stay after review unchanged",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-delivery-lifecycle.md",
+    required: [
+      "Pre-review static check gate at delivery completion",
+      "production default real-spawn runner",
+      "ordered unique subset a contract cites in the optional additive `work.staticChecks` field from those same four (no migration; an absent field runs the default four)",
+      "shared 180 000 ms total budget",
+      "stops the lane before review with `verify.gates.failed` naming the check identifier, the reported failing repository-relative file and a bounded redacted output tail of at most 512 characters",
+      "routes the refusal back to `@coder` to fix and re-run `workflow next`",
+      "absent static-check runner seam fails closed with `verify.gates.unavailable`",
+      "never runs `pnpm check` or a whole-repository `bun test`",
+      "quality gates phase, gate tiers, gate sets, CI and the full battery stay after review unchanged",
+      "`step done` runs no static check",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    required: [
+      "Pre-review static checks at delivery completion",
+      "production default real-spawn runner (each `GATE_STEP_TABLE` argv vector started as a real child in the repository cwd)",
+      "default set is the four cheap checks `pnpm lint`, `pnpm format:check`, `pnpm check:boundaries` and `bun run scripts/checks/new-code-naming.ts`",
+      "ordered unique subset the contract cites in the optional additive `work.staticChecks` field from those same four, with no migration",
+      "shared 180 000 ms total budget",
+      "`verify.gates.failed` naming the check, the reported failing file and a bounded redacted output tail of at most 512 characters",
+      "routes back to `@coder` to fix and re-run `workflow next`",
+      "absent static-check runner seam fails closed `verify.gates.unavailable`",
+      "never runs `pnpm check` or a whole-repository `bun test`, appends no `gate.outcome`, and adds no gate set",
+      "quality gates phase, the fast and full gate tiers, the gate-set identities, CI and the full battery stay after review unchanged",
+      "`verify gates` and `work.staticChecks` resolve tool-origin `GATE_STEP_TABLE` vectors outside the authored-command policy",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-agents-and-commands.md",
+    required: [
+      "Delivery static-check rule in the coder definition",
+      "repository's static checks run at the end of the delivery phase before review when `workflow next` completes delivery",
+      "a failure stops the lane naming the check and the file",
+      "full battery stays in the gates state and belongs to `@runner`",
+      "generated `.ados-claude/agents/coder.md` plugin carries the same line verbatim",
+      "regenerating the plugin with `scripts/build-claude-plugin.sh` changes no byte",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-command-policy.md",
+    required: [
+      "verify gates` and a contract's `work.staticChecks` citation resolve tool-origin `GATE_STEP_TABLE` argument-vector entries outside the authored-command policy",
+      "never raise `change.command.not-allowed` and are not collected as authored commands",
+      "delivery-completion static checks run only at the `workflow next` delivery boundary and never in `step done`",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    required: [
+      "When the state's guard passes, the state is not already complete, and at `delivery` the delivery static checks are clean, the command records exactly one completion",
+      "production default runner, which starts each `GATE_STEP_TABLE` argv vector as a real child process in the repository cwd",
+      "default set is `pnpm lint`, `pnpm format:check`, `pnpm check:boundaries` and `bun run scripts/checks/new-code-naming.ts`",
+      "ordered unique subset a contract cites in the optional additive `work.staticChecks` field from those same four cheap checks (no migration)",
+      "shared 180 000 ms total budget",
+      "a failing check or timeout records no completion, stops before review and returns `verify.gates.failed` naming the check, the reported failing file and a bounded redacted output tail of at most 512 characters, routing back to the coder to fix and re-run `workflow next`",
+      "absent static-check runner seam fails closed with `verify.gates.unavailable` and records no completion",
+      "never runs `pnpm check` or a whole-repository `bun test` and appends no `gate.outcome`",
+      "full battery and the quality gates phase stay after review unchanged",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
+    required: [
+      "`work.staticChecks` is an optional additive ordered array of unique cheap static check identifiers",
+      "drawn only from `lint`, `format:check`, `check:boundaries` and `new-code-naming`",
+      "replaces the four-check default set run at delivery completion before review",
+      "When the field is absent the default four apply",
+      "existing contracts without the field re-emit byte-identically with no migration",
+      "resolves to its tool-origin `GATE_STEP_TABLE` argv vector outside the authored-command policy",
+      "never raises `change.command.not-allowed` and is not collected as an authored command",
+      "including `typecheck`, `test-structure` and `test` is refused `change.schema.invalid` at `work.staticChecks` or `work.staticChecks[i]`",
+    ],
+  },
+];
+
+export const gh581Violations = (
+  rows: readonly Gh581Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH581_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-581 page set is not the declared nine static-check pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-581 TC-06 the current truth states the delivery-completion static check gate", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the nine declared pages state the static check gate, citation, coder rule and unchanged quality gates", () => {
+    expect(gh581Violations(GH581_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh581Violations(GH581_ROWS.slice(0, 8), pageText).join("\n")).toContain(
+      "is not the declared nine static-check pages",
+    );
+    const failures: string[] = [];
+    for (const row of GH581_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh581Violations(GH581_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the command-policy page states the tool-origin GATE_STEP_TABLE exemption for work.staticChecks and verify gates", () => {
+    const policy = flatDocText(read("doc/spec/features/feature-command-policy.md"));
+    expect(policy).toContain("verify gates` and a contract's `work.staticChecks` citation resolve tool-origin `GATE_STEP_TABLE`");
+    expect(policy).toContain("outside the authored-command policy");
+  });
+});

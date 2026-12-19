@@ -62,9 +62,24 @@ same nine states until the capsule events are the only source.
 - `workflow next <ref>` prints the state, the phase, the step, the agent, the
   bundle command and the guards. When the state needs judgment, it names the
   question and the options instead of pretending a mechanical answer. When the
-  state's guard passes and the state is not already complete, the command records
-  exactly one completion, commits the event log and prints the state that now
-  stands.
+  state's guard passes, the state is not already complete, and at `delivery` the
+  delivery static checks are clean, the command records exactly one completion,
+  commits the event log and prints the state that now stands.
+  At `delivery` completion, before review, the command runs the repository's
+  static checks through the production default runner, which starts each
+  `GATE_STEP_TABLE` argv vector as a real child process in the repository cwd:
+  the default set is `pnpm lint`, `pnpm format:check`, `pnpm check:boundaries`
+  and `bun run scripts/checks/new-code-naming.ts`, or the ordered unique subset
+  a contract cites in the optional additive `work.staticChecks` field from
+  those same four cheap checks (no migration). The checks run sequentially under
+  a shared 180 000 ms total budget; a failing check or timeout records no
+  completion, stops before review and returns `verify.gates.failed` naming the
+  check, the reported failing file and a bounded redacted output tail of at most
+  512 characters, routing back to the coder to fix and re-run `workflow next`.
+  An absent static-check runner seam fails closed with
+  `verify.gates.unavailable` and records no completion. A clean set never runs
+  `pnpm check` or a whole-repository `bun test` and appends no `gate.outcome`;
+  the full battery and the quality gates phase stay after review unchanged.
 - `workflow reopen <ref> <state> --reason <...>` appends one `phase.transition`
   event with operation `reopen`, records the reason in the landing commit's body
   and prints the reopened state and the next allowed command.
@@ -79,7 +94,10 @@ Each state's exit guard is a set of named facts, including `flagsConfirmed` and
 `preflightPassed` and `flagsConfirmed`; `dod` requires `gatesGreen`,
 `criteriaProved`, `docsReconciled`, `findingsClosed` and `ownerGatesCleared`;
 `pr` requires `definitionOfDoneMet`, `requestOpen` and `ownerGatesCleared`. A
-red or unknown guard records nothing.
+red or unknown guard records nothing. At `delivery` completion only a clean
+static check set lets the state complete; a failing check or timeout records no
+completion and routes the refusal back to the coder, and an absent static-check
+runner seam fails closed `verify.gates.unavailable`.
 
 A recorded completion is durable and is cleared by `workflow reopen` or the one late flag-confirmation reopen below.
 `workflow next` never re-runs the check: at `preflight` it completes over
