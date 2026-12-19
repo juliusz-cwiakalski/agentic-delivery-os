@@ -242,6 +242,8 @@ export type CommandReviewerRecord = {
   readonly exitCode?: number;
   readonly result: string;
   readonly decisionId: string;
+  /** The measured run duration in milliseconds; absent on a caller-supplied record. */
+  readonly durationMs?: number;
 };
 
 /** The reviewer's bundle: every command the tool ran, with its origin and result. */

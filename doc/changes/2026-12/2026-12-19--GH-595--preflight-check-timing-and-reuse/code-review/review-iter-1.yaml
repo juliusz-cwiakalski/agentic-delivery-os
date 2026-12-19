@@ -1,0 +1,220 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-595
+branch: fix/GH-595/preflight-check-timing-and-reuse
+status: FAIL
+round_verdict: fail
+merge_candidate: b06c301c833fc35cffe6e57b26719346334ceffa
+merge_base: 9ac2460e1d50a77bc945fa6720bd9240694965f0
+contract_revision: 9
+shape: phased
+flags: [thin-coverage, irreversible]
+summary: >-
+  The timing, bounded per-check reuse and bounded concurrent cited commands are delivered as the contract describes: all
+  twelve plan steps are recorded, every diff path is declared at revision 9, the four pages and the five-package changeset
+  are reconciled, and the seven runnable proofs are fresh PASS on the merge candidate. Two material defects reproduce on the
+  production binary. An invalid declared cap is not refused as config.value.invalid at the command envelope (it degrades to
+  fallback.internal, exit 2) and records an all-skipped gate outcome that both recorded-outcome guards read as passing
+  (RFIND-20). The literals reuse key omits inputs the literal search reads, including the run's own .local cache file, so the
+  stated warm-equals-fresh invariant is false in production (RFIND-21). The round fails and the change returns to delivery
+  and to the contract author.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 5
+  low: 1
+  info: 0
+spec_compliance: FAIL
+spec_compliance_detail:
+  AC-01: PASS - PROOF-01 fresh PASS on b06c301c8; exact stepping-clock deltas [10,10,50,10,10,10,10,10] and [20,20] asserted and rendered.
+  AC-02: FAIL - PROOF-02 and PROOF-09 fresh PASS, but the whole-report equality they claim is false in production for report.literals (RFIND-21); reuse itself, zero reader calls, pass-only caching and the lifecycle carve-out are proven.
+  AC-03: FAIL - the cap, order, default 2, non-default cap and schema-layer refusal are proven at the domain; an invalid declared numeric cap is not refused config.value.invalid at the envelope and leaves an admitting record (RFIND-20); production wiring of a declared cap is untested (RFIND-24).
+  AC-04: OPEN - the cold-cache record exists in pm-notes and matches the local raw sample file (p95 10973.764 ms excluding cited commands); the host was not idle and PROOF-05 is the PM's verification and waiver at dod (RFIND-22).
+  AC-05: OPEN - PROOF-06 fresh PASS, cited and adjacent suites green, lint/format/typecheck/boundaries green on the merge candidate; no single green ts-aggregate run is recorded on the final head (RFIND-25).
+  AC-06: PASS - PROOF-08 fresh PASS (128 tests); four pages and changeset reconciled; no contract schema, event payload, command policy allowlist or CI workflow change in the diff.
+plan_compliance: PASS
+plan_compliance_detail:
+  plan_artifact: yaml:chg-GH-595-contract.yaml (plan validate: valid, tier full, readyForDevelopment true)
+  phases: PH-01 (3 steps), PH-02 (4), PH-03 (2), PH-04 (3); every declared step has a step.done event (capsule sequences 90, 95-100, 103-104, 106-108).
+  evidence: pm-notes carry a notes entry per phase naming the phase commit and the test result; the PH-04 entry honestly records the aggregate gate's one load-timeout failure.
+  scope: all 28 changed paths are declared at contract revision 9; the post-hoc path-sync added packages/cli/src/production.ts and the two baseline fixtures to PH-04 before their steps were recorded done. No path outside the declared phases. No .github/workflows, test-configuration, .jaiship/config.yaml or .opencode edit.
+  gaps: none (OPEN_PHASES, EVIDENCE_MISSING and SCOPE_DEVIATION all empty).
+watchlist:
+  touches: 10 (4 import, 4 test, 2 fixture import); all inside declared phase paths.
+  owner_gate: none - ownerGateRequired false; no CI workflow or test-configuration path touched.
+obligations:
+  PROOF-01: {status: PASS, leg: candidate, command: "bun test tests/behaviour/preflight-commands.test.ts", counts: "3/3", evidence: 0366b7d451426a38}
+  PROOF-02: {status: PASS, leg: candidate, command: "bun test tests/behaviour/preflight-citations.test.ts", counts: "6/6", evidence: a1ce91cd00d9305e}
+  PROOF-03: {status: PASS, leg: candidate, command: "bun test tests/behaviour/preflight-commands.test.ts", counts: "3/3", evidence: a91eaa4be472b948}
+  PROOF-04: {status: PASS, leg: candidate, command: "bun test tests/checks/contract-performance.test.ts", counts: "2/2", evidence: ad580c550fa4b8e3}
+  PROOF-05: {status: "manual - not runnable; PM verifies the pm-notes record and waives at dod", leg: na}
+  PROOF-06: {status: PASS, leg: candidate, command: "bun test tests/behaviour/preflight-pass.test.ts", counts: "9/9", evidence: 6650259e765367b7}
+  PROOF-07: {status: "not runnable per id - refused: the obligation cites the repository gate ts-aggregate, which is not a policy vector; the phase-9 runner records it", leg: na}
+  PROOF-08: {status: PASS, leg: candidate, command: "bun test tests/checks/doc-conformance.test.ts", counts: "128/128", evidence: a81f7d53dbd6e6ce}
+  PROOF-09: {status: PASS, leg: candidate, command: "bun test tests/structure/contract-production-composition.test.ts", counts: "39/39", evidence: 06da4cae8d914562}
+  base_acceptance_leg: "refused - no obligation matches leg base scope acceptance (the contract declares no acceptance obligations)"
+  mutation: "refused for PROOF-01/02/03 (test-method obligations carry no command slot) and not meaningful elsewhere; the repository default fault set targets an unrelated file (RFIND-26)"
+findings:
+  - id: F-1
+    rfind: RFIND-20
+    severity: high
+    confidence: high
+    materiality: material
+    category: correctness
+    location: packages/core/src/domain/preflight.ts:704
+    message: >-
+      An invalid declared concurrency cap is not refused as documented at the command surface and leaves an admitting record.
+      invalidConfigRefusal returns config.value.invalid with all eight checks skipped; the unchanged handler shapes it as kind
+      change, classifyDomainKind throws because the code is registered under kind config, and production answers
+      fallback.internal (exit 2, platform, "The failure could not be classified.") while runTarget still appends the
+      all-skipped gate.outcome that recordedAdmissionDecision and the workflow preflightPassed guard read as passing.
+    reproduction: >-
+      dist/jaiship (build 779bbfb) in a throwaway repository: verify.preflight-max-concurrent-commands 0 and 2.5 give exit 2
+      fallback.internal with recorded gate verdicts all skipped and step done admission {ok:true}; declared 3 and absent
+      classify normally. The same three observations reproduce through the command definition on the harness.
+    suggestion: >-
+      Classify the refusal with the code's registered kind (or let the domain emit it so the handler classifies it), record a
+      non-admitting gate outcome when no check ran because the configuration was refused, and add a production-shape case for
+      an invalid declared cap. packages/cli/src/commands/preflight.ts is a read-only plan path today.
+    cites: [AC-03, DEC-03, PROOF-03]
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-21
+    severity: high
+    confidence: high
+    materiality: material
+    category: spec-compliance
+    location: packages/core/src/domain/preflight.ts:1461
+    message: >-
+      The literals reuse key omits inputs the check reads. searchLiteral walks doc/** including the live change folder and the
+      run's own .local/preflight-check-cache.json, while the fingerprint excludes the change folder and .local/** and the
+      projection is declared paths only, so a reused literals result differs from a fresh one and AC-02, DEC-07 and four
+      reconciled pages state an equality the product does not hold.
+    reproduction: >-
+      dist/jaiship: fresh run without the cache file reports 25 occurrences; a warm run at the same inputs replays 25; a fresh
+      run at the same contract and tree with the cache file present reports 49, the cache listed as a documentation occurrence
+      of every changed literal. TC-02 and TC-07 compare a warm run only with the earlier cold run, so both proofs pass.
+    suggestion: >-
+      Decide in the contract what the literal search reads under the change folder (the ticket scopes the check's logic out),
+      then key or exclude accordingly and add a warm-versus-fresh-at-the-same-inputs assertion to TC-02 and TC-07.
+    escalation: {flag: contract, role: pm, addOns: ["the pre-code reader (due delivery)", "a consumer check (due gates)"], nextCommand: "contract classify GH-595 --confirm contract --role pm"}
+    cites: [AC-02, DEC-02, DEC-07, PROOF-02, PROOF-09]
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-22
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: spec-compliance
+    location: doc/changes/2026-12/2026-12-19--GH-595--preflight-check-timing-and-reuse/chg-GH-595-pm-notes.yaml:1
+    message: >-
+      The recorded PROOF-05 measurement does not meet the idle-host condition and its raw evidence is git-ignored scratch; it is
+      recorded honestly (load 8.03 to 9.30 on 16 CPUs, six peer lanes) and matches the local raw sample file. The cited
+      commands are three git diff vectors totalling 45 to 67 ms, so the record does not speak to the cited-command wall time.
+    suggestion: >-
+      The PM verifies the record at dod; carry the non-idle and cheap-citation caveats in the PR posting, or take one idle
+      sample before the waiver.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-23
+    severity: medium
+    confidence: medium
+    materiality: useful
+    category: design
+    location: packages/core/src/domain/preflight.ts:1498
+    message: >-
+      The never-reuse rule for the commands check is keyed on vector text only; a cited suite that reads the live doc/changes
+      tree without naming the folder would replay a stale commands pass across lifecycle appends. No cited command in this
+      contract does, so nothing is falsified today.
+    suggestion: >-
+      A follow-up decides whether implicit readers disable commands reuse or a reused commands entry gets a bounded age.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-24
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: coverage
+    location: packages/cli/src/production.ts:5313
+    message: >-
+      No test exercises the concurrency cap through the production composition; a regression that hard-codes 2 passes every
+      suite, and the same untested command seam let the misclassified cap refusal escape.
+    suggestion: >-
+      Add one production-shape case asserting a declared cap reaches the runtime and an invalid declared cap is classified
+      config.value.invalid with a non-admitting gate.outcome.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-25
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: process
+    location: package.json:1
+    message: >-
+      No single green ts-aggregate run is recorded on the merge candidate; the only full run stopped at one 60 s load timeout
+      and the reviewer cannot record the gate per id. TC-PRIVACY-020 in tests/checks/privacy-literals.test.ts reproduces the
+      same class at its 5 s bound under load.
+    suggestion: >-
+      The phase-9 runner records one green pnpm check on the final head before the PR; the two load-sensitive bounds need a
+      tracking ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-26
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: process
+    location: packages/core/src/domain/obligation-mutate.ts:216
+    message: >-
+      jaiship obligation mutate cannot target test-method obligations although obligation run resolves them; every runnable
+      proof here is test-method, so the reviewer's removal mutation was refused. Outside this change's scope; no tracking
+      ticket found.
+    suggestion: >-
+      File a ticket so mutate resolves a method test obligation the way resolveObligationRunCommand does.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    rfind: RFIND-27
+    severity: low
+    confidence: high
+    materiality: cosmetic
+    category: correctness
+    location: packages/core/src/domain/preflight.ts:858
+    message: >-
+      When runtime.runCommand rejects, the sibling worker keeps pulling and spawning the remaining citations unobserved,
+      where the base sequential loop stopped at the first throw. Not reachable with the delivered runner today.
+    suggestion: >-
+      A worker stops pulling after a first rejection.
+    suppressed: false
+    published_url: null
+    published_at: null
+test_coverage_gaps:
+  - No production-shape test for a declared non-default cap or for an invalid declared cap at the command envelope (RFIND-24).
+  - TC-02 and TC-07 never compare a warm run with a fresh re-run at the same inputs (RFIND-21).
+  - The never-reuse needles for the folder base name and the contract file name are redundant belt-and-braces that no test exercises; no action required.
+open_items: []
+blockers: []
+reviewed_at: 2026-12-19T09:22:00Z
+next_step: RETURN_TO_DELIVERY
+remediation: >-
+  RFIND-20 returns the change to delivery through the PM (jaiship workflow reopen GH-595 delivery --reason RFIND-20) and rides
+  a declared plan step. RFIND-21 is a revision request the PM hands to @contract-author (jaiship contract revise GH-595
+  --reason <text> --from-file <form> --role contract-author); its escalation is the PM's act through jaiship contract classify
+  GH-595 --confirm contract --role pm and is not applied here. RFIND-22/23 route to the contract author, RFIND-24/27 to the
+  coder, RFIND-25/26 to the PM as typed commands or open items. A second review round is earned by the two material findings
+  and must be requested through jaiship review rounds allowed GH-595 --reader reviewer --round 2 before it starts.
+evidence_log: tmp/code-review/fix/GH-595/preflight-check-timing-and-reuse/review-r1.log

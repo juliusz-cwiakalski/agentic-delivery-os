@@ -79,6 +79,9 @@ export const PRODUCTION_DEFAULTS = {
     "gate-freshness": 1800,
     "held-landing-budget": 1800,
   },
+  verify: {
+    "preflight-max-concurrent-commands": 2,
+  },
   harness: {
     kind: "opencode",
     mode: "per-invocation-private-server",
