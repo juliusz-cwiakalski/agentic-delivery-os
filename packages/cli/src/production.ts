@@ -12487,7 +12487,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // worktree facts. The evaluation itself remains the single authority.
         const recordedLint = recordedPathOnlyLintOutcome({
           events: events.events,
-          gateSet: "change.lint.v1",
+          gateSet: LINT_CHANGE_GATE_SET,
           pathReasons: ["change.paths.unmodified", "change.paths.out-of-scope"],
         });
         if (recordedLint.status !== "path-only") return false;
