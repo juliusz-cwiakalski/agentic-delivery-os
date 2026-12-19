@@ -15,25 +15,50 @@
  * refuses every second lane at the numeric cap.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { nodePmNotesFileSystemFacts } from "../../packages/adapters/src/file/index";
 import { readLiveDeclaredScope } from "../../packages/cli/src/edge";
-import type { PlanDocument, PlanScope } from "../../packages/core/src/contracts";
+import { type CliStreams, runCli } from "../../packages/cli/src/index";
+import {
+  createProductionComposer,
+  type ProductionCompositionFacts,
+} from "../../packages/cli/src/production";
+import { appendDispatchLane } from "../../packages/core/src/app/dispatch-ledger";
 import {
   claimDispatchLease,
   claimQueueLease,
   declareQueueEntry,
+  queueLaneLeaseRecordKey,
   readActiveLeases,
   readQueueLeases,
+  resolveDispatchLane,
 } from "../../packages/core/src/app/index";
+import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
+import {
+  type BrandIdentity,
+  DISPATCH_LANE_PAYLOAD_SCHEMA,
+  type DispatchLaneRecord,
+  type PlanDocument,
+  type PlanScope,
+  type StateStorePort,
+} from "../../packages/core/src/contracts";
 import { computePlanOverlap } from "../../packages/core/src/domain/plan-overlap";
+import {
+  createNodeStateEdge,
+  createSingleStateStore,
+  STATE_SCHEMA_VERSION,
+} from "../../packages/core/src/state/index";
 import {
   CHANGE_REF,
   CONTRACT_V1,
   createHarness as createWriteHarness,
   invoke as invokeWrite,
 } from "../fixtures/contract/write/harness";
+import { createParityHarness, readableParityTransport } from "../fixtures/dispatch/parity/harness";
+import { createGuardedRunner } from "../fixtures/dispatch/parity/process-runner";
+import { cloneScopeFor } from "../fixtures/projects/state-scope";
+import { writeProviderProfilesConfig } from "../fixtures/queue/production/harness";
 import { makeAuditStore, makeTempRoot, removeRoot } from "../fixtures/state/harness";
 
 const NOW_ISO = "2026-11-28T10:00:00Z";
@@ -584,3 +609,1127 @@ describe("AC-03 the pre-fence live-scope reader fails closed on an absent source
     }
   });
 });
+
+/* ------------------------------------------------------------------------- */
+/* GH-585 — resuming parked lanes on the offline state path.                 */
+/* ------------------------------------------------------------------------- */
+
+const GH585_TTL_MS = 90_000;
+
+type Gh585DelayCall = { readonly ms: number; readonly reason: string };
+
+const gh585RecordOf = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+const gh585StateFailureRead = (code: "state.store.torn" | "state.lock.busy") => ({
+  ok: false as const,
+  error: {
+    kind: "state" as const,
+    code,
+    consequence: "not_landed" as const,
+    location: { path: "ledger.jsonl" },
+  },
+});
+
+const gh585WrapReadRecords = (
+  base: StateStorePort,
+  failFor: (
+    callIndex: number,
+    prefix: string | undefined,
+  ) => "state.store.torn" | "state.lock.busy" | undefined,
+): { readonly store: StateStorePort; readonly calls: () => number } => {
+  let calls = 0;
+  const store = {
+    ...base,
+    readRecords: (prefix?: string) => {
+      calls += 1;
+      const code = failFor(calls, prefix);
+      if (code !== undefined) return gh585StateFailureRead(code);
+      return base.readRecords(prefix);
+    },
+  } as StateStorePort;
+  return { store, calls: () => calls };
+};
+
+const gh585RawRecordCount = (store: StateStorePort): number => {
+  const read = store.readRecords();
+  if (!read.ok) throw new Error(`raw record read failed: ${read.error.code}`);
+  return read.value.records.length;
+};
+
+const gh585LeasesFor = (store: StateStorePort, ref?: string) => {
+  const read = readQueueLeases(store);
+  if (!read.ok) throw new Error(`lease read failed: ${read.code}`);
+  return ref === undefined ? read.records : read.records.filter((lease) => lease.ref === ref);
+};
+
+const gh585AppendRaw = (
+  store: StateStorePort,
+  fenceToken: string,
+  kind: string,
+  recordKey: string,
+  payload: unknown,
+): void => {
+  const acquired = store.acquireFence(fenceToken);
+  expect(acquired.ok).toBe(true);
+  if (!acquired.ok) return;
+  try {
+    const appended = store.append(acquired.value.handle, {
+      kind,
+      recordKey,
+      payload: payload as never,
+    });
+    expect(appended.ok).toBe(true);
+  } finally {
+    store.releaseFence(acquired.value.handle);
+  }
+};
+
+const gh585SeedMalformedLease = (
+  store: StateStorePort,
+  ref: string,
+  variant: "invalid-payload" | "wrong-kind",
+): void => {
+  const key = queueLaneLeaseRecordKey(REPO, ref);
+  if (variant === "invalid-payload") {
+    gh585AppendRaw(store, `seed-bad-lease-${ref}`, "queue.lease", key, {
+      schema: "delivery.queue.lease.v1",
+    });
+    return;
+  }
+  gh585AppendRaw(store, `seed-wrong-kind-lease-${ref}`, "queue.entry", key, {
+    schema: "delivery.queue.entry.v1",
+    ref,
+  });
+};
+
+const gh585Claim = (
+  store: Store,
+  ref: string,
+  options: {
+    readonly cap?: number;
+    readonly offsetMs?: number;
+    readonly resume?: boolean;
+    readonly declaredScope?: DeclaredScopeInput;
+    readonly holder?: string;
+    readonly noRenewal?: boolean;
+  } = {},
+) => {
+  const offsetMs = options.offsetMs ?? 0;
+  const lane = {
+    maxConcurrentLanes: options.cap ?? 2,
+    minPaidBalancePerLane: 0,
+    ...(options.resume === undefined ? {} : { resume: options.resume }),
+  };
+  return claimQueueLease(store, {
+    ref,
+    holder: options.holder ?? "dispatch",
+    runner: options.holder ?? "dispatch",
+    weightClass: "standard",
+    nowIso: new Date(NOW_MS + offsetMs).toISOString(),
+    nowMs: NOW_MS + offsetMs,
+    fenceToken: `gh585-claim-${ref}-${String(offsetMs)}-${options.holder ?? "dispatch"}`,
+    ...(options.noRenewal === undefined ? {} : { noRenewal: options.noRenewal }),
+    lane,
+    ...(options.declaredScope === undefined ? {} : { declaredScope: options.declaredScope }),
+  });
+};
+
+const gh585DispatchClaim = async (
+  store: StateStorePort,
+  ref: string,
+  options: {
+    readonly cap?: number;
+    readonly offsetMs?: number;
+    readonly resume?: boolean;
+    readonly declaredScope?: DeclaredScopeInput;
+    readonly delay?: (ms: number, reason: string) => Promise<void>;
+    readonly ttlMs?: number;
+    readonly fenceToken?: string;
+  } = {},
+) => {
+  const offsetMs = options.offsetMs ?? 0;
+  return claimDispatchLease(store, {
+    ref,
+    nowIso: () => new Date(NOW_MS + offsetMs).toISOString(),
+    nowMs: () => NOW_MS + offsetMs,
+    fenceToken: options.fenceToken ?? `gh585-dispatch-${ref}-${String(offsetMs)}`,
+    ...(options.ttlMs === undefined ? {} : { ttlMs: options.ttlMs }),
+    ...(options.delay === undefined ? {} : { delay: options.delay as never }),
+    lane: {
+      maxConcurrentLanes: options.cap ?? 2,
+      minPaidBalancePerLane: 0,
+      ...(options.resume === undefined ? {} : { resume: options.resume }),
+    },
+    ...(options.declaredScope === undefined ? {} : { declaredScope: options.declaredScope }),
+  });
+};
+
+const gh585InternalRetryableSignal = (outcome: unknown): boolean => {
+  const record = gh585RecordOf(outcome);
+  const serialized = JSON.stringify(outcome ?? {});
+  if (record.ok !== false) return false;
+  const kind = String(record.kind ?? "");
+  const code = String(record.code ?? "");
+  if (kind === "queue" && code.startsWith("queue.")) return false;
+  if (code === "fallback.internal" || code === "state.store.torn") return false;
+  if (serialized.includes("fallback.internal")) return false;
+  if (serialized.includes("scope:unresolved")) return false;
+  return true;
+};
+
+const gh585CompletePmNotes = (ref: string): string =>
+  [
+    `change_id: ${ref}`,
+    'title: "GH-585 fixture document"',
+    "delivery_mode: autonomous",
+    "phases:",
+    '  clarify_scope: { started: null, completed: "2026-11-19T00:00:00.000Z" }',
+    '  specification: { started: null, completed: "2026-11-19T00:00:00.000Z" }',
+    '  test_planning: { started: null, completed: "2026-11-19T00:00:00.000Z" }',
+    '  delivery_planning: { started: null, completed: "2026-11-19T00:00:00.000Z" }',
+    '  dor_check: { started: null, completed: "2026-11-19T00:00:00.000Z" }',
+    '  delivery: { started: null, completed: "2026-11-19T12:00:00.000Z" }',
+    "open_questions: []",
+    "blockers: []",
+    "notes: []",
+    "",
+  ].join("\n");
+
+const gh585WriteLaneArtifacts = (root: string, ref: string, files: readonly string[]): void => {
+  const folder = join(root, "doc", "changes", "2026-12", `2026-12-19--${ref}--fixture`);
+  mkdirSync(folder, { recursive: true });
+  const contract = CONTRACT_V1.replaceAll("GH-901", ref).replace(
+    'paths: ["packages/core/src/index.ts"]',
+    `paths: [${files.map((file) => JSON.stringify(file)).join(", ")}]`,
+  );
+  writeFileSync(join(folder, `chg-${ref}-contract.yaml`), contract, "utf8");
+  writeFileSync(join(folder, `chg-${ref}-pm-notes.yaml`), gh585CompletePmNotes(ref), "utf8");
+};
+
+const gh585SeedRecordedLane = (
+  store: StateStorePort,
+  input: {
+    readonly ref: string;
+    readonly sessionId: string;
+    readonly state?: "active" | "terminal";
+    readonly worktreePath?: string;
+  },
+): void => {
+  const state = input.state ?? "terminal";
+  const record: DispatchLaneRecord = {
+    schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
+    ref: input.ref,
+    repository: "github.com/owner/repo",
+    attemptId: `attempt-seed-${input.ref}`,
+    sessionId: input.sessionId,
+    harnessKind: "opencode",
+    owner: { processId: 4242, startedAt: NOW_ISO },
+    iterationOrdinal: 1,
+    restartsConsumed: 0,
+    state,
+    ...(state === "terminal" ? { lastToken: "pr-open", lastOutcome: "completed" } : {}),
+    ...(input.worktreePath === undefined ? {} : { worktreePath: input.worktreePath }),
+    recordedAt: NOW_ISO,
+  };
+  const appended = appendDispatchLane(store, `seed-lane-${input.ref}`, record);
+  expect(appended.ok).toBe(true);
+};
+
+const gh585OutputTextOf = (run: {
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly envelope?: unknown;
+}): string => `${run.stdout}\n${run.stderr}\n${JSON.stringify(run.envelope ?? {})}`;
+
+/* ------------------------------------------------------------------------- */
+/* GH-585 TC-01 — two-arm offline resume admission.                          */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-585 TC-01 offline resume admission re-resolves a stale scope snapshot", () => {
+  test("deterministic core-seam interleaving: resume returns a retryable non-refusal signal and admits on the refreshed snapshot", async () => {
+    const fixture = makeAuditStore("gh585-tc01-core");
+    try {
+      seed(fixture.store, "GH-542");
+      seed(fixture.store, "GH-543");
+      const staleAt = NOW_MS - 600_000;
+      const stale542 = claimQueueLease(fixture.store, {
+        ref: "GH-542",
+        holder: "dispatch",
+        runner: "dispatch",
+        weightClass: "standard",
+        nowIso: new Date(staleAt).toISOString(),
+        nowMs: staleAt,
+        fenceToken: "seed-stale-GH-542",
+        noRenewal: true,
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+      });
+      expect(stale542.ok).toBe(true);
+      const stale543 = claimQueueLease(fixture.store, {
+        ref: "GH-543",
+        holder: "dispatch",
+        runner: "dispatch",
+        weightClass: "standard",
+        nowIso: new Date(staleAt).toISOString(),
+        nowMs: staleAt,
+        fenceToken: "seed-stale-GH-543",
+        noRenewal: true,
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+      });
+      expect(stale543.ok).toBe(true);
+
+      const delays: Gh585DelayCall[] = [];
+      const recordDelay = async (ms: number, reason: string): Promise<void> => {
+        delays.push({ ms, reason });
+      };
+
+      const resumed542 = await gh585DispatchClaim(fixture.store, "GH-542", {
+        resume: true,
+        declaredScope: { requestedScope: { files: ["src/a.ts"] }, live: [] },
+        delay: recordDelay,
+        fenceToken: "gh585-tc01-resume-542",
+      });
+      expect(resumed542.ok).toBe(true);
+
+      const leases543Before = gh585LeasesFor(fixture.store, "GH-543").length;
+      const fresh543 = await gh585DispatchClaim(fixture.store, "GH-543", {
+        resume: false,
+        declaredScope: { requestedScope: { files: ["src/b.ts"] }, live: [] },
+        fenceToken: "gh585-tc01-fresh-543",
+      });
+      expect(fresh543.ok).toBe(false);
+      if (!fresh543.ok) {
+        expect(fresh543.kind).toBe("queue");
+        expect(fresh543.code).toBe("queue.lease-conflict");
+        expect(String(fresh543.summary ?? "")).toContain("scope:unresolved");
+        expect(String(fresh543.summary ?? "")).toContain("GH-542");
+      }
+      expect(gh585LeasesFor(fixture.store, "GH-543").length).toBe(leases543Before);
+
+      const retrySignal = await gh585DispatchClaim(fixture.store, "GH-543", {
+        resume: true,
+        declaredScope: { requestedScope: { files: ["src/b.ts"] }, live: [] },
+        delay: recordDelay,
+        fenceToken: "gh585-tc01-resume-543-stale-snapshot",
+      });
+      expect(retrySignal.ok).toBe(false);
+      expect(gh585InternalRetryableSignal(retrySignal)).toBe(true);
+      expect(gh585LeasesFor(fixture.store, "GH-543").length).toBe(leases543Before);
+
+      const admitted543 = await gh585DispatchClaim(fixture.store, "GH-543", {
+        resume: true,
+        declaredScope: {
+          requestedScope: { files: ["src/b.ts"] },
+          live: [{ ref: "GH-542", status: "resolved", scope: { files: ["src/a.ts"] } }],
+        },
+        delay: recordDelay,
+        fenceToken: "gh585-tc01-resume-543-refreshed",
+      });
+      expect(admitted543.ok).toBe(true);
+      expect(gh585LeasesFor(fixture.store, "GH-543").length).toBe(leases543Before + 1);
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("concurrent production claimLease resumes over one real offline state root both claim their disjoint worktree leases", async () => {
+    const fixture = gh585ConcurrentResumeFixture("tc01-concurrent");
+    try {
+      const completed = await fixture.start();
+      const leases = gh585LeasesFor(fixture.store);
+      for (const ref of ["GH-542", "GH-543"]) {
+        const claimed = leases.find(
+          (lease) =>
+            lease.ref === ref &&
+            lease.scope === "worktree" &&
+            (lease.operation === "acquired" || lease.operation === "taken-over"),
+        );
+        expect(claimed).toBeDefined();
+      }
+      for (const output of [completed.left, completed.right]) {
+        const text = gh585OutputTextOf(output);
+        expect(text).not.toContain("queue.lease-conflict");
+        expect(text).not.toContain("scope:unresolved");
+        expect(text).not.toContain("state.store.torn");
+        expect(text).not.toContain("fallback.internal");
+      }
+      expect(completed.left.exit).toBe(0);
+      expect(completed.right.exit).toBe(0);
+    } finally {
+      fixture.dispose();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-585 TC-02 — resumed overlap refusal.                                   */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-585 TC-02 a resuming lane whose declared scope overlaps a live lane refuses naming the overlap", () => {
+  test("the resuming lane is refused queue.lease-conflict naming the live ref and shared path and appends no lease", () => {
+    const fixture = makeAuditStore("gh585-tc02-overlap-resume");
+    try {
+      seed(fixture.store, "GH-542");
+      seed(fixture.store, "GH-543");
+      expect(gh585Claim(fixture.store, "GH-542", { cap: 2, offsetMs: 0 }).ok).toBe(true);
+      const leases543Before = gh585LeasesFor(fixture.store, "GH-543").length;
+
+      const refused = gh585Claim(fixture.store, "GH-543", {
+        cap: 2,
+        offsetMs: 1_000,
+        resume: true,
+        declaredScope: {
+          requestedScope: { files: ["packages/shared.ts", "src/b.ts"] },
+          live: [{ ref: "GH-542", status: "resolved", scope: { files: ["packages/shared.ts"] } }],
+        },
+      });
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) {
+        expect(refused.kind).toBe("queue");
+        expect(refused.code).toBe("queue.lease-conflict");
+        expect(refused.detail).toContain("GH-542");
+        expect(refused.detail).toContain("packages/shared.ts");
+      }
+      if (!refused.ok && refused.code === "queue.lease-conflict") {
+        expect(refused.conflict).toBeDefined();
+      }
+      expect(gh585LeasesFor(fixture.store, "GH-543").length).toBe(leases543Before);
+      const active = readActiveLeases(fixture.store, NOW_MS + 1_000);
+      if (active.ok) {
+        expect(active.active.some((lease) => lease.ref === "GH-543")).toBe(false);
+        expect(active.active.some((lease) => lease.ref === "GH-542")).toBe(true);
+      }
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-585 TC-03 — unreadable record arms.                                    */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-585 TC-03 unreadable lease and declared-scope records are attributed", () => {
+  test("another lane's unreadable declared-scope entry does not refuse a readable disjoint resuming lane", () => {
+    const fixture = makeAuditStore("gh585-tc03-unreadable-scope");
+    try {
+      seed(fixture.store, "GH-542");
+      seed(fixture.store, "GH-543");
+      expect(gh585Claim(fixture.store, "GH-542", { cap: 2, offsetMs: 0 }).ok).toBe(true);
+      const admitted = gh585Claim(fixture.store, "GH-543", {
+        cap: 2,
+        offsetMs: 1_000,
+        resume: true,
+        declaredScope: {
+          requestedScope: { files: ["packages/core/src/b.ts"] },
+          live: [{ ref: "GH-542", status: "unreadable" }],
+        },
+      });
+      expect(admitted.ok).toBe(true);
+      if (admitted.ok) {
+        expect(admitted.value.lease.ref).toBe("GH-543");
+        expect(gh585LeasesFor(fixture.store, "GH-543")).toHaveLength(1);
+      }
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  for (const variant of ["invalid-payload", "wrong-kind"] as const) {
+    test(`another lane's malformed lease record (${variant}) does not refuse a readable disjoint resuming lane`, () => {
+      const fixture = makeAuditStore(`gh585-tc03-lease-${variant}`);
+      try {
+        seed(fixture.store, "GH-542");
+        seed(fixture.store, "GH-543");
+        gh585SeedMalformedLease(fixture.store, "GH-542", variant);
+
+        const admitted = gh585Claim(fixture.store, "GH-543", {
+          cap: 2,
+          offsetMs: 0,
+          resume: true,
+          declaredScope: {
+            requestedScope: { files: ["packages/core/src/b.ts"] },
+            live: [],
+          },
+        });
+        expect(admitted.ok).toBe(true);
+        if (admitted.ok) {
+          expect(admitted.value.lease.ref).toBe("GH-543");
+        }
+        expect(gh585LeasesFor(fixture.store, "GH-543")).toHaveLength(1);
+      } finally {
+        removeRoot(fixture.root);
+      }
+    });
+  }
+
+  test("the requesting lane's own unreadable lease record refuses naming the lane and bounded record key", () => {
+    const fixture = makeAuditStore("gh585-tc03-own-lease");
+    try {
+      seed(fixture.store, "GH-542");
+      seed(fixture.store, "GH-543");
+      gh585SeedMalformedLease(fixture.store, "GH-542", "invalid-payload");
+      const recordsBefore = gh585RawRecordCount(fixture.store);
+
+      const refused = gh585Claim(fixture.store, "GH-542", {
+        cap: 2,
+        offsetMs: 0,
+        resume: true,
+        declaredScope: { requestedScope: {}, live: [] },
+      });
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) {
+        expect(refused.kind).toBe("queue");
+        expect(refused.code).toBe("queue.lease-conflict");
+        expect(refused.detail).toContain("GH-542");
+        expect(refused.detail).toContain("ref:GH-542");
+        expect(refused.detail).toContain("record:");
+        expect(refused.detail).toContain("queue.leases:");
+        expect(refused.detail).not.toContain("GH-543");
+        expect(refused.detail).not.toContain(fixture.root);
+      }
+      expect(gh585RawRecordCount(fixture.store)).toBe(recordsBefore);
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("the requesting lane's own unreadable declared-scope record refuses naming the lane and bounded source with no lease appended", async () => {
+    const harness = createParityHarness({ label: "gh585-tc03-own-scope", ref: "GH-542" });
+    try {
+      gh585SeedRecordedLane(harness.store, {
+        ref: "GH-542",
+        sessionId: "ses-542",
+        state: "terminal",
+      });
+      const folder = join(
+        harness.checkout,
+        "doc",
+        "changes",
+        "2026-12",
+        "2026-12-19--GH-542--fixture",
+      );
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, "chg-GH-542-contract.yaml"), "schemaVersion: [unterminated\n");
+
+      const run = await harness.run([
+        "dispatch",
+        "GH-542",
+        "--resume-prompt",
+        "continue",
+        "--json",
+      ]);
+      const error = run.envelope?.error as
+        | { readonly code?: string; readonly summary?: string; readonly detail?: unknown }
+        | undefined;
+      expect(error?.code).toBe("queue.lease-conflict");
+      const text = `${String(error?.summary ?? "")} ${JSON.stringify(error ?? {})}`;
+      expect(text).toContain("ref:GH-542");
+      expect(text).toContain("record:");
+      expect(text).not.toContain(harness.home);
+      expect(text).not.toContain(harness.checkout);
+      expect(gh585LeasesFor(harness.store, "GH-542")).toHaveLength(0);
+    } finally {
+      harness.dispose();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-585 TC-04 — fresh dispatch unreadable-lease classification unchanged.  */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-585 TC-04 fresh dispatch keeps state.store.torn for an unreadable lease record", () => {
+  test("a fresh claim with a malformed lease record still refuses kind state code state.store.torn", () => {
+    const fixture = makeAuditStore("gh585-tc04-fresh-torn");
+    try {
+      seed(fixture.store, "GH-542");
+      seed(fixture.store, "GH-543");
+      gh585SeedMalformedLease(fixture.store, "GH-542", "invalid-payload");
+      const recordsBefore = gh585RawRecordCount(fixture.store);
+
+      const refused = gh585Claim(fixture.store, "GH-543", { cap: 2, offsetMs: 0 });
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) {
+        expect(refused.kind).toBe("state");
+        expect(refused.code).toBe("state.store.torn");
+      }
+      expect(gh585RawRecordCount(fixture.store)).toBe(recordsBefore);
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-585 TC-08 — resuming claim transient and persistent state tears.       */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-585 TC-08 a resuming claim retries state.store.torn and state.lock.busy through the claim-fence budget", () => {
+  test("a transient state.store.torn is retried with reason claim-fence and the lease is claimed", async () => {
+    const fixture = makeAuditStore("gh585-tc08-transient-torn");
+    try {
+      seed(fixture.store, "GH-543");
+      const wrapper = gh585WrapReadRecords(fixture.store, (call) =>
+        call === 1 ? "state.store.torn" : undefined,
+      );
+      const delays: Gh585DelayCall[] = [];
+      const result = await gh585DispatchClaim(wrapper.store, "GH-543", {
+        resume: true,
+        delay: async (ms, reason) => {
+          delays.push({ ms, reason });
+        },
+        fenceToken: "gh585-tc08-transient",
+      });
+      expect(result.ok).toBe(true);
+      expect(delays.length).toBeGreaterThan(0);
+      expect(delays.every((call) => call.reason === "claim-fence")).toBe(true);
+      expect(delays.every((call) => call.ms > 0)).toBe(true);
+      expect(gh585LeasesFor(fixture.store, "GH-543")).toHaveLength(1);
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("a persistent state.store.torn spends the 90 000 ms queue lease TTL and returns typed state.store.torn with no lease appended", async () => {
+    const fixture = makeAuditStore("gh585-tc08-persistent-torn");
+    try {
+      seed(fixture.store, "GH-543");
+      const wrapper = gh585WrapReadRecords(fixture.store, () => "state.store.torn");
+      const delays: Gh585DelayCall[] = [];
+      let running = 0;
+      const result = await gh585DispatchClaim(wrapper.store, "GH-543", {
+        resume: true,
+        delay: async (ms, reason) => {
+          delays.push({ ms, reason });
+          running += ms;
+          expect(running).toBeLessThanOrEqual(GH585_TTL_MS);
+        },
+        fenceToken: "gh585-tc08-persistent",
+      });
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.kind).toBe("state");
+        expect(result.code).toBe("state.store.torn");
+      }
+      expect(delays.length).toBeGreaterThan(0);
+      expect(delays.every((call) => call.reason === "claim-fence")).toBe(true);
+      expect(delays.every((call) => call.ms > 0)).toBe(true);
+      expect(delays.reduce((sum, call) => sum + call.ms, 0)).toBe(GH585_TTL_MS);
+      expect(gh585LeasesFor(fixture.store, "GH-543")).toHaveLength(0);
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("a transient state.lock.busy retry is retained", async () => {
+    const fixture = makeAuditStore("gh585-tc08-lock-busy");
+    try {
+      seed(fixture.store, "GH-543");
+      const wrapper = gh585WrapReadRecords(fixture.store, (call) =>
+        call === 1 ? "state.lock.busy" : undefined,
+      );
+      const delays: Gh585DelayCall[] = [];
+      const result = await gh585DispatchClaim(wrapper.store, "GH-543", {
+        resume: true,
+        delay: async (ms, reason) => {
+          delays.push({ ms, reason });
+        },
+        fenceToken: "gh585-tc08-lock-busy",
+      });
+      expect(result.ok).toBe(true);
+      expect(delays.length).toBeGreaterThan(0);
+      expect(delays.every((call) => call.reason === "claim-fence")).toBe(true);
+      expect(gh585LeasesFor(fixture.store, "GH-543")).toHaveLength(1);
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("a fresh claim with a torn read returns state.store.torn without retry or lease", async () => {
+    const fixture = makeAuditStore("gh585-tc08-fresh-torn");
+    try {
+      seed(fixture.store, "GH-543");
+      const wrapper = gh585WrapReadRecords(fixture.store, (call) =>
+        call === 1 ? "state.store.torn" : undefined,
+      );
+      const delays: Gh585DelayCall[] = [];
+      const result = await gh585DispatchClaim(wrapper.store, "GH-543", {
+        delay: async (ms, reason) => {
+          delays.push({ ms, reason });
+        },
+        fenceToken: "gh585-tc08-fresh",
+      });
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.kind).toBe("state");
+        expect(result.code).toBe("state.store.torn");
+      }
+      expect(delays).toHaveLength(0);
+      expect(gh585LeasesFor(fixture.store, "GH-543")).toHaveLength(0);
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-585 TC-09 — lane-resolution retry at production existingLane.          */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-585 TC-09 production lane resolution retries a transient ledger tear before answering no lane", () => {
+  test("a transient state.store.torn on the lane ledger retries with claim-fence delay and resolves the recorded lane as resuming", async () => {
+    let failed = false;
+    const harness = createParityHarness({
+      label: "gh585-tc09-transient",
+      ref: "GH-543",
+      storeWrap: (opened: StateStorePort): StateStorePort =>
+        ({
+          ...opened,
+          readRecords: (prefix?: string) => {
+            if (prefix?.startsWith("dispatch.lanes:") && !failed) {
+              failed = true;
+              return gh585StateFailureRead("state.store.torn");
+            }
+            return opened.readRecords(prefix);
+          },
+        }) as StateStorePort,
+    });
+    try {
+      gh585SeedRecordedLane(harness.store, {
+        ref: "GH-543",
+        sessionId: "ses-543",
+        state: "terminal",
+      });
+      const run = await harness.run([
+        "dispatch",
+        "GH-543",
+        "--resume-prompt",
+        "continue",
+        "--json",
+      ]);
+      const claimFenceWaits = harness.waits.filter((wait) => wait.reason === "claim-fence");
+      expect(claimFenceWaits.length).toBeGreaterThan(0);
+      expect(claimFenceWaits.every((wait) => wait.ms > 0)).toBe(true);
+      expect(harness.guarded.resumes).toBeGreaterThan(0);
+      expect(harness.guarded.spawns).toBe(0);
+      expect(run.exit).toBe(0);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("a persistent state.store.torn spends the 90 000 ms budget returning typed state.store.torn and never a fresh dispatch", async () => {
+    const harness = createParityHarness({
+      label: "gh585-tc09-persistent",
+      ref: "GH-543",
+      storeWrap: (opened: StateStorePort): StateStorePort =>
+        ({
+          ...opened,
+          readRecords: (prefix?: string) => {
+            if (prefix?.startsWith("dispatch.lanes:")) {
+              return gh585StateFailureRead("state.store.torn");
+            }
+            return opened.readRecords(prefix);
+          },
+        }) as StateStorePort,
+    });
+    try {
+      gh585SeedRecordedLane(harness.store, {
+        ref: "GH-543",
+        sessionId: "ses-543",
+        state: "terminal",
+      });
+      const run = await harness.run([
+        "dispatch",
+        "GH-543",
+        "--resume-prompt",
+        "continue",
+        "--json",
+      ]);
+      const error = run.envelope?.error as { readonly code?: string } | undefined;
+      expect(error?.code).toBe("state.store.torn");
+      expect(run.exit).toBe(2);
+      expect(harness.guarded.spawns).toBe(0);
+      expect(harness.guarded.resumes).toBe(0);
+      const waits = harness.waits.filter((wait) => wait.reason === "claim-fence");
+      expect(waits.length).toBeGreaterThan(0);
+      expect(harness.waits.every((wait) => wait.reason === "claim-fence")).toBe(true);
+      expect(waits.reduce((sum, wait) => sum + wait.ms, 0)).toBe(GH585_TTL_MS);
+      expect(gh585LeasesFor(harness.store, "GH-543")).toHaveLength(0);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("a readable no-lane ledger still resolves undefined with no delay and fresh dispatch stays a spawn", async () => {
+    const harness = createParityHarness({ label: "gh585-tc09-no-lane", ref: "GH-543" });
+    try {
+      const delays: Gh585DelayCall[] = [];
+      const input = {
+        ref: "GH-543",
+        defaultHarnessKind: "opencode",
+        treeRoot: harness.checkout,
+        completedPhases: () => [],
+        restartCount: () => 0,
+        supportsResumeInjection: () => true,
+        delay: async (ms: number, reason: string) => {
+          delays.push({ ms, reason });
+        },
+        ttlMs: GH585_TTL_MS,
+      };
+      const resolver = resolveDispatchLane as unknown as (
+        store: StateStorePort,
+        resolutionInput: unknown,
+      ) => unknown;
+      const resolved = await Promise.resolve(resolver(harness.store, input));
+      expect(resolved).toBeUndefined();
+      expect(delays).toHaveLength(0);
+
+      const noLaneResume = await harness.run([
+        "dispatch",
+        "GH-543",
+        "--resume-prompt",
+        "continue",
+        "--json",
+      ]);
+      expect(noLaneResume.exit).toBe(0);
+      expect(harness.guarded.spawns).toBe(1);
+      expect(harness.guarded.resumes).toBe(0);
+      expect(harness.waits.filter((wait) => wait.reason === "claim-fence")).toHaveLength(0);
+
+      const fresh = await harness.run(["dispatch", "GH-543", "--json"]);
+      expect(fresh.exit).toBe(0);
+      expect(harness.guarded.spawns).toBe(2);
+      expect(harness.guarded.resumes).toBe(0);
+      expect(harness.waits.filter((wait) => wait.reason === "claim-fence")).toHaveLength(0);
+    } finally {
+      harness.dispose();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-585 TC-10 — production pre-fence scope-resolution retry.               */
+/* ------------------------------------------------------------------------- */
+
+const gh585PrepareTc10State = async (
+  harness: ReturnType<typeof createParityHarness>,
+): Promise<{ readonly worktree542: string }> => {
+  const worktree542 = join(harness.home, "worktrees", "GH-542");
+  gh585WriteLaneArtifacts(harness.checkout, "GH-543", ["packages/core/src/b.ts"]);
+  gh585WriteLaneArtifacts(worktree542, "GH-542", ["packages/core/src/a.ts"]);
+  gh585SeedRecordedLane(harness.store, {
+    ref: "GH-543",
+    sessionId: "ses-543",
+    state: "terminal",
+  });
+  gh585SeedRecordedLane(harness.store, {
+    ref: "GH-542",
+    sessionId: "ses-542",
+    state: "active",
+    worktreePath: worktree542,
+  });
+  const sibling = await claimDispatchLease(harness.store, {
+    ref: "GH-542",
+    nowIso: () => harness.clock.nowIso(),
+    nowMs: () => harness.clock.nowMs(),
+    fenceToken: "seed-live-GH-542",
+    delay: async () => {},
+    lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0, resume: false },
+  });
+  expect(sibling.ok).toBe(true);
+  return { worktree542 };
+};
+
+const gh585Tc10Harness = async (
+  label: string,
+  mode: "transient" | "persistent",
+): Promise<ReturnType<typeof createParityHarness>> => {
+  let dispatchLaneReads = 0;
+  let failed = false;
+  const harness = createParityHarness({
+    label,
+    ref: "GH-543",
+    extraRefs: ["GH-542"],
+    storeWrap: (opened: StateStorePort): StateStorePort =>
+      ({
+        ...opened,
+        readRecords: (prefix?: string) => {
+          if (prefix?.startsWith("dispatch.lanes:")) {
+            dispatchLaneReads += 1;
+            if (dispatchLaneReads >= 2) {
+              if (mode === "persistent" || !failed) {
+                failed = true;
+                return gh585StateFailureRead("state.store.torn");
+              }
+            }
+          }
+          return opened.readRecords(prefix);
+        },
+      }) as StateStorePort,
+  });
+  await gh585PrepareTc10State(harness);
+  return harness;
+};
+
+describe("GH-585 TC-10 production pre-fence scope resolution retries a transient tear and admits the resuming lease", () => {
+  test("a transient state.store.torn during laneDeclaredScope retries with claim-fence delay, re-resolves the scope and admits the resuming lease at cap 1", async () => {
+    const harness = await gh585Tc10Harness("gh585-tc10-transient", "transient");
+    try {
+      const run = await harness.run([
+        "dispatch",
+        "GH-543",
+        "--resume-prompt",
+        "continue",
+        "--json",
+      ]);
+      const waits = harness.waits.filter((wait) => wait.reason === "claim-fence");
+      expect(waits.length).toBeGreaterThan(0);
+      expect(waits.every((wait) => wait.ms > 0)).toBe(true);
+      expect(run.exit).toBe(0);
+      expect(harness.guarded.resumes).toBeGreaterThan(0);
+      const text = gh585OutputTextOf({
+        stdout: run.stdout,
+        stderr: run.stderr,
+        envelope: run.envelope,
+      });
+      expect(text).not.toContain("scope:unresolved");
+      expect(text).not.toContain("scope:unreadable");
+      expect(text).not.toContain("state.store.torn");
+      expect(text).not.toContain("fallback.internal");
+      const lease543 = gh585LeasesFor(harness.store, "GH-543").find(
+        (lease) =>
+          lease.scope === "worktree" &&
+          (lease.operation === "acquired" ||
+            lease.operation === "taken-over" ||
+            lease.operation === "renewed"),
+      );
+      expect(lease543).toBeDefined();
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("a persistent state.store.torn spends the 90 000 ms budget returning typed state.store.torn with no lease appended", async () => {
+    const harness = await gh585Tc10Harness("gh585-tc10-persistent", "persistent");
+    try {
+      const run = await harness.run([
+        "dispatch",
+        "GH-543",
+        "--resume-prompt",
+        "continue",
+        "--json",
+      ]);
+      const error = run.envelope?.error as { readonly code?: string } | undefined;
+      expect(error?.code).toBe("state.store.torn");
+      expect(run.exit).toBe(2);
+      expect(harness.guarded.spawns).toBe(0);
+      expect(harness.guarded.resumes).toBe(0);
+      const waits = harness.waits.filter((wait) => wait.reason === "claim-fence");
+      expect(waits.length).toBeGreaterThan(0);
+      expect(harness.waits.every((wait) => wait.reason === "claim-fence")).toBe(true);
+      expect(waits.reduce((sum, wait) => sum + wait.ms, 0)).toBe(GH585_TTL_MS);
+      expect(gh585LeasesFor(harness.store, "GH-543")).toHaveLength(0);
+      const text = gh585OutputTextOf({
+        stdout: run.stdout,
+        stderr: run.stderr,
+        envelope: run.envelope,
+      });
+      expect(text).not.toContain("queue.lease-conflict");
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("fresh dispatch admission beside a disjoint live lane is unchanged", async () => {
+    const harness = createParityHarness({
+      label: "gh585-tc10-fresh",
+      ref: "GH-543",
+      extraRefs: ["GH-542"],
+    });
+    try {
+      await gh585PrepareTc10State(harness);
+      const run = await harness.run(["dispatch", "GH-543", "--json"]);
+      expect(run.exit).toBe(0);
+      expect(harness.guarded.spawns).toBeGreaterThan(0);
+      expect(harness.guarded.resumes).toBe(0);
+      const lease543 = gh585LeasesFor(harness.store, "GH-543").find(
+        (lease) =>
+          lease.scope === "worktree" &&
+          (lease.operation === "acquired" ||
+            lease.operation === "taken-over" ||
+            lease.operation === "renewed"),
+      );
+      expect(lease543).toBeDefined();
+    } finally {
+      harness.dispose();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-585 TC-01 concurrent production composition fixture.                    */
+/* ------------------------------------------------------------------------- */
+
+type Gh585ConcurrentRun = {
+  readonly exit: number;
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly envelope?: unknown;
+};
+
+const gh585ConcurrentResumeFixture = (label: string) => {
+  const resolvedBrand = resolveBrandIdentity({ workingName: "delivery-os" });
+  if (!resolvedBrand.ok) throw new Error("brand resolution failed");
+  const brand: BrandIdentity = resolvedBrand.value;
+  const base = join(process.cwd(), "tmp", "tmpdir");
+  mkdirSync(base, { recursive: true });
+  const home = mkdtempSync(join(base, `gh585-${label}-`));
+  const checkout = join(home, "checkout");
+  mkdirSync(join(checkout, ".git"), { recursive: true });
+  writeFileSync(
+    join(checkout, ".git", "config"),
+    '[remote "origin"]\n\turl = https://github.com/owner/repo.git\n',
+  );
+  writeProviderProfilesConfig(checkout);
+  const stateDirectory = cloneScopeFor({
+    cwd: checkout,
+    hostRoot: join(home, brand.stateDirectoryName),
+    home,
+    brand,
+  }).scope.stateLocation;
+  const identity = {
+    level: "local" as const,
+    workspaceId: "default",
+    fenceNamespace: "cli",
+    schemaVersion: STATE_SCHEMA_VERSION,
+    stateDirectory,
+  };
+  const store = createSingleStateStore(identity, {
+    driver: "jsonl",
+    edge: createNodeStateEdge(),
+  });
+  const nowIso = "2026-11-19T00:00:00.000Z";
+  const nowMs = Date.parse(nowIso);
+  for (const ref of ["GH-542", "GH-543"]) {
+    const seeded = declareQueueEntry(store, {
+      ref,
+      repository: "github.com/owner/repo",
+      repositoryRoot: process.cwd(),
+      recordedAt: nowIso,
+      fenceToken: `seed-${ref}`,
+    });
+    expect(seeded.ok).toBe(true);
+    gh585WriteLaneArtifacts(checkout, ref, [
+      ref === "GH-542" ? "packages/core/src/a.ts" : "packages/core/src/b.ts",
+    ]);
+    gh585SeedRecordedLane(store, {
+      ref,
+      sessionId: `ses-${ref}`,
+      state: "terminal",
+    });
+  }
+
+  let arrivals = 0;
+  let releaseAdmission = (): void => {};
+  const admissionBarrier = new Promise<void>((resolve) => {
+    releaseAdmission = resolve;
+  });
+
+  const compose = () => {
+    const guarded = createGuardedRunner({});
+    const baseTransport = readableParityTransport();
+    let gated = false;
+    const transport = {
+      send: async (request: { readonly url: string; readonly method: string }) => {
+        if (!gated && request.url.includes("/issues/")) {
+          gated = true;
+          arrivals += 1;
+          if (arrivals >= 2) releaseAdmission();
+          await admissionBarrier;
+        }
+        return baseTransport.send(request);
+      },
+    };
+    const facts: ProductionCompositionFacts = {
+      harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+      environment: {
+        HOME: home,
+        PATH: "/synthetic/bin:/synthetic/usr/bin",
+        HARNESS_MODEL: "synthetic/model-large",
+        HARNESS_SMALL_MODEL: "synthetic/model-small",
+      },
+      cwd: checkout,
+      homeDirectory: home,
+      workingName: "delivery-os",
+      repositoryFacts: { originUrl: "https://github.com/owner/repo.git" },
+      harnessSpawnRunner: guarded.runner,
+      harnessSpawnStarter: guarded.starter,
+      credentials: { resolve: () => ({ ok: true, material: { value: "synthetic-credential" } }) },
+      githubTransport: transport as never,
+      gitChildRunner: guarded.gitRunner,
+      gitPushRunner: guarded.pushRunner,
+      processId: 4242,
+      dispatchDelay: async () => {},
+      clock: { nowMs: () => nowMs, nowIso: () => nowIso },
+      runCadenceWait: () => ({ promise: Promise.resolve(), cancel: () => {} }),
+      runObservationRead: async () => ({
+        ok: true as const,
+        message: "",
+        recordedAt: null,
+        run: {
+          startedAt: new Date(nowMs + 1_000).toISOString(),
+          endedAt: new Date(nowMs + 2_000).toISOString(),
+          outcome: "succeeded" as const,
+        },
+      }),
+      runObservationCapability: () => true,
+    };
+    return createProductionComposer(facts)(brand, {
+      command: "dispatch",
+      groupScoped: false,
+      fenceWaitMs: 30_000,
+    });
+  };
+
+  const runOne = async (
+    program: ReturnType<typeof compose>,
+    ref: string,
+    runId: string,
+  ): Promise<Gh585ConcurrentRun> => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const streams: CliStreams = {
+      stdout: { write: (chunk: string) => out.push(chunk) },
+      stderr: { write: (chunk: string) => err.push(chunk) },
+    };
+    const exit = await runCli(["dispatch", ref, "--resume-prompt", "continue", "--json"], streams, {
+      brand,
+      clock: { now: () => nowMs },
+      newRunId: () => runId,
+      secrets: [],
+      program,
+    });
+    const stdout = out.join("");
+    const stderr = err.join("");
+    const envelope = stdout.trim().startsWith("{") ? (JSON.parse(stdout) as unknown) : undefined;
+    return { exit, stdout, stderr, ...(envelope === undefined ? {} : { envelope }) };
+  };
+
+  return {
+    store,
+    nowMs,
+    start: () => {
+      const leftProgram = compose();
+      const rightProgram = compose();
+      return Promise.all([
+        runOne(leftProgram, "GH-542", "run-gh585-542"),
+        runOne(rightProgram, "GH-543", "run-gh585-543"),
+      ]).then(([left, right]) => ({ left, right }));
+    },
+    dispose: () => removeRoot(home),
+  };
+};

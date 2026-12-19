@@ -1,0 +1,15 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-585"
+revision: 1
+generatedBy: "blockers add@0.1.0"
+receipt:
+  key: "idem-82ec8ea41ec3c35e6d858ed861cf30a9"
+  outcome: "applied"
+blockers:
+  - ref: 1
+    text: "PH-01-S01 action in contract rev 22 names two example tracker references other than the change ref (resume lane example refs, numbers 542 and 543); jaiship step done GH-585 PH-01-S01 --role coder refuses with fallback.internal (message.refs.foreign) and appends no step event, so PH-01 cannot land or commit until the action text is reworded to avoid foreign tracker references."
+    owner: "pm"
+    due: "PH-01"
+    raisedAt: "2026-12-19T20:06:08.776Z"
+questions: []
+decisions: []
