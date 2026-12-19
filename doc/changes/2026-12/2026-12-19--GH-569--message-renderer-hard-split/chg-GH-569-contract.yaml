@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-569"
-revision: 3
+revision: 4
 generatedBy: "contract add@0.1.0"
 title: "workflow next refuses the late flag-confirmation preflight reopen: 79-char body line exceeds the 72-char cap"
 kind: "fix"
@@ -163,6 +163,8 @@ flags:
   removed: []
   risks:
     - {id: "RSK-01", statement: "An over-width token still overruns the validator if the wrap misses a body section (paragraph or list item).", mitigation: "Both paragraph and list paths call wrapMessageText; regression tests cover paragraph and list-item widths with hard-split token reconstruction and no body line over 72."}
+    - {id: "RSK-02", statement: "The behavior change to the shared renderer could alter existing golden messages.", mitigation: "The golden fixture byte-equality test stays in the suite and runs in PH-01 verifies (cmd-render-tests)."}
+    - {id: "RSK-03", statement: "Irreversible sign-off is owed for the .changeset/** path.", mitigation: "Rollback is reverting the change commits; no schema, data or state migration; owner gate materialized at dod."}
 notes:
   - {name: "scope-flags-and-rollback", readBy: ["pm", "readiness-reviewer", "reviewer"], text: "Active flags: thin-coverage (packages/**/src/**) and irreversible (.changeset/**); removed flags: none. No contract, security, data, protected-path, environment-bound or first-of-a-kind active flag. Rollback plan: revert the change commits (transforms.ts, message-render.test.ts, feature-commit-primitive.md, doc-conformance.test.ts, changeset); no schema, stored state, data migration or release configuration changes. The irreversible owner sign-off for .changeset/** is materialized as an owner gate at dod/PR."}
   - {name: "commands-and-tests", readBy: ["coder", "readiness-reviewer", "reviewer"], text: "Commands are defined once in work.commands and cited by name: cmd-render-tests (bun test tests/behaviour/message-render.test.ts), cmd-doc (bun test tests/checks/doc-conformance.test.ts), cmd-typecheck (pnpm typecheck); pnpm check is proven only through the ts-aggregate gate because it is off the command allowlist. changeset-precheck is not cited as a step verify because it exits 1 on base before the changeset exists. Thin-coverage ordering: PH-01-S01 characterization cases in message-render.test.ts are green on base before PH-01-S02 edits transforms.ts; PH-01-S03 adds the over-width regression cases after the source change. Every proof test path exists on base and is extended in place; the only new file is the changeset declared edit:add."}
