@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-616"
-revision: 4
-generatedBy: "contract set@0.1.0"
+revision: 5
+generatedBy: "contract revise@0.1.0"
 title: "Lift the step done fence wait clamp for explicit asks and name the largest askable wait"
 kind: "fix"
 changeType: "fix"
@@ -321,7 +321,7 @@ flags:
   removed: []
   risks:
     - {id: "RSK-01", statement: "An explicit step done wait above 2500 ms can exceed the declared stateWriteMs 6000 ms and total 29000 ms telemetry bounds.", mitigation: "Unasked callers keep the 2500 ms default within 6000 ms and the existing telemetry breach evaluation reports any shorter or longer ask's stateWriteMs or totalMs breach without gating; the caller explicitly trades latency for landing."}
-    - {id: "RSK-02", statement: "The protected .opencode/agents/coder.md path needs protected-path classification, owner sign-off and @toolsmith authoring before PH-02.", mitigation: "PM confirms classification and signs the protected-path owner gate, dispatches @toolsmith before PH-02, and the coder step only regenerates .ados-claude/agents/coder.md and adds the text check; no coder step edits the definition."}
+    - {id: "RSK-02", statement: "The protected .opencode/agents/coder.md path needs the confirmed protected-path active flag, separate owner sign-off and @toolsmith authoring before PH-03.", mitigation: "Protected-path is active and the owner gate is materialized and signed separately; the PM dispatches @toolsmith before PH-03, and the coder PH-03 steps only regenerate .ados-claude/agents/coder.md and add the text check; no coder step edits the definition."}
     - {id: "RSK-03", statement: "Documentation, role guidance and existing GH-543 doc-conformance pins can drift from the delivered behavior.", mitigation: "The doc-conformance suite pins the GH-616 statements with planted stale-phrase detection while preserving the GH-543 Step done boundary phrases; agent-role-conformance and plugin-current pin the role text and generated plugin."}
     - {id: "RSK-04", statement: "Release-affecting packages and the .changeset path need the five-package minor changeset and irreversible owner sign-off.", mitigation: "Add .changeset/gh-616-step-done-fence-wait-lift-minor.md with the five fixed packages at minor and run ts-aggregate; rollback is a normal revert of commits with no data or state migration."}
     - {id: "RSK-05", statement: "The explicit lift behaviour test relies on real fence release timing and could flake under host load.", mitigation: "The test uses a 5000 ms ask and releases a held fence after more than 2500 ms but with about 2 seconds of margin below 5000 ms, while resolution, refusal fields and the default 2500 ms bound are unit-proven with injected clocks and simulated edges."}
