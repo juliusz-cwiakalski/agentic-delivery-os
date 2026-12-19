@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-616"
-revision: 2
-generatedBy: "contract add@0.1.0"
+revision: 3
+generatedBy: "contract revise@0.1.0"
 title: "Lift the step done fence wait clamp for explicit asks and name the largest askable wait"
 kind: "fix"
 changeType: "fix"
@@ -74,7 +74,7 @@ facts:
   - {id: "VFACT-04", statement: "Production step done composition currently clamps every resolved fence wait to STEP_DONE_FENCE_WAIT_MS through maxFenceWaitMs, so an explicit or environment ask is reduced to 2500 ms.",
      check: {kind: "read", target: ["packages/cli/src/production.ts#productionStateOptions", "packages/cli/src/production.ts#createProductionComposer"], observed: "productionStateOptions computes min(fenceWaitMs ?? maxFenceWaitMs, maxFenceWaitMs) when maxFenceWaitMs is present; the offline store composition passes maxFenceWaitMs STEP_DONE_FENCE_WAIT_MS when invocation.command is step and stepVerb is done; because entrypoint always resolves absent to 8000, every step done call is clamped to 2500."}}
   - {id: "VFACT-05", statement: "The state layer declares an 8000 ms default wait and 30000 ms cap and its central fence refusal location carries attempts, bound and elapsedMs but no largest-askable-wait field.",
-     check: {kind: "read", target: ["packages/core/src/state/index.ts#STATE_DEFAULT_FENCE_WAIT_MS", "packages/core/src/state/index.ts#STATE_FENCE_WAIT_CAP_MS", "packages/core/src/state/index.ts#acquireFence"], observed: "state/index.ts lines 396-399 export STATE_DEFAULT_FENCE_WAIT_MS 8000 and STATE_FENCE_WAIT_CAP_MS 30000; acquireFence failure at lines 1939-1945 passes {path, attempts, bound: boundMs, elapsedMs}; no maxWaitMs member exists."}}
+     check: {kind: "read", target: ["packages/core/src/state/index.ts#STATE_DEFAULT_FENCE_WAIT_MS", "packages/core/src/state/index.ts#STATE_FENCE_WAIT_CAP_MS", "packages/core/src/state/index.ts"], observed: "state/index.ts lines 396-399 export STATE_DEFAULT_FENCE_WAIT_MS 8000 and STATE_FENCE_WAIT_CAP_MS 30000; acquireFence failure at lines 1939-1945 passes {path, attempts, bound: boundMs, elapsedMs}; no maxWaitMs member exists."}}
   - {id: "VFACT-06", statement: "StateSafeLocation and the CLI state.lock.busy envelope carry path, attempts, effective bound and elapsedMs without any max wait field.",
      check: {kind: "read", target: ["packages/core/src/contracts/state.ts#StateSafeLocation", "packages/cli/src/index.ts#runCli"], observed: "StateSafeLocation has path, record, missingKeys, attempts, bound, elapsedMs and encodedSize; runCli lines 825-853 project location attempts, storeBound as error.bound and elapsedMs into the state.lock.busy error envelope; no maxWaitMs field."}}
   - {id: "VFACT-07", statement: "The coder role definition carries the state.lock.busy retry loop, forbids coder definition authoring, and has a generated Claude counterpart kept in sync by the build script and plugin test.",
