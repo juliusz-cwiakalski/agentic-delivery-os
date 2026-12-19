@@ -40,6 +40,7 @@ import {
 } from "@delivery-os/core/contracts";
 import { parse as parseYaml } from "yaml";
 import type { ProviderTransport } from "../../packages/adapters/src/io/provider-transport";
+import { runEntrypoint } from "../../packages/cli/src/entrypoint";
 import type { CommandProgram } from "../../packages/cli/src/index";
 import { runCli } from "../../packages/cli/src/index";
 import {
@@ -2380,6 +2381,233 @@ describe("GH-543 fence-wait clamp is scoped to step done (RFIND-36)", () => {
     expect(readFileSync(scratch.eventsPath, "utf8")).toBe(eventsBefore);
     expect(gh543Head(scratch)).toBe(headBefore);
   }, 60_000);
+});
+
+describe("GH-616 step done fence wait lift (TC-01, TC-02)", () => {
+  type GH616RunOutcome = {
+    readonly exitCode: number;
+    readonly stdout: string;
+    readonly stderr: string;
+    readonly envelope?: Record<string, unknown>;
+  };
+
+  const holdGH616Fences = (
+    scratch: GH543Scratch,
+  ): { readonly paths: readonly string[]; readonly content: string } => {
+    const shardDirectory = join(scratch.stateRoot, "changes", GH543_REF);
+    mkdirSync(scratch.stateRoot, { recursive: true, mode: 0o700 });
+    mkdirSync(shardDirectory, { recursive: true, mode: 0o700 });
+    const content = `${JSON.stringify({
+      namespace: "cli",
+      token: "holder",
+      acquiredAtMs: Date.now(),
+    })}\n`;
+    const paths = [
+      join(scratch.stateRoot, "fence.default.lock"),
+      join(shardDirectory, "fence.default.lock"),
+    ];
+    for (const path of paths) writeFileSync(path, content, { mode: 0o600 });
+    return { paths, content };
+  };
+
+  const runGH616Entrypoint = async (
+    scratch: GH543Scratch,
+    argv: readonly string[],
+    extraEnvironment: Readonly<Record<string, string>> = {},
+  ): Promise<GH616RunOutcome> => {
+    const environment = { ...scratch.environment, ...extraEnvironment };
+    const composer = createProductionComposer({
+      harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+      environment,
+      cwd: scratch.root,
+      homeDirectory: scratch.home,
+      workingName: scratch.brand.binaryName,
+      processId: 4242,
+      signalHost: { once: () => undefined, removeListener: () => undefined },
+    });
+    const stdout = bufferSink();
+    const stderr = bufferSink();
+    const exitCode = await runEntrypoint(argv, {
+      streams: { stdout, stderr },
+      environment,
+      declaredWorkingName: scratch.brand.binaryName,
+      configuredWorkingName: scratch.brand.binaryName,
+      composeProgram: composer,
+      clock: { now: () => 1 },
+      newRunId: () => "run-gh616-entrypoint",
+    });
+    const text = stdout.value.trim();
+    return {
+      exitCode,
+      stdout: stdout.value,
+      stderr: stderr.value,
+      ...(text.length === 0 ? {} : { envelope: JSON.parse(text) as Record<string, unknown> }),
+    };
+  };
+
+  const startDelayedFenceReleaser = async (
+    scratch: GH543Scratch,
+    fencePaths: readonly string[],
+  ): Promise<{ readonly exited: Promise<number>; readonly readyPath: string }> => {
+    const readyPath = join(scratch.base, "gh616-releaser-ready");
+    const script = [
+      'import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";',
+      "(async () => {",
+      '  const events = process.env.GH616_EVENTS ?? "";',
+      '  const fences = JSON.parse(process.env.GH616_FENCES ?? "[]");',
+      '  const delay = Number(process.env.GH616_DELAY ?? "3200");',
+      '  const before = existsSync(events) ? readFileSync(events, "utf8") : "";',
+      '  writeFileSync(process.env.GH616_READY ?? "", "ready");',
+      "  const deadline = Date.now() + 15000;",
+      "  while (Date.now() < deadline) {",
+      '    const current = existsSync(events) ? readFileSync(events, "utf8") : "";',
+      "    if (current !== before) break;",
+      "    await Bun.sleep(25);",
+      "  }",
+      "  await Bun.sleep(delay);",
+      "  for (const path of fences) rmSync(path, { force: true });",
+      "})();",
+    ].join("\n");
+    const child = Bun.spawn([process.execPath, "-e", script], {
+      cwd: scratch.root,
+      env: {
+        ...process.env,
+        GH616_EVENTS: scratch.eventsPath,
+        GH616_FENCES: JSON.stringify(fencePaths),
+        GH616_DELAY: "3200",
+        GH616_READY: readyPath,
+      },
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+    const deadline = Date.now() + 10_000;
+    while (!existsSync(readyPath)) {
+      if (Date.now() > deadline) throw new Error("delayed fence releaser did not start");
+      await Bun.sleep(10);
+    }
+    return { exited: child.exited, readyPath };
+  };
+
+  const gh616StepDoneOutcome = async (
+    scratch: GH543Scratch,
+    flags: readonly string[] = [],
+    extraEnvironment: Readonly<Record<string, string>> = {},
+  ): Promise<GH616RunOutcome> =>
+    runGH616Entrypoint(
+      scratch,
+      ["--json", "step", "done", GH543_REF, GH543_STEPS[0] as string, "--role", "coder", ...flags],
+      extraEnvironment,
+    );
+
+  const assertGH616Landed = (
+    scratch: GH543Scratch,
+    before: {
+      readonly eventCount: number;
+      readonly head: string;
+      readonly commits: number;
+    },
+    outcome: GH616RunOutcome,
+  ): void => {
+    expect(
+      outcome.exitCode,
+      `step done failed: ${JSON.stringify(outcome.envelope?.error ?? outcome.envelope)}`,
+    ).toBe(0);
+    const events = readFileSync(scratch.eventsPath, "utf8")
+      .split("\n")
+      .filter((line) => line.length > 0)
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(events).toHaveLength(before.eventCount + 1);
+    const appended = events.at(-1);
+    expect(appended?.kind).toBe("step.done");
+    expect(appended?.writer).toBe("step");
+    expect((appended?.payload as Record<string, unknown>)?.step).toBe(GH543_STEPS[0] as string);
+    expect(gh543Head(scratch)).not.toBe(before.head);
+    expect(gh543Commits(scratch)).toBe(before.commits + 1);
+    expect(dataOf(outcome).commitSha).toBe(gh543Head(scratch));
+  };
+
+  test("no --wait-ms and no JAISHIP_STATE_FENCE_WAIT_MS keeps the 2500 ms default bound and refuses state.lock.busy within stateWriteMs 6000 ms with no partial state or commit", async () => {
+    expect(STEP_DONE_FENCE_WAIT_MS).toBe(2500);
+    expect(STEP_DONE_FENCE_WAIT_MS * 2).toBeLessThanOrEqual(STEP_DONE_PART_BOUNDS_MS.stateWriteMs);
+    expect(STEP_DONE_PART_BOUNDS_MS.stateWriteMs).toBe(6000);
+    const scratch = await createGH543Scratch({ recorded: "green" });
+    const fences = holdGH616Fences(scratch);
+    const ledgersBefore = gh543LedgerFiles(scratch.stateRoot);
+    const eventsBefore = readFileSync(scratch.eventsPath, "utf8");
+    const headBefore = gh543Head(scratch);
+    const commitsBefore = gh543Commits(scratch);
+
+    const outcome = await gh616StepDoneOutcome(scratch);
+
+    expect(outcome.exitCode, JSON.stringify(outcome.envelope?.error ?? outcome.envelope)).toBe(2);
+    const error = outcome.envelope?.error as
+      | {
+          readonly code?: unknown;
+          readonly bound?: unknown;
+          readonly maxWaitMs?: unknown;
+          readonly attempts?: unknown;
+          readonly elapsedMs?: unknown;
+        }
+      | undefined;
+    expect(String(error?.code)).toBe("state.lock.busy");
+    expect(error?.bound).toBe(2500);
+    expect(error?.maxWaitMs).toBe(30000);
+    expect(error?.bound).not.toBe(error?.maxWaitMs);
+    expect(typeof error?.attempts).toBe("number");
+    expect(Number(error?.attempts)).toBeGreaterThanOrEqual(1);
+    expect(typeof error?.elapsedMs).toBe("number");
+    expect(Number(error?.elapsedMs)).toBeGreaterThanOrEqual(0);
+    expect(Number(error?.elapsedMs)).toBeLessThanOrEqual(6000);
+
+    for (const path of fences.paths) {
+      expect(existsSync(path)).toBe(true);
+      expect(readFileSync(path, "utf8")).toBe(fences.content);
+    }
+    expect(gh543LedgerFiles(scratch.stateRoot)).toEqual(ledgersBefore);
+    expect(readFileSync(scratch.eventsPath, "utf8")).toBe(eventsBefore);
+    expect(gh543Head(scratch)).toBe(headBefore);
+    expect(gh543Commits(scratch)).toBe(commitsBefore);
+  }, 60_000);
+
+  for (const vector of [
+    { name: "--wait-ms 5000", flags: ["--wait-ms", "5000"], extraEnvironment: {} },
+    {
+      name: "JAISHIP_STATE_FENCE_WAIT_MS=5000",
+      flags: [],
+      extraEnvironment: { [`${SYNTHETIC_BRAND.environmentPrefix}STATE_FENCE_WAIT_MS`]: "5000" },
+    },
+  ] as const) {
+    test(`${vector.name} waits past 2500 ms against a held fence released before 5000 ms and lands one step.done event and one commit`, async () => {
+      const scratch = await createGH543Scratch({ recorded: "green" });
+      const fences = holdGH616Fences(scratch);
+      const eventsBeforeCount = readFileSync(scratch.eventsPath, "utf8")
+        .split("\n")
+        .filter((line) => line.length > 0).length;
+      const before = {
+        eventCount: eventsBeforeCount,
+        head: gh543Head(scratch),
+        commits: gh543Commits(scratch),
+      };
+      const releaser = await startDelayedFenceReleaser(scratch, fences.paths);
+      const startedAt = Date.now();
+      try {
+        const outcome = await gh616StepDoneOutcome(
+          scratch,
+          [...vector.flags],
+          vector.extraEnvironment,
+        );
+        const wallElapsedMs = Date.now() - startedAt;
+        assertGH616Landed(scratch, before, outcome);
+        // The released fence lands the commit only after the held wait exceeded
+        // the old 2500 ms clamp and stayed within the 5000 ms ask.
+        expect(wallElapsedMs).toBeGreaterThan(2500);
+      } finally {
+        rmSync(releaser.readyPath, { force: true });
+        for (const path of fences.paths) rmSync(path, { force: true });
+        await releaser.exited.catch(() => 0);
+      }
+    }, 90_000);
+  }
 });
 
 describe("GH-543 repeatable five-concurrent-lane step done latency protocol (TC-10)", () => {

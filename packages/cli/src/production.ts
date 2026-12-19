@@ -210,8 +210,6 @@ import {
   createDispatchLogSink,
   createOutboxConsumer,
   createStateServiceClient,
-  decodeStateServiceFrame,
-  encodeStateServiceFrame,
   createStateSupervisionReadPort,
   createStateSupervisionWritePort,
   createUnavailableStateStore,
@@ -227,11 +225,13 @@ import {
   type DispatchSeatBindingCoveragePort,
   type DispatchTrackerFacts,
   type DispatchTruthReads,
+  daemonScopeDigest,
   decideCommandPolicy,
   decideStateServiceComposition,
   declaredAcceptanceTestPaths,
   declaredBindingEntries,
   declaredPathsOfScope,
+  decodeStateServiceFrame,
   deriveChangedLiteralsReport,
   deriveCiFailureEvidence,
   deriveLaneWorktreeEnvironment,
@@ -242,6 +242,7 @@ import {
   EvaluateVerifyChange,
   emptyHandoverGate,
   emptyOpenItemsDocument,
+  encodeStateServiceFrame,
   evaluateCoordinatorRestartAdmission,
   evaluateHarnessModeAvailability,
   evaluateHeldLanding,
@@ -429,7 +430,6 @@ import {
   spendChangeOutboxGap,
   spendChangeOutboxGapIsEmpty,
   spendChangeOutboxMissingSource,
-  daemonScopeDigest,
   stateScopeEnvironmentName,
   stateScopeRoots,
   stateServiceAvailability,
@@ -916,25 +916,15 @@ const productionStateOptions = (
   additions: {
     readonly indexed?: boolean;
     readonly fenceWaitMs?: number;
-    /** The effective ceiling this invocation's store fence wait is clamped to. */
-    readonly maxFenceWaitMs?: number;
     readonly telemetry?: (entry: StateTelemetryEntry) => void;
   } = {},
-) => {
-  const requestedFenceWaitMs =
-    additions.maxFenceWaitMs === undefined
-      ? additions.fenceWaitMs
-      : Math.min(additions.fenceWaitMs ?? additions.maxFenceWaitMs, additions.maxFenceWaitMs);
-  return {
-    driver:
-      additions.indexed === true && edge.indexAvailable()
-        ? ("sqlite" as const)
-        : ("jsonl" as const),
-    edge,
-    ...(requestedFenceWaitMs === undefined ? {} : { fenceWaitMs: requestedFenceWaitMs }),
-    ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
-  };
-};
+) => ({
+  driver:
+    additions.indexed === true && edge.indexAvailable() ? ("sqlite" as const) : ("jsonl" as const),
+  edge,
+  ...(additions.fenceWaitMs === undefined ? {} : { fenceWaitMs: additions.fenceWaitMs }),
+  ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
+});
 
 /** The bounded provider page the truth read addresses. */
 const TRUTH_PROVIDER_LIMIT = STATUS_SOURCE_ITEM_LIMIT;
@@ -3860,6 +3850,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       schemaVersion: STATE_SCHEMA_VERSION,
       stateDirectory,
     };
+    // GH-616 DEC-01: an unasked step done keeps the declared 2,500 ms default
+    // even on a direct composition with no fenceWaitMs; an explicit or
+    // environment ask arrives already resolved and is honored up to the cap.
+    const resolvedFenceWaitMs =
+      invocation?.command === "step" && invocation.stepVerb === "done"
+        ? (invocation.fenceWaitMs ?? STEP_DONE_FENCE_WAIT_MS)
+        : invocation?.fenceWaitMs;
     const productionStoreFacts: ProductionStateStoreFacts = {
       identity: storeIdentity,
       hostRoot,
@@ -3877,12 +3874,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           storeIdentity,
           productionStateOptions(createNodeStateEdge(), {
             indexed: indexedInvokingCommand(invocation?.command),
-            ...(invocation?.fenceWaitMs === undefined
-              ? {}
-              : { fenceWaitMs: invocation.fenceWaitMs }),
-            ...(invocation?.command === "step" && invocation.stepVerb === "done"
-              ? { maxFenceWaitMs: STEP_DONE_FENCE_WAIT_MS }
-              : {}),
+            ...(resolvedFenceWaitMs === undefined ? {} : { fenceWaitMs: resolvedFenceWaitMs }),
             telemetry: telemetrySink,
           }),
         ),
