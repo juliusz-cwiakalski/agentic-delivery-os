@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-591"
 revision: 2
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Make TC-SPEND-011 load-robust and spend join linear per runId index"
 kind: "fix"
 changeType: "fix"
@@ -197,7 +197,7 @@ work:
   impactAnswers:
     - {path: "tests/structure/content-inventory.test.ts", reason: "GH-544 impact-scan pins core/src/domain/spend-join.ts exports to joinFigures and joinSpendByRunId; the indexed-join edit changes only the internal algorithm and adds, renames and removes no export, so the content inventory and its fixture stay green unchanged."}
 flags:
-  active: []
+  active: ["thin-coverage"]
   removed: []
   risks: []
 notes:
