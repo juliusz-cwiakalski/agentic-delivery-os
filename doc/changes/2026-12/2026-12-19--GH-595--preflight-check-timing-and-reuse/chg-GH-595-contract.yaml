@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-595"
-revision: 15
-generatedBy: "contract revise@0.1.0"
+revision: 16
+generatedBy: "contract path-sync@0.1.0"
 title: "preflight reports the duration of every check and meets its 60-second p95 budget"
 kind: "fix"
 changeType: "fix"
@@ -331,6 +331,7 @@ work:
         - "doc/spec/features/feature-config-layer.md"
         - "tests/checks/doc-conformance.test.ts"
         - {path: ".changeset/gh-595-preflight-check-timing-and-reuse-minor.md", access: "read"}
+        - {path: "doc/changes/2026-12/2026-12-19--GH-595--preflight-check-timing-and-reuse/code-review/review-iter-2.yaml", access: "read"}
       steps:
         - id: "PH-06-S01"
           action: "Reconcile the four current-truth pages: feature-preflight.md states literal search excludes the resolved live change folder and .local/** scratch/cache per DEC-08 so lifecycle/report/cache never contribute occurrences or filesRead and warm equals fresh at same inputs; invalid declared cap refused config.value.invalid at command envelope with registered config kind and non-admitting gate.outcome since no check ran; rejected runCommand stops workers pulling citations; commands/preflight.md lines 12/65/77 and Recording/Bounds carry the same; feature-command-policy.md states additive durationMs, bounded concurrency keeping the 120-second bound, rejected-runner stop and non-admitting config-refusal outcome; feature-config-layer.md tables the key integer >= 1 default 2 refused config.value.invalid at command envelope with non-admitting gate.outcome; preserve every existing required phrase."
