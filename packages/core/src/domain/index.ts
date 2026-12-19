@@ -791,6 +791,7 @@ export {
 // The delivery static-check resolution and failing-file extraction (GH-581).
 export {
   extractFirstFailingFile,
+  failingDiagnosticExcerpt,
   parseStaticCheckCitations,
   resolveStaticChecks,
   type StaticCheckCitationsParse,

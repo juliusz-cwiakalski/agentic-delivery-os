@@ -24,7 +24,9 @@ import {
   deriveWorkflowShape,
   evaluateCompactionPolicy,
   extractFirstFailingFile,
+  failingDiagnosticExcerpt,
   foldWorkflowState,
+  GATE_RUN_OUTPUT_TAIL_CHARS,
   gateRunOutputTail,
   isCompactionPolicyActive,
   isWorkflowReopenReason,
@@ -161,6 +163,8 @@ export type WorkflowCommandRuntime = {
   readonly nowIso: () => string;
   /** The millisecond clock the static-check budget reads (GH-581); defaults to Date.now. */
   readonly nowMs?: () => number;
+  /** The static-check budget seam (GH-581); production uses DELIVERY_STATIC_CHECK_BUDGET_MS. */
+  readonly staticCheckBudgetMs?: number;
   readonly runId: string;
   /** The delivery static-check runner seam (GH-581); absent fails closed. */
   readonly staticCheckRunner?: WorkflowStaticCheckRunner;
@@ -616,13 +620,14 @@ const nextHandler = async (
           );
         }
         const nowMs = runtime.nowMs ?? (() => Date.now());
+        const budgetMs = runtime.staticCheckBudgetMs ?? DELIVERY_STATIC_CHECK_BUDGET_MS;
         const startedAtMs = nowMs();
         for (const check of resolveStaticChecks(document)) {
-          const remainingMs = DELIVERY_STATIC_CHECK_BUDGET_MS - (nowMs() - startedAtMs);
+          const remainingMs = budgetMs - (nowMs() - startedAtMs);
           if (remainingMs <= 0) {
             return refusalOf(
               "verify.gates.failed",
-              `static check ${check.id} timed out; output tail: `,
+              `static-check budget exhausted (${String(budgetMs)} ms) before ${check.id} ran`,
               "Fix the reported static-check failure and re-run workflow next.",
             );
           }
@@ -639,7 +644,8 @@ const nextHandler = async (
           if (result.timedOut === true || result.exitCode !== 0) {
             const output = staticCheckOutputOf(result);
             const failingFile = extractFirstFailingFile(output);
-            const tail = gateRunOutputTail(output);
+            const diagnosticExcerpt = failingDiagnosticExcerpt(output, GATE_RUN_OUTPUT_TAIL_CHARS);
+            const tail = gateRunOutputTail(diagnosticExcerpt ?? output);
             const outcome =
               result.timedOut === true
                 ? "timed out"

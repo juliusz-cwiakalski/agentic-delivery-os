@@ -8,6 +8,7 @@
  * command is claimed that is not composed.
  */
 
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
@@ -510,6 +511,7 @@ import {
   type HarnessSessionHandle,
   type HarnessSessionPort,
   type HarnessSpawnRunner,
+  type HarnessSpawnRunnerResult,
   type HarnessSpawnStarter,
   type HarnessVersionProbe,
   type HarnessVersionVerdict,
@@ -1336,6 +1338,81 @@ const productionTerminateTree = {
   },
 };
 
+const STATIC_CHECK_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
+const STATIC_CHECK_KILL_GRACE_MS = 100;
+
+/**
+ * The production default static-check spawn runner (GH-581 RFIND-18): each
+ * check leads its own process group, the deadline signals the whole group and
+ * resolves promptly at the deadline instead of waiting for orphaned pipes.
+ */
+const createStaticCheckSpawnRunner = (): HarnessSpawnRunner => {
+  return (file, args, options): Promise<HarnessSpawnRunnerResult> =>
+    new Promise((resolve) => {
+      const child = spawn(file, [...args], {
+        cwd: options.cwd,
+        env: { ...options.env },
+        shell: false,
+        detached: true,
+        windowsHide: true,
+      });
+      let stdout = "";
+      let stderr = "";
+      let timedOut = false;
+      let settled = false;
+      let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+      let killTimer: ReturnType<typeof setTimeout> | undefined;
+      const finish = (status: number, timedOutFlag: boolean): void => {
+        if (settled) return;
+        settled = true;
+        if (deadlineTimer !== undefined) clearTimeout(deadlineTimer);
+        child.stdout?.removeAllListeners();
+        child.stderr?.removeAllListeners();
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        child.removeAllListeners();
+        child.unref();
+        resolve({ stdout, stderr, status, timedOut: timedOutFlag });
+      };
+      const signalTree = (signal: "SIGTERM" | "SIGKILL"): void => {
+        if (typeof child.pid !== "number" || child.pid <= 0) return;
+        productionTerminateTree.signalTree(child.pid, signal);
+      };
+      child.stdout?.setEncoding("utf8");
+      child.stderr?.setEncoding("utf8");
+      child.stdout?.on("data", (chunk: string) => {
+        if (stdout.length + chunk.length > STATIC_CHECK_MAX_OUTPUT_BYTES) return;
+        stdout += chunk;
+      });
+      child.stderr?.on("data", (chunk: string) => {
+        if (stderr.length + chunk.length > STATIC_CHECK_MAX_OUTPUT_BYTES) return;
+        stderr += chunk;
+      });
+      child.on("error", () => {
+        finish(127, timedOut);
+      });
+      child.on("close", (code) => {
+        const status = typeof code === "number" ? code : 1;
+        finish(status, timedOut);
+      });
+      child.stdin?.on("error", () => {});
+      if (options.stdin === undefined) child.stdin?.end();
+      else child.stdin?.end(options.stdin, "utf8");
+      if (options.timeout > 0) {
+        deadlineTimer = setTimeout(() => {
+          timedOut = true;
+          signalTree("SIGTERM");
+          killTimer = setTimeout(() => {
+            signalTree("SIGKILL");
+          }, STATIC_CHECK_KILL_GRACE_MS);
+          killTimer.unref?.();
+          finish(1, true);
+        }, options.timeout);
+        deadlineTimer.unref?.();
+      }
+    });
+};
+
 /**
  * Guarantee a declaration reaches the engine from the composition edge
  * (GH-347 AC-F5-4, F-5, DM-5; review N1).
@@ -1393,6 +1470,12 @@ export type ProductionCompositionFacts = {
    * inject a clean recording runner for delivery-completing fixtures.
    */
   readonly staticCheckRunner?: import("./commands/workflow.js").WorkflowStaticCheckRunner;
+  /**
+   * The static-check budget seam (GH-581). Production uses the delivered
+   * DELIVERY_STATIC_CHECK_BUDGET_MS; a test injects a small value to prove the
+   * production default runner bounds a real child tree at its deadline.
+   */
+  readonly staticCheckBudgetMs?: number;
   /**
    * The injected version probe (GH-335 F-1). Production builds it over the host
    * runner; a composed test supplies a deterministic answer so composition is
@@ -12546,6 +12629,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       runId: "step-write",
       compaction: compactionBoundarySeam,
     };
+    const staticCheckSpawnRunner: HarnessSpawnRunner =
+      facts.harnessSpawnRunner ?? createStaticCheckSpawnRunner();
     const productionStaticCheckRunner: import("./commands/workflow.js").WorkflowStaticCheckRunner =
       async (check, context) => {
         const MISSING_EXECUTABLE_EXIT_CODE = 127;
@@ -12562,7 +12647,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         for (const [key, value] of Object.entries(facts.environment)) {
           if (typeof value === "string") environment[key] = value;
         }
-        const result = await harnessSpawnRunner(file, args, {
+        const result = await staticCheckSpawnRunner(file, args, {
           cwd,
           env: environment,
           timeout: context.timeoutMs,
@@ -12583,6 +12668,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const workflowRuntime: import("./commands/workflow.js").WorkflowCommandRuntime = {
       guardFacts: workflowGuardFacts,
       staticCheckRunner: facts.staticCheckRunner ?? productionStaticCheckRunner,
+      ...(facts.staticCheckBudgetMs === undefined
+        ? {}
+        : { staticCheckBudgetMs: facts.staticCheckBudgetMs }),
       read: (ref) => {
         const read = contractRead(ref);
         return read.ok

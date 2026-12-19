@@ -1995,6 +1995,7 @@ export {
   spendChangeFigureIds,
   spendChangeTokens,
   extractFirstFailingFile,
+  failingDiagnosticExcerpt,
   parseStaticCheckCitations,
   resolveStaticChecks,
   staticPrefix,

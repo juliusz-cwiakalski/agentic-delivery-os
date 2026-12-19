@@ -32,6 +32,8 @@ import { parseDocument } from "yaml";
 import {
   capsulePhaseEventKey,
   DELIVERY_STATIC_CHECK_BUDGET_MS,
+  extractFirstFailingFile,
+  failingDiagnosticExcerpt,
   gateRunOutputTail,
   obligationEnvironmentFingerprint,
 } from "@delivery-os/core";
@@ -424,6 +426,8 @@ const seedChange = (
 type BuildProbeOptions = {
   /** `null` omits the seam so production's real-child default runner runs. */
   readonly staticCheckRunner?: WorkflowStaticCheckRunner | null;
+  /** A small budget seam for the production default real-child timeout proof. */
+  readonly staticCheckBudgetMs?: number;
   readonly clock?: { readonly nowMs: () => number; readonly nowIso: () => string };
   readonly environment?: (context: {
     readonly home: string;
@@ -482,6 +486,9 @@ const buildProbe = async (
     ...(options.staticCheckRunner === null
       ? {}
       : { staticCheckRunner: options.staticCheckRunner ?? CLEAN_STATIC_RUNNER }),
+    ...(options.staticCheckBudgetMs === undefined
+      ? {}
+      : { staticCheckBudgetMs: options.staticCheckBudgetMs }),
     ...(options.clock === undefined ? {} : { clock: options.clock }),
     environment: {
       HOME: home,
@@ -1634,26 +1641,38 @@ const writeExecutable = (path: string, body: string): void => {
 
 const fakeStaticCheckEnvironment = (
   context: { readonly home: string; readonly stateRoot: string },
-  options: { readonly lintFails?: boolean } = {},
+  options: { readonly lintFails?: boolean; readonly lintHangs?: boolean } = {},
 ): { readonly path: string; readonly log: string } => {
   const bin = join(context.home, "fake-bin");
   mkdirSync(bin, { recursive: true });
   const log = join(context.home, "spawn.log");
   const common = `printf '%s|%s|%s\\n' "\${0##*/}" "$PWD" "$*" >> "$GH581_SPAWN_LOG"`;
   const pnpmBody =
-    options.lintFails === true
+    options.lintHangs === true
       ? [
           common,
           'if [ "$1" = "lint" ]; then',
-          '  echo "src/bad.ts:3:3 lint/suspicious/noDebugger  ━━━━━━━━━━━━━━━━━━━━"',
-          '  echo "  x This is an unexpected use of the debugger statement."',
-          '  echo "  $HOME/host-root-secret.ts"',
-          '  echo "  $GH581_HOST_ROOT/state-root-secret.ts"',
+          "  sleep 20 &",
+          '  echo $! > "$GH581_SLEEP_PID"',
+          "  wait",
           "  exit 1",
           "fi",
           "exit 0",
         ].join("\n")
-      : [common, "exit 0"].join("\n");
+      : options.lintFails === true
+        ? [
+            common,
+            'if [ "$1" = "lint" ]; then',
+            '  echo "src/bad.ts:3:3 lint/suspicious/noDebugger  ━━━━━━━━━━━━━━━━━━━━"',
+            '  echo "  × This is an unexpected use of the debugger statement."',
+            '  echo "  $HOME/host-root-secret.ts"',
+            '  echo "  $GH581_HOST_ROOT/state-root-secret.ts"',
+            '  echo "ELIFECYCLE  Command failed with exit code 1."',
+            "  exit 1",
+            "fi",
+            "exit 0",
+          ].join("\n")
+        : [common, "exit 0"].join("\n");
   writeExecutable(join(bin, "pnpm"), pnpmBody);
   writeExecutable(join(bin, "bun"), [common, "exit 0"].join("\n"));
   return { path: bin, log };
@@ -1684,6 +1703,70 @@ const tailOfSummary = (summary: string): string | undefined => {
   const hintSuffix = ` ${STATIC_CHECK_FAILURE_HINT}`;
   return rest.endsWith(hintSuffix) ? rest.slice(0, -hintSuffix.length) : rest;
 };
+
+// Recorded real output shapes from Biome 2.6.4, depcruise and the workspace
+// checks on GH-581 (trimmed to the diagnostic blocks each format emits).
+const REAL_MULTI_DIAGNOSTIC_LINT_OUTPUT = [
+  "> gh581-probe@0.0.0 lint /home/runner/gh581-probe",
+  "> biome lint .",
+  "",
+  "packages/cli/src/commands/message.ts:65:28 lint/complexity/useLiteralKeys  FIXABLE  ━━━━━━━━━━━━━━━━",
+  "",
+  "  i The computed expression can be simplified without the use of a string literal.",
+  '  > 65 │   isRecord(value) && value["schema"] === "delivery.message.context.v1";',
+  "",
+  "packages/zz/bad2.ts:1:22 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+  "  ! Forbidden non-null assertion.",
+  "",
+  "packages/core/src/domain/static-checks.ts:98:22 lint/suspicious/noControlCharactersInRegex ━━━━━━━━━━",
+  "",
+  "  × Unexpected control character in a regular expression.",
+  "  > 98 │ const ANSI_ESCAPE = /\\u001b\\[[0-9;]*m/gu;",
+  "",
+  "packages/zz/bad.ts:2:3 lint/suspicious/noDebugger  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+  "  × This is an unexpected use of the debugger statement.",
+  "",
+  "Found 2 errors.",
+  "Found 2 warnings.",
+  "Found 53 infos.",
+  "lint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+  "",
+  "  × Some errors were emitted while running checks.",
+  "",
+  "ELIFECYCLE  Command failed with exit code 1.",
+].join("\n");
+
+const REAL_FORMAT_OUTPUT = [
+  "> gh581-probe@0.0.0 format:check /home/runner/gh581-probe",
+  "> biome format .",
+  "",
+  "package.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+  "",
+  "  × Formatter would have printed the following content:",
+  '  > 1 │ { "name": "gh581-biome-probe", "private": true }',
+  "",
+  "packages/core/src/domain/static-checks.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+  "  × Formatter would have printed the following content:",
+  "",
+  "ELIFECYCLE  Command failed with exit code 1.",
+].join("\n");
+
+const REAL_DEPCRUISE_OUTPUT = [
+  "",
+  "  error no-relative-cross-package-import: packages/core/src/a.ts → packages/adapters/src/b.ts",
+  "  error matrix-core-importer: packages/core/src/a.ts → packages/adapters/src/b.ts",
+  "",
+  "x 2 dependency violations (2 errors, 0 warnings). 3 modules, 3 dependencies cruised.",
+].join("\n");
+
+const REAL_WORKSPACE_ENTRYPOINTS_FAIL_OUTPUT = [
+  "FAIL workspace-entrypoints: packages/cli/src/commands/x.ts: import @delivery-os/core is not declared in packages/cli/workspaceImports",
+].join("\n");
+
+const REAL_NEW_CODE_NAMING_OUTPUT = [
+  "FAIL new-code-naming: packages/core/src/domain/bad.ts:12: bare token namingToken in a file absent at base 51923fbf1b3e186c64d73f1b31aebf075d555502 without a scripts/checks/new-code-naming.baseline.json entry",
+  "FAIL new-code-naming: stale baseline entry packages/gone.ts: the file does not exist on the governed surface",
+].join("\n");
 
 describe("GH-581 the delivery completion static-check gate", () => {
   test("the production default runner refuses a lint failure with check, file, redacted bounded tail and no completion or commit", async () => {
@@ -1946,11 +2029,14 @@ describe("GH-581 the delivery completion static-check gate", () => {
     const events = eventsFromJsonl(deliveryReadyEvents(ref));
     const hostRoot = ["", "home", "person"].join("/");
     const rawOutput = [
-      "src/bad.ts:10:2 lint/suspicious/noDebugger",
+      "src/bad.ts:10:2 lint/suspicious/noDebugger ━━━━━━━━━━━━━━━━━━━━",
+      "  × Unexpected use of the debugger statement.",
+      `  ${hostRoot}/secret/leak.ts`,
       "x".repeat(900),
-      `${hostRoot}/secret/leak.ts`,
     ].join("\n");
-    const expected = gateRunOutputTail(rawOutput);
+    const excerpt = failingDiagnosticExcerpt(rawOutput, 512);
+    expect(excerpt).toBeDefined();
+    const expected = gateRunOutputTail(excerpt ?? rawOutput);
     expect(expected.outputTail.length).toBeLessThanOrEqual(512);
     expect(expected.outputTail).toContain("<path>");
     let appends = 0;
@@ -1977,6 +2063,200 @@ describe("GH-581 the delivery completion static-check gate", () => {
     expect(tailOfSummary(summary)).toBe(expected.outputTail);
     expect(appends).toBe(0);
   });
+
+  test("GH-581 failing-file extraction over recorded real outputs of Biome lint, Biome format, depcruise and new-code-naming returns the first repository-relative file, skips absolute or redacted paths and never fabricates a path", () => {
+    expect(extractFirstFailingFile(REAL_MULTI_DIAGNOSTIC_LINT_OUTPUT)).toBe(
+      "packages/core/src/domain/static-checks.ts",
+    );
+    const warningBlock = [
+      "packages/cli/src/commands/message.ts:65:28 lint/complexity/useLiteralKeys  FIXABLE  ━━━━━━━━━━━━━━━━",
+      "  i The computed expression can be simplified without the use of a string literal.",
+    ].join("\n");
+    const hundredsOfWarningsThenError = [
+      ...Array.from({ length: 250 }, () => warningBlock),
+      REAL_MULTI_DIAGNOSTIC_LINT_OUTPUT,
+    ].join("\n");
+    expect(extractFirstFailingFile(hundredsOfWarningsThenError)).toBe(
+      "packages/core/src/domain/static-checks.ts",
+    );
+    expect(extractFirstFailingFile(REAL_FORMAT_OUTPUT)).toBe("package.json");
+    expect(extractFirstFailingFile(REAL_DEPCRUISE_OUTPUT)).toBe("packages/core/src/a.ts");
+    expect(extractFirstFailingFile(REAL_WORKSPACE_ENTRYPOINTS_FAIL_OUTPUT)).toBe(
+      "packages/cli/src/commands/x.ts",
+    );
+    expect(extractFirstFailingFile(REAL_NEW_CODE_NAMING_OUTPUT)).toBe(
+      "packages/core/src/domain/bad.ts",
+    );
+    expect(
+      extractFirstFailingFile(
+        "FAIL new-code-naming: stale baseline entry packages/gone.ts: the file does not exist on the governed surface",
+      ),
+    ).toBe("packages/gone.ts");
+
+    // Warnings and infos are not errors; a warning-only output names no file.
+    expect(
+      extractFirstFailingFile(
+        [
+          "packages/cli/src/commands/message.ts:65:28 lint/complexity/useLiteralKeys  FIXABLE  ━━━",
+          "  i The computed expression can be simplified without the use of a string literal.",
+          "packages/zz/bad2.ts:1:22 lint/style/noNonNullAssertion ━━━",
+          "  ! Forbidden non-null assertion.",
+          "Found 2 warnings.",
+          "ELIFECYCLE  Command failed with exit code 1.",
+        ].join("\n"),
+      ),
+    ).toBeUndefined();
+
+    // An interrupted diagnostic without its severity marker is never fabricated.
+    expect(
+      extractFirstFailingFile(
+        "packages/core/src/domain/static-checks.ts:98:22 lint/suspicious/noControlCharactersInRegex ━━━",
+      ),
+    ).toBeUndefined();
+
+    // Absolute, parent-relative and redacted paths are skipped.
+    for (const line of [
+      "/home/person/repo/packages/x.ts:1:1 lint/suspicious/noDebugger ━━━\n  × error",
+      "<repo>/packages/x.ts:1:1 lint/suspicious/noDebugger ━━━\n  × error",
+      "~/secret/x.ts:1:1 lint/suspicious/noDebugger ━━━\n  × error",
+      "../outside/x.ts:1:1 lint/suspicious/noDebugger ━━━\n  × error",
+      "error no-circular: /abs/a.ts → /abs/b.ts",
+    ]) {
+      expect(extractFirstFailingFile(line), line).toBeUndefined();
+    }
+    for (const output of [
+      "",
+      "ELIFECYCLE  Command failed with exit code 1.",
+      "lint/suspicious/noDebugger unexpected",
+      'FAIL workspace-entrypoints: packages/cli: workspaceImports keys ["a"] != ["b"]',
+    ]) {
+      expect(extractFirstFailingFile(output), output).toBeUndefined();
+    }
+
+    const excerpt = failingDiagnosticExcerpt(REAL_MULTI_DIAGNOSTIC_LINT_OUTPUT, 512);
+    expect(excerpt).toBeDefined();
+    expect(excerpt).toContain(
+      "packages/core/src/domain/static-checks.ts:98:22 lint/suspicious/noControlCharactersInRegex",
+    );
+    expect(excerpt).toContain("× Unexpected control character in a regular expression.");
+    expect(excerpt).not.toContain("ELIFECYCLE");
+    expect((excerpt ?? "").length).toBeLessThanOrEqual(512);
+  });
+
+  test("the refusal over recorded real multi-diagnostic lint output names the error diagnostic and carries its block, not the ELIFECYCLE footer", async () => {
+    const ref = "GH-950";
+    const events = eventsFromJsonl(deliveryReadyEvents(ref));
+    const runtime = directRuntimeOf({
+      ref,
+      events,
+      staticCheckRunner: async () => ({
+        exitCode: 1,
+        timedOut: false,
+        stdout: REAL_MULTI_DIAGNOSTIC_LINT_OUTPUT,
+        stderr: "",
+      }),
+    });
+    const result = await runDirectNext(runtime, ref);
+    const error = result.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe("verify.gates.failed");
+    const summary = typeof error?.summary === "string" ? error.summary : "";
+    expect(summary).toContain("lint");
+    expect(summary).toContain("packages/core/src/domain/static-checks.ts");
+    expect(summary).toContain("Unexpected control character in a regular expression.");
+    expect(summary).not.toContain("packages/cli/src/commands/message.ts");
+    expect(summary).not.toContain("ELIFECYCLE");
+    expect((tailOfSummary(summary) ?? "").length).toBeLessThanOrEqual(512);
+  });
+
+  test("the exhausted static-check budget refuses accurately before the next check runs", async () => {
+    const ref = "GH-952";
+    let fakeNow = 0;
+    const seen: string[] = [];
+    const events = eventsFromJsonl(deliveryReadyEvents(ref));
+    let appends = 0;
+    const runtime = directRuntimeOf({
+      ref,
+      events,
+      nowMs: () => fakeNow,
+      staticCheckRunner: async (check) => {
+        seen.push(check.id);
+        fakeNow += DELIVERY_STATIC_CHECK_BUDGET_MS + 1;
+        return { exitCode: 0, timedOut: false, stdout: "", stderr: "" };
+      },
+      onAppend: () => {
+        appends += 1;
+      },
+    });
+    const result = await runDirectNext(runtime, ref);
+    const error = result.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe("verify.gates.failed");
+    const summary = typeof error?.summary === "string" ? error.summary : "";
+    expect(summary).toContain("static-check budget exhausted");
+    expect(summary).toContain("before format:check ran");
+    expect(summary).not.toContain("timed out");
+    expect(summary).not.toContain("output tail:");
+    expect(seen).toEqual(["lint"]);
+    expect(appends).toBe(0);
+  });
+
+  test("the production default runner bounds a real child process tree at the budget deadline and kills it promptly", async () => {
+    const ref = "GH-951";
+    let spawnLog = "";
+    let sleepPidFile = "";
+    const probe = await buildProbe(
+      [ref],
+      (repo) => {
+        seedChange(repo, ref, deliveryReadyEvents(ref));
+      },
+      {
+        staticCheckRunner: null,
+        staticCheckBudgetMs: 1000,
+        environment: (context) => {
+          const fake = fakeStaticCheckEnvironment(context, { lintHangs: true });
+          spawnLog = fake.log;
+          sleepPidFile = join(context.home, "sleep.pid");
+          return {
+            PATH: `${fake.path}:${dirname(process.execPath)}:/usr/bin:/bin`,
+            GH581_SPAWN_LOG: fake.log,
+            GH581_SLEEP_PID: sleepPidFile,
+          };
+        },
+      },
+    );
+    const beforeEvents = eventsOf(probe.root, ref);
+    const beforeHead = git(probe.root, ["rev-parse", "HEAD"]).trim();
+    const startedAt = Date.now();
+    const outcome = await run(probe, ["workflow", "next", ref]);
+    const elapsedMs = Date.now() - startedAt;
+    expect(outcome.exitCode).toBe(1);
+    const error = outcome.envelope?.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe("verify.gates.failed");
+    const summary = typeof error?.summary === "string" ? error.summary : "";
+    expect(summary).toContain("lint");
+    expect(summary).toContain("timed out");
+    expect(summary).not.toContain("failing file");
+    expect(elapsedMs).toBeLessThan(8000);
+    expect(spawnRecordsOf(spawnLog)).toEqual([{ binary: "pnpm", cwd: probe.root, args: "lint" }]);
+    const afterEvents = eventsOf(probe.root, ref);
+    expect(afterEvents.length).toBe(beforeEvents.length);
+    expect(completionsOf(afterEvents).get("delivery")).toBeUndefined();
+    expect(completionsOf(afterEvents).get("review")).toBeUndefined();
+    expect(git(probe.root, ["rev-parse", "HEAD"]).trim()).toBe(beforeHead);
+
+    expect(existsSync(sleepPidFile)).toBe(true);
+    const childPid = Number(readFileSync(sleepPidFile, "utf8").trim());
+    expect(Number.isInteger(childPid) && childPid > 0).toBe(true);
+    let alive = true;
+    for (let attempt = 0; attempt < 40 && alive; attempt += 1) {
+      try {
+        process.kill(childPid, 0);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      } catch {
+        alive = false;
+      }
+    }
+    expect(alive).toBe(false);
+  }, 180_000);
 
   test("delivery completion without a static-check runner fails closed verify.gates.unavailable with no event or commit", async () => {
     const ref = "GH-944";

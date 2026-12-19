@@ -2832,6 +2832,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/domain/static-checks.ts": [
     "extractFirstFailingFile",
+    "failingDiagnosticExcerpt",
     "parseStaticCheckCitations",
     "resolveStaticChecks",
   ],
