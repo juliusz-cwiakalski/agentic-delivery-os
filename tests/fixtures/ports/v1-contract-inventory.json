@@ -1664,6 +1664,9 @@
       "EvidenceVaultStore"
     ],
     "gate-tier.ts": [
+      "DELIVERY_STATIC_CHECK_BUDGET_MS",
+      "DELIVERY_STATIC_CHECK_IDS",
+      "DeliveryStaticCheckId",
       "FAST_TIER_STEP_CEILING_MS",
       "FAST_TIER_STEP_IDS",
       "FAST_TIER_TOTAL_BUDGET_MS",
@@ -3003,6 +3006,8 @@
       "DELIVERY_RESULT_PROJECTION_CLASSES",
       "DELIVERY_RESULT_TAXONOMY",
       "DELIVERY_RESULT_TOKENS",
+      "DELIVERY_STATIC_CHECK_BUDGET_MS",
+      "DELIVERY_STATIC_CHECK_IDS",
       "DEPLOY_ERROR_CODES",
       "DEPLOY_EVIDENCE_CAUSES",
       "DEPLOY_EXPECTATION_SOURCES",
@@ -3243,6 +3248,7 @@
       "DeliveryResultToken",
       "DeliverySharedFile",
       "DeliveryStateAlias",
+      "DeliveryStaticCheckId",
       "DeliveryThread",
       "DeployArtifactTrace",
       "DeployErrorCode",

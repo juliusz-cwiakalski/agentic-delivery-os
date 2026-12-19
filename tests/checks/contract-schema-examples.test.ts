@@ -269,6 +269,40 @@ describe("TC-CONTRACT-002 the schema is draft 2020-12, closed and contract-only"
     expect(squash.properties.commitMessage?.maxLength).toBe(CONTRACT_DELIVERY_TEXT_MAX);
   });
 
+  test("GH-581 the machine schema accepts valid work.staticChecks subsets and rejects invalid entries by field", () => {
+    const validate = compiled();
+    const base = parseYaml(read("tests/fixtures/contract/valid/minimal.yaml"), {
+      schema: "core",
+      uniqueKeys: true,
+    }) as Record<string, unknown>;
+    const withChecks = (staticChecks: unknown): Record<string, unknown> => {
+      const copy = JSON.parse(JSON.stringify(base)) as Record<string, unknown>;
+      const work = copy.work as Record<string, unknown>;
+      work.staticChecks = staticChecks;
+      return copy;
+    };
+    expect(validate(withChecks(["lint", "format:check", "check:boundaries", "new-code-naming"]))).toBe(true);
+    expect(validate(withChecks(["check:boundaries", "format:check"]))).toBe(true);
+    const invalid: readonly (readonly [unknown, string])[] = [
+      [[], "/work/staticChecks"],
+      [["lint", "lint"], "/work/staticChecks"],
+      [[123], "/work/staticChecks/0"],
+      [["biome"], "/work/staticChecks/0"],
+      [["typecheck"], "/work/staticChecks/0"],
+      [["test-structure"], "/work/staticChecks/0"],
+      [["test"], "/work/staticChecks/0"],
+      ["lint", "/work/staticChecks"],
+    ];
+    for (const [value, path] of invalid) {
+      expect(validate(withChecks(value)), JSON.stringify(value)).toBe(false);
+      const errors = validate.errors ?? [];
+      expect(
+        errors.some((error) => error.instancePath === path || error.instancePath?.startsWith(`${path}/`)),
+        JSON.stringify(value),
+      ).toBe(true);
+    }
+  });
+
   test("the check is named once in package.json check and once in the ts-invariants job", () => {
     const pkg = JSON.parse(read("package.json")) as { scripts?: Record<string, string> };
     const check = pkg.scripts?.check ?? "";

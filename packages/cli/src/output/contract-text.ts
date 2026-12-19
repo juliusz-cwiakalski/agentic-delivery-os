@@ -239,6 +239,8 @@ const workLines = (work: unknown): readonly string[] => {
       if (cites.length > 0) out.push(`    cites: ${cites.join(", ")}`);
     }
   }
+  const staticChecks = listOf(work.staticChecks).map((item) => textOf(item));
+  if (staticChecks.length > 0) out.push(`static checks: ${staticChecks.join(", ")}`);
   // A command is defined once and cited elsewhere by name (compact rule 3).
   for (const definition of listOf(work.commands)) {
     if (!isRecord(definition)) continue;

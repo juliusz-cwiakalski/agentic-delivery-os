@@ -9,6 +9,7 @@
 
 import type { CommitType } from "./commit.js";
 import type { ContextBundleRole, ContextBundleSection } from "./context-bundle.js";
+import type { DeliveryStaticCheckId } from "./gate-tier.js";
 
 /** The contract document schema name: the stable part of its identity (DM-1). */
 export const CONTRACT_SCHEMA_NAME = "change.contract" as const;
@@ -425,6 +426,11 @@ export type ContractWork = {
   readonly phases: readonly ContractWorkPhase[];
   readonly commands?: readonly ContractCommandDefinition[];
   readonly impactAnswers?: readonly ContractImpactAnswer[];
+  /**
+   * The optional ordered subset of cheap static checks replacing the default
+   * four at delivery completion (GH-581, API-1).
+   */
+  readonly staticChecks?: readonly DeliveryStaticCheckId[];
 };
 
 /** One removed flag proposal with its reason (DM-2). */

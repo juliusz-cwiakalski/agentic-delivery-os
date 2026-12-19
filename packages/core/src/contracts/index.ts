@@ -1758,6 +1758,9 @@ export {
 // Data and types only; the pure read and projection live in the core domain
 // tier.
 export {
+  DELIVERY_STATIC_CHECK_BUDGET_MS,
+  DELIVERY_STATIC_CHECK_IDS,
+  type DeliveryStaticCheckId,
   FAST_TIER_STEP_CEILING_MS,
   FAST_TIER_STEP_IDS,
   FAST_TIER_TOTAL_BUDGET_MS,

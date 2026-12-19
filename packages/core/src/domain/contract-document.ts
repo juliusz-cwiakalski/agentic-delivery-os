@@ -64,8 +64,10 @@ import {
   type ContractSquash,
   type ContractWorkPhase,
   type ContractWorkStep,
+  type DeliveryStaticCheckId,
 } from "#contracts";
 import { obligationGuardIssues } from "./obligation-status.js";
+import { parseStaticCheckCitations } from "./static-checks.js";
 
 /** Determinatives a phase title never starts with; a title starts with its verb. */
 const TITLE_DETERMINERS = new Set([
@@ -1117,8 +1119,19 @@ const parseWork = (
   value: unknown,
   validator: ContractValidator,
 ): ContractDocument["work"] | undefined => {
-  const work = validator.object(value, "work", ["phases"], ["commands", "impactAnswers"]);
+  const work = validator.object(
+    value,
+    "work",
+    ["phases"],
+    ["commands", "impactAnswers", "staticChecks"],
+  );
   if (work === undefined) return undefined;
+  let staticChecks: readonly DeliveryStaticCheckId[] | undefined;
+  if ("staticChecks" in work) {
+    const parsed = parseStaticCheckCitations(work.staticChecks, "work.staticChecks");
+    if (parsed.ok) staticChecks = parsed.ids;
+    else validator.failures.push(...parsed.failures);
+  }
   const commands: ContractCommandDefinition[] = [];
   if ("commands" in work) {
     const items = validator.list(work.commands, "work.commands");
@@ -1245,6 +1258,7 @@ const parseWork = (
   }
   return {
     phases,
+    ...(staticChecks === undefined ? {} : { staticChecks }),
     ...(commands.length === 0 ? {} : { commands }),
     ...(impactAnswers.length === 0 ? {} : { impactAnswers }),
   };
@@ -1635,6 +1649,9 @@ export const emitContractDocument = (document: ContractDocument): string => {
     for (const answer of document.work.impactAnswers) {
       out.push(`    - {path: ${quote(answer.path)}, reason: ${quote(answer.reason)}}`);
     }
+  }
+  if (document.work.staticChecks !== undefined && document.work.staticChecks.length > 0) {
+    out.push(`  staticChecks: ${flowStringList(document.work.staticChecks)}`);
   }
 
   out.push("flags:");
