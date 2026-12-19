@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-585"
-revision: 22
-generatedBy: "contract revise@0.1.0"
+revision: 23
+generatedBy: "contract add@0.1.0"
 title: "Admit concurrent resuming parked lanes on the offline state store"
 kind: "fix"
 changeType: "fix"
@@ -136,7 +136,7 @@ work:
         - "tests/behaviour/dispatch-lane-overlap-admission.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Extend tests/behaviour/dispatch-lane-overlap-admission.test.ts with GH-585 cases: TC-01 deterministic core-seam interleaving arm (stale leases; GH-542 resumes first; GH-543 claimDispatchLease lane.resume true with pre-claim declaredScope live: [] returns internal retryable non-refusal, refreshed snapshot admits) plus concurrent production claimLease arm over one real offline state root (independent writers/processes, shared barrier); TC-02 resumed overlap refusal naming lane ref and shared path, no lease; TC-03 declared-scope and malformed lease-record unreadable arms (disjoint GH-543 admits; GH-542 own-unreadable refusal names GH-542 and bounded record key, no lease); TC-04 fresh unreadable lease record keeps state.store.torn; TC-08 transient state.store.torn then success (claim-fence delay, lease claimed) and persistent tear (delay sum queue lease TTL 90 000 ms default, state.store.torn, no lease), plus lock.busy; TC-09 lane-resolution retry at resolveDispatchLane/existingLane via createProductionComposer stateStoreWrap/dispatchDelay (transient resolves lane, claim-fence delay, lane.resume true; persistent typed state.store.torn); TC-10 pre-fence scope-resolution retry via createProductionComposer stateStoreWrap/dispatchDelay (transient re-resolves scope and admits resuming lease at cap 1; persistent state.store.torn no lease); fresh and existing cases unchanged."
+          action: "Extend tests/behaviour/dispatch-lane-overlap-admission.test.ts with GH-585 cases: TC-01 deterministic core-seam interleaving arm (stale leases; the first recorded lane resumes first; the second recorded lane's claimDispatchLease with lane.resume true and pre-claim declaredScope live: [] returns internal retryable non-refusal, refreshed snapshot admits) plus concurrent production claimLease arm over one real offline state root (independent writers/processes, shared barrier); TC-02 resumed overlap refusal naming lane ref and shared path, no lease; TC-03 declared-scope and malformed lease-record unreadable arms (the disjoint second recorded lane admits; the first recorded lane's own-unreadable refusal names that lane's ref and bounded record key, no lease); TC-04 fresh unreadable lease record keeps state.store.torn; TC-08 transient state.store.torn then success (claim-fence delay, lease claimed) and persistent tear (delay sum queue lease TTL 90 000 ms default, state.store.torn, no lease), plus lock.busy; TC-09 lane-resolution retry at resolveDispatchLane/existingLane via createProductionComposer stateStoreWrap/dispatchDelay (transient resolves lane, claim-fence delay, lane.resume true; persistent typed state.store.torn); TC-10 pre-fence scope-resolution retry via createProductionComposer stateStoreWrap/dispatchDelay (transient re-resolves scope and admits resuming lease at cap 1; persistent state.store.torn no lease); fresh and existing cases unchanged."
           verify: [{gate: "ts-typecheck"}]
       verify: [{gate: "ts-typecheck"}]
       dependsOn: []
