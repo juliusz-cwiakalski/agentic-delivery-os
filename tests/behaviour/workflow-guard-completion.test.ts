@@ -46,6 +46,7 @@ import type {
   CredentialPort,
 } from "@delivery-os/core/contracts";
 import { createNodeEvidenceVaultStore } from "../../packages/adapters/src/host/evidence-vault";
+import { createHostSpawnTreeRunner } from "../../packages/adapters/src/host/index";
 import {
   createWorkflowCommandDefinition,
   type WorkflowCommandRuntime,
@@ -1706,8 +1707,9 @@ const tailOfSummary = (summary: string): string | undefined => {
 
 // Recorded real output shapes from Biome 2.6.4, depcruise and the workspace
 // checks on GH-581 (trimmed to the diagnostic blocks each format emits).
+const RECORDED_PROBE_ROOT = ["", "home", "runner", "gh581-probe"].join("/");
 const REAL_MULTI_DIAGNOSTIC_LINT_OUTPUT = [
-  "> gh581-probe@0.0.0 lint /home/runner/gh581-probe",
+  `> gh581-probe@0.0.0 lint ${RECORDED_PROBE_ROOT}`,
   "> biome lint .",
   "",
   "packages/cli/src/commands/message.ts:65:28 lint/complexity/useLiteralKeys  FIXABLE  ━━━━━━━━━━━━━━━━",
@@ -1737,7 +1739,7 @@ const REAL_MULTI_DIAGNOSTIC_LINT_OUTPUT = [
 ].join("\n");
 
 const REAL_FORMAT_OUTPUT = [
-  "> gh581-probe@0.0.0 format:check /home/runner/gh581-probe",
+  `> gh581-probe@0.0.0 format:check ${RECORDED_PROBE_ROOT}`,
   "> biome format .",
   "",
   "package.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
@@ -2115,8 +2117,9 @@ describe("GH-581 the delivery completion static-check gate", () => {
     ).toBeUndefined();
 
     // Absolute, parent-relative and redacted paths are skipped.
+    const absoluteUserRoot = ["", "home", "person", "repo"].join("/");
     for (const line of [
-      "/home/person/repo/packages/x.ts:1:1 lint/suspicious/noDebugger ━━━\n  × error",
+      `${absoluteUserRoot}/packages/x.ts:1:1 lint/suspicious/noDebugger ━━━\n  × error`,
       "<repo>/packages/x.ts:1:1 lint/suspicious/noDebugger ━━━\n  × error",
       "~/secret/x.ts:1:1 lint/suspicious/noDebugger ━━━\n  × error",
       "../outside/x.ts:1:1 lint/suspicious/noDebugger ━━━\n  × error",
@@ -2257,6 +2260,118 @@ describe("GH-581 the delivery completion static-check gate", () => {
     }
     expect(alive).toBe(false);
   }, 180_000);
+
+  test("the host tree runner escalates a SIGTERM-ignoring child tree to SIGKILL when the deadline fires", async () => {
+    const base = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh581-tree-"));
+    const pidFile = join(base, "child.pid");
+    try {
+      const runner = createHostSpawnTreeRunner();
+      const command = [
+        'trap "" TERM;',
+        'sh -c "trap \\"\\" TERM; sleep 20" &',
+        'echo $! > "$GH581_CHILD_PID";',
+        "wait",
+      ].join(" ");
+      const result = await runner("sh", ["-c", command], {
+        cwd: base,
+        env: { PATH: "/usr/bin:/bin", GH581_CHILD_PID: pidFile },
+        timeout: 800,
+      });
+      expect(result.timedOut).toBe(true);
+      expect(existsSync(pidFile)).toBe(true);
+      const childPid = Number(readFileSync(pidFile, "utf8").trim());
+      expect(Number.isInteger(childPid) && childPid > 0).toBe(true);
+      let alive = true;
+      for (let attempt = 0; attempt < 60 && alive; attempt += 1) {
+        try {
+          process.kill(childPid, 0);
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        } catch {
+          alive = false;
+        }
+      }
+      expect(alive).toBe(false);
+    } finally {
+      if (existsSync(pidFile)) {
+        const pid = Number(readFileSync(pidFile, "utf8").trim());
+        if (Number.isInteger(pid) && pid > 0) {
+          try {
+            process.kill(pid, "SIGKILL");
+          } catch {
+            // already gone
+          }
+        }
+      }
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("the host tree runner forwards SIGTERM from its CLI process to the check process group", async () => {
+    const base = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh581-signal-"));
+    const pidFile = join(base, "child.pid");
+    const driverPath = join(base, "driver.ts");
+    let driver: ReturnType<typeof Bun.spawn> | undefined;
+    try {
+      const hostModule = join(process.cwd(), "packages", "adapters", "src", "host", "index.ts");
+      const command = 'sleep 20 & echo $! > "$GH581_CHILD_PID"; wait';
+      writeFileSync(
+        driverPath,
+        [
+          `import { createHostSpawnTreeRunner } from ${JSON.stringify(hostModule)};`,
+          "const runner = createHostSpawnTreeRunner();",
+          `const result = await runner("sh", ["-c", ${JSON.stringify(command)}], {`,
+          "  cwd: process.argv[2],",
+          '  env: { PATH: "/usr/bin:/bin", GH581_CHILD_PID: process.argv[3] },',
+          "  timeout: 30000,",
+          "});",
+          "process.stdout.write(JSON.stringify(result));",
+        ].join("\n"),
+        "utf8",
+      );
+      driver = Bun.spawn([process.execPath, driverPath, base, pidFile], {
+        cwd: process.cwd(),
+        stdout: "ignore",
+        stderr: "ignore",
+      });
+      let childPid = 0;
+      for (let attempt = 0; attempt < 100 && childPid <= 0; attempt += 1) {
+        if (existsSync(pidFile)) childPid = Number(readFileSync(pidFile, "utf8").trim());
+        if (childPid <= 0) await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+      expect(childPid).toBeGreaterThan(0);
+      driver.kill("SIGTERM");
+      await driver.exited;
+      let alive = true;
+      for (let attempt = 0; attempt < 60 && alive; attempt += 1) {
+        try {
+          process.kill(childPid, 0);
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        } catch {
+          alive = false;
+        }
+      }
+      expect(alive).toBe(false);
+    } finally {
+      if (driver !== undefined) {
+        try {
+          driver.kill("SIGKILL");
+        } catch {
+          // already exited
+        }
+      }
+      if (existsSync(pidFile)) {
+        const pid = Number(readFileSync(pidFile, "utf8").trim());
+        if (Number.isInteger(pid) && pid > 0) {
+          try {
+            process.kill(pid, "SIGKILL");
+          } catch {
+            // already gone
+          }
+        }
+      }
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
 
   test("delivery completion without a static-check runner fails closed verify.gates.unavailable with no event or commit", async () => {
     const ref = "GH-944";

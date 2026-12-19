@@ -1977,6 +1977,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "adapters/src/host/index.ts": [
     "createHostSpawnRunner",
     "createHostSpawnStarter",
+    "createHostSpawnTreeRunner",
     "compactionTelemetryDirectory",
     "compactionTelemetryFilePath",
     "createNodeCompactionTelemetryStore",

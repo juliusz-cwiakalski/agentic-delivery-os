@@ -8,7 +8,6 @@
  * command is claimed that is not composed.
  */
 
-import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
@@ -134,6 +133,7 @@ import {
   createCommandPolicyRunner,
   createHostSpawnRunner,
   createHostSpawnStarter,
+  createHostSpawnTreeRunner,
   createNodeCommandTelemetryStore,
   createNodeCompactionTelemetryStore,
   createNodeEvidenceVaultStore,
@@ -511,7 +511,6 @@ import {
   type HarnessSessionHandle,
   type HarnessSessionPort,
   type HarnessSpawnRunner,
-  type HarnessSpawnRunnerResult,
   type HarnessSpawnStarter,
   type HarnessVersionProbe,
   type HarnessVersionVerdict,
@@ -1336,81 +1335,6 @@ const productionTerminateTree = {
     const signals = createNodeProcessPort();
     return signals.signal(-pid, signal).ok || signals.signal(pid, signal).ok;
   },
-};
-
-const STATIC_CHECK_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
-const STATIC_CHECK_KILL_GRACE_MS = 100;
-
-/**
- * The production default static-check spawn runner (GH-581 RFIND-18): each
- * check leads its own process group, the deadline signals the whole group and
- * resolves promptly at the deadline instead of waiting for orphaned pipes.
- */
-const createStaticCheckSpawnRunner = (): HarnessSpawnRunner => {
-  return (file, args, options): Promise<HarnessSpawnRunnerResult> =>
-    new Promise((resolve) => {
-      const child = spawn(file, [...args], {
-        cwd: options.cwd,
-        env: { ...options.env },
-        shell: false,
-        detached: true,
-        windowsHide: true,
-      });
-      let stdout = "";
-      let stderr = "";
-      let timedOut = false;
-      let settled = false;
-      let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
-      let killTimer: ReturnType<typeof setTimeout> | undefined;
-      const finish = (status: number, timedOutFlag: boolean): void => {
-        if (settled) return;
-        settled = true;
-        if (deadlineTimer !== undefined) clearTimeout(deadlineTimer);
-        child.stdout?.removeAllListeners();
-        child.stderr?.removeAllListeners();
-        child.stdout?.destroy();
-        child.stderr?.destroy();
-        child.removeAllListeners();
-        child.unref();
-        resolve({ stdout, stderr, status, timedOut: timedOutFlag });
-      };
-      const signalTree = (signal: "SIGTERM" | "SIGKILL"): void => {
-        if (typeof child.pid !== "number" || child.pid <= 0) return;
-        productionTerminateTree.signalTree(child.pid, signal);
-      };
-      child.stdout?.setEncoding("utf8");
-      child.stderr?.setEncoding("utf8");
-      child.stdout?.on("data", (chunk: string) => {
-        if (stdout.length + chunk.length > STATIC_CHECK_MAX_OUTPUT_BYTES) return;
-        stdout += chunk;
-      });
-      child.stderr?.on("data", (chunk: string) => {
-        if (stderr.length + chunk.length > STATIC_CHECK_MAX_OUTPUT_BYTES) return;
-        stderr += chunk;
-      });
-      child.on("error", () => {
-        finish(127, timedOut);
-      });
-      child.on("close", (code) => {
-        const status = typeof code === "number" ? code : 1;
-        finish(status, timedOut);
-      });
-      child.stdin?.on("error", () => {});
-      if (options.stdin === undefined) child.stdin?.end();
-      else child.stdin?.end(options.stdin, "utf8");
-      if (options.timeout > 0) {
-        deadlineTimer = setTimeout(() => {
-          timedOut = true;
-          signalTree("SIGTERM");
-          killTimer = setTimeout(() => {
-            signalTree("SIGKILL");
-          }, STATIC_CHECK_KILL_GRACE_MS);
-          killTimer.unref?.();
-          finish(1, true);
-        }, options.timeout);
-        deadlineTimer.unref?.();
-      }
-    });
 };
 
 /**
@@ -12630,7 +12554,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       compaction: compactionBoundarySeam,
     };
     const staticCheckSpawnRunner: HarnessSpawnRunner =
-      facts.harnessSpawnRunner ?? createStaticCheckSpawnRunner();
+      facts.harnessSpawnRunner ?? createHostSpawnTreeRunner();
     const productionStaticCheckRunner: import("./commands/workflow.js").WorkflowStaticCheckRunner =
       async (check, context) => {
         const MISSING_EXECUTABLE_EXIT_CODE = 127;
