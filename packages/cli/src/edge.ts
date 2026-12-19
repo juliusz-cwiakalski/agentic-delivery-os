@@ -9335,9 +9335,7 @@ export type DispatchComposition = {
   readonly sessionActivityRead?: DispatchPorts["sessionActivityRead"];
   readonly supportsSessionIntrospection?: DispatchPorts["supportsSessionIntrospection"];
   readonly resumeAmplification?: string;
-  readonly existingLane?: (
-    ref: string,
-  ) =>
+  readonly existingLane?: (ref: string) =>
     | DispatchLaneFacts
     | undefined
     | {

@@ -118,9 +118,7 @@ export const resolveDispatchLane = async (
       const remaining = budgetMs - waitedMs;
       if (remaining <= 0) return { ok: false, failed: true, code: result.code };
       const step = Math.min(1_000, remaining);
-      await (input.delay === undefined
-        ? Promise.resolve()
-        : input.delay(step, "claim-fence"));
+      await (input.delay === undefined ? Promise.resolve() : input.delay(step, "claim-fence"));
       waitedMs += step;
     }
   };
