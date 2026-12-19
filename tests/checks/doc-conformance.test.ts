@@ -6730,3 +6730,171 @@ describe("GH-576 TC-08 the current truth states front-matter resolution and the 
     ).toContain("does not name exactly the five fixed-group packages");
   });
 });
+
+/**
+ * GH-569 TC-04 — feature-commit-primitive.md states the renderer wraps prose at
+ * the line limit and hard-splits a word longer than the line limit at that
+ * limit so no body line overruns it and no token is dropped, with continuation
+ * lines carrying no leading space; the frozen GH-242 required phrases stay
+ * present.
+ */
+type Gh569Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH569_PAGES = ["doc/spec/features/feature-commit-primitive.md"] as const;
+
+const GH569_ROWS: readonly Gh569Row[] = [
+  {
+    page: "doc/spec/features/feature-commit-primitive.md",
+    required: [
+      "wrap prose at the line limit and hard-split a word longer than the line limit at that limit so no body line overruns it and no token is dropped",
+      "with continuation lines carrying no leading space",
+    ],
+  },
+];
+
+export const gh569Violations = (
+  rows: readonly Gh569Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH569_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-569 page set is not the declared renderer spec page");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-569 TC-04 the renderer spec states the hard-split rule", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the renderer spec states the wrap-at-limit and hard-split rule", () => {
+    expect(gh569Violations(GH569_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required phrase fails by name when removed", () => {
+    expect(gh569Violations(GH569_ROWS.slice(1), pageText).join("\n")).toContain(
+      "is not the declared renderer spec page",
+    );
+    const failures: string[] = [];
+    for (const row of GH569_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh569Violations(GH569_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the frozen GH-242 required phrases for feature-commit-primitive.md remain present", () => {
+    const row = rowsOf(read(SPEC)).find(
+      (entry) => entry.page === "feature-commit-primitive.md",
+    );
+    expect(row).toBeDefined();
+    const text = read("doc/spec/features/feature-commit-primitive.md").toLowerCase();
+    const missing = (row?.required ?? []).filter(
+      (phrase) => !text.includes(phrase.toLowerCase()),
+    );
+    expect(missing).toEqual([]);
+  });
+});
+
+/**
+ * GH-569 TC-05 — the release changeset places exactly the five fixed-group
+ * packages at minor, names no testkit entry and carries a non-empty body.
+ */
+const GH569_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH569_CHANGESET = ".changeset/gh-569-message-renderer-hard-split-minor.md";
+
+export const gh569ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH569_CHANGESET}`];
+  const parts = changesetText.split(/^---$/m);
+  if (parts.length < 3) {
+    return ["the changeset does not have a frontmatter and body delimiter"];
+  }
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(parts[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    return ["the changeset frontmatter does not parse"];
+  }
+  const body = parts
+    .slice(2)
+    .join("---")
+    .trim();
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH569_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH569_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if (body.length === 0) failures.push("the changeset body is empty");
+  return failures;
+};
+
+describe("GH-569 TC-05 the five-package minor changeset shape is pinned", () => {
+  test("the five fixed packages sit at minor with a non-empty body and testkit absent", () => {
+    const changeset = existsSync(join(ROOT, GH569_CHANGESET))
+      ? read(GH569_CHANGESET)
+      : undefined;
+    expect(gh569ChangesetViolations(changeset)).toEqual([]);
+    expect(gh569ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh569ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/mcp at minor");
+    expect(
+      gh569ChangesetViolations(
+        `${changeset ?? ""}`.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    expect(
+      gh569ChangesetViolations(
+        `${changeset ?? ""}`.replace(/\n---\n[\s\S]*$/, "\n---\n"),
+      ).join("\n"),
+    ).toContain("the changeset body is empty");
+  });
+});
