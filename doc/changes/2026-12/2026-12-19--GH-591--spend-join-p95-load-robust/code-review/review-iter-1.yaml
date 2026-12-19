@@ -1,0 +1,222 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-591
+branch: fix/GH-591/spend-join-p95-load-robust
+contract_revision: 27
+round: 1
+reader: reviewer
+reviewed_head: a562f4df82b95a1ed2e31c72580a3387bc4fa161
+merge_base: 9ac2460e1d50a77bc945fa6720bd9240694965f0
+status: PASS
+round_verdict: pass
+summary: >-
+  Local review round 1 of GH-591 at contract revision 27, merge base 9ac2460e1, head
+  a562f4df8. The event-by-runId join is equivalent to the base (40 002 seeded
+  fixtures byte-identical; TC-02 green on the base join before the index edit and
+  red on 8 non-equivalent index mutants) and TC-SPEND-011 is red on the base at
+  read 160 001 and green on the candidate with 20 000 of 160 000 reads and CPU-time
+  p95 26-44 ms on the recorded run and 14 reviewer runs at load 10-15, the same
+  verdict on every run; the three spec pages,
+  TDR-0096, its index row and paragraph, the doc-conformance pin and the
+  five-package changeset match the contract, so AC-01, AC-02 and AC-03 are
+  established. No material finding stands, so the round passes with six useful
+  findings (RFIND-10..15), but the candidate is not gate-clean yet: pnpm
+  format:check is red on two files of this diff (RFIND-10), so ts-aggregate
+  (PROOF-04, AC-04) is unproven and fails at its second step until the fixer
+  applies Biome at quality gates (verified in a scratch copy: the reformat changes
+  indentation, line wrapping and one trailing comma only, then biome format .
+  exits 0 and the three suites stay green). Four out-of-scope tooling defects
+  (RFIND-12..15) kept the tool-recorded base leg, mutation and plan diff from
+  running, so each was reproduced in scratch copies, and RFIND-11 records that the
+  examination count is blind to a copy-then-rescan regression.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 2
+  low: 4
+  info: 0
+spec_compliance: FAIL
+spec_compliance_note: >-
+  AC-01, AC-02 and AC-03 established. AC-04 is not: its ts-aggregate clause (pnpm
+  check exits 0) is red at format:check on the reviewed head. Every other AC-04
+  clause holds (changeset shape, the cited suites, pnpm typecheck, pnpm
+  check:boundaries). Mechanical, owned by quality gates (RFIND-10).
+plan_compliance: FAIL
+plan_status: ALL_STEPS_DONE
+plan_gaps:
+  - "EVIDENCE_MISSING: PH-04-S03's declared gate ts-aggregate (PROOF-04) has no run; pm-notes record the deferral to jaiship verify gates GH-591 --quality-gates, and pnpm check is red at format:check when run (RFIND-10)."
+  - "No OPEN_PHASES: all 8 declared steps (PH-01-S01..PH-04-S03) carry a step.done event."
+  - "No SCOPE_DEVIATION: every changed path is declared by PH-01..PH-04, is the PM-landed decision record or its index, or is a change-folder artifact; no scripts/gate/**, CI workflow, TC-PROJ-037 or TC-PARITY-003 path changed (audited with a read-only git diff --name-only because plan diff refused, RFIND-15)."
+test_coverage_gaps:
+  - "RFIND-11: the deterministic examination count observes only the proxied event list, so a join that copies the list once and rescans the copy per record passes TC-SPEND-011 (reproduced: 20 000 reads, CPU-time p95 1019 ms at load about 11). TC-02 kills every non-equivalent index mutant tried."
+next_step: PROCEED
+findings:
+  - id: F-1
+    rfind: RFIND-10
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: format
+    location: tests/checks/spend-join-performance.test.ts:41
+    message: >-
+      pnpm format:check exits 1 on the candidate: Biome would reformat the
+      TC-SPEND-011 test call (lines 41-96) and the GH-591 stale-date control in
+      tests/checks/doc-conformance.test.ts (lines 6926-6928), while the pristine
+      merge-base tree passes (biome format . exit 0 over 4030 files). pnpm check
+      therefore stops red at its second step and ts-aggregate (PROOF-04, AC-04)
+      cannot exit 0 on the delivered diff; PH-04-S03 did not run the aggregate
+      (pm-notes DEVIATION) and commit 6753f7791 reads "ts-aggregate: pass".
+    suggestion: >-
+      Have the fixer at quality gates run biome format --write on the two files
+      and re-run jaiship verify gates GH-591 --quality-gates with a repo-local
+      TMPDIR. Verified in a scratch copy: the reformat changes indentation, line
+      wrapping and one trailing comma only (identical ignoring whitespace and
+      commas), then biome format . exits 0 and cmd-docs (128 pass), cmd-join-perf
+      (1 pass) and cmd-join-det (2 pass) stay green, so no review round is needed.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-11
+    severity: low
+    confidence: high
+    materiality: useful
+    category: coverage
+    location: tests/checks/spend-join-performance.test.ts:52
+    message: >-
+      The examination bound counts numeric-index reads of the proxied event list
+      only. A join that copies the list once and rescans the copy per record read
+      20 000 of 160 000 indices and passed both assertions in a scratch copy
+      (CPU-time p95 1019.15 ms at load about 11), so TDR-0096 C-3's and D-1's
+      "a super-linear regression fails on the count alone" does not hold for that
+      shape; its stated limit (the count sees one dimension) and revisit trigger
+      do not name it, and on this host class only review would catch it.
+    suggestion: >-
+      Name the copy escape in TDR-0096's limits when the owner accepts the record,
+      or complement the count with a size-scaling assertion; the GH-575 family
+      change can carry it. The delivered join is linear and is not affected.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-12
+    severity: low
+    confidence: high
+    materiality: useful
+    category: process
+    location: packages/adapters/src/host/obligation-runner.ts:160
+    message: >-
+      Out of scope: the base leg materializes the merge-base tree without
+      dependencies, so jaiship obligation run --leg base errors unresolved-import
+      for PROOF-01, PROOF-02 and PROOF-03 and the base leg is unprovable through
+      the tool in this pnpm workspace. A scratch merge-base tree with linked
+      node_modules gave the declared legs (PROOF-01 red at read 160 001, PROOF-02
+      red with 2 of 4 GH-591 cases, PROOF-03 green).
+    suggestion: >-
+      File a ticket: link or install dependencies in the materialized base tree,
+      or run the base leg in a copy that keeps node_modules; #587 covers only the
+      unsanitized paths of these error results.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-13
+    severity: low
+    confidence: high
+    materiality: useful
+    category: process
+    location: packages/core/src/domain/obligation-mutate.ts:218
+    message: >-
+      Out of scope: jaiship obligation mutate refuses every proof of this change
+      with "cites no command" because the mutation arm resolves command slots only,
+      while obligation run derives bun test <file> from a test-method proof; the
+      only fault set (.jaiship/mutation/default.yaml) targets an unrelated file.
+      The mutation ran in a scratch copy instead. GH-574 RFIND-12 recorded the
+      same refusal and its ticket is still a proposal.
+    suggestion: >-
+      File a ticket: let obligation mutate resolve a test-method proof to
+      bun test <file> as obligation run does, and declare a spend-join fault set.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-14
+    severity: medium
+    confidence: high
+    materiality: useful
+    category: process
+    location: packages/cli/src/commands/step.ts:716
+    message: >-
+      Out of scope: step done writes verdict "pass" for every declared verify slot
+      without executing it, including gate slots, so commit 6753f7791 (PH-04-S03)
+      carries "ts-aggregate: pass" although the aggregate was not run and is red at
+      format:check when run.
+    suggestion: >-
+      File a ticket: record a gate-kind verify slot as not-run in the step commit
+      and its telemetry instead of pass.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-15
+    severity: low
+    confidence: high
+    materiality: useful
+    category: process
+    location: packages/cli/src/commands/plan.ts:136
+    message: >-
+      Out of scope: jaiship plan diff GH-591 refuses "repository diff for GH-591
+      could not be read" with and without --against (merge-base sha, main-tools,
+      origin/main-tools) while plan validate is valid; the scope audit used a
+      read-only git diff --name-only merge-base...HEAD instead.
+    suggestion: >-
+      File a ticket: make plan diff read the repository diff inside a lane
+      worktree, or name the git invocation it was refused.
+    suppressed: false
+    published_url: null
+    published_at: null
+criteria:
+  AC-01: "ESTABLISHED - PROOF-01 candidate PASS (1 pass, evidence 798b063c): examinations 20000/160000, CPU-time p95 26.51 ms, wall-clock p95 13.02 ms reference; 14 reviewer runs at load 10.1-15.1 give CPU-time p95 28.1-44.1 ms and the same verdict; header phrases pinned by PROOF-02."
+  AC-02: "ESTABLISHED - PROOF-02 candidate PASS (128 pass, evidence 43ea703c): the three pages state the indexed linear join, method and retained budget with last_updated 2026-12-19 and related_changes GH-591; the negative controls fire by name."
+  AC-03: "ESTABLISHED - PROOF-03 candidate PASS (2 pass, evidence 9dd70d98) and green on the base join in the scratch merge-base tree; commit order confirmed (49bcf88fd adds TC-02 on the unmodified base join, 32133ff16 applies the index); 40 002 seeded fixtures byte-identical base against candidate; exports, signatures and pure-domain imports unchanged."
+  AC-04: "NOT ESTABLISHED - changeset shape, the cited suites, pnpm typecheck and pnpm check:boundaries pass, but ts-aggregate (PROOF-04) has no run and pnpm format:check is red on two files of this diff (RFIND-10); to be proven at quality gates after the fixer formats them."
+obligation_runs:
+  - {obligation: PROOF-01, leg: candidate, status: PASS, evidence: 798b063c66ec5318794f8ef159d73547b66665fd6cf064ae78699bf5fca85f13}
+  - {obligation: PROOF-02, leg: candidate, status: PASS, evidence: 43ea703c52675fb26942b815630c320c0dc84b0a9b9838e4a4d2a054a5ba7b7c}
+  - {obligation: PROOF-03, leg: candidate, status: PASS, evidence: 9dd70d9809812aa783c1a8a5cbd3a104c89ca25ace5e8d71fa61e8072153b552}
+  - {obligation: PROOF-01, leg: base, status: ERROR, redKind: unresolved-import, evidence: d9e8fb1df1cf834047cb2bae7efb91da20c8faa80ed1acdc39e7ca02ef72740a, note: "RFIND-12; scratch reproduction red (0 pass 1 fail): bound exceeded at read 160001, the first read of the 17th record"}
+  - {obligation: PROOF-02, leg: base, status: ERROR, redKind: unresolved-import, evidence: b4af62359e17602894dee3598330b169f4b494d28ed475626bf863839e9d7f6e, note: "RFIND-12; scratch reproduction red (2 pass 2 fail of the 4 GH-591 cases)"}
+  - {obligation: PROOF-03, leg: base, status: ERROR, redKind: unresolved-import, evidence: 6f892b82012556da683c102707be8105861ce3af7ffa64a899dea0c3e2f28231, note: "RFIND-12; scratch reproduction green (2 pass)"}
+  - {obligation: PROOF-04, leg: candidate, status: NOT_RUN, note: "obligation run refuses: ts-aggregate is a gate, not a policy vector; deferred to jaiship verify gates GH-591 --quality-gates; pnpm format:check is red on the reviewed head (RFIND-10)"}
+watchlist:
+  owner_gate_required: false
+  touches:
+    - {path: packages/core/src/domain/spend-join.ts, category: import, obligations: [PROOF-01, PROOF-03]}
+    - {path: tests/checks/spend-join-performance.test.ts, category: test, obligations: [PROOF-01]}
+    - {path: tests/checks/doc-conformance.test.ts, category: test, obligations: [PROOF-02]}
+    - {path: tests/checks/spend-join-determinism.test.ts, category: test, obligations: [PROOF-03]}
+reproduction:
+  base_join_cost: "Uninstrumented base join at 10 000 x 10 000 on this host at load 8-9: CPU 771-974 ms per fold over 5 runs, inside the 2 000 ms CPU budget; the examination count is what turns the base red."
+  mutation: "Scratch copy, 13 mutants of the index: TC-02 kills 8 non-equivalent ones (bucket order reversed, plain-object index, dedupe dropped, last-event-only, first-event-only, bucket deleted after the first record, wrong key, buckets sorted); 3 are equivalent by analysis (null-prototype object, runId check dropped, no-bucket fallback with the retained check); the index built inside the record loop is equivalent for TC-02 and killed by TC-SPEND-011 (bound exceeded at read 160001); copy-then-rescan survives both (RFIND-11). The tool's removal check was refused (RFIND-13), so the removal leg is the scratch base run of PROOF-01."
+  differential: "40 002 seeded fixtures (hostile runIds __proto__, constructor, toString, hasOwnProperty, empty, 0, 1, NaN; shared runIds; duplicate identities; reportPhases divergence; missing and unattributed records): 0 mismatches."
+  loaded_host: "14 runs beside a sibling bun test battery: load 10.1-10.5 (8 runs) and 13.9-15.1 (6 runs): all pass, examinations 20000 every time, CPU-time p95 28.1-44.1 ms, wall-clock p95 14-50 ms."
+  aggregate_steps: "lint 0; format:check 1 (2 files); typecheck 0; changeset-precheck 0; check:boundaries 0; the 15 scripts/checks invariant checks 0; check:privacy-literals 0; tests/structure 2341 pass 0 fail; tests/checks 2396 pass 1 fail (ci-baseline-parity, the documented TMPDIR cross-device case in lesson-2026-001, green with a repo-local TMPDIR); the cited spend suites and the 11 behaviour readers of changed paths 107 pass; commit-range lint PASS over 67 commits. Not run: the rest of tests/behaviour, tests/acceptance, tests/gate, tests/golden and pnpm check as one command; the quality-gates record covers them."
+  formatter_fix: "Scratch copy of the candidate: biome format --write on the two files (Formatted 2 files, Fixed 2 files); identical to the delivered files ignoring whitespace and commas; biome format . exit 0 over 4030 files; cmd-docs 128 pass, cmd-join-perf 1 pass (examinations 20000/160000, CPU-time p95 35.38 ms), cmd-join-det 2 pass."
+prior_findings:
+  RFIND-01: "resolved, verified: the instrumented fold has its own counter and the 20 timed folds carry no Proxy."
+  RFIND-02: "resolved, verified: the header names the documented reference load and pm-notes record the loaded-host run (load 8.21-9.15, CPU-time p95 23.16 ms); reviewer runs at load 13.9-15.1 give the same verdict."
+  RFIND-03: "resolved, verified: AC-03 rests on the 100M examinations against the 160 000 bound and the spec's linear claim; no host-specific figure is pinned."
+  RFIND-04: "resolved, verified: TC-02 was committed on the unmodified base join first (49bcf88fd), is green there, and kills 8 non-equivalent index mutants."
+  RFIND-05: "resolved, verified: TC-03 pins the six header phrases with removal controls."
+  RFIND-06: "resolved, verified: the three pages carry last_updated 2026-12-19 and related_changes GH-591, pinned."
+  RFIND-07: "resolved, verified: TDR-0096 and its index row and paragraph are on the branch; DEC-01 and DEC-05 cite the record."
+observations:
+  - "The doc-conformance edit landed in the lifecycle commit 3443a774b (publish blockers) and the PH-04-S02 commit 26ef18d9b carries events only; disclosed in pm-notes and moot under the squash message."
+  - "The PH-02-S02 loaded-host run was observed at load 8.21-9.15, below the documented 11-23; the reviewer's runs at 13.9-15.1 close the gap for this round."
+  - "The PH-01 pm-notes entry names its steps and test results but no phase commit sha (49bcf88fd, 32133ff16); step.done events carry the completion, so the DoD read is unaffected."
+  - "feature-cost-join.md section 5.2 attributes the same-verdict property to the whole retained budget while only the 10 000-record point is gated (OQ-01); wording only."
+  - "No idle-host run exists on this host (load never below 7); the idle half of the same-verdict claim rests on the deterministic count and the margin, as TDR-0096 discloses."
+  - "Owner sign-off for the irreversible flag (the changeset) and acceptance of TDR-0096 remain with the owner at pull-request review; RFIND-11 is input to that acceptance."
+logs: "change folder .local/review: bundle-*.txt, bundle-full.json, obligation-*.json, evidence via jaiship evidence show GH-591 <ref>, base-leg-*.log, loaded-host-samples.txt, aggregate-subset/*, add-batch-result.json"
+reviewed_at: 2026-12-19T06:44:00Z
