@@ -86,11 +86,7 @@ describe("TC-04 renderer determinism", () => {
       "",
       "second paragraph",
     ]);
-    expect(wrapMessageText("  alpha   beta  \n\ngamma", 20)).toEqual([
-      "alpha beta",
-      "",
-      "gamma",
-    ]);
+    expect(wrapMessageText("  alpha   beta  \n\ngamma", 20)).toEqual(["alpha beta", "", "gamma"]);
   });
 
   test("an over-bound authored landing text is refused, never truncated", () => {
@@ -175,13 +171,7 @@ describe("TC-04 renderer determinism", () => {
   });
 
   test("GH-569 wrapMessageText resolves non-finite and sub-1 widths to 1", () => {
-    for (const width of [
-      Number.NaN,
-      Number.POSITIVE_INFINITY,
-      Number.NEGATIVE_INFINITY,
-      0,
-      -5,
-    ]) {
+    for (const width of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 0, -5]) {
       const lines = wrapMessageText("abc", width);
       expect(lines, String(width)).toEqual(["a", "b", "c"]);
       expect(lines.every((line) => line.length <= 1)).toBe(true);
