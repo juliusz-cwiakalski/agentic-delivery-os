@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 62
+revision: 63
 generatedBy: "contract revise@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
@@ -203,8 +203,8 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Record finished aggregate steps and elapsed time"
-      goal: "The lifecycle quality-gates recorder executes the unchanged declared scripts.check steps in order under the one resolved bound in production, stops at the first non-zero or timed-out step, records finished {step, verdict} results and elapsedMs in data and the bounded gate.outcome payload alongside the unchanged gateSet and reason vocabulary, exposes elapsedMs and steps on the capsule payload type, extends CAPSULE_PAYLOAD_FIELDS[\"gate.outcome\"].optional to seven keys so the strict append accepts the extended payload, and pins and validates that allowlist in tests/structure/capsule-contract.test.ts; injected timeout-after-finished-step and production step-runner cases prove the timed-out record and step order."
-      criteria: ["AC-03"]
+      goal: "The lifecycle quality-gates recorder executes the unchanged declared scripts.check steps in order under the one resolved bound in production, stops at the first non-zero or timed-out step, records finished {step, verdict} results and elapsedMs in data and the bounded gate.outcome payload alongside the unchanged gateSet and reason vocabulary, exposes elapsedMs and steps on the capsule payload type, extends CAPSULE_PAYLOAD_FIELDS[\"gate.outcome\"].optional to seven keys so the strict append accepts the extended payload, pins and validates that allowlist in tests/structure/capsule-contract.test.ts and tests/behaviour/preflight-pass.test.ts, and cites cmd-acceptance and cmd-preflight-pass; injected timeout-after-finished-step, production step-runner and acceptance cases prove the record and payload."
+      criteria: ["AC-03", "AC-07"]
       paths:
         - "packages/core/src/contracts/capsule.ts"
         - "packages/core/src/contracts/verify-gates.ts"
@@ -216,9 +216,10 @@ work:
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - {path: "packages/adapters/src/file/capsule.ts", access: "read"}
         - "tests/structure/capsule-contract.test.ts"
+        - "tests/behaviour/preflight-pass.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Extend CapsuleGatePayload in packages/core/src/contracts/capsule.ts (the shared declaration of the gate.outcome payload) and add elapsedMs and steps to CAPSULE_PAYLOAD_FIELDS[\"gate.outcome\"].optional in packages/core/src/contracts/capsule.ts alongside tier, productTreeHash, baseTreeHash, toolchainHash and reusedFromSha; the strict append path packages/adapters/src/file/capsule.ts validates payloads through rules.payloadFieldViolations, so it accepts the extended payload only when both keys are declared; extend boundedGatePayload/appendGateCapsule in packages/cli/src/commands/verify-gates.ts to carry elapsedMs and steps with each step label bounded to 120 characters while keeping the CAPSULE_MAX_EVENT_PAYLOAD_BYTES cap by shrinking per-suite reasons first as before; update tests/structure/capsule-contract.test.ts pinned sets to required three and optional seven keys including elapsedMs and steps and extend its extended-payload append case to carry elapsedMs and steps through the strict runtime and assert the append succeeds and parsed payload preserves them while an undeclared key is still refused; include elapsedMs and steps in the gate.outcome payload and data for quality-gates runs, keeping gateSet delivery.quality-gates.v1:<suites> and aggregate-check-passed/failed/timed-out unchanged; update port inventory if any new exported type/constant is added; a repeated gateSet:verdict event key at an unchanged headSha leaves the existing gate.outcome unchanged."
+          action: "Extend CapsuleGatePayload in packages/core/src/contracts/capsule.ts (the shared declaration of the gate.outcome payload) and add elapsedMs and steps to CAPSULE_PAYLOAD_FIELDS[\"gate.outcome\"].optional in packages/core/src/contracts/capsule.ts alongside tier, productTreeHash, baseTreeHash, toolchainHash and reusedFromSha; the strict append path packages/adapters/src/file/capsule.ts validates payloads through rules.payloadFieldViolations, so it accepts the extended payload only when both keys are declared; extend boundedGatePayload/appendGateCapsule in packages/cli/src/commands/verify-gates.ts to carry elapsedMs and steps with each step label bounded to 120 characters while keeping the CAPSULE_MAX_EVENT_PAYLOAD_BYTES cap by shrinking per-suite reasons first as before; update tests/structure/capsule-contract.test.ts pinned sets to required three and optional seven keys including elapsedMs and steps and extend its extended-payload append case to carry elapsedMs and steps through the strict runtime and assert the append succeeds and parsed payload preserves them while an undeclared key is still refused; include elapsedMs and steps in the gate.outcome payload and data for quality-gates runs, keeping gateSet delivery.quality-gates.v1:<suites> and aggregate-check-passed/failed/timed-out unchanged; update port inventory if any new exported type/constant is added; a repeated gateSet:verdict event key at an unchanged headSha leaves the existing gate.outcome unchanged; update tests/behaviour/preflight-pass.test.ts expected CAPSULE_PAYLOAD_FIELDS['gate.outcome'].optional list to the seven keys including elapsedMs and steps while keeping the sorted required three and its payloadFieldViolations assertions."
           paths:
             - "packages/core/src/contracts/capsule.ts"
             - "packages/core/src/contracts/verify-gates.ts"
@@ -227,7 +228,8 @@ work:
             - "tests/structure/content-inventory.test.ts"
             - {path: "packages/adapters/src/file/capsule.ts", access: "read"}
             - "tests/structure/capsule-contract.test.ts"
-          verify: [{cite: "cmd-port-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-capsule-contract"}, {cite: "cmd-typecheck"}]
+            - "tests/behaviour/preflight-pass.test.ts"
+          verify: [{cite: "cmd-port-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-capsule-contract"}, {cite: "cmd-preflight-pass"}, {cite: "cmd-typecheck"}]
         - id: "PH-03-S02"
           action: "In packages/cli/src/production.ts readAggregateCommand parse the declared package.json scripts.check value by splitting its flat && chain into the unchanged ordered declared step strings and return them in the command's steps; runAggregate execute each declared step once in order through harnessSpawnRunner with the remaining bound from the passed timeoutMs on the injected clock, accumulating stdout/stderr into the run shape and returning finishedSteps [{step, verdict}] for completed steps (pass on exit 0, fail on non-zero exit and stop, timeout stops and records only previously finished steps), keeping the unchanged single-spawn fallback when no steps can be derived; handler passes the declared steps and the resolved timeoutMs and records the returned finishedSteps; the handler receives the declared steps and finishedSteps under the one shared timeoutMs so a timeout failure exposes the finished steps in error detail and the gate.outcome payload."
           paths:
@@ -239,8 +241,8 @@ work:
           paths:
             - "tests/behaviour/verify-gates-persistence.test.ts"
             - "tests/fixtures/verify-gates/production-composition.ts"
-          verify: [{cite: "cmd-gates-persistence"}, {cite: "cmd-typecheck"}]
-      verify: [{cite: "cmd-gates-persistence"}, {cite: "cmd-capsule-contract"}, {cite: "cmd-port-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-typecheck"}]
+          verify: [{cite: "cmd-gates-persistence"}, {cite: "cmd-typecheck"}, {cite: "cmd-acceptance"}]
+      verify: [{cite: "cmd-gates-persistence"}, {cite: "cmd-capsule-contract"}, {cite: "cmd-preflight-pass"}, {cite: "cmd-acceptance"}, {cite: "cmd-port-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
