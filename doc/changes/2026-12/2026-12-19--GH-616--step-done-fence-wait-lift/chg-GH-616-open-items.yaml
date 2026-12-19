@@ -1,10 +1,15 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-616"
-revision: 2
-generatedBy: "blockers sync@0.1.0"
+revision: 3
+generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-3d57c96da1cefe80789c5cb375a84116"
+  key: "idem-33956f936dd798119283dfb643a3266a"
   outcome: "applied"
-blockers: []
+blockers:
+  - ref: 1
+    text: "PH-01-S05 step done is refused commit.commitlint-failed: body is 1407 characters; the cap is 1200 because the stored PH-01-S05 action is 1265 characters. Shorten the PH-01-S05 action so step done can land (acceptance test commit 39602d49c; expected-red 0 pass/7 fail logged at .local/ph-01/expected-red.log)."
+    owner: "contract-author"
+    due: "PH-01"
+    raisedAt: "2026-12-19T19:33:17.893Z"
 questions: []
 decisions: []
