@@ -1167,7 +1167,13 @@ const declaredScopeOfPlanValues = (planDocument: Record<string, unknown>): PlanS
  */
 export type DeclaredScopeRead =
   | { readonly status: "resolved"; readonly scope: PlanScope }
-  | { readonly status: "unreadable" };
+  | {
+      readonly status: "unreadable";
+      /** GH-585: the bounded relative artifact source that could not be read. */
+      readonly source?: string;
+      /** The source root itself is absent (no change artifacts on disk). */
+      readonly rootAbsent?: true;
+    };
 
 export const readDeclaredScopePaths = (
   options: Pick<CommitRuntimeOptions, "changesDirectory" | "fs">,
@@ -1175,14 +1181,20 @@ export const readDeclaredScopePaths = (
 ): DeclaredScopeRead => {
   // A source root that is absent on disk cannot be read as "prep": a recorded
   // lane worktree whose checkout is gone must fail closed (RFIND-22).
-  if (!options.fs.exists(options.changesDirectory)) return { status: "unreadable" };
+  if (!options.fs.exists(options.changesDirectory)) {
+    return { status: "unreadable", source: "doc/changes", rootAbsent: true };
+  }
   const read = resolvePlanRead(options, changeRef);
   if (!read.ok) {
-    return read.reason === "absent" ? { status: "resolved", scope: {} } : { status: "unreadable" };
+    return read.reason === "absent"
+      ? { status: "resolved", scope: {} }
+      : { status: "unreadable", source: read.path ?? "doc/changes" };
   }
-  if (read.artifact.kind !== "yaml") return { status: "unreadable" };
+  if (read.artifact.kind !== "yaml") {
+    return { status: "unreadable", source: read.artifact.path };
+  }
   const parsed = parseConfigYaml(read.text, "repository-committed", read.artifact.path);
-  if (!parsed.ok) return { status: "unreadable" };
+  if (!parsed.ok) return { status: "unreadable", source: read.artifact.path };
   return { status: "resolved", scope: declaredScopeOfPlanValues(parsed.facts.values) };
 };
 
@@ -9323,7 +9335,27 @@ export type DispatchComposition = {
   readonly sessionActivityRead?: DispatchPorts["sessionActivityRead"];
   readonly supportsSessionIntrospection?: DispatchPorts["supportsSessionIntrospection"];
   readonly resumeAmplification?: string;
-  readonly existingLane?: (ref: string) => DispatchLaneFacts | undefined;
+  readonly existingLane?: (
+    ref: string,
+  ) =>
+    | DispatchLaneFacts
+    | undefined
+    | {
+        readonly ok: false;
+        readonly kind: "state";
+        readonly code: string;
+        readonly summary?: string;
+      }
+    | Promise<
+        | DispatchLaneFacts
+        | undefined
+        | {
+            readonly ok: false;
+            readonly kind: "state";
+            readonly code: string;
+            readonly summary?: string;
+          }
+      >;
   /**
    * The cancellable cadence wait the one-shot watcher polls on. Absence means
    * the session is not watched while it runs; the composition owns the timer.
@@ -9726,8 +9758,23 @@ export const createDispatchCommandRuntime = (
         composition.stateRoot,
         repository,
       ).authority;
-      const lane =
-        input.resumePrompt === undefined ? undefined : composition.existingLane?.(input.ref);
+      let lane: DispatchLaneFacts | undefined;
+      if (input.resumePrompt !== undefined && composition.existingLane !== undefined) {
+        const resolved = await composition.existingLane(input.ref);
+        if (resolved !== undefined) {
+          if ("ok" in resolved) {
+            return {
+              ok: false,
+              error: {
+                kind: resolved.kind,
+                code: resolved.code,
+                ...(resolved.summary === undefined ? {} : { summary: resolved.summary }),
+              },
+            };
+          }
+          lane = resolved;
+        }
+      }
       let admission: DispatchAdmission | undefined;
       let resumeMode: DispatchResumeMode | undefined;
       let prefillCostAcknowledged: boolean | undefined;

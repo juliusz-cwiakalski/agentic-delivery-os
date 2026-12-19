@@ -728,9 +728,68 @@ export const readQueueDependencies = (
   return { ...read, latest };
 };
 
+/**
+ * Classify the lease ledger while tolerating a malformed per-lane record
+ * (`queue.leases:<repository>#<ref>`): GH-585 attributes an unreadable
+ * per-lane lease record to its lane instead of tearing the whole public
+ * history read, so a resuming sibling's verified lease remains observable.
+ * Malformed records outside the per-lane key shape keep the strict fail-closed
+ * classification.
+ */
+const readQueueLeasesTolerantOfLaneRecords = (
+  store: StateStorePort,
+): QueueLedgerRead<QueueLeaseRecord> => {
+  const snapshot = verifiedSnapshot(store);
+  if (!snapshot.ok) {
+    return {
+      ok: false,
+      reason: reasonFor(snapshot.error.code),
+      code: snapshot.error.code,
+    };
+  }
+  const records: QueueLeaseRecord[] = [];
+  const sequences: number[] = [];
+  for (const ledgerRecord of snapshot.value.records) {
+    if (!ledgerRecord.key.startsWith(LEASE_SPEC.prefix)) continue;
+    const payload = ledgerRecord.payload;
+    if (
+      ledgerRecord.kind === LEASE_SPEC.kind &&
+      isPlainRecord(payload) &&
+      payload.schema === LEASE_SPEC.schema &&
+      LEASE_SPEC.isRecord(payload)
+    ) {
+      records.push(payload);
+      sequences.push(ledgerRecord.sequence);
+      continue;
+    }
+    const suffix = ledgerRecord.key.slice(LEASE_SPEC.prefix.length);
+    const separator = suffix.lastIndexOf("#");
+    const laneRef = separator >= 0 ? suffix.slice(separator + 1) : undefined;
+    if (laneRef !== undefined && canonicalQueueRef(laneRef) === laneRef) continue;
+    if (ledgerRecord.kind !== LEASE_SPEC.kind) {
+      return { ok: false, reason: "torn", code: "state.store.torn" };
+    }
+    if (!isPlainRecord(payload)) {
+      return { ok: false, reason: "torn", code: "state.store.torn" };
+    }
+    if (payload.schema !== LEASE_SPEC.schema) {
+      return { ok: false, reason: "incompatible", code: "state.schema.mismatch" };
+    }
+    return { ok: false, reason: "torn", code: "state.store.torn" };
+  }
+  return {
+    ok: true,
+    records,
+    sequences,
+    latest: records,
+    verifiedEmpty: records.length === 0,
+    evidence: snapshot.value.evidence,
+  };
+};
+
 /** Read every verified queue lease operation record, oldest first. */
 export const readQueueLeases = (store: StateStorePort): QueueLedgerRead<QueueLeaseRecord> =>
-  readRecords(store, LEASE_SPEC);
+  readQueueLeasesTolerantOfLaneRecords(store);
 
 /** Read every verified queue park record, oldest first. */
 export const readQueueParks = (store: StateStorePort): QueueLedgerRead<QueueParkRecord> => {
@@ -1983,9 +2042,80 @@ export type QueueActiveLeaseRead =
       readonly code: StateFailureCode;
     };
 
+type TolerantActiveLeaseRead =
+  | QueueActiveLeaseRead
+  | { readonly ok: false; readonly ownRecord: string };
+
+/**
+ * GH-585 record-level tolerance for the resuming path: a malformed lease
+ * record under another lane's key contributes no lease instead of tearing the
+ * whole read. When `refuseOwnMalformed` is true, the requesting lane's own
+ * malformed key is returned so the claim can refuse naming the lane and
+ * bounded record key.
+ */
+const readActiveLeasesTolerant = (
+  store: StateStorePort,
+  nowMs: number,
+  repository: string,
+  ref: string,
+  refuseOwnMalformed: boolean,
+): TolerantActiveLeaseRead => {
+  const snapshot = verifiedSnapshot(store);
+  if (!snapshot.ok) {
+    return {
+      ok: false,
+      reason: reasonFor(snapshot.error.code),
+      code: snapshot.error.code,
+    };
+  }
+  const records: QueueLeaseRecord[] = [];
+  const ownKey = queueLaneLeaseRecordKey(repository, ref);
+  for (const ledgerRecord of snapshot.value.records) {
+    if (!ledgerRecord.key.startsWith(QUEUE_LEASE_KEY_PREFIX)) continue;
+    const payload = ledgerRecord.payload;
+    if (
+      ledgerRecord.kind === QUEUE_LEASE_RECORD_KIND &&
+      isPlainRecord(payload) &&
+      payload.schema === QUEUE_LEASE_SCHEMA &&
+      isLeaseRecord(payload)
+    ) {
+      records.push(payload);
+      continue;
+    }
+    if (refuseOwnMalformed && ledgerRecord.key === ownKey) {
+      return { ok: false, ownRecord: ownKey };
+    }
+  }
+  const active = foldActiveLeases(records, nowMs);
+  if (active === undefined) {
+    return { ok: false, reason: "torn", code: "state.store.torn" };
+  }
+  return { ok: true, records, active, evidence: snapshot.value.evidence };
+};
+
 /** Read the verified lease history and fold it to at most one holder per repo. */
-export const readActiveLeases = (store: StateStorePort, nowMs: number): QueueActiveLeaseRead => {
-  const read = readQueueLeases(store);
+export const readActiveLeases = (
+  store: StateStorePort,
+  nowMs: number,
+  options?: {
+    readonly resuming?: { readonly repository: string; readonly ref: string };
+  },
+): QueueActiveLeaseRead => {
+  if (options?.resuming !== undefined) {
+    const tolerant = readActiveLeasesTolerant(
+      store,
+      nowMs,
+      options.resuming.repository,
+      options.resuming.ref,
+      false,
+    );
+    if (tolerant.ok) return tolerant;
+    if ("ownRecord" in tolerant) {
+      return { ok: false, reason: "torn", code: "state.store.torn" };
+    }
+    return tolerant;
+  }
+  const read = readRecords(store, LEASE_SPEC);
   if (!read.ok) return read;
   const active = foldActiveLeases(read.records, nowMs);
   if (active === undefined) {
@@ -2011,6 +2141,19 @@ export type QueueReleaseOutcome = {
 /** A lease refusal cannot be a dependency cycle; it reuses the intent refusals. */
 export type QueueLeaseFailure =
   | QueueIntentFailure
+  | {
+      /**
+       * GH-585 internal retryable signal: a resuming claim observed a live
+       * lease with no pre-fence declared-scope entry. The composition
+       * re-resolves live scopes outside the fence and claims again; this is
+       * never a user-facing refusal.
+       */
+      readonly ok: false;
+      readonly kind: "internal";
+      readonly code: "resume.scope-refresh";
+      readonly detail: string;
+      readonly liveRef: string;
+    }
   | {
       readonly ok: false;
       readonly kind: "queue";
@@ -2118,6 +2261,7 @@ const declaredScopeRefusal = (
   live: readonly QueueActiveLease[],
   scope: QueueDeclaredScope,
   ref: string,
+  resuming: boolean,
 ): QueueLeaseFailure | undefined => {
   for (const lease of live) {
     if (lease.scope !== "repo-exclusive") continue;
@@ -2134,16 +2278,34 @@ const declaredScopeRefusal = (
   const overlapping: { readonly lease: QueueActiveLease; readonly paths: readonly string[] }[] = [];
   for (const lease of live) {
     const entry = scope.live.find((candidate) => candidate.ref === lease.ref);
-    if (entry === undefined || entry.status === "unreadable") {
+    if (entry === undefined) {
+      if (resuming) {
+        return {
+          ok: false,
+          kind: "internal",
+          code: "resume.scope-refresh",
+          detail: `live:${lease.ref}`,
+          liveRef: lease.ref,
+        };
+      }
       return {
         ok: false,
         kind: "queue",
         code: "queue.lease-conflict",
         conflict: leaseConflict(lease),
-        detail: conflictDetail(
-          lease,
-          `; scope:${entry === undefined ? "unresolved" : "unreadable"}; ref:${lease.ref}`,
-        ),
+        detail: conflictDetail(lease, `; scope:unresolved; ref:${lease.ref}`),
+      };
+    }
+    if (entry.status === "unreadable") {
+      // GH-585 DEC-03: another live lane's unreadable declared-scope entry
+      // contributes no scope to a resuming lane instead of refusing it.
+      if (resuming) continue;
+      return {
+        ok: false,
+        kind: "queue",
+        code: "queue.lease-conflict",
+        conflict: leaseConflict(lease),
+        detail: conflictDetail(lease, `; scope:unreadable; ref:${lease.ref}`),
       };
     }
     if (requestedEmpty || scopeIsEmpty(entry.scope)) continue;
@@ -2412,14 +2574,33 @@ export const claimQueueLease = (
     };
   }
   return runClaimFence(store, request.fenceToken, (handle) => {
-    const activeRead = readActiveLeases(store, request.nowMs);
-    if (!activeRead.ok)
+    const resuming = request.lane?.resume === true;
+    const activeRead = resuming
+      ? readActiveLeasesTolerant(store, request.nowMs, repository, ref, true)
+      : readActiveLeases(store, request.nowMs);
+    if (!activeRead.ok) {
+      if ("ownRecord" in activeRead) {
+        return {
+          ok: false,
+          kind: "queue",
+          code: "queue.lease-conflict",
+          conflict: {
+            holder: "unreadable",
+            leaseId: activeRead.ownRecord,
+            acquiredAt: "",
+            heartbeatAgeMs: 0,
+            earliestTakeoverAt: "",
+          },
+          detail: `ref:${ref}; record:${activeRead.ownRecord}`,
+        };
+      }
       return stateFailureOf({
         ...activeRead,
         kind: "state",
         consequence: "not_landed",
         location: { path: store.identity.stateDirectory },
       });
+    }
     const repositoryLeases = activeRead.active.filter((lease) => lease.repository === repository);
     const live = repositoryLeases.filter(
       (lease) => !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs),
@@ -2445,7 +2626,9 @@ export const claimQueueLease = (
       const declaredScope = request.declaredScope;
       if (declaredScope !== undefined) {
         // GH-472 AC-03: declared-path overlap decides, independent of the cap.
-        const refusal = declaredScopeRefusal(live, declaredScope, ref);
+        // GH-585: a resuming lane tolerates other-lane unreadable scopes and
+        // asks the composition to re-resolve a missing live scope.
+        const refusal = declaredScopeRefusal(live, declaredScope, ref, resuming);
         if (refusal !== undefined) return refusal;
       } else if (liveCount >= cap) {
         const named = newestOtherRefLease(live, ref) ?? live[0];
@@ -2829,13 +3012,24 @@ export type DispatchLeaseClaimOutcome =
   | { readonly ok: true; readonly leaseId: string; readonly heartbeatAt: string }
   | {
       readonly ok: false;
-      readonly kind: "queue" | "state" | "input";
+      readonly kind: "queue" | "state" | "input" | "internal";
       readonly code: string;
       readonly summary?: string;
       readonly holder?: string;
+      /** GH-585 internal retryable live-scope miss: the live lane that lacked a scope. */
+      readonly liveRef?: string;
     };
 
 const claimRefusalOf = (failure: QueueLeaseFailure): DispatchLeaseClaimOutcome => {
+  if (failure.kind === "internal") {
+    return {
+      ok: false,
+      kind: "internal",
+      code: failure.code,
+      summary: failure.detail,
+      liveRef: failure.liveRef,
+    };
+  }
   if (failure.kind === "state") {
     return {
       ok: false,
@@ -2892,6 +3086,12 @@ export const claimDispatchLease = async (
     readonly nowMs: () => number;
     readonly fenceToken: string;
     readonly ttlMs?: number;
+    /**
+     * GH-585: the remaining retry budget when a composition shares one queue
+     * lease TTL across pre-fence scope resolution and the claim. Absent uses
+     * `ttlMs`; the lease record always keeps the declared TTL.
+     */
+    readonly retryBudgetMs?: number;
     readonly ownerHold?: OwnerHoldFact;
     readonly delay?: DispatchDelay;
     readonly lane?: {
@@ -2906,6 +3106,8 @@ export const claimDispatchLease = async (
   },
 ): Promise<DispatchLeaseClaimOutcome> => {
   const ttlMs = request.ttlMs ?? QUEUE_DEFAULT_LEASE_TTL_MS;
+  const budgetMs = request.retryBudgetMs ?? ttlMs;
+  const resuming = request.lane?.resume === true;
   let waitedMs = 0;
   for (;;) {
     const attempt = claimQueueLease(store, {
@@ -2928,9 +3130,12 @@ export const claimDispatchLease = async (
         leaseId: attempt.value.lease.leaseId,
         heartbeatAt: attempt.value.lease.heartbeatAt,
       };
-    const contention = attempt.kind === "state" && attempt.code === "state.lock.busy";
+    const contention =
+      attempt.kind === "state" &&
+      (attempt.code === "state.lock.busy" ||
+        (resuming && attempt.code === "state.store.torn"));
     if (!contention) return claimRefusalOf(attempt);
-    const remaining = ttlMs - waitedMs;
+    const remaining = budgetMs - waitedMs;
     if (remaining <= 0) return claimRefusalOf(attempt);
     const step = Math.min(DISPATCH_FENCE_WAIT_STEP_MS, remaining);
     // The injected delay is the only time source; absent a composed fact the
