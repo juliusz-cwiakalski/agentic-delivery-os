@@ -16,6 +16,7 @@ import {
   renderVerifyGatesHuman,
 } from "@delivery-os/core";
 import type {
+  BrandIdentity,
   PhaseTransitionRecord,
   PmNotesParseFailure,
   StateFailure,
@@ -190,6 +191,75 @@ const isGatesReport = (data: unknown): data is VerifyGatesReport =>
   !Array.isArray(data) &&
   (data as { readonly target?: unknown }).target === "gates";
 
+type QualityGatesReportData = {
+  readonly target: "gates";
+  readonly mode: "quality-gates";
+  readonly changeRef: string;
+  readonly summary: {
+    readonly passed: number;
+    readonly failed: number;
+    readonly gates: number;
+  };
+  readonly gates: readonly {
+    readonly id: string;
+    readonly verdict: string;
+    readonly reason: string;
+  }[];
+};
+
+const isQualityGatesReport = (data: unknown): data is QualityGatesReportData => {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return false;
+  const record = data as {
+    readonly target?: unknown;
+    readonly mode?: unknown;
+    readonly changeRef?: unknown;
+    readonly summary?: unknown;
+    readonly gates?: unknown;
+  };
+  if (record.target !== "gates" || record.mode !== "quality-gates") return false;
+  if (typeof record.changeRef !== "string") return false;
+  if (
+    typeof record.summary !== "object" ||
+    record.summary === null ||
+    Array.isArray(record.summary)
+  ) {
+    return false;
+  }
+  const summary = record.summary as {
+    readonly passed?: unknown;
+    readonly failed?: unknown;
+    readonly gates?: unknown;
+  };
+  if (
+    typeof summary.passed !== "number" ||
+    typeof summary.failed !== "number" ||
+    typeof summary.gates !== "number"
+  ) {
+    return false;
+  }
+  if (!Array.isArray(record.gates)) return false;
+  return record.gates.every((gate) => {
+    if (typeof gate !== "object" || gate === null || Array.isArray(gate)) return false;
+    const entry = gate as {
+      readonly id?: unknown;
+      readonly verdict?: unknown;
+      readonly reason?: unknown;
+    };
+    return (
+      typeof entry.id === "string" &&
+      typeof entry.verdict === "string" &&
+      typeof entry.reason === "string"
+    );
+  });
+};
+
+const renderQualityGatesHuman = (report: QualityGatesReportData, brand: BrandIdentity): string => {
+  const headerVerdict = report.summary.failed === 0 ? "pass" : "fail";
+  const header = `${brand.binaryName} verify gates ${report.changeRef}  ${headerVerdict}  ${String(report.summary.passed)}/${String(report.summary.gates)}`;
+  const lines = report.gates.map((gate) => `${gate.id}  ${gate.verdict}  ${gate.reason}`);
+  return `${[header, ...lines].join("\n")}\n`;
+};
+
 /**
  * Build the one verify command definition. `positionals.max` is two so a third
  * positional is rejected by the parser (`fallback.invocation`) before the
@@ -229,11 +299,13 @@ export const createVerifyCommandDefinition = (runtime: VerifyCommandRuntime): Co
           ? renderHeadHuman(data)
           : isCrossRepositoryVerifyGatesReport(data)
             ? renderCrossRepositoryVerifyGatesHuman(data, brand)
-            : isGatesReport(data)
-              ? renderVerifyGatesHuman(data, brand)
-              : isDeployReport(data)
-                ? renderDeployHuman(data, brand)
-                : undefined,
+            : isQualityGatesReport(data)
+              ? renderQualityGatesHuman(data, brand)
+              : isGatesReport(data)
+                ? renderVerifyGatesHuman(data, brand)
+                : isDeployReport(data)
+                  ? renderDeployHuman(data, brand)
+                  : undefined,
     handler: (invocation) => {
       const grammar = parseGrammar(invocation.positionals);
       if ("ok" in grammar && grammar.ok === false) {

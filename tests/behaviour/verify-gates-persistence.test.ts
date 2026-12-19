@@ -485,6 +485,38 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     return { capsule, requests };
   };
 
+  const runHuman = async (
+    argv: readonly string[],
+    runtime: Parameters<typeof createVerifyCommandDefinition>[0],
+    options: {
+      readonly overrideHumanText?: () => string | undefined;
+    } = {},
+  ): Promise<{ readonly exitCode: number; readonly stdout: string; readonly stderr: string }> => {
+    const stdout = bufferSink();
+    const stderr = bufferSink();
+    const definition = createVerifyCommandDefinition(runtime);
+    const program: CommandProgram = {
+      commands: {
+        verify:
+          options.overrideHumanText === undefined
+            ? definition
+            : { ...definition, humanText: options.overrideHumanText },
+      },
+    };
+    const exitCode = await runCli(
+      argv,
+      { stdout, stderr },
+      {
+        brand: SYNTHETIC_BRAND,
+        clock: { now: () => 1 },
+        newRunId: () => "run-quality-gates",
+        secrets: [],
+        program,
+      },
+    );
+    return { exitCode, stdout: stdout.value, stderr: stderr.value };
+  };
+
   const qualityRuntime = (
     capsule: CapsuleProducerPort,
     reads: { lifecycle: number; provider: number; verification: number },
@@ -704,5 +736,66 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
     expect(data.gates?.every((gate) => gate.verdict === "pass")).toBe(true);
     expect(data.capsule?.appended).toBe(false);
     expect(data.capsule?.code).toBe("capsule.append-failed");
+  });
+
+  test("GH-617 a green post-record human render failure exits 0 with the post-success warning", async () => {
+    const { capsule, requests } = recorder();
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    const thrownMessage = "planted post-record render failure";
+    const outcome = await runHuman(
+      ["verify", "gates", "GH-617", "--quality-gates"],
+      qualityRuntime(capsule, reads),
+      {
+        overrideHumanText: () => {
+          throw new TypeError(thrownMessage);
+        },
+      },
+    );
+    expect(outcome.exitCode).toBe(0);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.kind).toBe("gate.outcome");
+    expect(requests[0]?.payload).toMatchObject({
+      gateSet: "delivery.quality-gates.v1:tests,lint",
+      gates: [
+        { gateId: "tests", verdict: "pass" },
+        { gateId: "lint", verdict: "pass" },
+      ],
+    });
+    expect(outcome.stderr).toContain(
+      `${SYNTHETIC_BRAND.binaryName}: warning: post-success-render-failed`,
+    );
+    expect(outcome.stderr).not.toContain("fallback.internal");
+    expect(outcome.stderr).not.toContain(thrownMessage);
+    expect(outcome.stdout).not.toContain("fallback.internal");
+    expect(outcome.stdout).not.toContain(thrownMessage);
+    expect(JSON.parse(outcome.stdout)).toMatchObject({
+      target: "gates",
+      mode: "quality-gates",
+      gateSet: "delivery.quality-gates.v1:tests,lint",
+      summary: { gates: 2, passed: 2, failed: 0, unknown: 0 },
+      gates: [
+        { id: "tests", verdict: "pass", reason: "aggregate-check-passed" },
+        { id: "lint", verdict: "pass", reason: "aggregate-check-passed" },
+      ],
+    });
+  });
+
+  test("GH-617 the delivered quality-gates human render prints the bounded summary", async () => {
+    const { capsule, requests } = recorder();
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    const outcome = await runHuman(
+      ["verify", "gates", "GH-617", "--quality-gates"],
+      qualityRuntime(capsule, reads),
+    );
+    expect(outcome.exitCode).toBe(0);
+    expect(requests).toHaveLength(1);
+    expect(outcome.stderr).toBe("");
+    expect(outcome.stdout).toBe(
+      [
+        `${SYNTHETIC_BRAND.binaryName} verify gates GH-617  pass  2/2`,
+        "tests  pass  aggregate-check-passed",
+        "lint  pass  aggregate-check-passed",
+      ].join("\n") + "\n",
+    );
   });
 });

@@ -16,7 +16,7 @@ import {
   commandTelemetryFilePath,
   createNodeCommandTelemetryStore,
 } from "../../packages/adapters/src/host/command-telemetry-store";
-import { runEntrypoint } from "../../packages/cli/src/entrypoint";
+import { type EntrypointComposer, runEntrypoint } from "../../packages/cli/src/entrypoint";
 import { createProductionComposer } from "../../packages/cli/src/production";
 import {
   COMMAND_TELEMETRY_PARTS,
@@ -342,6 +342,183 @@ describe("GH-543 command telemetry bounds, record builder and host-local store",
         ok: false,
         code: "state.write.failed",
       });
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+describe("GH-617 TC-04 production failure telemetry sink", () => {
+  const CANARY = "planted-production-failure-secret-canary-617";
+  const isFailureTelemetry = (name: string): boolean =>
+    name.startsWith("failure-telemetry.") && name.endsWith(".jsonl");
+
+  test("composed runEntrypoint appends one 0600 line per derived failure, survives extra commands and swallows an unwritable sink", async () => {
+    const root = makeTempRoot("failure-telemetry");
+    try {
+      const facts = {
+        harnessVersionProbe: async () => ({
+          status: "answered" as const,
+          stdout: "opencode v2.3.2",
+        }),
+        environment: { HOME: root, PATH: "/usr/bin" },
+        cwd: root,
+        homeDirectory: root,
+        workingName: SYNTHETIC_BRAND.binaryName,
+      };
+      const baseComposer = createProductionComposer(facts);
+      const options = (runId: string, composeProgram: EntrypointComposer) => ({
+        environment: { HOME: root },
+        configuredWorkingName: SYNTHETIC_BRAND.binaryName,
+        composeProgram,
+        clock: { now: () => 1 },
+        newRunId: () => runId,
+      });
+      const invokeWith = async (
+        argv: readonly string[],
+        runId: string,
+        composeProgram: EntrypointComposer,
+      ): Promise<{ exitCode: number; stdout: string; stderr: string }> => {
+        const stdout = bufferSink();
+        const stderr = bufferSink();
+        const exitCode = await runEntrypoint(argv, {
+          ...options(runId, composeProgram),
+          streams: { stdout, stderr },
+        });
+        return { exitCode, stdout: stdout.value, stderr: stderr.value };
+      };
+      const seeded = await invokeWith(
+        actionArgv("window-failure-telemetry-seed"),
+        "run-failure-telemetry-seed",
+        baseComposer,
+      );
+      expect(seeded.exitCode, seeded.stderr).toBe(0);
+
+      const overrideComposer = (input: {
+        readonly failingPromptCommand?: string;
+        readonly injectExtra?: boolean;
+      }): EntrypointComposer => {
+        return async (brand, invocation) => {
+          const program = await baseComposer(brand, invocation);
+          const commands = { ...program.commands };
+          if (input.failingPromptCommand !== undefined) {
+            const target = commands[input.failingPromptCommand];
+            if (target === undefined) {
+              throw new Error(`missing prompt-required command ${input.failingPromptCommand}`);
+            }
+            commands[input.failingPromptCommand] = {
+              ...target,
+              handler: () => {
+                throw new TypeError(`production failure ${CANARY}`);
+              },
+            };
+          }
+          if (input.injectExtra === true) {
+            commands["extra-probe"] = {
+              handler: () => {
+                throw new TypeError(`extra failure ${CANARY}`);
+              },
+            };
+          }
+          return { ...program, commands };
+        };
+      };
+
+      const failingComposer = overrideComposer({ failingPromptCommand: "status" });
+      const first = await invokeWith(
+        ["status", "--json"],
+        "run-failure-telemetry-1",
+        failingComposer,
+      );
+      expect(first.exitCode).toBe(2);
+      const firstEnvelope = JSON.parse(first.stdout) as Record<string, unknown>;
+      expect(firstEnvelope.runId).toBe("run-failure-telemetry-1");
+      expect(firstEnvelope.exitCode).toBe(2);
+      expect((firstEnvelope.error as Record<string, unknown>).code).toBe("fallback.internal");
+      expect(firstEnvelope.detail).toEqual({ underlying: "TypeError" });
+      for (const surface of [first.stdout, first.stderr]) {
+        expect(surface).not.toContain(CANARY);
+      }
+
+      const discovered = findNamed(root, isFailureTelemetry);
+      expect(discovered).toHaveLength(1);
+      const telemetryPath = discovered[0];
+      if (telemetryPath === undefined) return;
+      expect(statSync(telemetryPath).mode & 0o777).toBe(0o600);
+      const firstLines = readFileSync(telemetryPath, "utf8")
+        .split("\n")
+        .filter((line) => line !== "");
+      expect(firstLines).toHaveLength(1);
+      const firstRecord = JSON.parse(firstLines[0] ?? "") as Record<string, unknown>;
+      expect(Object.keys(firstRecord).sort()).toEqual([
+        "exitCode",
+        "identity",
+        "recordedAt",
+        "runId",
+        "schemaId",
+        "underlying",
+      ]);
+      expect(firstRecord.schemaId).toBe("delivery.failure.telemetry.v1");
+      expect(firstRecord.runId).toBe("run-failure-telemetry-1");
+      expect(firstRecord.identity).toBe("fallback.internal");
+      expect(firstRecord.underlying).toBe("TypeError");
+      expect(firstRecord.exitCode).toBe(2);
+      expect(typeof firstRecord.recordedAt).toBe("string");
+      expect(Number.isNaN(Date.parse(String(firstRecord.recordedAt)))).toBe(false);
+      expect(firstLines[0]).not.toContain(CANARY);
+
+      const withExtra = overrideComposer({
+        failingPromptCommand: "status",
+        injectExtra: true,
+      });
+      const second = await invokeWith(["status", "--json"], "run-failure-telemetry-2", withExtra);
+      expect(second.exitCode).toBe(2);
+      const secondEnvelope = JSON.parse(second.stdout) as Record<string, unknown>;
+      expect(secondEnvelope.runId).toBe("run-failure-telemetry-2");
+      expect(secondEnvelope.detail).toEqual({ underlying: "TypeError" });
+      expect(second.stdout + second.stderr).not.toContain(CANARY);
+      const secondLines = readFileSync(telemetryPath, "utf8")
+        .split("\n")
+        .filter((line) => line !== "");
+      expect(secondLines).toHaveLength(2);
+      const secondRecord = JSON.parse(secondLines[1] ?? "") as Record<string, unknown>;
+      expect(secondRecord).toMatchObject({
+        schemaId: "delivery.failure.telemetry.v1",
+        runId: "run-failure-telemetry-2",
+        identity: "fallback.internal",
+        underlying: "TypeError",
+        exitCode: 2,
+      });
+      expect(secondLines[1]).not.toContain(CANARY);
+
+      const failingExtra = await invokeWith(
+        ["extra-probe", "--json"],
+        "run-failure-telemetry-extra",
+        withExtra,
+      );
+      expect(failingExtra.exitCode).toBe(2);
+      const extraEnvelope = JSON.parse(failingExtra.stdout) as Record<string, unknown>;
+      expect((extraEnvelope.error as Record<string, unknown>).code).toBe("fallback.internal");
+      expect(Object.hasOwn(extraEnvelope, "detail")).toBe(false);
+      expect(String((extraEnvelope.error as Record<string, unknown>).summary)).toContain(
+        "not part of the composed prompt-required set",
+      );
+      expect(
+        readFileSync(telemetryPath, "utf8")
+          .split("\n")
+          .filter((line) => line !== ""),
+      ).toHaveLength(2);
+
+      rmSync(telemetryPath, { force: true });
+      mkdirSync(telemetryPath, { recursive: true });
+      const unwritable = await invokeWith(
+        ["status", "--json"],
+        "run-failure-telemetry-1",
+        failingComposer,
+      );
+      expect(unwritable.exitCode).toBe(first.exitCode);
+      expect(unwritable.stdout).toBe(first.stdout);
+      expect(statSync(telemetryPath).isDirectory()).toBe(true);
     } finally {
       removeRoot(root);
     }
