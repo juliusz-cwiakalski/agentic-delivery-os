@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-591"
-revision: 1
+revision: 2
 generatedBy: "contract set@0.1.0"
 title: "Make TC-SPEND-011 load-robust and spend join linear per runId index"
 kind: "fix"
@@ -47,9 +47,9 @@ facts:
   - {id: "VFACT-02", statement: "TC-SPEND-011's wall-clock gate fails on host contention alone and its 3 quadratic samples can exceed Bun's default 5 s timeout; base runs on this host measure about 794-862 ms per call and the ticket recorded 2 101.12 ms p95, 3.6 s and 5.95 s isolated under concurrent load.",
      check: {kind: "command", target: "bun test --timeout 60000 tests/checks/spend-join-performance.test.ts", observed: "Base suite passes in 3.37 s wall (1 test, 3 samples) while each 10 000 x 10 000 join call measured locally takes roughly 794-862 ms wall and 795-868 ms CPU (3 runs); ticket GH-591 records observed p95=2101.12 ms budget=2000 ms at GH-576 head d1ed76b85, 3.6 s in the 2026-12-17 window, isolated 5.95 s exceeding Bun's 5 s default on load 11-12 of 16 CPUs, matching the pm-notes GH-470/GH-545/GH-571/GH-576 failure notes."}}
   - {id: "VFACT-03", statement: "joinSpendByRunId is quadratic: inside `for (const record of input.records)` line 148 calls `input.events.filter(...)` over all events, costing records x events comparisons.",
-     check: {kind: "read", target: "packages/core/src/domain/spend-join.ts:146-158", observed: "Line 146 opens `for (const record of input.records)`, line 147 creates `seenCandidates = new Set<string>()`, line 148 sets `const candidates = input.events.filter((event) => {` with runId check, identity `phase:${event.phase}:${event.runId}` or `gate:${event.gateSet}:${event.runId}`, seenCandidates dedupe, and returns true; the trailing missing loop iterates input.events once; no event-by-runId index exists before the record loop."}}
+     check: {kind: "read", target: "packages/core/src/domain/spend-join.ts", observed: "Line 146 opens `for (const record of input.records)`, line 147 creates `seenCandidates = new Set<string>()`, line 148 sets `const candidates = input.events.filter((event) => {` with runId check, identity `phase:${event.phase}:${event.runId}` or `gate:${event.gateSet}:${event.runId}`, seenCandidates dedupe, and returns true; the trailing missing loop iterates input.events once; no event-by-runId index exists before the record loop."}}
   - {id: "VFACT-04", statement: "The current-truth spend and cost-join specs already state CI gates bounded work with no per-record re-read and the join is linear, which the quadratic implementation contradicts.",
-     check: {kind: "read", target: ["doc/spec/features/feature-spend.md:307", "doc/spec/features/feature-cost-join.md:177", "doc/spec/nonfunctional.md:182"], observed: "feature-spend.md line 307 Fold latency and bounded work: p95 <= 500 ms at 1 000 captured records and <= 2 s at 10 000 in the reference environment; CI gates the bounded work (one verified read per family, one fold, no per-record re-reads, no network); feature-cost-join.md line 177 section 5.2: The join is linear in the record count and the event count with no per-record re-read; the reference budget is one fold over the fixtures with no network; nonfunctional.md line 182 NFR-TOOL-003 Spend row repeats the p95 bounds and CI gates the bounded work (one multi-family telemetry read, one transition read, one fold, no per-record re-read) with evidence tests/behaviour/spend-performance.test.ts, spend-readonly.test.ts."}}
+     check: {kind: "read", target: ["doc/spec/features/feature-spend.md", "doc/spec/features/feature-cost-join.md", "doc/spec/nonfunctional.md"], observed: "feature-spend.md line 307 Fold latency and bounded work: p95 <= 500 ms at 1 000 captured records and <= 2 s at 10 000 in the reference environment; CI gates the bounded work (one verified read per family, one fold, no per-record re-reads, no network); feature-cost-join.md line 177 section 5.2: The join is linear in the record count and the event count with no per-record re-read; the reference budget is one fold over the fixtures with no network; nonfunctional.md line 182 NFR-TOOL-003 Spend row repeats the p95 bounds and CI gates the bounded work (one multi-family telemetry read, one transition read, one fold, no per-record re-read) with evidence tests/behaviour/spend-performance.test.ts, spend-readonly.test.ts."}}
   - {id: "VFACT-05", statement: "Repository precedent gates deterministic bounded work or counted reads and treats wall-clock latency as a non-gated reference, with best-of-n ratio slack where wall time is used.",
      check: {kind: "read", target: ["tests/behaviour/spend-performance.test.ts", "tests/behaviour/metrics-read-cost.test.ts", "tests/behaviour/action-read-cost.test.ts", "tests/checks/privacy-performance.test.ts"], observed: "spend-performance.test.ts TC-SPEND-024 gates counted readRecords/read/fence calls, token totals and linear fold, and measures wall clock only to fold elapsedMs as a non-gated reference; metrics-read-cost.test.ts states CI gates the counted read budget and never asserts wall-clock latency and prints fold-only latency at 1 000/10 000 points; action-read-cost.test.ts header says the wall-clock median is a reference measurement only; privacy-performance.test.ts uses best-of-5 min ratios <= 5 and <= 3 with 120 000 ms timeouts."}}
   - {id: "VFACT-06", statement: "The performance-budget docs and quality-strategy tables already list tests/checks/spend-join-performance.test.ts as the join check suite and no test-spec-cost-join document exists.",
@@ -61,7 +61,7 @@ facts:
   - {id: "VFACT-09", statement: "The command policy allows only six vectors, preflight executes cited command vectors on the base tree, and the selected base suites plus pnpm typecheck and pnpm check:boundaries are green on base.",
      check: {kind: "command", target: ["bun test tests/checks/spend-join-performance.test.ts", "bun test tests/checks/spend-join-determinism.test.ts", "bun test tests/behaviour/spend-join-*.test.ts", "bun test tests/checks/doc-conformance.test.ts", "pnpm typecheck", "pnpm check:boundaries"], observed: "commandPolicy.allow permits [bun,test], [bun,run,scripts/checks], [pnpm,typecheck], [pnpm,test], [pnpm,check:boundaries] and [git,diff]; base runs green: spend-join-performance 1 pass 3.37 s; spend-join-determinism 1 pass 0.25 s; spend-join-privacy 1 pass 0.24 s; spend-change-bounds 1 pass 0.29 s; behaviour spend-join-attribution/dimensions/missing/ambiguous/runid-basis 12 pass 0.28 s; spend-performance 4 pass 0.56 s; doc-conformance 124 pass 3.55 s; changeset-additivity 12 pass 0.04 s; pnpm typecheck pass 28 s; pnpm check:boundaries pass 8 s."}}
   - {id: "VFACT-10", statement: "CI defines the ts-aggregate job running pnpm check, and the change adds no export, record kind or inventory entry so tests/structure inventory and spend import pins stay green.",
-     check: {kind: "read", target: [".github/workflows/ci.yml", "tests/structure/content-inventory.test.ts:3299", "tests/structure/spend-imports.test.ts"], observed: "ci.yml defines job ts-aggregate running pnpm check; content-inventory.test.ts maps core/src/domain/spend-join.ts to the unchanged export names [joinFigures, joinSpendByRunId]; spend-imports.test.ts checks spend-join.ts, spend-change.ts and spend-change-text.ts perform no forbidden imports and stay domain-pure; the algorithm edit changes no export and no import."}}
+     check: {kind: "read", target: [".github/workflows/ci.yml", "tests/structure/content-inventory.test.ts", "tests/structure/spend-imports.test.ts"], observed: "ci.yml defines job ts-aggregate running pnpm check; content-inventory.test.ts maps core/src/domain/spend-join.ts to the unchanged export names [joinFigures, joinSpendByRunId]; spend-imports.test.ts checks spend-join.ts, spend-change.ts and spend-change-text.ts perform no forbidden imports and stay domain-pure; the algorithm edit changes no export and no import."}}
 decisions:
   taken:
   - {id: "DEC-01", question: "How should TC-SPEND-011 measure product join cost so idle and concurrent-gate-battery-loaded hosts give the same verdict without weakening its stated budget?", choice: "Gate TC-SPEND-011 on two load-independent assertions and report wall clock as reference: (1) a deterministic event-examination bound using a Proxy over the 10 000 events that counts numeric-index reads and throws above 8 x (records.length + events.length) = 160 000, asserted together with join.basis.attributed === 10 000; (2) the retained 2 000 ms budget asserted as process CPU-time p95 <= 2 000 ms over 20 samples using nearest-rank p95 at index 18 (ceil(0.95 x 20) - 1) from process.cpuUsage(); wall-clock p95 over the same samples is measured, printed and reported as a non-gated reference; the test passes an explicit 60 000 ms timeout and its header states the method, sample count, budget and reference policy; the 1 000-record 500 ms reference point stays documented and non-gated by this suite.",
@@ -101,13 +101,13 @@ work:
           action: "Edit packages/core/src/domain/spend-join.ts: before `for (const record of input.records)` build `const eventsByRunId = new Map<string, SpendJoinEvent[]>();` and iterate `for (const event of input.events)` once appending each event to its `event.runId` bucket in input order; inside the record loop replace `input.events.filter(...)` with `(eventsByRunId.get(record.runId) ?? []).filter(...)` keeping the candidate runId check, identity `phase:${event.phase}:${event.runId}` / `gate:${event.gateSet}:${event.runId}`, and per-record `seenCandidates` dedupe unchanged; leave ambiguous mapping, unattributed entries, recordingRunIds, the trailing missing loop over input.events, sorted phase/gate entries, reportPhases divergence, types and exports unchanged; touch no other file."
           paths:
             - "packages/core/src/domain/spend-join.ts"
-          verify: [{cite: "cmd-join-det"}, {cite: "cmd-spend-behaviour"}, {cite: "cmd-typecheck"}]
+          verify: [{cite: "cmd-join-det"}, {cite: "cmd-spend-behaviour"}]
         - id: "PH-01-S02"
           action: "Extend tests/checks/spend-join-determinism.test.ts with a GH-591 semantic-equivalence case (TC-02) building a mixed fixture: attributed phase and gate records, one runId with two events of the same identity (deduped to one candidate), one runId with two distinct events (ambiguous with candidates in input order), events with no telemetry record (missing entries in input order), records with no event (unattributed entries in record order), and multiple phases/gates (entries sorted by key); assert exact basis counts, arrays, candidate/missing ordering and totals, keep the twenty-run byte-identity test green, and name the case so it reads as the indexed join semantics guard."
           paths:
             - "tests/checks/spend-join-determinism.test.ts"
           verify: [{cite: "cmd-join-det"}]
-      verify: [{cite: "cmd-join-det"}, {cite: "cmd-spend-behaviour"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-join-det"}, {cite: "cmd-spend-behaviour"}]
       dependsOn: []
       handover:
         required: false
@@ -121,8 +121,8 @@ work:
       steps:
         - id: "PH-02-S01"
           action: "Rewrite tests/checks/spend-join-performance.test.ts TC-SPEND-011: header comment states deterministic event-examination bound and process CPU-time p95 <= 2 000 ms at 10 000 records in the reference environment with wall-clock p95 reported as non-gated reference; build 10 000 records and 10 000 phase events, wrap events in a Proxy counting numeric-index reads and throwing when count exceeds 8 * (records.length + events.length) = 160 000, assert join.basis.attributed === 10 000 and examinations <= 160 000; collect 20 samples with process.cpuUsage() and performance.now(), compute nearest-rank p95 = sorted[Math.ceil(0.95 * 20) - 1] (index 18), assert CPU-time p95 <= 2 000 ms with a message naming observed CPU/wall p95, sample count, method and budget, log wall-clock p95 as reference, and pass 60_000 as the explicit test timeout."
-          verify: [{cite: "cmd-join-perf"}, {cite: "cmd-spend-perf"}]
-      verify: [{cite: "cmd-join-perf"}, {cite: "cmd-spend-perf"}, {cite: "cmd-join-det"}]
+          verify: [{cite: "cmd-spend-perf"}]
+      verify: [{cite: "cmd-join-perf"}, {cite: "cmd-spend-perf"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
@@ -180,7 +180,7 @@ work:
             - {path: "tests/checks/spend-join-performance.test.ts", access: "read"}
             - {path: "tests/checks/spend-join-determinism.test.ts", access: "read"}
             - {path: "tests/checks/doc-conformance.test.ts", access: "read"}
-          verify: [{cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
+          verify: [{gate: "ts-aggregate"}]
       verify: [{cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-03"]
       handover:
