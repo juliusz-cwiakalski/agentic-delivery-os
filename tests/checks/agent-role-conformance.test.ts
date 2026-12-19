@@ -514,3 +514,29 @@ describe("GH-574 PH-04 the current-truth guide, spec pages and README", () => {
     }
   });
 });
+
+/** GH-616 PH-03 AC-05 — both coder definitions ask once for a longer wait on state.lock.busy. */
+describe("GH-616 AC-05 the coder turn-discipline asks once for a longer wait", () => {
+  const definitions = [
+    [".opencode/agents/coder.md", flat(coder)],
+    [".ados-claude/agents/coder.md", flat(read(".ados-claude/agents/coder.md"))],
+  ] as const;
+
+  test("TC-05 both files instruct asking once for a longer wait and a typed blocker on a second refusal", () => {
+    for (const [name, body] of definitions) {
+      expect(body, name).toContain("`state.lock.busy`");
+      expect(body, name).toContain(
+        "ask for a longer wait once with `--wait-ms` up to 30000 ms or `JAISHIP_STATE_FENCE_WAIT_MS`",
+      );
+      expect(body, name).toContain("rerun the command with that wait");
+      expect(body, name).toContain("a second refusal is a typed blocker");
+      expect(body, name).toContain("never loop on the refusal");
+    }
+  });
+
+  test("TC-05 both files reject the old same-command-once-more retry-loop wording", () => {
+    for (const [name, body] of definitions) {
+      expect(body, name).not.toMatch(/same command once more/iu);
+    }
+  });
+});
