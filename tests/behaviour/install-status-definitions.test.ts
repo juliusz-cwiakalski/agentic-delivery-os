@@ -6,14 +6,31 @@
  * evaluation order, both revisions and the remedy, the additive payload, two
  * reads of one state byte-identical, and the read-only posture.
  */
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+
+setDefaultTimeout(30_000);
+
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { createNodeProcessPort } from "../../packages/adapters/src/daemon/index";
 import { createNodeInstallFilePort } from "../../packages/adapters/src/file/index";
+import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
 import { createInstallCommandDefinition } from "../../packages/cli/src/commands/install";
 import { renderInstallStatus } from "../../packages/cli/src/output/install-text";
+import { createStateServiceRuntime } from "../../packages/cli/src/service-main";
 import { resolveBrandIdentity } from "../../packages/core/src/branding";
-import type { InstallFilePort } from "../../packages/core/src/contracts/install";
+import type { InstallFilePort, InstallRuntime } from "../../packages/core/src/contracts/install";
+import { daemonScopeDigest } from "../../packages/core/src/domain/daemon-lock";
+import { buildRecord } from "../../packages/core/src/state/ledger";
+import { acquireStateServiceLock } from "../../packages/core/src/state/service/index";
 import {
   createFixtureArtifact,
   type FixtureArtifact,
@@ -41,6 +58,8 @@ import {
   readRecordText,
   snapshotTree,
 } from "../fixtures/install/home";
+
+const ROOT = process.cwd();
 
 const brand = (() => {
   const resolved = resolveBrandIdentity({ workingName: "jaiship" });
@@ -532,6 +551,234 @@ describe("TC-GH415-STA-007 the status destination read is bounded to recorded en
       expect(definitionsOf(withoutGroup).condition).toBe("unknown");
     } finally {
       target.dispose();
+    }
+  });
+});
+
+/* ---------------------- GH-542 service and shard groups ------------------- */
+
+const serviceStatusComposition = (
+  base: string,
+): {
+  readonly composition: import("../../packages/cli/src/service-main").StateServiceComposition;
+  readonly edge: ReturnType<
+    typeof import("../../packages/adapters/src/service/index").createNodeServiceEdge
+  >;
+} => {
+  const hostRoot = join(base, "host");
+  const root = join(base, "shard");
+  mkdirSync(hostRoot, { recursive: true, mode: 0o700 });
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  const edge = createNodeServiceEdge();
+  return {
+    edge,
+    composition: {
+      buildId: "gh542-install-status-test",
+      primaryRoot: root,
+      workspaceId: "default",
+      hostRoot,
+      socketPath: join(hostRoot, "state-service.sock"),
+      lockPath: join(hostRoot, "state-service.lock"),
+      snapshotPath: join(root, "snapshot.default.json"),
+      ledgerPath: join(root, "ledger.default.jsonl"),
+      migrationPath: join(root, "migration.default.json"),
+      telemetryPath: join(root, "service-telemetry.default.jsonl"),
+      auditPath: join(root, "service-audit.default.jsonl"),
+      edge,
+      transport: {
+        listen: async () => undefined,
+        connect: async () => {
+          throw new Error("no socket in the unit fixture");
+        },
+        close: async () => undefined,
+      },
+      store: {} as never,
+      unit: "jaiship-state.service",
+      newToken: () => "gh542-install-status-token",
+      binaryName: "jaiship",
+    },
+  };
+};
+
+const writeServiceLedger = (path: string, sequences: readonly number[]): void => {
+  const records = sequences.map((sequence) =>
+    buildRecord("park", `key-${String(sequence)}`, sequence, { sequence }),
+  );
+  writeFileSync(path, records.map((record) => `${JSON.stringify(record)}\n`).join(""), {
+    mode: 0o600,
+  });
+};
+
+const serviceStatusReader =
+  (
+    runtime: ReturnType<typeof createStateServiceRuntime>,
+  ): NonNullable<InstallRuntime["readStateServiceStatus"]> =>
+  async () => {
+    const result = await runtime.status();
+    if ("error" in result) return { error: result.error };
+    return { data: result.data };
+  };
+
+describe("TC-GH542-STS-001 install status carries service and shard from the one real verdict", () => {
+  test("a migrated store with an appended record stays migrated, reports not-running with the start command, stays read-only and exits 0", async () => {
+    const target = harness("gh542-status-migrated");
+    const base = mkdtempSync(join(ROOT, "tmp/tmpdir/gh542-status-service-"));
+    try {
+      const { composition } = serviceStatusComposition(base);
+      writeServiceLedger(composition.ledgerPath, [1, 2]);
+      const serviceRuntime = createStateServiceRuntime(composition);
+      const migrated = await serviceRuntime.migrate({ dryRun: false });
+      expect("error" in migrated).toBe(false);
+      if ("error" in migrated) throw new Error(migrated.error.summary);
+      expect(migrated.data.result).toBe("migrated");
+      const appended = buildRecord("park", "key-3", 3, { sequence: 3 });
+      appendFileSync(composition.ledgerPath, `${JSON.stringify(appended)}\n`, { mode: 0o600 });
+
+      const runtime = {
+        ...target.runtime(),
+        readStateServiceStatus: serviceStatusReader(serviceRuntime),
+      };
+      const beforeTarget = snapshotTree(target.scratch.base);
+      const beforeService = snapshotTree(base);
+      const status = await invoke(runtime, ["status"]);
+      expect(status.error).toBeUndefined();
+      const data = dataOf(status);
+      expect(data.service).toMatchObject({ state: "not-running" });
+      expect(String((data.service as Record<string, unknown>).next)).toContain(
+        "state service start",
+      );
+      expect(data.shard).toEqual({ state: "migrated" });
+      const text = renderInstallStatus(data);
+      const serviceLine = text.split("\n").find((line) => /^service:/u.test(line));
+      const shardLine = text.split("\n").find((line) => /^shard:/u.test(line));
+      expect(serviceLine).toContain("not-running");
+      expect(serviceLine).toContain("state service start");
+      expect(shardLine).toBe("shard: migrated");
+      const definition = createInstallCommandDefinition(runtime);
+      expect(definition.exitProjection?.(status.data, brand)).toBe("success");
+      expect(snapshotTree(target.scratch.base)).toEqual(beforeTarget);
+      expect(snapshotTree(base)).toEqual(beforeService);
+    } finally {
+      target.dispose();
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("a live lock reports running and an unmigrated shard names state service migrate, read-only and exit 0", async () => {
+    const target = harness("gh542-status-fresh");
+    const base = mkdtempSync(join(ROOT, "tmp/tmpdir/gh542-status-fresh-"));
+    try {
+      const { composition, edge } = serviceStatusComposition(base);
+      writeServiceLedger(composition.ledgerPath, [1]);
+      const serviceRuntime = createStateServiceRuntime(composition);
+      const runtime = {
+        ...target.runtime(),
+        readStateServiceStatus: serviceStatusReader(serviceRuntime),
+      };
+
+      const fresh = await invoke(runtime, ["status"]);
+      expect(fresh.error).toBeUndefined();
+      const freshData = dataOf(fresh);
+      expect(freshData.service).toMatchObject({ state: "not-running" });
+      expect(String((freshData.service as Record<string, unknown>).next)).toContain(
+        "state service start",
+      );
+      expect(freshData.shard).toMatchObject({ state: "not-migrated" });
+      expect(String((freshData.shard as Record<string, unknown>).next)).toContain(
+        "state service migrate",
+      );
+      const freshText = renderInstallStatus(freshData);
+      expect(freshText).toContain("shard: not-migrated");
+      expect(freshText).toContain("state service migrate");
+
+      const observedStart =
+        createNodeProcessPort().startTimeMs?.(process.pid) ?? edge.processStartMs();
+      const acquired = acquireStateServiceLock(edge, composition.lockPath, {
+        token: "live",
+        pid: process.pid,
+        processStartMs: observedStart,
+        buildId: composition.buildId,
+        acquiredAtMs: edge.now(),
+        scope: daemonScopeDigest(composition.primaryRoot),
+      });
+      expect(acquired.state).toBe("acquired");
+      const beforeService = snapshotTree(base);
+      const running = await invoke(runtime, ["status"]);
+      expect(running.error).toBeUndefined();
+      const runningData = dataOf(running);
+      expect(runningData.service).toMatchObject({ state: "running", pid: process.pid });
+      expect(runningData.shard).toMatchObject({ state: "not-migrated" });
+      const runningText = renderInstallStatus(runningData);
+      const serviceLine = runningText.split("\n").find((line) => /^service:/u.test(line));
+      const shardLine = runningText.split("\n").find((line) => /^shard:/u.test(line));
+      expect(serviceLine).toContain("running");
+      expect(serviceLine).toContain(`pid ${String(process.pid)}`);
+      expect(shardLine).toContain("not-migrated");
+      expect(shardLine).toContain("state service migrate");
+      const definition = createInstallCommandDefinition(runtime);
+      expect(definition.exitProjection?.(running.data, brand)).toBe("success");
+      expect(snapshotTree(base)).toEqual(beforeService);
+    } finally {
+      target.dispose();
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("a live holder serving another project root reports not-running without pid for this root", async () => {
+    const target = harness("gh542-status-foreign-root");
+    const base = mkdtempSync(join(ROOT, "tmp/tmpdir/gh542-status-foreign-"));
+    try {
+      const { composition, edge } = serviceStatusComposition(base);
+      writeServiceLedger(composition.ledgerPath, [1]);
+      const otherRoot = join(base, "other-root");
+      mkdirSync(otherRoot, { recursive: true, mode: 0o700 });
+      const otherComposition = {
+        ...composition,
+        primaryRoot: otherRoot,
+        snapshotPath: join(otherRoot, "snapshot.default.json"),
+        ledgerPath: join(otherRoot, "ledger.default.jsonl"),
+        migrationPath: join(otherRoot, "migration.default.json"),
+        telemetryPath: join(otherRoot, "service-telemetry.default.jsonl"),
+        auditPath: join(otherRoot, "service-audit.default.jsonl"),
+      };
+      const observedStart =
+        createNodeProcessPort().startTimeMs?.(process.pid) ?? edge.processStartMs();
+      const acquired = acquireStateServiceLock(edge, composition.lockPath, {
+        token: "foreign-live",
+        pid: process.pid,
+        processStartMs: observedStart,
+        buildId: composition.buildId,
+        acquiredAtMs: edge.now(),
+        scope: daemonScopeDigest(composition.primaryRoot),
+      });
+      expect(acquired.state).toBe("acquired");
+      const otherRuntime = createStateServiceRuntime(otherComposition);
+      const serviceData = await otherRuntime.status();
+      expect("data" in serviceData).toBe(true);
+      if ("data" in serviceData) {
+        expect(serviceData.data.running).toBe(false);
+        expect(serviceData.data.pid).toBeUndefined();
+        expect(serviceData.data.service).toEqual({
+          state: "not-running",
+          next: "jaiship state service start",
+        });
+      }
+      const runtime = {
+        ...target.runtime(),
+        readStateServiceStatus: serviceStatusReader(otherRuntime),
+      };
+      const status = await invoke(runtime, ["status"]);
+      expect(status.error).toBeUndefined();
+      const data = dataOf(status);
+      expect(data.service).toEqual({
+        state: "not-running",
+        next: "jaiship state service start",
+      });
+      expect((data.service as Record<string, unknown>).pid).toBeUndefined();
+      expect(data.shard).toMatchObject({ state: "not-migrated" });
+    } finally {
+      target.dispose();
+      rmSync(base, { recursive: true, force: true });
     }
   });
 });

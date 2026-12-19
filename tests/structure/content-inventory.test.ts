@@ -391,6 +391,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "createStateServiceEngine",
     "loadComposedStateServiceEngine",
     "loadVerifiedStateServiceEngine",
+    "stateServiceDigest",
     "stateServiceKeyFamily",
   ],
   "core/src/state/service/client.ts": [
@@ -503,6 +504,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/app/effects.ts": [
     "appendCommandReceipt",
+    "appendCommitEffectClose",
+    "appendCommitEffectStart",
     "appendOutboxEffect",
     "beginCommitEffect",
     "detectDaemonEffects",
@@ -1997,6 +2000,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "createCommandPolicyRunner",
     "readCommandPolicyDeclaration",
   ],
+  "adapters/src/host/command-telemetry-store.ts": [
+    "COMMAND_TELEMETRY_DIRECTORY",
+    "commandTelemetryDirectory",
+    "commandTelemetryFilePath",
+    "createNodeCommandTelemetryStore",
+  ],
   "adapters/src/harness/opencode.ts": [
     "OPENCODE_CAPABILITIES",
     "createOpencodeInstance",
@@ -2416,6 +2425,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "REVIEW_ROUND_DECISION_VERDICTS",
   ],
   "core/src/contracts/step.ts": [
+    "COMMAND_TELEMETRY_PARTS",
+    "COMMAND_TELEMETRY_SCHEMA_ID",
+    "STEP_DONE_FENCE_WAIT_MS",
+    "STEP_DONE_PART_BOUNDS_MS",
+    "STEP_DONE_TOTAL_BOUND_MS",
     "STEP_ID_PATTERN",
     "STEP_PHASE_PREFIX",
     "STEP_ROLES",
@@ -2564,6 +2578,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "citationParts",
     "deriveChangedLiterals",
     "deriveChangedLiteralsReport",
+    "recordedAdmissionDecision",
     "runPreflight",
     "typedBlockFactsOf",
   ],
@@ -3468,10 +3483,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/state/shard/dual-run.ts": ["compareShard", "dualRunReport"],
   "core/src/state/shard/composition.ts": ["createShardedStateStore"],
   "core/src/domain/step-state.ts": [
+    "buildCommandTelemetryRecord",
     "buildStepDoneEvent",
     "buildStepReopenEvent",
     "declaredStepIds",
     "doneCountOf",
+    "evaluateCommandTelemetryBreaches",
     "foldStepState",
     "isStepId",
     "phaseOfStep",

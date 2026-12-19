@@ -7,7 +7,12 @@
  * is the lane/one-shot owner path and is never imported by the daemon.
  */
 
-import type { CommitLogRead } from "#contracts";
+import type {
+  AsyncEffectIntent,
+  CommitLogRead,
+  StateAppendRequest,
+  StateFailure,
+} from "#contracts";
 import {
   COMMAND_RECEIPT_PAYLOAD_SCHEMA,
   COMMAND_RECEIPT_RECORD_KIND,
@@ -17,6 +22,7 @@ import {
   OUTBOX_EFFECT_PAYLOAD_SCHEMA,
   OUTBOX_EFFECT_RECORD_KIND,
   type OutboxEffectRecord,
+  outboxAsyncRecordKey,
   outboxEffectRecordKey,
   type StateJsonValue,
   type StateStorePort,
@@ -26,6 +32,8 @@ import {
   normalizeStagedPaths,
   resolveCommitEffect,
 } from "../domain/effect-protocol.js";
+import { decideOutboxEnqueue, droppedAsyncIntent, foldOutboxLag } from "../domain/outbox-async.js";
+import { readShardIntents } from "./outbox.js";
 
 export type EffectLedgerRead<T> =
   | {
@@ -65,8 +73,13 @@ const readLedger = <T>(
   kind: string,
   keyPrefix: string,
   guard: (value: unknown) => value is T,
+  recent = false,
 ): EffectLedgerRead<T> => {
-  const read = store.readRecords();
+  const recentRead = store.readRecentRecords;
+  const read =
+    recent && recentRead !== undefined
+      ? recentRead.call(store, keyPrefix)
+      : store.readRecords(keyPrefix);
   if (!read.ok) return { ok: false, code: read.error.code, path: read.error.location.path };
   const records: T[] = [];
   const latest = new Map<string, T>();
@@ -113,6 +126,9 @@ const appendRecord = <T extends { readonly effectId: string }>(
 
 export const readOutboxEffects = (store: StateStorePort): EffectLedgerRead<OutboxEffectRecord> =>
   readLedger(store, OUTBOX_EFFECT_RECORD_KIND, "outbox.effects:", isOutboxRecord);
+
+const readRecentOutboxEffects = (store: StateStorePort): EffectLedgerRead<OutboxEffectRecord> =>
+  readLedger(store, OUTBOX_EFFECT_RECORD_KIND, "outbox.effects:", isOutboxRecord, true);
 
 export const readCommandReceipts = (
   store: StateStorePort,
@@ -185,9 +201,270 @@ export const appendCommandReceipt = (
 ): EffectAppendResult<CommandReceiptRecord> =>
   appendRecord(store, fenceToken, COMMAND_RECEIPT_RECORD_KIND, "command.receipts:", record);
 
+/** One batched commit-effect append failure, carrying the store's own StateFailure when available. */
+export type CommitEffectBatchFailure = {
+  readonly ok: false;
+  readonly code: string;
+  readonly path: string;
+  readonly failure?: StateFailure;
+};
+
+const outboxRequestOf = (record: OutboxEffectRecord): StateAppendRequest => ({
+  kind: OUTBOX_EFFECT_RECORD_KIND,
+  recordKey: outboxEffectRecordKey(record.effectId),
+  payload: record as unknown as StateJsonValue,
+});
+
+/**
+ * GH-543 API-5: append the commit effect's `accepted` and `in-flight`
+ * records in one fenced batch. The dedupe read and the batch append happen
+ * under the same fence, so a replay of the same effect identity reuses the
+ * prior record and never emits a second accepted intent.
+ */
+export const appendCommitEffectStart = (
+  input: BeginCommitEffectInput,
+): { readonly ok: true; readonly record: OutboxEffectRecord } | CommitEffectBatchFailure => {
+  const accepted: OutboxEffectRecord = {
+    schema: OUTBOX_EFFECT_PAYLOAD_SCHEMA,
+    effectId: input.effectId,
+    intentId: input.intentId,
+    ref: input.ref,
+    effectKind: "commit",
+    target: `commit:${input.changeRef}:${input.phase}`,
+    payloadDigest: input.payloadDigest,
+    idempotencyKey: commitIdempotencyKey(input.changeRef, input.phase, input.baselineHead),
+    state: "accepted",
+    attempts: 0,
+    checkStrategy: "query-by-log-since",
+    baselineHead: input.baselineHead,
+    changeRef: input.changeRef,
+    phase: input.phase,
+    stagedPaths: normalizeStagedPaths(input.stagedPaths),
+    recordedAt: input.nowIso,
+  };
+  const acquired =
+    input.fenceWorkItemRef === undefined
+      ? input.store.acquireFence(input.fenceToken)
+      : input.store.acquireFence(input.fenceToken, input.fenceWorkItemRef);
+  if (!acquired.ok) {
+    return {
+      ok: false,
+      code: acquired.error.code,
+      path: acquired.error.location.path,
+      failure: acquired.error,
+    };
+  }
+  const handle = acquired.value.handle;
+  const existing =
+    input.boundedRead === true
+      ? readRecentOutboxEffects(input.store)
+      : readOutboxEffects(input.store);
+  if (!existing.ok) {
+    input.store.releaseFence(handle);
+    return { ok: false, code: existing.code, path: existing.path };
+  }
+  const prior = existing.latest.get(accepted.effectId);
+  let records: readonly OutboxEffectRecord[];
+  let record: OutboxEffectRecord;
+  if (prior === undefined) {
+    const inFlight: OutboxEffectRecord = {
+      ...accepted,
+      state: "in-flight",
+      attempts: Math.max(1, accepted.attempts),
+      recordedAt: input.nowIso,
+    };
+    records = [accepted, inFlight];
+    record = inFlight;
+  } else {
+    const inFlight: OutboxEffectRecord = {
+      ...prior,
+      state: "in-flight",
+      attempts: Math.max(1, prior.attempts),
+      recordedAt: input.nowIso,
+    };
+    record = intentIdentityOf(prior) === intentIdentityOf(inFlight) ? prior : inFlight;
+    records = intentIdentityOf(prior) === intentIdentityOf(inFlight) ? [] : [inFlight];
+  }
+  const batch = input.store.appendBatch;
+  let appended: { readonly ok: true } | { readonly ok: false; readonly failure: StateFailure } = {
+    ok: true,
+  };
+  if (records.length > 0) {
+    const requests = records.map(outboxRequestOf);
+    if (batch !== undefined) {
+      const result = batch.call(input.store, handle, requests);
+      appended = result.ok ? { ok: true } : { ok: false, failure: result.error };
+    } else {
+      for (const request of requests) {
+        const result = input.store.append(handle, request);
+        if (!result.ok) {
+          appended = { ok: false, failure: result.error };
+          break;
+        }
+      }
+    }
+  }
+  const released = input.store.releaseFence(handle);
+  if (!appended.ok) {
+    return {
+      ok: false,
+      code: appended.failure.code,
+      path: appended.failure.location.path,
+      failure: appended.failure,
+    };
+  }
+  if (!released.ok) {
+    return {
+      ok: false,
+      code: released.error.code,
+      path: released.error.location.path,
+      failure: released.error,
+    };
+  }
+  return { ok: true, record };
+};
+
+export type CommitEffectCloseInput = {
+  readonly store: StateStorePort;
+  readonly fenceToken: string;
+  readonly fenceWorkItemRef?: string;
+  readonly receipt: CommandReceiptRecord;
+  readonly effectId: string;
+  readonly effectState: "applied" | "failed";
+  readonly nowIso: string;
+  /**
+   * The effect record already known from the pre-commit start call. When
+   * present, the close needs no ledger read for the terminal transition.
+   */
+  readonly effect?: OutboxEffectRecord;
+  /** Read only the bounded ledger tail for pending intents (step done). */
+  readonly boundedRead?: boolean;
+  /** Deferred async intents (for example the step done commit telemetry row). */
+  readonly intents?: readonly AsyncEffectIntent[];
+};
+
+/**
+ * GH-543 API-5: append the command receipt, the terminal commit-effect state
+ * and any deferred async intent in one fenced batch. The receipt is first and
+ * the effect transition follows the prior record read under the same fence.
+ */
+export const appendCommitEffectClose = (
+  input: CommitEffectCloseInput,
+):
+  | { readonly ok: true; readonly queued: readonly string[]; readonly dropped: readonly string[] }
+  | CommitEffectBatchFailure => {
+  const acquired =
+    input.fenceWorkItemRef === undefined
+      ? input.store.acquireFence(input.fenceToken)
+      : input.store.acquireFence(input.fenceToken, input.fenceWorkItemRef);
+  if (!acquired.ok) {
+    return {
+      ok: false,
+      code: acquired.error.code,
+      path: acquired.error.location.path,
+      failure: acquired.error,
+    };
+  }
+  const handle = acquired.value.handle;
+  const requests: StateAppendRequest[] = [
+    {
+      kind: COMMAND_RECEIPT_RECORD_KIND,
+      recordKey: commandReceiptRecordKey(input.receipt.effectId),
+      payload: input.receipt as unknown as StateJsonValue,
+    },
+  ];
+  let prior: OutboxEffectRecord | undefined;
+  if (input.effect !== undefined && input.effect.effectId === input.effectId) {
+    prior = input.effect;
+  } else {
+    const existing =
+      input.boundedRead === true
+        ? readRecentOutboxEffects(input.store)
+        : readOutboxEffects(input.store);
+    if (!existing.ok) {
+      input.store.releaseFence(handle);
+      return { ok: false, code: existing.code, path: existing.path };
+    }
+    prior = existing.latest.get(input.effectId);
+  }
+  if (prior !== undefined) {
+    const next: OutboxEffectRecord = {
+      ...prior,
+      state: input.effectState,
+      attempts: 1,
+      recordedAt: input.nowIso,
+    };
+    if (intentIdentityOf(prior) !== intentIdentityOf(next)) {
+      requests.push(outboxRequestOf(next));
+    }
+  }
+  let queued: string[] = [];
+  let dropped: string[] = [];
+  if (input.intents !== undefined && input.intents.length > 0) {
+    const intentRef = input.fenceWorkItemRef ?? input.intents[0]?.ref;
+    const pending = foldOutboxLag(
+      input.boundedRead === true
+        ? readShardIntents(input.store, {
+            recentOnly: true,
+            ...(intentRef === undefined ? {} : { prefix: `outbox.async:${intentRef}:` }),
+          })
+        : readShardIntents(input.store),
+    ).pending;
+    const decision = decideOutboxEnqueue({ pending, intents: input.intents });
+    queued = decision.accepted.map((intent) => intent.effectId);
+    dropped = decision.dropped.map((intent) => intent.effectId);
+    const accepted = new Set(decision.accepted.map((intent) => intent.effectId));
+    for (const intent of input.intents) {
+      const record = accepted.has(intent.effectId) ? intent : droppedAsyncIntent(intent);
+      requests.push({
+        kind: OUTBOX_EFFECT_RECORD_KIND,
+        recordKey: outboxAsyncRecordKey(record.ref, record.effectId),
+        payload: record as unknown as StateJsonValue,
+        workItemRef: record.ref,
+      });
+    }
+  }
+  const batch = input.store.appendBatch;
+  let appended: { readonly ok: true } | { readonly ok: false; readonly failure: StateFailure } = {
+    ok: true,
+  };
+  if (batch !== undefined) {
+    const result = batch.call(input.store, handle, requests);
+    appended = result.ok ? { ok: true } : { ok: false, failure: result.error };
+  } else {
+    for (const request of requests) {
+      const result = input.store.append(handle, request);
+      if (!result.ok) {
+        appended = { ok: false, failure: result.error };
+        break;
+      }
+    }
+  }
+  const released = input.store.releaseFence(handle);
+  if (!appended.ok) {
+    return {
+      ok: false,
+      code: appended.failure.code,
+      path: appended.failure.location.path,
+      failure: appended.failure,
+    };
+  }
+  if (!released.ok) {
+    return {
+      ok: false,
+      code: released.error.code,
+      path: released.error.location.path,
+      failure: released.error,
+    };
+  }
+  return { ok: true, queued, dropped };
+};
+
 export type BeginCommitEffectInput = {
   readonly store: StateStorePort;
   readonly fenceToken: string;
+  /** The change shard whose fence serializes the start closure (step done). */
+  readonly fenceWorkItemRef?: string;
   readonly effectId: string;
   readonly intentId: string;
   readonly ref: string;
@@ -197,6 +474,8 @@ export type BeginCommitEffectInput = {
   readonly stagedPaths: readonly string[];
   readonly payloadDigest: string;
   readonly nowIso: string;
+  /** Read only the bounded ledger tail for the effect identity (step done). */
+  readonly boundedRead?: boolean;
 };
 
 /**

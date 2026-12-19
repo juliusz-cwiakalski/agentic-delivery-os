@@ -91,13 +91,17 @@ const isStateFailureCode = (value: string): value is StateFailureCode =>
 const failure = (
   identity: StateStoreIdentity,
   code: StateFailureCode,
-  location: { readonly record?: number; readonly missingKeys?: readonly string[] } = {},
+  location: {
+    readonly record?: number;
+    readonly missingKeys?: readonly string[];
+    readonly path?: string;
+  } = {},
 ): StateFailure => ({
   kind: "state",
   code,
   consequence: "not_landed",
   location: {
-    path: identity.stateDirectory,
+    path: location.path ?? identity.stateDirectory,
     ...(location.record === undefined ? {} : { record: location.record }),
     ...(location.missingKeys === undefined ? {} : { missingKeys: location.missingKeys }),
   },
@@ -868,10 +872,14 @@ export const createStateServiceClient = (
   return port;
 };
 
-const unavailableStore = (identity: StateStoreIdentity): StateStorePort => {
+const unavailableStore = (identity: StateStoreIdentity, detail?: string): StateStorePort => {
   const refuse = (): StateResult<never> => ({
     ok: false,
-    error: failure(identity, STATE_SERVICE_UNAVAILABLE_CODE),
+    error: failure(
+      identity,
+      STATE_SERVICE_UNAVAILABLE_CODE,
+      detail === undefined ? {} : { path: detail },
+    ),
   });
   return {
     identity,
@@ -898,8 +906,10 @@ const unavailableStore = (identity: StateStoreIdentity): StateStorePort => {
  * declared `state.service.unavailable` refusal. It takes no file fence and
  * writes nothing, so a live lock is never served by a second writer.
  */
-export const createUnavailableStateStore = (identity: StateStoreIdentity): StateStorePort =>
-  unavailableStore(identity);
+export const createUnavailableStateStore = (
+  identity: StateStoreIdentity,
+  detail?: string,
+): StateStorePort => unavailableStore(identity, detail);
 
 /** The offline-fallback warning line, emitted once per invocation. */
 const STATE_SERVICE_DISABLED_WARNING =
@@ -926,9 +936,17 @@ export const decideStateServiceComposition = (input: {
   readonly noService: boolean;
   readonly lockLive: boolean;
   readonly reachable: boolean;
+  /** The live holder's served root relative to the invoking project root. */
+  readonly servedRoot?: "own" | "foreign" | "unknown";
 }): StateServiceStoreDecision => {
   if (input.noService) return { kind: "file", warning: STATE_SERVICE_DISABLED_WARNING };
   if (!input.lockLive) return { kind: "file", warning: STATE_SERVICE_ABSENT_WARNING };
+  if (input.servedRoot === "foreign") {
+    return { kind: "file", warning: STATE_SERVICE_ABSENT_WARNING };
+  }
+  if (input.servedRoot === "unknown") {
+    return { kind: "unavailable", code: STATE_SERVICE_UNAVAILABLE_CODE };
+  }
   if (input.reachable) return { kind: "service" };
   return { kind: "unavailable", code: STATE_SERVICE_UNAVAILABLE_CODE };
 };

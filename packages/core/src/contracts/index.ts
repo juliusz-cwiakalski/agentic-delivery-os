@@ -3927,6 +3927,14 @@ export {
 // The step-state vocabulary (GH-436 F-2; DEC-12): the step identifier grammar,
 // the executor roles, the folded status and the evidence reference. Data only.
 export {
+  COMMAND_TELEMETRY_PARTS,
+  COMMAND_TELEMETRY_SCHEMA_ID,
+  type CommandTelemetryPart,
+  type CommandTelemetryParts,
+  type CommandTelemetryRecord,
+  STEP_DONE_FENCE_WAIT_MS,
+  STEP_DONE_PART_BOUNDS_MS,
+  STEP_DONE_TOTAL_BOUND_MS,
   STEP_EVIDENCE_KINDS,
   STEP_ID_PATTERN,
   STEP_PHASE_PREFIX,

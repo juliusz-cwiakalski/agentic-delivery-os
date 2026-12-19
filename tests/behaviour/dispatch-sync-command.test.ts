@@ -5,6 +5,7 @@
  * `behind` on every form, the answer-only budget refusal, and the check form.
  */
 import { describe, expect, test } from "bun:test";
+import { renderSyncText } from "../../packages/cli/src/output/sync-text";
 import {
   type LaneSyncPorts,
   OPEN_SYNC_MAX_CANDIDATES,
@@ -57,6 +58,10 @@ const ports = (options: {
   readonly fetch?: "fetched" | "refused";
   readonly merge?: "merged" | "up-to-date" | "conflicted" | "precondition";
   readonly conflictPaths?: readonly string[];
+  readonly resolved?: readonly {
+    readonly path: string;
+    readonly lines: readonly ("last_updated" | "related_changes")[];
+  }[];
   readonly appendFails?: boolean;
   readonly headUnreadable?: boolean;
 }): { ports: LaneSyncPorts; calls: Calls } => {
@@ -88,7 +93,12 @@ const ports = (options: {
           case "up-to-date":
             return { outcome: "up-to-date", headBefore: HEAD_BEFORE };
           default:
-            return { outcome: "merged", headBefore: HEAD_BEFORE, headAfter: HEAD_AFTER };
+            return {
+              outcome: "merged",
+              headBefore: HEAD_BEFORE,
+              headAfter: HEAD_AFTER,
+              ...(options.resolved === undefined ? {} : { resolved: options.resolved }),
+            };
         }
       },
       isContained: async () => options.containedResult ?? options.contained ?? false,
@@ -795,5 +805,113 @@ describe("GH-541 TC-01 open-sync orchestration", () => {
       published: 2,
       publicationFailed: 1,
     });
+  });
+});
+
+describe("GH-576 TC-03 resolved merges record, echo and render resolved fields", () => {
+  const RESOLVED_PATH = "doc/spec/features/example.md";
+  const resolvedEntries = [
+    { path: RESOLVED_PATH, lines: ["last_updated", "related_changes"] as const },
+  ];
+
+  test("a resolved merge records and answers synced with resolved and resolvedTotal", async () => {
+    const { ports: p, calls } = ports({ contained: false, resolved: resolvedEntries });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({
+      outcome: "synced",
+      iteration: 1,
+      consumed: true,
+      baseRef: BASE,
+      baseHead: BASE_HEAD,
+      headBefore: HEAD_BEFORE,
+      headAfter: HEAD_AFTER,
+      resolved: [{ path: RESOLVED_PATH, lines: ["last_updated", "related_changes"] }],
+      resolvedTotal: 1,
+      recorded: true,
+    });
+    const record = calls.records[0];
+    expect(record).toBeDefined();
+    if (record === undefined) return;
+    expect(isDispatchLaneSyncRecord(record)).toBe(true);
+    expect(record).toMatchObject({
+      outcome: "synced",
+      resolved: [{ path: RESOLVED_PATH, lines: ["last_updated", "related_changes"] }],
+      resolvedTotal: 1,
+    });
+    expect(new TextEncoder().encode(JSON.stringify(record)).length).toBeLessThanOrEqual(
+      DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES,
+    );
+    const text = renderSyncText(result.data);
+    expect(text).toBeDefined();
+    if (text === undefined) return;
+    expect(text).toContain(`resolved=${RESOLVED_PATH}:last_updated+related_changes`);
+    expect(text).toContain("resolvedTotal=1");
+  });
+
+  test("--check echoes resolved and resolvedTotal without fetching or merging", async () => {
+    const { ports: p, calls } = ports({
+      contained: false,
+      family: [
+        familyRecord("synced", {
+          iteration: 1,
+          resolved: resolvedEntries,
+          resolvedTotal: 1,
+        }),
+      ],
+    });
+    const result = await runLaneSync(p, { ref: REF, check: true });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync).toMatchObject({
+      outcome: "synced",
+      resolved: [{ path: RESOLVED_PATH, lines: ["last_updated", "related_changes"] }],
+      resolvedTotal: 1,
+      recorded: false,
+    });
+    expect(result.data.laneSync.iteration).toBeUndefined();
+    expect(calls.fetch).toBe(0);
+    expect(calls.merge).toBe(0);
+    expect(calls.records).toHaveLength(0);
+  });
+
+  test("a clean synced merge keeps resolved and resolvedTotal absent", async () => {
+    const { ports: p, calls } = ports({ contained: false });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync.resolved).toBeUndefined();
+    expect(result.data.laneSync.resolvedTotal).toBeUndefined();
+    const record = calls.records[0];
+    expect(record).toBeDefined();
+    if (record === undefined) return;
+    expect(Object.hasOwn(record, "resolved")).toBe(false);
+    expect(Object.hasOwn(record, "resolvedTotal")).toBe(false);
+    expect(isDispatchLaneSyncRecord(record)).toBe(true);
+  });
+
+  test("the zero-fit form carries resolved [] and resolvedTotal, omitting resolved= in the answer", async () => {
+    const longPath = `doc/${"x".repeat(1200)}.md`;
+    const { ports: p, calls } = ports({
+      contained: false,
+      resolved: [{ path: longPath, lines: ["last_updated"] }],
+    });
+    const result = await runLaneSync(p, { ref: REF, check: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.laneSync.resolved).toEqual([]);
+    expect(result.data.laneSync.resolvedTotal).toBe(1);
+    const record = calls.records[0];
+    expect(record).toBeDefined();
+    if (record === undefined) return;
+    expect(isDispatchLaneSyncRecord(record)).toBe(true);
+    expect(record.resolved).toEqual([]);
+    expect(record.resolvedTotal).toBe(1);
+    const text = renderSyncText(result.data);
+    expect(text).toBeDefined();
+    if (text === undefined) return;
+    expect(text).not.toContain("resolved=");
+    expect(text).toContain("resolvedTotal=1");
   });
 });

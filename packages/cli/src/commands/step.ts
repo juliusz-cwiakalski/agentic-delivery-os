@@ -10,26 +10,15 @@
  */
 
 import {
-  type CapsuleAppendResult,
-  type CapsuleEvent,
-  CONTRACT_DEFAULT_EXECUTOR,
-  type ContractDocument,
-  FALLBACK_INVOCATION_CODE,
-  HANDOVER_ENTRY_MAX_BYTES,
-  type HandoverDocument,
-  type HandoverEntry,
-  STEP_ROLES,
-  type StepRole,
-} from "@delivery-os/core/contracts";
-import {
+  buildCommandTelemetryRecord,
   buildCompactionTelemetryRecord,
   buildMessageContext,
   buildStepDoneEvent,
   buildStepReopenEvent,
   draftHandover,
   emitHandoverDocument,
-  evaluateCompactionPolicy,
   emptyHandoverDocument,
+  evaluateCompactionPolicy,
   foldStepState,
   handoverDocumentBytes,
   handoverDocumentOverBound,
@@ -49,6 +38,8 @@ import {
   workflowTransitionPayload,
 } from "@delivery-os/core";
 import type {
+  CommandTelemetryParts,
+  CommandTelemetryRecord,
   CompactionBoundaryReason,
   CompactionBoundarySeam,
   CompactionDirective,
@@ -62,6 +53,19 @@ import type {
   CompactionUsageObservation,
   MessageContext,
   MessageMeta,
+} from "@delivery-os/core/contracts";
+import {
+  type CapsuleAppendResult,
+  type CapsuleEvent,
+  CONTRACT_DEFAULT_EXECUTOR,
+  type ContractDocument,
+  FALLBACK_INVOCATION_CODE,
+  HANDOVER_ENTRY_MAX_BYTES,
+  type HandoverDocument,
+  type HandoverEntry,
+  STEP_ROLES,
+  type StateSafeLocation,
+  type StepRole,
 } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 import { renderStepDoneText, renderStepReopenText } from "../output/step-text.js";
@@ -122,6 +126,30 @@ export type StepHandoverStore = {
   readonly restore: (input: { readonly file: string; readonly bytes: string | undefined }) => void;
 };
 
+/** The host-local command telemetry recorder the production composition injects. */
+export type StepCommandTelemetryRecorder = {
+  readonly append: (record: CommandTelemetryRecord) =>
+    | { readonly ok: true; readonly path?: string }
+    | {
+        readonly ok: false;
+        readonly code?: string;
+        readonly detail: string;
+        readonly path?: string;
+      };
+};
+
+/** Timing facts a commit passes back to the step done latency split. */
+export type StepCommitTiming = {
+  readonly stateWriteMs?: number;
+  readonly commitLintMs?: number;
+};
+
+/** Per-call commit options: step done defers commit telemetry and observes timings. */
+export type StepCommitOptions = {
+  readonly deferTelemetry?: boolean;
+  readonly observeTiming?: (timing: StepCommitTiming) => void;
+};
+
 /** Everything the `step` handlers read or write; all I/O is injected. */
 export type StepCommandRuntime = {
   readonly read: (changeRef: string) => StepContractRead;
@@ -163,11 +191,21 @@ export type StepCommandRuntime = {
     files: readonly string[],
     message: string | MessageContext,
     body?: string,
+    options?: StepCommitOptions,
   ) => Promise<
     | { readonly ok: true; readonly sha: string }
-    | { readonly ok: false; readonly code: string; readonly detail: string }
+    | {
+        readonly ok: false;
+        readonly code: string;
+        readonly detail: string;
+        readonly location?: StateSafeLocation;
+      }
   >;
   readonly nowIso: () => string;
+  /** Optional millisecond clock for the command telemetry split; absent yields zero. */
+  readonly nowMs?: () => number;
+  /** Optional host-local command telemetry recorder; absent discloses recorded false. */
+  readonly commandTelemetry?: StepCommandTelemetryRecorder;
   readonly runId: string;
   /** The tool identity the context carries; absent reads the product default. */
   readonly messageMeta?: () => MessageMeta;
@@ -196,8 +234,13 @@ const invocationFailure = (summary: string) => ({
 const kindOf = (code: string): "change" | "state" | "commit" =>
   code.startsWith("state.") ? "state" : code.startsWith("commit.") ? "commit" : "change";
 
-const refusalOf = (code: string, summary: string) => ({
-  error: { kind: kindOf(code), code, summary },
+const refusalOf = (code: string, summary: string, location?: StateSafeLocation) => ({
+  error: {
+    kind: kindOf(code),
+    code,
+    summary,
+    ...(location === undefined ? {} : { location }),
+  },
 });
 
 /** The tool identity: the composition's brand, else the product default. */
@@ -366,11 +409,113 @@ const evaluateCompactionBoundaryFor = async (options: {
   return decision.outcome === "directive" ? decision.directive : undefined;
 };
 
+const readClockMs = (runtime: StepCommandRuntime): number => {
+  const value = runtime.nowMs?.();
+  return value !== undefined && Number.isFinite(value) ? Math.trunc(value) : 0;
+};
+
+const elapsedMsBetween = (start: number, end: number): number => {
+  const elapsed = end - start;
+  return Number.isFinite(elapsed) && elapsed > 0 ? Math.trunc(elapsed) : 0;
+};
+
+const appendCommandTelemetry = (
+  runtime: StepCommandRuntime,
+  record: CommandTelemetryRecord,
+): { readonly recorded: boolean; readonly disclosure?: string } => {
+  const recorder = runtime.commandTelemetry;
+  if (recorder === undefined) {
+    return {
+      recorded: false,
+      disclosure: "command telemetry record was not written: recorder not configured",
+    };
+  }
+  try {
+    const appended = recorder.append(record);
+    if (appended.ok) return { recorded: true };
+    return {
+      recorded: false,
+      disclosure: `command telemetry record was not written: ${appended.code ?? "command.telemetry.invalid"}`,
+    };
+  } catch {
+    return {
+      recorded: false,
+      disclosure: "command telemetry record was not written: unexpected failure",
+    };
+  }
+};
+
+/** The additive response telemetry object: the record plus recorded/disclosure. */
+const telemetryResponseOf = (
+  record: CommandTelemetryRecord,
+  recorded: { readonly recorded: boolean; readonly disclosure?: string },
+): Record<string, unknown> => ({
+  ...record,
+  recorded: recorded.recorded,
+  ...(recorded.disclosure === undefined ? {} : { disclosure: recorded.disclosure }),
+});
+
 const doneHandler = async (
   runtime: StepCommandRuntime,
   flags: Readonly<Record<string, string | true>>,
   positionals: readonly string[],
 ): Promise<Record<string, unknown>> => {
+  const startedAt = readClockMs(runtime);
+  /**
+   * Build the eight-part record after the totalMs snapshot and append it
+   * best-effort. telemetryRecordMs measures assembly and serialization; the
+   * append itself is dispatched after the snapshot and excluded from totalMs.
+   */
+  const commandTelemetryOf = (
+    changeRef: string,
+    step: string,
+    phaseId: string,
+    input: {
+      readonly admissionMs: number;
+      readonly stepRecordMs: number;
+      readonly stateWriteMs: number;
+      readonly commitLintMs: number;
+    },
+  ): Record<string, unknown> => {
+    const totalElapsedMs = elapsedMsBetween(startedAt, readClockMs(runtime));
+    const namedMs =
+      input.admissionMs + input.stepRecordMs + input.stateWriteMs + input.commitLintMs;
+    const remainder = totalElapsedMs - namedMs;
+    const remainderMs = remainder > 0 ? Math.trunc(remainder) : 0;
+    const telemetryStartedAt = readClockMs(runtime);
+    const recordedAt = runtime.nowIso();
+    const baseParts: CommandTelemetryParts = {
+      admissionMs: input.admissionMs,
+      stepRecordMs: input.stepRecordMs,
+      stateWriteMs: input.stateWriteMs,
+      commitHooksMs: 0,
+      commitLintMs: input.commitLintMs,
+      signingMs: 0,
+      remainderMs,
+      telemetryRecordMs: 0,
+    };
+    const draftRecord = buildCommandTelemetryRecord({
+      command: `step done ${changeRef} ${step}`,
+      changeRef,
+      step,
+      phase: phaseId,
+      recordedAt,
+      parts: baseParts,
+    });
+    JSON.stringify(draftRecord);
+    const telemetryRecordMs = elapsedMsBetween(telemetryStartedAt, readClockMs(runtime));
+    const parts: CommandTelemetryParts = { ...baseParts, telemetryRecordMs };
+    const record = buildCommandTelemetryRecord({
+      command: `step done ${changeRef} ${step}`,
+      changeRef,
+      step,
+      phase: phaseId,
+      recordedAt,
+      parts,
+    });
+    const recorded = appendCommandTelemetry(runtime, record);
+    return telemetryResponseOf(record, recorded);
+  };
   const changeRef = positionals[1];
   const step = positionals[2];
   if (!isChangeRef(changeRef) || step === undefined || !isStepId(step)) {
@@ -378,15 +523,6 @@ const doneHandler = async (
   }
   const read = runtime.read(changeRef);
   if (!read.ok) return refusalOf(read.code, read.detail);
-  // GH-436 DEC-15: the first step write of the delivery phase refuses while the
-  // admission preflight is red on the current base. A pass writes nothing.
-  if (runtime.admission !== undefined) {
-    const admitted = await runtime.admission(changeRef);
-    if (!admitted.ok) {
-      const finding = admitted.finding === undefined ? "" : `; finding ${admitted.finding}`;
-      return refusalOf(admitted.code, `${admitted.detail}${finding}`);
-    }
-  }
   const phaseId = phaseOfDeclaredStep(read.document, step);
   if (phaseId === undefined) {
     return refusalOf("change.schema.invalid", `the step ${step} is not declared by ${changeRef}`);
@@ -401,6 +537,12 @@ const doneHandler = async (
   const before = runtime.events(changeRef);
   if (!before.ok) return refusalOf(before.code, before.detail);
   if (foldStepState(before.events).done.includes(step)) {
+    const telemetry = commandTelemetryOf(changeRef, step, phaseId, {
+      admissionMs: 0,
+      stepRecordMs: 0,
+      stateWriteMs: 0,
+      commitLintMs: 0,
+    });
     return {
       data: {
         arm: "step",
@@ -410,10 +552,23 @@ const doneHandler = async (
         status: "done",
         appended: false,
         alreadyDone: true,
+        telemetry,
         nextCommand: nextAfter(changeRef, foldStepState(before.events).done, read.document),
       },
     };
   }
+  // GH-543 DEC-01: an open step is admitted from the latest recorded
+  // preflight gate outcome; a red or absent outcome refuses before any write
+  // and executes no cited command. An already-done step returned above.
+  if (runtime.admission !== undefined) {
+    const admitted = await runtime.admission(changeRef);
+    if (!admitted.ok) {
+      const finding = admitted.finding === undefined ? "" : `; finding ${admitted.finding}`;
+      return refusalOf(admitted.code, `${admitted.detail}${finding}`);
+    }
+  }
+  const admissionEndedAt = readClockMs(runtime);
+  const admissionMs = elapsedMsBetween(startedAt, admissionEndedAt);
   const doneBefore = foldStepState(before.events).done;
   const doneSet = new Set(doneBefore);
   const phase = read.document.work.phases.find((entry) => entry.id === phaseId);
@@ -591,13 +746,29 @@ const doneHandler = async (
     },
     meta: metaOf(runtime),
   });
+  const stepRecordEndedAt = readClockMs(runtime);
+  const stepRecordMs = elapsedMsBetween(admissionEndedAt, stepRecordEndedAt);
+  let stateWriteMs = 0;
+  let commitLintMs = 0;
   const committed = await runtime.commit(
     handoverStore === undefined ? [after.file] : [handoverStore.file, after.file],
     message,
+    undefined,
+    {
+      deferTelemetry: true,
+      observeTiming: (timing) => {
+        if (timing.stateWriteMs !== undefined && Number.isFinite(timing.stateWriteMs)) {
+          stateWriteMs = Math.max(0, Math.trunc(timing.stateWriteMs));
+        }
+        if (timing.commitLintMs !== undefined && Number.isFinite(timing.commitLintMs)) {
+          commitLintMs = Math.max(0, Math.trunc(timing.commitLintMs));
+        }
+      },
+    },
   );
   if (!committed.ok) {
     rollback();
-    return refusalOf(committed.code, committed.detail);
+    return refusalOf(committed.code, committed.detail, committed.location);
   }
   const compactionDirective = await evaluateCompactionBoundaryFor({
     seam: compactionSeam,
@@ -608,6 +779,12 @@ const doneHandler = async (
     nowIso: runtime.nowIso,
   });
   const done = foldStepState(after.events).done;
+  const telemetry = commandTelemetryOf(changeRef, step, phaseId, {
+    admissionMs,
+    stepRecordMs,
+    stateWriteMs,
+    commitLintMs,
+  });
   return {
     data: {
       arm: "step",
@@ -619,6 +796,7 @@ const doneHandler = async (
       commitSha: committed.sha,
       ...(handoverStore === undefined ? {} : { handover: phaseId }),
       ...(compactionDirective === undefined ? {} : { compaction: compactionDirective }),
+      telemetry,
       nextCommand: nextAfter(changeRef, done, read.document),
     },
   };
@@ -688,7 +866,7 @@ const reopenHandler = async (
   const committed = await runtime.commit([after.file], message);
   if (!committed.ok) {
     if (snapshot !== undefined) runtime.restore?.(snapshot);
-    return refusalOf(committed.code, committed.detail);
+    return refusalOf(committed.code, committed.detail, committed.location);
   }
   return {
     data: {

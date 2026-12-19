@@ -158,18 +158,18 @@ const PAGES: readonly Page[] = [
   {
     path: "doc/spec/features/feature-cli-entrypoint.md",
     phrases: [
-      "`PROMPT_REQUIRED_COMMANDS` is the exact set the entrypoint composes — forty-two families",
-      "`message` (forty-first) and `evidence` (forty-second and last)",
-      "`review` is the thirty-ninth, `obligation` the fortieth, `message` the forty-first and `evidence` the forty-second and last",
+      "`PROMPT_REQUIRED_COMMANDS` is the exact set the entrypoint composes — forty-three families",
+      "`message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last)",
+      "`review` is the thirty-ninth, `obligation` the fortieth, `message` the forty-first, `evidence` the forty-second and `doctor` the forty-third and last",
       "| `obligation` | `run`, `mutate` |",
       "| `evidence` | `put`, `show`, `get`, `list`, `keep` |",
-      "Prompt-required membership of `obligation` as the fortieth family and of `evidence` as the forty-second and last after `message`",
+      "Prompt-required membership of `obligation` as the fortieth family, of `evidence` as the forty-second and of `doctor` as the forty-third and last after `message`",
     ],
   },
   {
     path: "doc/00-index.md",
     phrases: [
-      "the forty-two-family prompt-required set — the forty-family prompt-required set through `obligation` plus `message` and `evidence` last",
+      "the forty-three-family prompt-required set — the forty-family prompt-required set through `obligation` plus `message`, `evidence` and `doctor` last",
       "[`obligation` command reference](planning/oss-tooling/milestones/m6/commands/obligation.md)",
       "[`evidence` command reference](planning/oss-tooling/milestones/m6/commands/evidence.md)",
       "the `gate.run` verification record under capsule schema v4",
@@ -189,8 +189,8 @@ const PAGES: readonly Page[] = [
       "| Obligation waiver |",
       "| Definition of done (obligation rule) |",
       "| Mutation | `obligation mutate`",
-      "forty-two families: the forty families through `obligation`",
-      "followed by `message` (forty-first) and `evidence` (forty-second and last).",
+      "forty-three families: the forty families through `obligation`",
+      "followed by `message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last).",
     ],
   },
   {
@@ -289,17 +289,20 @@ describe("TC-14 current truth describes the shipped verification-evidence surfac
     });
   }
 
-  test("the prompt-required set is forty-two families with obligation, message and evidence last", () => {
-    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(42);
+  test("the prompt-required set is forty-three families with obligation, message, evidence and doctor last", () => {
+    expect(PROMPT_REQUIRED_COMMANDS).toHaveLength(43);
     expect(PROMPT_REQUIRED_COMMANDS[39]).toBe("obligation");
     expect(PROMPT_REQUIRED_COMMANDS[40]).toBe("message");
     expect(PROMPT_REQUIRED_COMMANDS[41]).toBe("evidence");
+    expect(PROMPT_REQUIRED_COMMANDS[42]).toBe("doctor");
     expect(PROMPT_REQUIRED_COMMANDS.indexOf("obligation")).toBe(39);
     expect(PROMPT_REQUIRED_COMMANDS.indexOf("message")).toBe(40);
     expect(PROMPT_REQUIRED_COMMANDS.indexOf("evidence")).toBe(41);
+    expect(PROMPT_REQUIRED_COMMANDS.indexOf("doctor")).toBe(42);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "evidence")).toHaveLength(1);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "message")).toHaveLength(1);
     expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "obligation")).toHaveLength(1);
+    expect(PROMPT_REQUIRED_COMMANDS.filter((name) => name === "doctor")).toHaveLength(1);
   });
 
   test("help entries, reference pages and the coverage inventory match the shipped surfaces", () => {
@@ -326,10 +329,11 @@ describe("TC-14 current truth describes the shipped verification-evidence surfac
       readonly commands: readonly string[];
       readonly referencePages: readonly string[];
     };
-    expect(inventory.commands).toHaveLength(42);
-    expect(inventory.commands.at(-3)).toBe("obligation");
-    expect(inventory.commands.at(-2)).toBe("message");
-    expect(inventory.commands.at(-1)).toBe("evidence");
+    expect(inventory.commands).toHaveLength(43);
+    expect(inventory.commands.at(-4)).toBe("obligation");
+    expect(inventory.commands.at(-3)).toBe("message");
+    expect(inventory.commands.at(-2)).toBe("evidence");
+    expect(inventory.commands.at(-1)).toBe("doctor");
     expect(inventory.referencePages).toContain(`${M6_ROOT}/obligation.md`);
     expect(inventory.referencePages).toContain(`${M6_ROOT}/evidence.md`);
 

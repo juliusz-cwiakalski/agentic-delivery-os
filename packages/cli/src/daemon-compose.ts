@@ -12,6 +12,7 @@ import {
   createNodeProcessPort,
   createSupervisorAdapter,
 } from "@delivery-os/adapters/daemon";
+import { createNodeServiceEdge } from "@delivery-os/adapters/service";
 import {
   createControlServer,
   createDaemonRuntime,
@@ -28,10 +29,12 @@ import {
   readDaemonLanes,
   readDaemonStatus,
   readQueueEntries,
+  readStateServiceLock,
   recordDaemonDispatchResult,
   recordResumeIntent,
   resolveDaemonSettings,
   runSupervisionCycle,
+  stateServiceAvailability,
   uninstallSupervisor,
 } from "@delivery-os/core";
 import {
@@ -76,7 +79,10 @@ import {
   LOCAL_CALLER_PRINCIPAL,
   QUEUE_MAX_ENTRIES,
   type Result,
+  STATE_SERVICE_LOCK_NAME,
   type StateRecord,
+  type StateServiceEdgePort,
+  type StateServiceLockRecord,
   type StateStorePort,
   type SupervisorPort,
 } from "@delivery-os/core/contracts";
@@ -119,6 +125,12 @@ export const resolveProjectDaemonSettings = (
   });
 
 import type { DaemonCommandRuntime as CommandRuntime } from "./commands/daemon.js";
+import type { StateServiceCommandRuntime } from "./commands/state-service.js";
+
+/** TDR-0095 D-1.2 readiness and stop bounds, in milliseconds. */
+const SERVICE_START_TIMEOUT_MS = 5_000;
+const SERVICE_STOP_TIMEOUT_MS = 5_000;
+const SERVICE_POLL_MS = 50;
 
 export type DaemonComposition = {
   readonly store: StateStorePort;
@@ -213,6 +225,26 @@ export type DaemonComposition = {
   };
   /** The lane-liveness cadence; defaults to the heartbeat interval. */
   readonly livenessIntervalMs?: number;
+  /** The daemon build identity carried to the state-service lifecycle ensure. */
+  readonly buildId?: string;
+  /**
+   * The resident state-service runtime the lifecycle adapter reads the one
+   * status verdict and start-failure diagnosis from; absent keeps the delivered
+   * daemon without a state-service lifecycle.
+   */
+  readonly stateServiceRuntime?: Pick<StateServiceCommandRuntime, "status" | "migrate">;
+  /**
+   * The socket status probe the lifecycle adapter polls for readiness; present
+   * only beside `stateServiceRuntime` and `buildId`.
+   */
+  readonly stateServiceSocketProbe?: () => Promise<
+    { readonly ok: true; readonly root: string } | { readonly ok: false; readonly root?: string }
+  >;
+  /**
+   * GH-542 D-1.9: the late-bound store's rebind, called inside a successful
+   * lifecycle ensure and only there so every holder sees the ensured service.
+   */
+  readonly rebindStateStore?: () => void;
   /**
    * The dispatch lane composition (GH-239 F-10): the harness session port, the
    * execution-environment descriptor, and the declared environment names. When
@@ -535,6 +567,274 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
   // The unit's working directory: a project-scoped state root is derived from the
   // checkout, so the unit must run where the checkout identity resolves.
   const workingDirectory = composition.workingDirectory;
+  const stateServiceEdge = createNodeServiceEdge();
+  const serviceLockEdge = (() => {
+    const copy: Record<string, unknown> = { ...stateServiceEdge };
+    Reflect.deleteProperty(copy, "processStartTimeMs");
+    return {
+      ...(copy as unknown as StateServiceEdgePort),
+      isProcessAlive: (pid: number) => processPort.isAlive(pid),
+      ...(processPort.startTimeMs === undefined
+        ? {}
+        : { processStartTimeMs: (pid: number) => processPort.startTimeMs?.(pid) }),
+    } satisfies StateServiceEdgePort;
+  })();
+  const stateServiceLockPath = `${stateDirectoryBinding}/${STATE_SERVICE_LOCK_NAME}`;
+  type ServiceLockClassification =
+    | { readonly kind: "none" }
+    | { readonly kind: "stale"; readonly record: StateServiceLockRecord }
+    | { readonly kind: "own"; readonly record: StateServiceLockRecord }
+    | { readonly kind: "foreign"; readonly record: StateServiceLockRecord }
+    | {
+        readonly kind: "unknown";
+        readonly record: StateServiceLockRecord;
+        readonly cause: "identity-unobservable" | "scope-absent";
+      };
+  const classifyServiceLock = (): ServiceLockClassification => {
+    const record = readStateServiceLock(serviceLockEdge, stateServiceLockPath);
+    if (record === undefined) return { kind: "none" };
+    const current = stateServiceAvailability(serviceLockEdge, stateServiceLockPath);
+    if (!current.live || current.record === undefined) return { kind: "stale", record };
+    if (current.identified !== true) {
+      return { kind: "unknown", record: current.record, cause: "identity-unobservable" };
+    }
+    if (current.record.scope === undefined) {
+      return { kind: "unknown", record: current.record, cause: "scope-absent" };
+    }
+    if (current.record.scope !== scope) return { kind: "foreign", record: current.record };
+    return { kind: "own", record: current.record };
+  };
+  const serviceLockConflictDetail = (
+    conflict:
+      | { readonly kind: "foreign"; readonly record: StateServiceLockRecord }
+      | {
+          readonly kind: "unknown";
+          readonly record: StateServiceLockRecord;
+          readonly cause: "identity-unobservable" | "scope-absent";
+        },
+  ): string => {
+    const holder = `pid ${conflict.record.pid}, build ${conflict.record.buildId}`;
+    if (conflict.kind === "foreign") {
+      return (
+        `the host state-service lock is held by a state service for another project root (${holder}); ` +
+        "stop that project's daemon or run state service stop then retry"
+      );
+    }
+    if (conflict.cause === "scope-absent") {
+      return (
+        `the host state-service lock is held by a state service whose project root cannot be identified (${holder}); ` +
+        "run state service stop then retry"
+      );
+    }
+    return (
+      `the host state-service lock is held by a state service whose process identity cannot be established (${holder}); ` +
+      "confirm the holder with the host's process tools, stop it by its pid, or remove " +
+      `${stateServiceLockPath} once it is gone`
+    );
+  };
+  const rawLiveServiceLock = (): StateServiceLockRecord | undefined => {
+    const current = stateServiceAvailability(serviceLockEdge, stateServiceLockPath);
+    return current.live ? current.record : undefined;
+  };
+  const probeStateServiceSocket = async (): Promise<
+    { readonly ok: true; readonly root: string } | { readonly ok: false }
+  > => {
+    const probe = composition.stateServiceSocketProbe;
+    if (probe === undefined) return { ok: false };
+    try {
+      const result = await probe();
+      if (result.ok) return { ok: true, root: result.root };
+      return { ok: false };
+    } catch {
+      return { ok: false };
+    }
+  };
+  const probeOwnServiceReady = async (): Promise<boolean> => {
+    const result = await probeStateServiceSocket();
+    return result.ok && result.root === composition.stateDirectory;
+  };
+  const serviceReadyFor = async (buildId: string): Promise<boolean> => {
+    const current = classifyServiceLock();
+    if (current.kind !== "own" || current.record.buildId !== buildId) return false;
+    return probeOwnServiceReady();
+  };
+  const diagnoseStateServiceStart = async (): Promise<{
+    readonly code: string;
+    readonly detail: string;
+  }> => {
+    const runtime = composition.stateServiceRuntime;
+    if (runtime !== undefined) {
+      try {
+        const migrated = await runtime.migrate({ dryRun: true });
+        if ("error" in migrated) {
+          const summary = migrated.error.summary ?? migrated.error.code;
+          const detail = summary.includes("state service migrate")
+            ? migrated.error.code === "state.store.torn" && !summary.includes("state verify")
+              ? `${summary}; run state verify and state salvage`
+              : summary
+            : `${summary}; run state service migrate once the cause is removed, or state verify and state salvage for an unverifiable store`;
+          return { code: migrated.error.code, detail };
+        }
+      } catch {
+        // Fall through to the generic named remedy.
+      }
+    }
+    return {
+      code: "state.service.unavailable",
+      detail:
+        "the state service exited before it became ready; run state service migrate once the cause " +
+        "is removed (move a corrupt or foreign backup aside first), or state verify and state salvage",
+    };
+  };
+  const waitStateServiceLockRelease = async (
+    token: string,
+    timeoutMs: number,
+  ): Promise<boolean> => {
+    const deadline = clock.nowMs() + timeoutMs;
+    while (clock.nowMs() < deadline) {
+      const current = rawLiveServiceLock();
+      if (current === undefined || current.token !== token) return true;
+      await clock.sleep(SERVICE_POLL_MS);
+    }
+    const current = rawLiveServiceLock();
+    return current === undefined || current.token !== token;
+  };
+  const stopStateServiceLock = async (
+    lock: StateServiceLockRecord,
+  ): Promise<
+    { readonly ok: true } | { readonly ok: false; readonly code: string; readonly detail: string }
+  > => {
+    const signalled = processPort.signal(lock.pid, "SIGTERM");
+    if (!signalled.ok) {
+      return {
+        ok: false,
+        code: "state.service.unavailable",
+        detail: `the state service lock holder pid ${lock.pid} could not be signalled; run state service stop then retry`,
+      };
+    }
+    const released = await waitStateServiceLockRelease(lock.token, SERVICE_STOP_TIMEOUT_MS);
+    if (!released) {
+      return {
+        ok: false,
+        code: "state.lock.busy",
+        detail: `the state service lock held by pid ${lock.pid} did not release after SIGTERM; run state service stop then retry`,
+      };
+    }
+    return { ok: true };
+  };
+  const markStateServiceEnsured = (): { readonly ok: true } => {
+    composition.rebindStateStore?.();
+    return { ok: true };
+  };
+  const stateServiceLifecycle =
+    composition.stateServiceRuntime !== undefined &&
+    composition.stateServiceSocketProbe !== undefined &&
+    composition.buildId !== undefined &&
+    (composition.daemonEntry ?? composition.binary).trim().length > 0
+      ? {
+          ensure: async (
+            buildId: string,
+          ): Promise<
+            | { readonly ok: true }
+            | { readonly ok: false; readonly code: string; readonly detail: string }
+          > => {
+            const existing = classifyServiceLock();
+            if (existing.kind === "foreign" || existing.kind === "unknown") {
+              return {
+                ok: false,
+                code: "state.lock.busy",
+                detail: serviceLockConflictDetail(existing),
+              };
+            }
+            if (existing.kind === "own" && existing.record.buildId === buildId) {
+              const deadline = clock.nowMs() + SERVICE_START_TIMEOUT_MS;
+              for (;;) {
+                if (await serviceReadyFor(buildId)) return markStateServiceEnsured();
+                if (clock.nowMs() >= deadline) {
+                  return {
+                    ok: false,
+                    code: "state.service.unavailable",
+                    detail:
+                      `the state service (pid ${existing.record.pid}, build ${buildId}) holds a live lock ` +
+                      "but does not answer; run state service stop then retry",
+                  };
+                }
+                await clock.sleep(SERVICE_POLL_MS);
+              }
+            }
+            if (existing.kind === "own") {
+              const stopped = await stopStateServiceLock(existing.record);
+              if (!stopped.ok) return stopped;
+              const lingering = rawLiveServiceLock();
+              if (lingering !== undefined) {
+                return {
+                  ok: false,
+                  code: "state.lock.busy",
+                  detail: `a live state service lock remains (pid ${lingering.pid}); run state service stop then retry`,
+                };
+              }
+            }
+            const spawnEnvironment =
+              composition.reentryEnvironment === undefined
+                ? { [composition.environmentName]: stateDirectoryBinding }
+                : {
+                    ...composition.reentryEnvironment,
+                    [composition.environmentName]: stateDirectoryBinding,
+                  };
+            const serviceEntry = composition.daemonEntry ?? composition.binary;
+            const spawned = processPort.spawnDetached({
+              entry: serviceEntry,
+              args: ["state", "service", "start", "--foreground"],
+              environment: spawnEnvironment,
+              ...(workingDirectory === undefined ? {} : { cwd: workingDirectory }),
+            });
+            if (spawned.pid === undefined) {
+              const diagnosis = await diagnoseStateServiceStart();
+              return { ok: false, code: diagnosis.code, detail: diagnosis.detail };
+            }
+            const spawnedPid = spawned.pid;
+            let sawLiveLock = false;
+            for (;;) {
+              const current = classifyServiceLock();
+              if (current.kind === "own") sawLiveLock = true;
+              if (current.kind === "foreign" || current.kind === "unknown") {
+                return {
+                  ok: false,
+                  code: "state.lock.busy",
+                  detail: serviceLockConflictDetail(current),
+                };
+              }
+              if (!processPort.isAlive(spawnedPid)) {
+                const diagnosis = await diagnoseStateServiceStart();
+                return { ok: false, code: diagnosis.code, detail: diagnosis.detail };
+              }
+              if ((current.kind === "none" || current.kind === "stale") && sawLiveLock) {
+                const diagnosis = await diagnoseStateServiceStart();
+                return { ok: false, code: diagnosis.code, detail: diagnosis.detail };
+              }
+              if (current.kind === "own" && current.record.buildId === buildId) {
+                if (await probeOwnServiceReady()) return markStateServiceEnsured();
+              }
+              await clock.sleep(SERVICE_POLL_MS);
+            }
+          },
+          stop: async (): Promise<
+            | { readonly ok: true }
+            | { readonly ok: false; readonly code: string; readonly detail: string }
+          > => {
+            const current = classifyServiceLock();
+            if (current.kind === "none" || current.kind === "stale") return { ok: true };
+            if (current.kind === "foreign" || current.kind === "unknown") {
+              return {
+                ok: false,
+                code: "state.lock.busy",
+                detail: `left the state service running: ${serviceLockConflictDetail(current)}`,
+              };
+            }
+            return stopStateServiceLock(current.record);
+          },
+        }
+      : undefined;
   /**
    * The composed platform supervisor. The user configuration root is resolved
    * ONCE by the composing layer (`production.ts`): an absolute non-empty
@@ -699,6 +999,8 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
                 detectDaemonEffects({ ...composition.effects!, nowIso: nowIso() }),
             }
         : { detectEffects: composition.detectEffects }),
+      ...(composition.buildId === undefined ? {} : { buildId: composition.buildId }),
+      ...(stateServiceLifecycle === undefined ? {} : { stateService: stateServiceLifecycle }),
       openServer: async () => {
         if (composition.transport === undefined) {
           throw new Error("transport-not-composed");
@@ -837,7 +1139,19 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
       degraded: runtime.state()?.degraded ?? [],
       mode: currentMode(),
     });
-    if (!read.ok) return failure("daemon.state-recovery-failed", read.path);
+    if (!read.ok) {
+      if (read.code === "state.service.unavailable") {
+        return failure("state.service.unavailable", read.path);
+      }
+      // The folded status read wraps a store refusal as its generic code; read
+      // the instance directly once on failure so a live unavailable service
+      // keeps its declared code, holder detail and remedy (GH-542 D-1.8).
+      const instance = readDaemonInstance(composition.store);
+      if (!instance.ok && instance.code === "state.service.unavailable") {
+        return failure("state.service.unavailable", instance.path);
+      }
+      return failure("daemon.state-recovery-failed", read.path);
+    }
     if (!live) return { data: { ...read.data, live: false } };
     if (!probed.reachable) return failure("daemon.socket-unreachable");
     if (read.data.heartbeat.state !== DAEMON_HEARTBEAT_STATES[0]) {
@@ -880,16 +1194,32 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
             );
           }
         }
+        if (stateServiceLifecycle !== undefined) {
+          const ensured = await stateServiceLifecycle.ensure(composition.buildId ?? "");
+          if (!ensured.ok) {
+            return failure(ensured.code, ensured.detail);
+          }
+        }
         const spawnMs = clock.nowMs();
         const spawned = processPort.spawnDetached({
           entry: composition.daemonEntry,
           args: ["daemon", "start", "--foreground"],
           environment: spawnEnvironment,
+          ...(workingDirectory === undefined ? {} : { cwd: workingDirectory }),
         });
         if (spawned.pid === undefined) return failure("daemon.state-recovery-failed");
         const previousInstanceId = previous?.instanceId;
-        for (let attempt = 0; attempt < 20; attempt += 1) {
-          await clock.sleep(50, { cancelled: () => false });
+        // The detached child is the same daemon runtime whose liveness horizon
+        // is its composed staleness bound: window its startup from the child
+        // lifecycle settings before settling it.
+        const detachedWindowMs = Math.max(
+          composition.settings.heartbeatIntervalMs,
+          composition.settings.lockStalenessMs,
+        );
+        const detachedWindowAttempts = Math.max(1, Math.ceil(detachedWindowMs / SERVICE_POLL_MS));
+        for (let attempt = 0; attempt < detachedWindowAttempts; attempt += 1) {
+          await clock.sleep(SERVICE_POLL_MS, { cancelled: () => false });
+          if (!processPort.isAlive(spawned.pid)) break;
           const instance = readDaemonInstance(composition.store);
           const accepted = instance.ok ? instance.latest : undefined;
           if (accepted !== undefined && isOwnAcquisition(accepted, previousInstanceId, spawnMs)) {
@@ -942,6 +1272,16 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
                 },
               };
             }
+          }
+        }
+        // Settle the child on expiry: one SIGTERM to the child daemon's own
+        // pid, then wait within the stop bound for its drain stop to exit; no
+        // escalation past SIGTERM.
+        if (processPort.isAlive(spawned.pid)) {
+          processPort.signal(spawned.pid, "SIGTERM");
+          const settleDeadline = clock.nowMs() + SERVICE_STOP_TIMEOUT_MS;
+          while (processPort.isAlive(spawned.pid) && clock.nowMs() < settleDeadline) {
+            await clock.sleep(SERVICE_POLL_MS, { cancelled: () => false });
           }
         }
         return failure("daemon.state-recovery-failed", "resident-readiness-timeout");
@@ -1015,7 +1355,7 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
         const loop = runtime.loop();
         startSettled = true;
         if (stopMode !== undefined) beginStop(stopMode);
-        await Promise.race([loop, settled]);
+        await settled;
         await loop;
       } finally {
         host.removeListener("SIGINT", onInterrupt);
@@ -1041,7 +1381,11 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
         };
       }
       const instance = readDaemonInstance(composition.store);
-      if (!instance.ok) return failure("daemon.state-recovery-failed");
+      if (!instance.ok) {
+        return instance.code === "state.service.unavailable"
+          ? failure("state.service.unavailable", instance.path)
+          : failure("daemon.state-recovery-failed");
+      }
       const latest: DaemonInstanceRecord | undefined = instance.latest;
       if (
         latest === undefined ||

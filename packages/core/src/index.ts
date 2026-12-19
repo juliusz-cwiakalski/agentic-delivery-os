@@ -215,9 +215,13 @@ export {
 } from "./app/dispatch-stop.js";
 export {
   appendCommandReceipt,
+  appendCommitEffectClose,
+  appendCommitEffectStart,
   appendOutboxEffect,
   type BeginCommitEffectInput,
   beginCommitEffect,
+  type CommitEffectBatchFailure,
+  type CommitEffectCloseInput,
   type DaemonEffectDetectionInput,
   detectDaemonEffects,
   type EffectAppendResult,
@@ -1159,6 +1163,7 @@ export {
   type CompactionEvaluation,
   type CompactionEvaluationInput,
   type CompactionTelemetryRecordInput,
+  evaluateCommandTelemetryBreaches,
   evaluateCompactionPolicy,
   isCompactionPolicyActive,
   normalizeCompactionUsageObservation,
@@ -1166,7 +1171,9 @@ export {
   buildBlockerListData,
   buildBlockerPublishData,
   buildCloseoutPlan,
+  buildCommandTelemetryRecord,
   buildCommitBundle,
+  type CommandTelemetryRecordInput,
   buildContextBundle,
   buildFindingRaise,
   buildFindingTransition,
@@ -1287,6 +1294,7 @@ export {
   type CommitActRequest,
   type CommitActScope,
   type CommitActSuccess,
+  type CommitActTimingObservation,
   type CommitExcluded,
   type CommitGeneration,
   type CommitSkeletonInput,
@@ -1776,6 +1784,8 @@ export {
   type PreflightTypedBlockCheck,
   type PreflightTypedBlockFacts,
   type PreflightTypedBlockState,
+  type RecordedAdmissionDecision,
+  recordedAdmissionDecision,
   type ProjectedEvent,
   type ProjectionWatermarkEntry,
   type PruneCandidateDecision,
@@ -2577,6 +2587,7 @@ export {
   type StateServiceWriteResult,
   type StateServiceWriteTarget,
   stateServiceAvailability,
+  stateServiceDigest,
   stateServiceKeyFamily,
   stateServiceLockLive,
 } from "./state/service/index.js";
@@ -2670,6 +2681,18 @@ export {
   type MessageTrailerSource,
 } from "./messages/index.js";
 
+// The step done command telemetry contract (GH-543 API-3): the schema id, the
+// eight declared part names, the per-part and total bounds and the fence wait.
+export {
+  COMMAND_TELEMETRY_PARTS,
+  COMMAND_TELEMETRY_SCHEMA_ID,
+  type CommandTelemetryPart,
+  type CommandTelemetryParts,
+  type CommandTelemetryRecord,
+  STEP_DONE_FENCE_WAIT_MS,
+  STEP_DONE_PART_BOUNDS_MS,
+  STEP_DONE_TOTAL_BOUND_MS,
+} from "./contracts/step.js";
 // The message service (GH-521 PH-03): the declarative registry, the layered
 // resolver, the pure renderer, the validator and the pull request and landing
 // text. No clock, filesystem, locale, environment or model read.

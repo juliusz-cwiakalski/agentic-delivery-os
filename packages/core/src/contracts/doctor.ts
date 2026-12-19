@@ -231,6 +231,19 @@ export const DOCTOR_CONDITION_CATALOG = [
     hintTemplate: "declare the record kind or use a compatible store version, then re-run doctor",
   },
   {
+    condition: "state.service-not-running",
+    area: "state",
+    verdict: "fail",
+    hintTemplate:
+      "start the state service with state service start (or start the daemon), then re-run doctor",
+  },
+  {
+    condition: "state.shard-not-migrated",
+    area: "state",
+    verdict: "fail",
+    hintTemplate: "migrate the state shard with state service migrate, then re-run doctor",
+  },
+  {
     condition: "doctor.check.state.unreachable",
     area: "state",
     verdict: "unreachable",
@@ -466,6 +479,16 @@ export type DoctorStateStoresRead =
       readonly verifiedEmpty: boolean;
       readonly recordCount: number;
       readonly stores?: readonly DoctorStateStoreFact[];
+      /** The resident state-service condition fact (GH-542 API-4). */
+      readonly service?: {
+        readonly state: "running" | "not-running";
+        readonly next?: string;
+      };
+      /** The group-shard migration condition fact (GH-542 API-4). */
+      readonly shard?: {
+        readonly state: "migrated" | "not-migrated";
+        readonly next?: string;
+      };
     }
   | {
       readonly ok: false;

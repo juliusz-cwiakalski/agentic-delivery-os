@@ -53,3 +53,56 @@ export type StepState = {
   readonly status: StepStatus;
   readonly role?: StepRole;
 };
+
+/** The host-local command telemetry schema identifier (GH-543 API-1, API-3). */
+export const COMMAND_TELEMETRY_SCHEMA_ID = "delivery.command.telemetry.v1" as const;
+
+/** The eight declared duration parts of one command telemetry record, in order. */
+export const COMMAND_TELEMETRY_PARTS = [
+  "admissionMs",
+  "stepRecordMs",
+  "stateWriteMs",
+  "commitHooksMs",
+  "commitLintMs",
+  "signingMs",
+  "remainderMs",
+  "telemetryRecordMs",
+] as const;
+
+/** One command telemetry duration part. */
+export type CommandTelemetryPart = (typeof COMMAND_TELEMETRY_PARTS)[number];
+
+/** The eight non-negative integer duration parts of one command telemetry record. */
+export type CommandTelemetryParts = Readonly<Record<CommandTelemetryPart, number>>;
+
+/** The declared per-part step done latency bounds in milliseconds (GH-543 DEC-02). */
+export const STEP_DONE_PART_BOUNDS_MS = {
+  admissionMs: 2000,
+  stepRecordMs: 2000,
+  stateWriteMs: 6000,
+  commitHooksMs: 0,
+  commitLintMs: 15000,
+  signingMs: 0,
+  remainderMs: 3000,
+  telemetryRecordMs: 1000,
+} as const satisfies CommandTelemetryParts;
+
+/** The declared total step done latency bound: the sum of the eight parts, below 30000 ms. */
+export const STEP_DONE_TOTAL_BOUND_MS = 29000 as const;
+
+/** The per-acquisition step done fence wait bound within the state write bound. */
+export const STEP_DONE_FENCE_WAIT_MS = 2500 as const;
+
+/** One `delivery.command.telemetry.v1` record: the eight parts, bounds and breaches. */
+export type CommandTelemetryRecord = {
+  readonly schemaId: typeof COMMAND_TELEMETRY_SCHEMA_ID;
+  readonly command: string;
+  readonly changeRef: string;
+  readonly step: string;
+  readonly phase: string;
+  readonly recordedAt: string;
+  readonly totalMs: number;
+  readonly parts: CommandTelemetryParts;
+  readonly bounds: CommandTelemetryParts & { readonly totalMs: number };
+  readonly breaches: readonly string[];
+};

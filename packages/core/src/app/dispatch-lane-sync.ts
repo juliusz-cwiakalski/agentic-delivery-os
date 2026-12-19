@@ -32,12 +32,20 @@ import {
   type SyncLaneSyncFact,
 } from "#contracts";
 
+type ResolvedLineKey = "last_updated" | "related_changes";
+
+type ResolvedEntry = {
+  readonly path: string;
+  readonly lines: readonly ResolvedLineKey[];
+};
+
 /** The structural merge outcome the injected merge port returns. */
 export type LaneSyncMergeOutcome =
   | {
       readonly outcome: typeof DISPATCH_LANE_MERGE_MERGED;
       readonly headBefore: string;
       readonly headAfter: string;
+      readonly resolved?: readonly ResolvedEntry[];
     }
   | { readonly outcome: "up-to-date"; readonly headBefore: string }
   | { readonly outcome: "conflicted"; readonly paths: readonly string[] }
@@ -112,6 +120,8 @@ const laneSyncFact = (input: {
   readonly headAfter?: string;
   readonly paths?: readonly string[];
   readonly pathsTotal?: number;
+  readonly resolved?: readonly ResolvedEntry[];
+  readonly resolvedTotal?: number;
   readonly cause?: DispatchLaneSyncCause;
   readonly iteration?: number;
   readonly consumed: boolean;
@@ -127,6 +137,15 @@ const laneSyncFact = (input: {
   ...(input.headAfter === undefined ? {} : { headAfter: input.headAfter }),
   ...(input.paths === undefined ? {} : { paths: [...input.paths] }),
   ...(input.pathsTotal === undefined ? {} : { pathsTotal: input.pathsTotal }),
+  ...(input.resolved === undefined
+    ? {}
+    : {
+        resolved: input.resolved.map((entry) => ({
+          path: entry.path,
+          lines: [...entry.lines],
+        })),
+      }),
+  ...(input.resolvedTotal === undefined ? {} : { resolvedTotal: input.resolvedTotal }),
   ...(input.cause === undefined ? {} : { cause: input.cause }),
   ...(input.iteration === undefined ? {} : { iteration: input.iteration }),
   consumed: input.consumed,
@@ -154,6 +173,28 @@ const conflictedPathsFor = (
     DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES;
   while (paths.length > 0 && !fits(paths)) paths = paths.slice(0, -1);
   return { paths, total };
+};
+
+/**
+ * Fit the resolved front-matter entries: sorted by path, cut to the largest
+ * whole-entry prefix whose serialized record fits the 1024-byte payload bound.
+ * The zero-fit form keeps `resolved: []` with the full `resolvedTotal >= 1`.
+ */
+const resolvedFor = (
+  record: Omit<DispatchLaneSyncRecord, "resolved" | "resolvedTotal">,
+  raw: readonly ResolvedEntry[],
+): { readonly resolved: readonly ResolvedEntry[]; readonly total: number } => {
+  const sorted = [...raw].sort((left, right) =>
+    left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
+  );
+  const total = sorted.length;
+  let resolved: readonly ResolvedEntry[] = sorted;
+  const fits = (candidate: readonly ResolvedEntry[]): boolean =>
+    new TextEncoder().encode(
+      JSON.stringify({ ...record, resolved: candidate, resolvedTotal: total }),
+    ).length <= DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES;
+  while (resolved.length > 0 && !fits(resolved)) resolved = resolved.slice(0, -1);
+  return { resolved, total };
 };
 
 /**
@@ -220,6 +261,8 @@ export const runLaneSync = async (
           ...(newest.headAfter === undefined ? {} : { headAfter: newest.headAfter }),
           ...(newest.paths === undefined ? {} : { paths: newest.paths }),
           ...(newest.pathsTotal === undefined ? {} : { pathsTotal: newest.pathsTotal }),
+          ...(newest.resolved === undefined ? {} : { resolved: newest.resolved }),
+          ...(newest.resolvedTotal === undefined ? {} : { resolvedTotal: newest.resolvedTotal }),
           ...(newest.cause === undefined ? {} : { cause: newest.cause }),
           // R50: `--check` never merges, so it echoes no `iteration` member.
           consumed,
@@ -501,7 +544,7 @@ export const runLaneSync = async (
     };
   }
   const headAfter = merged.headAfter;
-  const record: DispatchLaneSyncRecord = {
+  const syncedBase: Omit<DispatchLaneSyncRecord, "resolved" | "resolvedTotal"> = {
     ...recordBase,
     baseRef,
     baseHead,
@@ -513,6 +556,14 @@ export const runLaneSync = async (
     ...(lane?.attemptId === undefined ? {} : { attemptId: lane.attemptId }),
     ...(lane?.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
   };
+  const resolution =
+    merged.resolved === undefined || merged.resolved.length === 0
+      ? undefined
+      : resolvedFor(syncedBase, merged.resolved);
+  const record: DispatchLaneSyncRecord =
+    resolution === undefined
+      ? syncedBase
+      : { ...syncedBase, resolved: resolution.resolved, resolvedTotal: resolution.total };
   const appended = ports.appendRecord(record);
   if (!appended.recorded) {
     // R44/R48: a completed merge whose record cannot land fails closed; the
@@ -541,6 +592,9 @@ export const runLaneSync = async (
         ...(engineMode ? {} : { iteration: 1 }),
         consumed: engineMode ? consumed : true,
         recorded: appended.recorded,
+        ...(resolution === undefined
+          ? {}
+          : { resolved: resolution.resolved, resolvedTotal: resolution.total }),
         ...(appended.recordedAt === undefined ? {} : { recordedAt: appended.recordedAt }),
       }),
     },

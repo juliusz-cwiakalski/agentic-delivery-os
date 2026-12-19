@@ -1,0 +1,103 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-542
+branch: fix/GH-542/resident-state-service-lifecycle
+seat: 2
+seat_count: 2
+contract_revision: 27
+reviewed_head: ede0045df57dba8b30feecc1d4a53162c3c9a909
+status: FAIL
+summary: >-
+  Seat 2 of 2, round 1; no verdict recorded (the PM coordinates the single round verdict
+  after both seats report). Independent second-seat review of the security and data
+  surfaces. One new material finding (RFIND-38): the migration marker stores the absolute
+  host state-directory path as its perRootCounts key, violating NG-04 and AC-07's
+  no-absolute-host-path-in-the-backup-marker guarantee, and the TC-07 no-leak acceptance
+  test that must prove it only asserts the marker lacks the secret canary and backupPath
+  stays relative — never that the marker is free of the host path. Seat 1's four material
+  findings are confirmed independent of this one; no seat-1 finding is materially wrong or
+  duplicate. Scope, plan and step evidence agree with seat 1 (no additional plan gap).
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    rfind: RFIND-38
+    severity: high
+    confidence: high
+    category: security
+    materiality: material
+    location: packages/cli/src/service-main.ts:659
+    message: >-
+      The migration marker migration.<workspace>.json stores the absolute host state-directory
+      path as its perRootCounts key: service-main.ts:659 keys perRootCounts on
+      composition.primaryRoot, which production.ts:3461 resolves to the absolute
+      stateDirectory/roots.projectRoot (<hostRoot>/projects/<cloneKey>). This violates NG-04
+      and AC-07's no-absolute-host-path-in-the-backup-marker guarantee, and the TC-07 no-leak
+      acceptance test (tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts:1577)
+      only asserts markerText lacks the SECRET_CANARY and backupPath is relative — it never
+      checks the marker for the host path (line 745 even asserts perRoot[ws.stateRoot] is present,
+      so the test authors the absolute key it claims to forbid). The security guarantee is
+      therefore unproven and false while the gate passes.
+    suggestion: >-
+      Key perRootCounts on a workspace identifier (or an encoded/relative root) rather than the
+      absolute filesystem path, and add a TC-07 assertion that the marker text does not contain
+      ws.hostRoot or ws.stateRoot.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-16T05:55:00Z
+next_step: REMEDIATE
+next_step_detail: >-
+  REMEDIATE. RFIND-38 is a material security finding routed to the coder through the PM
+  (workflow reopen GH-542 delivery --reason RFIND-38). The security and data flags are already
+  active, so no new flag is declared; the classify read for the path is
+  `jaiship contract classify GH-542 --paths packages/cli/src/service-main.ts,tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts`
+  (a read that writes nothing). A further round is earned by the material findings and is
+  requested through review rounds allowed before it starts.
+notes:
+  seat1_material_assessment: >-
+    RFIND-24 (environment, readiness probe spawn/PATH): AGREE. Independently read
+    production.ts stateServiceSocketProbe -> createNodeServiceClientTransport ->
+    requestRuntime (adapters/src/service/transport.ts:176-182), which returns process.execPath
+    only when it is bun/node and otherwise searches environment.PATH, else throws
+    state.service.unavailable no-request-runtime; the daemon unit PATH has neither runtime.
+    RFIND-25 (design, full verdict before every listen): AGREE. service-main.ts runForeground
+    now runs shardActivation before load/listen, which encodes the whole composed source and
+    load-verifies the leading extent, so start cost scales with store size.
+    RFIND-26 (coverage, restart-pin narrowed): AGREE (did not re-run the restart suite; the
+    tests/behaviour/state-service-restart.test.ts diff shows the load-only narrowing).
+    RFIND-27 (code, detached daemon start readiness window): AGREE. daemon-compose.ts ensure
+    accepts the child only inside a tight lock+socket window after spawn.
+  security_surfaces_checked: >-
+    Socket/lock path confinement (transport.ts verifies 0700 root, 0600 socket, refuses socket
+    outside root, stale-socket removal only when lock-owned) — no new issue. Backup path
+    traversal: shardActivation rejects absolute, separator-bearing, "." and ".." backupPath before
+    resolving backupAbs; migrateShard backup name is migration-backup.<encodeURIComponent
+    workspace>.<digest>.jsonl (relative, no separators); writeSnapshotAtomically writes 0600 temp
+    with a 48-bit random suffix then rename — no symlink-write or traversal issue found. Doctor /
+    install status are read-only (status verdict + at most one backup hash, no state write; verified
+    install.ts runStatus and edge.ts readStateStores merge). Daemon stop sends one pid-targeted
+    SIGTERM to the service lock holder only, no lane, no process group; ensure failure releases the
+    daemon lock (daemon-runtime.ts releaseFailedStart). No new secret leak found beyond RFIND-38.
+  reproduction: >-
+    `bun test tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts -t "no secret,
+    credential or absolute host path"` -> 1 pass, 0 fail (31 expect calls) in ~4.1s, confirming the
+    no-leak case passes while the marker still carries the absolute perRootCounts key it never checks.
+  commands_run: >-
+    context bundle (revision 27, bundle sha256:814bfc47); context get for goal, criteria, proofs,
+    flags; gh issue view 542 (5 ACs, scope matches contract AC-01..07); git diff origin/main-tools...HEAD
+    (85 files) read for service-main.ts, daemon-compose.ts, production.ts, daemon-runtime.ts,
+    transport.ts, node-service-edge.ts, doctor/install domains; review finding list before (37) and
+    after (38); review finding add-batch landed RFIND-38 in commit 99bdce6c.
+  escalation: >-
+    RFIND-38 is security and material and routes to the coder; the security and data flags are
+    already active on GH-542, so it declares no new flag. Declaring a flag is the PM's act through
+    `jaiship contract classify`; the read for the path proposes nothing new (service-main.ts sits
+    under the thin-coverage surface, not the security surface-map patterns).

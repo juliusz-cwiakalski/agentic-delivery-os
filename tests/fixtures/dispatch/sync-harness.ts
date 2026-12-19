@@ -57,6 +57,11 @@ export const makeSyncPorts = (options: {
   readonly merge?: "merged" | "up-to-date" | "conflicted" | "precondition" | "failed";
   /** The conflicted paths the merge port reports (R65/R66 arms). */
   readonly conflictPaths?: readonly string[];
+  /** The resolved front-matter entries the merged arm reports. */
+  readonly resolved?: readonly {
+    readonly path: string;
+    readonly lines: readonly ("last_updated" | "related_changes")[];
+  }[];
   readonly unreadableFamily?: boolean;
 }): { ports: LaneSyncPorts; calls: SyncCalls } => {
   const calls: SyncCalls = { fetch: 0, merge: 0, records: [] };
@@ -102,6 +107,7 @@ export const makeSyncPorts = (options: {
               outcome: "merged",
               headBefore: SYNC_HEAD_BEFORE,
               headAfter: SYNC_HEAD_AFTER,
+              ...(options.resolved === undefined ? {} : { resolved: options.resolved }),
             };
         }
       },

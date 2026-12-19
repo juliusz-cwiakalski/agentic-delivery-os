@@ -52,7 +52,7 @@ Repo-local OpenCode agents, commands, and skills.
 - `doc-syncer`: reconcile system docs with change
 - `editor`: rewrite/translate content per repo guidelines
 - `external-researcher`: research external sources via MCP; bounded decision-evidence pack for selection decisions (canonical-source, as-of date, data-minimization)
-- `fixer`: reproduce and fix failures
+- `fixer`: reproduce and fix failures; after a fix in a lane it directs `@runner` to run the affected selection `pnpm test:affected:run --base <the last green commit of the lane>`, with the last green commit defined as the head SHA of the latest green `delivery.quality-gates.v1` `gate.outcome` in the change's `events.jsonl` and the `main-tools` merge-base fallback when the lane has no green record; a nothing-selected run is never reported green with the full battery before claiming green, an unplaced path still runs the whole battery, and after a red record the fixer does not add a whole-battery run of its own while the PM takes one fresh full record (`verify gates <workItemRef> --quality-gates` runs the full battery on every record and one green full record is required before the pull request; PM gates-state run and one-run cap are out-of-scope follow-ups)
 - `image-generator`: generate AI images via text-to-image CLI
 - `image-reviewer`: analyze images, screenshots, and visual artifacts
 - `meeting-organizer`: prepare agendas and summarize meeting docs
@@ -61,7 +61,7 @@ Repo-local OpenCode agents, commands, and skills.
 - `readiness-reviewer`: the pre-code reader for a flagged or phased change — reproduces the ticket's reported behavior and facts, then adversarially critiques the artifacts (the contract, or spec/test-plan/plan) against the source ticket before delivery; occupies the `pre_code_read` state as its reader (Definition of Ready gate); a light change has no pre-code reading
 - `review-feedback-applier`: classify and apply accepted review feedback from PR/MR
 - `reviewer`: review changes against spec, plan, code quality heuristics, and repo rules; reproduces the change, requests mutation through `obligation mutate`, records the escalation a material finding earns, and adds a second seat only for `security` in round 1; records findings and the round verdict through the `review` family (local + remote modes)
-- `runner`: run each command as one foreground blocking call and capture logs, with no background mode, `.pid` artifact, log tail or kill follow-up; reports a bounded summary whose status is `SUCCESS` or `FAILED`
+- `runner`: run each command as one foreground blocking call and capture logs, with no background mode, `.pid` artifact, log tail or kill follow-up; reports a bounded summary whose status is `SUCCESS` or `FAILED`; stays a neutral executor and carries no command-choice guidance; for battery-form test runs only its `.meta.json` record carries `selection` (`affected` including a fail-open run, or `full`; omitted for narrow single-suite test commands and non-test commands), `base` when the affected selection ran, and `failOpenCondition` from the five `FAIL_OPEN_CONDITIONS` (`unplaced-path`, `absent-map`, `unparseable-map`, `unknown-version`, `unresolvable-base`)
 - `toolsmith`: create and tune OpenCode tooling
 
 ## Commands

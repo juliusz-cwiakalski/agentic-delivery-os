@@ -9,7 +9,8 @@
  * acquires the fence once, not once per record.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { declareQueueEntry, readQueueFold } from "../../packages/core/src/app/index";
 import {
   LOCAL_CALLER_PRINCIPAL,
@@ -19,12 +20,14 @@ import {
   QUEUE_ENTRY_SCHEMA,
   type QueueDependencyRecord,
   type QueueEntryRecord,
+  STATE_SCHEMA_VERSION,
   type StateAppendRequest,
 } from "../../packages/core/src/contracts/index";
 import { foldQueueGraph, queueGraphDocument } from "../../packages/core/src/domain/queue-graph";
 import {
   createNodeStateEdge,
   createSingleStateStore,
+  createStateStore,
   type StateRuntimeEdge,
 } from "../../packages/core/src/state/index";
 import {
@@ -58,11 +61,13 @@ const countingEdge = (counter: Counter): StateRuntimeEdge => {
     appendFile: (path, text) => {
       if (path.includes("/ledger.") && path.endsWith(".jsonl")) {
         counter.ledgerAppends += 1;
-        try {
-          const parsed = JSON.parse(text.trim()) as { readonly kind?: unknown };
-          counter.landedKinds.push(typeof parsed.kind === "string" ? parsed.kind : "unknown");
-        } catch {
-          counter.landedKinds.push("unparseable");
+        for (const line of text.split("\n").filter((entry) => entry.trim() !== "")) {
+          try {
+            const parsed = JSON.parse(line.trim()) as { readonly kind?: unknown };
+            counter.landedKinds.push(typeof parsed.kind === "string" ? parsed.kind : "unknown");
+          } catch {
+            counter.landedKinds.push("unparseable");
+          }
         }
       }
       base.appendFile(path, text);
@@ -117,7 +122,7 @@ describe("AC-05 one fence covers a batch and payloads are pre-built", () => {
       }
       // Exactly one acquisition for the whole batch; every record landed.
       expect(counter.fenceAcquisitions).toBe(1);
-      expect(counter.ledgerAppends).toBe(2);
+      expect(counter.ledgerAppends).toBe(1);
     } finally {
       removeRoot(root);
     }
@@ -156,7 +161,7 @@ describe("AC-05 one fence covers a batch and payloads are pre-built", () => {
       // One acquisition, several records: the intent pair plus the derived graph
       // document, all built before the acquisition and landed under one handle.
       expect(counter.fenceAcquisitions).toBe(1);
-      expect(counter.ledgerAppends).toBe(3);
+      expect(counter.ledgerAppends).toBe(2);
       expect(counter.landedKinds).toEqual([
         QUEUE_ENTRY_RECORD_KIND,
         QUEUE_DEPENDENCY_RECORD_KIND,
@@ -275,6 +280,208 @@ describe("AC-05 one fence covers a batch and payloads are pre-built", () => {
       const entries = (finalDocument.payload as { readonly entries?: readonly { ref: string }[] })
         .entries;
       expect(entries?.map((entry) => entry.ref).sort()).toEqual(["GH-200", "GH-486"]);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+describe("GH-543 RFIND-28 legacy-root change-scoped fence", () => {
+  test("a change-scoped fence on a never-split legacy root takes the root fence and creates no shard", () => {
+    const root = makeTempRoot("batch-fence-legacy-root");
+    try {
+      const identity = makeIdentity(root, {
+        workspaceId: "default",
+        fenceNamespace: "cli",
+      });
+      const payload = { schema: "delivery.commit.telemetry.v1", probe: "legacy-root" };
+      const checksum = independentChecksum(payload);
+      writeFileSync(
+        join(root, "ledger.default.jsonl"),
+        `${JSON.stringify({
+          schemaVersion: STATE_SCHEMA_VERSION,
+          kind: "commit.telemetry",
+          key: "commit.telemetry:GH-123",
+          sequence: 1,
+          checksum,
+          payload,
+        })}\n`,
+        { mode: 0o600 },
+      );
+      const store = createStateStore(identity, {
+        driver: "jsonl",
+        edge: createNodeStateEdge(),
+      });
+      const before = store.readRecords("commit.telemetry:GH-123");
+      expect(before.ok).toBe(true);
+      if (before.ok) expect(before.value.records).toHaveLength(1);
+
+      const acquired = store.acquireFence("legacy-commit", "GH-123");
+      expect(acquired.ok).toBe(true);
+      if (!acquired.ok) return;
+      // The legacy root keeps single-ledger placement: no change shard is
+      // created as a fence side effect.
+      expect(existsSync(join(root, "changes", "GH-123"))).toBe(false);
+      const appended = store.append(acquired.value.handle, {
+        kind: "outbox.effect",
+        recordKey: "outbox.effects:legacy:1",
+        payload: { probe: "legacy" },
+        workItemRef: "GH-123",
+      });
+      expect(appended.ok).toBe(true);
+      store.releaseFence(acquired.value.handle);
+      expect(existsSync(join(root, "changes", "GH-123"))).toBe(false);
+
+      const after = store.readRecords("commit.telemetry:GH-123");
+      expect(after.ok).toBe(true);
+      if (after.ok) expect(after.value.records).toHaveLength(1);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+describe("GH-543 RFIND-17 bounded recent-record read", () => {
+  test("readRecentRecords reads only a constant tail window and returns the matching recent records", () => {
+    const root = makeTempRoot("batch-fence-recent");
+    try {
+      const identity = makeIdentity(root, {
+        workspaceId: "recent",
+        fenceNamespace: "fence-recent",
+      });
+      const payload = { probe: true };
+      const checksum = independentChecksum(payload);
+      const total = 20_000;
+      const lines: string[] = [];
+      for (let sequence = 1; sequence <= total; sequence += 1) {
+        const recent = sequence > total - 3;
+        lines.push(
+          JSON.stringify({
+            schemaVersion: STATE_SCHEMA_VERSION,
+            kind: recent ? "outbox.effect" : "park",
+            key: recent ? "outbox.effects:effect-recent" : `park:${String(sequence)}`,
+            sequence,
+            checksum,
+            payload,
+          }),
+        );
+      }
+      writeFileSync(ledgerPath(identity), `${lines.join("\n")}\n`, { mode: 0o600 });
+
+      let readBytes = 0;
+      const base = createNodeStateEdge();
+      const edge: StateRuntimeEdge = {
+        ...base,
+        readTail: (path, maxBytes) => {
+          const text = base.readTail(path, maxBytes);
+          readBytes += Buffer.byteLength(text, "utf8");
+          return text;
+        },
+        readText: (path) => {
+          const text = base.readText(path);
+          readBytes += Buffer.byteLength(text, "utf8");
+          return text;
+        },
+      };
+      const store = createSingleStateStore(identity, { driver: "jsonl", edge });
+      const windowBytes = 2 * 1024;
+      const read = store.readRecentRecords?.("outbox.effects:", windowBytes);
+      expect(read?.ok).toBe(true);
+      if (read?.ok !== true) return;
+      expect(read.value.records.map((record) => record.key)).toEqual([
+        "outbox.effects:effect-recent",
+        "outbox.effects:effect-recent",
+        "outbox.effects:effect-recent",
+      ]);
+      expect(readBytes).toBeGreaterThan(0);
+      expect(readBytes).toBeLessThanOrEqual(windowBytes + 1024);
+      // The whole-ledger surface remains available and distinct.
+      const full = store.readRecords("outbox.effects:");
+      expect(full.ok).toBe(true);
+      if (full.ok) expect(full.value.records).toHaveLength(3);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+describe("GH-543 RFIND-37 fence handoff wait seam", () => {
+  const fencePathOf = (identity: ReturnType<typeof makeIdentity>): string =>
+    `${identity.stateDirectory}/fence.${encodeURIComponent(identity.workspaceId)}.lock`;
+
+  test("acquireFence waits through waitForFenceRelease and hands off when the fence releases", () => {
+    const root = makeTempRoot("batch-fence-handoff");
+    try {
+      const identity = makeIdentity(root, {
+        workspaceId: "handoff",
+        fenceNamespace: "fence-handoff",
+      });
+      const holder = createSingleStateStore(identity, {
+        driver: "jsonl",
+        edge: createNodeStateEdge(),
+      });
+      const held = holder.acquireFence("holder");
+      expect(held.ok).toBe(true);
+      if (!held.ok) return;
+
+      const waits: { readonly path: string; readonly milliseconds: number }[] = [];
+      const base = createNodeStateEdge();
+      const edge: StateRuntimeEdge = {
+        ...base,
+        waitForFenceRelease: (path, milliseconds) => {
+          waits.push({ path, milliseconds });
+          holder.releaseFence(held.value.handle);
+          // The release is observable immediately; the seam returns early.
+          base.waitForFenceRelease?.(path, milliseconds);
+        },
+      };
+      const waiter = createSingleStateStore(identity, { driver: "jsonl", edge });
+      const acquired = waiter.acquireFence("waiter");
+      expect(acquired.ok).toBe(true);
+      if (acquired.ok) waiter.releaseFence(acquired.value.handle);
+
+      expect(waits).toHaveLength(1);
+      expect(waits[0]?.path).toBe(fencePathOf(identity));
+      // The first backoff is 25 ms plus the deterministic 0-10 ms jitter.
+      expect(waits[0]?.milliseconds).toBeGreaterThanOrEqual(25);
+      expect(waits[0]?.milliseconds).toBeLessThanOrEqual(25 + 10);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("an edge that overrides sleep receives one pacing sleep instead of slice polling", () => {
+    const root = makeTempRoot("batch-fence-handoff-sleep");
+    try {
+      const identity = makeIdentity(root, {
+        workspaceId: "handoff-sleep",
+        fenceNamespace: "fence-handoff-sleep",
+      });
+      const holder = createSingleStateStore(identity, {
+        driver: "jsonl",
+        edge: createNodeStateEdge(),
+      });
+      const held = holder.acquireFence("holder");
+      expect(held.ok).toBe(true);
+      if (!held.ok) return;
+
+      const sleeps: number[] = [];
+      const base = createNodeStateEdge();
+      const edge: StateRuntimeEdge = {
+        ...base,
+        sleep: (milliseconds) => {
+          sleeps.push(milliseconds);
+          holder.releaseFence(held.value.handle);
+        },
+      };
+      const waiter = createSingleStateStore(identity, { driver: "jsonl", edge });
+      const acquired = waiter.acquireFence("waiter");
+      expect(acquired.ok).toBe(true);
+      if (acquired.ok) waiter.releaseFence(acquired.value.handle);
+
+      expect(sleeps).toHaveLength(1);
+      expect(sleeps[0]).toBeGreaterThanOrEqual(25);
+      expect(sleeps[0]).toBeLessThanOrEqual(25 + 10);
     } finally {
       removeRoot(root);
     }

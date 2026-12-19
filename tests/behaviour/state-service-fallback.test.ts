@@ -20,6 +20,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { createNodeProcessPort } from "../../packages/adapters/src/daemon/index";
 import { type CommandProgram, runCli } from "../../packages/cli/src/index";
 import {
   composeProductionStateStore,
@@ -66,6 +67,8 @@ const identityFor = (directory: string): StateStoreIdentity => ({
 const offlineStore = (identity: StateStoreIdentity) =>
   createSingleStateStore(identity, { driver: "jsonl", edge: createNodeStateEdge() });
 
+const observedOwnStartMs = (): number => createNodeProcessPort().startTimeMs?.(process.pid) ?? 1;
+
 const liveLock = (hostRoot: string): void => {
   mkdirSync(hostRoot, { recursive: true });
   writeFileSync(
@@ -73,7 +76,7 @@ const liveLock = (hostRoot: string): void => {
     `${JSON.stringify({
       token: "lock-live",
       pid: process.pid,
-      processStartMs: 1,
+      processStartMs: observedOwnStartMs(),
       buildId: "test-client",
       acquiredAtMs: 1,
     })}\n`,

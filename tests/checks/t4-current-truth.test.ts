@@ -77,8 +77,8 @@ const PAGES: readonly Page[] = [
   {
     path: "doc/spec/features/feature-cli-entrypoint.md",
     phrases: [
-      "forty-two families",
-      "`evidence` the forty-second and last",
+      "forty-three families",
+      "`doctor` (forty-third and last)",
       "The command surface carries no `phase` family",
     ],
   },
@@ -130,11 +130,11 @@ describe("TC-14 current truth names the three shapes and keeps the delivered tie
     );
     const glossary = read("doc/overview/glossary.md");
     expect(glossary).toContain(
-      "`review` and `obligation` — followed by `message` (forty-first) and `evidence` (forty-second and last)",
+      "`review` and `obligation` — followed by `message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last)",
     );
     const entrypoint = read("doc/spec/features/feature-cli-entrypoint.md");
     expect(entrypoint).toContain(
-      "`review` is the thirty-ninth, `obligation` the fortieth, `message` the forty-first and `evidence` the forty-second and last",
+      "`review` is the thirty-ninth, `obligation` the fortieth, `message` the forty-first, `evidence` the forty-second and `doctor` the forty-third and last",
     );
   });
 });
