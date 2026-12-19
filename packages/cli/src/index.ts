@@ -955,7 +955,6 @@ export async function runCli(
             stream = definition.stream(invocation);
           }
         } catch {
-          successProjection = "success";
           humanText = undefined;
           stream = undefined;
           outcome = {
@@ -1090,7 +1089,7 @@ export async function runCli(
         schemaId: "delivery.failure.telemetry.v1",
         runId,
         identity: FALLBACK_INTERNAL_CODE,
-        underlying: finalUnderlying,
+        underlying: redact(finalUnderlying, secretValuesOf(deps.secrets)),
         exitCode,
       });
     } catch {

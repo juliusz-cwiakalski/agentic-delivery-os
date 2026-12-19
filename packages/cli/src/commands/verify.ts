@@ -205,6 +205,10 @@ type QualityGatesReportData = {
     readonly verdict: string;
     readonly reason: string;
   }[];
+  readonly capsule?: {
+    readonly appended?: boolean;
+    readonly code?: string;
+  };
 };
 
 const isQualityGatesReport = (data: unknown): data is QualityGatesReportData => {
@@ -215,9 +219,25 @@ const isQualityGatesReport = (data: unknown): data is QualityGatesReportData => 
     readonly changeRef?: unknown;
     readonly summary?: unknown;
     readonly gates?: unknown;
+    readonly capsule?: unknown;
   };
   if (record.target !== "gates" || record.mode !== "quality-gates") return false;
   if (typeof record.changeRef !== "string") return false;
+  if (record.capsule !== undefined) {
+    if (
+      typeof record.capsule !== "object" ||
+      record.capsule === null ||
+      Array.isArray(record.capsule)
+    ) {
+      return false;
+    }
+    const capsule = record.capsule as {
+      readonly appended?: unknown;
+      readonly code?: unknown;
+    };
+    if (capsule.appended !== undefined && typeof capsule.appended !== "boolean") return false;
+    if (capsule.code !== undefined && typeof capsule.code !== "string") return false;
+  }
   if (
     typeof record.summary !== "object" ||
     record.summary === null ||
@@ -257,7 +277,11 @@ const renderQualityGatesHuman = (report: QualityGatesReportData, brand: BrandIde
   const headerVerdict = report.summary.failed === 0 ? "pass" : "fail";
   const header = `${brand.binaryName} verify gates ${report.changeRef}  ${headerVerdict}  ${String(report.summary.passed)}/${String(report.summary.gates)}`;
   const lines = report.gates.map((gate) => `${gate.id}  ${gate.verdict}  ${gate.reason}`);
-  return `${[header, ...lines].join("\n")}\n`;
+  const capsule =
+    report.capsule?.appended === false
+      ? [`capsule: not appended (${report.capsule.code ?? "unknown"})`]
+      : [];
+  return `${[header, ...lines, ...capsule].join("\n")}\n`;
 };
 
 /**
