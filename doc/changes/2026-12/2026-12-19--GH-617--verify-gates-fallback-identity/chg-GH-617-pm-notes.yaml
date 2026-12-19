@@ -58,3 +58,6 @@ notes:
   - text: "Retro (PH-03 step recording blocked): contract step actions are rendered into the step.done commit body with a 1200-char cap; rev4 shortened PH-02 step actions but left PH-03-S01 action at 1438 chars, so the doc-syncer work landed via phase commit but the step done was refused commitlint after the fact. Prevention: contract-author keeps every step action concise under the rendered body cap (at most ~600 chars) and preflight or lint checks rendered step body length before delivery."
     type: retro
     date: "2026-12-19"
+  - text: "PH-03 (Reconcile failure recorder specifications) completed: step PH-03-S01 recorded done with handover in commit 3d091bcd7b379a953a1c6b297d2a37613f5b094d after contract revision 5 (fd76e5db5) shortened its action 1438->929 chars (rendered body 1703->1194) and revision 6 (029803107) shortened PH-04-S03 926->893; docs reconciliation commit 0d5babfe3; residual doc gaps none. Tests: doc-conformance 140 pass/0 fail; test-doc-distribution OK; 6 doc/check suites 148 pass/0 fail. Lint change mid-delivery reports only future PH-04 deliverable paths unchanged (expected until PH-04). Fold now delivery PH-04-S01 (coder). Next: delegate PH-04 to @coder."
+    type: info
+    date: "2026-12-19"
