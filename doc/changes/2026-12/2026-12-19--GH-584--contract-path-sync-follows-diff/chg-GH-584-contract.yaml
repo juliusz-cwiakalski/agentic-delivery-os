@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-584"
-revision: 7
+revision: 8
 generatedBy: "contract add@0.1.0"
 title: "Reconcile contract paths from the diff and name path-sync in step done refusal"
 kind: "feature"
@@ -171,7 +171,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Reconcile docs and release metadata"
-      goal: "The current-truth specs, contract and step reference pages, command registry, change-lifecycle guide and contract help state the --from-diff reconciliation, attribution, protected-path block, unchanged criteria proofs and phases and step done refusal wording with no contradicting sentence, the minor changeset lands and the aggregate gate stays green."
+      goal: "The current-truth specs, contract and step reference pages, command registry and change-lifecycle guide state the --from-diff reconciliation, attribution, protected-path block, unchanged criteria proofs and phases and step done refusal wording with no contradicting sentence, the minor changeset lands and the aggregate gate stays green."
       criteria: ["AC-07", "AC-08"]
       paths:
         - "doc/spec/features/feature-contract.md"
@@ -189,7 +189,7 @@ work:
         - "tests/checks/doc-conformance.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Reconcile the named spec pages, reference pages, command registry, change-lifecycle guide and contract help with the --from-diff mode, commit-trailer attribution, protected-path block, unchanged criteria proofs and phases and step done refusal naming the command, preserving previously pinned sentences where still true"
+          action: "Reconcile the named spec pages, reference pages, command registry and change-lifecycle guide with the --from-diff mode, commit-trailer attribution, protected-path block, unchanged criteria proofs and phases and step done refusal naming the command, preserving previously pinned sentences where still true"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-03-S02"
           action: "Add GH-584 doc-conformance assertions for the reconciled sentences and update any stale pinned statements in tests/checks/doc-conformance.test.ts, then run doc conformance, help coverage and plugin-current checks"
