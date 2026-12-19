@@ -40,3 +40,9 @@ notes:
   - text: "Retro: step.done message validation rejects foreign tracker references in the step action text (message.refs.foreign); contract-author step actions must use neutral lane wording, not sibling example refs. Also the blockers-add commit sweeps tracked pending work, so the test file landed in the blocker commit. Prevent recurrence: contract lint/authoring should reject foreign tracker refs in work step actions, and a blocker publish must run only on a clean worktree."
     type: retro
     date: "2026-12-19"
+  - text: "PH-01 (Write red offline resume-admission tests) complete: step PH-01-S01 recorded done by @coder (commit 0ba7837c7); test changes landed earlier in commit 9b477fb3f (tests/behaviour/dispatch-lane-overlap-admission.test.ts, 12 expected-red on base, existing 25 cases passing, pnpm typecheck pass); no separate phase commit because worktree had no pending work (`commit.staging-blocked-untracked`, skipped-no-pending-work). @contract-author shortened all seven step actions in r25-r27 (d075d4952, db2569cae, 0519fcc13) after step.done body 1604 > 1200 char cap; plan validate valid."
+    type: info
+    date: "2026-12-19"
+  - text: "Retro: step.done derived message body is capped at 1200 characters; contract-author step actions must be short summaries (~<=550 chars) since the full detail lives in criteria/decisions/proofs/tests. First PH-01 landing consumed two contract rework cycles (foreign refs, then body length). Prevent recurrence: contract-author should keep step actions concise from the first pass."
+    type: retro
+    date: "2026-12-19"
