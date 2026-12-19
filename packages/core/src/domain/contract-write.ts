@@ -1474,6 +1474,26 @@ const isRemovedWriteEntry = (entry: unknown, removalSet: ReadonlySet<string>): b
   return entry.access !== "read";
 };
 
+/** The first phase a removal set would leave with no effective declared path. */
+const emptiedPhaseOfRemovals = (
+  document: ContractDocument,
+  removalSet: ReadonlySet<string>,
+): string | undefined => {
+  for (const phase of document.work.phases) {
+    const keptPhasePaths = phase.paths.filter(
+      (entry) => entry.access === "read" || !removalSet.has(entry.path),
+    );
+    if (keptPhasePaths.length > 0) continue;
+    const keptStepPaths = phase.steps.flatMap((step) =>
+      (step.paths ?? []).filter(
+        (entry) => entry.access === "read" || !removalSet.has(entry.path),
+      ),
+    );
+    if (keptStepPaths.length === 0) return phase.id;
+  }
+  return undefined;
+};
+
 /** The phase attributed to one added path by the bounded commit walk. */
 const attributedPhaseForPath = (
   path: string,
@@ -1596,6 +1616,19 @@ const fromDiffTriggerFailure = (input: {
     );
   }
   if (lint.status === "non-path") {
+    if (lint.blockingCode === "change.ref.unresolved") {
+      const deleted = new Set(input.facts.deletedPaths ?? []);
+      const deletedDeclared = [...declaredWritePathPhases(input.document).keys()]
+        .filter((path) => deleted.has(path))
+        .sort((left, right) => left.localeCompare(right, "en"));
+      if (deletedDeclared.length > 0) {
+        return failure(
+          "change.schema.invalid",
+          "paths",
+          `the latest recorded lint outcome for ${ref} is red at gate ${lint.blockingGateId ?? "gate"} (change.ref.unresolved) for declared write path ${deletedDeclared.join(", ")}, which the diff deleted or renamed; remove or revise it with \`jaiship contract path-sync ${ref} --from-file --role coder\`; path-sync --from-diff refuses whole`,
+        );
+      }
+    }
     return failure(
       "change.schema.invalid",
       "paths",
@@ -1634,9 +1667,17 @@ const fromDiffTriggerFailure = (input: {
       `the changed-path diff is unreadable, so path-sync --from-diff cannot reconcile; next: ${nextLint}`,
     );
   }
+  const plan =
+    input.plan ?? diffMovePlan(input.document, diff, "", input.facts.deletedPaths ?? []);
+  const emptiedPhase = emptiedPhaseOfRemovals(input.document, new Set(plan.removals));
+  if (emptiedPhase !== undefined) {
+    return failure(
+      "change.schema.invalid",
+      "paths",
+      `the path-sync --from-diff removal would leave phase ${emptiedPhase} with no effective declared path; replace or remove its declared paths with \`jaiship contract path-sync ${ref} --from-file --role coder\`; a phase never empties, so path-sync --from-diff refuses whole`,
+    );
+  }
   if (input.facts.impact !== undefined) {
-    const plan =
-      input.plan ?? diffMovePlan(input.document, diff, "", input.facts.deletedPaths ?? []);
     const pin = undeclaredImpactPins(input.document, input.facts.impact, plan)[0];
     if (pin !== undefined) {
       return failure(

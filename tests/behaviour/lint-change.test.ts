@@ -1282,6 +1282,75 @@ describe("TC-02 GH-584 path-sync --from-diff attributes added paths by the bound
       target.dispose();
     }
   });
+
+  test("reads a glob-metacharacter path through a literal pathspec and attributes only that exact path", async () => {
+    const literalPath = "packages/core/src/glob/a*b.ts";
+    const siblingPath = "packages/core/src/glob/axxb.ts";
+    const stale = "packages/core/src/glob/stale.ts";
+    const keep = "packages/core/src/glob/keep.ts";
+    const repo = createTempGitRepository({ label: "gh584-literal-pathspec", seedFiles: {} });
+    try {
+      repo.write(literalPath, "export const literal = 1;\n");
+      repo.run(["add", "--", literalPath]);
+      repo.run([
+        "commit",
+        "-m",
+        "feat(GH-901): literal glob path\n\nStep: PH-01-S01\nPhase: PH-01",
+      ]);
+      repo.write(siblingPath, "export const sibling = 1;\n");
+      repo.run(["add", "--", siblingPath]);
+      repo.run(["commit", "-m", "feat(GH-901): sibling path\n\nStep: PH-03-S01\nPhase: PH-03"]);
+      const seam = createGitBranchSeam({ cwd: repo.root, timeoutMs: 10_000 });
+      const messages = await seam.readPathCommitMessages({ ref: "HEAD", path: literalPath });
+      expect(messages).toHaveLength(1);
+      expect(messages?.[0]).toContain("literal glob path");
+      expect(messages?.[0]).not.toContain("sibling path");
+
+      const contract = skContract([
+        skPhase(
+          "PH-01",
+          "Write the probe contract",
+          [keep, stale],
+          [skStep("PH-01-S01", "Write the probe")],
+        ),
+        skPhase("PH-02", "Build the probe helper", [SK_KEEP_B], [
+          skStep("PH-02-S01", "Build the probe"),
+        ]),
+        skPhase("PH-03", "Verify the probe result", [SK_KEEP_A], [
+          skStep("PH-03-S01", "Verify the probe"),
+        ]),
+      ]);
+      const target = createWriteHarness({
+        contract,
+        diff: [keep, SK_KEEP_B, SK_KEEP_A, literalPath],
+        headSha: SK_HEAD,
+        pathCommitMessages: (path) => (path === literalPath ? (messages ?? []) : undefined),
+      });
+      try {
+        target.appendGateOutcome({
+          headSha: SK_HEAD,
+          gates: [
+            { gateId: "paths", verdict: "fail", reason: "change.paths.unmodified" },
+            { gateId: "commands", verdict: "skipped", reason: "change.paths.unmodified" },
+          ],
+        });
+        const outcome = await invokeWrite(target, pathSyncArgv, pathSyncFlags);
+        expect(outcome.arm).toBe("contract");
+        const stored = storedContract(target);
+        const pathsOf = (phaseId: string): readonly string[] =>
+          (stored.work.phases.find((phase) => phase.id === phaseId)?.paths ?? []).map(
+            (entry) => entry.path,
+          );
+        expect(pathsOf("PH-01")).toContain(literalPath);
+        expect(pathsOf("PH-01")).not.toContain(siblingPath);
+        expect(pathsOf("PH-03")).not.toContain(literalPath);
+      } finally {
+        target.dispose();
+      }
+    } finally {
+      repo.cleanup();
+    }
+  });
 });
 
 describe("TC-03 GH-584 path-sync --from-diff refuses a protected path touch whole", () => {
@@ -1765,6 +1834,43 @@ describe("TC-04 GH-584 path-sync --from-diff refuses non-trigger conditions whol
         "change.command.not-allowed",
       ]);
 
+      const deletedDeclared = make({
+        contract: skStaleContract(),
+        diff: [...skDiff],
+        deletedPaths: [SK_STALE_A],
+        headSha: SK_HEAD,
+        pathCommitMessages: skPathMessages(),
+      });
+      deletedDeclared.appendGateOutcome({
+        headSha: SK_HEAD,
+        gates: [{ gateId: "paths", verdict: "fail", reason: "change.ref.unresolved" }],
+      });
+      await expectRefused(deletedDeclared, "change.schema.invalid", "paths", [
+        "change.ref.unresolved",
+        SK_STALE_A,
+        `jaiship contract path-sync ${CHANGE_REF} --from-file --role coder`,
+      ]);
+
+      const emptyingContract = skContract([
+        skPhase(
+          "PH-01",
+          "Write the probe contract",
+          [SK_STALE_A],
+          [skStep("PH-01-S01", "Write the probe", [SK_STALE_A])],
+        ),
+      ]);
+      const emptying = make({
+        contract: emptyingContract,
+        diff: [SK_KEEP_A],
+        headSha: SK_HEAD,
+        pathCommitMessages: skPathMessages(),
+      });
+      emptying.appendGateOutcome({ headSha: SK_HEAD, gates: pathOnlyGates });
+      await expectRefused(emptying, "change.schema.invalid", "paths", [
+        "PH-01",
+        `jaiship contract path-sync ${CHANGE_REF} --from-file --role coder`,
+      ]);
+
       const narrowMap: SurfaceMap = {
         schemaVersion: "delivery.surface-map.v1",
         flags: {
@@ -2038,6 +2144,27 @@ describe("TC-05 GH-584 step done admission refuses a path-only lint failure", ()
       );
     }
 
+    const clearableTrue = recordedAdmissionDecision({
+      changeRef: "GH-999",
+      events,
+      currentHeadSha: ADMISSION_HEAD,
+      pathOnlyMissClearable: true,
+    });
+    expect(clearableTrue.ok).toBe(false);
+    if (!clearableTrue.ok) {
+      expect(clearableTrue.detail).toContain(
+        "jaiship contract path-sync GH-999 --from-diff --role coder",
+      );
+    }
+
+    const notClearable = recordedAdmissionDecision({
+      changeRef: "GH-999",
+      events,
+      currentHeadSha: ADMISSION_HEAD,
+      pathOnlyMissClearable: false,
+    });
+    expect(notClearable).toEqual({ ok: true });
+
     const stale = recordedAdmissionDecision({
       changeRef: "GH-999",
       events: [preflightGreen(), admissionLintPathOnly(2, "sha-old")],
@@ -2048,6 +2175,17 @@ describe("TC-05 GH-584 step done admission refuses a path-only lint failure", ()
       expect(stale.code).toBe("change.ref.unresolved");
       expect(stale.detail).toContain("jaiship lint change GH-999");
       expect(stale.finding).toMatch(/^RFIND-[0-9]{2}$/u);
+    }
+
+    const staleNotClearable = recordedAdmissionDecision({
+      changeRef: "GH-999",
+      events: [preflightGreen(), admissionLintPathOnly(2, "sha-old")],
+      currentHeadSha: ADMISSION_HEAD,
+      pathOnlyMissClearable: false,
+    });
+    expect(staleNotClearable.ok).toBe(false);
+    if (!staleNotClearable.ok) {
+      expect(staleNotClearable.detail).toContain("jaiship lint change GH-999");
     }
 
     const postWrite = recordedAdmissionDecision({
@@ -2144,6 +2282,7 @@ describe("TC-05 GH-584 step done admission refuses a path-only lint failure", ()
     const runStepDone = async (
       stepEvents: readonly CapsuleEvent[],
       currentHeadSha = ADMISSION_HEAD,
+      pathOnlyMissClearable?: boolean,
     ): Promise<{
       readonly outcome: {
         readonly error?: { readonly code?: unknown; readonly summary?: unknown };
@@ -2180,6 +2319,7 @@ describe("TC-05 GH-584 step done admission refuses a path-only lint failure", ()
             changeRef: CHANGE_REF,
             events: stepEvents,
             currentHeadSha,
+            ...(pathOnlyMissClearable === undefined ? {} : { pathOnlyMissClearable }),
           });
         },
       };
@@ -2203,6 +2343,27 @@ describe("TC-05 GH-584 step done admission refuses a path-only lint failure", ()
     expect(String(current.outcome.error?.summary)).toMatch(/RFIND-[0-9]{2}/u);
     expect(current.appends).toEqual([]);
     expect(current.commits).toBe(0);
+
+    const clearableTrueStep = await runStepDone(
+      [preflightGreen(), admissionLintPathOnly(2)],
+      ADMISSION_HEAD,
+      true,
+    );
+    expect(clearableTrueStep.outcome.error?.code).toBe("change.ref.unresolved");
+    expect(String(clearableTrueStep.outcome.error?.summary)).toContain(
+      `jaiship contract path-sync ${CHANGE_REF} --from-diff --role coder`,
+    );
+    expect(clearableTrueStep.appends).toEqual([]);
+    expect(clearableTrueStep.commits).toBe(0);
+
+    const notClearableStep = await runStepDone(
+      [preflightGreen(), admissionLintPathOnly(2)],
+      ADMISSION_HEAD,
+      false,
+    );
+    expect(notClearableStep.outcome.error).toBeUndefined();
+    expect(notClearableStep.appends).toHaveLength(1);
+    expect(notClearableStep.commits).toBe(1);
 
     const staleStep = await runStepDone([preflightGreen(), admissionLintPathOnly(2, "sha-old")]);
     expect(staleStep.outcome.error?.code).toBe("change.ref.unresolved");
@@ -2238,6 +2399,133 @@ describe("TC-05 GH-584 step done admission refuses a path-only lint failure", ()
     expect(alreadyDone.outcome.data?.alreadyDone).toBe(true);
     expect(alreadyDone.admissionCalls).toBe(0);
     expect(alreadyDone.appends).toEqual([]);
+  });
+});
+
+describe("TC-08 GH-584 mid-delivery --from-diff refuses to empty a phase and step done admits when not clearable", () => {
+  test("refuses PH-02 emptying with --from-file, admits non-clearable step done, and a --from-file replacement lands green", async () => {
+    const phaseOnePath = "packages/core/src/tc08-phase-one.ts";
+    const phaseTwoStale = "packages/core/src/tc08-phase-two.ts";
+    const phaseTwoReplacement = "packages/core/src/tc08-phase-two-replacement.ts";
+    const contract = skContract([
+      skPhase(
+        "PH-01",
+        "Write the probe contract",
+        [phaseOnePath],
+        [skStep("PH-01-S01", "Write the first probe")],
+      ),
+      skPhase(
+        "PH-02",
+        "Build the probe helper",
+        [phaseTwoStale],
+        [skStep("PH-02-S01", "Build the second probe")],
+      ),
+    ]);
+    const diff = [phaseOnePath, phaseTwoReplacement];
+    const pathExists = (): boolean => true;
+    const lintBefore = createHarness({ contract, diff, pathExists });
+    let target: ReturnType<typeof createWriteHarness> | undefined;
+    let lintAfter: LintHarness | undefined;
+    try {
+      lintBefore.setHead(SK_HEAD);
+      const beforeRun = await lintBefore.run(["change", CHANGE_REF]);
+      expect(beforeRun.exitCode).toBe(1);
+      expect((beforeRun.envelope?.error as { readonly code?: unknown } | undefined)?.code).toBe(
+        "change.paths.unmodified",
+      );
+
+      target = createWriteHarness({
+        contract,
+        diff,
+        headSha: SK_HEAD,
+        pathCommitMessages: (path) =>
+          path === phaseTwoReplacement
+            ? ["feat(GH-901): add the replacement\n\nStep: PH-02-S01\nPhase: PH-02"]
+            : undefined,
+      });
+      copyLatestLintOutcome(lintBefore, target);
+      const fileBefore = target.readContractFile();
+      const treeBefore = target.treeHash();
+      const eventsBefore = target.events().length;
+      const refused = await write(target, {
+        verb: "path-sync",
+        role: "coder",
+        fromDiff: true,
+        generatedBy: "contract path-sync@0.1.0",
+        idempotencyKey: "idem-path-sync-tc08-00000000000000000000000000000000",
+      });
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) {
+        expect(refused.code).toBe("change.schema.invalid");
+        expect(refused.field).toBe("paths");
+        expect(refused.detail).toContain("PH-02");
+        expect(refused.detail).toContain(
+          `jaiship contract path-sync ${CHANGE_REF} --from-file --role coder`,
+        );
+      }
+      expect(target.readContractFile()).toBe(fileBefore);
+      expect(target.treeHash()).toBe(treeBefore);
+      expect(target.events()).toHaveLength(eventsBefore);
+      expect(target.commits).toHaveLength(0);
+
+      const admissionEvents = [preflightGreen(), admissionLintPathOnly(2)];
+      const notClearable = recordedAdmissionDecision({
+        changeRef: CHANGE_REF,
+        events: admissionEvents,
+        currentHeadSha: ADMISSION_HEAD,
+        pathOnlyMissClearable: false,
+      });
+      expect(notClearable).toEqual({ ok: true });
+      const clearable = recordedAdmissionDecision({
+        changeRef: CHANGE_REF,
+        events: admissionEvents,
+        currentHeadSha: ADMISSION_HEAD,
+        pathOnlyMissClearable: true,
+      });
+      expect(clearable.ok).toBe(false);
+      if (!clearable.ok) {
+        expect(clearable.detail).toContain(
+          `jaiship contract path-sync ${CHANGE_REF} --from-diff --role coder`,
+        );
+      }
+
+      const form = writeContractForm(
+        target,
+        "tc08-phase-two.yaml",
+        [
+          'phase: "PH-02"',
+          "add:",
+          `  - ${phaseTwoReplacement}`,
+          "remove:",
+          `  - ${phaseTwoStale}`,
+          "",
+        ].join("\n"),
+      );
+      const synced = await invokeWrite(target, ["path-sync", CHANGE_REF, "--from-file", form], {
+        "--from-file": form,
+        "--role": "coder",
+      });
+      expect(synced.arm).toBe("contract");
+      expect(synced.revision).toBe(2);
+      const stored = storedContract(target);
+      const phaseTwoPaths = (
+        stored.work.phases.find((phase) => phase.id === "PH-02")?.paths ?? []
+      ).map((entry) => entry.path);
+      expect(phaseTwoPaths).toEqual([phaseTwoReplacement]);
+
+      lintAfter = createHarness({
+        contract: target.readContractFile() ?? "",
+        diff,
+        pathExists,
+      });
+      lintAfter.setHead("sha-path-sync-tc08-2");
+      const afterRun = await lintAfter.run(["change", CHANGE_REF]);
+      expect(afterRun.exitCode).toBe(0);
+    } finally {
+      lintBefore.dispose();
+      target?.dispose();
+      lintAfter?.dispose();
+    }
   });
 });
 

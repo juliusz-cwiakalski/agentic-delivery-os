@@ -726,7 +726,7 @@ export const createGitBranchSeam = (options: GitBranchSeamOptions = {}): GitBran
       const limit = Math.max(1, Math.min(20, Math.trunc(input.maxCommits ?? 20)));
       const maxBytes = input.maxBytes ?? 64 * 1024;
       const result = await git(
-        ["log", "-n", String(limit), "--format=%x1e%B", input.ref, "--", path],
+        ["log", "-n", String(limit), "--format=%x1e%B", input.ref, "--", `:(literal)${path}`],
         maxBytes + 64 * 1024,
       );
       if (result.status !== 0) return undefined;

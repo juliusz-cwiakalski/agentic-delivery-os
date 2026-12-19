@@ -12475,10 +12475,57 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const events = readChangeEvents(ref);
       if (!events.ok) return { ok: false, code: events.code, detail: events.detail };
       const currentHeadSha = await commitRuntime.currentHead();
+      const pathOnlyMissClearableOf = async (changeRef: string): Promise<boolean> => {
+        const read = contractRead(changeRef);
+        if (!read.ok) return false;
+        const mergeBase = await mergeBaseOf();
+        if (mergeBase === undefined) return false;
+        const diff = await gitBranches.changedPathsSince({ ref: mergeBase });
+        if (diff === undefined) return false;
+        const diffPaths = [...new Set(diff)];
+        const covers = (declared: string, target: string): boolean => {
+          if (declared.endsWith("/")) return target.startsWith(declared);
+          if (declared.includes("*") || declared.includes("?")) {
+            return globToRegExp(declared).test(target);
+          }
+          return false;
+        };
+        const writePaths = new Set<string>();
+        for (const phase of read.document.work.phases) {
+          for (const entry of phase.paths) {
+            if (entry.access !== "read") writePaths.add(entry.path);
+          }
+          for (const step of phase.steps) {
+            for (const entry of step.paths ?? []) {
+              if (entry.access !== "read") writePaths.add(entry.path);
+            }
+          }
+        }
+        const removals = new Set(
+          [...writePaths].filter(
+            (path) => !diffPaths.some((changed) => changed === path || covers(path, changed)),
+          ),
+        );
+        for (const phase of read.document.work.phases) {
+          const keptPhasePaths = phase.paths.filter(
+            (entry) => entry.access === "read" || !removals.has(entry.path),
+          );
+          if (keptPhasePaths.length > 0) continue;
+          const keptStepPaths = phase.steps.flatMap((step) =>
+            (step.paths ?? []).filter(
+              (entry) => entry.access === "read" || !removals.has(entry.path),
+            ),
+          );
+          if (keptStepPaths.length === 0) return false;
+        }
+        return true;
+      };
+      const pathOnlyMissClearable = await pathOnlyMissClearableOf(ref);
       return recordedAdmissionDecision({
         changeRef: ref,
         events: events.events,
         ...(currentHeadSha === undefined ? {} : { currentHeadSha }),
+        pathOnlyMissClearable,
       });
     };
     // GH-532 PH-03-S02 (API-4, OQ-01): resolve the compaction branch per
