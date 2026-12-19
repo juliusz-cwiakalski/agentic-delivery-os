@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-584"
-revision: 40
-generatedBy: "contract path-sync@0.1.0"
+revision: 41
+generatedBy: "contract revise@0.1.0"
 title: "Reconcile contract paths from the diff and name path-sync in step done refusal"
 kind: "feature"
 changeType: "feat"
@@ -225,6 +225,7 @@ work:
         - "doc/guides/change-lifecycle.md"
         - {path: ".changeset/gh-584-contract-path-sync-follows-diff-minor.md", edit: "add"}
         - "tests/checks/doc-conformance.test.ts"
+        - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", access: "read"}
       steps:
         - id: "PH-03-S01"
           action: "Reconcile the named spec pages including the five preflight-only admission pages, the contract, step and workflow reference pages, command registry and change-lifecycle guide with the --from-diff mode, literal-pathspec attribution skipping contract-write commits, net-result emptying judged after additions and the emptying refusal naming the phase, --from-file form and replacement add path in the same form, the deleted-or-renamed declared path remove action with guidance, budget-cap refusal naming the --from-file route, single exported clearability evaluation covering emptying, map, impact pins and the 4 KiB payload cap, protected-path block, unchanged criteria proofs and phases and step done refusal naming the command only when clearable, lint change when stale (intended before clearability, one lint run per step when not clearable), preserving pinned sentences where still true"
