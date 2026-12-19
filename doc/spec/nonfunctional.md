@@ -372,12 +372,11 @@ while nothing but the delivered launcher is at that path. See
   adds no ambient-environment read and no secret-read allowlist entry;
   `harness.spawn.variable-missing` classifies a declared-but-absent variable and a
   credential-port failure keeps `config.credential.missing` unchanged. The host
-  module (`packages/adapters/src/host/index.ts`) carries the harness seam's
-  one-shot runner, streaming spawn starter and process-group tree runner and is
-  a pinned entry in the exact repository-wide `node:child_process` allowlist;
-  the streaming starter keeps the
-  16 MiB stdout bound, applies a bounded handle-acquisition wait with no default
-  whole-session cap, and kills an abandoned child idempotently.
+  module (`packages/adapters/src/host/index.ts`) carries the harness seam's one-shot
+  runner, streaming spawn starter and process-group tree runner (with CLI signal
+  forwarding) and is a pinned `node:child_process` allowlist entry; the streaming
+  starter keeps the 16 MiB stdout bound, applies a bounded handle-acquisition
+  wait with no default whole-session cap, and kills an abandoned child idempotently.
 - The [retro pipeline](features/feature-retro-pipeline.md) passes evidence,
   findings, reports, and export bundles through the same redaction chokepoint and
   keeps the sidecar chaining key out of records, output, configuration, and lane

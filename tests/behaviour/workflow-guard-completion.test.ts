@@ -46,7 +46,6 @@ import type {
   CredentialPort,
 } from "@delivery-os/core/contracts";
 import { createNodeEvidenceVaultStore } from "../../packages/adapters/src/host/evidence-vault";
-import { createHostSpawnTreeRunner } from "../../packages/adapters/src/host/index";
 import {
   createWorkflowCommandDefinition,
   type WorkflowCommandRuntime,
@@ -2264,34 +2263,56 @@ describe("GH-581 the delivery completion static-check gate", () => {
   test("the host tree runner escalates a SIGTERM-ignoring child tree to SIGKILL when the deadline fires", async () => {
     const base = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh581-tree-"));
     const pidFile = join(base, "child.pid");
+    const driverPath = join(base, "driver.ts");
+    let driver: ReturnType<typeof Bun.spawn> | undefined;
     try {
-      const runner = createHostSpawnTreeRunner();
-      const command = [
-        'trap "" TERM;',
-        'sh -c "trap \\"\\" TERM; sleep 20" &',
-        'echo $! > "$GH581_CHILD_PID";',
-        "wait",
-      ].join(" ");
-      const result = await runner("sh", ["-c", command], {
-        cwd: base,
-        env: { PATH: "/usr/bin:/bin", GH581_CHILD_PID: pidFile },
-        timeout: 800,
+      const hostModule = join(process.cwd(), "packages", "adapters", "src", "host", "index.ts");
+      const command =
+        `sh -c 'trap "" TERM; while true; do sleep 20; done' & ` +
+        'echo $! > "$GH581_CHILD_PID"; wait';
+      writeFileSync(
+        driverPath,
+        [
+          `import { createHostSpawnTreeRunner } from ${JSON.stringify(hostModule)};`,
+          "const runner = createHostSpawnTreeRunner();",
+          `const result = await runner("sh", ["-c", ${JSON.stringify(command)}], {`,
+          "  cwd: process.argv[2],",
+          '  env: { PATH: "/usr/bin:/bin", GH581_CHILD_PID: process.argv[3] },',
+          "  timeout: 800,",
+          "});",
+          "process.stdout.write(JSON.stringify(result));",
+        ].join("\n"),
+        "utf8",
+      );
+      driver = Bun.spawn([process.execPath, driverPath, base, pidFile], {
+        cwd: process.cwd(),
+        stdout: "pipe",
+        stderr: "ignore",
       });
-      expect(result.timedOut).toBe(true);
+      const output = await new Response(driver.stdout).text();
+      expect(await driver.exited).toBe(0);
+      expect((JSON.parse(output) as { timedOut: boolean }).timedOut).toBe(true);
       expect(existsSync(pidFile)).toBe(true);
       const childPid = Number(readFileSync(pidFile, "utf8").trim());
       expect(Number.isInteger(childPid) && childPid > 0).toBe(true);
       let alive = true;
-      for (let attempt = 0; attempt < 60 && alive; attempt += 1) {
+      for (let attempt = 0; attempt < 20 && alive; attempt += 1) {
         try {
           process.kill(childPid, 0);
-          await new Promise((resolve) => setTimeout(resolve, 50));
+          await new Promise((resolve) => setTimeout(resolve, 25));
         } catch {
           alive = false;
         }
       }
       expect(alive).toBe(false);
     } finally {
+      if (driver !== undefined) {
+        try {
+          driver.kill("SIGKILL");
+        } catch {
+          // already exited
+        }
+      }
       if (existsSync(pidFile)) {
         const pid = Number(readFileSync(pidFile, "utf8").trim());
         if (Number.isInteger(pid) && pid > 0) {
@@ -2313,7 +2334,9 @@ describe("GH-581 the delivery completion static-check gate", () => {
     let driver: ReturnType<typeof Bun.spawn> | undefined;
     try {
       const hostModule = join(process.cwd(), "packages", "adapters", "src", "host", "index.ts");
-      const command = 'sleep 20 & echo $! > "$GH581_CHILD_PID"; wait';
+      const command =
+        `sh -c 'trap "" TERM; while true; do sleep 20; done' </dev/null >/dev/null 2>&1 & ` +
+        'echo $! > "$GH581_CHILD_PID"; sleep 20';
       writeFileSync(
         driverPath,
         [
@@ -2339,13 +2362,27 @@ describe("GH-581 the delivery completion static-check gate", () => {
         if (childPid <= 0) await new Promise((resolve) => setTimeout(resolve, 30));
       }
       expect(childPid).toBeGreaterThan(0);
+      const signaledAt = Date.now();
       driver.kill("SIGTERM");
-      await driver.exited;
+      let boundTimer: ReturnType<typeof setTimeout> | undefined;
+      const exited = await Promise.race([
+        driver.exited.then(() => true),
+        new Promise<boolean>((resolve) => {
+          boundTimer = setTimeout(() => resolve(false), 3000);
+        }),
+      ]);
+      if (boundTimer !== undefined) clearTimeout(boundTimer);
+      expect(exited).toBe(true);
+      expect(Date.now() - signaledAt).toBeLessThan(3000);
+      const exitCode =
+        driver.exitCode ??
+        (driver.signalCode === "SIGTERM" ? 143 : driver.signalCode === "SIGINT" ? 130 : null);
+      expect(exitCode).toBe(143);
       let alive = true;
-      for (let attempt = 0; attempt < 60 && alive; attempt += 1) {
+      for (let attempt = 0; attempt < 40 && alive; attempt += 1) {
         try {
           process.kill(childPid, 0);
-          await new Promise((resolve) => setTimeout(resolve, 50));
+          await new Promise((resolve) => setTimeout(resolve, 25));
         } catch {
           alive = false;
         }

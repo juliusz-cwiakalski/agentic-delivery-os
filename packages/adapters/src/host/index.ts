@@ -137,6 +137,7 @@ export const createHostSpawnTreeRunner = (): HarnessSpawnRunner => {
       let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
       let killTimer: ReturnType<typeof setTimeout> | undefined;
       let pendingSelfSignal: ForwardedSignal | undefined;
+      let signalEscalationScheduled = false;
       const childPid = typeof child.pid === "number" && child.pid > 0 ? child.pid : undefined;
       let signalForwarders: Array<{
         readonly signal: ForwardedSignal;
@@ -169,6 +170,7 @@ export const createHostSpawnTreeRunner = (): HarnessSpawnRunner => {
         removeSignalForwarders();
         signalCheckGroup(signal);
         if (process.listenerCount(signal) === 0) pendingSelfSignal = signal;
+        signalEscalationScheduled = true;
         scheduleKillEscalation();
       };
       for (const signal of FORWARDED_SIGNALS) {
@@ -186,7 +188,8 @@ export const createHostSpawnTreeRunner = (): HarnessSpawnRunner => {
           deadlineTimer = undefined;
         }
         removeSignalForwarders();
-        if (!keepEscalation && killTimer !== undefined) {
+        const retainEscalation = keepEscalation || signalEscalationScheduled;
+        if (!retainEscalation && killTimer !== undefined) {
           clearTimeout(killTimer);
           killTimer = undefined;
         }
@@ -202,9 +205,14 @@ export const createHostSpawnTreeRunner = (): HarnessSpawnRunner => {
           status,
           timedOut: timedOutFlag,
         });
-        const selfSignal = pendingSelfSignal;
-        pendingSelfSignal = undefined;
-        if (selfSignal !== undefined) process.kill(process.pid, selfSignal);
+        // A scheduled escalation re-raises the forwarded signal after SIGKILL
+        // lands on the group (GH-581 RFIND-32); re-raising before the timer
+        // fires would let a signal-ignoring descendant outlive the CLI.
+        if (killTimer === undefined) {
+          const selfSignal = pendingSelfSignal;
+          pendingSelfSignal = undefined;
+          if (selfSignal !== undefined) process.kill(process.pid, selfSignal);
+        }
       };
 
       child.stdout?.setEncoding("utf8");
