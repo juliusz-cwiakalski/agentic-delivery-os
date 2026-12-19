@@ -7090,7 +7090,10 @@ describe("GH-584 TC-07 the current-truth pages state path-sync --from-diff and t
       }
       expect(row?.required.join("\n"), page).toContain("step done");
       const staleList: readonly string[] = GH584_STALE;
-      expect(row?.stale.some((phrase) => staleList.includes(phrase)), page).toBe(true);
+      expect(
+        row?.stale.some((phrase) => staleList.includes(phrase)),
+        page,
+      ).toBe(true);
     }
     expect(gh543Violations(GH543_ROWS, pageText)).toEqual([]);
   });
