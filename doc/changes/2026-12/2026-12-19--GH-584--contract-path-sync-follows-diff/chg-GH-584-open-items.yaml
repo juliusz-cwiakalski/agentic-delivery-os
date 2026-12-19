@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-584"
-revision: 1
+revision: 2
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-07bb7080312c9e3c675b9a88c8ae43d4"
+  key: "idem-9ec1267d89134c260aba9f47dcce24ed"
   outcome: "applied"
 blockers:
   - ref: 1
@@ -11,5 +11,10 @@ blockers:
     owner: "contract-author"
     due: "PH-01"
     raisedAt: "2026-12-19T10:06:00.546Z"
+  - ref: 2
+    text: "PH-02-S01 cannot land: contract revision 26 action is 1115 chars so rendered step.done commit body is 1269 chars over the 1200 cap (commit.commitlint-failed); contract-author must shorten the action via the contract family without changing semantics"
+    owner: "contract-author"
+    due: "PH-02"
+    raisedAt: "2026-12-19T10:07:15.684Z"
 questions: []
 decisions: []
