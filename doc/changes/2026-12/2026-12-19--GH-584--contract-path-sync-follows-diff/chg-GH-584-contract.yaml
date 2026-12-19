@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-584"
 revision: 20
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Reconcile contract paths from the diff and name path-sync in step done refusal"
 kind: "feature"
 changeType: "feat"
@@ -273,7 +273,7 @@ work:
     - {path: "tests/structure/verify-gates-contract.test.ts", reason: "references decideGateReuse from an unchanged surface; this change adds a path-only lint outcome helper and does not alter that identifier"}
     - {path: "tests/behaviour/verify-gates-lifecycle.test.ts", reason: "references gate-reuse exports from an unchanged surface; this change adds a path-only lint outcome helper and does not alter those identifiers"}
 flags:
-  active: ["irreversible", "contract", "thin-coverage"]
+  active: ["irreversible", "contract", "thin-coverage", "first-of-a-kind"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A path's touching commits may be contract-write sweeps carrying a Contract-Revision trailer, trailerless update commits, or commits beyond the 20-commit walk, so attribution may fall back to the last declared phase and mis-attribute the path.", mitigation: "Attribution walks up to 20 commits touching the path newest-first, skips commits with a Contract-Revision trailer (contract write and classification commits) and commits with no recognized Phase or Step trailer, takes the first Phase or Step trailer naming an existing phase, else falls back deterministically to the last declared phase in work.phases order and names the target phase in the revision reason; OQ-03 records a later walk extension if needed."}
