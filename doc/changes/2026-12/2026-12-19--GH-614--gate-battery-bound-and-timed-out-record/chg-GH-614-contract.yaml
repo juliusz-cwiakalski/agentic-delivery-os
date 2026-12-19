@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 64
+revision: 65
 generatedBy: "contract revise@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
@@ -286,8 +286,8 @@ work:
       executor: "doc-syncer"
     - id: "PH-05"
       title: "Verify the change and existing suites"
-      goal: "Every cited proof and invariant command exits 0, the ticket-named lifecycle quality-gates suite and the existing verify-gates and quality-gates suites stay green, the reconciled current-truth docs satisfy the spec-reconciliation obligation, the release obligations are confirmed with the unchanged gate identity, reason vocabulary, error table, declared aggregate command step list and merge battery, and the aggregate ts-aggregate gate exits 0 over the completed change."
-      criteria: ["AC-04", "AC-05"]
+      goal: "Every cited proof and invariant command exits 0, including cmd-acceptance, cmd-preflight-pass and cmd-t5-current-truth; the ticket-named lifecycle quality-gates suite, existing verify-gates and quality-gates suites and the concurrency rehearsal stay green; the reconciled current-truth docs satisfy the spec-reconciliation obligation; the release and data obligations are confirmed with the unchanged gate identity, reason vocabulary, error table, declared aggregate command step list and merge battery; and the aggregate ts-aggregate gate exits 0 over the completed change."
+      criteria: ["AC-03", "AC-04", "AC-05", "AC-06", "AC-07", "AC-08"]
       paths:
         - {path: "tests/behaviour/verify-gates-lifecycle.test.ts", access: "read"}
         - {path: "tests/behaviour/verify-gates-persistence.test.ts", access: "read"}
@@ -307,9 +307,11 @@ work:
         - {path: "packages/adapters/src/file/capsule.ts", access: "read"}
         - {path: "doc/spec/features/feature-capsule.md", access: "read"}
         - {path: "tests/checks/t5-current-truth.test.ts", access: "read"}
+        - {path: "tests/behaviour/preflight-pass.test.ts", access: "read"}
+        - {path: "tests/acceptance/capsule-additive-keys.acceptance.test.ts", access: "read"}
       steps:
         - id: "PH-05-S01"
-          action: "Create the release changeset `.changeset/gh-614-quality-gates-bound-minor.md` listing @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor before running any gate, then run every cited proof and invariant command: cmd-quality-gates-evidence, cmd-suite-map-contract, cmd-operator-invariance, cmd-capsule-contract, cmd-t5-current-truth, cmd-gates-output, cmd-gates-persistence, cmd-gates-lifecycle, cmd-content-inventory, cmd-port-inventory, cmd-docs and cmd-typecheck all exit 0; confirm the existing verify-gates-lifecycle and persistence assertions stay green, the operator baseline records configurationKeyCount 138 and the reconciled docs satisfy the spec-reconciliation obligation."
+          action: "Create the release changeset `.changeset/gh-614-quality-gates-bound-minor.md` listing @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor before running any gate, then run every cited proof and invariant command: cmd-quality-gates-evidence, cmd-suite-map-contract, cmd-operator-invariance, cmd-capsule-contract, cmd-preflight-pass, cmd-acceptance, cmd-t5-current-truth, cmd-gates-output, cmd-gates-persistence, cmd-gates-lifecycle, cmd-content-inventory, cmd-port-inventory, cmd-docs and cmd-typecheck all exit 0; confirm the existing verify-gates-lifecycle and persistence assertions stay green, the operator baseline records configurationKeyCount 138 and the reconciled docs satisfy the spec-reconciliation obligation."
           paths:
             - {path: "tests/behaviour/verify-gates-lifecycle.test.ts", access: "read"}
             - {path: "tests/behaviour/verify-gates-persistence.test.ts", access: "read"}
@@ -325,9 +327,11 @@ work:
             - {path: "packages/adapters/src/file/capsule.ts", access: "read"}
             - {path: "doc/spec/features/feature-capsule.md", access: "read"}
             - {path: "tests/checks/t5-current-truth.test.ts", access: "read"}
-          verify: [{cite: "cmd-quality-gates-evidence"}, {cite: "cmd-suite-map-contract"}, {cite: "cmd-operator-invariance"}, {cite: "cmd-capsule-contract"}, {cite: "cmd-t5-current-truth"}, {cite: "cmd-gates-output"}, {cite: "cmd-gates-persistence"}, {cite: "cmd-gates-lifecycle"}, {cite: "cmd-content-inventory"}, {cite: "cmd-port-inventory"}, {cite: "cmd-docs"}, {cite: "cmd-typecheck"}]
+            - {path: "tests/behaviour/preflight-pass.test.ts", access: "read"}
+            - {path: "tests/acceptance/capsule-additive-keys.acceptance.test.ts", access: "read"}
+          verify: [{cite: "cmd-quality-gates-evidence"}, {cite: "cmd-suite-map-contract"}, {cite: "cmd-operator-invariance"}, {cite: "cmd-capsule-contract"}, {cite: "cmd-preflight-pass"}, {cite: "cmd-acceptance"}, {cite: "cmd-t5-current-truth"}, {cite: "cmd-gates-output"}, {cite: "cmd-gates-persistence"}, {cite: "cmd-gates-lifecycle"}, {cite: "cmd-content-inventory"}, {cite: "cmd-port-inventory"}, {cite: "cmd-docs"}, {cite: "cmd-typecheck"}]
         - id: "PH-05-S02"
-          action: "Confirm the release and spec-reconciliation obligations: the declared aggregate command scripts.check and its step list are unchanged, the release changeset `.changeset/gh-614-quality-gates-bound-minor.md` lists the five fixed-group packages at minor so the aggregate changeset-precheck step 4 passes, the gate-set identity delivery.quality-gates.v1, reasons aggregate-check-passed/aggregate-check-failed/aggregate-check-timed-out and merge identity delivery.merge.gates.v1 are unchanged, packages/core/src/contracts/error-table.ts has no new row, the operator contract baseline configurationKeyCount is 138, CAPSULE_PAYLOAD_FIELDS['gate.outcome'].optional contains elapsedMs and steps with tests/structure/capsule-contract.test.ts green, doc/spec/features/feature-capsule.md states seven optional keys with doc-conformance and t5-current-truth green and no coder phase edited tests/acceptance/capsule-additive-keys.acceptance.test.ts, the six reconciled docs are current and the aggregate ts-aggregate gate passes over the completed change."
+          action: "Confirm the release and spec-reconciliation obligations: the declared aggregate command scripts.check and its step list are unchanged, the release changeset `.changeset/gh-614-quality-gates-bound-minor.md` lists the five fixed-group packages at minor so the aggregate changeset-precheck step 4 passes, the gate-set identity delivery.quality-gates.v1, reasons aggregate-check-passed/aggregate-check-failed/aggregate-check-timed-out and merge identity delivery.merge.gates.v1 are unchanged, packages/core/src/contracts/error-table.ts has no new row, the operator contract baseline configurationKeyCount is 138, CAPSULE_PAYLOAD_FIELDS['gate.outcome'].optional contains elapsedMs and steps with tests/structure/capsule-contract.test.ts and tests/behaviour/preflight-pass.test.ts green, tests/acceptance/capsule-additive-keys.acceptance.test.ts is green and no coder phase edited it, doc/spec/features/feature-capsule.md states seven optional keys with doc-conformance and t5-current-truth green, the six reconciled docs are current and the aggregate ts-aggregate gate passes over the completed change."
           paths:
             - {path: "package.json", access: "read"}
             - {path: "doc/spec/features/feature-verify-gates.md", access: "read"}
@@ -336,7 +340,7 @@ work:
             - {path: "doc/guides/change-lifecycle.md", access: "read"}
             - {path: "doc/planning/oss-tooling/cli-command-registry.md", access: "read"}
           verify: [{gate: "ts-aggregate"}, {cite: "cmd-typecheck"}]
-      verify: [{cite: "cmd-quality-gates-evidence"}, {cite: "cmd-suite-map-contract"}, {cite: "cmd-operator-invariance"}, {cite: "cmd-capsule-contract"}, {cite: "cmd-t5-current-truth"}, {cite: "cmd-gates-output"}, {cite: "cmd-gates-persistence"}, {cite: "cmd-gates-lifecycle"}, {cite: "cmd-content-inventory"}, {cite: "cmd-port-inventory"}, {cite: "cmd-docs"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-quality-gates-evidence"}, {cite: "cmd-suite-map-contract"}, {cite: "cmd-operator-invariance"}, {cite: "cmd-capsule-contract"}, {cite: "cmd-preflight-pass"}, {cite: "cmd-acceptance"}, {cite: "cmd-t5-current-truth"}, {cite: "cmd-gates-output"}, {cite: "cmd-gates-persistence"}, {cite: "cmd-gates-lifecycle"}, {cite: "cmd-content-inventory"}, {cite: "cmd-port-inventory"}, {cite: "cmd-docs"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-04"]
       handover:
         required: false
