@@ -5009,6 +5009,16 @@ const GH543_STALE = [
   "appends the `commit.telemetry` record synchronously",
 ] as const;
 
+const GH584_ADMISSION_RECONCILED = [
+  "Admission reads the latest recorded `change.lint.v1` outcome beside the preflight",
+  "path-only red",
+  "`paths` with reason `change.paths.unmodified` or `change.paths.out-of-scope`",
+  "`step done` refuses `change.ref.unresolved` with a deterministic mechanical `RFIND-` (`change.lint.v1:admission`)",
+  "`jaiship contract path-sync <ref> --from-diff --role coder`",
+  "the recorded `headSha` differs from the current HEAD or a `contract.written` event follows the lint outcome (stale) it names `jaiship lint change <ref>`",
+  "absent, green, non-path-only or non-path-reason lint outcomes leave the preflight decision unchanged",
+] as const;
+
 const GH543_ROWS: readonly Gh543Row[] = [
   {
     page: "doc/spec/features/feature-workflow-family.md",
@@ -5024,41 +5034,45 @@ const GH543_ROWS: readonly Gh543Row[] = [
     page: "doc/spec/features/feature-commit-primitive.md",
     required: [
       ...GH543_SURFACES,
+      ...GH584_ADMISSION_RECONCILED,
       "A `step done` commit passes `deferTelemetry: true`, so `runCommitAct` skips its synchronous `appendTelemetry`",
       "Its admission reads the latest recorded `change.preflight.v1` gate outcome and executes no cited command inline",
       "Step done also closes its commit effect in at most two fenced `appendBatch` state writes with one shared git tree read",
     ],
-    stale: [...GH543_STALE],
+    stale: [...GH543_STALE, "a green outcome admits,"],
   },
   {
     page: "doc/spec/features/feature-state-layer.md",
     required: [
       ...GH543_SURFACES,
+      ...GH584_ADMISSION_RECONCILED,
       "**Step done state closure and admission:**",
       "Step done admission reads the latest recorded `change.preflight.v1` gate outcome and executes no cited command inline",
       "`alreadyDone` is checked before admission, so a rerun performs no admission, commitlint, hook, signing or commit work.",
     ],
-    stale: [...GH543_STALE],
+    stale: [...GH543_STALE, "all `pass`/`skipped` gates admit,"],
   },
   {
     page: "doc/spec/features/feature-telemetry-v2.md",
     required: [
       ...GH543_SURFACES,
+      ...GH584_ADMISSION_RECONCILED,
       "A `step done` call emits its own host-local operational record",
       "Step done admission itself reads the latest recorded `change.preflight.v1` gate outcome and executes no cited command inline",
       "Step done defers commit telemetry to one async outbox intent drained idempotently",
     ],
-    stale: [...GH543_STALE],
+    stale: [...GH543_STALE, "green admits,"],
   },
   {
     page: "doc/spec/features/feature-command-policy.md",
     required: [
       ...GH543_SURFACES,
+      ...GH584_ADMISSION_RECONCILED,
       "`step done` admission does not run the command-policy runner or any cited command inline.",
       "`alreadyDone: true` with `appended: false`",
       "commit telemetry is deferred to one async outbox intent drained idempotently",
     ],
-    stale: [...GH543_STALE],
+    stale: [...GH543_STALE, "an outcome whose gates are all `pass` or `skipped` admits;"],
   },
   {
     page: "doc/spec/features/feature-preflight.md",
@@ -5084,11 +5098,12 @@ const GH543_ROWS: readonly Gh543Row[] = [
     page: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
     required: [
       ...GH543_SURFACES,
+      ...GH584_ADMISSION_RECONCILED,
       "executor-attested and verification stays backed by the recorded preflight",
       "The commitlint default timeout is 15000 ms",
       "`alreadyDone` is checked before admission, so a done-step rerun returns",
     ],
-    stale: [...GH543_STALE],
+    stale: [...GH543_STALE, "admitting all `pass` or `skipped` gates,"],
   },
   {
     page: "doc/guides/change-lifecycle.md",
@@ -6728,5 +6743,366 @@ describe("GH-576 TC-08 the current truth states front-matter resolution and the 
         ),
       ).join("\n"),
     ).toContain("does not name exactly the five fixed-group packages");
+  });
+});
+
+/**
+ * GH-584 TC-07 — the current-truth reconciliation for `contract path-sync
+ * --from-diff` and the head-freshness `step done` refusal: the eleven named
+ * spec pages (including the five pages stating the preflight-only admission
+ * rule), the contract, step and workflow reference pages, the CLI command
+ * registry and the change-lifecycle guide state the mode, commit-trailer
+ * attribution skipping contract-write commits, the removal policy consequence,
+ * the protected-path block, unchanged criteria proofs and phases and the step
+ * done refusal wording including the stale `lint change` branch with no
+ * contradicting old admission sentence; the five GH-543 rows pin the
+ * reconciled admission; and the five-package minor changeset lands.
+ */
+type Gh584Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH584_PAGES = [
+  "doc/spec/features/feature-contract.md",
+  "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-preflight.md",
+  "doc/spec/features/feature-change-write-transaction.md",
+  "doc/spec/features/feature-cli-entrypoint.md",
+  "doc/spec/features/feature-capsule.md",
+  "doc/spec/features/feature-command-policy.md",
+  "doc/spec/features/feature-commit-primitive.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-telemetry-v2.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/step.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+  "doc/planning/oss-tooling/cli-command-registry.md",
+  "doc/guides/change-lifecycle.md",
+] as const;
+
+const GH584_COMMON = [
+  "--from-diff",
+  "`Contract-Revision` trailer",
+  "trailerless commits",
+  "20-commit",
+  "every phase and exact step path",
+  "`change.map.protected`",
+  "`jaiship contract path-sync <ref> --from-diff --role coder`",
+  "`jaiship lint change <ref>`",
+  "current HEAD",
+  "stale",
+  "path-only red",
+  "`change.lint.v1`",
+  "`change.paths.unmodified`",
+  "`change.paths.out-of-scope`",
+  "newest-first",
+] as const;
+
+const GH584_STALE = [
+  "a green outcome admits,",
+  "green admits,",
+  "all `pass`/`skipped` gates admit,",
+  "an outcome whose gates are all `pass` or `skipped` admits;",
+  "admitting all `pass` or `skipped` gates,",
+] as const;
+
+const GH584_ROWS: readonly Gh584Row[] = [
+  {
+    page: "doc/spec/features/feature-contract.md",
+    required: [
+      ...GH584_COMMON,
+      "Criteria, facts, decisions, proofs, phases",
+      "`change.schema.invalid` at field `paths` naming `change.map.protected`",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "`change.lint.v1:admission`",
+      "`change.ref.unresolved` at field `lint`",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "`change.ref.unresolved` with a deterministic mechanical `RFIND-` (`change.lint.v1:admission`)",
+      "every phase and exact step path that declares it regardless of phase completion",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-preflight.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "`change.ref.unresolved` with a deterministic mechanical `RFIND-` (`change.lint.v1:admission`)",
+      "`change.lint.v1` outcome beside the preflight",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-change-write-transaction.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, facts, decisions, proofs, phases, commands, flags, notes and identifiers unchanged",
+      "head-derived same-head replay",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-cli-entrypoint.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "mutually exclusive",
+      "`contract path-sync <ref> --from-file <form> --role <contract-author|coder>`",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      '`sections: ["work"]`',
+      '`throughCommand: "path-sync"`',
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-command-policy.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "`step done` admission does not run the command-policy runner or any cited command inline.",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-commit-primitive.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "lands one commit and one `contract.written` event",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "`change.lint.v1:admission`",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-telemetry-v2.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "`change.lint.v1:admission`",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria proofs and phases stay unchanged",
+      "mutually exclusive with `--from-file`",
+      "## Path-sync from the diff",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/step.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "## Admission",
+      "`change.lint.v1:admission`",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "`change.lint.v1:admission`",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/planning/oss-tooling/cli-command-registry.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "GH-584 (`path-sync --from-diff`)",
+    ],
+    stale: [...GH584_STALE],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      ...GH584_COMMON,
+      "criteria, proofs and phases unchanged",
+      "`jaiship contract path-sync <workItemRef> --from-diff --role coder`",
+      "`change.lint.v1:admission`",
+    ],
+    stale: [...GH584_STALE],
+  },
+];
+
+export const gh584Violations = (
+  rows: readonly Gh584Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH584_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-584 page set is not the declared sixteen current-truth pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+const GH584_CHANGESET = ".changeset/gh-584-contract-path-sync-follows-diff-minor.md";
+
+const GH584_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+export const gh584ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH584_CHANGESET}`];
+  const parts = changesetText.split(/^---$/m);
+  const frontmatter = parts[1] ?? "";
+  const parsed = parseYaml(frontmatter) as Record<string, unknown>;
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH584_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH584_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  return failures;
+};
+
+describe("GH-584 TC-07 the current-truth pages state path-sync --from-diff and the step done refusal", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the sixteen declared pages carry every required phrase and no stale denial", () => {
+    expect(gh584Violations(GH584_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every stale arm fails by name", () => {
+    expect(gh584Violations(GH584_ROWS.slice(0, 15), pageText).join("\n")).toContain(
+      "GH-584 page set is not the declared sixteen current-truth pages",
+    );
+    const failures: string[] = [];
+    for (const row of GH584_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh584Violations(GH584_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every required arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH584_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh584Violations(GH584_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the five newly named GH-543 pages pin the reconciled admission rows", () => {
+    const five = [
+      "doc/spec/features/feature-command-policy.md",
+      "doc/spec/features/feature-commit-primitive.md",
+      "doc/spec/features/feature-state-layer.md",
+      "doc/spec/features/feature-telemetry-v2.md",
+      "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    ] as const;
+    for (const page of five) {
+      const row = GH543_ROWS.find((entry) => entry.page === page);
+      expect(row, page).toBeDefined();
+      for (const phrase of GH584_ADMISSION_RECONCILED) {
+        expect(row?.required, page).toContain(phrase);
+      }
+      expect(row?.required.join("\n"), page).toContain("step done");
+      const staleList: readonly string[] = GH584_STALE;
+      expect(row?.stale.some((phrase) => staleList.includes(phrase)), page).toBe(true);
+    }
+    expect(gh543Violations(GH543_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the five-package minor changeset lands with testkit absent", () => {
+    const changeset = existsSync(join(ROOT, GH584_CHANGESET)) ? read(GH584_CHANGESET) : undefined;
+    expect(gh584ChangesetViolations(changeset)).toEqual([]);
+    expect(gh584ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh584ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/mcp at minor");
   });
 });

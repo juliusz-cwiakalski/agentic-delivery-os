@@ -28,7 +28,7 @@ jaiship contract set <ref> [--from-file <form>] --role <role>
 jaiship contract add <ref> --section <id> --from-file <item> --role <role> [--id <id>]
 jaiship contract add-batch <ref> --role <role> --from-file <writes.yaml>
 jaiship contract revise <ref> --reason <text> --from-file <form> --role <role> [--finding RFIND-<nn>]
-jaiship contract path-sync <ref> --from-file <form> --role <role>
+jaiship contract path-sync <ref> (--from-file <form> | --from-diff) --role <role>
 jaiship contract classify <ref> [--paths <path,...>] [--confirm <flags> | --remove <flag> --reason <text>] --role <role>
 jaiship contract show <ref> [--since-revision <n>]
 jaiship contract ids <ref>
@@ -59,6 +59,13 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
   `{path, access?, edit?}` with the compact defaults). Each list is bounded to
   32 entries per invocation (`CONTRACT_PATH_SYNC_MAX_ENTRIES`); an empty form,
   a list over the bound, or a malformed entry is `change.schema.invalid`.
+- `--from-diff` for `path-sync` — mutually exclusive with `--from-file`;
+  reconciles the declared paths from the committed diff only when the latest
+  recorded `change.lint.v1` `gate.outcome` for the current HEAD has step
+  `paths` as its only non-passing gate (a verdict outside `pass` and `skipped`,
+  so `skipped` counts as passing) with reason `change.paths.unmodified` or
+  `change.paths.out-of-scope` and live surface-map and impact facts report no
+  non-path finding.
 - `--expect-revision <n>`, `--expect-generation <g>` — the value the writer read.
   A mismatch is `change.revision.stale` or `change.generation.stale` and reports
   the observed value.
@@ -81,8 +88,9 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
 - `contract revise` writes a new revision, keeps every identifier, records the
   reason and cites `--finding` when given. A revise without `--reason` is
   refused before any write.
-- `contract path-sync` reconciles one existing phase's declared paths during
-  delivery. It updates only that phase's `paths` (removing an exact removed path
+- `contract path-sync` in its `--from-file` form reconciles one existing
+  phase's declared paths during delivery. It updates only that phase's `paths`
+  (removing an exact removed path
   also removes it from that phase's steps), bumps the revision, keeps every
   identifier, writes only paths (no flags or classifications), appends one
   `contract.written` event with `throughCommand: "path-sync"` and the declared
@@ -100,7 +108,19 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
   admission, `lint change` and surface-map classification read the same stored
   work paths; path-sync writes no flags, and a newly touched flagged or
   protected path still requires the normal `contract classify` or owner gate
-  (no automatic declaration policy).
+  (no automatic declaration policy). The mutually exclusive `--from-diff` mode
+  reconciles the declared paths from the diff after a current-HEAD path-only red
+  `change.lint.v1` outcome (its only non-passing gate is `paths` with
+  `change.paths.unmodified` or `change.paths.out-of-scope`, counting `skipped`
+  as passing): each unmodified declared write path is removed from every phase
+  and exact step path that declares it regardless of phase completion, each
+  out-of-scope diff path outside the change folder is added to the phase
+  attributed by a bounded 20-commit newest-first per-path walk that skips
+  commits carrying a `Contract-Revision` trailer and trailerless commits (last
+  declared phase fallback), a modified protected path blocks the write whole
+  and is never added, criteria proofs and phases stay unchanged, and one
+  revision and one `contract.written` event record the reason naming every
+  moved path and target phase with head-derived same-head replay.
 - `contract classify` writes only `flags` and raises no content revision. With
   neither `--confirm` nor `--remove` it is the propose read: it prints each
   proposed flag with the fact that proposed it and writes no event, byte or
@@ -123,6 +143,51 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
   none.
 - `contract ids` prints every identifier with its kind, status, home and
   revision. Neither reader writes a byte.
+
+## Path-sync from the diff
+
+`jaiship contract path-sync <ref> --from-diff --role contract-author|coder` is
+mutually exclusive with `--from-file`. It triggers only when the latest recorded
+`change.lint.v1` `gate.outcome` for the current HEAD has step `paths` as its
+only non-passing gate (a verdict outside `pass` and `skipped`, so `skipped`
+counts as passing) with reason `change.paths.unmodified` or
+`change.paths.out-of-scope`, and the injected surface-map and impact facts
+report no non-path finding. An absent, malformed or stale-head outcome refuses
+whole `change.ref.unresolved` at field `lint` naming
+`jaiship lint change <ref>`; a green outcome, non-path failing gate or reason,
+or a live `change.map.narrowed` or `change.impact.undeclared` finding refuses
+whole `change.schema.invalid` at field `paths` naming the blocking code, with
+zero bytes, no event and no commit.
+
+The reconciliation removes each declared write path absent from the diff from
+every phase and exact step path that declares it regardless of phase
+completion, so a mid-delivery run also removes later phases' not-yet-modified
+declared paths. It adds each out-of-scope diff path outside the change folder
+to the phase attributed by the newest commit touching it within a bounded
+20-commit newest-first per-path walk that skips commits carrying a
+`Contract-Revision` trailer (contract-write and classification commits) and
+trailerless commits carrying no recognized trailer, reading a `Phase: PH-nn`
+trailer or the `PH-nn` of a `Step: PH-nn-Snn` trailer when that phase exists in
+`work.phases` and otherwise the last declared phase. A modified
+`change.map.protected` path without its signed flag blocks whole and is never
+added: the command refuses `change.schema.invalid` at field `paths` naming
+`change.map.protected` with zero bytes, no event and no commit.
+
+Criteria, facts, decisions, proofs, phases (ids, titles, goals, criteria,
+verify, dependsOn, handover and executor), commands, flags, notes and every
+identifier stay unchanged and only declared paths differ; no automatic
+declaration policy is added. The write records one revision and one
+`contract.written` event with `throughCommand: "path-sync"`,
+`sections: ["work"]`, a reason naming every moved path and target phase,
+`generatedBy: contract path-sync@0.1.0`, and one commit, with head-derived
+replay safety so an identical same-head retry replays the recorded revision
+while a retry after the commit moved HEAD is refused stale. `--from-file` keeps
+its 32-entry-per-list bound, roles and refusal cases. When preflight admits and
+the latest recorded `change.lint.v1` outcome is path-only red at the current
+HEAD, `step done` admission refuses naming
+`jaiship contract path-sync <ref> --from-diff --role coder`, and names
+`jaiship lint change <ref>` when the outcome is stale or a `contract.written`
+event follows it.
 
 ## Write-time invariant gate
 

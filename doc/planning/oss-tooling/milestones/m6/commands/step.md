@@ -44,6 +44,7 @@ prompts.
 
 ## What lands
 
+- `step done` admission refuses a path-only red `change.lint.v1` outcome at the current HEAD naming `jaiship contract path-sync <ref> --from-diff --role coder` and names `jaiship lint change <ref>` when the outcome is stale or a `contract.written` event follows it, never executing either command inline; `contract path-sync --from-diff` removes unmodified declared write paths from every declaring phase, attributes out-of-scope diff paths by a 20-commit walk skipping commits carrying a `Contract-Revision` trailer and trailerless commits, blocks on a modified `change.map.protected` path, leaves criteria, proofs and phases unchanged, and records one revision and one `contract.written` event with head-derived same-head replay.
 - `step done` appends one `step.done` event carrying the step, its phase, the
   role and, when given, the session. The append is gating: a refused append is
   the command's refusal, and the capsule bytes are restored, so nothing survives
@@ -71,7 +72,8 @@ prompts.
 An open `step done` is admitted from the latest recorded
 `change.preflight.v1` `gate.outcome` in the capsule events and never runs
 preflight or executes any cited command inline. An outcome whose gates are all
-`pass` or `skipped` admits. A recorded non-passing gate refuses with the
+`pass` or `skipped` admits unless the latest recorded `change.lint.v1` outcome
+is path-only red below. A recorded non-passing gate refuses with the
 recorded gate id, its recorded reason, a deterministic mechanical `RFIND-`
 derived from the recorded gate and the next command `jaiship preflight <ref>`;
 an absent outcome refuses `change.ref.unresolved` naming `jaiship preflight
@@ -81,7 +83,32 @@ non-record entries) refuses naming `gate.outcome` and `jaiship preflight
 verdict changes because the gate event key chains the latest preflight event
 key and payload, while an identical re-run dedupes, so admission reads the
 latest outcome: a later red fails closed and a later green recorded after the
-cause is removed admits without a head move. A refusal writes no state, appends
+cause is removed admits without a head move. Admission reads the latest recorded
+`change.lint.v1` outcome beside the preflight: when preflight admits and that
+lint outcome is path-only red — its only non-passing gate (a verdict outside
+`pass` and `skipped`, so `skipped` counts as passing) is `paths` with reason
+`change.paths.unmodified` or `change.paths.out-of-scope` — `step done` refuses
+`change.ref.unresolved` with a deterministic mechanical `RFIND-`
+(`change.lint.v1:admission`) and appends no `step.done` event and lands no
+commit: when the recorded `headSha` equals the current HEAD it names
+`jaiship contract path-sync <ref> --from-diff --role coder`, and when the
+recorded `headSha` differs from the current HEAD or a `contract.written` event
+follows the lint outcome (stale) it names `jaiship lint change <ref>`; absent,
+green, non-path-only or non-path-reason lint outcomes leave the preflight
+decision unchanged, and no cited command executes inline.
+`jaiship contract path-sync <ref> --from-diff --role contract-author|coder`
+reconciles declared paths from the diff only after that current-HEAD path-only
+red `change.lint.v1` outcome with no live map or impact finding: it removes
+each unmodified declared write path from every phase and exact step path that
+declares it regardless of phase completion, adds each out-of-scope diff path
+outside the change folder to the phase attributed by a bounded 20-commit
+newest-first per-path walk skipping commits carrying a `Contract-Revision`
+trailer and trailerless commits (last declared phase fallback), refuses a
+modified `change.map.protected` path whole without adding it, leaves criteria,
+proofs and phases unchanged, and lands one revision and one `contract.written`
+event with reason naming every moved path and target phase and head-derived
+same-head replay; `--from-file` keeps its 32-entry bound, roles and refusals.
+A refusal writes no state, appends
 no event and lands no commit. Step
 verify verdicts rendered into the landing commit are executor-attested:
 verification is backed by the recorded preflight outcome, coder and step
