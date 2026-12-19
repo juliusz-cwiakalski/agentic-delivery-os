@@ -6814,14 +6814,10 @@ describe("GH-569 TC-04 the renderer spec states the hard-split rule", () => {
   });
 
   test("the frozen GH-242 required phrases for feature-commit-primitive.md remain present", () => {
-    const row = rowsOf(read(SPEC)).find(
-      (entry) => entry.page === "feature-commit-primitive.md",
-    );
+    const row = rowsOf(read(SPEC)).find((entry) => entry.page === "feature-commit-primitive.md");
     expect(row).toBeDefined();
     const text = read("doc/spec/features/feature-commit-primitive.md").toLowerCase();
-    const missing = (row?.required ?? []).filter(
-      (phrase) => !text.includes(phrase.toLowerCase()),
-    );
+    const missing = (row?.required ?? []).filter((phrase) => !text.includes(phrase.toLowerCase()));
     expect(missing).toEqual([]);
   });
 });
@@ -6852,10 +6848,7 @@ export const gh569ChangesetViolations = (changesetText: string | undefined): str
   } catch {
     return ["the changeset frontmatter does not parse"];
   }
-  const body = parts
-    .slice(2)
-    .join("---")
-    .trim();
+  const body = parts.slice(2).join("---").trim();
   const failures: string[] = [];
   const keys = Object.keys(parsed).sort();
   if (JSON.stringify(keys) !== JSON.stringify([...GH569_PACKAGES].sort())) {
@@ -6873,9 +6866,7 @@ export const gh569ChangesetViolations = (changesetText: string | undefined): str
 
 describe("GH-569 TC-05 the five-package minor changeset shape is pinned", () => {
   test("the five fixed packages sit at minor with a non-empty body and testkit absent", () => {
-    const changeset = existsSync(join(ROOT, GH569_CHANGESET))
-      ? read(GH569_CHANGESET)
-      : undefined;
+    const changeset = existsSync(join(ROOT, GH569_CHANGESET)) ? read(GH569_CHANGESET) : undefined;
     expect(gh569ChangesetViolations(changeset)).toEqual([]);
     expect(gh569ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
     expect(
@@ -6892,9 +6883,9 @@ describe("GH-569 TC-05 the five-package minor changeset shape is pinned", () => 
       ).join("\n"),
     ).toContain("does not name exactly the five fixed-group packages");
     expect(
-      gh569ChangesetViolations(
-        `${changeset ?? ""}`.replace(/\n---\n[\s\S]*$/, "\n---\n"),
-      ).join("\n"),
+      gh569ChangesetViolations(`${changeset ?? ""}`.replace(/\n---\n[\s\S]*$/, "\n---\n")).join(
+        "\n",
+      ),
     ).toContain("the changeset body is empty");
   });
 });
