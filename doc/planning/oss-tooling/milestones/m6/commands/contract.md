@@ -66,7 +66,11 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
   so `skipped` counts as passing) with reason `change.paths.unmodified` or
   `change.paths.out-of-scope`, no live surface-map finding, and no impact pin
   surviving reconciliation on the reconciled draft (adding the pinning path
-  clears its pin).
+  clears its pin). A removal that would leave a phase with no effective
+  declared path refuses whole `change.schema.invalid` at field `paths` naming
+  the phase and the `--from-file` form, and a declared write path the diff
+  deleted or renamed refuses whole naming the `--from-file` remove or revise
+  action.
 - `--expect-revision <n>`, `--expect-generation <g>` — the value the writer read.
   A mismatch is `change.revision.stale` or `change.generation.stale` and reports
   the observed value.
