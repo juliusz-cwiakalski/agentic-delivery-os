@@ -509,21 +509,28 @@ describe("TC-CONFIG-006/024 selector and legacy composition", () => {
 });
 
 describe("TC-HDA-022 config get harness.environment --show-origin", () => {
-  test("the shipped default renders four entries with TMPDIR optional and a defaults origin", async () => {
+  test("the shipped default renders five entries with TMPDIR optional and a defaults origin", async () => {
     const result = await run(["get", "harness.environment", "--show-origin", "--json"], {
       contents: {},
     });
     expect(result.exitCode).toBe(0);
     const envelope = JSON.parse(result.stdout) as {
-      data: { key: string; value: Array<{ name: string; optional?: boolean }>; origin: string };
+      data: {
+        key: string;
+        value: Array<{ name: string; optional?: boolean; credentialRef?: string }>;
+        origin: string;
+      };
     };
     expect(envelope.data.key).toBe("harness.environment");
-    expect(envelope.data.value).toHaveLength(4);
+    expect(envelope.data.value).toHaveLength(5);
     expect(
       envelope.data.value.filter((entry) => entry.optional !== true).map((entry) => entry.name),
-    ).toEqual(["PATH", "HOME", "DELIVERY_WORK_PATH"]);
+    ).toEqual(["PATH", "HOME", "DELIVERY_WORK_PATH", "GITHUB_TOKEN"]);
     expect(envelope.data.value.filter((entry) => entry.optional === true)).toEqual([
       { name: "TMPDIR", optional: true },
+    ]);
+    expect(envelope.data.value.filter((entry) => entry.credentialRef !== undefined)).toEqual([
+      { name: "GITHUB_TOKEN", credentialRef: "github-read" },
     ]);
     expect(envelope.data.origin.startsWith("layer=defaults")).toBe(true);
     expect(envelope.data.value.map((entry) => entry.name)).not.toContain("HARNESS_MODEL");
@@ -539,6 +546,8 @@ describe("TC-HDA-022 config get harness.environment --show-origin", () => {
       "harness.environment[0].name",
       "harness.environment[2].optional",
       "harness.environment[3].name",
+      "harness.environment[4].name",
+      "harness.environment[4].credentialRef",
     ]) {
       expect(envelope.data.origins[path]?.startsWith("layer=defaults"), path).toBe(true);
     }

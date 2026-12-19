@@ -3,11 +3,11 @@ ados_distribution: internal
 id: TEST-SPEC-COORDINATOR-SUPERVISION
 status: Current
 created: 2026-11-09
-last_updated: 2026-11-09
+last_updated: 2026-12-16
 owners: ["engineering"]
 service: delivery-os
 links:
-  related_changes: ["GH-241"]
+  related_changes: ["GH-241", "GH-541"]
   feature_spec: doc/spec/features/feature-coordinator-supervision.md
 ---
 
@@ -259,6 +259,23 @@ because the repository is laid out by layer.
   reported as a coordinator-local gap.
 - **And** an absent context count records `spawn-fresh`/`context-unknown`, and the
   Claude Code resume gap remains the delivered adapter gap.
+
+## Outside-lane peak clearance (GH-541)
+
+The production composition applies a pre-spawn peak clearance before coordinator
+`runSessionEffect` spawn and resume call the harness port: it resolves the
+configured base profile (`provider.profiles.preferenceChain.base`) and its
+effective peak rules directly from project configuration, evaluates the open
+effective window (the same window-open day-gate and buffer-inclusive semantics as
+`peakWindowOpenAt`), and while a window is open waits `max(1,
+Date.parse(windowEnd) - nowMs())` through the injected `sessionPeakDelay` then
+re-evaluates; the harness starter is called only at the window end. A disabled or
+rule-less or absent base profile and a non-governing day proceed immediately,
+`attach` and liveness are not gated, no queue park record is written, and the
+clearance is pre-spawn only: an already-running non-lane session is not watched or
+parked and the lane-only in-flight residual does not cover outside-lane sessions.
+`tests/structure/coordinator-production-session.test.ts` pins the weekday Mon-Fri
+window wait, the zero-wait immediate arms, and the no-park-record assertion.
 
 ## Performance & Load Tests
 

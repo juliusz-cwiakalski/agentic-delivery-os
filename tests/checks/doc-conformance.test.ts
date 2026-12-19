@@ -5777,6 +5777,407 @@ describe("GH-549 TC-DOCREC-005 the current truth states the recorded-lane resume
   });
 });
 
+// --- GH-541: landing-tail open-sync, lane environment, and non-lane peak parking ---
+
+type Gh541Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH541_PAGES = [
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-queue-ready.md",
+  "doc/spec/features/feature-resident-daemon.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/features/feature-peak-pausing.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-agents-and-commands.md",
+  "doc/spec/features/feature-merge-verify-deploy.md",
+  "doc/spec/features/feature-cli-entrypoint.md",
+  "doc/spec/features/feature-coordinator-supervision.md",
+  "doc/spec/features/feature-loop-supervision.md",
+  "doc/spec/features/feature-provider-profiles.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/guides/onboarding-existing-project.md",
+  "doc/planning/oss-tooling/milestones/m4/commands/sync.md",
+  "doc/quality/test-specs/test-spec-dispatch-engine.md",
+  "doc/quality/test-specs/test-spec-coordinator-supervision.md",
+  "doc/quality/test-specs/test-spec-loop-supervision.md",
+  "doc/templates/blueprints/pr-instructions--github-mcp.md",
+  "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md",
+  ".opencode/README.md",
+] as const;
+
+/**
+ * GH-541 adopter token-row phrases carry the canary's closed placeholder token
+ * and restore the exact documented environment reference at runtime, so the
+ * credential-shaped positive control never enters the committed test file.
+ */
+const DOCUMENTED_GITHUB_TOKEN_REFERENCE = "{env:GITHUB_TOKEN}";
+const restoreDocumentedEnvReference = (phrase: string): string =>
+  phrase.replace("<YOUR_KEY>", DOCUMENTED_GITHUB_TOKEN_REFERENCE);
+
+const GH541_ROWS: readonly Gh541Row[] = [
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "The prompt-required `sync --open` command is the one typed post-landing re-sync",
+      "`OPEN_SYNC_MAX_CANDIDATES`",
+      "separate engine re-sync budget",
+      'carries `trigger: "open-sync"` and omits `iteration`',
+      "repeated landings re-sync the same open lane",
+      "Each candidate lane's branch declaration, change folder, plan/contract lookup and gate-run capsule resolve from its recorded lane worktree",
+      "only a verified synced head is published by calling the delivered lane push use case",
+      "the tail legitimately takes its no-work arm",
+      "a lane-owned merge records `iteration: 1`",
+      "The dispatch admission `opencode --version` probe builds its environment from the same `harnessEnvironmentEntries(settings)` entries",
+      "fails closed `config.credential.missing` before admission when the token is absent",
+      "is refused `input.value.rejected` at exit `1`",
+      "`source` or `.` followed by an optional quoted path whose basename is `env.sh`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-scheduling-engine.md",
+    required: [
+      "The engine open-sync budget is separate",
+      'trigger: "open-sync"',
+      "read only records carrying `iteration`",
+      "repeated landings can re-sync the same open lane",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-queue-ready.md",
+    required: [
+      'An engine open-sync record carries the additive optional `trigger: "open-sync"` and no `iteration`',
+      "repeated landings re-sync the same open lane",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-resident-daemon.md",
+    required: [
+      'A `sync --open` engine re-sync record carries the additive optional `trigger: "open-sync"` and no `iteration`',
+      "daemon claims stay fresh",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: [
+      "The `sync --open` data-bearing answer adds no error row or exit class",
+      "reuses `input.value.rejected` at exit `1`",
+      "additive optional `trigger` member",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-peak-pausing.md",
+    required: [
+      "pre-spawn clearance",
+      "sessionPeakDelay",
+      "peakWindowOpenAt",
+      "This parking is pre-spawn only",
+      "an already-running non-lane session is not watched, parked, or recorded",
+      "The lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    required: [
+      'credential entry `{name: "GITHUB_TOKEN", credentialRef: "github-read"}`',
+      "honouring a declared `github.credential.sourceKey`",
+      "absolute `TMPDIR`",
+      "creating that directory mode `0700`",
+      "the probe carries the declared credential entry, not a credential-free minimal declaration",
+      "resolves the declared `github-read` credential as `GITHUB_TOKEN`",
+      "fails closed `config.credential.missing` before admission",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      '`{ name: "GITHUB_TOKEN", credentialRef: "github-read" }`',
+      "honouring a declared `github.credential.sourceKey`",
+      "absolute `TMPDIR` beside `PATH`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-agents-and-commands.md",
+    required: [
+      "the env-file prefix `source *` and `. *`",
+      "`git fetch*`",
+      "no broad `source`/`resource` substring deny",
+      "a PM lifecycle command whose summary, reason or note argument carries `source ` or `resource ` stays allowed",
+      "the body shell-policy help names the refused prefixes",
+      "`jaiship sync --open` verifies each synced open-lane head",
+      'its records carry `trigger: "open-sync"` and no `iteration`',
+      "The CEO coordinated iteration invokes `jaiship sync --open` after each `jaiship merge`",
+      "`merge` stays byte-identical",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-merge-verify-deploy.md",
+    required: [
+      "post-landing `jaiship sync --open` re-sync",
+      "`merge` stays byte-identical",
+      "performs no fetch or push",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-cli-entrypoint.md",
+    required: [
+      "the `sync --open` form takes no positional and no `--check`",
+      "exit `0` only when every entry is green and exit `1` otherwise",
+      "open-lane candidate and publication wiring",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-coordinator-supervision.md",
+    required: [
+      "pre-spawn peak clearance",
+      "`provider.profiles.preferenceChain.base`",
+      "`sessionPeakDelay`",
+      "This parking is pre-spawn only",
+      "an already-running non-lane session is not watched, parked, or recorded",
+      "the lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-loop-supervision.md",
+    required: [
+      "same pre-spawn peak clearance",
+      "`sessionPeakDelay`",
+      "pre-spawn only",
+      "an already-running non-lane session is not watched or parked",
+      "the lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-provider-profiles.md",
+    required: [
+      "Coordinator and loop session spawn and resume read the configured base profile",
+      "not through a resolve that refuses an open-window profile",
+      "pre-spawn only",
+    ],
+  },
+  {
+    page: "doc/guides/engine-first-operations.md",
+    required: [
+      "`jaiship sync --open` is the one typed post-landing re-sync",
+      "separate engine re-sync budget",
+      '`trigger: "open-sync"` and no `iteration`',
+      "publishes every verified synced head through the delivered lane push use case",
+      "the lane tail's no-work arm legitimately runs no gate, push or CI read",
+      "Lane sessions receive the declared `github-read` credential as `GITHUB_TOKEN` plus an absolute `TMPDIR` and `PATH`",
+      "refused `input.value.rejected` before any runtime call",
+      "the PM seat denies `source *`, `. *` and `git fetch*` with refused-prefix help",
+      "This parking is pre-spawn only",
+      "the lane-only in-flight residual does not cover outside-lane sessions",
+      "exits `0` only when every entry is `synced`, `up-to-date` or `skipped`",
+    ],
+  },
+  {
+    page: "doc/guides/onboarding-existing-project.md",
+    required: [
+      restoreDocumentedEnvReference('"GITHUB_PERSONAL_ACCESS_TOKEN": "<YOUR_KEY>"'),
+      "shipped harness environment delivers the declared `github-read` credential as `GITHUB_TOKEN`",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m4/commands/sync.md",
+    required: [
+      "<binary> sync --open",
+      "takes no positional reference and no value",
+      "OPEN_SYNC_MAX_CANDIDATES",
+      'trigger: "open-sync"',
+      "no-lane-worktree",
+      "data-bearing with `entries`",
+      "exit `0` only when every entry is `synced`, `up-to-date` or `skipped`",
+      "no-work arm",
+      "delivered lane push use case",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-dispatch-engine.md",
+    required: [
+      "GH-541 contracts under test",
+      "`sync --open` grammar",
+      "engine re-sync mode of `runLaneSync`",
+      'additive optional `trigger: "open-sync"` and no `iteration`',
+      "`OPEN_SYNC_MAX_CANDIDATES` 100",
+      "verified-head publication through the delivered lane push use case",
+      "dispatch admission `opencode --version` probe credential resolution and fail-closed `config.credential.missing`",
+      "`--resume-prompt` shell-source `env.sh` refusal",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-coordinator-supervision.md",
+    required: [
+      "Outside-lane peak clearance (GH-541)",
+      "sessionPeakDelay",
+      "pre-spawn only",
+      "already-running non-lane session is not watched or parked",
+      "lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-loop-supervision.md",
+    required: [
+      "Outside-lane peak clearance (GH-541)",
+      "sessionPeakDelay",
+      "pre-spawn only",
+      "already-running non-lane session is not watched or parked",
+      "lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/templates/blueprints/pr-instructions--github-mcp.md",
+    required: [
+      restoreDocumentedEnvReference('"GITHUB_PERSONAL_ACCESS_TOKEN": "<YOUR_KEY>"'),
+      "Set the `GITHUB_TOKEN` environment variable",
+      "The shipped harness environment delivers the declared `github-read` credential as `GITHUB_TOKEN`",
+    ],
+  },
+  {
+    page: "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md",
+    required: [
+      "Amended by GH-541 (DEC-07)",
+      "a separate engine re-sync budget governs `jaiship sync --open`",
+      "GH-541 calls this trigger",
+      "The interim spend bound is re-decided as two budgets",
+      "Made in place as a decision act authored by `@decision-advisor`",
+      "No new decision record is created",
+      "published through the delivered lane push use case with one `dispatch.lane-push` record",
+      "which keeps the tail's `consumed: false` no-work arm honest",
+      "**A-1: The separate engine budget.**",
+      "**A-2: The additive optional `trigger` member.**",
+      "**A-3: Verified-head publication.**",
+      "**A-4: The tail split.**",
+      "**A-5: The revisit trigger, called.**",
+      "the immutability rule binds Accepted records and this record is Proposed",
+      "Accepted-risk exception on C-12",
+    ],
+  },
+  {
+    page: ".opencode/README.md",
+    required: [
+      "the `source`/`.` env-file prefix (`source *`, `. *`)",
+      "`git fetch*`",
+      "its body help names the refused prefixes",
+      "no broad `source`/`resource` substring deny",
+      "lifecycle command arguments carrying `source ` or `resource ` stay allowed",
+      "role boundary, not a sandbox",
+    ],
+  },
+];
+
+const GH541_LANE_ONLY_PEAK_OVERCLAIMS: readonly RegExp[] = [
+  /lane-only (?:in-flight )?residual covers (?:outside|non-lane)/i,
+  /in-flight residual covers outside-lane sessions/i,
+  /already-running non-lane session is parked/i,
+  /in-flight (?:watch|residual) covers (?:outside-lane|non-lane) sessions/i,
+];
+
+export const gh541Violations = (
+  rows: readonly Gh541Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH541_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-541 page set is not the declared twenty-three");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-541 TC-13 the current truth states open-sync, lane environment, and pre-spawn non-lane parking", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the twenty-three declared pages are reconciled in both directions", () => {
+    expect(gh541Violations(GH541_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh541Violations(GH541_ROWS.slice(0, 22), pageText).join("\n")).toContain(
+      "is not the declared twenty-three",
+    );
+    const failures: string[] = [];
+    for (const row of GH541_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh541Violations(GH541_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("no declared page claims the lane-only residual covers outside-lane sessions", () => {
+    for (const page of GH541_PAGES) {
+      const text = read(page);
+      for (const pattern of GH541_LANE_ONLY_PEAK_OVERCLAIMS) {
+        expect(text, `${page}: ${pattern}`).not.toMatch(pattern);
+      }
+    }
+  });
+
+  test("retired probe and adopter-credential claims are absent", () => {
+    expect(read("doc/spec/features/feature-harness-adapters.md")).not.toContain(
+      "keep the delivered minimal declaration",
+    );
+    expect(read("doc/guides/onboarding-existing-project.md")).not.toContain("GITHUB_API_TOKEN");
+    expect(read("doc/templates/blueprints/pr-instructions--github-mcp.md")).not.toContain(
+      "GITHUB_API_TOKEN",
+    );
+    expect(read("doc/spec/features/feature-cli-entrypoint.md")).not.toContain(
+      "Its single verb takes exactly one positional work-item reference and the one `--check` value flag",
+    );
+  });
+
+  test("the lockstep five-package minor changeset records rollback plan and GITHUB_TOKEN migration", () => {
+    const path = ".changeset/gh-541-landing-tail-resync-lane-env-peak-policy-minor.md";
+    expect(existsSync(join(ROOT, path)), path).toBe(true);
+    const text = read(path);
+    for (const pkg of [
+      "@delivery-os/core",
+      "@delivery-os/adapters",
+      "@delivery-os/cli",
+      "@delivery-os/mcp",
+      "@delivery-os/opencode",
+    ]) {
+      expect(text, pkg).toContain(`"${pkg}": minor`);
+    }
+    const normalized = flatDocText(text);
+    expect(normalized).toContain('trigger: "open-sync"');
+    expect(normalized).toContain("Rollback plan");
+    expect(normalized).toContain("Set `GITHUB_TOKEN` instead of `GITHUB_API_TOKEN`");
+    expect(normalized).toContain("github-read");
+  });
+});
+
 const expectGh571DocPhrases = (
   page: string,
   required: readonly string[],
@@ -5848,6 +6249,437 @@ describe("GH-571 TC-DOCREC-006 the current truth states the per-child-step provi
       "the string `'120000'` is refused at the schema layer as `config.value.invalid` without a leaf key",
       "`tests/checks/doc-conformance.test.ts` (AC-06) — the GH-571 statements on the dispatch engine, configuration layer and doctor pages and this test spec.",
     ]);
+  });
+});
+
+/**
+ * GH-568 TC-12 — the sixteen reconciled spec pages, seven command references
+ * and the CEO merge rule state the held-landing budget, evaluated head,
+ * PR-tail bounded CI and budget wait, eligibility and concrete records,
+ * classifier derivation, caps and cache, provider evidence read, held
+ * projections and naming scope, waiver policy, command-path wake authority,
+ * record routing and window listing exactly as declared; the minor changeset
+ * names the changed packages. This expectation is authored in PH-06 before the
+ * doc-syncer phase edits the pages.
+ */
+type Gh568Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH568_SPEC_PAGES = [
+  "doc/spec/features/feature-merge-verify-deploy.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-board.md",
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-retro-pipeline.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-coordinator-supervision.md",
+  "doc/spec/features/feature-autonomous-delivery.md",
+  "doc/spec/features/feature-loop-supervision.md",
+  "doc/spec/features/feature-event-taxonomy.md",
+  "doc/spec/features/feature-provider-client-seeds.md",
+  "doc/spec/features/feature-blockers.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-dispatch-engine.md",
+] as const;
+
+const GH568_COMMAND_PAGES = [
+  "doc/planning/oss-tooling/milestones/m1/commands/merge.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/lanes.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+  "doc/planning/oss-tooling/milestones/m2/commands/board.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+  "doc/planning/oss-tooling/milestones/m4/commands/push.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md",
+] as const;
+
+const GH568_CEO_PAGE = ".opencode/agents/ceo.md" as const;
+const GH568_CHANGESET = ".changeset/gh-568-held-landing-budget-minor.md" as const;
+const GH568_CHANGED_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+] as const;
+
+const GH568_ROWS: readonly Gh568Row[] = [
+  {
+    page: "doc/spec/features/feature-merge-verify-deploy.md",
+    required: [
+      "merge.held-landing-budget",
+      "1800 seconds",
+      "evaluated head",
+      "sourceHeadSha",
+      "PR-tail",
+      "delivery.merge.held-landing.v1",
+      "merge.held-landing:",
+      "unavailable-own",
+      "episode-level flaky",
+      "rerunPassedChecks",
+      "MERGE_EVIDENCE_MAX_REQUESTS",
+      "HELD_EVIDENCE_REFRESH_MS",
+      "300000",
+      "jaiship merge <ref> --waive ci-green",
+      "merge.waiver-unauthorized",
+      "fix-ticket-listing-unsupported",
+      "dry-run",
+      "checks",
+      "failureClass",
+      "fixTicket",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    required: [
+      "merge.held-landing-budget",
+      "evaluated head",
+      "heldSince",
+      "delivery.merge.held-landing.v1",
+      "workflow-start:",
+      "HELD_EVIDENCE_REFRESH_MS",
+      "300000",
+      "q-held-<changeRef>-<headSha12>",
+      "decision-needed",
+      "resume lane with CI result",
+      "waive with fix ticket as reference",
+      "wait for named fix",
+      "battery",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-board.md",
+    required: [
+      "HELD",
+      "wakeQuestionId",
+      "heldSince",
+      "failureClass",
+      "queue entry",
+      "lease-held",
+      "lanes",
+      "heldLandings",
+      "heldLandingsOmitted",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-scheduling-engine.md",
+    required: [
+      "merge.held-landing-budget",
+      "1800 seconds",
+      "evaluated head",
+      "write-capable command path",
+      "no supervisor",
+      "held landing",
+      "retro report --level window",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-retro-pipeline.md",
+    required: [
+      "retro report --level window",
+      "heldLandings",
+      "heldLandingsOmitted",
+      "RETRO_MAX_HELD_EPISODES",
+      "100",
+      "merge.held-landing:",
+      "held-landings:unreadable",
+      "owning story",
+      "nowMs minus heldSince",
+      "cleared-record ageMs",
+      "wakeQuestionId",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      "merge.held-landing",
+      "merge.held-landing:",
+      "delivery.merge.held-landing.v1",
+      "63",
+      "15",
+      "change shard",
+      "delivery.merge.waiver.v1",
+      "checks",
+      "failureClass",
+      "fixTicket",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: [
+      "merge.waiver-unauthorized",
+      "own-failure-class",
+      "fix-ticket-required",
+      "reason-required",
+      "fix-ticket-listing-unsupported",
+      "no new error row",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: ["merge.held-landing-budget", "1800", "135", "config.value.invalid"],
+  },
+  {
+    page: "doc/spec/features/feature-coordinator-supervision.md",
+    required: [
+      "write-capable command path",
+      "no supervisor",
+      "no coordinator tick",
+      "no loop cycle",
+      "no coordinator.wake",
+      "no lane-session resume",
+      "TDR-0056 C-8",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-autonomous-delivery.md",
+    required: [
+      "write-capable command path",
+      "PR-tail",
+      "merge.held-landing-budget",
+      "q-held-<changeRef>-<headSha12>",
+      "no supervisor",
+      "Mode A",
+      "jaiship status",
+      "board ASKS",
+      "lane brief",
+      "blockers list",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-loop-supervision.md",
+    required: [
+      "no loop-cycle question publication",
+      "no supervisor",
+      "write-capable command path",
+      "does not evaluate",
+      "TDR-0056 C-8",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-event-taxonomy.md",
+    required: [
+      "merge.held-landing",
+      "delivery.merge.held-landing.v1",
+      "merge.held-landing:",
+      "63",
+      "15",
+      "change shard",
+      "delivery.merge.waiver.v1",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-provider-client-seeds.md",
+    required: [
+      "readWorkflowRunEvidence",
+      "workflow-run",
+      "attempt",
+      "MERGE_EVIDENCE_MAX_REQUESTS",
+      "16",
+      "MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET",
+      "9",
+      "MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT",
+      "MERGE_EVIDENCE_ATTEMPT_LIMIT",
+      "workflow-start:",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-blockers.md",
+    required: [
+      "q-held-<changeRef>-<headSha12>",
+      "decision-needed",
+      "audience owner",
+      "resume lane with CI result",
+      "waive with fix ticket as reference",
+      "wait for named fix",
+      "blockers list",
+      "status typed-questions",
+      "board ASKS",
+      "lane brief",
+      "held-question producer",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      "workflow next",
+      "pr completion",
+      "evaluator",
+      "held landing",
+      "write-capable command path",
+      "no loop-cycle question publication",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "PR-tail",
+      "evaluated head",
+      "sourceHeadSha",
+      "lane.ci-wait",
+      "merge.held-landing-budget",
+      "bounded CI wait",
+      "budget wait",
+      "same invocation",
+      "no supervisor",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/merge.md",
+    required: [
+      "--waive ci-green",
+      "--waived-by",
+      "--waive-reason",
+      "--waive-fix-ticket",
+      "merge.held-landing-budget",
+      "held landing",
+      "dry-run",
+      "fix-ticket-listing-unsupported",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/lanes.md",
+    required: [
+      "lanes show",
+      "state held",
+      "held block",
+      "wakeQuestionId",
+      "queue entry",
+      "lease-held",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+    required: [
+      "retro report --level window",
+      "retro collect --level window",
+      "heldLandings",
+      "heldLandingsOmitted",
+      "RETRO_MAX_HELD_EPISODES",
+      "owning story",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m2/commands/board.md",
+    required: ["HELD", "ASKS", "wakeQuestionId", "heldSince", "failureClass"],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    required: [
+      "workflow next",
+      "pr completion",
+      "evaluator",
+      "held landing",
+      "q-held-<changeRef>-<headSha12>",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m4/commands/push.md",
+    required: [
+      "PR-tail",
+      "lane.ci-wait",
+      "merge.held-landing-budget",
+      "bounded CI wait",
+      "budget wait",
+      "no supervisor",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md",
+    required: [
+      "verify gates",
+      "held landing",
+      "q-held-<changeRef>-<headSha12>",
+      "decision-needed",
+      "resume lane with CI result",
+      "waive with fix ticket as reference",
+      "wait for named fix",
+    ],
+  },
+  {
+    page: GH568_CEO_PAGE,
+    required: [
+      "merge.held-landing-budget",
+      "1800 seconds",
+      "q-held-<ref>-<headSha12>",
+      "decision-needed",
+      "resume lane with CI result",
+      "waive with fix ticket as reference",
+      "wait for named fix",
+      "jaiship merge <ref> --waive ci-green",
+      "--waive-fix-ticket",
+      "merge.waiver-unauthorized",
+      "fix-ticket-listing-unsupported",
+      "dry-run",
+      "supervisor or loop cycle",
+    ],
+  },
+];
+
+export const gh568Violations = (
+  rows: readonly Gh568Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH568_SPEC_PAGES, ...GH568_COMMAND_PAGES, GH568_CEO_PAGE].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push(
+      "GH-568 page set is not the declared sixteen spec pages, seven command references and CEO rule",
+    );
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`${row.page}: missing required phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-568 TC-12 the reconciled pages and changeset state the held-landing contract", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the declared pages carry every required phrase", () => {
+    expect(gh568Violations(GH568_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh568Violations(GH568_ROWS.slice(0, -1), pageText).join("\n")).toContain(
+      "is not the declared sixteen spec pages, seven command references and CEO rule",
+    );
+    const failures: string[] = [];
+    for (const row of GH568_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? original.split(phrase).join("") : pageText(page);
+        const found = gh568Violations(GH568_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the GH-568 changeset names the changed packages with a minor release", () => {
+    const text = read(GH568_CHANGESET);
+    for (const packageName of GH568_CHANGED_PACKAGES) {
+      expect(text).toContain(`"${packageName}": minor`);
+    }
   });
 });
 
@@ -6728,6 +7560,698 @@ describe("GH-576 TC-08 the current truth states front-matter resolution and the 
         ),
       ).join("\n"),
     ).toContain("does not name exactly the five fixed-group packages");
+  });
+});
+
+/**
+ * GH-595 TC-06 — the four preflight reconciliation documents state per-check
+ * and per-command `durationMs`, check `disposition`/reuse, the bounded
+ * disposable `.local` cache exception, the lifecycle carve-out, byte-identical
+ * output only without clock and cache, bounded concurrent cost under
+ * `verify.preflight-max-concurrent-commands`, the cold-cache cleared-before-each-sample
+ * KPI, and the unchanged gate/event/policy posture; the five fixed-group
+ * packages sit at minor in the lockstep changeset with a non-empty body.
+ */
+type Gh595Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH595_PAGES = [
+  "doc/spec/features/feature-preflight.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/preflight.md",
+  "doc/spec/features/feature-command-policy.md",
+  "doc/spec/features/feature-config-layer.md",
+] as const;
+
+const GH595_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH595_CHANGESET = ".changeset/gh-595-preflight-check-timing-and-reuse-minor.md";
+
+const GH595_ROWS: readonly Gh595Row[] = [
+  {
+    page: "doc/spec/features/feature-preflight.md",
+    required: [
+      "reuse unchanged passing non-tracker check results from a bounded disposable cache, and report per-check and per-command durations within the 60-second p95 budget",
+      "p95 duration on the reference tree for a 30-phase contract on a cold cache, with `<changeFolder>/.local/preflight-check-cache.json` cleared before each sample (cold-cache cleared-before-each-sample), excluding the cited commands' own runtime: **≤ 60 s**",
+      "A warm run is measured and reported separately and is not part of that cold-cache KPI.",
+      "every cited command runs exactly once under the command policy on a cold or re-run `commands` check and meets its declared expected exit, while a reused `commands` check executes none of its cited commands and reports `durationMs` 0 on the check and on every command record",
+      "cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2), preserving citation order in the report and keeping each command's 120-second bound",
+      "every check report carries an additive non-negative integer `durationMs` and a `disposition` of `re-run` or `reused`",
+      "A pass writes no change artifact byte, with one bounded disposable cache exception.",
+      "the only file the run may write is the bounded disposable git-ignored check cache at `<changeFolder>/.local/preflight-check-cache.json` (at most 8 entries and 65,536 serialized bytes), and a cache read or write failure is non-gating",
+      "The gate runtime appends exactly one `gate.outcome` under the `verify` writer with `gateSet` `change.preflight.v1`, the head SHA and one `{ gateId, verdict, reason }` entry per check",
+      "The run reads the stored contract plus the `.local` cache scratch directory and no other change artifact.",
+      "carves the change folder's tool-written lifecycle files — `events.jsonl` (including `contract.written` and `gate.outcome` appends), the `chg-<ref>-` pm-notes, open-items and handovers stores, `candidates/**`, `readiness-review/**`, `code-review/**`, `.local/**` and any other tool-written report — out of the commands check hash",
+      "any cited command vector naming a change-folder path is never reused",
+      "only without an injected clock and without a cache do identical inputs and injected facts produce byte-identical output",
+      "bounding concurrent command cost to the cap while each child keeps its 120-second per-command bound",
+      "The bounded disposable check cache adds a second staleness surface: reuse is keyed by the check id, that check's document projection and the production input fingerprint over HEAD tree content plus uncommitted working-tree changes outside the change folder",
+      "only passing non-tracker results are reused, and tracker-derived `typed-block` and every miss, error or skipped result are never reused",
+      "The typed `verify.preflight-max-concurrent-commands` key caps cited commands in flight.",
+      "valid domain integer >= 1 else refused `config.value.invalid` at `verify.preflight-max-concurrent-commands` before any check runs, and carries the shipped default 2 under an absent `verify` branch or a partial `verify` declaration",
+      "When `runtime.runCommand` rejects, no worker pulls a further citation, later citations stay uninvoked, citation order and checked counts stay preserved, and the rejection propagates unchanged.",
+      "An invalid declared `verify.preflight-max-concurrent-commands` cap is refused `config.value.invalid` at the command envelope with its registered config kind (never `fallback.internal`), runs zero checks, and records a non-admitting `gate.outcome`",
+      "recorded-outcome step-done admission and the workflow `preflightPassed` guard do not read it as passing",
+      "while the payload keys stay `gateSet`, `headSha` and `gates`",
+      "The walk excludes the resolved live change folder (`<changeFolder>/**`) and `.local/**` scratch per DEC-08",
+      "so lifecycle appends, reports and cache writes never contribute occurrences or `filesRead`",
+      "a warm report equals a fresh re-run at the same inputs including `report.literals` with the populated cache file present",
+    ],
+    stale: [
+      "every cited command runs exactly once under the command policy and meets its declared expected exit",
+      "The run reads one stored contract and nothing else from the change",
+      "No configuration key is added.",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/preflight.md",
+    required: [
+      "It writes no change artifact byte on a pass: no contract, open-items or finding file is written.",
+      "The bounded disposable git-ignored check cache at `<changeFolder>/.local/preflight-check-cache.json` (at most 8 entries and 65,536 serialized bytes) is the only file exception, and cache failures are non-gating.",
+      "Every cited command runs once under the command policy on a cold or re-run `commands` check and meets its declared exit, concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (default 2, preserving citation order, each command keeping its 120-second bound); a reused check executes none and reports `durationMs` 0",
+      "The run reads the stored contract and the `.local` cache scratch directory and no other change artifact",
+      "A cited command is executed exactly once on a cold or re-run `commands` check, through the confined runner",
+      "A reused `commands` check executes none of its cited commands and reports `durationMs` 0 on the check and every command record.",
+      "Cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key before any check runs), preserving citation order in `report.commands` and the `commands` check while each child keeps the 120-second per-command bound.",
+      "Every check report carries additive non-negative integer `durationMs` (0 when no clock is injected or the check is reused) and a `disposition` of `re-run` or `reused`; every reviewer command record carries additive `durationMs` (0 on a reused `commands` check), rendered in the human report.",
+      "Every check reports additive `durationMs` (0 without an injected clock or on a reused check) and `disposition` (`re-run` or `reused`), and a warm report equals the fresh report modulo `disposition` and `durationMs`.",
+      "A warm run equals the fresh run modulo `disposition` and `durationMs` across the whole report.",
+      "carves the tool-written change-folder lifecycle files (`events.jsonl` including `contract.written` and `gate.outcome` appends, the `chg-<ref>-` pm-notes, open-items and handovers stores, `candidates/**`, `readiness-review/**`, `code-review/**`, `.local/**` and any other tool-written report) out of the commands hash",
+      "never reuses a check whose cited command vector names a change-folder path, and re-runs on a missing or corrupt entry; cache failures are non-gating",
+      "`gate.outcome` under the delivered `verify` writer with the delivered `gateSet`/`headSha`/`gates` payload (unchanged, with no duration or cache data)",
+      "No new capsule kind, envelope version or alias is introduced.",
+      "The human report is at most 200 lines and 32 768 UTF-8 bytes",
+      "the 200-line/32,768-byte bounds are unchanged",
+      "Cited commands run concurrently under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key otherwise), each child keeping the 120-second per-command default bound.",
+      "The check cache stays within 8 entries and 65,536 serialized bytes.",
+      "Only without an injected clock and without a cache does identical input produce byte-identical output.",
+      "The literal search excludes the resolved live change folder and `.local/**` scratch/cache per DEC-08, so lifecycle, report and cache files never contribute occurrences or `filesRead`.",
+      "An invalid declared `verify.preflight-max-concurrent-commands` cap is refused `config.value.invalid` at the command envelope with its registered config kind, runs no check, and records a non-admitting `gate.outcome`.",
+      "a rejected `runCommand` stops workers pulling further citations and propagates the rejection unchanged",
+      "warm equals fresh at the same inputs including `report.literals` with the populated cache file present",
+      "whose eight gates each carry verdict `error` and reason `config.value.invalid` while the payload keys stay `gateSet`, `headSha` and `gates`",
+      "recorded-outcome `step done` admission and the workflow `preflightPassed` guard do not read it as passing",
+    ],
+    stale: [
+      "It writes no artifact byte on a pass. The one thing a run records is the non-gating `gate.outcome` capsule event under the `verify` writer.",
+      "The run reads the contract once, checks the byte cap first",
+      "A cited command is executed exactly once, through the confined runner",
+      "Every cited command runs once under the command policy and meets its declared exit | a miss",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-command-policy.md",
+    required: [
+      "an additive optional `durationMs` — a non-negative integer measured around the command, absent on a caller-supplied record, rendered in the preflight human report and preserved with `durationMs` 0 on a record replayed from a reused preflight `commands` check",
+      "The policy facts, allowlist and refusal identities are unchanged; the preflight consumer may run cited commands concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2), preserving citation order in the bundle while each command keeps its 120-second per-command bound.",
+      "Runs each cited command once through the injected runner on a cold or re-run `commands` check, concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` while preserving citation order, reports the bundle with per-command `durationMs`, and executes none on a reused `commands` check.",
+      "it carries an additive optional `durationMs` measured in milliseconds, absent on a caller-supplied record and set to 0 on a record replayed from a reused preflight `commands` check",
+      "The preflight commands check bounds concurrent children by `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key otherwise) while keeping the 120-second per-command bound and citation order; a reused commands check executes none.",
+      "At preflight, cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, default 2), so at most that many children are in flight while each child keeps its 120-second per-command bound; a reused commands check starts none.",
+      "A rejected `runCommand` stops workers pulling further citations and propagates the rejection unchanged, so later citations stay uninvoked.",
+      "An invalid declared preflight concurrency cap `verify.preflight-max-concurrent-commands` is refused `config.value.invalid` at the preflight command envelope with its registered config kind, runs no check, and records a non-admitting `gate.outcome` whose eight gates each carry verdict `error` and reason `config.value.invalid`",
+      "`recordedAdmissionDecision` and the workflow `preflightPassed` guard do not read it as passing",
+    ],
+    stale: [
+      "runs each cited command once through the injected runner and reports the bundle.",
+      "and `CommandReviewerRecord` is the record a run yields.",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "The production catalog declares a typed `verify` branch with four keys:",
+      "| `verify.preflight-max-concurrent-commands` | integer >= 1 (catalog type `number`) | `2` |",
+      "The shipped default is 2 and applies under an absent `verify` branch or a partial `verify` declaration; a declared integer >= 1 is honored.",
+      "A declared value that is not an integer >= 1 (zero, negative or fractional) is refused `config.value.invalid` at `verify.preflight-max-concurrent-commands` before any check runs, and a non-number is refused at the configuration schema layer as `config.value.invalid`.",
+      "Each child keeps its 120-second per-command default bound, and `.jaiship/config.yaml` is unchanged.",
+      "`verify.preflight-max-concurrent-commands` is validated by the preflight run's own integer >= 1 domain check, which refuses `config.value.invalid` at that key before any check runs, while the catalog shape already refuses a non-number.",
+      "At the preflight command envelope an invalid declared cap is refused `config.value.invalid` with its registered config kind (never `fallback.internal`), runs zero checks, and records a non-admitting `gate.outcome`",
+      "so step-done admission and the workflow `preflightPassed` guard do not read it as passing",
+      "a declared non-default valid cap reaches the runtime `maxConcurrentCommands`",
+    ],
+    stale: [
+      "The production catalog declares a typed `verify` branch with three keys:",
+      "rules. A declare-once projection turns a validated declaration into the ordered plan",
+    ],
+  },
+];
+
+export const gh595Violations = (
+  rows: readonly Gh595Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH595_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-595 page set is not the declared four preflight documents");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh595ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH595_CHANGESET}`];
+  const parts = changesetText.split(/^---$/m);
+  const frontmatter = parts[1] ?? "";
+  const body = parts.slice(2).join("---").trim();
+  const parsed = parseYaml(frontmatter) as Record<string, unknown>;
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH595_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH595_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if (body.length === 0) failures.push("the changeset body is empty");
+  return failures;
+};
+
+describe("GH-595 TC-06 the preflight documents state timing, reuse, concurrency and unchanged posture", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the four declared documents carry every required phrase and no stale phrase", () => {
+    expect(GH595_PAGES.length).toBe(4);
+    expect(gh595Violations(GH595_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh595Violations(GH595_ROWS.slice(0, 3), pageText).join("\n")).toContain(
+      "is not the declared four preflight documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH595_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh595Violations(GH595_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH595_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh595Violations(GH595_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the five fixed packages sit at minor in the GH-595 changeset with a non-empty body", () => {
+    const changeset = existsSync(join(ROOT, GH595_CHANGESET)) ? read(GH595_CHANGESET) : undefined;
+    expect(gh595ChangesetViolations(changeset)).toEqual([]);
+    expect(gh595ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh595ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/mcp at minor");
+    expect(
+      gh595ChangesetViolations(
+        `${changeset ?? ""}`.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    const emptyBody = (changeset ?? "").replace(/^---$/m, "---").split(/^---$/m);
+    const emptied = `---${emptyBody[1] ?? ""}---\n`;
+    expect(gh595ChangesetViolations(emptied).join("\n")).toContain("the changeset body is empty");
+  });
+});
+
+/**
+ * GH-591 TC-03 — the three performance-budget documents state the
+ * event-by-runId indexed linear spend join, the load-robust TC-SPEND-011
+ * measurement method (per-fold deterministic event-examination bound on one
+ * instrumented fold plus process CPU-time p95 <= 2 s over 20 uninstrumented
+ * samples at 10 000 records with wall-clock p95 as a non-gated reference) and
+ * the retained budget (p95 <= 500 ms at 1 000 and <= 2 s at 10 000), each page
+ * carries last_updated: 2026-12-19 and links.related_changes including GH-591,
+ * the test header names the method, bounds, timeout and reference load, and the
+ * five-package minor lockstep changeset exists with testkit absent and a
+ * non-empty body.
+ */
+type Gh591Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH591_PAGES = [
+  "doc/spec/features/feature-spend.md",
+  "doc/spec/features/feature-cost-join.md",
+  "doc/spec/nonfunctional.md",
+] as const;
+
+const GH591_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH591_CHANGESET = ".changeset/gh-591-spend-join-linear-and-robust-p95-minor.md";
+const GH591_PERF_TEST = "tests/checks/spend-join-performance.test.ts";
+
+const GH591_ROWS: readonly Gh591Row[] = [
+  {
+    page: "doc/spec/features/feature-spend.md",
+    required: [
+      "Retained reference budget: p95 ≤ 500 ms at 1 000 captured records and ≤ 2 s at 10 000.",
+      "The spend join is an event-by-runId indexed linear join: one `eventsByRunId` index built once in input order before the record loop, with no per-record event scan.",
+      "`tests/checks/spend-join-performance.test.ts` TC-SPEND-011 gates a deterministic event-examination bound on one instrumented fold (≤ 8 x (records + events) = 160 000 numeric-index reads) and process CPU-time p95 ≤ 2 s over 20 uninstrumented samples at 10 000 records via `process.cpuUsage()` (nearest-rank p95, explicit 60 000 ms timeout); wall-clock p95 is a non-gated reference",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-cost-join.md",
+    required: [
+      "The join is linear in the record count and the event count via one `eventsByRunId` index keyed by `runId` built once in input order before the record loop, so each record reads only its own bucket with no per-record event scan.",
+      "`tests/checks/spend-join-performance.test.ts` TC-SPEND-011 gates a deterministic event-examination bound on one instrumented fold (≤ 8 x (records + events) = 160 000 numeric-index reads) and process CPU-time p95 ≤ 2 s over 20 uninstrumented samples at 10 000 records via `process.cpuUsage()` (nearest-rank p95, explicit 60 000 ms timeout), with wall-clock p95 as a non-gated reference; the retained budget (p95 ≤ 500 ms at 1 000 and ≤ 2 s at 10 000) gives the same verdict on an idle host and under concurrent gate-battery load.",
+    ],
+  },
+  {
+    page: "doc/spec/nonfunctional.md",
+    required: [
+      "event-by-runId indexed linear join (one `eventsByRunId` index built once in input order, no per-record event scan): retained budget p95 ≤ 500 ms at 1,000 captured records and ≤ 2 s at 10,000 in the reference environment.",
+      "`tests/checks/spend-join-performance.test.ts` TC-SPEND-011 gates a deterministic event-examination bound on one instrumented fold (≤ 8 x (records + events) = 160 000 numeric-index reads) and process CPU-time p95 ≤ 2 s over 20 uninstrumented samples at 10 000 records via `process.cpuUsage()` (nearest-rank p95, explicit 60 000 ms timeout), with wall-clock p95 as a non-gated reference",
+      "`tests/checks/spend-join-performance.test.ts`, `tests/behaviour/spend-performance.test.ts`, `spend-readonly.test.ts`",
+    ],
+  },
+];
+
+const GH591_HEADER_PHRASES: readonly string[] = [
+  "measured with a load-robust method (TDR-0096; NFR-9)",
+  "Deterministic event-examination bound on one instrumented fold: the event list is wrapped in a numeric-index-counting Proxy whose counter starts at zero for that fold, and the fold must read at most 8 x (records + events) = 160 000 event indices (8 * (10 000 + 10 000)).",
+  "Process CPU-time budget over 20 uninstrumented folds at 10 000 records: no Proxy is applied to the timed folds; each collects process.cpuUsage() and performance.now(), and the nearest-rank p95 at index 18 (ceil(0.95 * 20) - 1) must satisfy process CPU-time p95 <= 2 000 ms (2000 ms budget).",
+  "Wall-clock p95 over the 20 uninstrumented samples is printed as a non-gated reference only; wall clock is never asserted.",
+  "Explicit 60 000 ms timeout for the test.",
+  "Documented concurrent gate-battery reference load: sibling bun test and pnpm typecheck gate batteries on the shared 16-CPU host at load average about 11-23",
+];
+
+const gh591FrontMatterViolations = (page: string, text: string): string[] => {
+  const failures: string[] = [];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+  if (match === null) {
+    failures.push(`${page}: missing YAML front matter`);
+    return failures;
+  }
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    failures.push(`${page}: unparseable YAML front matter`);
+    return failures;
+  }
+  if (parsed.last_updated !== "2026-12-19") {
+    failures.push(`${page}: last_updated is not 2026-12-19`);
+  }
+  const links = parsed.links as Record<string, unknown> | undefined;
+  const related = links?.related_changes;
+  const relatedList = Array.isArray(related) ? related.map((entry) => String(entry)) : [];
+  if (!relatedList.includes("GH-591")) {
+    failures.push(`${page}: links.related_changes does not include GH-591`);
+  }
+  return failures;
+};
+
+export const gh591Violations = (
+  rows: readonly Gh591Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH591_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-591 page set is not the declared three performance-budget documents");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    failures.push(...gh591FrontMatterViolations(row.page, text));
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+/** Strip the leading block-comment framing and normalize whitespace. */
+export const gh591HeaderBody = (text: string): string => {
+  const comment = /^\s*\/\*\*([\s\S]*?)\*\//.exec(text)?.[1] ?? text;
+  const stripped = comment
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*\*\s?/, ""))
+    .join(" ");
+  return flatDocText(stripped);
+};
+
+export const gh591HeaderViolations = (normalizedHeader: string): string[] =>
+  GH591_HEADER_PHRASES.filter((phrase) => !normalizedHeader.includes(flatDocText(phrase))).map(
+    (phrase) => `test header: missing required phrase: ${phrase}`,
+  );
+
+export const gh591ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH591_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH591_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH591_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if ((match[2] ?? "").trim().length === 0) {
+    failures.push("the changeset body is empty");
+  }
+  return failures;
+};
+
+describe("GH-591 TC-03 the performance-budget docs, test header and release boundary are pinned", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the three performance-budget docs state the indexed linear join, method, budget and front matter", () => {
+    expect(gh591Violations(GH591_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh591Violations(GH591_ROWS.slice(0, 2), pageText).join("\n")).toContain(
+      "is not the declared three performance-budget documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH591_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh591Violations(GH591_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      const staleDate = (page: string): string | undefined =>
+        page === row.page
+          ? original.replace("last_updated: 2026-12-19", "last_updated: 2026-12-18")
+          : pageText(page);
+      if (
+        !gh591Violations(GH591_ROWS, staleDate)
+          .join("\n")
+          .includes("last_updated is not 2026-12-19")
+      ) {
+        failures.push(`${row.page}: stale last_updated was not detected`);
+      }
+      const missingChange = (page: string): string | undefined =>
+        page === row.page ? original.replace(/GH-591/g, "GH-000") : pageText(page);
+      if (
+        !gh591Violations(GH591_ROWS, missingChange)
+          .join("\n")
+          .includes("links.related_changes does not include GH-591")
+      ) {
+        failures.push(`${row.page}: missing GH-591 related_changes entry was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the test header names the method, bounds, CPU budget, wall reference, timeout and reference load", () => {
+    const raw = read(GH591_PERF_TEST);
+    const header = gh591HeaderBody(raw);
+    expect(gh591HeaderViolations(header)).toEqual([]);
+    const failures: string[] = [];
+    for (const phrase of GH591_HEADER_PHRASES) {
+      const found = gh591HeaderViolations(withoutPhrase(header, phrase)).join("\n");
+      if (!found.includes(`missing required phrase: ${phrase}`)) {
+        failures.push(`removed header phrase was not detected: ${phrase}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the five fixed packages sit at minor in the GH-591 changeset with testkit absent and a non-empty body", () => {
+    const changeset = existsSync(join(ROOT, GH591_CHANGESET)) ? read(GH591_CHANGESET) : undefined;
+    expect(gh591ChangesetViolations(changeset)).toEqual([]);
+    expect(gh591ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh591ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh591ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    expect(
+      gh591ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/sixth": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    const frontMatter = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(changeset ?? "")?.[0] ?? "";
+    expect(gh591ChangesetViolations(`${frontMatter}\n  \n`).join("\n")).toContain(
+      "the changeset body is empty",
+    );
+    expect(gh591ChangesetViolations("no front matter").join("\n")).toContain(
+      "no parseable front matter",
+    );
+  });
+});
+
+/**
+ * GH-569 TC-04 — feature-commit-primitive.md states the renderer wraps prose at
+ * the line limit and hard-splits a word longer than the line limit at that
+ * limit so no body line overruns it and no token is dropped, with continuation
+ * lines carrying no leading space; the frozen GH-242 required phrases stay
+ * present.
+ */
+type Gh569Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH569_PAGES = ["doc/spec/features/feature-commit-primitive.md"] as const;
+
+const GH569_ROWS: readonly Gh569Row[] = [
+  {
+    page: "doc/spec/features/feature-commit-primitive.md",
+    required: [
+      "wrap prose at the line limit and hard-split a word longer than the line limit at that limit so no body line overruns it and no token is dropped",
+      "with continuation lines carrying no leading space",
+    ],
+  },
+];
+
+export const gh569Violations = (
+  rows: readonly Gh569Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH569_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-569 page set is not the declared renderer spec page");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-569 TC-04 the renderer spec states the hard-split rule", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the renderer spec states the wrap-at-limit and hard-split rule", () => {
+    expect(gh569Violations(GH569_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required phrase fails by name when removed", () => {
+    expect(gh569Violations(GH569_ROWS.slice(1), pageText).join("\n")).toContain(
+      "is not the declared renderer spec page",
+    );
+    const failures: string[] = [];
+    for (const row of GH569_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh569Violations(GH569_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the frozen GH-242 required phrases for feature-commit-primitive.md remain present", () => {
+    const row = rowsOf(read(SPEC)).find((entry) => entry.page === "feature-commit-primitive.md");
+    expect(row).toBeDefined();
+    const text = read("doc/spec/features/feature-commit-primitive.md").toLowerCase();
+    const missing = (row?.required ?? []).filter((phrase) => !text.includes(phrase.toLowerCase()));
+    expect(missing).toEqual([]);
+  });
+});
+
+/**
+ * GH-569 TC-05 — the release changeset places exactly the five fixed-group
+ * packages at minor, names no testkit entry and carries a non-empty body.
+ */
+const GH569_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH569_CHANGESET = ".changeset/gh-569-message-renderer-hard-split-minor.md";
+
+export const gh569ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH569_CHANGESET}`];
+  const parts = changesetText.split(/^---$/m);
+  if (parts.length < 3) {
+    return ["the changeset does not have a frontmatter and body delimiter"];
+  }
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(parts[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    return ["the changeset frontmatter does not parse"];
+  }
+  const body = parts.slice(2).join("---").trim();
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH569_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH569_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if (body.length === 0) failures.push("the changeset body is empty");
+  return failures;
+};
+
+describe("GH-569 TC-05 the five-package minor changeset shape is pinned", () => {
+  test("the five fixed packages sit at minor with a non-empty body and testkit absent", () => {
+    const changeset = existsSync(join(ROOT, GH569_CHANGESET)) ? read(GH569_CHANGESET) : undefined;
+    expect(gh569ChangesetViolations(changeset)).toEqual([]);
+    expect(gh569ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh569ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/mcp at minor");
+    expect(
+      gh569ChangesetViolations(
+        `${changeset ?? ""}`.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    expect(
+      gh569ChangesetViolations(`${changeset ?? ""}`.replace(/\n---\n[\s\S]*$/, "\n---\n")).join(
+        "\n",
+      ),
+    ).toContain("the changeset body is empty");
   });
 });
 

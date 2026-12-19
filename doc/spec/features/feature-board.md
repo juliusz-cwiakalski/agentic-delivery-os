@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-BOARD
 status: Current
 created: 2026-11-16
-last_updated: 2026-12-10
+last_updated: 2026-12-17
 owners: ["engineering"]
 service: delivery-os
-summary: "The read-only `board` command and its bounded delivery.board.v1 payload: the delivered four sections (active lanes, open gates, owner asks, parked work) plus the additive actions section, in declared order from the one shared delivery.status-facts.v1 bundle, the repository's own action registry, and the shipped lane/phase fold; the preserved owner-gate SLA as the gates section; the additive optional lane-row worktree path and `behind` fact, contributed by a (repository, ref)-keyed join over the newest dispatch lane record and a bounded lane-sync family read that never mints rows; repository selection (invoking checkout, `--clone <cloneKey>` with `--project` as its per-command alias, `--all`) over the managed set with the 128-included-repository cap and counted overflow; `--product` refused because the board is never product-scoped; the additive `repositories[]`, `stateSource`, `scope`, `selection`, `ownerHold`, and `omittedBySection` members; per-section row identity, ordering, bounds, and the declared byte-guard drop order; the deterministic five-section human screen; exit `0`/`1`/`2` with `board.repository-unknown`, `board.state-unavailable`, the delivered collector family, and `fallback.invocation`; the read-only carve-out for the idempotent owner-gate decision record; and the mount as the 21st prompt-required family."
+summary: "The read-only `board` command and its bounded delivery.board.v1 payload: the delivered four sections (active lanes, open gates, owner asks, parked work) plus the additive HELD held-landing and ACTIONS sections, in declared order from the one shared delivery.status-facts.v1 bundle, the repository's own action registry, its merge held-landing records, and the shipped lane/phase fold; the preserved owner-gate SLA as the gates section; the additive optional lane-row worktree path and `behind` fact, contributed by a (repository, ref)-keyed join over the newest dispatch lane record and a bounded lane-sync family read that never mints rows; repository selection (invoking checkout, `--clone <cloneKey>` with `--project` as its per-command alias, `--all`) over the managed set with the 128-included-repository cap and counted overflow; `--product` refused because the board is never product-scoped; the additive `repositories[]`, `stateSource`, `scope`, `selection`, `ownerHold`, and `omittedBySection` members; per-section row identity, ordering, bounds, and the declared byte-guard drop order; the deterministic six-section human screen; exit `0`/`1`/`2` with `board.repository-unknown`, `board.state-unavailable`, the delivered collector family, and `fallback.invocation`; the read-only carve-out for the idempotent owner-gate decision record; and the mount as the 21st prompt-required family."
 links:
-  related_changes: ["GH-229", "GH-237", "GH-230", "GH-288", "GH-294", "GH-309", "GH-297", "GH-296", "GH-287", "GH-295", "GH-404", "GH-412", "GH-413", "GH-437"]
+  related_changes: ["GH-229", "GH-237", "GH-230", "GH-288", "GH-294", "GH-309", "GH-297", "GH-296", "GH-287", "GH-295", "GH-404", "GH-412", "GH-413", "GH-437", "GH-568"]
   related_decisions: ["PDR-0003", "ODR-0004"]
   contracts:
     - "packages/core/src/contracts/owner-gate-sla.ts"
@@ -20,9 +20,9 @@ links:
 
 ## Overview
 
-`board` is the owner's and coordinator's one-screen fleet view. One invocation renders the declared sections in fixed order — `LANES`, `GATES`, `ASKS`, `ACTIONS`, `PARKED` — covering the active lanes, the open owner gates with their SLA posture, the open owner questions with their drawn defaults, the open retro improvement obligations with their aging state (GH-287), and the parked lanes with their reason and expiry. Every row names its repository key, its ref, and its owner, so several checkouts never blend into one another. The delivered four sections keep their order, caps, and semantics; `ACTIONS` is additive under the kept `delivery.board.v1` identity.
+`board` is the owner's and coordinator's one-screen fleet view. One invocation renders the declared sections in fixed order — `LANES`, `HELD`, `GATES`, `ASKS`, `ACTIONS`, `PARKED` — covering the active lanes, the active held-landing episodes, the open owner gates with their SLA posture, the open owner questions with their drawn defaults, the open retro improvement obligations with their aging state (GH-287), and the parked lanes with their reason and expiry. Every row names its repository key, its ref, and its owner, so several checkouts never blend into one another. The delivered four sections keep their order, caps, and semantics; `HELD` and `ACTIONS` are additive under the kept `delivery.board.v1` identity.
 
-The board reads from one named shared state source plus the repository's own action registry. `GATES`, `ASKS`, and `PARKED` read the same per-repository status facts (`delivery.status-facts.v1`) that `collectStatusFacts` composes for `status` and `brief` — tracker work items, the blocker ledger, and the park projection — and the payload names that source as `stateSource: "delivery.status-facts.v1"`. `LANES` reads the shipped lane/phase state, declared as the `lanes` collector in the payload's per-repository collector evidence. `ACTIONS` reads the repository's own action registry through one bounded read, declared as the `actions` collector in the same evidence. The same `stateSource` identity is carried additively on the `status` and `brief` payloads, so "board, brief, and status share one state source" is a runtime equality across three payloads, not a prose claim.
+The board reads from one named shared state source plus the repository's own action registry. `GATES`, `ASKS`, and `PARKED` read the same per-repository status facts (`delivery.status-facts.v1`) that `collectStatusFacts` composes for `status` and `brief` — tracker work items, the blocker ledger, and the park projection — and the payload names that source as `stateSource: "delivery.status-facts.v1"`. `LANES` reads the shipped lane/phase state, declared as the `lanes` collector in the payload's per-repository collector evidence. `HELD` reads the repository's own `merge.held-landing:` records through the per-repository state scope and declares no separate collector. `ACTIONS` reads the repository's own action registry through one bounded read, declared as the `actions` collector in the same evidence. The same `stateSource` identity is carried additively on the `status` and `brief` payloads, so "board, brief, and status share one state source" is a runtime equality across three payloads, not a prose claim.
 
 Repository scope is repository-keyed and never product-scoped. The default is the invoking checkout; `--clone <cloneKey>` narrows to one managed repository (`--project` is its permanent per-command alias); `--all` spans every managed repository on the host, bounded to 128 included repositories with the overflow counted. `--product` is refused, so the board never enumerates a product. The delivered owner-gate SLA is preserved verbatim as the gates section: the same collector mapping, 24 h escalation and 72 h default-on-expiry with `>=` boundaries, the PDR-0003 two-row policy map, waiver recording, ranking, gate cap, and append-only idempotent decision record ([Owner-Gate SLA](feature-owner-gate-sla.md)).
 
@@ -68,14 +68,17 @@ The screen and the payload carry the same declared sections in the same declared
 | Order | Section | Population | Row identity |
 |---:|---|---|---|
 | 1 | `LANES` | Active lanes only: the shipped fold's `delivering` and `failed` lanes | `(repository, ref)` |
-| 2 | `GATES` | The delivered open owner-gate population with its SLA posture | `(repository, id)` |
-| 3 | `ASKS` | Open `owner`-audience typed questions with their drawn default | `(repository, id)` |
-| 4 | `ACTIONS` | Open retro improvement actions with owner, level, age, aging state, and window count/limit (GH-287) | `(repository, actionId)` |
-| 5 | `PARKED` | Open lane park episodes with reason and `until` | `(repository, ref)` |
+| 2 | `HELD` | Active held-landing episodes from `merge.held-landing` records with `status: held` (GH-568) | `(repository, ref)` |
+| 3 | `GATES` | The delivered open owner-gate population with its SLA posture | `(repository, id)` |
+| 4 | `ASKS` | Open `owner`-audience typed questions with their drawn default | `(repository, id)` |
+| 5 | `ACTIONS` | Open retro improvement actions with owner, level, age, aging state, and window count/limit (GH-287) | `(repository, actionId)` |
+| 6 | `PARKED` | Open lane park episodes with reason and `until` | `(repository, ref)` |
 
 Every row names its repository key, its ref (or the source's declared absence), and its owner. Within each array the order is repository key ascending, then the section's declared rank or ref order; no collector, provider, filesystem, or host-index return order influences a rendered order. Every identity is unique within its array, so two repositories holding the same ref produce two distinct rows.
 
 **Lanes.** An active-lane row carries `repository`, `ref`, `laneId`, `state` (`delivering` or `failed`), `phase`, optional `phaseUnknownReason`, `holder`, optional `leaseId`, optional `reason`, `owner`, `ownerSource: "lane-lease-holder"`, one additive optional `worktreePath`, and one additive optional `behind`. `phase` is the one phase-state entry the shipped fold reports in progress (`completed: null`); when several entries are open, the open entry latest in the canonical lifecycle order is reported. No phase record yields `phase: null` with `phaseUnknownReason: "phase-unrecorded"`; a record whose entries are all completed yields `phase: null` with `"phases-complete"`. `holder` is the recorded live lease holder, or `null`; the row's `owner` equals that holder. Neither value is inferred. A lane's `worktreePath` comes from a `(repository, ref)`-keyed join over each repository's own newest `dispatch.lane` record: every record's origin repository identity is re-keyed onto the board's repository key before projection, the newest record for the pair decides (a newer record with no worktree path removes the value rather than leaving a stale one), the join contributes a path to a row that already exists and never mints a row, and a lane with no worktree context (the disable-worktrees shape) renders byte-identically to a row with no worktree member. `behind` is the same advisory comparison `lanes` and `dispatch status` carry — `true` when the lane's branch does not contain the base head its newest sync record fetched (and otherwise the local head of the lane record's `baseRef`), present exactly when computable, computed with at most one bounded lane-sync family read per answer and at most two bounded local read-only git invocations per lane, with zero network calls and no append. It carries no merge authority, and a row whose fact is absent renders byte-identically. Idle, waiting, parked, merge-ready, and in-review lanes are not board rows; `lanes list` remains the complete lane surface ([Scheduling Engine](feature-scheduling-engine.md)).
+
+**Held.** The additive `HELD` section renders immediately after `LANES` and carries one row per active `merge.held-landing` episode: `repository`, `ref`, `state: "held"`, `headSha`, `heldSince`, `ageMs`, `budgetSeconds`, bounded `failingChecks`, `failureClass`, and optional `wakeQuestionId` when the budget wake question was appended. The edge reads the repository's own ledger once, keeps the newest record per change ref and projects only `status: "held"` records, so a cleared episode leaves the section. The edge supplies these repository-local `heldLandings` facts to the projector, and the section is capped at 8 rows per repository (`BOARD_MAX_HELD`) with dropped rows counted in `omittedBySection.held` (no top-level `heldLandingsOmitted` member exists); it participates in the declared drop order as a drop slot after `lanes` and before `gates`. Held-landing rows derive from `merge.held-landing:`, not from queue-entry state: a queue entry in state `held` (an unmet dependency or scheduling hold) or the idle reason `lease-held` is not a board `HELD` row, and the board's `LANES` population stays the active `delivering` and `failed` lanes.
 
 **Gates.** A gate row extends the delivered gate record — `id`, `kind`, `ref`, `age`, optional `ageUnknownReason`, `slaState`, `default`, `waivedBy` — with `repository`, `condition` (`<kind>:<slaState>`), `owner`, and `ownerSource`. The owner is the recorded waiver authorizer for a `waiver` gate and the owner audience for an `owner-review` gate; `ownerSource` names which. The gates section carries the delivered SLA semantics unchanged; see [Owner-Gate SLA](feature-owner-gate-sla.md) for the mechanism.
 
@@ -87,7 +90,7 @@ Every row names its repository key, its ref (or the source's declared absence), 
 
 `stateSource` is the declared identity token `delivery.status-facts.v1`. It names the per-repository status facts that `collectStatusFacts` composes: `status` aggregates them, `brief` re-projects them, and the board's gates, asks, and parked sections read them. The value is identical on all three payloads, so a consumer can assert the shared-source claim from payload data.
 
-The board's lanes read is not part of that bundle: it is the shipped lane/queue fold, which reads the same per-repository state layer and is named per included repository in `collectors[]` as `{ collector: "lanes", outcome: "available", repository }`. The tracker read appears beside it as `{ collector: "tracker", ... }`. No section reads a source outside the shared bundle plus the shipped lane/phase fold, and the board declares no parallel state vocabulary, second state layer, or duplicate tracker read model.
+The board's lanes and held sections read outside that bundle: lanes come from the shipped lane/queue fold, named per included repository in `collectors[]` as `{ collector: "lanes", outcome: "available", repository }`, and the `HELD` section reads that repository's own `merge.held-landing:` records through the per-repository state scope. The tracker read appears beside them as `{ collector: "tracker", ... }`. No section reads a source outside the shared bundle, the shipped lane/phase fold, and the repository's merge held-landing records, and the board declares no parallel state vocabulary, second state layer, or duplicate tracker read model.
 
 The product-scoped `status --product <productKey>` form is a different payload and carries no `stateSource`; only the repository-scoped digest, the brief, and the board carry the identity.
 
@@ -127,6 +130,7 @@ board.data = {
   selection: "current" | "project" | "all",
   repositories: ["<cloneKey>", ...],
   lanes:   [{ repository, ref, laneId, state, phase, phaseUnknownReason?, holder, leaseId?, reason?, owner, ownerSource, worktreePath?, behind? }],
+  held:    [{ repository, ref, state: "held", headSha, heldSince, ageMs, budgetSeconds, failingChecks, failureClass, wakeQuestionId? }],
   gates:   [{ repository, id, kind, ref, age, ageUnknownReason?, slaState, default, waivedBy, condition, owner, ownerSource }],
   asks:    [{ repository, id, type, ref, lane, question, askedAt, age, status, owner, ownerSource, drawnDefault, defaultState }],
   actions: [{ repository, actionId, owner, level, age, agingState, window, windowOpenCount, windowLimit }],
@@ -136,7 +140,7 @@ board.data = {
   stateSource: "delivery.status-facts.v1",
   truncated: boolean,
   omitted: number,
-  omittedBySection: { repositories, lanes, gates, asks, actions, parked }
+  omittedBySection: { repositories, lanes, held, gates, asks, actions, parked }
 }
 ```
 
@@ -150,6 +154,8 @@ The human screen is deterministic, TTY-independent, ANSI-free, and takes its bin
 <binary> board  audience=owner  scope=repository  selection=all  repositories=2  collectors=tracker:available,lanes:available,...
 LANES
 <repository>  <ref>  state=<state>  phase=<phase|phaseUnknownReason|null>  holder=<holder|null>
+HELD
+<repository>  <ref>  state=held  head=<headSha>  heldSince=<instant>  age=<age>  budget=<seconds>s  class=<failureClass>  checks=<a,b|null>
 GATES
 <repository>  <id>  <kind>  <ref>  age=<age>  sla=<state>  default=<default|null>  waivedBy=<principal|null>  owner=<owner|null>  cond=<kind>:<slaState>
 ASKS
@@ -168,6 +174,7 @@ An empty board or the `unbound` scope renders `<binary> board  observed-empty  s
 |---|---|
 | Gates per repository | 8 (delivered `BOARD_MAX_GATES`) |
 | Lanes per repository | 20 (`BOARD_MAX_LANES`) |
+| Held landings per repository | 8 (`BOARD_MAX_HELD`) |
 | Asks per repository | 8 (`BOARD_MAX_ASKS`) |
 | Actions per repository | 8 (`BOARD_MAX_ACTIONS`) |
 | Parked rows per repository | 8 (`BOARD_MAX_PARKED`) |
@@ -175,10 +182,10 @@ An empty board or the `unbound` scope renders `<binary> board  observed-empty  s
 | Serialized `data` | 65 536 UTF-8 bytes |
 | Human screen | 24 lines / 4 096 UTF-8 bytes |
 | Human row line | 400 UTF-8 bytes |
-| Human rows per section | lanes 6, gates 6, asks 4, actions 6, parked 3 |
+| Human rows per section | lanes 6, held 4, gates 6, asks 4, actions 6, parked 3 |
 | Field caps | id/kind/ref/question 160, owner/waivedBy/reason 120, phase 60, until 40 characters |
 
-Every cap drop increments `omitted` and its `omittedBySection` counter and sets `truncated`. The payload byte guard drops rows tail-first in the fixed order `parked` → `asks` → `actions` → `lanes` → `gates`; the repository list and collector evidence are never dropped by it. The human renderer applies the same drop order when it must drop lines to stay inside the line and byte bounds, and records the drops in the section's `+N more` marker. No drop is silent, and the repository cap is counted in `omittedBySection.repositories` rather than hidden.
+Every cap drop increments `omitted` and its `omittedBySection` counter and sets `truncated`. The payload byte guard drops rows tail-first in the fixed order `parked` → `asks` → `actions` → `lanes` → `held` → `gates`; the repository list and collector evidence are never dropped by it. The human renderer applies the same drop order when it must drop lines to stay inside the line and byte bounds, and records the drops in the section's `+N more` marker. No drop is silent, and the repository cap is counted in `omittedBySection.repositories` rather than hidden.
 
 ### Exit projection and error identities
 
@@ -232,7 +239,7 @@ counted. See [Retro Action Registry](feature-retro-action-registry.md).
 ### Data flow
 
 1. The edge resolves the selection: the invoking checkout only, one requested key, or the managed set reduced to the retained 128-key subset. The default form reads no host index.
-2. For each included repository, the edge reads the shared status facts, the lane/phase state, that repository's own dispatch lanes for the worktree-path join, the open park episodes, one bounded action-registry read, and — only when a gate is default-eligible — the verified decision history.
+2. For each included repository, the edge reads the shared status facts, the lane/phase state, that repository's own dispatch lanes for the worktree-path join, the open park episodes, one bounded action-registry read, the repository's held-landing records for the `HELD` section, and — only when a gate is default-eligible — the verified decision history.
 3. The pure projector evaluates the delivered SLA per repository, projects the declared sections with the drawn-default join over the post-append decision set, accounts for every cap and clamp, and applies the machine byte guard.
 4. The edge appends at most one decision per newly defaulted gate per repository, idempotently.
 5. The CLI edge renders the human screen or the standard envelope and projects the exit code from the classified outcome.

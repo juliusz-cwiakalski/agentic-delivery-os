@@ -978,7 +978,7 @@ export const ERROR_TABLE = [
     retryable: false,
     consequence: "not_landed",
     remediationHint:
-      "Declare the override with an authorizer authorized for the gate class, then retry; no waiver was recorded.",
+      "Declare an owner-gate override with an authorizer authorized for the gate class, or a ci-green waiver for a non-own failure class (systemic, flaky, or infrastructure) with a resolvable principal, non-empty reason and fix-ticket listing, then retry; no waiver was recorded.",
     projectionClass: "user-validation",
     summary: "The declared waiver authorizer is not authorized for the gate class.",
   },

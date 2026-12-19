@@ -9,6 +9,11 @@ import {
   type LanesCommandRuntime,
 } from "../../packages/cli/src/commands/lanes";
 import {
+  MERGE_HELD_LANDING_RECORD_KIND,
+  MERGE_HELD_LANDING_SCHEMA,
+  QUEUE_ENTRY_STATES,
+  QUEUE_LANE_IDLE_REASONS,
+  QUEUE_LANE_STATES,
   QUEUE_LANES_SCHEMA_VERSION,
   type DaemonLaneRecord,
   type QueueLanesData,
@@ -186,6 +191,7 @@ describe("TC-LANES-006 lanes reads are bounded and truthfully empty", () => {
       idle: 0,
       parked: 0,
       failed: 0,
+      held: 0,
     });
     expect(envelope.data.lanes).toEqual([]);
     expect(envelope.data.degraded).toEqual(["daemon-unreachable"]);
@@ -273,5 +279,123 @@ describe("GH-412 the behind join on lanes", () => {
     expect(data.lanes[0]?.behind).toBe(true);
     const human = renderLanesHuman(data);
     expect(human).toContain("behind=true");
+  });
+});
+
+describe("GH-568 lanes held landing projection", () => {
+  const heldRecord = (changeRef: string, overrides: Record<string, unknown> = {}) => ({
+    schema: MERGE_HELD_LANDING_SCHEMA,
+    changeRef,
+    headSha: "d".repeat(40),
+    heldSince: "2026-12-16T10:00:00.000Z",
+    observedAt: "2026-12-16T10:00:00.000Z",
+    ageMs: 60_000,
+    budgetSeconds: 1800,
+    failingChecks: ["CI / test"],
+    failureClass: "systemic",
+    classificationBasis: "observed",
+    status: "held",
+    recordedAt: "2026-12-16T10:00:00.000Z",
+    wake: { questionId: "q-held-GH-323-dddddddddddd", wokenAt: "2026-12-16T10:30:00.000Z" },
+    ...overrides,
+  });
+
+  const scheduleForHeld = () => {
+    const input = laneFacts();
+    const facts = {
+      ...input.facts,
+      close: { ...input.facts.close, "GH-323": "merge-ready" as const },
+    };
+    return { input, schedule: computeQueueSchedule(facts, { next: 20 }) };
+  };
+
+  test("overrides merge-ready to held, preserves precedence, counts only held lanes and renders detail", () => {
+    const { input, schedule } = scheduleForHeld();
+    const baseline = foldLanes({
+      schedule,
+      economics: input.economics,
+      degraded: input.degraded,
+    });
+    const heldLandings = {
+      "GH-320": heldRecord("GH-320"),
+      "GH-321": heldRecord("GH-321"),
+      "GH-322": heldRecord("GH-322"),
+      "GH-323": heldRecord("GH-323"),
+    };
+    const folded = foldLanes({
+      schedule,
+      economics: input.economics,
+      degraded: input.degraded,
+      heldLandings,
+    });
+    const byRef = (ref: string) => folded.lanes.find((lane) => lane.ref === ref);
+    expect(byRef("GH-320")?.state).toBe("delivering");
+    expect(byRef("GH-321")?.state).toBe("parked");
+    expect(byRef("GH-322")?.state).toBe("failed");
+    expect(byRef("GH-323")?.state).toBe("held");
+    expect(byRef("GH-323")?.held).toMatchObject({
+      headSha: "d".repeat(40),
+      heldSince: "2026-12-16T10:00:00.000Z",
+      ageMs: 60_000,
+      budgetSeconds: 1800,
+      failingChecks: ["CI / test"],
+      failureClass: "systemic",
+      wakeQuestionId: "q-held-GH-323-dddddddddddd",
+    });
+    expect(folded.counts.held).toBe(1);
+    expect(renderLanesHuman(folded)).toContain("GH-323 held");
+    expect(renderLanesHuman(folded)).toContain("class=systemic");
+    expect(renderLanesHuman(baseline)).not.toContain("class=");
+    // A cleared record returns the lane to its prior state.
+    const cleared = foldLanes({
+      schedule,
+      economics: input.economics,
+      degraded: input.degraded,
+      heldLandings: { ...heldLandings, "GH-323": heldRecord("GH-323", { status: "cleared" }) },
+    });
+    expect(cleared.lanes.find((lane) => lane.ref === "GH-323")?.state).toBe("merge-ready");
+    expect(cleared.counts.held).toBe(0);
+  });
+
+  test("the real lanes edge reads latest held records with live age from the injected clock", async () => {
+    const harness = createQueueEdgeHarness("lanes-held-wiring");
+    try {
+      expect((await harness.run(["queue", "add", "GH-310", "--json"])).exitCode).toBe(0);
+      const store = harness.composition.store;
+      const fence = store.acquireFence("seed-held-lane", "GH-310");
+      expect(fence.ok).toBe(true);
+      if (!fence.ok) return;
+      try {
+        const appended = store.append(fence.value.handle, {
+          kind: MERGE_HELD_LANDING_RECORD_KIND,
+          recordKey: "merge.held-landing:GH-310",
+          workItemRef: "GH-310",
+          payload: heldRecord("GH-310", {
+            headSha: "f".repeat(40),
+            heldSince: "2026-11-07T09:58:00Z",
+            ageMs: 0,
+          }),
+        });
+        expect(appended.ok).toBe(true);
+      } finally {
+        store.releaseFence(fence.value.handle);
+      }
+      const shown = await harness.run(["lanes", "show", "GH-310", "--json"]);
+      expect(shown.exitCode).toBe(0);
+      const data = JSON.parse(shown.stdout).data as QueueLanesData;
+      const lane = data.lanes[0];
+      expect(lane?.state).toBe("held");
+      expect(lane?.held?.ageMs).toBe(120_000);
+      expect(data.counts.held).toBe(1);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("keeps the closed lane vocabulary and queue-entry/lease-held meanings distinct", () => {
+    expect([...QUEUE_LANE_STATES]).toContain("held");
+    expect(QUEUE_LANE_STATES).toHaveLength(7);
+    expect([...QUEUE_ENTRY_STATES]).toContain("held");
+    expect([...QUEUE_LANE_IDLE_REASONS]).toContain("lease-held");
   });
 });

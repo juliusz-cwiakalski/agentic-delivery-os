@@ -590,6 +590,93 @@ describe("GH-519 AC-01/AC-02 the PM seat declares the edit boundary and the perm
   });
 });
 
+describe("GH-541 TC-11 the PM seat refuses source, dot-env and git fetch prefixes without a broad source deny", () => {
+  test("declares the source *, . * and git fetch* denies and no broad substring source deny", () => {
+    const declared = declaredShellRules();
+    for (const resource of ["source *", ". *", "git fetch*"]) {
+      expect(
+        declared.some((entry) => entry.resource === resource && entry.effect === "deny"),
+        resource,
+      ).toBe(true);
+    }
+    expect(
+      declared.filter(
+        (entry) =>
+          entry.effect === "deny" &&
+          entry.resource.startsWith("*") &&
+          entry.resource.includes("source"),
+      ),
+    ).toEqual([]);
+    expect(
+      declared.some((entry) => entry.effect === "deny" && entry.resource.includes("resource")),
+    ).toBe(false);
+  });
+
+  test("the golden expectedRules match the declaration and the 14 ordered edit rules stay unchanged", () => {
+    expect(declaredRules().map(key)).toEqual(goldenPm().expectedRules.map(key));
+    const editRules = declaredRules().filter((rule) => rule.action === "edit");
+    expect(editRules).toHaveLength(14);
+    const firstDeny = editRules.findIndex((rule) => rule.effect === "deny");
+    expect(firstDeny).toBe(EDIT_ALLOWED_ROOTS.length * 2);
+    expect(editRules.slice(0, firstDeny).every((rule) => rule.effect === "allow")).toBe(true);
+    expect(editRules.slice(firstDeny).every((rule) => rule.effect === "deny")).toBe(true);
+  });
+
+  test("shellVerdict denies direct source/dot-env/git fetch while a chained source segment matches no rule", () => {
+    for (const command of [
+      "source /path/env.sh",
+      "source env.sh",
+      ". /path/env.sh",
+      ". env.sh",
+      "git fetch origin",
+    ]) {
+      expect(shellVerdict(command), command).toBe("deny");
+    }
+    expect(shellVerdict("cd x && source env.sh")).toBeUndefined();
+  });
+
+  test("lifecycle commands stay allowed, including jaiship * arguments carrying source or resource", () => {
+    for (const command of [
+      "jaiship workflow next GH-541",
+      "jaiship commit GH-541 --from-phase PH-04",
+      'jaiship blockers publish GH-541 "refused source env.sh" --owner pm --due PH-05',
+      'jaiship decisions record GH-541 --reason "resource policy"',
+      'jaiship state repair-open-items GH-541 --note "source env.sh" --role pm',
+    ]) {
+      expect(shellVerdict(command), command).toBe("allow");
+    }
+  });
+
+  test("the pm prompt body names the refused prefixes and keeps the role-boundary not-a-sandbox wording", () => {
+    const body = splitFrontmatter(readFileSync(join(ROOT, PM_PATH), "utf8")).body;
+    expect(body).toContain("role boundary, not a sandbox");
+    for (const token of [
+      "`source`",
+      "`.` env-file prefix",
+      "`jaiship merge`",
+      "`closeout`",
+      "`dispatch`",
+      "`loop`",
+      "`git push`",
+      "`git commit`",
+      "`git add`",
+      "`git merge`",
+      "`git reset`",
+      "`git fetch`",
+      "`pnpm`",
+      "`npm`",
+      "`bun`",
+      "`node`",
+      "`make`",
+      "`scripts/`",
+      "`sleep`",
+    ]) {
+      expect(body, token).toContain(token);
+    }
+    expect(body).toContain("summary, reason or note argument carries `source ` or `resource `");
+  });
+});
+
 /** The three unattended delivery seats that deny the question tool at the seat. */
 const UNATTENDED_SEATS = ["pm", "coder", "contract-author"] as const;
 
@@ -627,18 +714,18 @@ describe("GH-527 AC-01 the unattended delivery seats deny the question tool", ()
 
   test("pm preserves every delivered rule and appends the question deny last", () => {
     const rules = declaredRules();
-    expect(rules).toHaveLength(79);
+    expect(rules).toHaveLength(82);
     expect(rules.at(-1)).toEqual({ action: "question", resource: "*", effect: "deny" });
     const base = rules.slice(0, -1);
-    expect(base).toHaveLength(78);
+    expect(base).toHaveLength(81);
     expect(base.some((rule) => rule.action === "question")).toBe(false);
-    expect(base.filter((rule) => rule.action === "shell")).toHaveLength(63);
+    expect(base.filter((rule) => rule.action === "shell")).toHaveLength(66);
     expect(base.filter((rule) => rule.action === "edit")).toHaveLength(14);
     expect(base.filter((rule) => rule.action === "github*")).toHaveLength(1);
     const pm = goldenPm();
-    expect(pm.permission).toHaveLength(78);
+    expect(pm.permission).toHaveLength(81);
     expect(pm.permission.at(-1)).toEqual(["question", "*", "deny"]);
-    expect(pm.expectedRules).toHaveLength(79);
+    expect(pm.expectedRules).toHaveLength(82);
     expect(pm.expectedRules.at(-1)).toEqual({ action: "question", resource: "*", effect: "deny" });
     expect(rules.map(key)).toEqual(pm.expectedRules.map(key));
   });

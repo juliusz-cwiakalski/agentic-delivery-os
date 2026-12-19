@@ -1,0 +1,84 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-591
+branch: fix/GH-591/spend-join-p95-load-robust
+contract_revision: 28
+round: 2
+reader: reviewer
+round_1_report: code-review/review-iter-1.yaml
+reviewed_head: c46f6250217d7d68bfca34f19939cbebd9263a97
+merge_base: 9ac2460e1d50a77bc945fa6720bd9240694965f0
+status: PASS
+round_verdict: pass
+round_basis: >-
+  Round 2 is not earned by a material finding (round 1 carried none). It runs on
+  the PM's recorded allowance, commit c46f62502, capsule sequence 119 (artifact
+  "ceiling-raised"), whose stated purpose is to let a verdict close the coder's
+  resolution of RFIND-10; only a verdict closes a resolved finding. The reviewer
+  asked first: `review rounds allowed GH-591 --reader reviewer --round 2` answered
+  allowed=no before the allowance was recorded.
+summary: >-
+  Round 2 reviews the remediation delta since the round-1 verdict commit
+  324153c2f. Outside the change folder only commit 20f5b4b06 changed, and its
+  diff is the Biome formatting of tests/checks/spend-join-performance.test.ts and
+  tests/checks/doc-conformance.test.ts, equal to the Biome diff produced in round
+  1 and identical to the round-1 files ignoring whitespace and commas. On the
+  reviewed head pnpm format:check exits 0 and the three cited suites are green,
+  the lifecycle gates record at c160b15dc (an identical product tree) passes all
+  eight gates with 16866 of 16866 tests, and contract revision 28 changes only the
+  revision and PROOF-04 requiredForMerge, true to false. RFIND-10's resolution is
+  adequate, this verdict closes it, and no finding is raised or left open.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+plan_status: ALL_STEPS_DONE
+plan_gaps: []
+test_coverage_gaps: []
+next_step: PROCEED
+findings: []
+verdict_commit: ee46cae4f65ae7ebf9bbc5e573280c9275b6d74d
+verdict_landing: >-
+  The verdict command appended one event, capsule sequence 120 (RFIND-10
+  closed, carrying the coder's note). The round-2 review.verdict identity was
+  already present as the recorded allowance at sequence 119, so the verdict
+  itself replayed idempotently; the command reported roundEarned=false because
+  no material finding earned the round, the allowance being the PM's recorded
+  reason.
+closed_by_this_verdict:
+  - RFIND-10
+criteria:
+  AC-01: "ESTABLISHED - PROOF-01 candidate PASS at c160b15dc (evidence 82d1b09b, body available); reviewer rerun on the reviewed head: 1 pass, examinations 20000/160000, CPU-time p95 27.43 ms, wall-clock p95 14.52 ms reference."
+  AC-02: "ESTABLISHED - PROOF-02 candidate PASS at c160b15dc (128 pass, evidence 4dd8de1c, body available); reviewer rerun 128 pass."
+  AC-03: "ESTABLISHED - PROOF-03 candidate PASS at c160b15dc (2 pass, evidence fc606ece, body available); reviewer rerun 2 pass; packages/core/src/domain/spend-join.ts is unchanged since round 1."
+  AC-04: "ESTABLISHED by the lifecycle gates record at c160b15dc (capsule sequence 116): tests, lint, format, typecheck, boundaries, prompt-conformance, help-guide-coverage and exports-parity pass, aggregate 16866 of 16866; PROOF-04 is not required for merge under revision 28 because a gate slot cannot be recorded by obligation run. The CI ts-aggregate job still runs on the pull request."
+obligation_runs:
+  - {obligation: PROOF-01, leg: candidate, status: PASS, candidate: c160b15dcd78bfd4b05c7ac727ecce4cfabe3ca7, evidence: 82d1b09b33ca98bdeaefe914ec3ece736b6611e1c590f636d27e0ed3495a1d54}
+  - {obligation: PROOF-02, leg: candidate, status: PASS, candidate: c160b15dcd78bfd4b05c7ac727ecce4cfabe3ca7, evidence: 4dd8de1c54515931f9d8fcbb40dc264065a244808dc6cfaf6376fb222a006eba}
+  - {obligation: PROOF-03, leg: candidate, status: PASS, candidate: c160b15dcd78bfd4b05c7ac727ecce4cfabe3ca7, evidence: fc606ece3359bd247cc589e09e5670b142af0af5c9bb789775cb756382a718f7}
+remediation_delta:
+  commit: 20f5b4b06
+  files: [tests/checks/spend-join-performance.test.ts, tests/checks/doc-conformance.test.ts]
+  nature: "Biome formatting only: 54 lines removed, 58 added, equal to the reviewer's round-1 scratch run of biome format --write; indentation, line wrapping and one trailing comma."
+  contract: "Revision 28 (commit 8cd229578, capsule sequence 110): revision 27 to 28 and PROOF-04 requiredForMerge true to false; no other line differs."
+  other_changes: "None outside the change folder between 324153c2f and the reviewed head."
+reproduction_on_reviewed_head:
+  format_check: "pnpm format:check exit 0 (Checked 4030 files, no fixes applied)"
+  cmd-docs: "128 pass, 0 fail"
+  cmd-join-perf: "1 pass, 0 fail"
+  cmd-join-det: "2 pass, 0 fail"
+  host: "load average 6.75, 7.88, 8.79 on 16 CPUs, 2026-12-19T10:35Z"
+observations:
+  - "Gates attempt 1 (sequence 105, head cf0b28e88) failed 8 of 16866 tests; the fixer's diagnosis in pm-notes attributes them to unchanged subprocess-heavy tests at Bun's 5 000 ms default timeout under host load. The green record (attempt 3) was run with BUN_OPTIONS=--timeout=60000 and a repo-local TMPDIR. The reviewer did not re-run the aggregate."
+  - "review rounds allowed without --allow still answers allowed=no for round 2 after the allowance was recorded; only the --allow call itself answered allowed=yes."
+  - "review finding list prints the round-2 verdict as its next command although the round is not earned."
+prior_findings:
+  settled_before_round_2: "RFIND-01..07 closed by the round-1 verdict; RFIND-08, RFIND-09 and RFIND-11..15 accepted by the PM (expiry 2027-01-18)."
+  RFIND-10: "raised in round 1 (format, useful), resolved by the coder after the PM reopened delivery, closed by this verdict."
+logs: "change folder .local/review/followup-round-2.log"
+reviewed_at: 2026-12-19T10:35:20Z

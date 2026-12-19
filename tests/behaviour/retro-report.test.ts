@@ -6,6 +6,11 @@
 import { describe, expect, test } from "bun:test";
 import { collectRetro, reportRetro } from "../../packages/core/src/domain/retro";
 import {
+  MERGE_HELD_LANDING_SCHEMA,
+  RETRO_MAX_HELD_EPISODES,
+  type MergeHeldLandingRecord,
+} from "../../packages/core/src/contracts/index";
+import {
   auditOutcome,
   auditRecord,
   collectDeps,
@@ -195,5 +200,133 @@ describe("TC-ACTION-023 the fold's registry producer adds no top-level key", () 
       const { rmSync } = await import("node:fs");
       rmSync(fixture.root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("GH-568 window report held-landings listing", () => {
+  const heldRecord = (overrides: Partial<MergeHeldLandingRecord> = {}): MergeHeldLandingRecord => ({
+    schema: MERGE_HELD_LANDING_SCHEMA,
+    changeRef: "GH-700",
+    headSha: "e".repeat(40),
+    heldSince: "2026-12-16T11:00:00.000Z",
+    observedAt: "2026-12-16T11:00:00.000Z",
+    ageMs: 0,
+    budgetSeconds: 1800,
+    failingChecks: ["CI / lint"],
+    failureClass: "flaky",
+    classificationBasis: "observed",
+    status: "held",
+    recordedAt: "2026-12-16T11:00:00.000Z",
+    ...overrides,
+  });
+
+  test("lists newest-sequence grouped episodes sorted newest first with open and cleared ages", () => {
+    const fixture = makeRetroDir("window-list");
+    const nowMs = Date.parse("2026-12-16T12:00:00.000Z");
+    const older = "2026-12-16T09:00:00.000Z";
+    const newer = "2026-12-16T11:00:00.000Z";
+    const records: MergeHeldLandingRecord[] = [
+      heldRecord({
+        changeRef: "GH-700",
+        heldSince: newer,
+        observedAt: newer,
+        wakeQuestionId: "q-held-GH-700-eeeeeeeeeeee",
+      }),
+      heldRecord({
+        changeRef: "GH-701",
+        headSha: "f".repeat(40),
+        heldSince: older,
+        observedAt: older,
+        failureClass: "own",
+        failingChecks: ["CI / test"],
+      }),
+      heldRecord({
+        changeRef: "GH-701",
+        headSha: "f".repeat(40),
+        heldSince: older,
+        observedAt: older,
+        ageMs: 123_000,
+        failureClass: "own",
+        failingChecks: ["CI / test"],
+        status: "cleared",
+        recordedAt: older,
+      }),
+    ];
+    const report = reportRetro(
+      reportDeps(fixture, {
+        level: "window",
+        nowMs,
+        readHeldLandings: () => ({ ok: true, records }),
+      }),
+    );
+    expect(report.ok).toBe(true);
+    if (!report.ok || !("heldLandings" in report.data)) return;
+    expect(report.data.heldLandings).toHaveLength(2);
+    expect(report.data.heldLandingsOmitted).toBe(0);
+    expect(report.data.heldLandings?.[0]).toEqual({
+      ref: "GH-700",
+      headSha: "e".repeat(40),
+      heldSince: newer,
+      ageMs: nowMs - Date.parse(newer),
+      failureClass: "flaky",
+      failingChecks: ["CI / lint"],
+      status: "held",
+      wakeQuestionId: "q-held-GH-700-eeeeeeeeeeee",
+    });
+    expect(report.data.heldLandings?.[1]).toEqual({
+      ref: "GH-701",
+      headSha: "f".repeat(40),
+      heldSince: older,
+      ageMs: 123_000,
+      failureClass: "own",
+      failingChecks: ["CI / test"],
+      status: "cleared",
+    });
+    expect(Object.keys(report.data.heldLandings?.[1] ?? {})).not.toContain("wakeQuestionId");
+  });
+
+  test("caps the listing at the declared bound and reports omitted episodes", () => {
+    const fixture = makeRetroDir("window-cap");
+    const base = Date.parse("2026-12-16T00:00:00.000Z");
+    const records: MergeHeldLandingRecord[] = Array.from({ length: 105 }, (_, index) => {
+      const at = new Date(base + index * 1000).toISOString();
+      return heldRecord({ changeRef: `GH-${String(800 + index)}`, heldSince: at, observedAt: at });
+    });
+    const report = reportRetro(
+      reportDeps(fixture, {
+        level: "window",
+        nowMs: base + 200_000,
+        readHeldLandings: () => ({ ok: true, records }),
+      }),
+    );
+    expect(report.ok).toBe(true);
+    if (!report.ok || !("heldLandings" in report.data)) return;
+    expect(report.data.heldLandings).toHaveLength(RETRO_MAX_HELD_EPISODES);
+    expect(report.data.heldLandings?.[0]?.ref).toBe("GH-904");
+    expect(report.data.heldLandingsOmitted).toBe(5);
+  });
+
+  test("an unreadable held read yields empty listing, zero omitted and the unreadable evidence ref", () => {
+    const fixture = makeRetroDir("window-unreadable");
+    const report = reportRetro(
+      reportDeps(fixture, {
+        level: "window",
+        nowMs: Date.parse("2026-12-16T12:00:00.000Z"),
+        readHeldLandings: () => ({ ok: false, code: "state.store.torn" }),
+      }),
+    );
+    expect(report.ok).toBe(true);
+    if (!report.ok || !("heldLandings" in report.data)) return;
+    expect(report.data.heldLandings).toEqual([]);
+    expect(report.data.heldLandingsOmitted).toBe(0);
+    expect(report.data.evidenceRefs).toContain("held-landings:unreadable");
+    expect(Object.keys(report.data).sort()).toEqual([
+      "evidenceRefs",
+      "findings",
+      "followThrough",
+      "heldLandings",
+      "heldLandingsOmitted",
+      "level",
+    ]);
   });
 });

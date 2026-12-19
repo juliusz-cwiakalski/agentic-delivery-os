@@ -100,6 +100,18 @@ same nine states until the capsule events are the only source.
 The state the command prints follows the command that ran; a write never leaves
 the caller without the next step.
 
+When `workflow next` records the pr completion, the shipped composition runs
+the pure held-landing evaluator once as a non-gating hook (GH-568). The evaluator reads
+the folded `pr` state, the open delivery request's `sourceHeadSha` as the
+evaluated head, and its own bounded CI evidence; it records a
+`merge.held-landing` held landing episode on red, clears on green, and once
+`merge.held-landing-budget` elapses appends one owner-audience
+`decision-needed` question with deterministic id
+`q-held-<changeRef>-<headSha12>` and the three merge-authority actions. A hook
+failure never changes the recorded completion, printed output, or exit, and the
+hook runs inside this command path with no supervisor, loop cycle, or later
+command required.
+
 ## Guards and durable completions
 
 Each state's exit guard is a set of named facts, including `flagsConfirmed` and

@@ -17,6 +17,7 @@ import {
   readArgvDump,
   readEnvironmentDump,
   repairedDefaultDescriptor,
+  SYNTHETIC_GITHUB_TOKEN,
 } from "../fixtures/harness/default-spawn";
 
 const invoke = async (
@@ -61,6 +62,7 @@ describe("TC-HDA-010 zero-configuration default spawn over a synthetic opencode"
         expect(Object.keys(child).sort()).toEqual([...expectedChildKeys({ tmpdirPresent: false })]);
         expect(child.DELIVERY_WORK_PATH).toBe(descriptor.workDirectory);
         expect(child.DELIVERY_WORK_PATH).not.toBe(controlled.canaries.DELIVERY_WORK_PATH);
+        expect(child.GITHUB_TOKEN).toBe(SYNTHETIC_GITHUB_TOKEN);
 
         // Bare command and delivered spawn args, never an absolute command path.
         expect(synthetic.starterCalls[0]?.file).toBe("opencode");

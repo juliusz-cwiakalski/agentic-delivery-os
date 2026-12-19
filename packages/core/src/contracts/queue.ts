@@ -22,6 +22,7 @@ import type {
   DispatchSeatBindingTruncation,
   DispatchSeatBindingWalkTruncation,
 } from "./dispatch.js";
+import type { CiFailureClass } from "./merge.js";
 import type { OwnerHoldSource } from "./owner-hold.js";
 import type { DeliveryStateAlias } from "./ports.js";
 import type { CallerPrincipal } from "./principal.js";
@@ -282,6 +283,7 @@ export const QUEUE_LANE_STATES = [
   "merge-ready",
   "in-review",
   "failed",
+  "held",
 ] as const;
 export type QueueLaneState = (typeof QUEUE_LANE_STATES)[number];
 
@@ -927,12 +929,24 @@ export type QueueReleaseData = {
   readonly degraded: readonly QueueDegradationReason[];
 };
 
+/** The bounded held-landing detail carried by a held lane (GH-568 API-05). */
+export type QueueLaneHeld = {
+  readonly headSha: string;
+  readonly heldSince: string;
+  readonly ageMs: number;
+  readonly budgetSeconds: number;
+  readonly failingChecks: readonly string[];
+  readonly failureClass: CiFailureClass;
+  readonly wakeQuestionId?: string;
+};
+
 /** One lane projection (DM-11, Appendix C). */
 export type QueueLane = {
   readonly id: string;
   readonly ref: string;
   readonly state: QueueLaneState;
   readonly reason?: QueueLaneIdleReason | QueueParkedReason;
+  readonly held?: QueueLaneHeld;
   readonly lease?: string;
   readonly leaseScope?: QueueLeaseScope;
   /**
@@ -1055,6 +1069,7 @@ export type QueueLanesData = {
     readonly idle: number;
     readonly parked: number;
     readonly failed: number;
+    readonly held: number;
   };
   /** The declared peak-enforcement state (GH-294 F-8, OQ-TP-6). */
   readonly peakEnforcement: QueuePeakEnforcement;

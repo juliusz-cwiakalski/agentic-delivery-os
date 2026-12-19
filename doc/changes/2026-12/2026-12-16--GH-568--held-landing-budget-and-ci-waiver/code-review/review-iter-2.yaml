@@ -1,0 +1,26 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-568
+branch: feat/GH-568/held-landing-budget-and-ci-waiver
+status: FAIL
+summary: "RFIND-34 is materially fixed: PROOF-01 now runs `bun test --timeout=60000 tests/structure/config-contract.test.ts` via cmd-config-contract and records a fresh candidate PASS 14/14 at HEAD 2e8a43162 (evidence a6ba1bc61538a71f87f915177f91e91c62fe7e4f4908018435b4cc4aaf02d44d). Fresh candidate obligation runs at HEAD passed 15 of 16 legs, but PROOF-13's derived command `bun test tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts` omits --timeout=60000 and its AC-13 lifecycle test at line 665 takes ~5.1-5.7s, crossing Bun's default 5s per-test timeout: the fresh obligation run recorded FAIL assertion-failure 13/14 (sequence 311, evidence a6abfc0743bab97b7a9e7e2b16772ffb05629a9b2bd53f39d9f2630c3ba324fa), a retry passed 14/14, and 5 manual repeats failed 3 times with 'this test timed out after 5000ms' (line 764 expected cleared, received held as post-timeout knock-on). Recorded as RFIND-35 (round 2, material, coverage)."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: coverage
+    location: tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts:665
+    message: "PROOF-13's derived candidate command executes `bun test tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts` without `--timeout=60000`; the AC-13 lifecycle test at line 665 takes ~5.1-5.7s under normal load (five verify-gates runs plus blockers/board), crossing Bun's default 5s per-test timeout. At HEAD 2e8a43162 the fresh obligation run recorded FAIL assertion-failure 13/14 (gate.run sequence 311); a retry passed 14/14, and 5 manual repeats failed 3 times with 'this test timed out after 5000ms' (line 764 expected cleared, received held as the post-timeout knock-on). (Recorded as RFIND-35, round 2, material, coverage.)"
+    suggestion: "Bind PROOF-13 to a work command carrying --timeout=60000 (as PROOF-01 uses cmd-config-contract) or reduce the acceptance test's repeated verify-gates work below the default bound, then re-run PROOF-13 for a fresh non-flaky PASS."
+    suppressed: false
+reviewed_at: 2026-12-18T00:48:00Z
+next_step: CALL_CODER

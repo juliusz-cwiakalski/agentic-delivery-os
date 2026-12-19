@@ -205,6 +205,13 @@
       "reason": "The GH-518 capsule records an append-only review finding (RFIND-19) whose summary quotes the invoking TMPDIR on the developer host; the review identity writes the capsule, so it cannot be redacted without rewriting tool-written state. Scoped to this one rule and this one file."
     },
     {
+      "id": "gh-541-capsule-obligation-run-paths",
+      "kind": "file",
+      "path": "doc/changes/2026-12/2026-12-16--GH-541--landing-tail-resync-lane-env-peak-policy/events.jsonl",
+      "rules": ["private.absolute-user-path"],
+      "reason": "The GH-541 capsule records tool-written obligation base-leg gate.run results (PROOF-02, PROOF-05, PROOF-09) whose Bun error output quotes the invoking developer host path; the verify identity writes the capsule, so it cannot be redacted without rewriting tool-written state. Scoped to this one rule and this one file."
+    },
+    {
       "id": "gh-545-capsule-events",
       "kind": "file",
       "path": "doc/changes/2026-12/2026-12-16--GH-545--queue-park-recovery-fence/events.jsonl",

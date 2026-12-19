@@ -122,6 +122,25 @@ push destination, and a remote path that no longer resolves to a repository, are
 `auth-rejected`, matched before the unavailable row and never reported as
 `remote-unavailable` or `unclassified`.
 
+## The PR-tail bounded CI and budget wait
+
+The PR-tail bounded CI and budget wait is delivered by GH-568. After a `pushed`
+outcome at the PR tail (an already-up-to-date branch included)
+the shipped composition runs the held-landing observation in the same
+invocation. It performs a bounded CI wait within the resolved `lane.ci-wait`
+bound: it polls the pushed head's check-run page at `VERIFY_GATES_CI_POLL_MS`
+(10000 ms), re-reading the open delivery request until its `sourceHeadSha`
+matches the pushed head (a `lane.ci-wait` of 0 means one read). On a terminal
+observation it invokes the pure held-landing evaluator once at that evaluated
+head; when the observation is red it continues a bounded budget wait through
+`merge.held-landing-budget`, re-evaluating at the `HELD_EVIDENCE_REFRESH_MS`
+(300000 ms) cadence and appending the deterministic `q-held-<ref>-<headSha12>`
+wake question once when the budget is due. Total wait is at most `lane.ci-wait`
+plus `merge.held-landing-budget`; the push verdict, record, answer and exit are
+unchanged, and non-terminal CI or an unmatched head within the bound appends
+nothing. The wait runs with no supervisor, daemon, external timer or later
+command required to observe a red landing after the last tail command.
+
 ## Idempotence and reporting
 
 A second invocation performs another single act and appends another record; a

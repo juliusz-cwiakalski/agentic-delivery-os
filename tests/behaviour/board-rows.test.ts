@@ -15,6 +15,7 @@ import {
 import {
   allFourRepository,
   BOARD_REPOSITORY,
+  heldLanding,
   ownerAsk,
   ownerHoldPark,
 } from "../fixtures/board/sections";
@@ -124,6 +125,21 @@ describe("TC-BOARD-002 row provenance", () => {
         ...boardParked(run),
       ]) {
         expect(row.repository).toBe(BOARD_REPOSITORY);
+      }
+      const heldBoard = createBoardHarness({
+        repositories: [allFourRepository({ heldLandings: [heldLanding()] })],
+      });
+      try {
+        const heldRun = await heldBoard.run([], { json: true });
+        const [heldRow] = (boardData(heldRun)?.held ?? []) as readonly Record<string, unknown>[];
+        expect(heldRow).toMatchObject({
+          repository: BOARD_REPOSITORY,
+          ref: "GH-3001",
+          state: "held",
+          failureClass: "own",
+        });
+      } finally {
+        heldBoard.cleanup();
       }
     } finally {
       board.cleanup();
