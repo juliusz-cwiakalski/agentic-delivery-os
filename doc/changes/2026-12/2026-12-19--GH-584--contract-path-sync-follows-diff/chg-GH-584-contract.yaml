@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-584"
-revision: 9
-generatedBy: "contract set@0.1.0"
+revision: 10
+generatedBy: "contract add@0.1.0"
 title: "Reconcile contract paths from the diff and name path-sync in step done refusal"
 kind: "feature"
 changeType: "feat"
@@ -67,7 +67,7 @@ facts:
   - {id: "VFACT-08", statement: "The git adapter exposes mergeBase, changedPathsSince as git diff --name-only --no-color <ref>...HEAD over committed range only, and readCommitMessage as bounded git log -1 --format=%B <ref> [-- path] with safe ref and path validation.",
      check: {kind: "read", target: "packages/adapters/src/git/index.ts#changedPathsSince", observed: "git adapter mergeBase at lines 645-651 runs git merge-base HEAD <baseRef>; changedPathsSince at 652-663 runs git diff --name-only --no-color <ref>...HEAD and returns undefined on non-zero status; readCommitMessage at 664-682 runs git log -1 --format=%B <ref> with optional -- path and rejects unsafe refs or paths."}}
   - {id: "VFACT-09", statement: "The step.done commit message template emits Step, Phase and Role trailers from payload.step, payload.phase and payload.role, and phase commit templates emit a Phase trailer.",
-     check: {kind: "read", target: "packages/core/src/messages/registry.ts#step.done.v1", observed: "registry.ts 211-233 defines step.done.v1 trailers REFS, {key: Step, from: payload.step}, {key: Phase, from: payload.phase}, {key: Role, from: payload.role}; lines 265 and 278 emit Phase from payload.planPhase and payload.phase for phase messages."}}
+     check: {kind: "read", target: "packages/core/src/messages/registry.ts#MESSAGE_TEMPLATES", observed: "MESSAGE_TEMPLATES at registry.ts 100-369 defines step.done.v1 at lines 211-233 with trailers REFS, {key: Step, from: payload.step}, {key: Phase, from: payload.phase}, {key: Role, from: payload.role}; lines 265 and 278 emit Phase from payload.planPhase and payload.phase for phase messages."}}
   - {id: "VFACT-10", statement: "checkSurfaceMap raises change.map.protected for a protected touch without active and signed protected-path and change.map.narrowed for an uncovered pattern removal, and lint step 4 places path findings before map findings so the recorded first finding code does not by itself rule out a coexisting map finding.",
      check: {kind: "read", target: ["packages/core/src/domain/surface-map.ts#checkSurfaceMap", "packages/core/src/domain/lint-change.ts"], observed: "checkSurfaceMap at surface-map.ts 376-402 uses protectedTouches and narrowedPatterns; lint-change.ts 1209-1217 builds the paths step findings as [...paths.findings, ...mapVerdict.findings], while lint.ts 395 records only step.findings[0]?.code as the gate reason."}}
   - {id: "VFACT-11", statement: "The merge-base command policy allowlist admits bun test, bun run scripts/checks, pnpm typecheck, pnpm test, pnpm check:boundaries and git diff but not pnpm check, which is cited through the ts-aggregate gate.",
