@@ -8,7 +8,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MessageContext } from "../../packages/core/src/contracts/index";
-import { composeMessage } from "../../packages/core/src/messages/index";
+import { composeMessage, wrapMessageText } from "../../packages/core/src/messages/index";
 
 const ROOT = process.cwd();
 const CONTEXTS = "tests/fixtures/message/contexts";
@@ -70,6 +70,25 @@ describe("TC-04 renderer determinism", () => {
     const rendered = composeMessage({ context: context("step.done") });
     expect(rendered.ok).toBe(true);
     if (rendered.ok) expect(rendered.contextHash).toMatch(/^[0-9a-f]{64}$/u);
+  });
+
+  test("GH-569 characterization: wrapMessageText keeps whole words at word boundaries", () => {
+    expect(wrapMessageText("alpha beta gamma delta", 11)).toEqual(["alpha beta", "gamma delta"]);
+    expect(wrapMessageText("one two three", 7)).toEqual(["one two", "three"]);
+    expect(wrapMessageText("exact fit", 9)).toEqual(["exact fit"]);
+  });
+
+  test("GH-569 characterization: wrapMessageText preserves paragraphs and blank lines", () => {
+    expect(wrapMessageText("first line here\n\nsecond paragraph", 72)).toEqual([
+      "first line here",
+      "",
+      "second paragraph",
+    ]);
+    expect(wrapMessageText("  alpha   beta  \n\ngamma", 20)).toEqual([
+      "alpha beta",
+      "",
+      "gamma",
+    ]);
   });
 
   test("an over-bound authored landing text is refused, never truncated", () => {
