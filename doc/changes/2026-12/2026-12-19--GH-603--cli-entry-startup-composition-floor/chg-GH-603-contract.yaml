@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-603"
-revision: 2
-generatedBy: "contract add@0.1.0"
+revision: 3
+generatedBy: "contract path-sync@0.1.0"
 title: "Record CLI entry start-up breakdown, command-needs census and reachable composition floor"
 kind: "docs"
 changeType: "chore"
@@ -144,6 +144,8 @@ work:
       criteria: ["AC-05"]
       paths:
         - "doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/measurements.md"
+        - "doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/code-review/"
+        - "doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/code-review/review-iter-1.yaml"
       steps:
         - id: "PH-02-S01"
           action: "Read doc/spec/features/feature-cli-entrypoint.md and the discovery findings, record in measurements.md that this discovery changes no current-truth spec page and name any follow-up documentation handoff as a proposed ticket only."
