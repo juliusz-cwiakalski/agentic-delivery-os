@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-581"
-revision: 1
-generatedBy: "contract classify@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "Run the repository's static checks at delivery completion, before the review"
 kind: "feature"
 changeType: "feat"
