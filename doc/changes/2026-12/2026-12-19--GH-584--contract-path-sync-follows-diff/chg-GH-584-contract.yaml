@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-584"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "Reconcile contract paths from the diff and name path-sync in step done refusal"
 kind: "feature"
 changeType: "feat"
@@ -249,7 +249,12 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "The newest commit touching an added path may lack Step or Phase trailers (manual, merge or squash commits), mis-attributing the path if the fallback is wrong.", mitigation: "Attribution falls back deterministically to the last declared phase in work.phases order and names the target phase in the revision reason; OQ-03 records a later older-commit walk if needed."}
+    - {id: "RSK-02", statement: "A stale, malformed or non-path lint outcome could let --from-diff reconcile paths while another gate is red.", mitigation: "The trigger requires the latest change.lint.v1 outcome matching the current HEAD with step paths as the only non-passing gate and a path code reason, plus live surface-map and impact checks; any other case refuses whole with zero bytes, no event and no commit."}
+    - {id: "RSK-03", statement: "The added changeset matches the irreversible surface-map pattern, so the aggregate surface-map check needs the owner's irreversible confirmation before completion.", mitigation: "The contract note records the owner gate to answer with blockers answer before PH-03 completion and DoD; the change touches no protected paths or schemas and does not widen the map."}
+    - {id: "RSK-04", statement: "A new shared executable export in lint-change.ts could drift from the pinned content-inventory allowance.", mitigation: "PH-01 declares tests/structure/content-inventory.test.ts, updates its allowance in the same step and runs it in cmd-paths."}
+    - {id: "RSK-05", statement: "The generated --from-diff revision reason naming many moved paths could exceed the capsule payload cap.", mitigation: "The reason lists moved paths compactly within the existing 4 KiB capsule payload cap and an oversized payload is refused under the existing budget refusal with zero bytes, no event and no commit."}
 notes:
   - {name: "active-flags-and-owner-gates", readBy: ["pm", "readiness-reviewer", "reviewer", "coder"], text: "GH-584 changes package source, tests and docs on the thin-coverage surface and adds .changeset/gh-584-contract-path-sync-follows-diff-minor.md on the irreversible surface. PM classification proposals include contract and thin-coverage, with first-of-a-kind history-only; the irreversible owner flag must be answered with blockers answer before PH-03 completion and DoD. This change does not touch .opencode protected paths, schemas or state data. No owner signature is recorded yet; delivery must not bypass a gate."}
   - {name: "diff-mode-bounds", readBy: ["coder", "readiness-reviewer"], text: "The --from-file path-sync form keeps its 32-entry-per-list bound (CONTRACT_PATH_SYNC_MAX_ENTRIES). The --from-diff mode takes no form and has no 32-entry bound: it reconciles every finding path of the recorded path-only lint failure, and the generated revision reason names each removed path and each added path with its attributed phase within the existing 4 KiB capsule payload cap. Refusals reuse change.schema.invalid or change.ref.unresolved with zero bytes, no event and no commit; no new error code, event kind, payload field, schema change or feature flag is added."}
