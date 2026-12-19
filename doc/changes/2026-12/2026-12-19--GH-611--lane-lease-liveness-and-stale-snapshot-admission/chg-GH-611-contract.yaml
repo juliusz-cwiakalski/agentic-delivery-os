@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-611"
-revision: 22
+revision: 23
 generatedBy: "contract revise@0.1.0"
 title: "Keep lane leases live under lock contention and resolve stale-snapshot admission"
 kind: "fix"
@@ -153,16 +153,18 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Reconcile specs, guide and decision records"
-      goal: "doc/spec/features/feature-dispatch-engine.md steps 4 and 9 and admission table rows, doc/spec/features/feature-scheduling-engine.md lease and admission rows, and the queue.lease-conflict and queue.single-flight rows of doc/guides/engine-first-operations.md state the delivered lease renewal, lazy snapshot re-resolution, stale same-ref confirmation and every refusal condition with its operator action; TDR-0078 D10, TDR-0080 C-1/C-2/D2 and doc/decisions/00-index.md are verified consistent with the delivered behaviour."
+      goal: "doc/spec/features/feature-dispatch-engine.md steps 4 and 9 and admission table rows, doc/spec/features/feature-scheduling-engine.md lease and admission rows, doc/spec/features/feature-queue-ready.md Dispatch claim, pre-fence scope and Recorded-lane resume predicate rows, and the queue.lease-conflict and queue.single-flight rows of doc/guides/engine-first-operations.md state the delivered lease renewal, lazy snapshot re-resolution, stale same-ref confirmation and every refusal condition with its operator action; TDR-0078 D10, TDR-0080 C-1/C-2/D2 and doc/decisions/00-index.md are verified consistent with the delivered behaviour."
       criteria: ["AC-05"]
       paths:
         - "doc/spec/features/feature-dispatch-engine.md"
         - "doc/spec/features/feature-scheduling-engine.md"
+        - "doc/spec/features/feature-queue-ready.md"
         - "doc/guides/engine-first-operations.md"
         - {path: "doc/decisions/TDR-0078-lease-heartbeat-amends-tdr-0050.md", access: "read"}
         - {path: "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md", access: "read"}
         - {path: "doc/decisions/00-index.md", access: "read"}
         - {path: "doc/changes/2026-12/2026-12-19--GH-611--lane-lease-liveness-and-stale-snapshot-admission/readiness-review/readiness-iter-1.md", access: "read"}
+        - {path: "doc/changes/2026-12/2026-12-19--GH-611--lane-lease-liveness-and-stale-snapshot-admission/readiness-review/readiness-iter-2.md", access: "read"}
       steps:
         - id: "PH-02-S01"
           action: "Update the queue.lease-conflict row in doc/guides/engine-first-operations.md to name every condition with its operator action: declared-path overlap (wait for or sequence behind the named lane), unreadable scope (restore or inspect the named lane's or requesting ref's worktree contract or plan, then retry), unresolved scope (retry, then inspect the named ref's lane record; cause:retry-exhausted or cause:snapshot-fixed), repo-exclusive lease (wait for the operator or daemon holder to release or expire), lane cap at every cap (wait for a lane to end, raise lane.max-concurrent-lanes, or close out a merged lane); update the queue.single-flight row for the stale same-ref working-session refusal and wait-for-run-end-or-two-TTL action; keep table shape and pinned phrases."
@@ -170,13 +172,15 @@ work:
             - "doc/guides/engine-first-operations.md"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-02-S02"
-          action: "Reconcile doc/spec/features/feature-dispatch-engine.md step 4, step 9, admission table rows (lines ~424-431, 444-452) and the 'critical section holds no filesystem read' statement, and doc/spec/features/feature-scheduling-engine.md lease paragraph and admission rows (~89-110, 608, 611), to state the exact pinned sentences in AC-05/PROOF-05; keep the 'before the fence' token; fix pre-existing drift in those touched rows only as the ticket and TDR-0078 D10 allow. Verify TDR-0078 D10, TDR-0080 C-1/C-2/D2 and doc/decisions/00-index.md match delivered behaviour; if a record is inconsistent, report a finding for decision-advisor rather than editing it."
+          action: "Reconcile doc/spec/features/feature-dispatch-engine.md step 4, step 9, admission table rows (lines ~424-431, 444-452) and the 'critical section holds no filesystem read' statement, doc/spec/features/feature-scheduling-engine.md lease paragraph and admission rows (~89-110, 608, 611), and doc/spec/features/feature-queue-ready.md the Dispatch claim and Recorded-lane resume predicate rows (~401-418) and pre-fence scope paragraph (~420-429) to state the exact pinned sentences in AC-05/PROOF-05 and the delivered lazy resolver, stale same-ref refusal and refusal-detail behavior; keep the 'before the fence' token; fix pre-existing drift in those touched rows only as the ticket and TDR-0078 D10 allow. Verify TDR-0078 D10, TDR-0080 C-1/C-2/D2 and doc/decisions/00-index.md match delivered behaviour; if a record is inconsistent, report a finding for decision-advisor rather than editing it."
           paths:
             - "doc/spec/features/feature-dispatch-engine.md"
             - "doc/spec/features/feature-scheduling-engine.md"
+            - "doc/spec/features/feature-queue-ready.md"
             - {path: "doc/decisions/TDR-0078-lease-heartbeat-amends-tdr-0050.md", access: "read"}
             - {path: "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md", access: "read"}
             - {path: "doc/decisions/00-index.md", access: "read"}
+            - {path: "doc/changes/2026-12/2026-12-19--GH-611--lane-lease-liveness-and-stale-snapshot-admission/readiness-review/readiness-iter-2.md", access: "read"}
           verify: [{cite: "cmd-docs"}, {cite: "cmd-lane-admission-truth"}]
       verify: [{cite: "cmd-docs"}, {cite: "cmd-lane-admission-truth"}]
       dependsOn: ["PH-01"]
