@@ -8579,8 +8579,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const supportsSessionIntrospectionFor = (): ((kind: HarnessKind) => boolean) =>
       facts.runObservationCapability ??
       facts.operatorSupportsIntrospection ??
-      ((kind) =>
-        harnessDeclaration(kind).lifecycleCapabilities.includes("session-introspection"));
+      ((kind) => harnessDeclaration(kind).lifecycleCapabilities.includes("session-introspection"));
 
     /**
      * GH-475 DEC-01: the checkout identity answers a stop request only for a ref

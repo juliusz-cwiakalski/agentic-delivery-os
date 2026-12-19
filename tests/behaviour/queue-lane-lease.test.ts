@@ -1,8 +1,9 @@
 /**
  * GH-412 TC-LANELEASE-001/002 — the lane lease: the `worktree` scope under a
  * per-lane key, the per-(repository, work-item) fold, the duplicate-acquisition
- * failure, and per-lane terminal isolation. TC-LANECAP-001's cap-1 byte
- * identity is asserted against the committed branch-point fixture.
+ * failure, and per-lane terminal isolation. TC-LANECAP-001's cap-1 detail
+ * keeps the committed branch-point conflict fields and appends GH-611's
+ * `; lane-cap` condition token.
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -100,7 +101,7 @@ describe("TC-LANELEASE-001 the lane lease is a worktree-scope lease under a per-
     expect(leaseKeys).toEqual([queueLaneLeaseRecordKey(REPO, "GH-100")]);
   });
 
-  test("cap 1 refuses a second work item with the committed byte-identical detail", () => {
+  test("cap 1 refuses a second work item with lane-cap appended to the committed conflict detail", () => {
     const fixture = makeAuditStore("gh412-lane-cap1");
     seedEntry(fixture.store, "GH-100");
     seedEntry(fixture.store, "GH-101");
@@ -110,7 +111,7 @@ describe("TC-LANELEASE-001 the lane lease is a worktree-scope lease under a per-
     if (refused.ok || refused.code !== "queue.lease-conflict") {
       throw new Error("expected queue.lease-conflict");
     }
-    expect(refused.detail).toBe(fixtureJson.detail);
+    expect(refused.detail).toBe(`${fixtureJson.detail}; lane-cap`);
     expect(refused.conflict).toEqual(fixtureJson.conflict);
     expect(refused.detail).not.toContain("cap:");
     expect(refused.detail).not.toContain("live:");

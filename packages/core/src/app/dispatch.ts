@@ -32,10 +32,10 @@ import {
   type DispatchHandoverState,
   type DispatchLaneSeats,
   type DispatchLaneSyncRecord,
+  type DispatchObservedRun,
   type DispatchPhaseLedger,
   type DispatchPushParityPort,
   type DispatchPushParityReading,
-  type DispatchObservedRun,
   type DispatchResumeMode,
   type DispatchResumeNotStartedReason,
   type DispatchTranscriptRead,
@@ -75,14 +75,6 @@ import {
 } from "../domain/dispatch-comparison.js";
 import { lanePushEvidenceRefsOf, newestLanePushForAttempt } from "../domain/dispatch-lane-push.js";
 import {
-  decideLadder,
-  decideRunEnd,
-  decideRunStart,
-  resumeStartBudget,
-  type RunObservationRead,
-  runObservationOf,
-} from "../domain/dispatch-resume-observation.js";
-import {
   type DispatchLivenessReading,
   type DispatchLivenessVerdict,
   dispatchStallShortCircuit,
@@ -97,6 +89,14 @@ import {
   deriveDispatchResult,
 } from "../domain/dispatch-result.js";
 import { admissionRefusalPair, admitDispatchRestart } from "../domain/dispatch-resume.js";
+import {
+  decideLadder,
+  decideRunEnd,
+  decideRunStart,
+  type RunObservationRead,
+  resumeStartBudget,
+  runObservationOf,
+} from "../domain/dispatch-resume-observation.js";
 import {
   appendDispatchAttempt,
   appendDispatchDivergence,
@@ -1293,9 +1293,7 @@ const runDispatchOnce = async (
       ) {
         const renewalRemaining = renewalDueAtMs - now;
         waitMs =
-          renewalRemaining > 0
-            ? Math.min(waitMs, Math.max(1, Math.ceil(renewalRemaining)))
-            : 1;
+          renewalRemaining > 0 ? Math.min(waitMs, Math.max(1, Math.ceil(renewalRemaining))) : 1;
       }
       const wait = beginWait(waitMs);
       if (wait === undefined) return false;
@@ -1304,8 +1302,7 @@ const runDispatchOnce = async (
       options.onWait?.(undefined);
       if (options.isStopped?.() === true) return true;
       const after = Date.parse(ports.nowIso());
-      const advanced =
-        Number.isFinite(lastNow) && Number.isFinite(after) && after > lastNow;
+      const advanced = Number.isFinite(lastNow) && Number.isFinite(after) && after > lastNow;
       if (advanced) {
         remaining = Math.max(0, remaining - (after - lastNow));
         lastNow = after;

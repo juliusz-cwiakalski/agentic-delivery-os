@@ -13,8 +13,7 @@ import {
   readDispatchAttempts,
   readDispatchLanes,
 } from "../../packages/core/src/app/dispatch-ledger";
-import { claimDispatchLease, dispatchAdmissionRefusal } from "../../packages/core/src/app/index";
-import { seedDispatchLane } from "../fixtures/dispatch/parity/lane";
+import { dispatchAdmissionRefusal } from "../../packages/core/src/app/index";
 import type { HarnessLivenessReport } from "../../packages/core/src/contracts/index";
 import { createCommandScenario, createPeakScenario } from "../fixtures/dispatch/golden/harness";
 import { COMPLETED_EVIDENCE } from "../fixtures/dispatch/harness";
@@ -334,10 +333,7 @@ describe("TC-PEAK-010 the engine surfaces a renewal failure; state.lock.busy ret
       collectAfterPolls: 4,
     });
     expect(result.exit).toBe(0);
-    expect(result.attempts.slice(0, 2).map((attempt) => attempt.startMs)).toEqual([
-      30_000,
-      41_250,
-    ]);
+    expect(result.attempts.slice(0, 2).map((attempt) => attempt.startMs)).toEqual([30_000, 41_250]);
     expect(result.attempts[0]?.outcome).toBe("state.lock.busy");
     expect(result.attempts[1]?.outcome).toBe("renewed");
     expect(result.evidenceRefs.filter((ref) => ref === "lease:renewal-failed")).toEqual([
@@ -355,10 +351,7 @@ describe("TC-PEAK-010 the engine surfaces a renewal failure; state.lock.busy ret
       collectAfterPolls: 4,
     });
     expect(result.exit).toBe(0);
-    expect(result.attempts.slice(0, 2).map((attempt) => attempt.startMs)).toEqual([
-      30_000,
-      60_000,
-    ]);
+    expect(result.attempts.slice(0, 2).map((attempt) => attempt.startMs)).toEqual([30_000, 60_000]);
     expect(result.attempts[0]?.outcome).toBe("state.store.torn");
     expect(result.attempts[1]?.outcome).toBe("renewed");
     expect(result.evidenceRefs.filter((ref) => ref === "lease:renewal-failed")).toEqual([

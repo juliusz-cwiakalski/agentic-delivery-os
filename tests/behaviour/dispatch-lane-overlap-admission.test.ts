@@ -19,7 +19,6 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { nodePmNotesFileSystemFacts } from "../../packages/adapters/src/file/index";
 import { readLiveDeclaredScope } from "../../packages/cli/src/edge";
-import type { PlanDocument, PlanScope } from "../../packages/core/src/contracts";
 import {
   claimDispatchLease,
   claimQueueLease,
@@ -29,9 +28,7 @@ import {
   readQueueLeases,
   renewDispatchLease,
 } from "../../packages/core/src/app/index";
-import { createParityHarness } from "../fixtures/dispatch/parity/harness";
-import { createFenceLatch } from "../fixtures/dispatch/parity/interleave";
-import { seedDispatchLane } from "../fixtures/dispatch/parity/lane";
+import type { PlanDocument, PlanScope } from "../../packages/core/src/contracts";
 import { computePlanOverlap } from "../../packages/core/src/domain/plan-overlap";
 import {
   CHANGE_REF,
@@ -39,6 +36,9 @@ import {
   createHarness as createWriteHarness,
   invoke as invokeWrite,
 } from "../fixtures/contract/write/harness";
+import { createParityHarness } from "../fixtures/dispatch/parity/harness";
+import { createFenceLatch } from "../fixtures/dispatch/parity/interleave";
+import { seedDispatchLane } from "../fixtures/dispatch/parity/lane";
 import { makeAuditStore, makeTempRoot, removeRoot } from "../fixtures/state/harness";
 
 const NOW_ISO = "2026-11-28T10:00:00Z";
@@ -237,9 +237,7 @@ describe("AC-03 a live lane with an unreadable or unresolved scope fails admissi
     if (!refused.ok) {
       expect(refused.code).toBe("queue.lease-conflict");
       if (refused.code === "queue.lease-conflict") {
-        expect(refused.detail).toContain(
-          "scope:unresolved; ref:GH-132; cause:snapshot-fixed",
-        );
+        expect(refused.detail).toContain("scope:unresolved; ref:GH-132; cause:snapshot-fixed");
       }
     }
   });
@@ -619,10 +617,7 @@ const makeClock = (startMs: number): LivenessClock => {
   };
 };
 
-const wrapStore = (
-  base: Store,
-  options: { readonly failOnAttempts?: readonly number[] } = {},
-) => {
+const wrapStore = (base: Store, options: { readonly failOnAttempts?: readonly number[] } = {}) => {
   const failOn = new Set(options.failOnAttempts ?? []);
   let fenceDepth = 0;
   let attempts = 0;
@@ -687,10 +682,8 @@ const seedLaneLease = (
   });
 };
 
-const workingTranscriptRead = (
-  calls?: { readonly input: unknown; readonly depth?: number }[],
-  fenceDepth?: () => number,
-) =>
+const workingTranscriptRead =
+  (calls?: { readonly input: unknown; readonly depth?: number }[], fenceDepth?: () => number) =>
   async (input: unknown) => {
     calls?.push({
       input,
@@ -909,9 +902,7 @@ describe("GH-611 TC-02 stale-snapshot lazy re-resolution", () => {
       expect(outcome.ok).toBe(false);
       if (!outcome.ok) {
         expect(outcome.code).toBe("queue.lease-conflict");
-        expect(outcome.summary).toContain(
-          "scope:unresolved; ref:GH-317; cause:snapshot-fixed",
-        );
+        expect(outcome.summary).toContain("scope:unresolved; ref:GH-317; cause:snapshot-fixed");
       }
       expect(waits).toEqual([
         { reason: "claim-fence", ms: 1_000 },
@@ -958,9 +949,7 @@ describe("GH-611 TC-02 stale-snapshot lazy re-resolution", () => {
       expect(outcome.ok).toBe(false);
       if (!outcome.ok) {
         expect(outcome.code).toBe("queue.lease-conflict");
-        expect(outcome.summary).toContain(
-          "scope:unresolved; ref:GH-315; cause:retry-exhausted",
-        );
+        expect(outcome.summary).toContain("scope:unresolved; ref:GH-315; cause:retry-exhausted");
       }
       expect(waits).toEqual([
         { reason: "claim-fence", ms: 1_000 },

@@ -105,7 +105,10 @@ const ownerHoldDetail = (hold: Extract<OwnerHoldFact, { readonly active: true }>
     ? `owner hold active (${hold.source})`
     : `owner hold active (${hold.source}): ${hold.reason}`;
 
+import { sessionActivityOf } from "../domain/dispatch-operator-view.js";
+import { runObservationOf } from "../domain/dispatch-resume-observation.js";
 import { isMemberRef, parseMemberRef } from "../domain/plan-members.js";
+import { computePlanOverlap } from "../domain/plan-overlap.js";
 import {
   budgetAdmits,
   budgetRequiredTotal,
@@ -137,11 +140,8 @@ import {
   recoveredRecord,
   releasedParkRecord,
 } from "../domain/queue-park.js";
-import { computePlanOverlap } from "../domain/plan-overlap.js";
-import { sessionActivityOf } from "../domain/dispatch-operator-view.js";
-import { runObservationOf } from "../domain/dispatch-resume-observation.js";
 import type { QueueParkEvaluation } from "../domain/queue-readiness.js";
-import { readDispatchLanes, readDispatchLaneSyncs } from "./dispatch-ledger.js";
+import { readDispatchLaneSyncs, readDispatchLanes } from "./dispatch-ledger.js";
 
 export type {
   QueueGraphEdge,
@@ -2255,7 +2255,10 @@ const declaredScopeVerdict = (
       kind: "queue",
       code: "queue.lease-conflict",
       conflict: leaseConflict(first.lease),
-      detail: conflictDetail(first.lease, `; overlap:${refs.join(",")}; shared:${shared.join(",")}`),
+      detail: conflictDetail(
+        first.lease,
+        `; overlap:${refs.join(",")}; shared:${shared.join(",")}`,
+      ),
     },
   };
 };
@@ -2406,55 +2409,55 @@ const newLeaseRecord = (input: {
  * post-append.
  */
 type ClaimQueueLeaseRequest = {
-    readonly ref: string;
-    readonly holder: string;
-    readonly runner: string;
-    readonly weightClass: QueueWeightClass;
-    readonly ttlMs?: number;
-    readonly nowIso: string;
-    readonly nowMs: number;
-    readonly fenceToken: string;
-    /** The injected owner hold; active refuses before the fence is acquired. */
-    readonly ownerHold?: OwnerHoldFact;
-    readonly precheck?: () => QueueClaimPrecondition;
+  readonly ref: string;
+  readonly holder: string;
+  readonly runner: string;
+  readonly weightClass: QueueWeightClass;
+  readonly ttlMs?: number;
+  readonly nowIso: string;
+  readonly nowMs: number;
+  readonly fenceToken: string;
+  /** The injected owner hold; active refuses before the fence is acquired. */
+  readonly ownerHold?: OwnerHoldFact;
+  readonly precheck?: () => QueueClaimPrecondition;
+  /**
+   * The dispatch caller's no-renewal flag (GH-347 TDR-0050): a live same-ref
+   * lease under ANY holder — including this caller's own holder — refuses
+   * `queue.single-flight` inside the fence. The sibling `queue claim` omits
+   * it and keeps its delivered own-holder renewal.
+   */
+  readonly noRenewal?: boolean;
+  /**
+   * The dispatch family's lane mode (GH-412 F-1, F-2, F-3, F-4, DEC-1): the
+   * claim acquires the `worktree` scope under the per-lane key and decides
+   * the cap, the declared budget, and the sync-iteration verdict inside the
+   * fence. Absent keeps today's `repo-exclusive` repository-key claim, which
+   * the operator `queue claim` and the daemon use; the production dispatch
+   * binding always supplies the mode.
+   */
+  readonly lane?: {
+    readonly maxConcurrentLanes: number;
+    readonly minPaidBalancePerLane: number;
+    readonly paidBalance?: number;
     /**
-     * The dispatch caller's no-renewal flag (GH-347 TDR-0050): a live same-ref
-     * lease under ANY holder — including this caller's own holder — refuses
-     * `queue.single-flight` inside the fence. The sibling `queue claim` omits
-     * it and keeps its delivered own-holder renewal.
+     * GH-549: the dispatch resume fact. True only when the CLI resolved a
+     * recorded lane carrying a session identity for `--resume-prompt`; step 4
+     * then skips only the consumed-iteration refusal. Default false keeps
+     * the fresh-dispatch refusal unchanged.
      */
-    readonly noRenewal?: boolean;
-    /**
-     * The dispatch family's lane mode (GH-412 F-1, F-2, F-3, F-4, DEC-1): the
-     * claim acquires the `worktree` scope under the per-lane key and decides
-     * the cap, the declared budget, and the sync-iteration verdict inside the
-     * fence. Absent keeps today's `repo-exclusive` repository-key claim, which
-     * the operator `queue claim` and the daemon use; the production dispatch
-     * binding always supplies the mode.
-     */
-    readonly lane?: {
-      readonly maxConcurrentLanes: number;
-      readonly minPaidBalancePerLane: number;
-      readonly paidBalance?: number;
-      /**
-       * GH-549: the dispatch resume fact. True only when the CLI resolved a
-       * recorded lane carrying a session identity for `--resume-prompt`; step 4
-       * then skips only the consumed-iteration refusal. Default false keeps
-       * the fresh-dispatch refusal unchanged.
-       */
-      readonly resume?: boolean;
-    };
-    /**
-     * The admission-by-declared-paths input (GH-472 AC-03). Supplied only by a
-     * lane composition that resolved every live lane's scope before the fence;
-     * absent keeps the delivered numeric-cap admission unchanged.
-     */
-    readonly declaredScope?: QueueDeclaredScope;
-    /**
-     * GH-611 API-1: the requesting ref's own declared scope could not be read;
-     * the delivered numeric-cap admission stands and names the condition.
-     */
-    readonly requestingScopeUnreadable?: boolean;
+    readonly resume?: boolean;
+  };
+  /**
+   * The admission-by-declared-paths input (GH-472 AC-03). Supplied only by a
+   * lane composition that resolved every live lane's scope before the fence;
+   * absent keeps the delivered numeric-cap admission unchanged.
+   */
+  readonly declaredScope?: QueueDeclaredScope;
+  /**
+   * GH-611 API-1: the requesting ref's own declared scope could not be read;
+   * the delivered numeric-cap admission stands and names the condition.
+   */
+  readonly requestingScopeUnreadable?: boolean;
 };
 
 const claimQueueLeaseAttempt = (
@@ -2801,7 +2804,8 @@ const claimQueueLeaseAttempt = (
     // holder's other-ref claim refuses exactly like any other holder's.
     if (!isLeaseStale(existing.heartbeatAgeMs, existing.ttlMs)) {
       const conflict = leaseConflict(existing);
-      const repoExclusiveOtherRef = existing.ref !== ref ? `; scope:repo-exclusive; ref:${existing.ref}` : "";
+      const repoExclusiveOtherRef =
+        existing.ref !== ref ? `; scope:repo-exclusive; ref:${existing.ref}` : "";
       return {
         ok: false,
         kind: "queue",
@@ -3088,9 +3092,7 @@ const readStaleSessionConfirmation = async (
       sessionId: record.sessionId,
       readable: observation.readable,
       run: observation.readable ? observation.run : null,
-      ...(observation.readable && observation.neverStarted === true
-        ? { neverStarted: true }
-        : {}),
+      ...(observation.readable && observation.neverStarted === true ? { neverStarted: true } : {}),
     });
     return { state: activity.state, sessionId: record.sessionId };
   } catch {
@@ -3159,9 +3161,7 @@ export const claimDispatchLease = async (
       ...(request.ownerHold === undefined ? {} : { ownerHold: request.ownerHold }),
       ...(request.lane === undefined ? {} : { lane: request.lane }),
       ...(declaredScope === undefined ? {} : { declaredScope }),
-      ...(request.requestingScopeUnreadable === true
-        ? { requestingScopeUnreadable: true }
-        : {}),
+      ...(request.requestingScopeUnreadable === true ? { requestingScopeUnreadable: true } : {}),
       noRenewal: true,
       deferStaleConfirmation,
       ...(staleConfirmation === undefined ? {} : { staleConfirmation }),
