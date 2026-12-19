@@ -28,7 +28,13 @@ import {
   readQueueLeases,
   renewDispatchLease,
 } from "../../packages/core/src/app/index";
-import type { PlanDocument, PlanScope } from "../../packages/core/src/contracts";
+import {
+  type DispatchTranscriptRead,
+  type DispatchTranscriptResult,
+  type PlanDocument,
+  type PlanScope,
+  QUEUE_MAX_DETAIL_CHARS,
+} from "../../packages/core/src/contracts";
 import { computePlanOverlap } from "../../packages/core/src/domain/plan-overlap";
 import {
   CHANGE_REF,
@@ -683,14 +689,17 @@ const seedLaneLease = (
 };
 
 const workingTranscriptRead =
-  (calls?: { readonly input: unknown; readonly depth?: number }[], fenceDepth?: () => number) =>
-  async (input: unknown) => {
+  (
+    calls?: { readonly input: unknown; readonly depth?: number }[],
+    fenceDepth?: () => number,
+  ): DispatchTranscriptRead =>
+  async (input) => {
     calls?.push({
       input,
       ...(fenceDepth === undefined ? {} : { depth: fenceDepth() }),
     });
     return {
-      ok: true as const,
+      ok: true,
       message: "",
       recordedAt: null,
       run: {
@@ -701,14 +710,14 @@ const workingTranscriptRead =
     };
   };
 
-const idleTranscriptRead = async () => ({
-  ok: true as const,
+const idleTranscriptRead = async (): Promise<DispatchTranscriptResult> => ({
+  ok: true,
   message: "",
   recordedAt: null,
   run: {
     startedAt: new Date(NOW_MS - 1_000).toISOString(),
     endedAt: new Date(NOW_MS).toISOString(),
-    outcome: "succeeded" as const,
+    outcome: "succeeded",
   },
 });
 
@@ -903,6 +912,7 @@ describe("GH-611 TC-02 stale-snapshot lazy re-resolution", () => {
       if (!outcome.ok) {
         expect(outcome.code).toBe("queue.lease-conflict");
         expect(outcome.summary).toContain("scope:unresolved; ref:GH-317; cause:snapshot-fixed");
+        expect((outcome.summary ?? "").length).toBeLessThanOrEqual(QUEUE_MAX_DETAIL_CHARS);
       }
       expect(waits).toEqual([
         { reason: "claim-fence", ms: 1_000 },
@@ -950,6 +960,7 @@ describe("GH-611 TC-02 stale-snapshot lazy re-resolution", () => {
       if (!outcome.ok) {
         expect(outcome.code).toBe("queue.lease-conflict");
         expect(outcome.summary).toContain("scope:unresolved; ref:GH-315; cause:retry-exhausted");
+        expect((outcome.summary ?? "").length).toBeLessThanOrEqual(QUEUE_MAX_DETAIL_CHARS);
       }
       expect(waits).toEqual([
         { reason: "claim-fence", ms: 1_000 },
@@ -1049,7 +1060,7 @@ describe("GH-611 TC-04 stale same-ref working session refusal", () => {
           nowMs: () => claimAt,
           fenceToken: `gh611-tc04-claim-${holder}`,
           lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
-          sessionActivityRead: workingTranscriptRead(reads, wrapped.depth) as never,
+          sessionActivityRead: workingTranscriptRead(reads, wrapped.depth),
           supportsSessionIntrospection: () => true,
         } as Parameters<typeof claimDispatchLease>[1]);
         expect(outcome.ok).toBe(false);
@@ -1091,11 +1102,11 @@ describe("GH-611 TC-04 stale same-ref working session refusal", () => {
         nowMs: () => clockMs,
         fenceToken: "gh611-tc04-reread-claim",
         lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
-        sessionActivityRead: (async () => {
+        sessionActivityRead: async (): Promise<DispatchTranscriptResult> => {
           reads += 1;
           if (reads === 1) return idleTranscriptRead();
           return {
-            ok: true as const,
+            ok: true,
             message: "",
             recordedAt: null,
             run: {
@@ -1104,7 +1115,7 @@ describe("GH-611 TC-04 stale same-ref working session refusal", () => {
               outcome: null,
             },
           };
-        }) as never,
+        },
         supportsSessionIntrospection: () => true,
         delay: async (ms, reason) => {
           waits.push({ reason, ms });
@@ -1136,7 +1147,7 @@ describe("GH-611 TC-04 stale same-ref working session refusal", () => {
         nowMs: () => claimAt,
         fenceToken: "gh611-tc04-terminal-claim",
         lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
-        sessionActivityRead: workingTranscriptRead(reads) as never,
+        sessionActivityRead: workingTranscriptRead(reads),
         supportsSessionIntrospection: () => true,
       } as Parameters<typeof claimDispatchLease>[1]);
       expect(reads).toHaveLength(1);
@@ -1207,6 +1218,13 @@ describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
     expect(refused.conflict.earliestTakeoverAt.length).toBeGreaterThan(0);
   };
 
+  const expectBoundedConflict = (refused: ReturnType<typeof claim>) => {
+    expectConflictFields(refused);
+    if (refused.ok || refused.code !== "queue.lease-conflict") return;
+    expect(refused.detail.length).toBeLessThanOrEqual(QUEUE_MAX_DETAIL_CHARS);
+    expect(refused.detail).toContain(`holder:${refused.conflict.holder}`);
+  };
+
   test("declared-path overlap keeps overlap and shared", () => {
     const fixture = makeAuditStore("gh611-tc06-overlap");
     try {
@@ -1221,7 +1239,7 @@ describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
           live: [{ ref: "GH-330", status: "resolved", scope: { files: ["src/shared.ts"] } }],
         },
       });
-      expectConflictFields(refused);
+      expectBoundedConflict(refused);
       if (!refused.ok && refused.code === "queue.lease-conflict") {
         expect(refused.detail).toContain("; overlap:GH-330; shared:src/shared.ts");
       }
@@ -1244,7 +1262,7 @@ describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
           live: [{ ref: "GH-332", status: "unreadable" }],
         },
       });
-      expectConflictFields(refused);
+      expectBoundedConflict(refused);
       if (!refused.ok && refused.code === "queue.lease-conflict") {
         expect(refused.detail).toContain("; scope:unreadable; ref:GH-332");
       }
@@ -1267,7 +1285,7 @@ describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
           live: [{ ref: "GH-334", status: "resolved", scope: { files: ["src/a.ts"] } }],
         },
       });
-      expectConflictFields(refused);
+      expectBoundedConflict(refused);
       if (!refused.ok && refused.code === "queue.lease-conflict") {
         expect(refused.detail).toContain("; scope:repo-exclusive; ref:GH-334");
       }
@@ -1283,11 +1301,15 @@ describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
       seed(fixture.store, "GH-337");
       expect(claim(fixture.store, "GH-336", { cap: 1 }).ok).toBe(true);
       const refused = claim(fixture.store, "GH-337", { cap: 1, offsetMs: 1_000 });
-      expectConflictFields(refused);
+      expectBoundedConflict(refused);
       if (!refused.ok && refused.code === "queue.lease-conflict") {
         expect(refused.detail).toContain("; lane-cap");
         expect(refused.detail).not.toContain("cap:");
         expect(refused.detail).not.toContain("live:");
+        // A detail that fits within the bound stays byte-identical.
+        expect(refused.detail).toBe(
+          `holder:${refused.conflict.holder}; lease:${refused.conflict.leaseId}; heartbeatAgeMs:${String(refused.conflict.heartbeatAgeMs)}; earliestTakeoverAt:${refused.conflict.earliestTakeoverAt}; lane-cap`,
+        );
       }
     } finally {
       removeRoot(fixture.root);
@@ -1303,7 +1325,7 @@ describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
       expect(claim(fixture.store, "GH-338", { cap: 2 }).ok).toBe(true);
       expect(claim(fixture.store, "GH-339", { cap: 2, offsetMs: 1_000 }).ok).toBe(true);
       const refused = claim(fixture.store, "GH-340", { cap: 2, offsetMs: 2_000 });
-      expectConflictFields(refused);
+      expectBoundedConflict(refused);
       if (!refused.ok && refused.code === "queue.lease-conflict") {
         expect(refused.detail).toContain("; lane-cap; cap:2; live:2");
       }
@@ -1330,7 +1352,7 @@ describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
         lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
         requestingScopeUnreadable: true,
       });
-      expectConflictFields(refused);
+      expectBoundedConflict(refused);
       if (!refused.ok && refused.code === "queue.lease-conflict") {
         expect(refused.detail).toContain("; lane-cap; requesting-scope:unreadable");
         expect(refused.detail).not.toContain("cap:");
@@ -1356,9 +1378,77 @@ describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
         nowMs: NOW_MS + 1_000,
         fenceToken: "gh611-tc06-other-ref-claim",
       });
-      expectConflictFields(refused);
+      expectBoundedConflict(refused);
       if (!refused.ok && refused.code === "queue.lease-conflict") {
         expect(refused.detail).toContain("; scope:repo-exclusive; ref:GH-343");
+        expect(refused.detail).toContain("holder:operator");
+      }
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("a long overlap and shared list is sorted and deterministically truncated inside the bound", () => {
+    const fixture = makeAuditStore("gh611-tc06-long-lists");
+    try {
+      const refs = Array.from({ length: 12 }, (_, index) => `GH-${String(700 + index)}`);
+      for (const ref of refs) seed(fixture.store, ref);
+      seed(fixture.store, "GH-699");
+      for (const [index, ref] of refs.entries()) {
+        expect(claim(fixture.store, ref, { cap: refs.length + 1, offsetMs: index * 10 }).ok).toBe(
+          true,
+        );
+      }
+      const sharedPaths = Array.from(
+        { length: 12 },
+        (_, index) =>
+          `packages/core/src/shared/very-long-overlap-path-${String(index).padStart(2, "0")}.ts`,
+      );
+      const liveScopes = refs.map((ref) => ({
+        ref,
+        status: "resolved" as const,
+        scope: { files: sharedPaths },
+      }));
+      const first = claim(fixture.store, "GH-699", {
+        cap: refs.length + 1,
+        offsetMs: 1_000,
+        declaredScope: {
+          requestedScope: { files: sharedPaths },
+          live: liveScopes,
+        },
+      });
+      expectBoundedConflict(first);
+      if (!first.ok && first.code === "queue.lease-conflict") {
+        expect(first.detail).toContain("; overlap:");
+        expect(first.detail).toContain("; shared:");
+        expect(first.detail).toContain("...");
+        const reversed = claim(fixture.store, "GH-699", {
+          cap: refs.length + 1,
+          offsetMs: 1_000,
+          declaredScope: {
+            requestedScope: { files: [...sharedPaths].reverse() },
+            live: [...liveScopes].reverse(),
+          },
+        });
+        expect(reversed.ok).toBe(false);
+        if (!reversed.ok && reversed.code === "queue.lease-conflict") {
+          expect(reversed.detail).toBe(first.detail);
+        }
+        const refsPart = first.detail.split("; overlap:")[1]?.split("; shared:")[0] ?? "";
+        const keptRefs = refsPart
+          .replace(/\.\.\.$/, "")
+          .replace(/,$/, "")
+          .split(",")
+          .filter((item) => item.length > 0);
+        expect(keptRefs.length).toBeGreaterThan(0);
+        expect(keptRefs).toEqual([...refs].sort().slice(0, keptRefs.length));
+        const sharedPart = first.detail.split("; shared:")[1] ?? "";
+        const keptShared = sharedPart
+          .replace(/\.\.\.$/, "")
+          .replace(/,$/, "")
+          .split(",")
+          .filter((item) => item.length > 0);
+        expect(keptShared).toEqual([...sharedPaths].sort().slice(0, keptShared.length));
       }
     } finally {
       removeRoot(fixture.root);
@@ -1403,7 +1493,7 @@ describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale le
         nowMs: () => claimAt,
         fenceToken: "gh611-tc07-idle-own-claim",
         lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
-        sessionActivityRead: idleTranscriptRead as never,
+        sessionActivityRead: idleTranscriptRead,
         supportsSessionIntrospection: () => true,
       } as Parameters<typeof claimDispatchLease>[1]);
       expect(outcome.ok).toBe(true);
@@ -1428,7 +1518,7 @@ describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale le
         nowMs: () => claimAt,
         fenceToken: "gh611-tc07-idle-other-claim",
         lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
-        sessionActivityRead: idleTranscriptRead as never,
+        sessionActivityRead: idleTranscriptRead,
         supportsSessionIntrospection: () => true,
       } as Parameters<typeof claimDispatchLease>[1]);
       expect(outcome.ok).toBe(true);
@@ -1459,10 +1549,10 @@ describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale le
         nowMs: () => claimAt,
         fenceToken: "gh611-tc07-unknown-claim",
         lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
-        sessionActivityRead: (async () => ({
-          ok: false as const,
-          reason: "session-unknown" as const,
-        })) as never,
+        sessionActivityRead: async (): Promise<DispatchTranscriptResult> => ({
+          ok: false,
+          reason: "session-unknown",
+        }),
         supportsSessionIntrospection: () => true,
       } as Parameters<typeof claimDispatchLease>[1]);
       expect(outcome.ok).toBe(true);
@@ -1485,10 +1575,10 @@ describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale le
         nowMs: () => claimAt,
         fenceToken: "gh611-tc07-no-capability-claim",
         lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
-        sessionActivityRead: (async () => {
+        sessionActivityRead: async (): Promise<DispatchTranscriptResult> => {
           reads += 1;
           return {
-            ok: true as const,
+            ok: true,
             message: "",
             recordedAt: null,
             run: {
@@ -1497,7 +1587,7 @@ describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale le
               outcome: null,
             },
           };
-        }) as never,
+        },
         supportsSessionIntrospection: () => false,
       } as Parameters<typeof claimDispatchLease>[1]);
       expect(outcome.ok).toBe(true);
@@ -1522,7 +1612,7 @@ describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale le
           nowMs: () => claimAt,
           fenceToken: `gh611-tc07-two-ttl-${holder}`,
           lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
-          sessionActivityRead: workingTranscriptRead(reads) as never,
+          sessionActivityRead: workingTranscriptRead(reads),
           supportsSessionIntrospection: () => true,
         } as Parameters<typeof claimDispatchLease>[1]);
         expect(outcome.ok).toBe(true);

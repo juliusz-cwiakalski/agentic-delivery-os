@@ -1197,7 +1197,7 @@ const runDispatchOnce = async (
     }
     return `${base})`;
   };
-  let lastRenewalAtMs =
+  const lastRenewalAtMs =
     claimed.heartbeatAt === undefined
       ? Date.parse(ports.nowIso())
       : Date.parse(claimed.heartbeatAt);
@@ -1225,7 +1225,6 @@ const runDispatchOnce = async (
     if (!Number.isFinite(nowMs)) return;
     if (nowMs < renewalDueAtMs) return;
     const attemptStartMs = nowMs;
-    lastRenewalAtMs = nowMs;
     const outcome = await renew({
       ref: ports.ref,
       repository: ports.repository,

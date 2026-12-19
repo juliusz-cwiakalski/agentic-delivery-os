@@ -39,6 +39,7 @@ import {
   QUEUE_LEASE_RECORD_KIND,
   QUEUE_LEASE_SCHEMA,
   QUEUE_LEASE_SCOPES,
+  QUEUE_MAX_DETAIL_CHARS,
   QUEUE_MAX_EDGES_PER_ENTRY,
   QUEUE_PARK_CAUSES,
   QUEUE_PARK_CONDITION_TYPES,
@@ -1296,10 +1297,9 @@ export const dispatchAdmissionRefusal = (
       summary: `holder:${held.holder}; ref:${held.ref}`,
     };
   }
-  const conflict = leaseConflict(held);
   return {
     code: "queue.lease-conflict",
-    summary: `holder:${conflict.holder}; lease:${conflict.leaseId}; heartbeatAgeMs:${conflict.heartbeatAgeMs}; earliestTakeoverAt:${conflict.earliestTakeoverAt}`,
+    summary: conflictDetail(held),
   };
 };
 
@@ -2086,12 +2086,6 @@ export type QueueLiveDeclaredScope =
 export type QueueDeclaredScope = {
   readonly requestedScope: PlanScope;
   readonly live: readonly QueueLiveDeclaredScope[];
-  /**
-   * GH-611 API-1: the requesting ref's own declared scope could not be read.
-   * The delivered numeric-cap admission stands, and a cap refusal names the
-   * condition with `requesting-scope:unreadable`.
-   */
-  readonly requestedScopeUnreadable?: boolean;
 };
 
 type StaleSessionState = "working" | "idle" | "unknown";
@@ -2132,7 +2126,7 @@ const scopeUnresolvedFailure = (
   kind: "queue",
   code: "queue.lease-conflict",
   conflict: leaseConflict(lease),
-  detail: conflictDetail(lease, `; scope:unresolved; ref:${lease.ref}; cause:${cause}`),
+  detail: conflictDetail(lease, { suffix: `; scope:unresolved; ref:${lease.ref}; cause:${cause}` }),
 });
 
 /** True when a declared scope names no path in any bucket. */
@@ -2149,21 +2143,140 @@ const scopePlanOf = (ref: string, scope: PlanScope): PlanDocument => ({
   phases: [{ id: 1, title: ref, kind: "delivery", scope }],
 });
 
-/** The delivered conflict envelope for one live lease (the stable fields). */
-const conflictDetail = (lease: QueueActiveLease, suffix: string): string => {
-  const conflict = leaseConflict(lease);
-  return `holder:${conflict.holder}; lease:${conflict.leaseId}; heartbeatAgeMs:${String(conflict.heartbeatAgeMs)}; earliestTakeoverAt:${conflict.earliestTakeoverAt}${suffix}`;
+type ConflictDetailPrefix = {
+  readonly holder: string;
+  readonly leaseId?: string;
+  readonly heartbeatAgeMs?: number;
+  readonly earliestTakeoverAt?: string;
+};
+
+type ConflictDetailOptions = {
+  readonly suffix?: string;
+  readonly overlap?: {
+    readonly refs: readonly string[];
+    readonly shared: readonly string[];
+  };
+};
+
+const CONFLICT_TRUNCATION_MARKER = "..." as const;
+
+const conflictPrefixVariants = (prefix: ConflictDetailPrefix): readonly string[] => {
+  const segments = (include: {
+    readonly lease: boolean;
+    readonly heartbeat: boolean;
+    readonly earliest: boolean;
+  }): string => {
+    const parts = [`holder:${prefix.holder}`];
+    if (prefix.leaseId !== undefined && include.lease) parts.push(`lease:${prefix.leaseId}`);
+    if (prefix.heartbeatAgeMs !== undefined && include.heartbeat) {
+      parts.push(`heartbeatAgeMs:${String(prefix.heartbeatAgeMs)}`);
+    }
+    if (prefix.earliestTakeoverAt !== undefined && include.earliest) {
+      parts.push(`earliestTakeoverAt:${prefix.earliestTakeoverAt}`);
+    }
+    return parts.join("; ");
+  };
+  return [
+    segments({ lease: true, heartbeat: true, earliest: true }),
+    segments({ lease: true, heartbeat: true, earliest: false }),
+    segments({ lease: true, heartbeat: false, earliest: false }),
+    segments({ lease: false, heartbeat: false, earliest: false }),
+  ];
+};
+
+const renderOptionalConflictList = (items: readonly string[], keep: number): string => {
+  if (keep >= items.length) return items.join(",");
+  if (keep === 0) return CONFLICT_TRUNCATION_MARKER;
+  return `${items.slice(0, keep).join(",")},${CONFLICT_TRUNCATION_MARKER}`;
+};
+
+const overlapConflictSuffix = (
+  prefixLength: number,
+  refs: readonly string[],
+  shared: readonly string[],
+): string | undefined => {
+  const full = `; overlap:${refs.join(",")}; shared:${shared.join(",")}`;
+  if (prefixLength + full.length <= QUEUE_MAX_DETAIL_CHARS) return full;
+  let best:
+    | { readonly text: string; readonly total: number; readonly refsKept: number }
+    | undefined;
+  for (let refsKept = refs.length; refsKept >= 0; refsKept -= 1) {
+    const refsText = renderOptionalConflictList(refs, refsKept);
+    const fixed = `; overlap:${refsText}; shared:`;
+    for (let sharedKept = shared.length; sharedKept >= 0; sharedKept -= 1) {
+      const text = `${fixed}${renderOptionalConflictList(shared, sharedKept)}`;
+      if (prefixLength + text.length > QUEUE_MAX_DETAIL_CHARS) continue;
+      const total = refsKept + sharedKept;
+      if (
+        best === undefined ||
+        total > best.total ||
+        (total === best.total && refsKept > best.refsKept)
+      ) {
+        best = { text, total, refsKept };
+      }
+      break;
+    }
+  }
+  return best?.text;
 };
 
 /**
- * The declared-scope admission verdict (GH-472 AC-03, PROOF-03).
+ * The one bounded `queue.lease-conflict` detail builder (GH-611 API-1, DEC-09).
  *
- * A live `repo-exclusive` lease fills every slot. A live lane whose scope could
- * not be resolved (no entry) or could not be read fails CLOSED. A live lane
- * whose declared paths share a path with the request refuses
- * `queue.lease-conflict` naming every overlapping ref and shared path; an empty
- * scope on either side contributes nothing. The numeric cap is never consulted
- * here: disjoint lanes are admitted whatever the cap.
+ * A detail that already fits within `QUEUE_MAX_DETAIL_CHARS` is byte-identical.
+ * Otherwise optional overlap refs and shared paths are sorted and cut to the
+ * largest fitting whole-item prefix with a deterministic marker, then the
+ * stable prefix fields are shortened from `earliestTakeoverAt`, then
+ * `heartbeatAgeMs`, then `lease`, preserving `holder` and the required
+ * condition, ref and cause tokens.
+ */
+const boundedConflictDetail = (
+  prefix: ConflictDetailPrefix,
+  options: ConflictDetailOptions = {},
+): string => {
+  const variants = conflictPrefixVariants(prefix);
+  if (options.overlap !== undefined) {
+    const refs = [...new Set(options.overlap.refs)].sort(compareText);
+    const shared = [...new Set(options.overlap.shared)].sort(compareText);
+    for (const variant of variants) {
+      const suffix = overlapConflictSuffix(variant.length, refs, shared);
+      if (suffix !== undefined) return `${variant}${suffix}`;
+    }
+    const minimal = `${variants[variants.length - 1] ?? ""}; overlap:${CONFLICT_TRUNCATION_MARKER}; shared:${CONFLICT_TRUNCATION_MARKER}`;
+    return minimal.slice(0, QUEUE_MAX_DETAIL_CHARS);
+  }
+  const suffix = options.suffix ?? "";
+  for (const variant of variants) {
+    const detail = `${variant}${suffix}`;
+    if (detail.length <= QUEUE_MAX_DETAIL_CHARS) return detail;
+  }
+  return `${variants[variants.length - 1] ?? ""}${suffix}`.slice(0, QUEUE_MAX_DETAIL_CHARS);
+};
+
+/** The bounded conflict envelope for one live lease (the stable fields). */
+const conflictDetail = (lease: QueueActiveLease, options: ConflictDetailOptions = {}): string => {
+  const conflict = leaseConflict(lease);
+  return boundedConflictDetail(
+    {
+      holder: conflict.holder,
+      leaseId: conflict.leaseId,
+      heartbeatAgeMs: conflict.heartbeatAgeMs,
+      earliestTakeoverAt: conflict.earliestTakeoverAt,
+    },
+    options,
+  );
+};
+
+/**
+ * The declared-scope admission verdict (GH-472 AC-03, PROOF-03; GH-611 A-1).
+ *
+ * A live `repo-exclusive` lease fills every slot. A live lane whose scope entry
+ * is absent is a `mismatch` resolved outside the fence by the claim invocation;
+ * one whose entry is `unreadable` fails CLOSED. A live lane whose declared paths
+ * share a path with the request refuses `queue.lease-conflict` naming every
+ * overlapping ref and shared path; an empty scope on either side contributes
+ * nothing. The numeric cap is never consulted here: disjoint lanes are admitted
+ * whatever the cap.
  */
 type DeclaredScopeVerdict =
   | { readonly kind: "ok" }
@@ -2174,17 +2287,6 @@ type DeclaredScopeVerdict =
       readonly lease: QueueActiveLease;
     };
 
-/**
- * The declared-scope admission verdict (GH-472 AC-03, PROOF-03; GH-611 A-1).
- *
- * A live `repo-exclusive` lease fills every slot. A live lane whose scope entry
- * is absent is a mismatch resolved outside the fence by the claim invocation;
- * one whose entry is `unreadable` fails CLOSED. A live lane whose declared paths
- * share a path with the request refuses `queue.lease-conflict` naming every
- * overlapping ref and shared path; an empty scope on either side contributes
- * nothing. The numeric cap is never consulted here: disjoint lanes are admitted
- * whatever the cap.
- */
 const declaredScopeVerdict = (
   live: readonly QueueActiveLease[],
   scope: QueueDeclaredScope,
@@ -2199,7 +2301,7 @@ const declaredScopeVerdict = (
         kind: "queue",
         code: "queue.lease-conflict",
         conflict: leaseConflict(lease),
-        detail: conflictDetail(lease, `; scope:repo-exclusive; ref:${lease.ref}`),
+        detail: conflictDetail(lease, { suffix: `; scope:repo-exclusive; ref:${lease.ref}` }),
       },
     };
   }
@@ -2227,10 +2329,9 @@ const declaredScopeVerdict = (
           kind: "queue",
           code: "queue.lease-conflict",
           conflict: leaseConflict(lease),
-          detail: conflictDetail(
-            lease,
-            `; scope:${entry === undefined ? "unresolved" : "unreadable"}; ref:${lease.ref}`,
-          ),
+          detail: conflictDetail(lease, {
+            suffix: `; scope:${entry === undefined ? "unresolved" : "unreadable"}; ref:${lease.ref}`,
+          }),
         },
       };
     }
@@ -2255,10 +2356,7 @@ const declaredScopeVerdict = (
       kind: "queue",
       code: "queue.lease-conflict",
       conflict: leaseConflict(first.lease),
-      detail: conflictDetail(
-        first.lease,
-        `; overlap:${refs.join(",")}; shared:${shared.join(",")}`,
-      ),
+      detail: conflictDetail(first.lease, { overlap: { refs, shared } }),
     },
   };
 };
@@ -2556,9 +2654,7 @@ const claimQueueLeaseAttempt = (
       const cap = lane.maxConcurrentLanes;
       const liveCount = liveLaneCount(live, cap);
       const declaredScope = request.declaredScope;
-      const requestingScopeUnreadable =
-        request.requestingScopeUnreadable === true ||
-        declaredScope?.requestedScopeUnreadable === true;
+      const requestingScopeUnreadable = request.requestingScopeUnreadable === true;
       if (declaredScope !== undefined && !requestingScopeUnreadable) {
         // GH-472 AC-03: declared-path overlap decides, independent of the cap.
         // GH-611 A-1: a missing live-lease entry is a mismatch resolved
@@ -2583,7 +2679,7 @@ const claimQueueLeaseAttempt = (
             kind: "queue",
             code: "queue.lease-conflict",
             conflict,
-            detail: `holder:${conflict.holder}; lease:${conflict.leaseId}; heartbeatAgeMs:${String(conflict.heartbeatAgeMs)}; earliestTakeoverAt:${conflict.earliestTakeoverAt}; lane-cap${capacity}${requesting}`,
+            detail: conflictDetail(named, { suffix: `; lane-cap${capacity}${requesting}` }),
           };
         }
       }
@@ -2811,7 +2907,7 @@ const claimQueueLeaseAttempt = (
         kind: "queue",
         code: "queue.lease-conflict",
         conflict,
-        detail: `holder:${conflict.holder}; lease:${conflict.leaseId}; heartbeatAgeMs:${conflict.heartbeatAgeMs}; earliestTakeoverAt:${conflict.earliestTakeoverAt}${repoExclusiveOtherRef}`,
+        detail: conflictDetail(existing, { suffix: repoExclusiveOtherRef }),
       };
     }
     const record = newLeaseRecord({
@@ -3298,7 +3394,7 @@ export const releaseQueueLease = (
         kind: "queue",
         code: "queue.lease-conflict",
         conflict,
-        detail: `holder:${conflict.holder}; lease:${conflict.leaseId}`,
+        detail: boundedConflictDetail({ holder: conflict.holder, leaseId: conflict.leaseId }),
       };
     }
     const record = newLeaseRecord({

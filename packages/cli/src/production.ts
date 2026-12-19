@@ -8501,19 +8501,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /**
-     * The admission declared-scope facts (GH-472 AC-03, DEC-05/PROOF-03).
-     *
-     * Read BEFORE the claim's fence: the requesting ref's own declared paths in
-     * this checkout, plus every live lane's scope resolved from that lane's
-     * recorded worktree (an in-checkout lane reads this checkout). Only the
-     * resolved paths cross into the fence, where the pure overlap comparison
-     * and the live-lease read decide admission. A live lane whose contract or
-     * plan exists but cannot be served is `unreadable`, and the claim refuses a
-     * delivery claimant rather than admitting it. An unreadable requesting
-     * scope keeps the delivered numeric-cap admission rather than admitting on
-     * a scope nobody could read.
-     */
-    /**
      * GH-611 A-1: resolve only the refs asked for, outside the claim fence.
      * The composition supplies this resolver to `claimDispatchLease`; the claim
      * asks it only for live leases its fenced read found and the snapshot lacks.
@@ -8537,6 +8524,19 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }),
       );
     };
+    /**
+     * The admission declared-scope facts (GH-472 AC-03, DEC-05/PROOF-03).
+     *
+     * Read BEFORE the claim's fence: the requesting ref's own declared paths in
+     * this checkout, plus every live lane's scope resolved from that lane's
+     * recorded worktree (an in-checkout lane reads this checkout). Only the
+     * resolved paths cross into the fence, where the pure overlap comparison
+     * and the live-lease read decide admission. A live lane whose contract or
+     * plan exists but cannot be served is `unreadable`, and the claim refuses a
+     * delivery claimant rather than admitting it. An unreadable requesting
+     * scope keeps the delivered numeric-cap admission rather than admitting on
+     * a scope nobody could read.
+     */
     const laneDeclaredScope = (
       repository: string,
       requestingRef: string,
