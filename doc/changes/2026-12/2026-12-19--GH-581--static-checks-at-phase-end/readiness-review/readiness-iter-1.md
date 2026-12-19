@@ -87,7 +87,7 @@ Policy-admitted commands only; `pnpm lint`, `pnpm format:check`, `pnpm check` an
 ## Typed record status
 - Attempt 1 (03:23:51Z), 11 entries: refused `fallback.internal - the trailer line is 118 characters`; nothing appended. The file was consolidated to 9 entries (trailer 98 characters).
 - Attempts 2 and 3 (03:26:55Z, 03:27:10Z), 9 entries: refused `state.lock.busy; bound 8000; waited 8000 ms; attempts 21`. Retried once, as instructed; it repeated, so it is reported rather than bypassed.
-- Read-only diagnostics through the typed surface: `jaiship state service status` -> `running=false` (offline file path, project root `/home/juliusz/.jaiship-state/projects/agentic-delivery-os-gh-288-2c548742`); `jaiship state fence status` -> live, holder `9e3cc3b4-...` at 03:28Z and `b4220112-...` at 03:29Z, so sibling lanes are cycling the fence (host contention).
+- Read-only diagnostics through the typed surface: `jaiship state service status` -> `running=false` (offline file path, project root `~/.jaiship-state/projects/agentic-delivery-os-gh-288-2c548742`); `jaiship state fence status` -> live, holder `9e3cc3b4-...` at 03:28Z and `b4220112-...` at 03:29Z, so sibling lanes are cycling the fence (host contention).
 - State left: `review finding list GH-581` -> 0 findings; `events.jsonl` unchanged (9 lines); no tracked working-tree change; HEAD `096281fc3`. Nothing of this round is committed.
 - Next commands, in order, once the fence frees:
   1. `jaiship review finding add-batch GH-581 --round 1 --reader pre-code-reader --from-file doc/changes/2026-12/2026-12-19--GH-581--static-checks-at-phase-end/readiness-review/readiness-iter-1-findings.yaml`

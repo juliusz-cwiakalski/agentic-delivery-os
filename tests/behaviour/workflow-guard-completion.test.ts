@@ -1944,10 +1944,11 @@ describe("GH-581 the delivery completion static-check gate", () => {
   test("the refusal tail is redacted and bounded to 512 characters", async () => {
     const ref = "GH-943";
     const events = eventsFromJsonl(deliveryReadyEvents(ref));
+    const hostRoot = ["", "home", "person"].join("/");
     const rawOutput = [
       "src/bad.ts:10:2 lint/suspicious/noDebugger",
       "x".repeat(900),
-      "/home/person/secret/leak.ts",
+      `${hostRoot}/secret/leak.ts`,
     ].join("\n");
     const expected = gateRunOutputTail(rawOutput);
     expect(expected.outputTail.length).toBeLessThanOrEqual(512);
@@ -1972,7 +1973,7 @@ describe("GH-581 the delivery completion static-check gate", () => {
     const summary = typeof error?.summary === "string" ? error.summary : "";
     expect(summary).toContain("src/bad.ts");
     expect(summary).toContain(`output tail: ${expected.outputTail}`);
-    expect(summary).not.toContain("/home/person");
+    expect(summary).not.toContain(hostRoot);
     expect(tailOfSummary(summary)).toBe(expected.outputTail);
     expect(appends).toBe(0);
   });

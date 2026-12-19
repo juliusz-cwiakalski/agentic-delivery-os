@@ -12548,10 +12548,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
     const productionStaticCheckRunner: import("./commands/workflow.js").WorkflowStaticCheckRunner =
       async (check, context) => {
+        const MISSING_EXECUTABLE_EXIT_CODE = 127;
         const [file, ...args] = check.argv;
         if (file === undefined) {
           return {
-            exitCode: 127,
+            exitCode: MISSING_EXECUTABLE_EXIT_CODE,
             timedOut: false,
             stdout: "",
             stderr: `the static check ${check.id} declares no executable`,

@@ -200,6 +200,8 @@ const kindOf = (code: string): "change" | "state" | "commit" | "verify" =>
         ? "verify"
         : "change";
 
+const STATIC_CHECK_SPAWN_ERROR_EXIT_CODE = 1;
+
 const staticCheckOutputOf = (result: WorkflowStaticCheckRunResult): string => {
   if (result.output !== undefined) return result.output;
   const parts = [result.stdout ?? "", result.stderr ?? ""].filter((part) => part.length > 0);
@@ -629,7 +631,7 @@ const nextHandler = async (
             result = await runner(check, { timeoutMs: remainingMs });
           } catch (error) {
             result = {
-              exitCode: 1,
+              exitCode: STATIC_CHECK_SPAWN_ERROR_EXIT_CODE,
               timedOut: false,
               stderr: error instanceof Error ? error.message : String(error),
             };
