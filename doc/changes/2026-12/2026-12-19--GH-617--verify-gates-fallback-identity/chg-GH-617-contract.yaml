@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-617"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "verify gates exits 2 with fallback.internal after the green record was written, and contract revise reports fallback.internal 12 times in 29 hours"
 kind: "fix"
 changeType: "fix"
@@ -265,7 +265,7 @@ work:
     - {path: "tests/structure/dispatch-bash-authority.test.ts", reason: "Existing structure test names the testkit Violation type; the change preserves that result-conformance export unchanged."}
     - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "Existing structure test names MergeCompositionEmittableFamily from production; the change preserves that export unchanged."}
 flags:
-  active: []
+  active: ["thin-coverage"]
   removed: []
   risks: []
 notes:
