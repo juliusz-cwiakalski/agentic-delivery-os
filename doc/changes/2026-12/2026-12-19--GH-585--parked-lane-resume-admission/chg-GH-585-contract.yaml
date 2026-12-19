@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-585"
-revision: 3
-generatedBy: "contract revise@0.1.0"
+revision: 4
+generatedBy: "contract set@0.1.0"
 title: "Admit concurrent resuming parked lanes on the offline state store"
 kind: "fix"
 changeType: "fix"
@@ -107,13 +107,13 @@ work:
   phases:
     - id: "PH-01"
       title: "Write red offline resume-admission tests"
-      goal: "The GH-585 concurrent disjoint offline resume, overlapping-scope refusal and unreadable-record cases exist in tests/behaviour/dispatch-lane-overlap-admission.test.ts before source changes and fail on base for the resuming-lane reasons."
-      criteria: ["AC-01", "AC-02", "AC-03"]
+      goal: "The GH-585 deterministic core-seam interleaving arm, concurrent production claimLease offline resume arm, resuming overlap refusal, declared-scope and lease-record unreadable arms and transient/persistent state.store.torn retry cases exist in tests/behaviour/dispatch-lane-overlap-admission.test.ts before source changes and fail on base for the resuming-lane reasons while existing cases stay green."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-06"]
       paths:
         - "tests/behaviour/dispatch-lane-overlap-admission.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Extend tests/behaviour/dispatch-lane-overlap-admission.test.ts with GH-585 describe blocks: TC-01 resumes two recorded lanes with disjoint declared scopes at the same time over one real offline state root with no resident state service using two independent writers or spawned Bun processes and a shared start barrier, asserting both leases are claimed and neither result carries queue.lease-conflict scope:unresolved or state.store.torn; TC-02 has two recorded lanes declaring one shared path and asserts the second resume returns queue.lease-conflict naming the overlapping lane ref and shared path with no lease appended; TC-03 makes one lane's lease or declared-scope record unreadable (missing lane record or absent recorded worktree/contract) and asserts the other readable disjoint lane resumes and claims its lease while any refusal for the unreadable lane names that lane ref and the record it could not read; keep every existing GH-472/TC-07 case unchanged."
+          action: "Extend tests/behaviour/dispatch-lane-overlap-admission.test.ts with GH-585 cases: TC-01 deterministic core-seam interleaving arm (two parked lanes with stale leases; GH-542 resumes; claimDispatchLease with lane.resume true for GH-543 receives pre-claim declaredScope live: [] and must return the internal retryable non-refusal, then refreshed snapshot admits) plus concurrent production claimLease arm over one real offline state root with two independent writers or spawned Bun processes and shared barrier; TC-02 resumed overlap refusal naming lane ref and shared path with no lease appended; TC-03 declared-scope and malformed lease-record unreadable arms (GH-543 readable disjoint resumes and claims; GH-542 own-unreadable refusal names GH-542 and bounded record key, no lease appended); TC-04 fresh unreadable lease record keeps state.store.torn; TC-08 wrapped StateStorePort returns transient state.store.torn once then success (injected delay reason claim-fence, lease claimed) and persistent tear (delay sum equals queue lease TTL 90 000 ms default, state.store.torn, no lease) plus transient lock.busy; keep existing cases unchanged."
           verify: [{gate: "ts-typecheck"}]
       verify: [{gate: "ts-typecheck"}]
       dependsOn: []
@@ -122,32 +122,32 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Implement concurrent resuming-lane admission"
-      goal: "Recorded-lane resume admission re-resolves and re-decides when a live lease appears after the pre-fence snapshot, retries a transient state.store.torn or state.lock.busy within the queue lease TTL, refuses overlapping resolved scopes naming the overlap, and is not refused by another lane's unreadable lease or declared-scope record, while fresh-dispatch admission and the park stay unchanged; the behaviour and park suites pass."
-      criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
+      goal: "Recorded-lane resume admission re-resolves and re-decides when a live lease appears after the pre-fence snapshot, retries every state.store.torn or state.lock.busy through injected delay reason claim-fence until the queue lease TTL budget is spent, refuses overlapping resolved scopes naming the overlap, tolerates another lane's unreadable lease or declared-scope record while naming the requesting lane and bounded record key on its own unreadable record, and keeps fresh-dispatch admission and the park unchanged; behaviour, consumer and park suites pass."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-06"]
       paths:
         - "packages/core/src/app/queue.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/edge.ts"
       steps:
         - id: "PH-02-S01"
-          action: "In packages/core/src/app/queue.ts adjust the recorded-lane resume arm of claimQueueLease / declaredScopeRefusal / claimDispatchLease so a live lease observed inside the fence with no pre-fence declared-scope entry does not immediately refuse queue.lease-conflict scope:unresolved but signals a bounded re-resolution and re-decision, and so an unreadable or unresolved other-lane scope entry is skipped for a resuming lane rather than failing closed; keep resolved overlapping scopes refusing queue.lease-conflict with detail naming holder, lease, overlap refs and shared paths; keep the requesting lane's own unreadable record refusal naming that lane ref and the bounded record/source; keep fresh-dispatch admission (resume false or absent), repo-exclusive refusal, single-flight, numeric-cap fallback without declaredScope, budget, per-ref sync budget and park unchanged; add no new error identity or schema field."
+          action: "In packages/core/src/app/queue.ts adjust claimQueueLease, declaredScopeRefusal, claimDispatchLease and the resuming-lane lease read: a live lease observed inside the fence with no pre-fence scope entry on lane.resume true returns an internal retryable non-refusal signal instead of queue.lease-conflict scope:unresolved; for a resuming lane a record-level unreadable lease record under another lane's queue.leases:<repo>#<ref> key or unreadable declared-scope entry is attributed to that lane and skipped, not failing the read or refusing the claimant; resolved overlaps still refuse queue.lease-conflict naming overlap refs and shared paths; the requesting lane's own unreadable lease or declared-scope record refuses queue.lease-conflict naming ref:<requesting ref> and record:<bounded relative key/source>; claimDispatchLease retries every state.store.torn and state.lock.busy on a resuming claim through request.delay(step, 'claim-fence') within cumulative queue lease TTL (ttlMs default 90 000 ms) and returns state.store.torn only when spent; keep fresh-dispatch admission, repo-exclusive, single-flight, numeric-cap fallback, budget, per-ref sync budget and park unchanged."
           paths:
             - "packages/core/src/app/queue.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S02"
-          action: "In packages/cli/src/production.ts (laneDeclaredScope and claimLease), packages/cli/src/edge.ts (readLiveDeclaredScope / readDeclaredScopePaths boundary errors) and the bounded claim loop wire the resuming-lane re-resolution and retry: resolve live declared scopes outside the fence, and when the claim signals a live lease absent from the snapshot re-resolve all live scopes outside the fence and retry; retry a transient state.store.torn or state.lock.busy through the injected delay with reason claim-fence within cumulative wait never greater than queue lease TTL; return state.store.torn only for a confirmed tear with no concurrent writer and no remaining budget; never hold a filesystem read inside the fence; ensure a requesting lane's own unreadable declared-scope read refuses naming that lane and record instead of silently dropping declaredScope to the numeric-cap path for a resume."
+          action: "In packages/cli/src/production.ts (laneDeclaredScope, claimLease) and packages/cli/src/edge.ts (readLiveDeclaredScope/readDeclaredScopePaths boundary results) wire the resuming-lane loop: resolve live scopes outside the fence with the tolerant lease/scope read so another lane's unreadable record contributes no scope and the requesting lane's own unreadable record reaches a refusal naming that lane and bounded record key; on the internal retryable live-scope signal re-resolve all live scopes outside the fence and call claimDispatchLease again; retry every state.store.torn or state.lock.busy during resolution or claim through injected delay reason claim-fence within cumulative queue lease TTL (90 000 ms default) and return state.store.torn only when budget spent; never read files inside the fence; keep fresh dispatch unchanged and add no new error identity or schema field."
           paths:
             - "packages/cli/src/production.ts"
             - "packages/cli/src/edge.ts"
-          verify: [{cite: "cmd-overlap"}, {gate: "ts-typecheck"}]
-      verify: [{cite: "cmd-overlap"}, {cite: "cmd-park-causes"}, {gate: "ts-typecheck"}]
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-overlap"}, {cite: "cmd-consumers"}, {cite: "cmd-park-causes"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
         nextInputs: []
     - id: "PH-03"
       title: "Reconcile admission specs and ship release changeset"
-      goal: "The five current-truth pages state the resuming-lane concurrent admission, overlap refusal, unreadable-other-lane tolerance and bounded tear retry beside the unchanged fresh-dispatch fail-closed rule and park, the doc-conformance and lane-admission current-truth suites pin the reconciled text, and the five-package minor lockstep changeset ships; the release and spec-reconciliation obligations are complete."
+      goal: "The twelve current-truth pages and TDR-0080 state the resuming-lane concurrent admission, overlap refusal, unreadable-other-lane tolerance, lane+record refusal naming and budget-alone tear retry beside the unchanged fresh-dispatch fail-closed rule and park, each skips-only clause is qualified to the sync-iteration verdict, the doc-conformance and lane-admission current-truth suites pin the reconciled text, and the five-package minor lockstep changeset ships; the release and spec-reconciliation obligations are complete."
       criteria: ["AC-04", "AC-05"]
       paths:
         - "doc/spec/features/feature-dispatch-engine.md"
@@ -155,34 +155,59 @@ work:
         - "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md"
         - "doc/spec/features/feature-state-layer.md"
         - "doc/quality/test-specs/test-spec-dispatch-engine.md"
+        - "doc/spec/features/feature-scheduling-engine.md"
+        - "doc/spec/features/feature-resident-daemon.md"
+        - "doc/spec/features/feature-result-contract.md"
+        - "doc/spec/nonfunctional.md"
+        - "doc/guides/engine-first-operations.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
+        - "doc/planning/oss-tooling/milestones/m2/commands/queue.md"
+        - "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md"
         - {path: ".changeset/gh-585-parked-lane-resume-admission-minor.md", edit: "add"}
         - "tests/checks/doc-conformance.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Reconcile doc/spec/features/feature-dispatch-engine.md (step 4, Lane lease and admission table and paragraphs, behaviour-suite coverage line), doc/spec/features/feature-queue-ready.md (Dispatch claim section and summary), doc/planning/oss-tooling/milestones/m1/commands/dispatch.md (admission paragraph), doc/spec/features/feature-state-layer.md (offline fallback/torn-state detection admission retry sentence) and doc/quality/test-specs/test-spec-dispatch-engine.md (GH-585 concurrent offline resume case and suite map) so the resuming-lane behavior is stated and the fresh-dispatch fail-closed unreadable-scope rule and park remain stated while every existing required doc-conformance and lane-admission-spec-current-truth token stays present; add .changeset/gh-585-parked-lane-resume-admission-minor.md listing exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with a non-empty body."
+          action: "Reconcile feature-dispatch-engine.md, feature-queue-ready.md, m1 dispatch.md, feature-state-layer.md, test-spec-dispatch-engine.md, feature-scheduling-engine.md, feature-resident-daemon.md, feature-result-contract.md, nonfunctional.md, engine-first-operations.md, m1 queue.md and m2 queue.md: state the resuming-lane pre-fence re-resolution and budget-alone retry (every state.store.torn and state.lock.busy through claim-fence delay until queue lease TTL 90 000 ms; fifth-observation attempt-bound torn return in feature-state-layer), overlap refusal naming overlap, tolerance of another lane's unreadable lease or declared-scope record and refusal naming requesting lane and bounded record key; keep fresh-dispatch fail-closed scope:unreadable/scope:unresolved/state.store.torn and park unchanged; qualify each recorded-lane resume skips-only clause to the sync-iteration verdict while keeping every pinned phrase."
           paths:
             - "doc/spec/features/feature-dispatch-engine.md"
             - "doc/spec/features/feature-queue-ready.md"
             - "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md"
             - "doc/spec/features/feature-state-layer.md"
             - "doc/quality/test-specs/test-spec-dispatch-engine.md"
-            - {path: ".changeset/gh-585-parked-lane-resume-admission-minor.md", edit: "add"}
+            - "doc/spec/features/feature-scheduling-engine.md"
+            - "doc/spec/features/feature-resident-daemon.md"
+            - "doc/spec/features/feature-result-contract.md"
+            - "doc/spec/nonfunctional.md"
+            - "doc/guides/engine-first-operations.md"
+            - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
+            - "doc/planning/oss-tooling/milestones/m2/commands/queue.md"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-03-S02"
-          action: "Extend tests/checks/doc-conformance.test.ts with the GH-585 assertions: the five pages state the resuming-lane concurrent re-resolution and bounded tear retry, overlap refusal naming the overlap, unreadable other-lane record tolerance and refusal naming the unreadable lane and record, the unchanged fresh-dispatch fail-closed rule and park, existing required phrases remain, and .changeset/gh-585-parked-lane-resume-admission-minor.md lists the five fixed-group packages at minor with a non-empty body; keep tests/behaviour/lane-admission-spec-current-truth.test.ts green unchanged."
+          action: "Through @decision-advisor (PM coordinates), amend doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md in place for the resuming-lane admission rule: live-scope re-resolution and budget-alone retry through claim-fence delay until queue lease TTL, unreadable other-lane lease/scope tolerance, overlap refusal naming overlap, refusal naming requesting lane and bounded record key, fresh-dispatch fail-closed and park unchanged; preserve GH-549 D2/D6 amendments, D9 standalone disposition and index row; no new TDR."
+          paths:
+            - "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md"
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-03-S03"
+          action: "Add .changeset/gh-585-parked-lane-resume-admission-minor.md declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body summarizing resuming-lane concurrent admission, overlap refusal, unreadable-record tolerance and refusal naming, budget-alone tear retry, and unchanged fresh-dispatch admission and park."
+          paths:
+            - {path: ".changeset/gh-585-parked-lane-resume-admission-minor.md", edit: "add"}
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-03-S04"
+          action: "Extend tests/checks/doc-conformance.test.ts with GH-585 assertions for all twelve reconciled pages, TDR-0080 in-place amendment, qualification of each recorded-lane resume skips-only clause to the sync-iteration verdict, preserved existing required phrases and GH-549 rows, and .changeset/gh-585-parked-lane-resume-admission-minor.md listing exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body; keep tests/behaviour/lane-admission-spec-current-truth.test.ts green unchanged."
           paths:
             - "tests/checks/doc-conformance.test.ts"
-          verify: [{cite: "cmd-docs"}]
+          verify: [{cite: "cmd-docs"}, {cite: "cmd-lane-truth"}]
       verify: [{cite: "cmd-docs"}, {cite: "cmd-lane-truth"}, {gate: "ts-aggregate"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-02"]
       handover:
-        required: false
-        nextInputs: []
+        required: true
+        nextInputs: ["spec reconciliation complete across twelve pages and TDR-0080 in-place amendment", "doc-conformance and lane-admission current-truth suites green", "five-package minor lockstep changeset shipped"]
   commands:
     - {name: "cmd-overlap", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-lane-overlap-admission.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-park-causes", spec: {argv: ["bun", "test", "tests/behaviour/queue-park-causes-s17.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-lane-truth", spec: {argv: ["bun", "test", "tests/behaviour/lane-admission-spec-current-truth.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-consumers", spec: {argv: ["bun", "test", "tests/behaviour/queue-plan-overlap.test.ts", "tests/behaviour/dispatch-lane-sync-admission.test.ts", "tests/behaviour/queue-integrity.test.ts", "tests/behaviour/queue-lease.test.ts", "tests/behaviour/queue-lease-concurrency.test.ts", "tests/behaviour/queue-hold-claim.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
   impactAnswers:
     - {path: "doc/overview/architecture-overview.md", reason: "existing reference to CoordinatorComposition targets existing behavior in packages/cli/src/edge.ts; this change leaves that behavior unchanged"}
     - {path: "doc/spec/features/feature-cli-entrypoint.md", reason: "existing reference to CoordinatorComposition targets existing behavior in packages/cli/src/edge.ts; this change leaves that behavior unchanged"}
@@ -204,7 +229,7 @@ work:
     - {path: "tests/behaviour/provider-budget-ref.test.ts", reason: "existing reference to createProviderSpendTotalsPort targets existing behavior in packages/cli/src/edge.ts; this change leaves that behavior unchanged"}
     - {path: "tests/behaviour/provider-budgets.test.ts", reason: "existing reference to createProviderSpendTotalsPort targets existing behavior in packages/cli/src/edge.ts; this change leaves that behavior unchanged"}
     - {path: "tests/behaviour/provider-profile-probes.test.ts", reason: "existing reference to ProviderAvailabilityFacts targets existing behavior in packages/cli/src/edge.ts; this change leaves that behavior unchanged"}
-    - {path: "tests/behaviour/queue-plan-overlap.test.ts", reason: "existing reference to readDeclaredScopePaths targets existing behavior in packages/cli/src/edge.ts; this change leaves that behavior unchanged"}
+    - {path: "tests/behaviour/queue-plan-overlap.test.ts", reason: "readDeclaredScopePaths consumer in packages/cli/src/edge.ts: PH-02-S02 names the requesting lane and bounded record key only on the resuming unreadable-record refusal and keeps resolved/absent boundary results unchanged; no test edit expected, cmd-consumers runs this suite"}
     - {path: "tests/behaviour/verify-envelope.test.ts", reason: "existing reference to createPhaseCommandRuntime targets existing behavior in packages/cli/src/edge.ts; this change leaves that behavior unchanged"}
     - {path: "tests/behaviour/verify-gates-live.test.ts", reason: "existing reference to StatusTransport targets existing behavior in packages/cli/src/edge.ts; this change leaves that behavior unchanged"}
     - {path: "tests/conformance/dispatch/dispatch-operator-behind-posture.test.ts", reason: "existing reference to createDispatchOperatorRuntime targets existing behavior in packages/cli/src/edge.ts; this change leaves that behavior unchanged"}
@@ -238,7 +263,7 @@ work:
     - {path: "tests/structure/contract-production-composition.test.ts", reason: "existing reference to createProductionImpactFacts targets existing behavior in packages/cli/src/production.ts; this change leaves that behavior unchanged"}
     - {path: "tests/structure/defect-f1-merge-refusal-containment.test.ts", reason: "existing reference to MERGE_COMPOSITION_GATE_FAMILY targets existing behavior in packages/cli/src/production.ts; this change leaves that behavior unchanged"}
     - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "existing reference to MergeCompositionEmittableFamily targets existing behavior in packages/cli/src/production.ts; this change leaves that behavior unchanged"}
-    - {path: "tests/behaviour/dispatch-lane-sync-admission.test.ts", reason: "existing reference to QueueDeclaredScope targets existing behavior in packages/core/src/app/queue.ts; this change leaves that behavior unchanged"}
+    - {path: "tests/behaviour/dispatch-lane-sync-admission.test.ts", reason: "QueueDeclaredScope consumer: PH-02-S01/S02 add only additive resuming-lane attribution while the delivered declaredScope input shape stays valid for fresh and resume cases; no test edit expected, cmd-consumers runs this suite"}
     - {path: "tests/behaviour/merge-production-composition.test.ts", reason: "existing reference to releaseLandedPeakParks targets existing behavior in packages/core/src/app/queue.ts; this change leaves that behavior unchanged"}
     - {path: "tests/behaviour/queue-claim-single-flight.test.ts", reason: "existing reference to singleFlightRefusalFromLeases targets existing behavior in packages/core/src/app/queue.ts; this change leaves that behavior unchanged"}
     - {path: "tests/behaviour/queue-graph.test.ts", reason: "existing reference to readQueueDependencies targets existing behavior in packages/core/src/app/queue.ts; this change leaves that behavior unchanged"}
@@ -248,8 +273,8 @@ work:
     - {path: "tests/behaviour/queue-orphan-lease-reconcile.test.ts", reason: "existing reference to queueRemovalRecordKey targets existing behavior in packages/core/src/app/queue.ts; this change leaves that behavior unchanged"}
     - {path: "tests/behaviour/queue-park.test.ts", reason: "existing reference to readQueueParkPass targets existing behavior in packages/core/src/app/queue.ts; this change leaves that behavior unchanged"}
     - {path: "tests/behaviour/queue-remove-atomicity.test.ts", reason: "existing reference to removeQueueDependency targets existing behavior in packages/core/src/app/queue.ts; this change leaves that behavior unchanged"}
-    - {path: "tests/fixtures/queue/integrity-breaches.ts", reason: "existing reference to DispatchAdmissionRefusal targets existing behavior in packages/core/src/app/queue.ts; this change leaves that behavior unchanged"}
-    - {path: "tests/fixtures/queue/leases/fence-harness.ts", reason: "existing reference to QueueClaimResult targets existing behavior in packages/core/src/app/queue.ts; this change leaves that behavior unchanged"}
+    - {path: "tests/fixtures/queue/integrity-breaches.ts", reason: "DispatchAdmissionRefusal consumer: PH-02-S01 keeps the delivered queue.single-flight/queue.lease-conflict refusal shape and types the retryable/unreadable-record signal internally; deliberately-broken doubles target delivered shapes unchanged, no fixture edit expected, ts-typecheck and cmd-consumers cover it"}
+    - {path: "tests/fixtures/queue/leases/fence-harness.ts", reason: "QueueClaimResult consumer: PH-02-S01 adds the internal retryable live-scope signal observed only by the resuming claim loop while delivered fresh/claim/renewal variants stay unchanged; no fixture edit expected, ts-typecheck and cmd-consumers cover it"}
     - {path: "tests/structure/queue-removal-contract.test.ts", reason: "existing reference to removeQueueDependency targets existing behavior in packages/core/src/app/queue.ts; this change leaves that behavior unchanged"}
     - {path: "tests/structure/queue-surface.test.ts", reason: "existing reference to queueIncidentRecordKey targets existing behavior in packages/core/src/app/queue.ts; this change leaves that behavior unchanged"}
 flags:
