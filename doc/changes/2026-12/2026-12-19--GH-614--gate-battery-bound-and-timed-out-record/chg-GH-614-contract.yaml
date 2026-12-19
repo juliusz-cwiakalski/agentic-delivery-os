@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 2
-generatedBy: "contract classify@0.1.0"
+revision: 3
+generatedBy: "contract revise@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
 changeType: "fix"
@@ -77,8 +77,8 @@ decisions:
   openQuestions:
   - {id: "OQ-01", question: "May a later change adjust the adaptive formula or multiply the sample by another factor after observing recorded hosts?",
    default: "Not in this change: the formula is 2.5 times the median of the last five completed recorded durations with the 3 600 000 ms floor and the declared key verify.quality-gates-bound-ms overrides it; a later change may revise the formula if hosts show instability."}
-  - {id: "OQ-02", question: "Should a later change emit a changeset for this fix or include a broader release note?",
-   default: "Not in this change: the delivery adds no changeset file unless the aggregate changeset-precheck requires one; the fix ships with the build and keeps the record identity and reason vocabulary with no migration."}
+  - {id: "OQ-02", question: "Should a later change emit a broader release note beyond the change's own changeset?",
+   default: "Not in this change: the delivery ships one changeset `.changeset/gh-614-quality-gates-bound-minor.md` listing the five fixed-group packages at minor so the aggregate changeset-precheck passes; a broader release note or a different bump is left to a later change, and the record identity and reason vocabulary carry no migration."}
 proofs:
   obligations:
     - {id: "PROOF-01", criterion: "AC-01", establishes: "The pure quality-gates bound resolver and host run-record parser implement the configured, adaptive and floor rules and refuse an invalid configured value.", observable: "Returned results of resolveQualityGatesBoundMs, parseQualityGatesRunDurations and the run-record serialization helper exported from packages/core/src/domain/verify-gates.ts in tests/behaviour/quality-gates-execution-evidence.test.ts.", predicate: "A configured positive integer returns {ok:true, boundMs: configured, origin: configured}; an absent configured value with recorded completed durations uses max(3600000, ceil(2.5 * median of the last five finite positive durations)) with origin adaptive; no completed durations returns {ok:true, boundMs:3600000, origin:default}; a sample of more than five uses only the last five; records with timedOut true are excluded from the sample; malformed JSONL lines are skipped; a configured value of 0, negative, fractional or non-number returns {ok:false, code: config.value.invalid, detail naming verify.quality-gates-bound-ms}; the suite exits 0.", method: "test", notProven: "The real wall-clock duration of a host battery or the distribution of host durations; the test pins the pure arithmetic and validation over recorded samples only.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
