@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-581"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Run the repository's static checks at delivery completion, before the review"
 kind: "feature"
 changeType: "feat"
@@ -332,7 +332,7 @@ work:
     - {name: "cmd-prompt", spec: {argv: ["bun", "test", "tests/checks/prompt-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["contract", "thin-coverage"]
   removed: []
   risks: []
 notes:
