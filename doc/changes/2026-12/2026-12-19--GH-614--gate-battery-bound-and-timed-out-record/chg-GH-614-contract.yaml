@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 4
-generatedBy: "contract revise@0.1.0"
+revision: 5
+generatedBy: "contract add@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
 changeType: "fix"
@@ -99,6 +99,7 @@ proofs:
     - {id: "TC-06", path: "tests/behaviour/verify-gates-persistence.test.ts", case: "GH-614 production executes the declared scripts.check steps in order under the shared bound, stops at the first non-zero or timed-out step without spawning later steps, and records finished step results and elapsed time on the gate.outcome"}
     - {id: "TC-07", path: "tests/behaviour/verify-gates-lifecycle.test.ts", case: "GH-614 the existing lifecycle finalization and quality-gates evidence suite stays green unchanged"}
     - {id: "TC-08", path: "tests/checks/doc-conformance.test.ts", case: "GH-614 the reconciled verify-gates, config-layer, quality-gates, lifecycle and command-registry docs state the 3600000 ms floor, adaptive key and formula, printed bound and elapsed/step timed-out record while preserving required phrases"}
+    - {id: "TC-09", path: "tests/checks/operator-contract-invariance.test.ts", case: "GH-614 the operator contract baseline records configurationKeyCount 138 with the verify.quality-gates-bound-ms leaf row and operator-contract-invariance exits 0"}
 work:
   phases:
     - id: "PH-01"
