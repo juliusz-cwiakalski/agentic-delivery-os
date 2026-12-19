@@ -18,6 +18,7 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -27,10 +28,27 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { capsulePhaseEventKey, obligationEnvironmentFingerprint } from "@delivery-os/core";
+import { parseDocument } from "yaml";
+import {
+  capsulePhaseEventKey,
+  DELIVERY_STATIC_CHECK_BUDGET_MS,
+  gateRunOutputTail,
+  obligationEnvironmentFingerprint,
+} from "@delivery-os/core";
 import { evidenceVaultRules } from "@delivery-os/core";
-import type { BrandIdentity, CapsuleEvent, CredentialPort } from "@delivery-os/core/contracts";
+import type {
+  BrandIdentity,
+  CapsuleEvent,
+  ContractDocument,
+  ContractYamlPort,
+  CredentialPort,
+} from "@delivery-os/core/contracts";
 import { createNodeEvidenceVaultStore } from "../../packages/adapters/src/host/evidence-vault";
+import {
+  createWorkflowCommandDefinition,
+  type WorkflowCommandRuntime,
+  type WorkflowStaticCheckRunner,
+} from "../../packages/cli/src/commands/workflow";
 import { runEntrypoint } from "../../packages/cli/src/entrypoint";
 import type { CommandProgram } from "../../packages/cli/src/index";
 import { runCli } from "../../packages/cli/src/index";
@@ -38,6 +56,7 @@ import {
   createProductionComposer,
   type ProductionCompositionFacts,
 } from "../../packages/cli/src/production";
+import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { createRepository, git } from "../fixtures/projects/temp-repos";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
@@ -80,7 +99,20 @@ const CI = [
   "",
 ].join("\n");
 
-const CONTRACT = (ref: string, activeFlags: readonly string[] = []): string =>
+const CLEAN_STATIC_RUNNER: WorkflowStaticCheckRunner = async () => ({
+  exitCode: 0,
+  timedOut: false,
+  stdout: "",
+  stderr: "",
+});
+
+const STATIC_CHECK_FAILURE_HINT = "Fix the reported static-check failure and re-run workflow next.";
+
+const CONTRACT = (
+  ref: string,
+  activeFlags: readonly string[] = [],
+  staticChecks?: readonly string[],
+): string =>
   [
     'schemaVersion: "change.contract.v1"',
     `changeRef: "${ref}"`,
@@ -120,6 +152,9 @@ const CONTRACT = (ref: string, activeFlags: readonly string[] = []): string =>
     '      verify: [{gate: "pnpm check"}]',
     "      dependsOn: []",
     "      handover: {required: true, nextInputs: []}",
+    ...(staticChecks === undefined
+      ? []
+      : [`  staticChecks: [${staticChecks.map((check) => `"${check}"`).join(", ")}]`]),
     `flags: {active: [${activeFlags.map((flag) => `"${flag}"`).join(", ")}], removed: [], risks: []}`,
     "",
   ].join("\n");
@@ -276,6 +311,26 @@ const passingEvents = (ref: string): string =>
     waiverGate(ref, 10),
   ].join("");
 
+/** The delivery-ready seed for the GH-581 static-check gate (light shape, state delivery). */
+const deliveryReadyEvents = (ref: string): string =>
+  [
+    seedLine(ref, 1, "capsule.opened", "contract", {
+      contractVersion: "delivery.capsule.v1",
+      workItemRef: ref,
+    }),
+    complete(ref, 2, "intake"),
+    complete(ref, 3, "preflight"),
+    complete(ref, 4, "contract"),
+    stepDone(ref, 5, "PH-01-S01"),
+    stepDone(ref, 6, "PH-01-S02"),
+  ].join("");
+
+const eventsFromJsonl = (text: string): CapsuleEvent[] =>
+  text
+    .split("\n")
+    .filter((line) => line.length > 0)
+    .map((line) => JSON.parse(line) as CapsuleEvent);
+
 /**
  * The GH-517 seed: every state before gates is complete, both steps landed, the
  * review passed, and no delivery gate outcome is recorded yet.
@@ -312,6 +367,7 @@ const contractOnlyEvents = (ref: string, lint: "pass" | "fail" | "absent"): stri
 
 type Probe = {
   readonly root: string;
+  readonly home: string;
   readonly stateRoot: string;
   readonly program: CommandProgram;
   readonly verifyProgram: CommandProgram;
@@ -344,7 +400,11 @@ const seedChange = (
   repo: string,
   ref: string,
   events: string,
-  options: { readonly lint: "pass" | "fail" | "absent"; readonly flags?: readonly string[] } = {
+  options: {
+    readonly lint: "pass" | "fail" | "absent";
+    readonly flags?: readonly string[];
+    readonly staticChecks?: readonly string[];
+  } = {
     lint: "pass",
   },
 ): void => {
@@ -352,7 +412,7 @@ const seedChange = (
   mkdirSync(join(repo, folder), { recursive: true });
   writeFileSync(
     join(repo, folder, `chg-${ref}-contract.yaml`),
-    CONTRACT(ref, options.flags ?? []),
+    CONTRACT(ref, options.flags ?? [], options.staticChecks),
     "utf8",
   );
   writeFileSync(join(repo, folder, `chg-${ref}-pm-notes.yaml`), PM_NOTES(ref), "utf8");
@@ -361,9 +421,21 @@ const seedChange = (
   void options;
 };
 
+type BuildProbeOptions = {
+  /** `null` omits the seam so production's real-child default runner runs. */
+  readonly staticCheckRunner?: WorkflowStaticCheckRunner | null;
+  readonly clock?: { readonly nowMs: () => number; readonly nowIso: () => string };
+  readonly environment?: (context: {
+    readonly home: string;
+    readonly stateRoot: string;
+    readonly repo: string;
+  }) => Readonly<Record<string, string | undefined>>;
+};
+
 const buildProbe = async (
   refs: readonly string[],
   seed: (repo: string) => void,
+  options: BuildProbeOptions = {},
 ): Promise<Probe> => {
   process.env.GIT_CONFIG_GLOBAL = "/dev/null";
   process.env.GIT_CONFIG_SYSTEM = "/dev/null";
@@ -404,14 +476,20 @@ const buildProbe = async (
   const stateRoot = join(base, "state");
   mkdirSync(stateRoot, { recursive: true });
   const brand = SYNTHETIC_BRAND;
+  const extraEnvironment = options.environment?.({ home, stateRoot, repo }) ?? {};
   const composer = createProductionComposer({
     harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    ...(options.staticCheckRunner === null
+      ? {}
+      : { staticCheckRunner: options.staticCheckRunner ?? CLEAN_STATIC_RUNNER }),
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
     environment: {
       HOME: home,
       PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
       GIT_CONFIG_GLOBAL: "/dev/null",
       GIT_CONFIG_SYSTEM: "/dev/null",
       EXAMPLE_PRODUCT_STATE_DIR: stateRoot,
+      ...extraEnvironment,
     },
     cwd: repo,
     homeDirectory: home,
@@ -424,6 +502,7 @@ const buildProbe = async (
   root = repo;
   return {
     root: repo,
+    home,
     stateRoot,
     program: program as CommandProgram,
     verifyProgram: verifyProgram as CommandProgram,
@@ -1007,6 +1086,7 @@ const buildE2eProbe = (ref: string, seed: { readonly events?: string } = {}): E2
   };
   const facts: ProductionCompositionFacts = {
     harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    staticCheckRunner: CLEAN_STATIC_RUNNER,
     environment,
     cwd: repo,
     homeDirectory: home,
@@ -1457,4 +1537,473 @@ describe("TC-43c the preflight guard admits a skipped check and refuses a miss",
     expect(eventsOf(probe.root, ref).length).toBe(before);
     expect(dataOf(await runE2e(probe, ["workflow", "status", ref])).state).toBe("preflight");
   }, 180_000);
+});
+
+const CONTRACT_PORT: ContractYamlPort = {
+  parse: (text) => {
+    const parsed = parseDocument(text, { schema: "core", uniqueKeys: true, prettyErrors: false });
+    if (parsed.errors.length > 0) return { ok: false, reason: "parse" };
+    return { ok: true, value: parsed.toJS() };
+  },
+};
+
+const contractDocumentOf = (ref: string, staticChecks?: readonly string[]): ContractDocument => {
+  const parsed = parseContractDocument(CONTRACT(ref, [], staticChecks), CONTRACT_PORT);
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.failures));
+  return parsed.document;
+};
+
+type DirectRuntimeOptions = {
+  readonly ref: string;
+  readonly document?: ContractDocument;
+  readonly events?: CapsuleEvent[];
+  readonly staticCheckRunner?: WorkflowStaticCheckRunner;
+  readonly nowMs?: () => number;
+  readonly onAppend?: () => void;
+  readonly onCommit?: () => void;
+};
+
+const directRuntimeOf = (options: DirectRuntimeOptions): WorkflowCommandRuntime => {
+  const events = options.events ?? eventsFromJsonl(deliveryReadyEvents(options.ref));
+  let sequence = events.length;
+  return {
+    read: () => ({
+      ok: true,
+      ref: options.ref,
+      document: options.document ?? contractDocumentOf(options.ref),
+    }),
+    events: () => ({
+      ok: true,
+      events: [...events],
+      folder: `doc/changes/2026-12/2026-12-07--${options.ref}--probe`,
+      file: `doc/changes/2026-12/2026-12-07--${options.ref}--probe/events.jsonl`,
+    }),
+    branch: () => `feat/${options.ref}/probe`,
+    guardFacts: () => ({
+      facts: { stepsComplete: true, handoversConfirmed: true, docsReconciled: true },
+      observations: [],
+      factSource: "events",
+    }),
+    ...(options.staticCheckRunner === undefined
+      ? {}
+      : { staticCheckRunner: options.staticCheckRunner }),
+    ...(options.nowMs === undefined ? {} : { nowMs: options.nowMs }),
+    append: (request) => {
+      options.onAppend?.();
+      sequence += 1;
+      events.push({
+        schemaId: "delivery.capsule.event.v3",
+        sequence,
+        eventKey: request.eventKey,
+        workItemRef: options.ref,
+        runId: "run",
+        kind: request.kind,
+        writer: request.writer,
+        occurredAt: SEED_TIME,
+        payload: request.payload,
+      });
+      return { ok: true, appended: true, eventKey: request.eventKey, sequence };
+    },
+    commit: async () => {
+      options.onCommit?.();
+      return { ok: true, sha: "commit-static-check" };
+    },
+    nowIso: () => SEED_TIME,
+    runId: "workflow-write",
+  };
+};
+
+const runDirectNext = async (
+  runtime: WorkflowCommandRuntime,
+  ref: string,
+): Promise<Record<string, unknown>> => {
+  const definition = createWorkflowCommandDefinition(runtime);
+  return (await definition.handler({
+    command: "workflow",
+    flags: {},
+    argv: [],
+    positionals: ["next", ref],
+    brand: { binaryName: "jaiship" } as never,
+  })) as Record<string, unknown>;
+};
+
+const writeExecutable = (path: string, body: string): void => {
+  writeFileSync(path, `#!/bin/sh\n${body}\n`, "utf8");
+  chmodSync(path, 0o755);
+};
+
+const fakeStaticCheckEnvironment = (
+  context: { readonly home: string; readonly stateRoot: string },
+  options: { readonly lintFails?: boolean } = {},
+): { readonly path: string; readonly log: string } => {
+  const bin = join(context.home, "fake-bin");
+  mkdirSync(bin, { recursive: true });
+  const log = join(context.home, "spawn.log");
+  const common = `printf '%s|%s|%s\\n' "\${0##*/}" "$PWD" "$*" >> "$GH581_SPAWN_LOG"`;
+  const pnpmBody =
+    options.lintFails === true
+      ? [
+          common,
+          'if [ "$1" = "lint" ]; then',
+          '  echo "src/bad.ts:3:3 lint/suspicious/noDebugger  ━━━━━━━━━━━━━━━━━━━━"',
+          '  echo "  x This is an unexpected use of the debugger statement."',
+          '  echo "  $HOME/host-root-secret.ts"',
+          '  echo "  $GH581_HOST_ROOT/state-root-secret.ts"',
+          "  exit 1",
+          "fi",
+          "exit 0",
+        ].join("\n")
+      : [common, "exit 0"].join("\n");
+  writeExecutable(join(bin, "pnpm"), pnpmBody);
+  writeExecutable(join(bin, "bun"), [common, "exit 0"].join("\n"));
+  return { path: bin, log };
+};
+
+type SpawnRecord = {
+  readonly binary: string;
+  readonly cwd: string;
+  readonly args: string;
+};
+
+const spawnRecordsOf = (log: string): readonly SpawnRecord[] => {
+  if (!existsSync(log)) return [];
+  return readFileSync(log, "utf8")
+    .split("\n")
+    .filter((line) => line.length > 0)
+    .map((line) => {
+      const [binary = "", cwd = "", ...args] = line.split("|");
+      return { binary, cwd, args: args.join("|") };
+    });
+};
+
+const tailOfSummary = (summary: string): string | undefined => {
+  const marker = "output tail: ";
+  const start = summary.indexOf(marker);
+  if (start < 0) return undefined;
+  const rest = summary.slice(start + marker.length);
+  const hintSuffix = ` ${STATIC_CHECK_FAILURE_HINT}`;
+  return rest.endsWith(hintSuffix) ? rest.slice(0, -hintSuffix.length) : rest;
+};
+
+describe("GH-581 the delivery completion static-check gate", () => {
+  test("the production default runner refuses a lint failure with check, file, redacted bounded tail and no completion or commit", async () => {
+    const ref = "GH-931";
+    let spawnLog = "";
+    const probe = await buildProbe(
+      [ref],
+      (repo) => {
+        seedChange(repo, ref, deliveryReadyEvents(ref));
+      },
+      {
+        staticCheckRunner: null,
+        environment: (context) => {
+          const fake = fakeStaticCheckEnvironment(context, { lintFails: true });
+          spawnLog = fake.log;
+          return {
+            PATH: `${fake.path}:${dirname(process.execPath)}:/usr/bin:/bin`,
+            GH581_SPAWN_LOG: fake.log,
+            GH581_HOST_ROOT: context.stateRoot,
+          };
+        },
+      },
+    );
+    const beforeEvents = eventsOf(probe.root, ref);
+    const beforeHead = git(probe.root, ["rev-parse", "HEAD"]).trim();
+
+    const outcome = await run(probe, ["workflow", "next", ref]);
+    expect(outcome.exitCode).toBe(1);
+    const error = outcome.envelope?.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe("verify.gates.failed");
+    expect(error?.remediationHint).toBe(STATIC_CHECK_FAILURE_HINT);
+    const summary = typeof error?.summary === "string" ? error.summary : "";
+    expect(summary).toContain("lint");
+    expect(summary).toContain("src/bad.ts");
+    expect(summary).toContain("output tail: ");
+    expect(summary).not.toContain(probe.home);
+    expect(summary).not.toContain(probe.stateRoot);
+    expect(summary).toMatch(/<state>|<path>|~/u);
+    const tail = tailOfSummary(summary);
+    expect(tail).toBeDefined();
+    expect((tail ?? "").length).toBeLessThanOrEqual(512);
+
+    expect(spawnRecordsOf(spawnLog)).toEqual([
+      { binary: "pnpm", cwd: probe.root, args: "lint" },
+    ]);
+    const afterEvents = eventsOf(probe.root, ref);
+    expect(afterEvents.length).toBe(beforeEvents.length);
+    expect(completionsOf(afterEvents).get("delivery")).toBeUndefined();
+    expect(completionsOf(afterEvents).get("review")).toBeUndefined();
+    expect(git(probe.root, ["rev-parse", "HEAD"]).trim()).toBe(beforeHead);
+  }, 180_000);
+
+  test("a clean delivery-ready change spawns the four default checks in order in repository cwd and completes to review without gate.outcome or full-battery spawn", async () => {
+    const ref = "GH-932";
+    let spawnLog = "";
+    const probe = await buildProbe(
+      [ref],
+      (repo) => {
+        seedChange(repo, ref, deliveryReadyEvents(ref));
+      },
+      {
+        staticCheckRunner: null,
+        environment: (context) => {
+          const fake = fakeStaticCheckEnvironment(context);
+          spawnLog = fake.log;
+          return {
+            PATH: `${fake.path}:${dirname(process.execPath)}:/usr/bin:/bin`,
+            GH581_SPAWN_LOG: fake.log,
+          };
+        },
+      },
+    );
+    const beforeEvents = eventsOf(probe.root, ref);
+    const gateOutcomesBefore = beforeEvents.filter((event) => event.kind === "gate.outcome").length;
+
+    const outcome = await run(probe, ["workflow", "next", ref]);
+    expect(outcome.exitCode).toBe(0);
+    const data = dataOf(outcome);
+    expect(data.state).toBe("review");
+    expect(data.completed).toEqual({
+      state: "delivery",
+      verdict: "pass",
+      ordinal: expect.any(Number),
+    });
+
+    const afterEvents = eventsOf(probe.root, ref);
+    expect(afterEvents.length).toBe(beforeEvents.length + 1);
+    const appended = afterEvents[afterEvents.length - 1];
+    expect(appended?.kind).toBe("phase.transition");
+    expect(appended?.payload).toEqual({
+      phaseId: "delivery",
+      operation: "complete",
+      outcome: "landed",
+    });
+    expect(afterEvents.filter((event) => event.kind === "gate.outcome").length).toBe(
+      gateOutcomesBefore,
+    );
+
+    const records = spawnRecordsOf(spawnLog);
+    expect(records).toEqual([
+      { binary: "pnpm", cwd: probe.root, args: "lint" },
+      { binary: "pnpm", cwd: probe.root, args: "format:check" },
+      { binary: "pnpm", cwd: probe.root, args: "check:boundaries" },
+      { binary: "bun", cwd: probe.root, args: "run scripts/checks/new-code-naming.ts" },
+    ]);
+    expect(records.some((record) => record.binary === "pnpm" && record.args === "check")).toBe(
+      false,
+    );
+    expect(records.some((record) => record.binary === "bun" && record.args.startsWith("test"))).toBe(
+      false,
+    );
+  }, 180_000);
+
+  test("a cited work.staticChecks subset runs its ordered vectors and invalid citations never spawn", async () => {
+    const validRef = "GH-933";
+    let validLog = "";
+    const validProbe = await buildProbe(
+      [validRef],
+      (repo) => {
+        seedChange(repo, validRef, deliveryReadyEvents(validRef), {
+          lint: "pass",
+          staticChecks: ["check:boundaries", "format:check"],
+        });
+      },
+      {
+        staticCheckRunner: null,
+        environment: (context) => {
+          const fake = fakeStaticCheckEnvironment(context);
+          validLog = fake.log;
+          return {
+            PATH: `${fake.path}:${dirname(process.execPath)}:/usr/bin:/bin`,
+            GH581_SPAWN_LOG: fake.log,
+          };
+        },
+      },
+    );
+    const validOutcome = await run(validProbe, ["workflow", "next", validRef]);
+    expect(validOutcome.exitCode).toBe(0);
+    expect(dataOf(validOutcome).state).toBe("review");
+    expect(spawnRecordsOf(validLog)).toEqual([
+      { binary: "pnpm", cwd: validProbe.root, args: "check:boundaries" },
+      { binary: "pnpm", cwd: validProbe.root, args: "format:check" },
+    ]);
+
+    const invalidRefs = ["GH-934", "GH-935", "GH-936"] as const;
+    const invalidValues = [["typecheck"], ["test-structure"], ["test"]] as const;
+    let invalidLog = "";
+    const invalidProbe = await buildProbe(
+      invalidRefs,
+      (repo) => {
+        for (const [index, ref] of invalidRefs.entries()) {
+          seedChange(repo, ref, deliveryReadyEvents(ref), {
+            lint: "pass",
+            staticChecks: invalidValues[index],
+          });
+        }
+      },
+      {
+        staticCheckRunner: null,
+        environment: (context) => {
+          const fake = fakeStaticCheckEnvironment(context);
+          invalidLog = fake.log;
+          return {
+            PATH: `${fake.path}:${dirname(process.execPath)}:/usr/bin:/bin`,
+            GH581_SPAWN_LOG: fake.log,
+          };
+        },
+      },
+    );
+    for (const ref of invalidRefs) {
+      const outcome = await run(invalidProbe, ["workflow", "next", ref]);
+      expect(outcome.exitCode).toBe(1);
+      const error = outcome.envelope?.error as Record<string, unknown> | undefined;
+      expect(error?.code).toBe("change.schema.invalid");
+      const summary = typeof error?.summary === "string" ? error.summary : "";
+      expect(summary).toContain("work.staticChecks");
+    }
+    expect(spawnRecordsOf(invalidLog)).toEqual([]);
+  }, 180_000);
+
+  test("the runtime assigns remaining budget on the injected clock and stops on timeout without inventing a file", async () => {
+    const ref = "GH-941";
+    let fakeNow = 0;
+    let appends = 0;
+    let commits = 0;
+    const events = eventsFromJsonl(deliveryReadyEvents(ref));
+    const seen: string[] = [];
+    const timeouts: number[] = [];
+    const runtime = directRuntimeOf({
+      ref,
+      events,
+      nowMs: () => fakeNow,
+      staticCheckRunner: async (check, context) => {
+        seen.push(check.id);
+        timeouts.push(context.timeoutMs);
+        fakeNow += 1000;
+        return { exitCode: 0, timedOut: false, stdout: "", stderr: "" };
+      },
+      onAppend: () => {
+        appends += 1;
+      },
+      onCommit: () => {
+        commits += 1;
+      },
+    });
+    const result = await runDirectNext(runtime, ref);
+    const data = result.data as Record<string, unknown>;
+    expect(data.state).toBe("review");
+    expect(seen).toEqual(["lint", "format:check", "check:boundaries", "new-code-naming"]);
+    expect(timeouts).toEqual([
+      DELIVERY_STATIC_CHECK_BUDGET_MS,
+      DELIVERY_STATIC_CHECK_BUDGET_MS - 1000,
+      DELIVERY_STATIC_CHECK_BUDGET_MS - 2000,
+      DELIVERY_STATIC_CHECK_BUDGET_MS - 3000,
+    ]);
+    expect(appends).toBe(1);
+    expect(commits).toBe(1);
+    expect(events.some((event) => event.kind === "gate.outcome")).toBe(false);
+
+    const timeoutRef = "GH-942";
+    let timeoutNow = 0;
+    let timeoutAppends = 0;
+    let timeoutCommits = 0;
+    const timeoutEvents = eventsFromJsonl(deliveryReadyEvents(timeoutRef));
+    const timeoutSeen: string[] = [];
+    const timeoutRuntime = directRuntimeOf({
+      ref: timeoutRef,
+      events: timeoutEvents,
+      nowMs: () => timeoutNow,
+      staticCheckRunner: async (check, context) => {
+        timeoutSeen.push(check.id);
+        void context;
+        timeoutNow += 500;
+        if (check.id === "format:check") {
+          return { exitCode: 1, timedOut: true, stdout: "", stderr: "" };
+        }
+        return { exitCode: 0, timedOut: false, stdout: "", stderr: "" };
+      },
+      onAppend: () => {
+        timeoutAppends += 1;
+      },
+      onCommit: () => {
+        timeoutCommits += 1;
+      },
+    });
+    const timeoutResult = await runDirectNext(timeoutRuntime, timeoutRef);
+    const timeoutError = timeoutResult.error as Record<string, unknown> | undefined;
+    expect(timeoutError?.code).toBe("verify.gates.failed");
+    expect(timeoutError?.remediationHint).toBe(STATIC_CHECK_FAILURE_HINT);
+    const timeoutSummary =
+      typeof timeoutError?.summary === "string" ? timeoutError.summary : "";
+    expect(timeoutSummary).toContain("format:check");
+    expect(timeoutSummary).toContain("timed out");
+    expect(timeoutSummary).not.toContain("failing file");
+    expect(timeoutSeen).toEqual(["lint", "format:check"]);
+    expect(timeoutAppends).toBe(0);
+    expect(timeoutCommits).toBe(0);
+    expect(timeoutEvents.some((event) => event.kind === "gate.outcome")).toBe(false);
+  });
+
+  test("the refusal tail is redacted and bounded to 512 characters", async () => {
+    const ref = "GH-943";
+    const events = eventsFromJsonl(deliveryReadyEvents(ref));
+    const rawOutput = [
+      "src/bad.ts:10:2 lint/suspicious/noDebugger",
+      "x".repeat(900),
+      "/home/person/secret/leak.ts",
+    ].join("\n");
+    const expected = gateRunOutputTail(rawOutput);
+    expect(expected.outputTail.length).toBeLessThanOrEqual(512);
+    expect(expected.outputTail).toContain("<path>");
+    let appends = 0;
+    const runtime = directRuntimeOf({
+      ref,
+      events,
+      staticCheckRunner: async () => ({
+        exitCode: 1,
+        timedOut: false,
+        stdout: rawOutput,
+        stderr: "",
+      }),
+      onAppend: () => {
+        appends += 1;
+      },
+    });
+    const result = await runDirectNext(runtime, ref);
+    const error = result.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe("verify.gates.failed");
+    const summary = typeof error?.summary === "string" ? error.summary : "";
+    expect(summary).toContain("src/bad.ts");
+    expect(summary).toContain(`output tail: ${expected.outputTail}`);
+    expect(summary).not.toContain("/home/person");
+    expect(tailOfSummary(summary)).toBe(expected.outputTail);
+    expect(appends).toBe(0);
+  });
+
+  test("delivery completion without a static-check runner fails closed verify.gates.unavailable with no event or commit", async () => {
+    const ref = "GH-944";
+    const events = eventsFromJsonl(deliveryReadyEvents(ref));
+    let appends = 0;
+    let commits = 0;
+    const runtime = directRuntimeOf({
+      ref,
+      events,
+      onAppend: () => {
+        appends += 1;
+      },
+      onCommit: () => {
+        commits += 1;
+      },
+    });
+    const result = await runDirectNext(runtime, ref);
+    const error = result.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe("verify.gates.unavailable");
+    expect(error?.kind).toBe("verify");
+    expect(error?.remediationHint).toBe("Configure the static-check runner and re-run workflow next.");
+    const summary = typeof error?.summary === "string" ? error.summary : "";
+    expect(summary).toContain("static-check runner");
+    expect(appends).toBe(0);
+    expect(commits).toBe(0);
+    expect(events.length).toBe(eventsFromJsonl(deliveryReadyEvents(ref)).length);
+  });
 });

@@ -20,9 +20,12 @@ import {
   buildWorkflowNext,
   buildWorkflowReopenEvent,
   buildWorkflowStatus,
+  DELIVERY_STATIC_CHECK_BUDGET_MS,
   deriveWorkflowShape,
   evaluateCompactionPolicy,
+  extractFirstFailingFile,
   foldWorkflowState,
+  gateRunOutputTail,
   isCompactionPolicyActive,
   isWorkflowReopenReason,
   mergeWorkflowTransitions,
@@ -30,6 +33,8 @@ import {
   normalizeCompactionUsageObservation,
   planLateFlagConfirmationReopen,
   planWorkflowCompletion,
+  resolveStaticChecks,
+  type StaticCheckResolution,
   WORKFLOW_STATE_GUARDS,
   type WorkflowCompletionPlan,
   type WorkflowGuardFacts,
@@ -108,6 +113,21 @@ type WorkflowGuardRead = {
   readonly factSources?: WorkflowFactSourceMap;
 };
 
+/** One static-check spawn result as the delivery completion seam receives it. */
+export type WorkflowStaticCheckRunResult = {
+  readonly exitCode: number;
+  readonly timedOut?: boolean;
+  readonly stdout?: string;
+  readonly stderr?: string;
+  readonly output?: string;
+};
+
+/** The delivery static-check runner seam (GH-581); production spawns, tests record. */
+export type WorkflowStaticCheckRunner = (
+  check: StaticCheckResolution,
+  context: { readonly timeoutMs: number },
+) => WorkflowStaticCheckRunResult | Promise<WorkflowStaticCheckRunResult>;
+
 /** Everything the `workflow` handlers read or write; all I/O is injected. */
 export type WorkflowCommandRuntime = {
   readonly read: (changeRef: string) => WorkflowContractRead;
@@ -139,7 +159,11 @@ export type WorkflowCommandRuntime = {
     | { readonly ok: false; readonly code: string; readonly detail: string }
   >;
   readonly nowIso: () => string;
+  /** The millisecond clock the static-check budget reads (GH-581); defaults to Date.now. */
+  readonly nowMs?: () => number;
   readonly runId: string;
+  /** The delivery static-check runner seam (GH-581); absent fails closed. */
+  readonly staticCheckRunner?: WorkflowStaticCheckRunner;
   /** The tool identity the context carries; absent reads the product default. */
   readonly messageMeta?: () => MessageMeta;
   /**
@@ -167,8 +191,20 @@ const invocationFailure = (summary: string) => ({
   error: { kind: "fallback", code: FALLBACK_INVOCATION_CODE, summary },
 });
 
-const kindOf = (code: string): "change" | "state" | "commit" =>
-  code.startsWith("state.") ? "state" : code.startsWith("commit.") ? "commit" : "change";
+const kindOf = (code: string): "change" | "state" | "commit" | "verify" =>
+  code.startsWith("state.")
+    ? "state"
+    : code.startsWith("commit.")
+      ? "commit"
+      : code.startsWith("verify.")
+        ? "verify"
+        : "change";
+
+const staticCheckOutputOf = (result: WorkflowStaticCheckRunResult): string => {
+  if (result.output !== undefined) return result.output;
+  const parts = [result.stdout ?? "", result.stderr ?? ""].filter((part) => part.length > 0);
+  return parts.join("\n");
+};
 
 const refusalOf = (code: string, detail: string, remediationHint?: string) => ({
   error: {
@@ -568,6 +604,57 @@ const nextHandler = async (
       facts: guardRead.facts,
     });
     if (plan.append) {
+      if (fold.state === "delivery") {
+        const runner = runtime.staticCheckRunner;
+        if (runner === undefined) {
+          return refusalOf(
+            "verify.gates.unavailable",
+            "delivery static checks unavailable: the static-check runner is not configured",
+            "Configure the static-check runner and re-run workflow next.",
+          );
+        }
+        const nowMs = runtime.nowMs ?? (() => Date.now());
+        const startedAtMs = nowMs();
+        for (const check of resolveStaticChecks(document)) {
+          const remainingMs = DELIVERY_STATIC_CHECK_BUDGET_MS - (nowMs() - startedAtMs);
+          if (remainingMs <= 0) {
+            return refusalOf(
+              "verify.gates.failed",
+              `static check ${check.id} timed out; output tail: `,
+              "Fix the reported static-check failure and re-run workflow next.",
+            );
+          }
+          let result: WorkflowStaticCheckRunResult;
+          try {
+            result = await runner(check, { timeoutMs: remainingMs });
+          } catch (error) {
+            result = {
+              exitCode: 1,
+              timedOut: false,
+              stderr: error instanceof Error ? error.message : String(error),
+            };
+          }
+          if (result.timedOut === true || result.exitCode !== 0) {
+            const output = staticCheckOutputOf(result);
+            const failingFile = extractFirstFailingFile(output);
+            const tail = gateRunOutputTail(output);
+            const outcome =
+              result.timedOut === true
+                ? "timed out"
+                : `failed with exit code ${String(result.exitCode)}`;
+            const detail = [
+              `static check ${check.id} ${outcome}`,
+              ...(failingFile === undefined ? [] : [`failing file ${failingFile}`]),
+              `output tail: ${tail.outputTail}`,
+            ].join("; ");
+            return refusalOf(
+              "verify.gates.failed",
+              detail,
+              "Fix the reported static-check failure and re-run workflow next.",
+            );
+          }
+        }
+      }
       recorded = plan;
       const snapshot = runtime.snapshot?.(inputs.value.events.folder);
       const landed = runtime.append(
