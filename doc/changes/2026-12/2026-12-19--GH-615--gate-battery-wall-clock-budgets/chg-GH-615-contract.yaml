@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-615"
 revision: 2
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Serialize wall-clock budget tests, declare test timeouts and inject the park clock"
 kind: "fix"
 changeType: "fix"
@@ -300,7 +300,7 @@ work:
     - {path: "tests/behaviour/audit-run-support.ts", reason: "This existing behaviour support file names a local RunOptions type unrelated to the battery runner's exported RunOptions; the homonym does not pin this change and the file is not modified."}
     - {path: "tests/conformance/live/live-entrypoint.test.ts", reason: "This existing live-entrypoint conformance suite names a RunOptions type unrelated to the battery runner's exported RunOptions; the homonym does not pin this change and the file is not modified."}
 flags:
-  active: []
+  active: ["environment-bound", "contract", "thin-coverage"]
   removed: []
   risks: []
 notes:
