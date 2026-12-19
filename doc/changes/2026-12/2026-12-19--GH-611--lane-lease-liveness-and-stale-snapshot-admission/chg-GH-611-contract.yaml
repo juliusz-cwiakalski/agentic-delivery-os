@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-611"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "Keep lane leases live under lock contention and resolve stale-snapshot admission"
 kind: "fix"
 changeType: "fix"
@@ -175,14 +175,6 @@ work:
           action: "Run the full verification: cmd-docs, cmd-changeset, the three behaviour suite commands and the ts-aggregate gate, confirming no change to overlap semantics, default lease life, refusal identities or exit codes and recording the results for the change."
           paths:
             - "tests/checks/doc-conformance.test.ts"
-            - "doc/spec/features/feature-dispatch-engine.md"
-            - "doc/guides/engine-first-operations.md"
-            - "packages/cli/src/production.ts"
-            - "packages/core/src/app/queue.ts"
-            - "packages/core/src/app/dispatch.ts"
-            - "tests/behaviour/dispatch-lane-overlap-admission.test.ts"
-            - "tests/behaviour/dispatch-lease-liveness.test.ts"
-            - "tests/behaviour/queue-claim-single-flight.test.ts"
             - {path: ".changeset/gh-611-lane-lease-liveness-minor.md", access: "read"}
           verify: [{cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-overlap-admission"}, {cite: "cmd-lease-liveness"}, {cite: "cmd-single-flight"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-overlap-admission"}, {cite: "cmd-lease-liveness"}, {cite: "cmd-single-flight"}, {gate: "ts-aggregate"}]
