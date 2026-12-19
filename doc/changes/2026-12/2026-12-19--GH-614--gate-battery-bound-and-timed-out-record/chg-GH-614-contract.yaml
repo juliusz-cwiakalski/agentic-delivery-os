@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 28
+revision: 29
 generatedBy: "contract revise@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
@@ -94,7 +94,7 @@ proofs:
   tests:
     - {id: "TC-01", path: "tests/behaviour/quality-gates-execution-evidence.test.ts", case: "GH-614 resolveQualityGatesBoundMs uses a configured positive integer, resolves max(3600000, ceil(2.5 * median of last five completed durations)) from recorded durations, falls back to the 3600000 ms floor, excludes timed-out and malformed records, and refuses invalid configured values config.value.invalid naming verify.quality-gates-bound-ms"}
     - {id: "TC-02", path: "tests/structure/verify-gates-suite-map-contract.test.ts", case: "GH-614 the production catalog verify branch declares five keys in order with quality-gates-bound-ms type number and undefined default"}
-    - {id: "TC-03", path: "tests/behaviour/verify-gates-output.test.ts", case: "GH-614 quality-gates human output prints boundMs and origin and renders suite entries, machine data carries boundMs, boundOrigin and elapsedMs, and a timed-out failure names the bound and elapsed time with aggregate-check-timed-out entries"}
+    - {id: "TC-03", path: "tests/behaviour/verify-gates-output.test.ts", case: "GH-614 quality-gates human output prints boundMs, origin and elapsedMs and renders suite entries, green machine data carries boundMs, boundOrigin, elapsedMs and steps, and a timed-out failure has no data with error detail naming bound, origin, elapsed and finished steps and aggregate-check-timed-out entries"}
     - {id: "TC-04", path: "tests/behaviour/verify-gates-persistence.test.ts", case: "GH-614 production composition resolves the bound from verify.quality-gates-bound-ms and host-local quality-gates-runs.jsonl, passes it as the run timeout, appends a run record that feeds the next adaptive bound, and refuses an invalid configured bound config.value.invalid before any step"}
     - {id: "TC-05", path: "tests/behaviour/verify-gates-persistence.test.ts", case: "GH-614 a timeout after finished aggregate steps records elapsedMs and finished step results in data and the gate.outcome payload, keeps gateSet and aggregate-check-timed-out reasons and verify.gates.failed exit 1, passes the bound as timeoutMs and calls recordRun"}
     - {id: "TC-06", path: "tests/behaviour/verify-gates-persistence.test.ts", case: "GH-614 production executes the declared scripts.check steps in order under the shared bound, stops at the first non-zero or timed-out step without spawning later steps, and records finished step results and elapsed time on the gate.outcome"}
