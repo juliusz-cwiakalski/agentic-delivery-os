@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-616"
 revision: 3
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Lift the step done fence wait clamp for explicit asks and name the largest askable wait"
 kind: "fix"
 changeType: "fix"
@@ -287,7 +287,7 @@ work:
     - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "Existing test or fixture references the pre-existing MergeCompositionEmittableFamily from packages/cli/src/production.ts; GH-616 changes only the step done fence wait resolution, production composition and state.lock.busy envelope projection, leaving its export list and behavior unchanged."}
     - {path: "tests/structure/state-contract.test.ts", reason: "Existing test or fixture references the pre-existing STATE_ARTIFACT_FIELD_TYPES from packages/core/src/contracts/state.ts; GH-616 adds only optional maxWaitMs to StateSafeLocation and changes no state schema version, artifact inventory or fence status behavior."}
 flags:
-  active: []
+  active: ["contract", "thin-coverage"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "An explicit step done wait above 2500 ms can exceed the declared stateWriteMs 6000 ms and total 29000 ms telemetry bounds.", mitigation: "Unasked callers keep the 2500 ms default within 6000 ms and the existing telemetry breach evaluation reports any shorter or longer ask's stateWriteMs or totalMs breach without gating; the caller explicitly trades latency for landing."}
