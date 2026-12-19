@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-595"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-8435dd6bf26b10a1b2402412a8f35093"
+  key: "idem-3b05b048c74e4c29be906454925522d1"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "PH-01-S02 cannot land: the contract's declared step action is 1335 characters and step done derives a 1465-character commit body over the 1200-character cap (commit.commitlint-failed). The coder may not revise the contract; shorten the PH-01-S02 action so the derived step commit fits the bound, then resume PH-01. PH-01-S01 is landed at e6a4f0ef11ab578d9de0b4e0210368328c7f30e9."
-    owner: "contract-author"
-    askedAt: "2026-12-19T05:46:29.645Z"
-    expires: "2027-01-18T00:00:00Z"
-    default: "Shorten the PH-01-S02 action so the derived step commit body is within the cap and resume PH-01."
+questions: []
 decisions: []
