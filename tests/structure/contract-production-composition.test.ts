@@ -646,6 +646,319 @@ describe("RFIND-15 GH-584 production path-sync --from-diff composition and curre
   });
 });
 
+type TC09Layout = "empty" | "map" | "impact" | "over-cap" | "clearable";
+
+const TC09_PROBE_PATH = "packages/core/src/domain/probe.ts";
+const TC09_STALE_PATH = "packages/core/src/domain/tc09-stale.ts";
+const TC09_IMPACT_REF_PATH = "tests/tc09-impact-ref.test.ts";
+const TC09_IMPACT_SYMBOL = "tc09ImpactProbeSymbol";
+
+const tc09ContractForm = (
+  phases: readonly { readonly id: string; readonly paths: readonly string[] }[],
+): string => {
+  const defaultPhase = [
+    '    - {id: "PH-01", title: "Deliver the probe", goal: "the probe lands",',
+    '       criteria: ["AC-01"], paths: ["packages/core/src/domain/probe.ts"], dependsOn: [],',
+    '       verify: [{argv: ["git", "diff", "--check"], cwd: ".", origin: "author"}],',
+    '       steps: [{id: "PH-01-S01", action: "Write the probe", verify: [{gate: "pnpm check"}]}],',
+    "       handover: {required: false, nextInputs: []}}",
+  ].join("\n");
+  const customPhases = phases
+    .flatMap((phase) => [
+      `    - {id: "${phase.id}", title: "Deliver ${phase.id}", goal: "the ${phase.id} work lands",`,
+      `       criteria: ["AC-01"], paths: [${phase.paths.map((path) => `"${path}"`).join(", ")}], dependsOn: [],`,
+      '       verify: [{argv: ["git", "diff", "--check"], cwd: ".", origin: "author"}],',
+      `       steps: [{id: "${phase.id}-S01", action: "Write the ${phase.id} work", verify: [{gate: "pnpm check"}]}],`,
+      "       handover: {required: false, nextInputs: []}}",
+    ])
+    .join("\n");
+  return CONTRACT_FORM.replace(defaultPhase, customPhases);
+};
+
+const tc09Events = (eventsPath: string): readonly Record<string, unknown>[] =>
+  readFileSync(eventsPath, "utf8")
+    .split("\n")
+    .filter((line) => line.trim().length > 0)
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+
+const tc09AppendPreflightEvent = (eventsPath: string, head: string): void => {
+  const existing = tc09Events(eventsPath);
+  const sequence =
+    Math.max(
+      0,
+      ...existing.map((event) => (typeof event.sequence === "number" ? event.sequence : 0)),
+    ) + 1;
+  const event = {
+    schemaId: "delivery.capsule.event.v3",
+    sequence,
+    eventKey: `tc09-preflight-${head}`,
+    workItemRef: REF,
+    runId: "fixture-seed",
+    kind: "gate.outcome",
+    writer: "verify",
+    occurredAt: "2026-12-19T00:00:00.000Z",
+    payload: {
+      gateSet: "change.preflight.v1",
+      headSha: head,
+      gates: [
+        { gateId: "citations", verdict: "pass", reason: "clean" },
+        { gateId: "commands", verdict: "skipped", reason: "clean" },
+      ],
+    },
+  };
+  writeFileSync(eventsPath, `${JSON.stringify(event)}\n`, { flag: "a" });
+};
+
+const tc09CommitPaths = (repo: string, paths: readonly string[], message: string): void => {
+  git(repo, ["add", "--", ...paths]);
+  git(repo, ["commit", "-m", message]);
+};
+
+const createTC09Fixture = async (
+  layout: TC09Layout,
+): Promise<{
+  readonly composition: Composition;
+  readonly contractPath: string;
+  readonly eventsPath: string;
+  readonly head: string;
+}> => {
+  const composition = await buildComposition({
+    seed: (repo) => {
+      if (layout === "empty" || layout === "impact") {
+        writeFileSync(join(repo, TC09_STALE_PATH), "export const staleProbe = 1;\n", "utf8");
+      }
+      if (layout === "impact") {
+        mkdirSync(join(repo, "tests"), { recursive: true });
+        writeFileSync(
+          join(repo, TC09_IMPACT_REF_PATH),
+          `export const impactRef = ${TC09_IMPACT_SYMBOL};\n`,
+          "utf8",
+        );
+      }
+    },
+  });
+  mkdirSync(join(composition.root, "tmp", "forms"), { recursive: true });
+  const formPath = join(composition.root, "tmp", "forms", "tc09-form.yaml");
+  const form =
+    layout === "empty"
+      ? tc09ContractForm([
+          { id: "PH-01", paths: [TC09_PROBE_PATH] },
+          { id: "PH-02", paths: [TC09_STALE_PATH] },
+        ])
+      : layout === "impact"
+        ? tc09ContractForm([{ id: "PH-01", paths: [TC09_PROBE_PATH, TC09_STALE_PATH] }])
+        : CONTRACT_FORM;
+  writeFileSync(formPath, form, "utf8");
+  const written = await run(composition, [
+    "contract",
+    "set",
+    REF,
+    "--from-file",
+    formPath,
+    "--role",
+    "contract-author",
+  ]);
+  expect(written.exitCode, `contract set for ${layout}: ${JSON.stringify(written.envelope)}`).toBe(
+    0,
+  );
+
+  const diffMessage = `feat(${REF}): tc09 ${layout} change\n\nStep: PH-01-S01\nPhase: PH-01\nRole: coder`;
+  if (layout === "over-cap") {
+    const extraPaths = Array.from(
+      { length: 60 },
+      (_, index) =>
+        `packages/core/src/domain/tc09-overcap-${String(index).padStart(2, "0")}-${"x".repeat(80)}.ts`,
+    );
+    writeFileSync(join(composition.root, TC09_PROBE_PATH), "export const probe = 2;\n", "utf8");
+    for (const path of extraPaths) {
+      writeFileSync(join(composition.root, path), "export const overcap = 1;\n", "utf8");
+    }
+    tc09CommitPaths(composition.root, [TC09_PROBE_PATH, ...extraPaths], diffMessage);
+  } else if (layout === "clearable") {
+    const extraPath = "packages/core/src/domain/probe-extra.ts";
+    writeFileSync(join(composition.root, TC09_PROBE_PATH), "export const probe = 2;\n", "utf8");
+    writeFileSync(join(composition.root, extraPath), "export const probeExtra = 1;\n", "utf8");
+    tc09CommitPaths(composition.root, [TC09_PROBE_PATH, extraPath], diffMessage);
+  } else if (layout === "map") {
+    writeFileSync(join(composition.root, TC09_PROBE_PATH), "export const probe = 2;\n", "utf8");
+    const configPath = join(composition.root, ".jaiship/config.yaml");
+    writeFileSync(
+      configPath,
+      `${readFileSync(configPath, "utf8")}# tc09 live map finding\n`,
+      "utf8",
+    );
+    tc09CommitPaths(composition.root, [TC09_PROBE_PATH, ".jaiship/config.yaml"], diffMessage);
+  } else if (layout === "impact") {
+    writeFileSync(
+      join(composition.root, TC09_PROBE_PATH),
+      `export const ${TC09_IMPACT_SYMBOL} = 2;\n`,
+      "utf8",
+    );
+    tc09CommitPaths(composition.root, [TC09_PROBE_PATH], diffMessage);
+  } else {
+    writeFileSync(join(composition.root, TC09_PROBE_PATH), "export const probe = 2;\n", "utf8");
+    tc09CommitPaths(composition.root, [TC09_PROBE_PATH], diffMessage);
+  }
+
+  const eventsPath = join(composition.root, FOLDER, `events.jsonl`);
+  const contractPath = join(composition.root, FOLDER, `chg-${REF}-contract.yaml`);
+  const headBeforePreflight = git(composition.root, ["rev-parse", "HEAD"]).trim();
+  tc09AppendPreflightEvent(eventsPath, headBeforePreflight);
+  tc09CommitPaths(
+    composition.root,
+    [eventsPath],
+    `chore(${REF}): record the tc09 green preflight fixture\n\nRefs: ${REF}`,
+  );
+  const head = git(composition.root, ["rev-parse", "HEAD"]).trim();
+
+  const lint = await run(composition, ["lint", "change", REF]);
+  expect(
+    lint.exitCode,
+    `lint for ${layout} should be path-only red: ${JSON.stringify(lint.envelope)}`,
+  ).toBe(1);
+  const lintEvents = tc09Events(eventsPath).filter((event) => {
+    if (event.kind !== "gate.outcome") return false;
+    const payload = event.payload as { readonly gateSet?: unknown } | undefined;
+    return payload?.gateSet === "change.lint.v1";
+  });
+  const latest = lintEvents.at(-1);
+  expect(latest, `lint outcome for ${layout}`).toBeDefined();
+  const payload = latest?.payload as {
+    readonly headSha?: unknown;
+    readonly gates?: readonly Readonly<Record<string, unknown>>[];
+  };
+  expect(payload.headSha).toBe(head);
+  const nonPassing = (payload.gates ?? []).filter(
+    (gate) => gate.verdict !== "pass" && gate.verdict !== "skipped",
+  );
+  expect(nonPassing).toHaveLength(1);
+  expect(nonPassing[0]?.gateId).toBe("paths");
+  expect(["change.paths.unmodified", "change.paths.out-of-scope"]).toContain(nonPassing[0]?.reason);
+  return { composition, contractPath, eventsPath, head };
+};
+
+const tc09Snapshot = (fixture: Awaited<ReturnType<typeof createTC09Fixture>>) => ({
+  contract: readFileSync(fixture.contractPath, "utf8"),
+  events: readFileSync(fixture.eventsPath, "utf8"),
+  head: git(fixture.composition.root, ["rev-parse", "HEAD"]).trim(),
+});
+
+describe("TC-09 GH-584 production step done and path-sync --from-diff share one clearability evaluation", () => {
+  test("each non-clearable refusal class makes step done admit under preflight and direct --from-diff refuse whole naming its landing route", async () => {
+    const expectations: readonly {
+      readonly layout: TC09Layout;
+      readonly code: string;
+      readonly phrases: readonly string[];
+    }[] = [
+      {
+        layout: "empty",
+        code: "change.schema.invalid",
+        phrases: [
+          "PH-02",
+          `jaiship contract path-sync ${REF} --from-file --role coder`,
+          "include the replacement add path in the same",
+        ],
+      },
+      {
+        layout: "map",
+        code: "change.schema.invalid",
+        phrases: [
+          "change.map.protected",
+          `.jaiship/config.yaml`,
+          `blockers answer ${REF}`,
+          "protected-path",
+        ],
+      },
+      {
+        layout: "impact",
+        code: "change.schema.invalid",
+        phrases: [
+          "change.impact.undeclared",
+          TC09_IMPACT_REF_PATH,
+          `jaiship contract path-sync ${REF} --from-file --role coder`,
+          "contract revise",
+        ],
+      },
+      {
+        layout: "over-cap",
+        code: "change.budget.exceeded",
+        phrases: [
+          `jaiship contract path-sync ${REF} --from-file --role coder`,
+          "32",
+          "split the moved paths",
+        ],
+      },
+    ];
+    for (const expected of expectations) {
+      const fixture = await createTC09Fixture(expected.layout);
+      const before = tc09Snapshot(fixture);
+      const direct = await run(fixture.composition, [
+        "contract",
+        "path-sync",
+        REF,
+        "--from-diff",
+        "--role",
+        "coder",
+      ]);
+      expect(direct.exitCode, `direct ${expected.layout}`).not.toBe(0);
+      const directError = direct.envelope?.error as { readonly code?: unknown } | undefined;
+      expect(directError?.code, `direct ${expected.layout} code`).toBe(expected.code);
+      const directText = JSON.stringify(direct.envelope ?? {});
+      for (const phrase of expected.phrases) {
+        expect(directText, `direct ${expected.layout} phrase ${phrase}`).toContain(phrase);
+      }
+      expect(tc09Snapshot(fixture), `direct ${expected.layout} lands nothing`).toEqual(before);
+
+      const step = await run(fixture.composition, [
+        "step",
+        "done",
+        REF,
+        "PH-01-S01",
+        "--role",
+        "coder",
+      ]);
+      expect(
+        step.exitCode,
+        `step done admits for non-clearable ${expected.layout}: ${JSON.stringify(step.envelope?.error ?? step.envelope)}`,
+      ).toBe(0);
+      const stepText = JSON.stringify(step.envelope ?? {});
+      expect(stepText, `step done names no dead-end for ${expected.layout}`).not.toContain(
+        `jaiship contract path-sync ${REF} --from-diff`,
+      );
+    }
+  }, 240_000);
+
+  test("a clearable path-only outcome makes step done refuse naming --from-diff, and production holds no private clearability predicate", async () => {
+    const productionSource = readFileSync(
+      join(process.cwd(), "packages/cli/src/production.ts"),
+      "utf8",
+    );
+    expect(productionSource).toContain("evaluatePathSyncFromDiff({");
+    expect(productionSource).not.toContain("pathOnlyMissClearableOf");
+    expect(productionSource).not.toContain("emptiedPhaseOfRemovals");
+
+    const fixture = await createTC09Fixture("clearable");
+    const before = tc09Snapshot(fixture);
+    const step = await run(fixture.composition, [
+      "step",
+      "done",
+      REF,
+      "PH-01-S01",
+      "--role",
+      "coder",
+    ]);
+    expect(step.exitCode).toBe(1);
+    const error = step.envelope?.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(error?.code).toBe("change.ref.unresolved");
+    const text = JSON.stringify(step.envelope ?? {});
+    expect(text).toContain(`jaiship contract path-sync ${REF} --from-diff --role coder`);
+    expect(text).toMatch(/RFIND-[0-9]{2}/u);
+    expect(tc09Snapshot(fixture)).toEqual(before);
+  }, 120_000);
+});
+
 describe("TC-COMPOSE-435 the composed tracker read, a refused commit and the owner-answer gate (R-8, N-17)", () => {
   test("a present typed block is read through the composed tracker over an injected transport (R-8)", async () => {
     const requests: string[] = [];

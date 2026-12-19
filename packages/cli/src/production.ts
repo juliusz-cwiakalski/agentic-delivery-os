@@ -247,6 +247,7 @@ import {
   evaluateHarnessModeAvailability,
   evaluateModelExpressibility,
   evaluateObligationRunStaleness,
+  evaluatePathSyncFromDiff,
   evaluateRestartBudget,
   evaluateSeatBindingCoverage,
   evidenceVaultRules,
@@ -11160,10 +11161,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 // and names the cap and the split, instead of being contained as
                 // `fallback.internal` with consequence `unknown`.
                 if (appended.code === "capsule.payload-cap") {
+                  const fromDiffPathSync =
+                    request.verb === "path-sync" && request.fromDiff === true;
                   return {
                     ok: false,
                     code: "change.budget.exceeded",
-                    detail: `the applied event payload exceeds the ${String(CAPSULE_MAX_EVENT_PAYLOAD_BYTES)}-byte capsule cap: this write records more identifiers than one event carries; split the write by section (for example the criteria first, then the proofs) and retry`,
+                    detail: fromDiffPathSync
+                      ? `the path-sync --from-diff generated event payload exceeds the ${String(CAPSULE_MAX_EVENT_PAYLOAD_BYTES)}-byte capsule payload cap; split the moved paths across \`jaiship contract path-sync ${request.changeRef} --from-file --role coder\` forms of at most 32 entries per add or remove list; path-sync --from-diff refuses whole`
+                      : `the applied event payload exceeds the ${String(CAPSULE_MAX_EVENT_PAYLOAD_BYTES)}-byte capsule cap: this write records more identifiers than one event carries; split the write by section (for example the criteria first, then the proofs) and retry`,
                   };
                 }
                 return { ok: false, code: appended.code, detail: appended.detail };
@@ -12475,52 +12480,57 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const events = readChangeEvents(ref);
       if (!events.ok) return { ok: false, code: events.code, detail: events.detail };
       const currentHeadSha = await commitRuntime.currentHead();
-      const pathOnlyMissClearableOf = async (changeRef: string): Promise<boolean> => {
-        const read = contractRead(changeRef);
+      const pathOnlyMissClearable = await (async (): Promise<boolean> => {
+        const read = contractRead(ref);
         if (!read.ok) return false;
         const mergeBase = await mergeBaseOf();
-        if (mergeBase === undefined) return false;
-        const diff = await gitBranches.changedPathsSince({ ref: mergeBase });
-        if (diff === undefined) return false;
-        const diffPaths = [...new Set(diff)];
-        const covers = (declared: string, target: string): boolean => {
-          if (declared.endsWith("/")) return target.startsWith(declared);
-          if (declared.includes("*") || declared.includes("?")) {
-            return globToRegExp(declared).test(target);
-          }
-          return false;
-        };
-        const writePaths = new Set<string>();
-        for (const phase of read.document.work.phases) {
-          for (const entry of phase.paths) {
-            if (entry.access !== "read") writePaths.add(entry.path);
-          }
-          for (const step of phase.steps) {
-            for (const entry of step.paths ?? []) {
-              if (entry.access !== "read") writePaths.add(entry.path);
+        const diff =
+          mergeBase === undefined
+            ? undefined
+            : await gitBranches.changedPathsSince({ ref: mergeBase });
+        const deletedPaths =
+          mergeBase === undefined
+            ? undefined
+            : await gitBranches.deletedPathsSince({ ref: mergeBase });
+        const surfaceMap = await readLintSurfaceMap(mergeBase);
+        const signedFlags = signedFlagsOf(ref);
+        const pathCommitMessages = new Map<string, readonly string[]>();
+        const pathCommitFailures = new Map<string, string>();
+        for (const path of [...new Set(diff ?? [])]) {
+          try {
+            const messages = await gitBranches.readPathCommitMessages({
+              ref: "HEAD",
+              path,
+              maxCommits: 20,
+              maxBytes: 64 * 1024,
+            });
+            if (messages === undefined) {
+              pathCommitFailures.set(path, "the per-path commit read returned no result");
+            } else {
+              pathCommitMessages.set(path, messages);
             }
+          } catch {
+            pathCommitFailures.set(path, "the per-path commit read failed");
           }
         }
-        const removals = new Set(
-          [...writePaths].filter(
-            (path) => !diffPaths.some((changed) => changed === path || covers(path, changed)),
-          ),
-        );
-        for (const phase of read.document.work.phases) {
-          const keptPhasePaths = phase.paths.filter(
-            (entry) => entry.access === "read" || !removals.has(entry.path),
-          );
-          if (keptPhasePaths.length > 0) continue;
-          const keptStepPaths = phase.steps.flatMap((step) =>
-            (step.paths ?? []).filter(
-              (entry) => entry.access === "read" || !removals.has(entry.path),
-            ),
-          );
-          if (keptStepPaths.length === 0) return false;
-        }
-        return true;
-      };
-      const pathOnlyMissClearable = await pathOnlyMissClearableOf(ref);
+        const evaluation = evaluatePathSyncFromDiff({
+          changeRef: ref,
+          document: read.document,
+          folderRelative: readChangeFolder(ref) ?? "",
+          facts: {
+            diff,
+            deletedPaths,
+            surfaceMap,
+            signedFlags,
+            events: events.events,
+            headSha: currentHeadSha,
+            impact: impactFacts,
+            pathCommitMessages: (path) => pathCommitMessages.get(path),
+            pathCommitFailures: (path) => pathCommitFailures.get(path),
+          },
+        });
+        return evaluation.clearable;
+      })();
       return recordedAdmissionDecision({
         changeRef: ref,
         events: events.events,

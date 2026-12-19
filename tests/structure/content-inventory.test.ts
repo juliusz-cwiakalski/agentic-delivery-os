@@ -2730,6 +2730,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "contractScanStrings",
     "contractSectionPrefix",
     "contractSectionsOf",
+    "evaluatePathSyncFromDiff",
     "mechanicalFinding",
     "parseContractWriteForm",
     "runContractWrite",
