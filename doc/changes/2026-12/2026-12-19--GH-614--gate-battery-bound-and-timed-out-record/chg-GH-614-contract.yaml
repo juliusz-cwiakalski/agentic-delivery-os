@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 31
+revision: 32
 generatedBy: "contract revise@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
@@ -99,7 +99,7 @@ proofs:
     - {id: "TC-05", path: "tests/behaviour/verify-gates-persistence.test.ts", case: "GH-614 a timeout after finished aggregate steps carries elapsedMs and finished steps in the failure error detail and the gate.outcome payload, keeps gateSet and aggregate-check-timed-out reasons and verify.gates.failed exit 1, passes the bound as timeoutMs and calls recordRun, and a repeated timed-out run at an unchanged head appends no second gate.outcome while appending a run record; a completed run carries elapsed and pass steps in data and payload"}
     - {id: "TC-06", path: "tests/behaviour/verify-gates-persistence.test.ts", case: "GH-614 production executes the declared scripts.check steps in order under the shared bound, stops at the first non-zero or timed-out step without spawning later steps, and records finished step results and elapsed time in the failure error detail and gate.outcome payload"}
     - {id: "TC-07", path: "tests/behaviour/verify-gates-lifecycle.test.ts", case: "GH-614 the existing lifecycle finalization and quality-gates evidence suite stays green unchanged"}
-    - {id: "TC-08", path: "tests/checks/doc-conformance.test.ts", case: "GH-614 the reconciled verify-gates, config-layer, quality-gates, lifecycle and command-registry docs state the 3600000 ms floor, adaptive key and formula, printed bound and elapsed/step timed-out record while preserving required phrases"}
+    - {id: "TC-08", path: "tests/checks/doc-conformance.test.ts", case: "GH-614 the reconciled verify-gates, config-layer, quality-gates, lifecycle and command-registry docs state the 3600000 ms floor, adaptive key and formula with excluded-timeout floor consequence, printed bound and elapsed/step timed-out carrier and per-step execution, doc-conformance exits 0 with the GH-517 recorder phrase updated, GH-595 key-count phrases updated for five keys and a new required floor phrase pin"}
     - {id: "TC-09", path: "tests/checks/operator-contract-invariance.test.ts", case: "GH-614 the operator contract baseline records configurationKeyCount 138 with the verify.quality-gates-bound-ms leaf row and operator-contract-invariance exits 0"}
 work:
   phases:
