@@ -94,3 +94,6 @@ notes:
   - text: 'PH-01 round-3 final evidence: phase commit 7e62f2966 derived from the stored phase; step commits PH-01-S02 90740db97, PH-01-S03 94af10e77, PH-01-S04 62be9ac3c, PH-02-S01 a1a7e2c0a, PH-02-S02 f3bd9d4cb. Verify at 7e62f2966: cmd-paths 6 files 109 pass 0 fail; cmd-admission 2 files 42 pass 0 fail; pnpm typecheck green; biome check touched files clean. RFIND-32 resolved at 0503bd973; RFIND-33 code/test pieces implemented per contract revision 39/40. Working tree clean apart from committed review artifact.'
     type: info
     date: "2026-12-19"
+  - text: 'GH-584 round-3 obligations at final phase-commit candidate 7ae67cb00: PROOF-01 PASS 506728a7 (31/31), PROOF-02 PASS d0699f43 (31/31), PROOF-03 PASS 7f248b71 (31/31), PROOF-04 PASS fc72c201 (31/31), PROOF-05 PASS d35323e1 (31/31), PROOF-06 PASS d5db396b (31/31), PROOF-07 PASS c4e50421 (129/129), PROOF-09 PASS d68e26c9 (31/31), PROOF-10 PASS 091ef7d5 (42/42); each executed passed with failed 0 and skipped 0. PROOF-08 ts-aggregate remains the quality-gates phase gate. Phase commits 7e62f2966 (PH-01) and 7ae67cb00 (PH-02).'
+    type: info
+    date: "2026-12-19"
