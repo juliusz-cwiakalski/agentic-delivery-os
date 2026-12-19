@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-591"
-revision: 20
+revision: 21
 generatedBy: "contract revise@0.1.0"
 title: "Make TC-SPEND-011 load-robust and spend join linear per runId index"
 kind: "fix"
@@ -117,14 +117,17 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Replace TC-SPEND-011 with load-robust measurement"
-      goal: "tests/checks/spend-join-performance.test.ts TC-SPEND-011 states the measurement method and retained 2 000 ms budget, gates a deterministic event-examination linear bound over 10 000 records and 10 000 events plus process CPU-time p95 <= 2 000 ms over 20 nearest-rank samples, reports wall-clock p95 as non-gated reference, and passes an explicit 60 000 ms timeout; the case is base-red on the quadratic join and green after PH-01 with the existing spend-performance suite green."
+      goal: "tests/checks/spend-join-performance.test.ts TC-SPEND-011 states the measurement method and retained 2 000 ms budget, gates a deterministic per-fold event-examination linear bound on one instrumented fold separate from 20 uninstrumented folds measuring process CPU-time p95 <= 2 000 ms, reports wall-clock p95 as non-gated reference, names the documented concurrent gate-battery reference load in its header, passes an explicit 60 000 ms timeout, and records one loaded-host run; the case is base-red on the quadratic join and green after PH-01 with the existing spend-performance suite green."
       criteria: ["AC-01"]
       paths:
         - "tests/checks/spend-join-performance.test.ts"
       steps:
         - id: "PH-02-S01"
-          action: "Rewrite tests/checks/spend-join-performance.test.ts TC-SPEND-011: header comment states deterministic event-examination bound and process CPU-time p95 <= 2 000 ms at 10 000 records in the reference environment with wall-clock p95 reported as non-gated reference; build 10 000 records and 10 000 phase events, wrap events in a Proxy counting numeric-index reads and throwing when count exceeds 8 * (records.length + events.length) = 160 000, assert join.basis.attributed === 10 000 and examinations <= 160 000; collect 20 samples with process.cpuUsage() and performance.now(), compute nearest-rank p95 = sorted[Math.ceil(0.95 * 20) - 1] (index 18), assert CPU-time p95 <= 2 000 ms with a message naming observed CPU/wall p95, sample count, method and budget, log wall-clock p95 as reference, and pass 60_000 as the explicit test timeout."
-          verify: [{cite: "cmd-spend-perf"}]
+          action: "Rewrite tests/checks/spend-join-performance.test.ts TC-SPEND-011: header states method, deterministic event-examination bound on one instrumented fold, process CPU-time p95 <= 2 000 ms over 20 uninstrumented folds at 10 000 records, wall-clock p95 as non-gated reference, 60 000 ms timeout and documented reference load (sibling batteries on shared 16-CPU host, load average ~11-23); run one instrumented fold with a fresh event Proxy counter starting at zero for that fold, throwing above 8 * (records.length + events.length) = 160 000, asserting join.basis.attributed === 10 000 and examinations <= 160 000; separately run 20 uninstrumented folds with process.cpuUsage() and performance.now(), compute nearest-rank p95 = sorted[Math.ceil(0.95 * 20) - 1] (index 18), assert CPU-time p95 <= 2 000 ms naming observed CPU/wall p95, sample count and budget, log wall p95 as reference, and pass 60_000 timeout."
+          verify: [{cite: "cmd-join-perf"}]
+        - id: "PH-02-S02"
+          action: "Under the documented concurrent gate-battery reference load (sibling `bun test`/`pnpm typecheck` batteries on the shared 16-CPU host at load average about 11-23), run cmd-join-perf once, compare the observed CPU-time p95, examinations and margin against the 2 000 ms and 160 000 bounds, and record the observed host load, CPU-time p95, wall-clock p95 reference and pass margin as a pm-notes evidence note (and/or PH-02 handover evidence); if the run fails a bound, reopen PH-01/PH-02 rather than weakening the budget or count."
+          verify: [{cite: "cmd-join-perf"}]
       verify: [{cite: "cmd-join-perf"}, {cite: "cmd-spend-perf"}]
       dependsOn: ["PH-01"]
       handover:
