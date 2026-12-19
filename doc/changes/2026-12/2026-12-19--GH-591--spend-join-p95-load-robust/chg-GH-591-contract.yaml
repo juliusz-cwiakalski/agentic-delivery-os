@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-591"
-revision: 24
-generatedBy: "contract set@0.1.0"
+revision: 25
+generatedBy: "contract revise@0.1.0"
 title: "Make TC-SPEND-011 load-robust and spend join linear per runId index"
 kind: "fix"
 changeType: "fix"
@@ -165,7 +165,7 @@ work:
         - {path: "tests/checks/spend-join-performance.test.ts", access: "read"}
         - {path: "tests/checks/spend-join-determinism.test.ts", access: "read"}
         - {path: "doc/decisions/TDR-0096-load-robust-performance-gates.md", edit: "add"}
-        - "doc/decisions/00-index.md"
+        - {path: "doc/decisions/00-index.md", access: "read"}
       steps:
         - id: "PH-04-S01"
           action: "Add .changeset/gh-591-spend-join-linear-and-robust-p95-minor.md with front matter declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor, @delivery-os/testkit absent, and a non-empty body summarizing the event-by-runId indexed linear spend join replacing the quadratic per-record scan, the load-robust TC-SPEND-011 deterministic per-fold event-examination bound plus process CPU-time p95 <= 2 s over uninstrumented samples with wall-clock reference, and the reconciled performance-budget docs; do not hand-edit package versions or package.json; verify with cmd-changeset."
