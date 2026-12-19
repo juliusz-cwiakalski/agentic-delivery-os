@@ -244,9 +244,11 @@ describe("TC-CONFIG-GH404 the lane worktree worker settings (DM-3, DM-4)", () =>
       "paid-balance",
       "ci-wait",
       "resume-start-bound",
+      "provisioning-bound",
     ]);
     expect(LANE_BRANCH.fields["worktree-root"]).toMatchObject({ type: "string" });
     expect(LANE_BRANCH.fields["resume-start-bound"]).toMatchObject({ type: "number" });
+    expect(LANE_BRANCH.fields["provisioning-bound"]).toMatchObject({ type: "number" });
     expect(LANE_BRANCH.fields["disable-worktrees"]).toMatchObject({ type: "boolean" });
     expect(LANE_BRANCH.fields["disable-peak-pausing"]).toMatchObject({ type: "boolean" });
     expect(PRODUCTION_SCHEMA).toEqual(generateConfigSchema(PRODUCTION_CATALOG));
@@ -277,6 +279,7 @@ describe("TC-CONFIG-GH404 the lane worktree worker settings (DM-3, DM-4)", () =>
       minPaidBalancePerLane: 0,
       ciWaitMs: 1800000,
       resumeStartBoundMs: 120000,
+      provisioningBoundMs: 120000,
     });
     expect(resolved.value.origins["lane.worktree-root"]).toBeUndefined();
     expect(resolved.value.origins["lane.disable-worktrees"]).toBeUndefined();
@@ -297,6 +300,7 @@ describe("TC-CONFIG-GH404 the lane worktree worker settings (DM-3, DM-4)", () =>
       minPaidBalancePerLane: 0,
       ciWaitMs: 1800000,
       resumeStartBoundMs: 120000,
+      provisioningBoundMs: 120000,
     });
     expect(both.value.origins["lane.worktree-root"]).toMatchObject({
       layer: "repository-committed",

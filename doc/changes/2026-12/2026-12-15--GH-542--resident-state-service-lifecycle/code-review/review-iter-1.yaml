@@ -1,0 +1,336 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-542
+branch: fix/GH-542/resident-state-service-lifecycle
+seat: 1
+seat_count: 2
+contract_revision: 27
+reviewed_head: ede0045df57dba8b30feecc1d4a53162c3c9a909
+status: FAIL
+summary: >-
+  Seat 1 of 2, round 1; no verdict recorded (the PM coordinates the single round verdict
+  after both seats report). The change is built as the contract describes (scope exact at
+  78 of 78 declared paths, 20 of 20 steps landed, all 11 declared proof commands green in
+  isolation, RFIND-18, 19, 20, 21 and 23 confirmed addressed), but it does not work in the
+  product shape on the reference host: the production readiness probe cannot find a request
+  runtime under the daemon unit PATH, so a binary built from this branch fails every
+  daemon start that must observe readiness (RFIND-24); the full migration verdict now runs
+  before every service listen, which makes a cold start take seconds, breaks the 1 s
+  restart bound and fails closed once a migrated store passes about 21 MiB (RFIND-25); the
+  only test that would show that was narrowed to the load path (RFIND-26); and the detached
+  daemon start reports resident-readiness-timeout while the daemon runs in 2 of 6 runs
+  against 0 of 6 on base (RFIND-27). Four material findings fail the seat; seven useful and
+  two cosmetic findings are recorded, never failing.
+severity_breakdown:
+  critical: 1
+  high: 3
+  medium: 3
+  low: 6
+  info: 1
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    rfind: RFIND-24
+    severity: critical
+    confidence: high
+    category: environment
+    materiality: material
+    location: packages/cli/src/production.ts:3505
+    message: >-
+      The production readiness probe reaches the socket through the spawn-based client
+      transport, which needs bun or node on the daemon PATH; the unit has neither on the
+      reference host, so daemon start fails closed after 5,000 ms and leaves no daemon.
+    suggestion: >-
+      Probe over the in-process async transport or resolve the runtime from the daemon
+      entry, and add a test that runs the lifecycle with no bun or node on PATH.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-25
+    severity: high
+    confidence: high
+    category: design
+    materiality: material
+    location: packages/cli/src/service-main.ts:790
+    message: >-
+      runForeground runs the whole-source verdict (extent and backup verification) before
+      load and listen on every start, so start is no longer snapshot-bounded and exceeds the
+      5,000 ms readiness bound for migrated stores above about 21 MiB.
+    suggestion: >-
+      Decide and record the start cost: a bounded verdict from the marker, full verification
+      only when the marker is absent or the snapshot stale; reconcile nonfunctional.md:191.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-26
+    severity: high
+    confidence: high
+    category: coverage
+    materiality: material
+    location: tests/behaviour/state-service-restart.test.ts:571
+    message: >-
+      The restart-replay pin that ran the real runtime.start and required zero whole-ledger
+      reads was replaced by a load-only pin, while the spec still cites the suite as the
+      restart bound's proof.
+    suggestion: >-
+      Restore a runtime-level restart pin over a migrated store once the start cost is
+      decided, or reopen the NFR in the spec instead of restating it.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-27
+    severity: high
+    confidence: high
+    category: code
+    materiality: material
+    location: packages/cli/src/daemon-compose.ts:1129
+    message: >-
+      With the service ensured before the daemon child is spawned, the child is accepted
+      only inside a 20 by 50 ms window; 2 of 6 branch starts reported
+      resident-readiness-timeout while the daemon was running, against 0 of 6 on base.
+    suggestion: >-
+      Derive the readiness window from the child lifecycle and settle the child when it
+      expires; add a repeated-start test.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-28
+    severity: medium
+    confidence: medium
+    category: security
+    materiality: useful
+    location: packages/cli/src/daemon-compose.ts:563
+    message: >-
+      Lock liveness is pid only; a stale lock whose pid was reused is read as a live
+      service and the different-build path and stop would SIGTERM a foreign process.
+      By code reading; not reproduced.
+    suggestion: Compare record.processStartMs with processPort.startTimeMs(pid).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-29
+    severity: medium
+    confidence: medium
+    category: design
+    materiality: useful
+    location: packages/cli/src/daemon-compose.ts:773
+    message: >-
+      The lifecycle keys on the host-wide service lock with no ownership check, so a second
+      project daemon adopts and on stop terminates the first project service. By code
+      reading; not reproduced.
+    suggestion: Record the scope of the lock (project or host) as a decision.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-30
+    severity: low
+    confidence: high
+    category: code
+    materiality: useful
+    location: packages/core/src/app/daemon-runtime.ts:494
+    message: >-
+      A stop whose SIGTERM does not release the service lock is not reported; the DEC-01
+      consequence says a bounded stop failure is reported.
+    suggestion: Return the stop outcome and surface it.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    rfind: RFIND-31
+    severity: medium
+    confidence: high
+    category: security
+    materiality: useful
+    location: scripts/checks/vulnerability-gate.ts:102
+    message: >-
+      A security gate was relaxed by path-sync with no step action, proof, test or
+      decision; the former branch was a false positive on a moderate-only audit, but the
+      new predicate drops the fail-closed guard for an inner-shape drift.
+    suggestion: >-
+      Fail closed when the exit is non-zero and the report own vulnerability counts sum to
+      zero; add a test and record the decision.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    rfind: RFIND-32
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/adapters/src/daemon/process.ts:71
+    message: >-
+      Out of scope: the Node adapter ignores the spawn cwd the change now passes, so the
+      same-working-directory guarantee holds only by inheritance. A ticket must be filed.
+    suggestion: Honour cwd in the adapter or drop the member.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-10
+    rfind: RFIND-33
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/cli/src/commands/verify.ts:136
+    message: >-
+      Out of scope: verify change is passed no phase-transition history and reads only the
+      pm-notes phases timestamps, so it reports all 11 phases missing on a typed-path
+      change. A ticket must be filed.
+    suggestion: Feed the folded phase.transition history to the verify ledger.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-11
+    rfind: RFIND-34
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: tests/behaviour/provider-policy-adoption.test.ts:494
+    message: >-
+      Out of scope: an untouched test compares two wall-clock createdAt values and fails
+      from 04:00Z on weekdays inside the buffered provider peak window. A ticket must be
+      filed.
+    suggestion: Inject the clock or compare the decision without timestamps.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-12
+    rfind: RFIND-35
+    severity: low
+    confidence: high
+    category: code
+    materiality: cosmetic
+    location: packages/cli/src/production.ts:3530
+    message: The readiness probe encodes its request frame with a cast to never.
+    suggestion: Remove the cast and let StateServiceFrame check the shape.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-13
+    rfind: RFIND-36
+    severity: info
+    confidence: high
+    category: format
+    materiality: cosmetic
+    location: doc/spec/features/feature-resident-daemon.md:43
+    message: >-
+      Two reconciled sentences call start --foreground an explicit foreground act owned
+      automatically by the daemon start.
+    suggestion: State once that the process stays foreground and the daemon start triggers it.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-14
+    rfind: RFIND-37
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/cli/src/commands/review.ts:500
+    message: >-
+      Out of scope: review finding add-batch cannot land ten or more findings because every
+      id joins one Findings trailer capped at 100 characters, and it answers
+      fallback.internal instead of a named limit. A ticket must be filed.
+    suggestion: Name the limit with a typed refusal or wrap the trailer.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-16T04:50:45Z
+next_step: REMEDIATE
+next_step_detail: >-
+  REMEDIATE. RFIND-24, 26 and 27 return to the coder through the PM (workflow reopen
+  delivery); RFIND-25 is a revision request the PM hands to the contract author. The
+  material design finding earns no new flag: the classify read for its path proposes
+  eight flags, all already active on GH-542. A further round is earned by the material
+  findings and is requested through review rounds allowed before it starts.
+notes:
+  resolved_findings_confirmed: >-
+    RFIND-18 (provider-coverage-mount mutant swapped to the unshipped config family; file
+    declared in PH-04 and run by cmd-parity and cmd-baseline), RFIND-19 (VFACT-23, DEC-04
+    and OQ-08 cite the answered question by commits 8791a47e7 and 289055653 with
+    open-items revision 4 at questions []), RFIND-20 (state.schema.mismatch named in
+    AC-04, API-2, DEC-03, PROOF-05, TC-05 and VFACT-24; error-table.ts row is platform,
+    retryable false, consequence not_landed and the file is unchanged), RFIND-21 (bounded
+    readiness polls read only the lock and the socket probe: the daemon-lifecycle case
+    proves one status read across three polls; the same-build silent-service case names
+    state service stop then retry with no spawn and no signal), RFIND-23 (PH-01-S01 action
+    is 746 characters, the longest step action 899, and all 20 step.done events landed).
+  plan_audit: >-
+    No OPEN_PHASES (20 of 20 step.done events, one per declared step, no duplicate), no
+    EVIDENCE_MISSING (each phase has a pm-notes entry naming its step commits and test
+    results), no SCOPE_DEVIATION (78 changed non-capsule files equal the 78 declared
+    paths; the three read-only decision files were last touched only by pre-delivery
+    commits and TDR-0090 is byte-unchanged). Two content edits reached PH-06 through coder
+    path-sync under declared paths without any step action: the vulnerability-gate
+    relaxation (RFIND-31) and the restart-pin narrowing (RFIND-26).
+  mutation: >-
+    obligation mutate was requested for PROOF-01, 02, 04, 05, 08, 09 and 11 with the
+    reviewer role; every request was refused change.ref.unresolved because no fault set
+    is declared under .jaiship/mutation. Disclosed, not a finding; no mutant ran, so
+    neither kill evidence nor a coverage finding exists from mutation. No copy was edited
+    by hand.
+  commands_run: >-
+    All logs under /tmp/opencode/gh542-r1-s1. context bundle (revision 27,
+    bundle sha256:814bfc47); context get for goal, criteria, decisions, proofs, flags,
+    facts and work; contract show (64 KiB bound reached, sections read through context
+    get); plan validate verdict=valid tier=full readyForDevelopment=true; lint change and
+    preflight read from the capsule gate.outcome events; gh issue view 542; review
+    finding list before and after. bun test per declared command: acceptance TC-07 19
+    pass 0 fail; decision-record TC-09 6/0; cmd-daemon 24/0; cmd-service 22/0;
+    cmd-install 16/0; cmd-doctor 17/0; cmd-docs 32/0; cmd-inventory 13/0; cmd-postinstall
+    79/0; cmd-parity 252/0; cmd-baseline 378/0; state-service-restart with
+    state-contract 32/0. scripts/.tests/test-doc-distribution.sh exit 0 (96 docs, no
+    drift). verify change GH-542 exit 1 verify.ledger.incomplete (RFIND-33).
+  aggregate_gate: >-
+    PROOF-06 was not reproduced as exit 0 in this environment. Run 1 was killed by the
+    reviewer 30-minute timeout after lint, format:check, typecheck and changeset-precheck
+    passed; inside it the acceptance daemon-start case failed at line 772 with
+    daemon.state-recovery-failed resident-readiness-timeout (expected 0, received 2).
+    Run 2, clean: exit 1 with 16454 pass and 2 fail; the 16 static stages after pnpm test
+    were then run one by one and all exited 0. Both failures are unrelated to the content
+    of this change: CI baseline parity fails only because the reviewer TMPDIR is on tmpfs
+    and git clone --local cannot hardlink across devices (the same suite passes 1 of 1
+    with a same-device TMPDIR), and provider-policy-adoption fails only inside the
+    weekday buffered provider peak window (RFIND-34). The acceptance suite passed in run
+    2, so its daemon-start failure rate is 1 of 2 aggregate runs.
+  reproduction: >-
+    Binaries: the installed base (b9a28c4) and one built from the reviewed head with bun
+    run scripts/build-binary.ts to a scratch directory. Verdict-read cost, idle: 2327 ms
+    at 9.7 MiB and 4800 ms at 19.5 MiB with a GH-542 marker; 950 ms and 2180 ms with a
+    pre-GH-542 marker; start to listening 2064-2769 ms on the 50,000-record store where
+    the delivered case measured 57 ms. Branch binary, daemon start under the unit PATH:
+    exit 2 after 5580 ms; with bun on PATH: exit 0 in 2086 ms. Branch binary with bun on
+    PATH over migrated stores of 100,000 and 150,000 records: started after 15685 ms, and
+    failed closed with no daemon lock. The reference host real group store is about 83 MB
+    of composed source. Detached daemon start, fresh workspace per run: branch 2 of 6
+    resident-readiness-timeout with the daemon alive, base 0 of 6 then 1 of 3 in a later
+    run. daemon stop: the daemon process, the service process and both locks were gone
+    within 2 s in 3 of 3 branch runs and 2 of 2 base runs.
+  observed_once: >-
+    One daemon process from the first control run stayed alive, idle and without a lock
+    for 45 minutes after daemon stop, under a harness cleanup that SIGKILLed the service
+    mid-stop; it was terminated by the reviewer. Six later controlled stop runs, three of
+    them with the service SIGKILLed one second into the stop, all exited within 0 to 7
+    seconds. Not reproduced, no finding.
+  recording: >-
+    The round could not land in one add-batch call: thirteen entries answered exit 2
+    fallback.internal (the trailer line is 138 characters) and nothing was applied. It is
+    recorded as two gated add-batch commits, cafa0e4e1 (RFIND-24 to RFIND-32) and
+    6e88d7b25 (RFIND-33 to RFIND-37), which is the minimum under the trailer cap.
+  escalation: >-
+    RFIND-24 is environment and material on a surface the environment-bound flag covers;
+    RFIND-25 is design and material and routes to the contract author (the classify read
+    proposes contract, environment-bound, first-of-a-kind, thin-coverage, security, data,
+    irreversible and protected-path, all already active, nothing written); RFIND-26 is
+    coverage and material under thin-coverage; RFIND-27 is code and material under
+    thin-coverage. Declaring a flag is the act of the PM through contract classify.

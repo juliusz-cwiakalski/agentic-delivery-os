@@ -203,6 +203,11 @@ export const createNodeStateEdge = (options: NodeStateEdgeOptions = {}): StateRu
   const notifyCreated = (path: string): void => {
     if (onFileCreated !== undefined) onFileCreated(path);
   };
+  const sleepCell = new Int32Array(new SharedArrayBuffer(4));
+  const nodeSleep = (milliseconds: number): void => {
+    if (milliseconds <= 0) return;
+    Atomics.wait(sleepCell, 0, 0, milliseconds);
+  };
   return {
     platform,
     now: () => Date.now(),
@@ -233,9 +238,21 @@ export const createNodeStateEdge = (options: NodeStateEdgeOptions = {}): StateRu
       }
     },
     byteSize: (path) => (existsSync(path) ? statSync(path).size : 0),
-    sleep: (milliseconds) => {
+    sleep: nodeSleep,
+    waitForFenceRelease(path, milliseconds) {
       if (milliseconds <= 0) return;
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+      if (this.sleep !== nodeSleep) {
+        this.sleep(milliseconds);
+        return;
+      }
+      const deadline = Date.now() + milliseconds;
+      let sliceMs = 5;
+      while (existsSync(path)) {
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) return;
+        nodeSleep(Math.min(remainingMs, sliceMs));
+        sliceMs = Math.min(80, sliceMs * 2);
+      }
     },
     writeFile: (path, text) => {
       const created = !existsSync(path);

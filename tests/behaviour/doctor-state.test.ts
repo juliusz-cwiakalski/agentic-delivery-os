@@ -2,8 +2,28 @@
  * TC-DOCTOR-011 — state wiring: verified/empty stores, torn/schema/permission/
  * unknown, unreadable-beyond-classified, and no repair.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createNodeProcessPort } from "../../packages/adapters/src/daemon/index";
+import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
+import { createProductionComposer } from "../../packages/cli/src/production";
+import { resolveBrandIdentity } from "../../packages/core/src/branding";
+import {
+  STATE_SCHEMA_VERSION,
+  STATE_SERVICE_LOCK_NAME,
+} from "../../packages/core/src/contracts/index";
+import { daemonScopeDigest } from "../../packages/core/src/domain/daemon-lock";
+import { buildRecord } from "../../packages/core/src/state/ledger";
+import { acquireStateServiceLock } from "../../packages/core/src/state/service/index";
+import { productionStateRoot } from "../fixtures/daemon/mount-harness";
 import { runDoctorCli } from "../fixtures/doctor/harness";
+import { snapshotTree } from "../fixtures/install/home";
+import { createRepository } from "../fixtures/projects/temp-repos";
+
+setDefaultTimeout(30_000);
+
+const ROOT = process.cwd();
 
 const stateOf = (report: Record<string, unknown> | undefined): Record<string, unknown> => {
   const data = report as { readonly checks: readonly Record<string, unknown>[] };
@@ -246,5 +266,244 @@ describe("TC-ACTION-034 the state check names the action-registry store", () => 
       reason: "store-unknown",
       failureCode: "state.store.unknown",
     });
+  });
+});
+
+describe("TC-GH542-DOC-001 state check reports service and shard facts", () => {
+  test("running and migrated are ok and the detail names both facts once", async () => {
+    const run = await runDoctorCli(["doctor", "--json"], {
+      state: {
+        ok: true,
+        verifiedEmpty: false,
+        recordCount: 4,
+        service: { state: "running" },
+        shard: { state: "migrated" },
+      },
+    });
+    const check = stateOf(run.report);
+    expect(check.verdict).toBe("ok");
+    expect(String(check.detail)).toContain("service running");
+    expect(String(check.detail)).toContain("shard migrated");
+    expect(run.counts.state).toBe(1);
+  });
+
+  test("not-running fails with the start hint while migrated stays reported", async () => {
+    const run = await runDoctorCli(["doctor", "--json"], {
+      state: {
+        ok: true,
+        verifiedEmpty: false,
+        recordCount: 4,
+        service: { state: "not-running", next: "jaiship state service start" },
+        shard: { state: "migrated" },
+      },
+    });
+    const check = stateOf(run.report);
+    expect(check.verdict).toBe("fail");
+    expect(String(check.detail)).toContain("service not-running");
+    expect(String(check.detail)).toContain("shard migrated");
+    expect(String(check.fixHint).toLowerCase()).toMatch(/state service start|daemon/u);
+    expect(String(check.detail).length).toBeLessThanOrEqual(200);
+    expect(String(check.fixHint).length).toBeLessThanOrEqual(200);
+  });
+
+  test("not-migrated fails with the migrate hint while running stays reported", async () => {
+    const run = await runDoctorCli(["doctor", "--json"], {
+      state: {
+        ok: true,
+        verifiedEmpty: false,
+        recordCount: 4,
+        service: { state: "running" },
+        shard: { state: "not-migrated", next: "jaiship state service migrate" },
+      },
+    });
+    const check = stateOf(run.report);
+    expect(check.verdict).toBe("fail");
+    expect(String(check.detail)).toContain("service running");
+    expect(String(check.detail)).toContain("shard not-migrated");
+    expect(String(check.fixHint)).toContain("state service migrate");
+    expect(String(check.detail).length).toBeLessThanOrEqual(200);
+    expect(String(check.fixHint).length).toBeLessThanOrEqual(200);
+  });
+
+  test("absent service and shard facts keep the detail byte-identical", async () => {
+    const run = await runDoctorCli(["doctor", "--json"]);
+    const check = stateOf(run.report);
+    expect(check.verdict).toBe("ok");
+    expect(String(check.detail)).toBe("state stores verified (4 records)");
+    expect(String(check.detail)).not.toContain("service");
+    expect(String(check.detail)).not.toContain("shard");
+  });
+});
+
+describe("TC-GH542-DOC-002 production composition mounts doctor with real state verdicts", () => {
+  test("doctor is registered and its state check reports service and shard, names the fix, and keeps the tree read-only", async () => {
+    const resolved = resolveBrandIdentity({ workingName: "jaiship" });
+    if (!resolved.ok) throw new Error("jaiship brand did not resolve");
+    const brand = resolved.value;
+    const stateDirEnv = `${brand.environmentPrefix.replace(/_+$/u, "").toUpperCase()}_STATE_DIR`;
+    const base = mkdtempSync(join(ROOT, "tmp/tmpdir/gh542-doctor-prod-"));
+    try {
+      const repo = createRepository(base, "repo");
+      const home = join(base, "home");
+      const hostRoot = join(base, "host");
+      mkdirSync(home, { recursive: true, mode: 0o700 });
+      mkdirSync(hostRoot, { recursive: true, mode: 0o700 });
+      chmodSync(home, 0o700);
+      chmodSync(hostRoot, 0o700);
+      const environment = { HOME: home, PATH: "/usr/bin", [stateDirEnv]: hostRoot };
+      const stateRoot = productionStateRoot({
+        environment,
+        cwd: repo,
+        homeDirectory: home,
+        brand,
+      });
+      mkdirSync(stateRoot, { recursive: true, mode: 0o700 });
+      chmodSync(stateRoot, 0o700);
+      writeFileSync(
+        join(stateRoot, "header.default.json"),
+        `${JSON.stringify({ schemaVersion: STATE_SCHEMA_VERSION })}\n`,
+        { mode: 0o600 },
+      );
+      writeFileSync(
+        join(stateRoot, "ledger.default.jsonl"),
+        `${JSON.stringify(buildRecord("park", "key-1", 1, { sequence: 1 }))}\n`,
+        { mode: 0o600 },
+      );
+      const program = createProductionComposer({
+        harnessVersionProbe: async () => ({
+          status: "answered" as const,
+          stdout: "opencode v2.3.2",
+        }),
+        environment,
+        cwd: repo,
+        homeDirectory: home,
+        workingName: brand.productName,
+      })(brand);
+      const definition = program.commands.doctor;
+      expect(definition).toBeDefined();
+      if (definition === undefined) throw new Error("doctor is not mounted");
+      const beforeState = snapshotTree(stateRoot);
+      const beforeHost = snapshotTree(hostRoot);
+      const beforeHome = snapshotTree(home);
+      const started = Date.now();
+      const outcome = (await definition.handler({
+        command: "doctor",
+        flags: {},
+        argv: ["doctor"],
+        positionals: [],
+        brand,
+      } as never)) as {
+        readonly data?: Record<string, unknown>;
+        readonly error?: { readonly report?: Record<string, unknown> };
+      };
+      const elapsed = Date.now() - started;
+      const report = outcome.data ?? outcome.error?.report;
+      if (report === undefined) throw new Error("doctor outcome carried no report");
+      const checks = report.checks;
+      if (!Array.isArray(checks)) throw new Error("doctor report carried no checks");
+      const state = checks.find(
+        (entry): entry is Record<string, unknown> =>
+          typeof entry === "object" &&
+          entry !== null &&
+          (entry as Record<string, unknown>).area === "state",
+      );
+      if (state === undefined) throw new Error("doctor report carried no state check");
+      expect(state.verdict).toBe("fail");
+      expect(String(state.detail)).toContain("service not-running");
+      expect(String(state.detail)).toContain("shard not-migrated");
+      expect(String(state.fixHint).toLowerCase()).toMatch(/state service start|daemon/u);
+      expect(String(state.detail).length).toBeLessThanOrEqual(200);
+      expect(String(state.fixHint).length).toBeLessThanOrEqual(200);
+      expect(elapsed).toBeLessThan(3000);
+      expect(snapshotTree(stateRoot)).toEqual(beforeState);
+      expect(snapshotTree(hostRoot)).toEqual(beforeHost);
+      expect(snapshotTree(home)).toEqual(beforeHome);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("under a live holder for another project root the state check reports service not-running with the existing start hint and stays read-only", async () => {
+    const resolved = resolveBrandIdentity({ workingName: "jaiship" });
+    if (!resolved.ok) throw new Error("jaiship brand did not resolve");
+    const brand = resolved.value;
+    const stateDirEnv = `${brand.environmentPrefix.replace(/_+$/u, "").toUpperCase()}_STATE_DIR`;
+    const base = mkdtempSync(join(ROOT, "tmp/tmpdir/gh542-doctor-foreign-"));
+    try {
+      const repo = createRepository(base, "repo");
+      const home = join(base, "home");
+      const hostRoot = join(base, "host");
+      const otherRoot = join(base, "other-root");
+      for (const directory of [home, hostRoot, otherRoot]) {
+        mkdirSync(directory, { recursive: true, mode: 0o700 });
+        chmodSync(directory, 0o700);
+      }
+      const environment = { HOME: home, PATH: "/usr/bin", [stateDirEnv]: hostRoot };
+      const stateRoot = productionStateRoot({
+        environment,
+        cwd: repo,
+        homeDirectory: home,
+        brand,
+      });
+      mkdirSync(stateRoot, { recursive: true, mode: 0o700 });
+      chmodSync(stateRoot, 0o700);
+      writeFileSync(
+        join(stateRoot, "header.default.json"),
+        `${JSON.stringify({ schemaVersion: STATE_SCHEMA_VERSION })}\n`,
+        { mode: 0o600 },
+      );
+      writeFileSync(
+        join(stateRoot, "ledger.default.jsonl"),
+        `${JSON.stringify(buildRecord("park", "key-1", 1, { sequence: 1 }))}\n`,
+        { mode: 0o600 },
+      );
+      const program = createProductionComposer({
+        harnessVersionProbe: async () => ({
+          status: "answered" as const,
+          stdout: "opencode v2.3.2",
+        }),
+        environment,
+        cwd: repo,
+        homeDirectory: home,
+        workingName: brand.productName,
+      })(brand);
+      const definition = program.commands.doctor;
+      if (definition === undefined) throw new Error("doctor is not mounted");
+      const observedStart = createNodeProcessPort().startTimeMs?.(process.pid);
+      expect(observedStart).toBeDefined();
+      const acquired = acquireStateServiceLock(
+        createNodeServiceEdge(),
+        join(hostRoot, STATE_SERVICE_LOCK_NAME),
+        {
+          token: "doctor-lock",
+          pid: process.pid,
+          processStartMs: observedStart ?? 1,
+          buildId: "dev",
+          acquiredAtMs: Date.now(),
+          scope: daemonScopeDigest(otherRoot),
+        },
+      );
+      expect(acquired.state).toBe("acquired");
+      const beforeState = snapshotTree(stateRoot);
+      const outcome = (await definition.handler({
+        command: "doctor",
+        flags: {},
+        argv: ["doctor"],
+        positionals: [],
+        brand,
+      } as never)) as {
+        readonly data?: Record<string, unknown>;
+        readonly error?: { readonly report?: Record<string, unknown> };
+      };
+      const report = outcome.data ?? outcome.error?.report;
+      if (report === undefined) throw new Error("doctor outcome carried no report");
+      const check = stateOf(report);
+      expect(check.verdict).toBe("fail");
+      expect(String(check.detail)).toContain("service not-running");
+      expect(String(check.fixHint).toLowerCase()).toMatch(/state service start|daemon/u);
+      expect(snapshotTree(stateRoot)).toEqual(beforeState);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 });

@@ -450,6 +450,10 @@ export type StateServiceMigrationMarker = {
   readonly recordCount: number;
   readonly perRootCounts: Readonly<Record<string, number>>;
   readonly completedAt: string;
+  /** The extent-named backup's relative file name (GH-542 D-2.5). */
+  readonly backupPath?: string;
+  /** The source digest the backup file still hashes to (GH-542 D-2.5). */
+  readonly backupDigest?: string;
 };
 
 /* --------------------------- composition names --------------------------- */
@@ -505,6 +509,13 @@ export type StateServiceEdgePort = {
   readonly ensurePrivateDirectory: (path: string) => void;
   /** Whether a process id names a live process. */
   readonly isProcessAlive: (pid: number) => boolean;
+  /**
+   * The host's process start instant in milliseconds for a live pid, or
+   * `undefined` when the capability cannot observe it (TDR-0095 D-1.8).
+   * Optional: an edge lacking it reads a live lock as unidentified rather than
+   * asserting its staleness.
+   */
+  readonly processStartTimeMs?: (pid: number) => number | undefined;
   /** This process's id and start instant, injected so core reads neither. */
   readonly processId: () => number;
   readonly processStartMs: () => number;
@@ -541,6 +552,8 @@ export type StateServiceLockRecord = {
   readonly processStartMs: number;
   readonly buildId: string;
   readonly acquiredAtMs: number;
+  /** The scope digest of the project root the holder serves (TDR-0095 D-1.8). */
+  readonly scope?: string;
 };
 
 /** One identity record written for a gating write (AC-13). */

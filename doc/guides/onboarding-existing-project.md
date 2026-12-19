@@ -4,7 +4,7 @@
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/doc/guides/onboarding-existing-project.md
 ados_distribution: redistributable
 links:
-  related_changes: ["GH-415"]
+  related_changes: ["GH-415", "GH-541"]
   related_decisions: ["TDR-0084"]
 ---
 # Onboarding an Existing Repository to ADOS
@@ -657,7 +657,7 @@ This follows the principle of least privilege — only agents that need tracker 
       "environment": {
         // Settings → Developer Settings → Personal access tokens (classic)
         // Permissions: repo, read:org, user
-        "GITHUB_PERSONAL_ACCESS_TOKEN": "{env:GITHUB_API_TOKEN}"
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "{env:GITHUB_TOKEN}"
       },
       "enabled": true
     }
@@ -719,7 +719,7 @@ This follows the principle of least privilege — only agents that need tracker 
 - **Global vs repository config:** MCP servers can be declared in the global config (`~/.config/opencode/opencode.jsonc`) and shared across repositories, or per-repository in `.opencode/opencode.jsonc`. Tool permissions (`"tools"` and `"agent"` blocks) are always per-repository.
 - **Multiple Jira instances:** If you work across multiple Jira instances, declare each with a unique MCP name (e.g., `jira-projecta-mcp`, `jira-projectb-mcp`) in the global config. Each can have different credentials and URLs.
 - **Why `@pr-manager` needs access:** It reads ticket descriptions and comments to enrich PR descriptions with the "why" behind changes. Without MCP access, PRs will still be created but without ticket context.
-- **Environment variables:** Store API tokens in environment variables (e.g., `GITHUB_API_TOKEN`, `JIRA_API_TOKEN`), not directly in config files. OpenCode resolves `{env:VAR_NAME}` at runtime.
+- **Environment variables:** Store API tokens in environment variables (e.g., `GITHUB_TOKEN`, `JIRA_API_TOKEN`), not directly in config files. OpenCode resolves `{env:VAR_NAME}` at runtime. The shipped harness environment delivers the declared `github-read` credential as `GITHUB_TOKEN` alongside an absolute `TMPDIR` and `PATH`; the GitHub MCP server reads `{env:GITHUB_TOKEN}`.
 - **Verification:** Run `@pm deliver change <ref>` — if the PM agent can read the ticket, MCP is working. If you see "MCP tools unavailable" warnings, check your config and token setup.
 
 ---

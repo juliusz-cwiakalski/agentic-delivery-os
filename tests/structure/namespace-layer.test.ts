@@ -18,6 +18,7 @@ import { parse } from "yaml";
 
 const ROOT = process.cwd();
 const LAYER = ".jaiship/config.yaml";
+const MUTATION_FAULT_SET_PATTERN = /^\.jaiship\/mutation\/[A-Za-z0-9._-]+\.(?:yaml|yml|json)$/u;
 const PRIOR_CONFIG_FILE = ".delivery-os/config.yaml";
 const PRIOR_ROOTS = [".delivery-os/", ".delivery-os-state/"] as const;
 
@@ -41,7 +42,11 @@ describe("TC-LAYER-001 committed project layer", () => {
     const trackedDot = git("ls-files", "-z")
       .split("\0")
       .filter((path) => path.length > 0 && path.startsWith(".jaiship/"));
-    expect(trackedDot).toEqual([LAYER]);
+    expect(trackedDot).toContain(LAYER);
+    const unexpectedTrackedDot = trackedDot.filter(
+      (path) => path !== LAYER && !MUTATION_FAULT_SET_PATTERN.test(path),
+    );
+    expect(unexpectedTrackedDot).toEqual([]);
 
     const trackedAll = git("ls-files", "-z")
       .split("\0")

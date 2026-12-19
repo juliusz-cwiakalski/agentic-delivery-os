@@ -3,12 +3,17 @@
  * commit, non-gating emission, and no event on any non-landed outcome.
  */
 import { describe, expect, test } from "bun:test";
+import {
+  createOutboxConsumer,
+  drainOutboxOnce,
+  storeShardPort,
+} from "../../packages/core/src/app/outbox-drainer";
+import type { AsyncEffectIntent, StateJsonValue } from "../../packages/core/src/contracts/index";
 import { readCommitTelemetry } from "../../packages/core/src/state/index";
 import { withCommitHarness } from "../fixtures/commit/harness";
 import {
   COMMIT_REF,
   dataOf,
-  errorCodeOf,
   head,
   seedDirtyTree,
   telemetryPayloads,
@@ -261,6 +266,109 @@ describe("TC-TELEM-005 the additive message identity is recorded", () => {
           harnessOneShot: { available: false },
         },
       },
+    );
+  });
+});
+
+describe("GH-543 deferred step-done commit telemetry drains idempotently", () => {
+  test("a deferred landed commit queues one async telemetry intent and no synchronous row", async () => {
+    await withCommitHarness(
+      async (harness) => {
+        seedDirtyTree(harness);
+        const baselineHead = (await harness.commitRuntime.currentHead()) ?? "";
+        const outcome = await harness.commitRuntime.runAct({
+          mode: "standalone",
+          skeleton: {
+            ref: COMMIT_REF,
+            refSource: "argument",
+            type: "feat",
+            scope: COMMIT_REF,
+            breaking: false,
+          },
+          scope: { paths: ["src/existing.ts", "src/new-file.ts"], source: "plan-union" },
+          requiresBody: false,
+          dryRun: false,
+          baselineHead,
+          draft: validMessage(),
+          deferTelemetry: true,
+        });
+        expect(outcome.kind).toBe("landed");
+        if (outcome.kind !== "landed") return;
+        expect(outcome.commitSha).toBe(head(harness));
+        // No synchronous commit.telemetry ledger row before the drain.
+        expect(telemetryPayloads(harness)).toEqual([]);
+
+        const stored = harness.store.readRecords("outbox.");
+        expect(stored.ok).toBe(true);
+        if (!stored.ok) return;
+        const asyncRows = stored.value.records.filter((record) =>
+          record.key.startsWith(`outbox.async:${COMMIT_REF}:`),
+        );
+        expect(asyncRows).toHaveLength(1);
+        const queued = asyncRows[0]?.payload as unknown as AsyncEffectIntent;
+        expect(queued.schema).toBe("delivery.outbox.effect.async.v1");
+        expect(queued.class).toBe("telemetry");
+        expect(queued.ref).toBe(COMMIT_REF);
+        expect(queued.state).toBe("queued");
+        expect(queued.content?.schemaId).toBe("delivery.commit.telemetry.v1");
+        expect(queued.content?.commitSha).toBe(outcome.commitSha);
+        expect(queued.content?.changeRef).toBe(COMMIT_REF);
+
+        let fenceCounter = 0;
+        const newFenceToken = (): string => {
+          fenceCounter += 1;
+          return `drain-fence-${String(fenceCounter)}`;
+        };
+        const shard = storeShardPort(harness.store, COMMIT_REF, newFenceToken);
+        const consumer = createOutboxConsumer({
+          append: (request) => {
+            const acquired = harness.store.acquireFence(newFenceToken(), COMMIT_REF);
+            if (!acquired.ok) return false;
+            const appended = harness.store.append(acquired.value.handle, {
+              kind: request.kind,
+              recordKey: request.recordKey,
+              payload: request.payload as StateJsonValue,
+              ...(request.workItemRef === undefined ? {} : { workItemRef: request.workItemRef }),
+            });
+            harness.store.releaseFence(acquired.value.handle);
+            return appended.ok;
+          },
+          records: (prefix) => {
+            const read = harness.store.readRecords(prefix);
+            return read.ok
+              ? read.value.records.map((record) => ({
+                  key: record.key,
+                  kind: record.kind,
+                  payload: record.payload,
+                }))
+              : [];
+          },
+        });
+        const drainOnce = () =>
+          drainOutboxOnce({
+            shard,
+            shardKey: COMMIT_REF,
+            consumer,
+            nowMs: () => 1_800_000_000_000,
+            newFenceToken,
+          });
+
+        const first = await drainOnce();
+        expect(first.applied).toBe(1);
+        expect(first.failed).toBe(0);
+        expect(first.deadLettered).toBe(0);
+        const rows = telemetryPayloads(harness);
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toEqual(queued.content as unknown as Record<string, unknown>);
+
+        const second = await drainOnce();
+        expect(second.applied).toBe(0);
+        expect(second.skipped).toBe(1);
+        const again = await consumer.apply(queued);
+        expect(again.status).toBe("already-applied");
+        expect(telemetryPayloads(harness)).toHaveLength(1);
+      },
+      { seedFiles: SEED },
     );
   });
 });

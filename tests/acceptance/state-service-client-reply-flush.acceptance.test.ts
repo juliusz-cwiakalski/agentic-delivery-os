@@ -36,10 +36,14 @@ import {
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { createNodeServiceClientTransport } from "../../packages/adapters/src/service/index";
+import {
+  createNodeServiceClientTransport,
+  createNodeServiceEdge,
+} from "../../packages/adapters/src/service/index";
 import { type CommandProgram, runCli } from "../../packages/cli/src/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
 import { STATE_PROTOCOL_VERSION } from "../../packages/core/src/contracts/index";
+import { daemonScopeDigest } from "../../packages/core/src/domain/daemon-lock";
 import {
   decodeStateServiceFrame,
   encodeStateServiceFrame,
@@ -570,14 +574,17 @@ describe("AC-05 data — live-service queue commands over a large queue read fra
     });
     mkdirSync(stateRoot, { recursive: true, mode: 0o700 });
     const socketPath = join(hostRoot, "state-service.sock");
+    const liveStartMs = createNodeServiceEdge().processStartTimeMs?.(process.pid);
+    if (liveStartMs === undefined) throw new Error("fixture: process start time unavailable");
     writeFileSync(
       join(hostRoot, "state-service.lock"),
       `${JSON.stringify({
         token: "lock-live",
         pid: process.pid,
-        processStartMs: 1,
+        processStartMs: liveStartMs,
         buildId: "test-client",
         acquiredAtMs: 1,
+        scope: daemonScopeDigest(stateRoot),
       })}\n`,
     );
     const child = await startChild({

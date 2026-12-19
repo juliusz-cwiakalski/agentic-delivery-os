@@ -594,7 +594,9 @@ const HARNESS_BRANCH = {
  * absent); `lane.ci-wait` is the sync tail's bounded CI read window (DM-10,
  * non-negative integer milliseconds). `lane.resume-start-bound` bounds a
  * resumed iteration's wait for the resumed run's start (GH-426 DM-4, positive
- * integer milliseconds). All ten keys are policy-as-data.
+ * integer milliseconds). `lane.provisioning-bound` bounds a fresh lane's
+ * worktree provisioning (positive integer milliseconds). All eleven keys are
+ * policy-as-data.
  */
 /** The shipped additive `lane.*` defaults, declared once (GH-412 R50). */
 export const LANE_DEFAULTS = {
@@ -604,6 +606,7 @@ export const LANE_DEFAULTS = {
   // GH-426 DM-4: the resume-start bound's shipped default — four observation
   // cadences at the delivered `lane.liveness-interval` default of 30 000 ms.
   resumeStartBoundMs: 120_000,
+  provisioningBoundMs: 120_000,
 } as const;
 
 export const LANE_BRANCH = {
@@ -619,6 +622,7 @@ export const LANE_BRANCH = {
     "paid-balance": { type: "number" },
     "ci-wait": { type: "number" },
     "resume-start-bound": { type: "number" },
+    "provisioning-bound": { type: "number" },
   },
 } as const satisfies CatalogField;
 
@@ -950,6 +954,12 @@ export type LaneSettings = {
    * `lane.liveness-interval` (the observation cadence).
    */
   readonly resumeStartBoundMs: number;
+  /**
+   * The fresh-lane provisioning bound, in integer milliseconds greater than
+   * zero: how long a lane's worktree provisioning may run before the dispatch
+   * refuses it. Resolved to the shipped 120 000.
+   */
+  readonly provisioningBoundMs: number;
 };
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
@@ -998,7 +1008,8 @@ export const resolveLaneSettings = (
       key !== "min-paid-balance-per-lane" &&
       key !== "paid-balance" &&
       key !== "ci-wait" &&
-      key !== "resume-start-bound"
+      key !== "resume-start-bound" &&
+      key !== "provisioning-bound"
     ) {
       return laneFailure("config.key.unknown", origins, `lane.${key}`);
     }
@@ -1072,6 +1083,14 @@ export const resolveLaneSettings = (
   ) {
     return laneFailure("config.value.invalid", origins, "lane.resume-start-bound");
   }
+  const provisioningBound = branch["provisioning-bound"] ?? LANE_DEFAULTS.provisioningBoundMs;
+  if (
+    typeof provisioningBound !== "number" ||
+    !Number.isInteger(provisioningBound) ||
+    provisioningBound <= 0
+  ) {
+    return laneFailure("config.value.invalid", origins, "lane.provisioning-bound");
+  }
   // The worktree guard (GH-412 DEC-13, R18, AC-F2-1): two lanes would share
   // one checkout, so the combination fails closed at the cap key, in the
   // delivered ConfigFailure shape (location, kind, code; no detail member).
@@ -1093,6 +1112,7 @@ export const resolveLaneSettings = (
       ...(typeof paidBalance === "number" ? { paidBalance } : {}),
       ciWaitMs: ciWait,
       resumeStartBoundMs: resumeStartBound,
+      provisioningBoundMs: provisioningBound,
     },
   };
 };

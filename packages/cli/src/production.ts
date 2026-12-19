@@ -29,7 +29,6 @@ import { basename, dirname, isAbsolute, join, relative as relativePath } from "n
 import {
   type ChildRunner,
   createCredentialResolver,
-  createEnvironmentCredentialPort,
   createSpawnChildRunner,
   credentialSourceIdentity,
   type HarnessStoreFacts,
@@ -133,6 +132,7 @@ import {
   createCommandPolicyRunner,
   createHostSpawnRunner,
   createHostSpawnStarter,
+  createNodeCommandTelemetryStore,
   createNodeCompactionTelemetryStore,
   createNodeEvidenceVaultStore,
   createNodeMutationStore,
@@ -210,6 +210,8 @@ import {
   createDispatchLogSink,
   createOutboxConsumer,
   createStateServiceClient,
+  decodeStateServiceFrame,
+  encodeStateServiceFrame,
   createStateSupervisionReadPort,
   createStateSupervisionWritePort,
   createUnavailableStateStore,
@@ -316,6 +318,9 @@ import {
   normalizeDispatchRepositoryKey,
   normalizeRepositoryKey,
   normalizeRepositoryRemote,
+  type OpenSyncCandidate,
+  type OpenSyncCandidateList,
+  type OpenSyncPorts,
   obligationDigestOf,
   obligationEnvironmentFingerprint,
   obligationWatchlistDigest,
@@ -369,6 +374,7 @@ import {
   readQueueEntries,
   readQueueParks,
   readTelemetryAsyncIntent,
+  recordedAdmissionDecision,
   recordedGateOutcomeOf,
   recoverQueueParks,
   releaseLandedPeakParks,
@@ -405,11 +411,12 @@ import {
   runGateRun,
   runLaneSync,
   runObservationOf,
-  runPreflight,
+  runOpenSync,
   runStateApply,
   type SeatBindingCoverage,
   type SpendJoinEvent,
   type SpendJoinRecord,
+  STEP_DONE_FENCE_WAIT_MS,
   type SupervisionEconomicsWritePort,
   type SupervisionRestartAdmission,
   scopeProjectKey,
@@ -422,9 +429,10 @@ import {
   spendChangeOutboxGap,
   spendChangeOutboxGapIsEmpty,
   spendChangeOutboxMissingSource,
+  daemonScopeDigest,
   stateScopeEnvironmentName,
   stateScopeRoots,
-  stateServiceLockLive,
+  stateServiceAvailability,
   suiteMapReadOfDocument,
   type TelemetryAttributionSubstrates,
   type TelemetryClaimedIdentity,
@@ -445,6 +453,7 @@ import {
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
+  CapsuleProducerPort,
   CapsuleProducerRequest,
   WorkflowGuardFactObservation,
   WorkflowGuardFactSource,
@@ -464,7 +473,6 @@ import {
   CHANGE_LOCK_STALENESS_MS,
   CLOSEOUT_INTEGRATION_BASE,
   CLOSEOUT_MILESTONE_PAGE_SIZE,
-  CLOSEOUT_OPERATION_TIMEOUT_MS,
   type CloseoutMilestoneFacts,
   COMMIT_TYPES,
   CONTRACT_FILE_PATTERN,
@@ -585,6 +593,7 @@ import {
   type SeatBindingProjectionRead,
   type SeatBindingSet,
   type SpendChangeOutboxGap,
+  STATE_PROTOCOL_VERSION,
   STATE_SERVICE_AUDIT_PREFIX,
   STATE_SERVICE_LOCK_NAME,
   STATE_SERVICE_MIGRATION_PREFIX,
@@ -594,6 +603,7 @@ import {
   STATUS_OWNER_ATTENTION_LABELS,
   STATUS_SOURCE_ITEM_LIMIT,
   type StateJsonValue,
+  type StateSafeLocation,
   type StateServiceClientTransportPort,
   type StateStoreIdentity,
   type StateStorePort,
@@ -609,6 +619,7 @@ import {
 import {
   bindZoneFacts,
   effectivePeakRulesOf,
+  evaluateEffectivePeakWindow,
   nominateProviderProfile,
   normaliseZoneName,
   parseAndValidateProfileConfiguration,
@@ -662,6 +673,7 @@ import type {
 } from "./commands/projects.js";
 import type { PushCommandRuntime } from "./commands/push.js";
 import type { ReposRuntimeRead } from "./commands/repos.js";
+import type { StepCommitOptions } from "./commands/step.js";
 import type { SyncCommandRuntime } from "./commands/sync.js";
 import { VERIFY_GATES_CI_POLL_MS } from "./commands/verify-gates.js";
 import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
@@ -694,8 +706,10 @@ import {
   type ProviderAvailabilityFacts,
   type ProviderComposition,
   type QueueComposition,
+  readActionRegistryState,
   readDeclaredScopePaths,
   readLiveDeclaredScope,
+  readRetroRegistryState,
   resolveAgentIdentity,
   unknownProviderPeakZone,
 } from "./edge.js";
@@ -902,15 +916,25 @@ const productionStateOptions = (
   additions: {
     readonly indexed?: boolean;
     readonly fenceWaitMs?: number;
+    /** The effective ceiling this invocation's store fence wait is clamped to. */
+    readonly maxFenceWaitMs?: number;
     readonly telemetry?: (entry: StateTelemetryEntry) => void;
   } = {},
-) => ({
-  driver:
-    additions.indexed === true && edge.indexAvailable() ? ("sqlite" as const) : ("jsonl" as const),
-  edge,
-  ...(additions.fenceWaitMs === undefined ? {} : { fenceWaitMs: additions.fenceWaitMs }),
-  ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
-});
+) => {
+  const requestedFenceWaitMs =
+    additions.maxFenceWaitMs === undefined
+      ? additions.fenceWaitMs
+      : Math.min(additions.fenceWaitMs ?? additions.maxFenceWaitMs, additions.maxFenceWaitMs);
+  return {
+    driver:
+      additions.indexed === true && edge.indexAvailable()
+        ? ("sqlite" as const)
+        : ("jsonl" as const),
+    edge,
+    ...(requestedFenceWaitMs === undefined ? {} : { fenceWaitMs: requestedFenceWaitMs }),
+    ...(additions.telemetry === undefined ? {} : { telemetry: additions.telemetry }),
+  };
+};
 
 /** The bounded provider page the truth read addresses. */
 const TRUTH_PROVIDER_LIMIT = STATUS_SOURCE_ITEM_LIMIT;
@@ -928,6 +952,7 @@ export type ProductionStateStoreFacts = {
   readonly processStartMs: number;
   readonly buildId: string;
   readonly environment: Readonly<Record<string, string | undefined>>;
+  readonly daemonEntry?: string;
   readonly serviceClientTransport?: () => StateServiceClientTransportPort;
   readonly offline: () => StateStorePort;
 };
@@ -942,15 +967,38 @@ export const composeProductionStateStore = (
 ): ProductionStateStoreComposition => {
   const serviceLockPath = `${facts.hostRoot}/${STATE_SERVICE_LOCK_NAME}`;
   const serviceSocketPath = `${facts.hostRoot}/${STATE_SERVICE_SOCKET_NAME}`;
-  const serviceLockLive =
-    stateServiceLockLive(createNodeServiceEdge(), serviceLockPath) !== undefined;
+  const serviceEdge = createNodeServiceEdge();
+  const availability = stateServiceAvailability(serviceEdge, serviceLockPath);
+  const lockRecord = availability.record;
+  const serviceLockLive = availability.live && lockRecord !== undefined;
+  const identified = availability.identified === true;
+  const ownScope = daemonScopeDigest(facts.identity.stateDirectory);
+  const servedRootOf = (record: NonNullable<typeof lockRecord>): "own" | "foreign" | "unknown" =>
+    record.scope === undefined ? "unknown" : record.scope === ownScope ? "own" : "foreign";
+  const servedRootPhrase = (root: "own" | "foreign" | "unknown"): string =>
+    root === "own"
+      ? "this root"
+      : root === "foreign"
+        ? "another project root"
+        : "an unidentified project root";
+  const lockServedRoot = lockRecord === undefined ? undefined : servedRootOf(lockRecord);
+  const identifiedHolderDetail = (record: NonNullable<typeof lockRecord>): string =>
+    `the state service (pid ${record.pid}, build ${record.buildId}) holds a live lock for ` +
+    `${servedRootPhrase(servedRootOf(record))}; it did not answer on its socket; ` +
+    "run state service stop then retry";
+  const unidentifiedHolderDetail = (record: NonNullable<typeof lockRecord>): string =>
+    `the state service (pid ${record.pid}, build ${record.buildId}) holds a live lock for ` +
+    `${servedRootPhrase(servedRootOf(record))}; its process identity cannot be verified; ` +
+    `confirm the holder with the host's process tools, stop it by its pid, or remove ` +
+    `${serviceLockPath} once it is gone`;
   const serviceClientIdentity = {
     pid: facts.processId,
     processStartMs: facts.processStartMs,
     buildId: facts.buildId,
   };
+  const unidentified = serviceLockLive && !identified;
   const serviceTransport =
-    serviceLockLive && !facts.noService
+    serviceLockLive && identified && !facts.noService && lockServedRoot !== "foreign"
       ? (() => {
           try {
             return (
@@ -959,6 +1007,7 @@ export const composeProductionStateStore = (
                 root: facts.hostRoot,
                 socketPath: serviceSocketPath,
                 environment: facts.environment,
+                ...(facts.daemonEntry === undefined ? {} : { daemonEntry: facts.daemonEntry }),
               })
             );
           } catch {
@@ -974,11 +1023,25 @@ export const composeProductionStateStore = (
           transport: serviceTransport,
           client: serviceClientIdentity,
         }).probe();
+  const servedRoot: "own" | "foreign" | "unknown" | undefined = unidentified
+    ? "unknown"
+    : probe !== undefined
+      ? probe.root === facts.identity.stateDirectory
+        ? "own"
+        : "foreign"
+      : lockServedRoot;
   const decision = decideStateServiceComposition({
     noService: facts.noService,
     lockLive: serviceLockLive,
     reachable: probe !== undefined && probe.root === facts.identity.stateDirectory,
+    ...(servedRoot === undefined ? {} : { servedRoot }),
   });
+  const unavailableDetail =
+    decision.kind !== "unavailable" || lockRecord === undefined
+      ? undefined
+      : unidentified
+        ? unidentifiedHolderDetail(lockRecord)
+        : identifiedHolderDetail(lockRecord);
   const store: StateStorePort =
     decision.kind === "service" && serviceTransport !== undefined
       ? createStateServiceClient({
@@ -987,11 +1050,10 @@ export const composeProductionStateStore = (
           client: serviceClientIdentity,
         })
       : decision.kind === "unavailable"
-        ? createUnavailableStateStore(facts.identity)
+        ? createUnavailableStateStore(facts.identity, unavailableDetail)
         : facts.offline();
   return { store, decision };
 };
-
 const trimTrailingSeparators = (path: string): string => path.replace(/[\\/]+$/u, "");
 
 /** The user configuration root the supervisor adapter writes the unit under. */
@@ -1483,6 +1545,12 @@ export type ProductionCompositionFacts = {
   /** The injected loop wait override (GH-348 NFR-1); production binds the timer. */
   readonly loopDelay?: LoopDelay;
   /**
+   * The injected pre-spawn peak-clearance wait (GH-541 AC-03). Production binds
+   * an unref'd timer; tests and embedders inject a recorder that advances a
+   * moving clock, so no case waits on a wall clock.
+   */
+  readonly sessionPeakDelay?: (ms: number) => Promise<void>;
+  /**
    * The observability-only host-index access counters. They accept no root, no
    * key, and no path, so a composition test reads the bound without injecting
    * state (GH-288 F-2, TR-1).
@@ -1670,7 +1738,8 @@ const withWarning = (result: unknown, warning: string): unknown => {
 const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePort => {
   const verifyShards = store.verifyShards;
   const salvagePreview = store.salvagePreview;
-  return {
+  const readRecentRecords = store.readRecentRecords;
+  const wrapped: StateStorePort = {
     identity: store.identity,
     read: (request) => store.read(request),
     readRecords: (prefix) => store.readRecords(prefix),
@@ -1695,9 +1764,11 @@ const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePor
       mark();
       return store.replaceDocument(handle, request);
     },
-    acquireFence: (token) => {
+    acquireFence: (token, workItemRef) => {
       mark();
-      return store.acquireFence(token);
+      return workItemRef === undefined
+        ? store.acquireFence(token)
+        : store.acquireFence(token, workItemRef);
     },
     releaseFence: (handle) => {
       mark();
@@ -1726,6 +1797,79 @@ const trackStateStore = (store: StateStorePort, mark: () => void): StateStorePor
     ...(verifyShards === undefined
       ? {}
       : { verifyShards: (selector?: string) => verifyShards(selector) }),
+  };
+  if (readRecentRecords !== undefined) {
+    Object.defineProperty(wrapped, "readRecentRecords", {
+      value: (prefix: string | undefined, maxBytes?: number) =>
+        maxBytes === undefined
+          ? readRecentRecords.call(store, prefix)
+          : readRecentRecords.call(store, prefix, maxBytes),
+      enumerable: false,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return wrapped;
+};
+
+/**
+ * The daemon's late-bound state-store forwarder (GH-542 D-1.9): one object with
+ * one fixed identity over the full StateStorePort surface whose target the
+ * lifecycle adapter rebinds inside a successful ensure and only there, so every
+ * holder of the daemon's store sees the ensured service (no holder keeps the
+ * pre-ensure store).
+ */
+const createLateBoundStateStore = (
+  identity: StateStoreIdentity,
+  initialTarget: StateStorePort,
+): { readonly store: StateStorePort; readonly rebind: (next: StateStorePort) => void } => {
+  let target = initialTarget;
+  const current = (): StateStorePort => target;
+  const unsupported = () => ({
+    ok: false as const,
+    error: {
+      kind: "state" as const,
+      code: "state.level.unsupported" as const,
+      consequence: "not_landed" as const,
+      location: { path: identity.stateDirectory },
+    },
+  });
+  const store: StateStorePort = {
+    identity,
+    read: (request) => current().read(request),
+    readRecords: (prefix) => current().readRecords(prefix),
+    append: (handle, request) => current().append(handle, request),
+    appendBatch: (handle, requests) => {
+      const port = current();
+      return port.appendBatch === undefined ? unsupported() : port.appendBatch(handle, requests);
+    },
+    replaceDocument: (handle, request) => current().replaceDocument(handle, request),
+    acquireFence: (token, workItemRef) =>
+      workItemRef === undefined
+        ? current().acquireFence(token)
+        : current().acquireFence(token, workItemRef),
+    releaseFence: (handle) => current().releaseFence(handle),
+    fenceStatus: () => current().fenceStatus(),
+    recoverFence: (token) => current().recoverFence(token),
+    checkIntegrity: () => current().checkIntegrity(),
+    verifyShards: (selector) => {
+      const port = current();
+      return port.verifyShards === undefined ? unsupported() : port.verifyShards(selector);
+    },
+    repairTornTail: () => current().repairTornTail(),
+    salvage: (handle) => current().salvage(handle),
+    salvagePreview: () => {
+      const port = current();
+      return port.salvagePreview === undefined ? unsupported() : port.salvagePreview();
+    },
+    readStoreArtifact: (request) => current().readStoreArtifact(request),
+    ensureStoreArtifact: (request) => current().ensureStoreArtifact(request),
+  };
+  return {
+    store,
+    rebind: (next: StateStorePort) => {
+      target = next;
+    },
   };
 };
 
@@ -3575,6 +3719,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         new Promise<void>((resolve) => {
           setTimeout(resolve, ms);
         }));
+    const sessionPeakDelay: (ms: number) => Promise<void> =
+      facts.sessionPeakDelay ??
+      ((ms) =>
+        new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, ms);
+          const unref = (timer as { readonly unref?: () => void }).unref;
+          if (typeof unref === "function") unref.call(timer);
+        }));
     const newFenceToken = (): string => globalThis.crypto.randomUUID();
     const workspaceId = "default";
 
@@ -3708,7 +3860,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       schemaVersion: STATE_SCHEMA_VERSION,
       stateDirectory,
     };
-    const serviceComposition = composeProductionStateStore({
+    const productionStoreFacts: ProductionStateStoreFacts = {
       identity: storeIdentity,
       hostRoot,
       noService: invocation?.noService === true,
@@ -3716,6 +3868,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       processStartMs: nowMs(),
       buildId: buildTokenOf(injectedBuildIdentity()),
       environment: facts.environment,
+      ...(facts.daemonEntry === undefined ? {} : { daemonEntry: facts.daemonEntry }),
       ...(facts.serviceClientTransport === undefined
         ? {}
         : { serviceClientTransport: facts.serviceClientTransport }),
@@ -3727,16 +3880,169 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ...(invocation?.fenceWaitMs === undefined
               ? {}
               : { fenceWaitMs: invocation.fenceWaitMs }),
+            ...(invocation?.command === "step" && invocation.stepVerb === "done"
+              ? { maxFenceWaitMs: STEP_DONE_FENCE_WAIT_MS }
+              : {}),
             telemetry: telemetrySink,
           }),
         ),
-    });
-    const serviceDecision = serviceComposition.decision;
+    };
+    const serviceComposition = composeProductionStateStore(productionStoreFacts);
+    let serviceDecision = serviceComposition.decision;
     const openedStore = serviceComposition.store;
+    const lateBoundStore = createLateBoundStateStore(storeIdentity, openedStore);
     let stateStoreUsed = false;
-    const store = trackStateStore(facts.stateStoreWrap?.(openedStore) ?? openedStore, () => {
-      stateStoreUsed = true;
+    const store = trackStateStore(
+      facts.stateStoreWrap?.(lateBoundStore.store) ?? lateBoundStore.store,
+      () => {
+        stateStoreUsed = true;
+      },
+    );
+    const serviceBuildId = buildTokenOf(injectedBuildIdentity());
+    // GH-489 PH-02: the resident state-service runtime, composed once so the
+    // state family, the daemon lifecycle adapter and the visibility readers
+    // share the one status verdict composition.
+    const stateServiceRuntime = createStateServiceRuntime({
+      buildId: serviceBuildId,
+      primaryRoot: stateDirectory,
+      workspaceId,
+      hostRoot,
+      socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
+      lockPath: `${hostRoot}/${STATE_SERVICE_LOCK_NAME}`,
+      snapshotPath: `${stateDirectory}/${STATE_SERVICE_SNAPSHOT_PREFIX}${encodeURIComponent(workspaceId)}.json`,
+      ledgerPath: `${stateDirectory}/ledger.${encodeURIComponent(workspaceId)}.jsonl`,
+      migrationPath: `${stateDirectory}/${STATE_SERVICE_MIGRATION_PREFIX}${encodeURIComponent(workspaceId)}.json`,
+      telemetryPath: `${stateDirectory}/${STATE_SERVICE_TELEMETRY_PREFIX}${encodeURIComponent(workspaceId)}.jsonl`,
+      auditPath: `${stateDirectory}/${STATE_SERVICE_AUDIT_PREFIX}${encodeURIComponent(workspaceId)}.jsonl`,
+      edge: createNodeServiceEdge(),
+      transport: createNodeServiceTransport({
+        root: hostRoot,
+        socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
+      }),
+      store,
+      unit: `${brand.binaryName}-state.service`,
+      binaryName: brand.binaryName,
+      newToken: () => globalThis.crypto.randomUUID(),
+      // GH-490 RFIND-20: the production drainer's concrete consumer. The
+      // drain hands it the loaded shard's own append surface, so an applied
+      // effect writes the delivered row into that shard; the host-local
+      // read record is written idempotently by its own delivered store.
+      outboxConsumerFactory: (ports) =>
+        createOutboxConsumer({
+          append: ports.append,
+          records: ports.records,
+          readTelemetry: (record, ref) => {
+            const read = createNodeReadTelemetryStore(stateDirectory, ref).read();
+            if (
+              read.ok &&
+              read.records.some(
+                (existing) =>
+                  existing.kind === record.kind &&
+                  existing.role === record.role &&
+                  existing.occurredAt === record.occurredAt,
+              )
+            ) {
+              return false;
+            }
+            return createNodeReadTelemetryStore(stateDirectory, ref).append(record).ok;
+          },
+        }),
     });
+    const stateServiceSocketProbe = async (): Promise<
+      { readonly ok: true; readonly root: string } | { readonly ok: false }
+    > => {
+      const hello = encodeStateServiceFrame({
+        frame: "hello",
+        requestId: 1,
+        minVersion: STATE_PROTOCOL_VERSION,
+        maxVersion: STATE_PROTOCOL_VERSION,
+        client: {
+          pid: facts.processId ?? process.pid,
+          processStartMs: nowMs(),
+          buildId: serviceBuildId,
+        },
+      });
+      const request = encodeStateServiceFrame({
+        frame: "request",
+        requestId: 2,
+        operation: "status",
+      });
+      if (!hello.ok || !request.ok) return { ok: false };
+      const frames = await new Promise<readonly Uint8Array[] | undefined>((resolve) => {
+        const transport = createNodeServiceTransport({
+          root: hostRoot,
+          socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
+        });
+        let buffer = Buffer.alloc(0);
+        const replies: Uint8Array[] = [];
+        let settled = false;
+        let closeConnection: (() => void) | undefined;
+        const finish = (value?: readonly Uint8Array[]): void => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          closeConnection?.();
+          resolve(value);
+        };
+        const timer = setTimeout(() => finish(undefined), 1_000);
+        transport.connect().then(
+          (connection) => {
+            if (settled) {
+              connection.close();
+              return;
+            }
+            closeConnection = () => connection.close();
+            const send = connection.write;
+            send(Buffer.from(hello.value));
+            send(Buffer.from(request.value));
+            connection.onBytes((chunk) => {
+              buffer = Buffer.concat([buffer, Buffer.from(chunk)]);
+              for (;;) {
+                if (buffer.length < 4) return;
+                const declared = buffer.readUInt32BE(0);
+                if (buffer.length < 4 + declared) return;
+                replies.push(new Uint8Array(buffer.subarray(0, 4 + declared)));
+                buffer = buffer.subarray(4 + declared);
+                if (replies.length === 2) {
+                  finish(replies);
+                  return;
+                }
+              }
+            });
+            connection.onClose(() => finish(undefined));
+          },
+          () => finish(undefined),
+        );
+      });
+      if (frames === undefined || frames.length < 2) return { ok: false };
+      const helloBytes = frames[0];
+      const responseBytes = frames[1];
+      if (helloBytes === undefined || responseBytes === undefined) return { ok: false };
+      const helloReply = decodeStateServiceFrame(helloBytes);
+      if (
+        !helloReply.ok ||
+        helloReply.value.frame !== "hello-reply" ||
+        helloReply.value.requestId !== 1 ||
+        helloReply.value.reply.buildId !== serviceBuildId ||
+        helloReply.value.reply.version !== STATE_PROTOCOL_VERSION
+      ) {
+        return { ok: false };
+      }
+      const response = decodeStateServiceFrame(responseBytes);
+      if (
+        !response.ok ||
+        response.value.frame !== "response" ||
+        response.value.requestId !== 2 ||
+        response.value.operation !== "status"
+      ) {
+        return { ok: false };
+      }
+      const body = response.value.body;
+      if (typeof body !== "object" || body === null || Array.isArray(body)) return { ok: false };
+      const root = (body as { readonly root?: unknown }).root;
+      if (typeof root !== "string" || root.length === 0) return { ok: false };
+      return { ok: true, root };
+    };
 
     // The artifact-family filesystem edge (GH-354 DM-2): the runtime filesystem
     // lives in the adapter tier, and the family root sits beside the ledger.
@@ -3836,6 +4142,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         unit: `${brand.binaryName}-daemon.service`,
         binary: facts.daemonEntry ?? "",
         environmentName: stateScopeEnvironmentName(brand.environmentPrefix),
+        buildId: serviceBuildId,
+        stateServiceRuntime,
+        stateServiceSocketProbe,
+        rebindStateStore: () => {
+          const recomposed = composeProductionStateStore(productionStoreFacts);
+          lateBoundStore.rebind(recomposed.store);
+          serviceDecision = recomposed.decision;
+        },
         ...(supervisorConfigDirectory === undefined ? {} : { supervisorConfigDirectory }),
         ...(facts.processId === undefined ? {} : { pid: facts.processId }),
         ...(facts.signalHost === undefined ? {} : { signalHost: facts.signalHost }),
@@ -4036,7 +4350,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           },
         };
       })();
-    const harnessCredentials = createEnvironmentCredentialPort({ environment, brand });
     const instance = facts.githubInstance ?? githubInstance(trackerReference);
     const truthReadReference =
       instance.authMethod.mechanism === "credential-reference"
@@ -4159,13 +4472,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const read = contractRead(changeRef);
       return read.ok ? deriveWorkflowShape(read.document) : undefined;
     };
-    const readChangeFolder = (changeRef: string): string | undefined =>
+    const readChangeFolderIn = (worktreeRoot: string, changeRef: string): string | undefined =>
       relativeChangeFolder({
         changeRef,
-        changesDirectory,
-        repoRoot: cwd,
+        changesDirectory: `${worktreeRoot}/doc/changes`,
+        repoRoot: worktreeRoot,
         fs: notesFs,
       });
+    const readChangeFolder = (changeRef: string): string | undefined =>
+      readChangeFolderIn(cwd, changeRef);
 
     /** The one resolved project configuration's `verify` node, or absent. */
     const verifyConfigurationNode = (key: string): unknown => {
@@ -4174,8 +4489,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const verify = resolved.value.values.verify;
       return isRecord(verify) ? verify[key] : undefined;
     };
-    const gateRunTree = createGitTreeReadPort({ cwd });
-    const gateRunCapsule = createCapsuleProducerPort({ changesDirectory, nowIso });
+    const createGateRunCapsuleFor = (worktreeRoot: string): CapsuleProducerPort =>
+      createCapsuleProducerPort({
+        changesDirectory: `${worktreeRoot}/doc/changes`,
+        nowIso,
+      });
     // GH-438 PH-06: the obligation runner, proof guard and quality-gates
     // execution-evidence check share one host-level vault and environment
     // fingerprint, and compare the candidate by its committed tree digest.
@@ -4209,12 +4527,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const result = processGitRunner("git", ["rev-parse", "HEAD^{tree}"], { cwd });
       return result.status === 0 ? result.stdout.trim() : undefined;
     };
-    const readToolchainPins = ():
-      | { bunVersion: string; packageManager: string; lockfileSha: string }
-      | undefined => {
+    const readToolchainPinsFor = (
+      gateCwd: string,
+    ): { bunVersion: string; packageManager: string; lockfileSha: string } | undefined => {
       try {
-        const bunVersion = readFileSync(join(cwd, ".bun-version"), "utf8").trim();
-        const manifest: unknown = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
+        const bunVersion = readFileSync(join(gateCwd, ".bun-version"), "utf8").trim();
+        const manifest: unknown = JSON.parse(readFileSync(join(gateCwd, "package.json"), "utf8"));
         const packageManager =
           isRecord(manifest) && typeof manifest.packageManager === "string"
             ? manifest.packageManager
@@ -4224,17 +4542,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           bunVersion,
           packageManager,
           lockfileSha: createHash("sha256")
-            .update(readFileSync(join(cwd, "pnpm-lock.yaml")))
+            .update(readFileSync(join(gateCwd, "pnpm-lock.yaml")))
             .digest("hex"),
         };
       } catch {
         return undefined;
       }
     };
-    const readGateRunRecorded = (changeRef: string): readonly RecordedGateOutcome[] => {
-      const folder = readChangeFolder(changeRef);
+    const readGateRunRecordedIn = (
+      worktreeRoot: string,
+      changeRef: string,
+    ): readonly RecordedGateOutcome[] => {
+      const folder = readChangeFolderIn(worktreeRoot, changeRef);
       if (folder === undefined) return [];
-      const file = join(isAbsolute(folder) ? folder : join(cwd, folder), "events.jsonl");
+      const file = join(isAbsolute(folder) ? folder : join(worktreeRoot, folder), "events.jsonl");
       try {
         const parsed = parseCapsuleEvents(readFileSync(file, "utf8"));
         if (!parsed.ok) return [];
@@ -4255,54 +4576,64 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     // forwards 0 (execFile timeout 0 means no per-step kill), so a full-tier
     // step may legitimately run the whole battery.
     const GATE_RUN_SPAWN_REFUSED_EXIT_CODE = 1;
-    const gateRunPorts: GateRunPorts = {
-      readHead: () => {
-        const result = processGitRunner("git", ["rev-parse", "HEAD"], { cwd });
-        return result.status === 0 ? result.stdout.trim() : undefined;
-      },
-      readMergeBase: () => {
-        const result = processGitRunner(
-          "git",
-          ["merge-base", `origin/${VERIFY_GATES_INTEGRATION_BASE}`, "HEAD"],
-          { cwd },
-        );
-        return result.status === 0 ? result.stdout.trim() : undefined;
-      },
-      readTree: gateRunTree,
-      readToolchainPins,
-      readDirtyPaths: () => {
-        const result = processGitRunner("git", ["status", "--porcelain"], { cwd });
-        if (result.status !== 0) return ["."];
-        return result.stdout
-          .split("\n")
-          .filter((line) => line.length > 0)
-          .map((line) => {
-            const raw = line.slice(3);
-            const arrow = raw.indexOf(" -> ");
-            return arrow < 0 ? raw : raw.slice(arrow + 4);
+    const createGateRunPortsFor = (gateCwd: string): GateRunPorts => {
+      const gateRunTree = createGitTreeReadPort({ cwd: gateCwd });
+      const gateReadChangeFolder = (changeRef: string): string | undefined =>
+        readChangeFolderIn(gateCwd, changeRef);
+      const gateReadRecorded = (changeRef: string): readonly RecordedGateOutcome[] =>
+        readGateRunRecordedIn(gateCwd, changeRef);
+      const gateCapsule = createGateRunCapsuleFor(gateCwd);
+      return {
+        readHead: () => {
+          const result = processGitRunner("git", ["rev-parse", "HEAD"], { cwd: gateCwd });
+          return result.status === 0 ? result.stdout.trim() : undefined;
+        },
+        readMergeBase: () => {
+          const result = processGitRunner(
+            "git",
+            ["merge-base", `origin/${VERIFY_GATES_INTEGRATION_BASE}`, "HEAD"],
+            { cwd: gateCwd },
+          );
+          return result.status === 0 ? result.stdout.trim() : undefined;
+        },
+        readTree: gateRunTree,
+        readToolchainPins: () => readToolchainPinsFor(gateCwd),
+        readDirtyPaths: () => {
+          const result = processGitRunner("git", ["status", "--porcelain"], { cwd: gateCwd });
+          if (result.status !== 0) return ["."];
+          return result.stdout
+            .split("\n")
+            .filter((line) => line.length > 0)
+            .map((line) => {
+              const raw = line.slice(3);
+              const arrow = raw.indexOf(" -> ");
+              return arrow < 0 ? raw : raw.slice(arrow + 4);
+            });
+        },
+        readRecordedOutcomes: gateReadRecorded,
+        readTiers: () => verifyConfigurationNode("tiers"),
+        readEvidencePaths: () => verifyConfigurationNode("evidence-paths"),
+        isCommittedDirectory: (prefix) =>
+          processGitRunner("git", ["cat-file", "-e", `HEAD:${prefix}`], { cwd: gateCwd }).status ===
+          0,
+        changeFolderOf: gateReadChangeFolder,
+        appendOutcome: gateCapsule,
+        redactOutput: (text) => text.split(gateCwd).join("<repo>").split(homeDirectory).join("~"),
+        spawnStep: async (argv, context) => {
+          const [file, ...args] = argv;
+          if (file === undefined) return { exitCode: GATE_RUN_SPAWN_REFUSED_EXIT_CODE };
+          const result = await commitlintExecFileRunner(file, args, {
+            cwd: gateCwd,
+            timeout: context.timeoutMs ?? 0,
           });
-      },
-      readRecordedOutcomes: readGateRunRecorded,
-      readTiers: () => verifyConfigurationNode("tiers"),
-      readEvidencePaths: () => verifyConfigurationNode("evidence-paths"),
-      isCommittedDirectory: (prefix) =>
-        processGitRunner("git", ["cat-file", "-e", `HEAD:${prefix}`], { cwd }).status === 0,
-      changeFolderOf: readChangeFolder,
-      appendOutcome: gateRunCapsule,
-      redactOutput: (text) => text.split(cwd).join("<repo>").split(homeDirectory).join("~"),
-      spawnStep: async (argv, context) => {
-        const [file, ...args] = argv;
-        if (file === undefined) return { exitCode: GATE_RUN_SPAWN_REFUSED_EXIT_CODE };
-        const result = await commitlintExecFileRunner(file, args, {
-          cwd,
-          timeout: context.timeoutMs ?? 0,
-        });
-        return {
-          exitCode: result.status,
-          output: `${result.stdout}\n${result.stderr}`,
-        };
-      },
+          return {
+            exitCode: result.status,
+            output: `${result.stdout}\n${result.stderr}`,
+          };
+        },
+      };
     };
+    const gateRunPorts = createGateRunPortsFor(cwd);
     const verifyRuntime = {
       ...createVerifyCommandRuntime({
         store,
@@ -4322,6 +4653,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       cwd,
       phaseCommit: true,
       nowIso,
+      nowMs,
       newFenceToken,
       readChangeFolder,
       // GH-436 F-8: the shipped `commit --from-phase` reads the stored phase's
@@ -6295,10 +6627,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ? {
               kind: "credential" as const,
               name: entry.name,
-              reference: {
-                referenceName: entry.credentialRef,
-                sourceKey: { style: "literal" as const, name: entry.credentialRef },
-              },
+              reference:
+                entry.credentialRef === githubReadReference.referenceName
+                  ? trackerReference
+                  : {
+                      referenceName: entry.credentialRef,
+                      sourceKey: { style: "literal" as const, name: entry.credentialRef },
+                    },
             }
           : {
               kind: "variable" as const,
@@ -6308,25 +6643,54 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             },
       );
 
+    /** The absolute temporary directory a session environment records; created mode 0700. */
+    const ensureHarnessTemporaryDirectory = (): string | undefined => {
+      const directory =
+        activeLaneEnvironment === undefined
+          ? temporaryRoot
+          : activeLaneEnvironment.gateTemporaryDirectory;
+      try {
+        mkdirSync(directory, { recursive: true, mode: 0o700 });
+      } catch {
+        return undefined;
+      }
+      return directory;
+    };
+
     /** The bound deny-by-default environment builder over the injected parent environment. */
     const buildHarnessEnvironment: HarnessEnvironmentBuilder = (descriptor) => {
       // F-5 (review): a worktree lane's session receives the composed
       // environment — the worktree's dependency binaries lead PATH and TMPDIR
       // anchors inside the worktree (declared entries take precedence over the
-      // parent). Undefined keeps the delivered record byte-for-byte.
+      // parent). Every session carries an absolute TMPDIR, created 0700.
+      const harnessTemporaryDirectory = ensureHarnessTemporaryDirectory();
+      if (harnessTemporaryDirectory === undefined) {
+        return {
+          ok: false,
+          error: {
+            kind: "harness",
+            code: "harness.spawn.refused",
+            summary: `the harness temporary directory ${
+              activeLaneEnvironment === undefined
+                ? temporaryRoot
+                : activeLaneEnvironment.gateTemporaryDirectory
+            } could not be created`,
+          },
+        };
+      }
       const worktreeEnvironment =
         activeLaneEnvironment === undefined
           ? {}
           : {
               PATH: `${activeLaneEnvironment.pathLeadingBin}:${environment.PATH ?? ""}`,
-              TMPDIR: activeLaneEnvironment.gateTemporaryDirectory,
             };
       return buildHarnessSpawnEnvironment({
         descriptor,
         parentEnvironment: environment,
-        credentials: harnessCredentials,
+        credentials,
         record: {
           DELIVERY_WORK_PATH: descriptor.workDirectory,
+          TMPDIR: harnessTemporaryDirectory,
           ...worktreeEnvironment,
           ...(dispatchSeatBindingValues === undefined ? {} : dispatchSeatBindingValues.variables),
         },
@@ -7331,14 +7695,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const built = buildHarnessSpawnEnvironment({
         descriptor,
         parentEnvironment: environment,
-        credentials: harnessCredentials,
+        credentials,
         record: { DELIVERY_WORK_PATH: cwd },
       });
       if (!built.ok) {
         return {
           ok: false as const,
           error: {
-            kind: "harness" as const,
+            kind: built.error.kind,
             code: built.error.code,
             ...(built.error.field === undefined ? {} : { field: built.error.field }),
             ...(built.error.summary === undefined ? {} : { summary: built.error.summary }),
@@ -7563,6 +7927,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           : { configuredWorktreeRoot: input.configuredWorktreeRoot }),
         ref: input.ref,
       });
+      const provisioningStartedAtMs = nowMs();
       // GH-495 API-02: the fresh provision re-creates at the recorded path when
       // one is missing, otherwise at the ref's placement path.
       const targetPath = recordedPath ?? placement.worktreePath;
@@ -7715,14 +8080,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         if (ran.status !== 0) {
           // F-9/F-11: the refusal names the step, the bound, the timeout fact,
           // and a bounded stderr tail — the operator sees WHY the child died.
+          const elapsedMs = Math.max(0, Math.trunc(nowMs() - provisioningStartedAtMs));
           const stderrTail =
             ran.stderr.trim().length === 0
               ? ""
               : ` stderr: ${ran.stderr.trim().slice(-LANE_PROVISIONING_STDERR_TAIL_CHARS)}`;
+          const retryAdvice = ran.timedOut
+            ? `raise lane.provisioning-bound and re-run jaiship dispatch ${input.ref}`
+            : `re-run jaiship dispatch ${input.ref}`;
           return rollback(
             "worktree-provision-refused",
             `the ${step.label} (${declaredStep}) failed in ${laneEnvironment.workingDirectory} ` +
-              `(${ran.timedOut ? "timed out" : `exit ${String(ran.status)}`} after a ${String(input.timeoutMs)} ms bound)${stderrTail}`,
+              `(${ran.timedOut ? "timed out" : `exit ${String(ran.status)}`} after a ${String(input.timeoutMs)} ms bound, elapsed ${String(elapsedMs)} ms)${stderrTail}; retry: ${retryAdvice}`,
           );
         }
       }
@@ -7773,6 +8142,66 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     const peakRulesFor = (profile: string): ProviderProfilePeakRules | undefined => {
       cachedPeakRules ??= readPeakRules();
       return cachedPeakRules.get(profile);
+    };
+    /**
+     * The configured base profile's effective peak rules, read directly from
+     * project configuration (GH-541 AC-03): `resolveProfileContext` would
+     * refuse an open-window profile, so the pre-spawn clearance cannot use it.
+     * Disabled, absent, or rule-less base profiles answer undefined and the
+     * clearance is immediate.
+     */
+    const readBaseProfilePeakRules = (): ProviderProfilePeakRules | undefined => {
+      const acquired = acquireProjectConfiguration(gitRootForConfig());
+      if (!acquired.ok) return undefined;
+      const resolvedConfig = resolveConfig({ sources: acquired.sources });
+      if (!resolvedConfig.ok) return undefined;
+      const providerParsed = parseAndValidateProviderConfiguration(resolvedConfig.value.values);
+      if (!providerParsed.ok) return undefined;
+      const profileParsed = parseAndValidateProfileConfiguration(
+        resolvedConfig.value.values,
+        providerParsed.config,
+      );
+      if (!profileParsed.ok) return undefined;
+      const baseName = profileParsed.config.preferenceChain?.base;
+      if (baseName === undefined) return undefined;
+      const baseProfile = profileParsed.config.profiles[baseName];
+      if (baseProfile === undefined) return undefined;
+      return baseProfile.effectivePeakPolicy !== undefined
+        ? effectivePeakRulesOf(baseProfile.effectivePeakPolicy)
+        : baseProfile.peakWindows;
+    };
+    /** The buffer-inclusive open window end over the delivered single-window evaluator. */
+    const sessionPeakWindowOpenAt = (
+      rules: ProviderProfilePeakRules,
+      atMs: number,
+      zoneFactsFor: (zone: string) => ProviderZoneFacts | undefined,
+    ): { readonly open: boolean; readonly windowEnd: string } => {
+      for (const window of rules.windows) {
+        const facts = zoneFactsFor(window.timezone);
+        if (facts === undefined) continue;
+        const decision = evaluateEffectivePeakWindow(window, atMs, facts);
+        if (decision.open) {
+          return { open: true, windowEnd: new Date(decision.windowEndMs).toISOString() };
+        }
+      }
+      return { open: false, windowEnd: "" };
+    };
+    /**
+     * Pre-spawn peak clearance for non-lane sessions (GH-541 AC-03, DEC-05):
+     * wait until the configured base profile's effective window end, then
+     * re-evaluate. Pre-spawn only: an already-running session is never watched,
+     * parked, or recorded here, and no queue park record is written.
+     */
+    const clearSessionPeak = async (): Promise<void> => {
+      const zoneFactsFor = productionZoneFactsFor();
+      for (;;) {
+        const rules = readBaseProfilePeakRules();
+        if (rules === undefined) return;
+        const window = sessionPeakWindowOpenAt(rules, nowMs(), zoneFactsFor);
+        if (!window.open) return;
+        const delayMs = Math.max(1, Date.parse(window.windowEnd) - nowMs());
+        await sessionPeakDelay(delayMs);
+      }
     };
     /** The nominated profile's declared grace default in milliseconds. */
     const peakProfileGraceMsFor = (profile: string | undefined): number | undefined => {
@@ -8246,7 +8675,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           disableWorktrees: lane.disableWorktrees === true,
           ...(configuredWorktreeRoot === undefined ? {} : { configuredWorktreeRoot }),
           baseRef: dispatchBaseBranch,
-          timeoutMs: CLOSEOUT_OPERATION_TIMEOUT_MS,
+          timeoutMs: lane.provisioningBoundMs,
         });
       },
       phaseLedger: phaseSummary,
@@ -8684,6 +9113,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ? coordinatorHarness(harnessKindOf(facts.harnessKind))
             : coordinatorHarness();
         if (!resolvedHarness.ok) return { ok: false, code: resolvedHarness.code };
+        await clearSessionPeak();
         const lane = laneFact();
         if (effect === "resume") {
           let sessionId = coordinatorHandle?.sessionId ?? facts.sessionId ?? null;
@@ -9079,6 +9509,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           spawn: async ({ title, prompt }) => {
             const resolved = harnessForLoop();
             if (!resolved.ok) return { ok: false, code: resolved.code };
+            await clearSessionPeak();
             const spawned = await resolved.port.spawn({
               workItemRef: loopId,
               prompt,
@@ -9102,6 +9533,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           resume: async ({ sessionId, prompt }) => {
             const resolved = harnessForLoop();
             if (!resolved.ok) return { ok: false, code: resolved.code };
+            await clearSessionPeak();
             const resumable: HarnessSessionHandle = handle ?? {
               harnessKind: recorded.harnessKind as HarnessKind,
               sessionId,
@@ -10154,14 +10586,23 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       cwd,
       ...(facts.gitPushRunner === undefined ? {} : { childRunner: facts.gitPushRunner }),
     });
-    const readChangeBranchDeclaration = (changeRef: string): string | undefined => {
-      const read = readPmNotesText({ changeRef, changesDirectory, fs: notesFs });
+    const readChangeBranchDeclarationIn = (
+      worktreeRoot: string,
+      changeRef: string,
+    ): string | undefined => {
+      const read = readPmNotesText({
+        changeRef,
+        changesDirectory: `${worktreeRoot}/doc/changes`,
+        fs: notesFs,
+      });
       if (!read.ok) return undefined;
       const value = read.value;
       if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
       const branch = (value as { readonly branch?: unknown }).branch;
       return typeof branch === "string" && branch.length > 0 ? branch : undefined;
     };
+    const readChangeBranchDeclaration = (changeRef: string): string | undefined =>
+      readChangeBranchDeclarationIn(cwd, changeRef);
     const pushRuntime: PushCommandRuntime = {
       run: async (changeRef) => {
         const result = await runDispatchLanePush(
@@ -10261,6 +10702,217 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           { ref, check },
         );
       },
+      // GH-541 — open-lane sync after a landing: candidates are the union of
+      // active dispatch lanes with a recorded worktree path and one bounded
+      // provider open-request page mapped through the branch convention; each
+      // synced head is verified at full tier in its lane worktree and then
+      // published through the delivered lane push use case.
+      open: async () => {
+        const refOfOpenSource = (sourceRef: string): string | undefined => {
+          const match = /^[a-z][a-z0-9-]*\/([A-Z][A-Z0-9]*-\d+)\/.+$/u.exec(sourceRef);
+          if (match === null) return undefined;
+          const ref = match[1];
+          if (ref === undefined) return undefined;
+          return branchConvention(ref).test(sourceRef) ? ref : undefined;
+        };
+        const lanesForCandidates = readDispatchLanes(store);
+        const worktreesForCandidates = readDispatchLaneWorktrees(store);
+        const latestLaneByRef = new Map<
+          string,
+          NonNullable<ReturnType<typeof latestDispatchLaneFor>>
+        >();
+        if (lanesForCandidates.ok) {
+          for (const record of lanesForCandidates.records) {
+            const latest = latestDispatchLaneFor(lanesForCandidates.records, record.ref);
+            if (latest === undefined) continue;
+            latestLaneByRef.set(record.ref, latest);
+          }
+        }
+        const recordedWorktreePathFor = (target: string): string | undefined => {
+          const latest = latestLaneByRef.get(target);
+          if (latest?.worktreePath !== undefined && latest.worktreePath.length > 0) {
+            return latest.worktreePath;
+          }
+          if (!worktreesForCandidates.ok) return undefined;
+          const worktree = latestDispatchLaneWorktreeFor(worktreesForCandidates.records, target);
+          return worktree?.worktreePath;
+        };
+        const ports: OpenSyncPorts = {
+          listCandidates: async (): Promise<OpenSyncCandidateList> => {
+            const candidates: OpenSyncCandidate[] = [];
+            for (const [ref, latest] of latestLaneByRef) {
+              if (latest.state !== "active") continue;
+              const recordedPath = recordedWorktreePathFor(ref);
+              if (recordedPath === undefined) continue;
+              candidates.push({ ref, laneWorktreePath: recordedPath });
+            }
+            const openRead = await client.listDeliveryRequests(TRUTH_PROVIDER_LIMIT, {
+              includeGateFacts: true,
+            });
+            if (!openRead.ok) {
+              return {
+                ok: false,
+                code: mergeReadCodeOf(openRead),
+                summary: "the open delivery-request page could not be read",
+              };
+            }
+            for (const request of openRead.value.items) {
+              const ref = refOfOpenSource(request.sourceRef);
+              if (ref === undefined) continue;
+              const recordedPath = recordedWorktreePathFor(ref);
+              candidates.push({
+                ref,
+                ...(recordedPath === undefined ? {} : { laneWorktreePath: recordedPath }),
+              });
+            }
+            return {
+              ok: true,
+              candidates,
+              saturated: openRead.value.pageItemCount >= TRUTH_PROVIDER_LIMIT,
+            };
+          },
+          sync: async ({ ref: target, worktreePath, mode }) => {
+            const lanes = readDispatchLanes(store);
+            const laneRecord = lanes.ok ? latestDispatchLaneFor(lanes.records, target) : undefined;
+            const family = readDispatchLaneSyncs(store);
+            const fetchSeam = createGitFetchSeam({
+              cwd: worktreePath,
+              ...(facts.gitPushRunner === undefined ? {} : { childRunner: facts.gitPushRunner }),
+            });
+            const mergeSeam = createGitMergeSeam({ cwd: worktreePath });
+            return runLaneSync(
+              {
+                repository:
+                  resolveProductionRepository(undefined, { persist: false }) ??
+                  laneRecord?.repository ??
+                  "",
+                nowIso,
+                compositionBaseRef: dispatchBaseBranch,
+                readLane: (laneTarget) => {
+                  if (!lanes.ok) return undefined;
+                  const latest = latestDispatchLaneFor(lanes.records, laneTarget);
+                  if (latest === undefined) return undefined;
+                  const branch = readChangeBranchDeclarationIn(worktreePath, laneTarget);
+                  return {
+                    ...(latest.baseRef === undefined ? {} : { baseRef: latest.baseRef }),
+                    ...(branch === undefined ? {} : { branch }),
+                    attemptId: latest.attemptId,
+                    sessionId: latest.sessionId,
+                    ...(latest.worktreePath === undefined
+                      ? {}
+                      : { worktreePath: latest.worktreePath }),
+                  };
+                },
+                readFamily: (familyTarget) => {
+                  if (!family.ok) return { ok: false, code: family.code };
+                  return {
+                    ok: true,
+                    records: family.records.filter((record) => record.ref === familyTarget),
+                  };
+                },
+                fetchBase: (input) => fetchSeam.fetchBase(input),
+                mergeBase: (input) => mergeSeam.syncMerge(input),
+                isContained: (sha, refName) => mergeSeam.isContained(sha, refName),
+                readHead: () => mergeSeam.head(),
+                appendRecord: (record) => {
+                  const appended = appendDispatchLaneSync(store, newFenceToken(), record);
+                  return appended.ok
+                    ? { recorded: true, recordedAt: record.recordedAt }
+                    : { recorded: false };
+                },
+              },
+              { ref: target, check: false, mode },
+            );
+          },
+          verify: async ({ ref: target, worktreePath, head, tier }) => {
+            const result = await runGateRun(
+              { changeRef: target, tier, headSha: head },
+              createGateRunPortsFor(worktreePath),
+            );
+            return result.ok
+              ? { ok: true, mode: result.data.mode, passed: result.data.overall === "pass" }
+              : { ok: false, code: result.code, summary: result.summary };
+          },
+          publish: async ({ ref: target, worktreePath, head }) => {
+            const laneGit = createGitBranchSeam({
+              cwd: worktreePath,
+              ...(facts.gitChildRunner === undefined ? {} : { childRunner: facts.gitChildRunner }),
+            });
+            const worktreePushSeam = createGitPushSeam({
+              cwd: worktreePath,
+              ...(facts.gitPushRunner === undefined ? {} : { childRunner: facts.gitPushRunner }),
+            });
+            const lanes = readDispatchLanes(store);
+            const laneRecord = lanes.ok ? latestDispatchLaneFor(lanes.records, target) : undefined;
+            const published = await runDispatchLanePush(
+              {
+                repository:
+                  resolveProductionRepository(undefined, { persist: false }) ??
+                  laneRecord?.repository ??
+                  "",
+                readBranchDeclaration: (laneRef) =>
+                  readChangeBranchDeclarationIn(worktreePath, laneRef),
+                listBranches: (input) => laneGit.listBranches({ workItemRef: input.workItemRef }),
+                readCheckoutHead: async (branch) => {
+                  const checkout = await laneGit.readCheckout({
+                    baseRef: CLOSEOUT_INTEGRATION_BASE,
+                    deliveryBranch: branch,
+                  });
+                  return checkout.head;
+                },
+                readLaneIdentity: (laneRef) => {
+                  const latestRead = readDispatchLanes(store);
+                  if (!latestRead.ok) return undefined;
+                  const latest = latestDispatchLaneFor(latestRead.records, laneRef);
+                  return latest === undefined
+                    ? undefined
+                    : { attemptId: latest.attemptId, sessionId: latest.sessionId };
+                },
+                pushChangeBranch: (input) =>
+                  worktreePushSeam.pushChangeBranch({ branch: input.branch }),
+                appendRecord: (record) => {
+                  const appended = appendDispatchLanePush(store, newFenceToken(), record);
+                  return { ok: appended.ok };
+                },
+                nowIso,
+              },
+              { ref: target },
+            );
+            if (published.kind === "refused") {
+              const cause =
+                published.reason === "protected-ref"
+                  ? "protected-ref"
+                  : published.reason === "unsafe-branch"
+                    ? "unsafe-branch"
+                    : "unclassified";
+              return {
+                ok: false,
+                cause,
+                reason: published.reason,
+                summary: published.detail,
+              };
+            }
+            const fact = published.data.lanePush;
+            if (fact.verdict === "pushed" && fact.head === head) {
+              return { ok: true, head: fact.head };
+            }
+            if (fact.verdict === "pushed") {
+              return {
+                ok: false,
+                cause: "unclassified",
+                reason: "head-mismatch",
+                summary: `the lane push reported head ${fact.head} instead of the verified head ${head}`,
+              };
+            }
+            return {
+              ok: false,
+              ...(fact.cause === undefined ? {} : { cause: fact.cause }),
+              summary: `the lane push for ${target} failed`,
+            };
+          },
+        };
+        return runOpenSync(ports);
+      },
     };
 
     // GH-434: the typed working-state arm. One change store, one host-local
@@ -10339,18 +10991,26 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         artifacts,
       };
     };
-    const commitRenderedRequest = async (request: {
-      readonly files: readonly string[];
-      readonly subject: string;
-      readonly body?: string;
-      readonly message?: {
-        readonly templateId: string;
-        readonly templateVersion: string;
-        readonly contextHash: string;
-      };
-    }): Promise<
+    const commitRenderedRequest = async (
+      request: {
+        readonly files: readonly string[];
+        readonly subject: string;
+        readonly body?: string;
+        readonly message?: {
+          readonly templateId: string;
+          readonly templateVersion: string;
+          readonly contextHash: string;
+        };
+      },
+      options?: StepCommitOptions,
+    ): Promise<
       | { readonly ok: true; readonly sha: string }
-      | { readonly ok: false; readonly code: string; readonly detail: string }
+      | {
+          readonly ok: false;
+          readonly code: string;
+          readonly detail: string;
+          readonly location?: StateSafeLocation;
+        }
     > => {
       const header = /^([a-z]+)\(([^)]+)\): (.+)$/u.exec(request.subject);
       if (header === null) {
@@ -10400,8 +11060,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           breaking: false,
           ...(request.message === undefined ? {} : { message: request.message }),
         },
+        ...(options?.deferTelemetry === true ? { deferTelemetry: true } : {}),
+        ...(options?.observeTiming === undefined ? {} : { observeTiming: options.observeTiming }),
       });
       if (outcome.kind === "failure") {
+        if (outcome.stateFailure !== undefined) {
+          return {
+            ok: false,
+            code: outcome.stateFailure.code,
+            detail: outcome.detail ?? outcome.stateFailure.code,
+            location: outcome.stateFailure.location,
+          };
+        }
         return { ok: false, code: outcome.code, detail: outcome.detail ?? "the primitive refused" };
       }
       if (outcome.kind === "no-pending-work") {
@@ -10413,12 +11083,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * The typed-write seam (GH-521 PH-05, AC-09). A producer hands over the
      * context it built; a bare subject string is refused, never rendered here.
      */
-    const commitTypedWrite = async (request: {
-      readonly files: readonly string[];
-      readonly message: MessageContext;
-    }): Promise<
+    const commitTypedWrite = async (
+      request: {
+        readonly files: readonly string[];
+        readonly message: MessageContext;
+      },
+      options?: StepCommitOptions,
+    ): Promise<
       | { readonly ok: true; readonly sha: string }
-      | { readonly ok: false; readonly code: string; readonly detail: string }
+      | {
+          readonly ok: false;
+          readonly code: string;
+          readonly detail: string;
+          readonly location?: StateSafeLocation;
+        }
     > => {
       const context: unknown = request.message;
       if (
@@ -10472,8 +11150,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             contextHash: rendered.contextHash,
           },
         },
+        ...(options?.deferTelemetry === true ? { deferTelemetry: true } : {}),
+        ...(options?.observeTiming === undefined ? {} : { observeTiming: options.observeTiming }),
       });
       if (outcome.kind === "failure") {
+        if (outcome.stateFailure !== undefined) {
+          return {
+            ok: false,
+            code: outcome.stateFailure.code,
+            detail: outcome.detail ?? outcome.stateFailure.code,
+            location: outcome.stateFailure.location,
+          };
+        }
         return { ok: false, code: outcome.code, detail: outcome.detail ?? "the primitive refused" };
       }
       if (outcome.kind === "no-pending-work") {
@@ -10488,14 +11176,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       files: readonly string[],
       message: string | MessageContext,
       body?: string,
+      options?: StepCommitOptions,
     ) =>
       typeof message === "string"
-        ? commitRenderedRequest({
-            files,
-            subject: message,
-            ...(body === undefined ? {} : { body }),
-          })
-        : commitTypedWrite({ files, message });
+        ? commitRenderedRequest(
+            {
+              files,
+              subject: message,
+              ...(body === undefined ? {} : { body }),
+            },
+            options,
+          )
+        : commitTypedWrite({ files, message }, options);
     const commitRuntime = createCommitCommandRuntime(commitOptions);
     const changeArm: import("./commands/blockers.js").ChangeArmRuntime = {
       clockIso: nowIso,
@@ -11300,10 +11992,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const currentCandidate = candidateHeadOf();
       const currentTree = candidateTreeDigestOf();
       const currentMergeBase = await mergeBaseOf();
-      const currentBaseRefHead = await gitBranches
-        .readBranch({ branch: CLOSEOUT_INTEGRATION_BASE })
-        .then((branch) => branch?.head)
-        .catch(() => undefined);
       const currentEnvironment = obligationRunEnvironment;
       const readContext = {
         repositoryId: cloneKey,
@@ -11446,14 +12134,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             },
           });
           const baseReasons = [...baseStaleness.reasons];
-          if (
-            currentBaseRefHead !== undefined &&
-            baseMergeBase !== undefined &&
-            currentBaseRefHead !== baseMergeBase &&
-            !baseReasons.includes("the merge base moved")
-          ) {
-            baseReasons.push("the merge base moved");
-          }
           if (baseStatus === "STALE" && baseReasons.length === 0) {
             baseReasons.push("the base leg was recorded STALE");
           }
@@ -12412,9 +13092,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       };
       return total(located.folder);
     };
-    // GH-436 DEC-15: the admission guard runs the preflight again on the
-    // current base before the delivery state is reported and before the first
-    // step write. A pass writes no artifact byte; a miss carries its RFIND-.
+    // GH-543 DEC-01: step done admission reads the latest recorded preflight
+    // gate.outcome from the capsule events and never runs
+    // preflight or executes a cited command. alreadyDone is checked in step.ts
+    // before this admission callback runs.
     const admission = async (
       ref: string,
     ): Promise<
@@ -12426,15 +13107,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           readonly finding?: string;
         }
     > => {
-      const outcome = await runPreflight(preflightRuntime, ref);
-      return outcome.ok
-        ? { ok: true }
-        : {
-            ok: false,
-            code: outcome.code,
-            detail: outcome.detail,
-            ...(outcome.finding === undefined ? {} : { finding: outcome.finding }),
-          };
+      const events = readChangeEvents(ref);
+      if (!events.ok) return { ok: false, code: events.code, detail: events.detail };
+      return recordedAdmissionDecision({ changeRef: ref, events: events.events });
     };
     // GH-532 PH-03-S02 (API-4, OQ-01): resolve the compaction branch per
     // boundary scope and supply the host-local telemetry sink while leaving the
@@ -12538,6 +13213,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       commit: commitWritePort,
       messageMeta,
       nowIso,
+      nowMs,
+      commandTelemetry: {
+        append: (record) =>
+          createNodeCommandTelemetryStore(stateDirectory, record.changeRef).append(record),
+      },
       runId: "step-write",
       compaction: compactionBoundarySeam,
     };
@@ -12946,6 +13626,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       preflight: {
         preflight: preflightRuntime,
         readHeadSha: () => commitRuntime.currentHead(),
+        readEvents: (ref: string) => {
+          const events = readChangeEvents(ref);
+          return events.ok ? events.events : [];
+        },
         capsule: { append: (request: CapsuleProducerRequest) => changeCapsule.append(request) },
       },
       plan: { changesDirectory, fs: notesFs, readDiff: plan.readDiff },
@@ -12981,6 +13665,42 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       queue: queueComposition,
       lanes: queueComposition,
       daemon: daemonRuntime,
+      // GH-542 API-4: the doctor family is composed unconditionally over the
+      // delivered adapters so the production binary registers `doctor` and its
+      // state check reports the shared service and shard verdict read-only.
+      doctor: {
+        store,
+        credentials,
+        transport,
+        repository: { cwd, io: nodeRepositoryIo() },
+        clock: { nowMs, nowIso },
+        github: { instance },
+        environmentPrefix: brand.environmentPrefix,
+        readWorkTree: () => {
+          const gitStatus = processGitRunner("git", ["status", "--porcelain"], { cwd });
+          return {
+            readable: repositoryFacts.root !== undefined && gitStatus.status === 0,
+            clean: gitStatus.status === 0 && gitStatus.stdout.trim().length === 0,
+          };
+        },
+        readRetroState: () => readRetroRegistryState(store),
+        readActionState: () => readActionRegistryState(store),
+        readOwnerHold,
+        readStateService: async () => {
+          const result = await stateServiceRuntime.status();
+          if (!("data" in result)) return undefined;
+          const verdict = result.data;
+          const service =
+            verdict.service.state === "not-running" && "next" in verdict.service
+              ? { state: "not-running" as const, next: verdict.service.next }
+              : { state: "running" as const };
+          const shard =
+            verdict.shard.state === "not-migrated" && "next" in verdict.shard
+              ? { state: "not-migrated" as const, next: verdict.shard.next }
+              : { state: "migrated" as const };
+          return { service, shard };
+        },
+      },
       blockers: {
         store,
         clock: { nowMs, nowIso },
@@ -13137,52 +13857,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // GH-489 PH-02: the resident state-service command family. The lock and
         // socket live in the verified host root; the snapshot, telemetry and
         // audit artifacts and the ledger live in the project state root.
-        service: createStateServiceRuntime({
-          buildId: buildTokenOf(injectedBuildIdentity()),
-          primaryRoot: stateDirectory,
-          workspaceId,
-          hostRoot,
-          socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
-          lockPath: `${hostRoot}/${STATE_SERVICE_LOCK_NAME}`,
-          snapshotPath: `${stateDirectory}/${STATE_SERVICE_SNAPSHOT_PREFIX}${encodeURIComponent(workspaceId)}.json`,
-          ledgerPath: `${stateDirectory}/ledger.${encodeURIComponent(workspaceId)}.jsonl`,
-          migrationPath: `${stateDirectory}/${STATE_SERVICE_MIGRATION_PREFIX}${encodeURIComponent(workspaceId)}.json`,
-          telemetryPath: `${stateDirectory}/${STATE_SERVICE_TELEMETRY_PREFIX}${encodeURIComponent(workspaceId)}.jsonl`,
-          auditPath: `${stateDirectory}/${STATE_SERVICE_AUDIT_PREFIX}${encodeURIComponent(workspaceId)}.jsonl`,
-          edge: createNodeServiceEdge(),
-          transport: createNodeServiceTransport({
-            root: hostRoot,
-            socketPath: `${hostRoot}/${STATE_SERVICE_SOCKET_NAME}`,
-          }),
-          store,
-          unit: `${brand.binaryName}-state.service`,
-          binaryName: brand.binaryName,
-          newToken: () => globalThis.crypto.randomUUID(),
-          // GH-490 RFIND-20: the production drainer's concrete consumer. The
-          // drain hands it the loaded shard's own append surface, so an applied
-          // effect writes the delivered row into that shard; the host-local
-          // read record is written idempotently by its own delivered store.
-          outboxConsumerFactory: (ports) =>
-            createOutboxConsumer({
-              append: ports.append,
-              records: ports.records,
-              readTelemetry: (record, ref) => {
-                const read = createNodeReadTelemetryStore(stateDirectory, ref).read();
-                if (
-                  read.ok &&
-                  read.records.some(
-                    (existing) =>
-                      existing.kind === record.kind &&
-                      existing.role === record.role &&
-                      existing.occurredAt === record.occurredAt,
-                  )
-                ) {
-                  return false;
-                }
-                return createNodeReadTelemetryStore(stateDirectory, ref).append(record).ok;
-              },
-            }),
-        }),
+        service: stateServiceRuntime,
         repairedBy: "pm",
         messageMeta,
         nowIso,
@@ -13665,6 +14340,28 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             : { ok: false };
         },
       };
+      const stateServiceStatus: NonNullable<
+        InstallRuntime["readStateServiceStatus"]
+      > = async () => {
+        const result = await stateServiceRuntime.status();
+        if (!("data" in result)) return { error: result.error };
+        const verdict = result.data;
+        const service =
+          verdict.service.state === "not-running" && "next" in verdict.service
+            ? { state: "not-running" as const, next: verdict.service.next }
+            : { state: "running" as const };
+        const shard =
+          verdict.shard.state === "not-migrated" && "next" in verdict.shard
+            ? { state: "not-migrated" as const, next: verdict.shard.next }
+            : { state: "migrated" as const };
+        return {
+          data: {
+            service,
+            shard,
+            ...(verdict.pid === undefined ? {} : { pid: verdict.pid }),
+          },
+        };
+      };
       return {
         homeDirectory,
         destinationPath: absoluteInstallPath,
@@ -13700,6 +14397,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ...installSourceRead,
         },
         daemon: daemonPort,
+        readStateServiceStatus: stateServiceStatus,
         priorNamespaceArtifacts: detectPriorNamespace({
           homeDirectory,
           exists: (path: string) => installFs.exists(path),

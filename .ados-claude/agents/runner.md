@@ -105,6 +105,9 @@ Metadata JSON MUST include at minimum:
 - `exit_code`
 - `duration_ms`
 - `log_path`
+- `selection`: written for battery-form test runs only: `affected` for `pnpm test:affected:run --base <ref>` (including a run that fails open to the whole battery) or `full` for an explicitly requested whole-battery run such as `pnpm test` / `pnpm check`; omitted for narrow single-suite test commands and non-test commands.
+- `base`: when the affected selection ran, the `--base <ref>` value.
+- `failOpenCondition`: when the affected selection failed open to the whole battery, exactly one of the five `FAIL_OPEN_CONDITIONS` (`unplaced-path`, `absent-map`, `unparseable-map`, `unknown-version`, `unresolvable-base`), mapped from the emitted diagnostic.
 
 # Output contract (what you must return)
 

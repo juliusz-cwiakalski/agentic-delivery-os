@@ -17,7 +17,9 @@ import type {
   StateServiceRequestFrame,
 } from "../../packages/core/src/contracts/index";
 import { STATE_SCHEMA_VERSION } from "../../packages/core/src/contracts/index";
+import { daemonScopeDigest } from "../../packages/core/src/domain/daemon-lock";
 import { buildRecord } from "../../packages/core/src/state/ledger";
+import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
 import {
   createStateServiceClient,
   decodeStateServiceFrame,
@@ -178,14 +180,17 @@ describe("TC-14 the live-service client routes every port method", () => {
       if (!initial.ok) throw new Error("initial composition failed");
       const roots = initial.roots;
       mkdirSync(roots.hostRoot, { recursive: true });
+      const liveStartMs = createNodeServiceEdge().processStartTimeMs?.(process.pid);
+      if (liveStartMs === undefined) throw new Error("fixture: process start time unavailable");
       writeFileSync(
         join(roots.hostRoot, "state-service.lock"),
         `${JSON.stringify({
           token: "lock-live",
           pid: process.pid,
-          processStartMs: 1,
+          processStartMs: liveStartMs,
           buildId: "test",
           acquiredAtMs: 1,
+          scope: daemonScopeDigest(roots.projectRoot),
         })}\n`,
       );
       const backend = buildServiceBackend({ edge: createMemoryEdge(), root: roots.projectRoot });

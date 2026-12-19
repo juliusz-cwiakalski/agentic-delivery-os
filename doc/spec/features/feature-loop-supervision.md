@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "CEO loop supervision: the `loop` start/stop/status/log/reset family as a composition profile over the delivered supervision engine under the distinct supervisor identity `loop-main`, the preserved shell parity of six status keys plus the additive key block and its per-key source table, the engine-reuse boundary (lease, per-epoch restart budget, stuck record pair, identity-verified kill, six coordinator keys, per-identity verified state read shared; the coordinator cycle, artifact-evidence predicate, wake path, and escalation not shared), the CEO spawn identity with the per-spawn single-seat binding and the deterministic `ceo-loop-<stamp>` title, the two-signal stuck verdict over sourced progress, artifact advance, and the read-only delivery corroborator with its D1-D6 and M1-M6 evidence classes, F0-F3 fold, pid-only owner-liveness rule and deliberate pid-reuse residual risk, the restart-reason compromise over the delivered closed token `stuck-artifact-evidence`, the declared backoff schedule and the at-bound history reference, the durable identity-scoped `loop.stop` and its `reset`, the bounded identifier-only operational log, the single-instance rule with session re-find, the two additive record kinds `loop.session` and `loop.stop`, and the published proof boundary of nine proven and six not-proven surfaces."
 links:
-  related_changes: ["GH-348", "GH-568"]
+  related_changes: ["GH-348", "GH-541", "GH-568"]
   related_decisions: ["TDR-0056", "TDR-0057", "TDR-0017", "TDR-0051"]
   contracts:
     - "packages/core/src/contracts/loop.ts"
@@ -174,6 +174,19 @@ A fresh session is spawned through the delivered harness session port with:
 - exactly one deterministic title `ceo-loop-<UTC yyyymmdd-hhmmss>` (≤ 64
   characters), which is also the exact-identity reap target for termination;
 - a fixed argv, never shell-interpreted.
+
+Before each CEO session spawn or resume the production composition runs the same
+pre-spawn peak clearance the coordinator uses: it resolves the configured base
+profile (`provider.profiles.preferenceChain.base`) and its effective peak rules
+directly from project configuration, evaluates the open effective window against
+the injected clock and production zone facts, and while a window is open waits
+`max(1, Date.parse(windowEnd) - nowMs())` through the injected `sessionPeakDelay`
+before re-evaluating; no harness spawn or resume call occurs while a window is
+open. A disabled or rule-less or absent base profile and a non-governing day
+proceed immediately, no queue park record is written, and the clearance is
+pre-spawn only: an already-running non-lane session is not watched or parked, the
+lane-only in-flight residual does not cover outside-lane sessions, and internal
+OpenCode subagent sessions are not intercepted individually.
 
 A resume carries no title. A pre-session refusal keeps its delivered identity —
 an unassigned `ceo` seat refuses `provider.profile.invalid`, an unresolvable

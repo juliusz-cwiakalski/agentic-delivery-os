@@ -839,7 +839,10 @@ export async function runCli(
         : undefined;
     const storeAttempts = typeof location?.attempts === "number" ? location.attempts : undefined;
     const storeBound = typeof location?.bound === "number" ? location.bound : undefined;
-    const bound = deps.fenceWaitMs ?? storeBound;
+    // The store's resolved bound is the effective clamp (a step done clamp may
+    // be lower than the invocation's default); the invocation fact is only the
+    // fallback when the refusal carries no resolved bound.
+    const bound = storeBound ?? deps.fenceWaitMs;
     if (bound !== undefined) error.bound = bound;
     // Prefer the store's achieved count; `--no-wait` is always one attempt.
     const attempts = storeAttempts ?? (deps.fenceWaitMs === 0 ? 1 : undefined);

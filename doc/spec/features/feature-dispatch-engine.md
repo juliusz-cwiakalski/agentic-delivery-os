@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The typed per-ticket dispatch engine: the `dispatch` command family (`dispatch <ref>`, `dispatch attempts`, `dispatch dual-run summary|resolve`, `dispatch handover [--revert]`, and the four read-only per-ref operator queries `dispatch status`, `dispatch log`, `dispatch is-delivering`, and `dispatch last-message`, each with the global `--json`), the worktree-per-lane foundation (provisioning detached at the base tip after the lease claim and before the first phase at `<worktree-root>/<cloneKey>/<ref>` with the managed default root `<hostRoot>/worktrees` and explicit `lane.worktree-root` root, parent-directory creation before git creation, recorded paths authoritative, the worktree-scoped lane environment, resume verification of the recorded worktree, the additive lane-record worktree path, the append-only `dispatch.lane-worktree` record written before the first session with its reuse precedence and unrecorded-worktree adoption, the failed-dispatch cleanup that removes only a worktree this attempt created through the dirty-refusing seam and discloses the removal or its refusal, and the `lane.worktree-root`/`lane.disable-worktrees` worker settings), the operator lane view over the durable record with the tri-state advisory owner probe, the per-ref per-stream harness-stdout artifact family and its bounded stitched tail, the capability-gated transcript read seam behind `last-message`, harness resolution with the optional configured supported-version window (the shipped default with origin `shipped`, a declared `harness.versionWindow` with origin `configured`) and declared integration mode evaluated once before the lease, the effective window and its origin carried additively on the attempt record, the durable lane record, and `dispatch status`, the provider profile nomination recorded at admission on the attempt and lane records with the classified no-nomination pre-session refusal, the dispatch-owned durable per-ref `dispatch.lane` record appended at each session acquisition and at the terminal classification with latest-wins reads and recorded-attempt resume (a recorded `pr-open` attempt included), the lane lease (the `worktree` scope under the per-lane key `queue.leases:<repository>#<ref>`, folded one active lease per `(repository, work item)`) with the admission decided inside the claim in one declared order (single flight, declared-path overlap or the lane cap when no live-scope reader is composed, the declared budget, the requesting ref's own sync iteration (skipped only for a recorded-lane resume while a fresh dispatch keeps the refusal), then the claim) and its same-ref, capacity, budget, sync-iteration, and multi-repository refusals, and a bounded fence wait, spawn or resume through the harness session port with the caller agent identity `pm`, the single-seat binding, the deterministic `ticket-<REF>` title, and the ref-parameterized delivery-lifecycle prompt, handle acquisition before completion, the five-attempt tracker retry ladder, progress-based liveness with a bounded in-process restart loop that terminates a corroborated stall through the capability-gated `terminate` operation before any restart, the one total derivation ladder shared with the daemon path including the retired ledger no-work arm, the subsumed exit-0-no-artifact failure arm, the tracker-done `merged` arm, the artifact `partial` arm, the open-pull-request arm's parity precondition with its bounded fast-forward ensure-push act (the typed stack's first remote-write seam), and arm-aware corroboration, bash-continuity text and machine envelopes, the pinned failure-token mapping (including the identity-less lifecycle push failure row), the `push:<verdict>` evidence references and the additive machine-envelope push block, durable attempt/divergence/handover records including the locally resolvable delivered-evidence divergence, the derived per-repository authority view, evidence-class counting and the incident-exclusive four-condition handover gate, the production composition of the evidence gate, the rename-invariant identity resolver with its checkout-scoped first-use marker, the factory-proven daemon lane seam with the daemon-path attempt producer, the repository-scoped `dispatch attempts` read side over the durable attempt ledger, the published parity proof boundary, the CLI-independent bash fallback authority read, the offline parity battery that proves all eleven classes with no shell dependency, and the dispatch-owned profile-window watch that parks a one-shot lane inside its nominated profile's declared window (composed only for a harness that declares the terminate operation), keeps the lane's lease live through the pause at `min(lane.liveness-interval, queue.lease-ttl / 2)`, resumes it in the same invocation, and exposes the same bounded-grace stop as the `dispatch stop` operator command, the shipped production composition mounting that operator stop on the same `dispatch` runtime as the operator queries through one stop-composition factory, and the stop's repository resolved from the ref's own durable fact under the identity `dispatch status` reports (a lane record under that identity or a queued entry) with the unresolvable-identity refusal otherwise, plus the lane's own push as a durable fact: the append-only `dispatch.lane-push` record written by the prompt-required `push` command, its fold into the attempt's reserved `lane-push:<verdict>` and `lane-push-cause:<cause>` evidence references, and the additive `lanePush` member on `dispatch status`, and the lane's sync before the pull request: the prompt-required `sync <ref>` command (one bounded base fetch through the new fetch seam, one behind test, one append-only merge when the lane is behind and its one merge iteration is unspent), the append-only `dispatch.lane-sync` record, its fold into the attempt's reserved `sync:<outcome>` and `sync-cause:<cause>` evidence references, the `consumed` discriminator that keys the sync tail, the additive `behind` member on `dispatch status`, `lanes`, and `board`, and the per-lane seat binding: one binding set resolved at admission over the three-source roster, the `provider.profile.invalid` coverage refusal naming the profile and the unbound seats before any lease or session, the additive `seats` member on the durable lane record, the append-only `dispatch.seat-binding` verification record with its four closed verdicts and per-identity fold, and the additive `seats` and `seatVerification` members on `dispatch status`, and the resumed run's own persisted lifecycle binding a resume's completion: the reference instant captured before the resume call, the bounded start wait with its not-observed answer and closed `detail.reason`, the entry-anchored stall-ladder gate on a resumed iteration with its single post-act re-read routed by the end's own outcome, one terminal lane record only at an observed run end, the additive `observedRun` attempt member, the recovery arm for an active lane whose recorded worktree is gone and whose run is not in flight, the additive `sessionActivity` status fact, and the reconciled `final` truth."
 links:
-  related_changes: ["GH-239", "GH-275", "GH-277", "GH-279", "GH-280", "GH-286", "GH-288", "GH-289", "GH-292", "GH-294", "GH-293", "GH-335", "GH-347", "GH-354", "GH-377", "GH-386", "GH-394", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-472", "GH-475", "GH-480", "GH-495", "GH-497", "GH-528", "GH-545", "GH-568"]
+  related_changes: ["GH-239", "GH-275", "GH-277", "GH-279", "GH-280", "GH-286", "GH-288", "GH-289", "GH-292", "GH-294", "GH-293", "GH-335", "GH-347", "GH-354", "GH-377", "GH-386", "GH-394", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-472", "GH-475", "GH-480", "GH-495", "GH-497", "GH-528", "GH-541", "GH-545", "GH-568", "GH-571", "GH-576"]
   related_decisions: ["TDR-0015", "TDR-0005", "TDR-0010", "ADR-0008", "ADR-0014", "TDR-0016", "TDR-0019", "TDR-0020", "TDR-0021", "TDR-0024", "TDR-0026", "TDR-0027", "TDR-0028", "TDR-0031", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0049", "TDR-0050", "TDR-0051", "TDR-0052", "TDR-0053", "TDR-0054", "TDR-0058", "TDR-0076", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089", "TDR-0091"]
   contracts:
     - "packages/core/src/contracts/dispatch.ts"
@@ -100,6 +100,20 @@ The shipped production composition wires the one-shot run path with its admissio
 | `dispatch is-delivering [<ref>] [--json]` | Answer whether one reference — or any reference in the resolved repository — has an active, non-stale lane. |
 | `dispatch last-message <ref> [--json]` | Answer the persisted session's final assistant message, bounded and redacted, or one closed absence reason. |
 | `dispatch stop <ref> --cause peak-window --until <iso> [--json]` | Request the bounded-grace stop of a running lane for the `peak-window` cause, park it at the declared end, and answer the episode facts. |
+
+Before any runtime call, a `dispatch --resume-prompt` value that contains a
+shell-source invocation of an env script — at a command position the token
+`source` or `.` followed by an optional quoted path whose basename is `env.sh` —
+is refused `input.value.rejected` at exit `1` with a summary naming the shell
+source prefix and stating that the lane environment already provides the
+variables; a prompt without such an invocation is accepted unchanged. The
+dispatch admission `opencode --version` probe builds its environment from the
+same `harnessEnvironmentEntries(settings)` entries, resolves the declared
+`github-read` credential as `GITHUB_TOKEN`, fails closed
+`config.credential.missing` before admission when the token is absent, and passes
+the token to `opencode --version`; `buildHarnessEnvironment` always supplies an
+absolute `TMPDIR` (the active lane `gateTemporaryDirectory`, else the composition
+`temporaryRoot` created mode `0700`) beside `PATH`.
 
 A work-item reference matches `[A-Z]+-\d+`. The four operator queries join the family with the delivered grammar, refusal identities, and global `--json`; `--tail` is a `log`-only value flag. `dispatch stop` requires `--cause peak-window` and a `--until` end, accepted in the canonical ISO instant form (`2026-11-12T12:00:00Z`) or the exact millisecond form (`2026-11-12T12:00:00.000Z`); any other cause, or a missing end, is `input.value.rejected` at the grammar boundary before any lane read, the missing end carrying the delivered `until-required` reason, and a past end or a non-canonical end is the same classified refusal. The harness resolves from `--harness` when supplied and from the typed harness configuration otherwise; an unknown harness name is an input refusal. Grammar runs before any runtime call, and the handler returns data or a classified failure rather than choosing an exit digit.
 
@@ -232,7 +246,12 @@ worktree before the first phase. The gate temporary directory
 `<worktree>/tmp/tmpdir` is created first, then two fixed-argv, shell-free
 children run in order — the lockfile install
 (`pnpm install --frozen-lockfile`) and the workspace gate build
-(`pnpm run build`) — each bounded at 30 000 ms. Both run with the worktree's
+(`pnpm run build`) — each bounded at the resolved `lane.provisioning-bound`
+(integer milliseconds greater than `0`, default `120 000` ms; the shipped
+default is `120000`). The one resolved bound is applied per child step: it is
+the per-child-step bound for both install and build children rather than one
+bound per attempt, so the default worst case is about 2 x bound plus worktree
+add (~240 s default). Both run with the worktree's
 `node_modules/.bin` leading `PATH` and `TMPDIR` set to the gate temporary
 directory, so a gate's artifacts land inside the lane's worktree. The pm-notes
 evidence literal `$PWD/tmp/tmpdir` is unchanged and anchors to the worktree,
@@ -240,8 +259,14 @@ because the lane's working directory is the worktree. A failure after the
 worktree was **created** removes that worktree again before the refusal, so a
 failed provisioning leaves no orphaned registration; an adopted worktree is
 never removed by that rollback. The refusal names the worktree path, the failing
-step, the bound, and a bounded child stderr tail, and a git creation refusal
-names the path plus its recovery.
+step, the timedOut/exit fact, the applied bound (`<timeoutMs> ms bound`), the
+elapsed time (`elapsed <elapsedMs> ms`, measured on the injected composition
+clock `nowMs()` from the start of the fresh provisioning attempt), and a bounded
+child stderr tail, plus a retry path naming re-running
+`jaiship dispatch <ref>`. The advice to raise `lane.provisioning-bound` is
+timedOut-gated: it appears only when the child's `ran.timedOut` is true and is
+omitted for a non-timeout exit failure. A git creation refusal names the path
+plus its recovery.
 
 **A failed run reclaims only what it created.** The provisioning answer carries
 an additive `created` fact that distinguishes a worktree this attempt created
@@ -471,6 +496,20 @@ allows but is still refused `dispatch.resume-parked` while the park stands, and 
 earlier invocation's next renewal is the `lease:not-owned` no-op that takes no
 owner act.
 
+**Provisioning bound and lease TTL.** The lane lease is claimed before
+provisioning and is not renewed between claim and the first post-spawn wake, so
+a provisioning lasting up to the per-child-step worst case (about 2 x
+`lane.provisioning-bound` plus worktree add, ~240 s default) exceeds the shipped
+`queue.lease-ttl` default of `90000` ms. Operators must set `queue.lease-ttl`
+above that provisioning worst case; otherwise the lease ages at or beyond its
+TTL during provisioning, the lane is no longer counted by
+`lane.max-concurrent-lanes`, and a same-ref dispatch can be admitted as a stale
+takeover (after which the first invocation's renewal is the `lease:not-owned`
+no-op and it ends `dispatch.state-unverified`). A lease renewal after fresh
+provisioning is recorded as a proposed follow-up only, with no ticket created in
+this change; core dispatch lease behaviour is unchanged and
+`packages/core/src/app/dispatch.ts` stays unchanged.
+
 Store-fence contention is transient, not an outcome. When the claim observes the
 typed `state.lock.busy` row it waits through the injected delay with reason
 `claim-fence` — the only time source is that injected fact — in bounded steps
@@ -605,9 +644,10 @@ durable fact is observable without changing the run's result.
 
 `dispatch.lane-push` (`delivery.dispatch.lane-push.v1`, key
 `dispatch.lane-pushes:<ref>`) is the append-only record of the lane's own push. The
-prompt-required `push <ref>` command appends it once per invocation under the store
-fence, after the act and never before it; the dispatch engine reads it and writes it
-never. The record is the push command's contract
+prompt-required `push <ref>` command and the engine's `sync --open` publication path
+each append it once per act through the delivered lane push use case, under the store
+fence, after the act and never before it; the dispatch engine reads the family and
+writes it only through that publication path. The record is the push command's contract
 ([reference page](../../planning/oss-tooling/milestones/m4/commands/push.md)); the
 engine's use of it is stated here:
 
@@ -678,8 +718,12 @@ observe a red landing after the last tail command.
 prompt-required `sync <ref>` command writes it once per default-form invocation
 that performed an act — fetched the base, or failed to resolve one — and produced
 a record outcome, including `up-to-date`; the answer-only
-`sync-budget-exhausted` refusal merges nothing and appends no record. The dispatch
-engine reads the family and writes it never. The command's grammar, refusals, and
+`sync-budget-exhausted` refusal merges nothing and appends no record. The
+prompt-required `sync --open` command runs the engine re-sync mode and writes one
+record per ref it syncs through the same family, carrying the additive optional
+`trigger: "open-sync"` member and no `iteration`; the lane-owned `sync <ref>`
+path keeps its delivered records without `trigger` and with `iteration: 1` on a
+completed merge. The dispatch engine reads the family and writes it never. The command's grammar, refusals, and
 answer contract are published on its [reference page](../../planning/oss-tooling/milestones/m4/commands/sync.md);
 the engine's use of it is stated here:
 
@@ -691,10 +735,77 @@ the engine's use of it is stated here:
 | `headBefore`, `headAfter` | The lane head before the act, and after a merge; `headBefore` is present exactly when the lane's HEAD could be read before the act (absent, never an empty string or a fabricated SHA, when it could not), and `headAfter` is present exactly when the outcome is `synced`. |
 | `outcome` | `up-to-date`, `synced`, `conflicted`, or `failed`. |
 | `paths`, `pathsTotal` | The conflicted paths, present exactly when the outcome is `conflicted`, sorted and truncated to the largest whole-path prefix that fits the 1024-byte record and to at most the delivered `MERGE_MAX_CONFLICT_PATHS` bound of 8 entries, so no partial path is ever carried; `pathsTotal` is the additive integer total of conflicted paths detected before truncation, present exactly when the outcome is `conflicted`, so a wide conflict keeps its total beside the cut prefix. The merge is aborted. |
+| `resolved`, `resolvedTotal` | Additive fields present exactly when the outcome is `synced` and a front-matter conflict was resolved by rule, absent on a clean synced merge and on every other outcome. `resolved` lists `{path, lines}` entries sorted by unique path, each `lines` a non-empty subset of `last_updated` and `related_changes` in that order, truncated to the largest whole-entry prefix that fits the 1024-byte record; `resolvedTotal` is the additive integer total of resolved documents detected before truncation. The zero-fit form is `resolved: []` with `resolvedTotal >= 1`. `--check` echoes both fields from the newest record. |
 | `cause` | One closed cause token, present exactly when the outcome is `failed`. |
-| `iteration` | `1`, present exactly when the invocation that wrote the record completed a merge. |
+| `iteration` | `1`, present exactly when the lane-owned invocation that wrote the record completed a merge; an engine open-sync record omits it. |
+| `trigger` | The additive optional open-sync marker `"open-sync"`, present exactly on an engine open-sync record and never together with `iteration`; a lane-owned record carries no `trigger`. |
 | `attemptId`, `sessionId` | The newest readable `dispatch.lane` record's identities; present exactly when a lane record was readable. |
 | `recordedAt` | The recorded instant. |
+
+### Front-matter conflict resolution
+
+The append-only sync merge invokes git with fixed-argv
+`-c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>`,
+so local `rerere` cache and `diff3` conflict style cannot alter the markers. When
+the merge conflicts, each conflicted file is read once through a bounded read
+(at most 1048576 bytes, matching `PLAN_MAX_DOCUMENT_BYTES`) and decoded as strict
+UTF-8; a missing, unreadable, over-cap, or non-UTF-8 file (one whose UTF-8
+decode/re-encode does not reproduce the read bytes) fails resolution. Every
+standard two-sided merge-style conflict hunk (`<<<<<<<` / `=======` / `>>>>>>>`)
+in every conflicted file is parsed line-wise as git emits it: both sides carry
+equal line counts and at least one line, paired by index. Identical pair lines
+(including identical intervening context lines inside a folded multi-line hunk,
+such as `owners`/`summary`/`links`) are preserved verbatim; every differing pair
+must be a recognized document front-matter line with the same key `last_updated`
+(both values a strict valid `YYYY-MM-DD` calendar date, resolved to the later
+date; an identical date edit produces no differing pair) or `related_changes`
+(both values a single-line inline flow list whose entries match the work item
+key grammar `^[A-Z][A-Z0-9]*-[0-9]+$`, resolved to the deduplicated union
+preserving the lane (ours) list order first and then base-only (theirs) entries
+in base order, serialized as a double-quoted inline flow sequence joined by
+`, `), with leading indentation preserved. Single-line, adjacent-key multi-line
+and folded multi-line hunks all resolve this way, with at most one differing
+pair per key per file and at least one recognized differing pair per conflicted
+file. Only each differing pair's line is replaced inside its hunk; identical
+pair lines and every byte outside replaced lines (BOM, CRLF/LF line endings,
+trailing newline) stay identical, except that a resolvable hunk at EOF whose
+source lacked a trailing newline is written ending with one newline (a
+documented normalization). The resolved files are staged with
+`git add -- <paths>` and the two-parent merge commit is completed with fixed-argv
+`git -c commit.cleanup=strip commit --no-edit`, keeping the lane head first and
+the base head second and stripping git's `# Conflicts:` and `#\t<path>` comment
+lines so the merge commit message carries only git's generated merge subject. A
+resolved merge completes as the existing `synced` outcome with `iteration: 1`,
+`headAfter`, `consumed: true`, and the additive `resolved`/`resolvedTotal`
+fields; the human answer renders `resolved=<path>:<line>+<line>;...` only when
+`resolved` is non-empty and `resolvedTotal=<n>` whenever present (including the
+zero-fit form), within the unchanged 16-line and 2048-byte bounds.
+
+The parser fault set fails closed as `conflicted` with the merge aborted and the
+head and tree untouched, with no `resolved` or `resolvedTotal` fields, and a
+`conflicted` outcome never records a resolution: a markerless or modify/delete
+path or a file with zero recognized differing pairs; a marker-like line outside
+a hunk; a missing or unterminated start, separator, or end marker; a `diff3`
+`|||||||` section; a surplus marker line inside a hunk side; unequal hunk side
+line counts or an empty side; any differing pair that is not a recognized
+front-matter line, has different keys, or carries a malformed date or list
+value; a repeated differing pair for the same key in one file (a second hunk or
+pair); a multiline list or non-key differing line; a missing, unreadable,
+over-1048576-byte, or non-UTF-8 conflicted file. Every other conflict — any
+conflict on another line of the same document, in another conflicted file, a
+markerless or modify/delete path, a `diff3` `|||||||` section or another
+unrecognised marker shape, an unreadable or over-1048576-byte conflicted file, a
+multiline list, or a malformed date or non-work-item `related_changes` entry —
+fails resolution and stays `conflicted` with `paths`/`pathsTotal`, the merge
+aborted, and the head and tree untouched, with no `resolved` or `resolvedTotal`
+fields. A failure writing a resolved file, a non-zero `git add -- <paths>`, or a
+non-zero `git -c commit.cleanup=strip commit --no-edit` after staging runs
+`git merge --abort` once and reports the existing `failed` arm with code
+`merge-failed` (never `conflicted`), restoring head and clean tree on the abort
+path. The record outcome vocabulary, command grammar, exit projection, and
+`MERGE_GIT_OPERATIONS` union stay unchanged; the conflict-path staging, commit,
+and abort belong to the existing declared `append-only-merge` member, fixed-argv
+with no shell and no network.
 
 The payload carries identifiers, refs, and full-hex SHAs only and is bounded at
 1024 UTF-8 bytes, a bound that keeps production-length `attemptId`/`sessionId`
@@ -719,6 +830,42 @@ boolean on every form — `true` exactly when any record in the family carries
 itself completed a merge. `--check` reports the newest record's outcome plus
 `behind` and invents no outcome.
 
+The prompt-required `sync --open` command is the one typed post-landing re-sync.
+It takes no positional reference and no `--check` (a ref with `--open`, `--open`
+with `--check`, or a non-boolean `--open` value is refused `input.value.rejected`
+before any runtime call), selects the active dispatch lanes with a recorded
+worktree path and the open delivery requests whose source refs map through the
+declared branch convention, dedupes and sorts candidates by ref, caps the
+processed set at `OPEN_SYNC_MAX_CANDIDATES` (the delivered
+`STATUS_SOURCE_ITEM_LIMIT`, 100), and reports `saturated` and `truncated`. A
+candidate with no recorded lane worktree is `skipped` with reason
+`no-lane-worktree` and is never synced in the main checkout. Each remaining ref
+performs at most one bounded fetch, one behind test and one append-only merge per
+invocation in its own lane worktree under the separate engine re-sync budget,
+regardless of the lane-owned `consumed` flag; every record it appends carries
+`trigger: "open-sync"` and omits `iteration`, so lane-owned consumption, the
+`consumed` answer member and `queue.sync-budget-exhausted` admission read only
+records carrying `iteration`, and repeated landings re-sync the same open lane
+without spending or restoring its lane-owned iteration. The lane-owned
+one-completed-merge lifetime bound is unchanged; the engine budget calls
+TDR-0080's second-sync-merge revisit trigger and re-decides the interim spend
+bound as two budgets. Each candidate lane's
+branch declaration, change folder, plan/contract lookup and gate-run capsule
+resolve from its recorded lane worktree rather than the invoking checkout,
+including an unlanded lane absent from the invoking checkout. A `synced` entry is
+verified at the full tier (`runGateRun` with green gate reuse), and only a
+verified synced head is published by calling the delivered lane push use case
+bound to the lane worktree, which pushes fast-forward and appends one
+`delivery.dispatch.lane-push.v1` record after the act; publication is `pushed`
+only when the pushed head equals the verified head, `failed` with the delivered
+cause on refusal, and `none` for a non-synced entry. Per-ref refusals isolate;
+the answer carries per-entry `sync`, `verification` and `publication` facts plus
+summary, and exits `0` only when every entry is `synced`, `up-to-date` or
+`skipped` with verification passed and publication `pushed` for a synced entry or
+`none` otherwise, and exits `1` data-bearing when any entry is failed,
+conflicted, `sync-budget-exhausted`, skipped-refused, verification-failed or
+publication-failed.
+
 The classification folds the record into the attempt's reserved evidence
 references — `sync:<outcome>` over the record outcomes `up-to-date`, `synced`,
 `conflicted`, and `failed`, plus `sync-cause:<cause>` on a `failed` record — once
@@ -738,6 +885,11 @@ merge is append-only and refuses before mutating unless `HEAD` is attached on th
 change branch, the tree is clean (no tracked or staged modification and no merge or
 rebase in progress; untracked files are permitted), and no merge is in progress
 ([Quality Gates and PR](feature-quality-gates-and-pr.md), [Delivery Lifecycle](feature-delivery-lifecycle.md)).
+An open-sync record carries no `iteration`, so a lane the engine re-synced answers
+`up-to-date` with `consumed: false` and the tail legitimately takes its no-work
+arm — no post-sync gate, no synced-head push, no CI read — because the engine
+already verified and published the head; a lane-owned merge records `iteration: 1`,
+answers `consumed: true` and keeps the delivered three-act tail.
 
 ## Seat-binding verification record
 
@@ -1638,6 +1790,7 @@ The lane record, the terminate result, the restart loop, the tracker ladder, and
 | Lane-push record payload | 512 UTF-8 bytes, single-line members, identifiers and full-hex SHAs only |
 | Lane-sync records retained per verified read | 5,000 |
 | Lane-sync record payload | 1024 UTF-8 bytes, identifiers, refs, and full-hex SHAs only |
+| Open-sync candidate bound | `OPEN_SYNC_MAX_CANDIDATES` = 100 (the delivered `STATUS_SOURCE_ITEM_LIMIT`), one bounded provider open-request page |
 | Seat list on the lane record and the read surfaces | 32 entries, with a counted `truncation` (`kept`, `omitted`) past the bound |
 | Seat-verification entries | 64 per record and per read answer, with a counted truncation |
 | Seat-verification strings | 200 bytes each for agent, seat, model, and variable |
@@ -1677,7 +1830,7 @@ The lane record, the terminate result, the restart loop, the tracker ladder, and
 | Sync CI read window | `lane.ci-wait`, non-negative integer milliseconds, 1 800 000 ms default |
 | Lane worktree path | `<worktree-root>/<cloneKey>/<ref>`; the default root is `<hostRoot>/worktrees` (explicit `lane.worktree-root` roots also nest `<root>/<cloneKey>/<ref>`), and a recorded path remains authoritative |
 | Worktree provisioning steps | the gate temporary directory, then lockfile install, then workspace gate build |
-| Worktree provisioning child timeout | 30 000 ms per install and build child (`CLOSEOUT_OPERATION_TIMEOUT_MS`) |
+| Worktree provisioning child timeout | `lane.provisioning-bound` (integer milliseconds greater than `0`, default `120000` ms / `120 000` ms), applied as the per-child-step bound for both install and build children; default worst case about 2 x bound plus worktree add (~240 s default) |
 | Lane worktrees per work item | 1 per active lane — resume reuses the recorded worktree across the lane's attempts; a closed-out lane's worktree is removed, and the reference's next lane provisions a fresh one |
 
 Configuration reuses the delivered harness branch and the `lane` policy keys:
@@ -1692,6 +1845,14 @@ milliseconds, default `1 800 000` ms) is the sync tail's bounded CI read window;
 `lane.resume-start-bound` (integer milliseconds greater than `0`, default
 `120 000` ms) bounds a resumed iteration's wait for its run's start and never
 alters the observation cadence;
+`lane.provisioning-bound` (integer milliseconds greater than `0`, default
+`120 000` ms, shipped default `120000`) bounds each of the install-dependencies
+and build-gate-prerequisites child steps of a fresh provisioning attempt (the
+bound is per child step, not per attempt, with a default worst case of about
+2 x bound plus worktree add, ~240 s); a non-integer, zero, or negative value is
+`config.value.invalid` naming `lane.provisioning-bound`, while a non-number value
+is refused at the schema layer as `config.value.invalid` without a leaf key
+(branch-named);
 `lane.worktree-root`
 (absent means the managed `<hostRoot>/worktrees` default, with every placement
 nested `<worktree-root>/<cloneKey>/<ref>`) and `lane.disable-worktrees`
@@ -1772,8 +1933,8 @@ The resume binding, its bound, its attempt member, and its operator fact are cov
 - [TDR-0076 — The engine-side ensure-push is the dispatch engine's first remote-write act](../../decisions/TDR-0076-engine-ensure-push-first-remote-write.md) — the parity precondition's bounded fast-forward push before `pr-open` derives, its bounds, and the typed push-failure row.
 - [Lane-push reference page](../../planning/oss-tooling/milestones/m4/commands/push.md) — the prompt-required `push <ref>` command: grammar, branch resolution and its refusals, the act, the record payload, the answer, and the closed refusal-cause table.
 - [TDR-0079 — The lane pushes its own last evidence commit](../../decisions/TDR-0079-lane-push-amends-tdr-0076.md) — the session-side act as a typed product surface, the one durable record kind, and the ensure-push as the declared backstop.
-- [Sync reference page](../../planning/oss-tooling/milestones/m4/commands/sync.md) — the prompt-required `sync <ref>` command: grammar, the fetch-and-merge act, the record payload, the answer, and the five answer values.
+- [Sync reference page](../../planning/oss-tooling/milestones/m4/commands/sync.md) — the prompt-required `sync <ref>` and `sync --open` command: grammar, the fetch-and-merge act and engine re-sync budget, the record payload including the additive optional `trigger`, the answer, and the five lane answer values.
 - [TDR-0080 — Lane lease amends TDR-0050 and TDR-0078](../../decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md) — the `worktree`-scope lane lease under the per-lane key, the per-`(repository, work item)` fold, the cap and budget admission, and the append-only sync merge on the merge seam.
 - [State Layer](feature-state-layer.md) — the store the operator queries read and the `dispatch-logs.<workspace>/` artifact family's layout and posture.
 
-**Change records:** `doc/changes/2026-11/2026-11-08--GH-239--dispatch-engine/` (the delivered engine), `doc/changes/2026-11/2026-11-10--GH-279--dispatch-credential-preflight/` (the admission preflight and delivered-evidence divergence), `doc/changes/2026-11/2026-11-11--GH-289--evidence-inspection/` (the attempt read side and the local-evidence resolve result), `doc/changes/2026-11/2026-11-12--GH-292--queue-lifecycle/` (the per-ref single-flight admission refusal and its envelope-root holder detail), `doc/changes/2026-11/2026-11-17--GH-293--engine-first-operations/` (clean accrual, condition projection, the handover outcome table, and the fleet read-time gate evaluation), and `doc/changes/2026-11/2026-11-18--GH-347--dispatch-core-parity/` (the durable lane, atomic admission, recorded-attempt resume, tracker ladder, terminate, the in-process loop, spawn identity, the total derivation, and the parity battery), and `doc/changes/2026-11/2026-11-19--GH-354--dispatch-operator-surface/` (the four operator queries, the lane view and advisory probe, the per-ref per-stream stdout artifact family, and the capability-gated transcript read), and `doc/changes/2026-11/2026-11-23--GH-386--push-pr-evidence-before-pr-open/` (the `pr-open` parity precondition with its bounded fast-forward ensure-push act, the identity-less lifecycle push failure row with the `push-parity-unmet` comparison reason, the `push:<verdict>` evidence references and the additive machine-envelope push block, and the `push` proof surface), and `doc/changes/2026-11/2026-11-23--GH-394--credential-owner-strategies/` (the declarable truth-read reference, the classified projection beside the trusted-refusal marker, and the preflight summary's source/reason/remedy rendering), and `doc/changes/2026-11/2026-11-25--GH-404--worktree-lane-foundation/` (the worktree-per-lane foundation: provisioning after the lease claim, the worktree-scoped lane environment, resume reuse, the lane record's worktree path, and the two `lane.*` worktree settings), and `doc/changes/2026-11/2026-11-27--GH-416--lane-pushes-own-evidence-commit/` (the lane's own typed push at `pr_creation`, the `dispatch.lane-push` record and its bounded read, the folded `lane-push:` evidence, the additive `lanePush` status fact, and the closed refusal-cause vocabulary), and `doc/changes/2026-11/2026-11-27--GH-412--parallel-lanes-lease-cap-sync/` (the `worktree`-scope lane lease and its per-lane fold, the lane cap and declared budget with the sync-iteration refusal, the worktree guard, the prompt-required `sync <ref>` command with the append-only merge and the `dispatch.lane-sync` record, the folded `sync:` evidence, the additive `behind` fact, the multi-repository refusal, and the per-lane closeout), and `doc/changes/2026-12/2026-12-12--GH-472--lane-admission-overlap-and-recoverable-fence/` (declared-path overlap admission with the pre-fence live-scope read and the fail-closed unreadable-scope rule, the per-requesting-ref sync budget, the bounded acquire-time state fence recovery with the fence verbs, and the failed-run worktree cleanup with the additive `created` and `error.provisioning` facts), and `doc/changes/2026-12/2026-12-15--GH-528--managed-worktree-root-and-scoped-local-state/` (managed `<root>/<cloneKey>/<ref>` placement under the default `<hostRoot>/worktrees` or an explicit `lane.worktree-root`, recorded-path authority, the committed lane-containment carve-outs and restated `.env` ask, the three local-state scopes exposed by `context scopes`, and per-change `.local` ignore, commit exclusion and closeout removal). The managed placement and containment are covered by the extended `state-scope`, `dispatch-worktree-lifecycle`, `dispatch-resume-recovery`, `dispatch-production-worktree`, `context-get-section`, `content-inventory` and `harness-lane-containment` suites, and the three-scope prompt convention by `seat-prompts-name-state`, each with the enduring coverage map in the [dispatch engine test specification](../../quality/test-specs/test-spec-dispatch-engine.md).
+**Change records:** `doc/changes/2026-11/2026-11-08--GH-239--dispatch-engine/` (the delivered engine), `doc/changes/2026-11/2026-11-10--GH-279--dispatch-credential-preflight/` (the admission preflight and delivered-evidence divergence), `doc/changes/2026-11/2026-11-11--GH-289--evidence-inspection/` (the attempt read side and the local-evidence resolve result), `doc/changes/2026-11/2026-11-12--GH-292--queue-lifecycle/` (the per-ref single-flight admission refusal and its envelope-root holder detail), `doc/changes/2026-11/2026-11-17--GH-293--engine-first-operations/` (clean accrual, condition projection, the handover outcome table, and the fleet read-time gate evaluation), and `doc/changes/2026-11/2026-11-18--GH-347--dispatch-core-parity/` (the durable lane, atomic admission, recorded-attempt resume, tracker ladder, terminate, the in-process loop, spawn identity, the total derivation, and the parity battery), and `doc/changes/2026-11/2026-11-19--GH-354--dispatch-operator-surface/` (the four operator queries, the lane view and advisory probe, the per-ref per-stream stdout artifact family, and the capability-gated transcript read), and `doc/changes/2026-11/2026-11-23--GH-386--push-pr-evidence-before-pr-open/` (the `pr-open` parity precondition with its bounded fast-forward ensure-push act, the identity-less lifecycle push failure row with the `push-parity-unmet` comparison reason, the `push:<verdict>` evidence references and the additive machine-envelope push block, and the `push` proof surface), and `doc/changes/2026-11/2026-11-23--GH-394--credential-owner-strategies/` (the declarable truth-read reference, the classified projection beside the trusted-refusal marker, and the preflight summary's source/reason/remedy rendering), and `doc/changes/2026-11/2026-11-25--GH-404--worktree-lane-foundation/` (the worktree-per-lane foundation: provisioning after the lease claim, the worktree-scoped lane environment, resume reuse, the lane record's worktree path, and the two `lane.*` worktree settings), and `doc/changes/2026-11/2026-11-27--GH-416--lane-pushes-own-evidence-commit/` (the lane's own typed push at `pr_creation`, the `dispatch.lane-push` record and its bounded read, the folded `lane-push:` evidence, the additive `lanePush` status fact, and the closed refusal-cause vocabulary), and `doc/changes/2026-11/2026-11-27--GH-412--parallel-lanes-lease-cap-sync/` (the `worktree`-scope lane lease and its per-lane fold, the lane cap and declared budget with the sync-iteration refusal, the worktree guard, the prompt-required `sync <ref>` command with the append-only merge and the `dispatch.lane-sync` record, the folded `sync:` evidence, the additive `behind` fact, the multi-repository refusal, and the per-lane closeout), and `doc/changes/2026-12/2026-12-12--GH-472--lane-admission-overlap-and-recoverable-fence/` (declared-path overlap admission with the pre-fence live-scope read and the fail-closed unreadable-scope rule, the per-requesting-ref sync budget, the bounded acquire-time state fence recovery with the fence verbs, and the failed-run worktree cleanup with the additive `created` and `error.provisioning` facts), and `doc/changes/2026-12/2026-12-15--GH-528--managed-worktree-root-and-scoped-local-state/` (managed `<root>/<cloneKey>/<ref>` placement under the default `<hostRoot>/worktrees` or an explicit `lane.worktree-root`, recorded-path authority, the committed lane-containment carve-outs and restated `.env` ask, the three local-state scopes exposed by `context scopes`, and per-change `.local` ignore, commit exclusion and closeout removal). The managed placement and containment are covered by the extended `state-scope`, `dispatch-worktree-lifecycle`, `dispatch-resume-recovery`, `dispatch-production-worktree`, `context-get-section`, `content-inventory` and `harness-lane-containment` suites, and the three-scope prompt convention by `seat-prompts-name-state`, and `doc/changes/2026-12/2026-12-16--GH-571--fresh-lane-provisioning-build-bound/` (the declared per-child-step `lane.provisioning-bound` provision bound, its elapsed time and timedOut-gated retry refusal summary, and the `queue.lease-ttl` above-worst-case guidance with the proposed post-provisioning renewal follow-up), each with the enduring coverage map in the [dispatch engine test specification](../../quality/test-specs/test-spec-dispatch-engine.md).

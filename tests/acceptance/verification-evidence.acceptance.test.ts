@@ -1293,6 +1293,7 @@ describe("GH-438 verification evidence acceptance", () => {
     git(baseProbe.root, ["add", "BASE_MOVED.md"]);
     git(baseProbe.root, ["commit", "-m", "chore: move the base"]);
     git(baseProbe.root, ["checkout", BRANCH]);
+    git(baseProbe.root, ["merge", "main-tools"]);
     const movedBase = await baseProbe.run(["workflow", "status", REF]);
     expect(movedBase.exitCode).toBe(0);
     expect(findFactMet(dataOf(movedBase), "criteriaProved")).toBe(false);

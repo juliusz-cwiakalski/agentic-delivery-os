@@ -26,6 +26,9 @@ import {
 } from "node:fs";
 import { randomBytes } from "node:crypto";
 import type { StateServiceEdgePort } from "@delivery-os/core/contracts";
+import { createNodeProcessPort } from "../daemon/process.js";
+
+const nodeProcessPort = createNodeProcessPort();
 
 const ensureMode = (path: string, mode: number): void => {
   try {
@@ -163,6 +166,7 @@ export const createNodeServiceEdge = (): StateServiceEdgePort => ({
       return (error as { code?: string }).code === "EPERM";
     }
   },
+  processStartTimeMs: (pid) => nodeProcessPort.startTimeMs?.(pid),
   processId: () => process.pid,
   processStartMs: () => Math.max(0, Date.now() - Math.floor(process.uptime() * 1000)),
   signalProcess: (pid, signal) => {

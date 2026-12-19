@@ -579,6 +579,38 @@ describe("AC-10 the async intent payload is declared once and refused when unkno
  * the family's refusal line names the composed verb set, and migrate composes
  * the sealed archive through `verifyStoreDirectory` instead of a second loop.
  */
+describe("GH-542 the state-service lock record carries an additive optional scope", () => {
+  test("a scope-less record and a scoped record are both valid lock records; a malformed scope is refused", async () => {
+    const { parseStateServiceLock } = await import("../../packages/core/src/state/service/index");
+    const base = {
+      token: "lock-token",
+      pid: 4242,
+      processStartMs: 99,
+      buildId: "build-1",
+      acquiredAtMs: 123,
+    };
+    expect(parseStateServiceLock(JSON.stringify(base))).toEqual(base);
+    expect(parseStateServiceLock(JSON.stringify({ ...base, scope: "da0123456789abcd" }))).toEqual({
+      ...base,
+      scope: "da0123456789abcd",
+    });
+    expect(parseStateServiceLock(JSON.stringify({ ...base, scope: 7 }))).toBeUndefined();
+    expect(parseStateServiceLock(JSON.stringify({ ...base, scope: "" }))).toBeUndefined();
+  });
+});
+
+describe("GH-542 the state-service edge declares an optional start-time capability", () => {
+  test("processStartTimeMs is optional on the edge and the node edge implements it", async () => {
+    const source = readFileSync(
+      join(process.cwd(), "packages/core/src/contracts/state-service.ts"),
+      "utf8",
+    );
+    expect(source).toContain("readonly processStartTimeMs?: (pid: number) => number | undefined;");
+    const { createNodeServiceEdge } = await import("../../packages/adapters/src/service/index");
+    expect(typeof createNodeServiceEdge().processStartTimeMs).toBe("function");
+  });
+});
+
 describe("GH-518 the salvage and ensure surface and the one composition owner", () => {
   const sourceOf = (path: string): string => readFileSync(join(process.cwd(), path), "utf8");
 
@@ -616,7 +648,7 @@ describe("GH-518 the salvage and ensure surface and the one composition owner", 
     const serviceMain = sourceOf("packages/cli/src/service-main.ts");
     const inspectShard = serviceMain.slice(
       serviceMain.indexOf("const inspectComposedShard"),
-      serviceMain.indexOf("const shardActivation = ("),
+      serviceMain.indexOf("const migrateShard = ("),
     );
     expect(inspectShard).toContain("verifyStoreDirectoryStable(");
     expect(inspectShard).toContain("loadComposedStateServiceEngine({");

@@ -447,6 +447,14 @@ const APPEND_TAIL_WINDOW_BYTES = APPEND_READ_CAP_BYTES - 4 * 1024;
  */
 const INDEX_TAIL_PROBE_BYTES = APPEND_TAIL_WINDOW_BYTES;
 
+/**
+ * The declared constant window for a recent-record read (GH-543 RFIND-17): a
+ * bounded tail scan used by commit-effect closures so they never read the whole
+ * ledger body. The extent is independent of ledger history, matching the
+ * append tail cap.
+ */
+const RECENT_READ_DEFAULT_MAX_BYTES = 256 * 1024;
+
 /** Parse one projected row payload; undefined when the row is malformed. */
 const payloadOfRow = (row: StateIndexRow): StateJsonValue | undefined => {
   try {
@@ -1433,22 +1441,154 @@ export const createSingleStateStore = (
     requests: readonly StateAppendRequest[],
   ): StateResult<readonly StateAppendOutcome[]> => {
     if (failure !== undefined) return { ok: false, error: failure };
-    // One fence covers the whole batch: the caller has already acquired it, so
-    // every request lands under the same handle. The first failure refuses and
-    // no later record is attempted.
+    // One fence covers the whole batch: the caller has already acquired it. A
+    // batch is atomic: every record is built and validated before any byte
+    // lands, and the whole run is written in one append call, so a refused
+    // batch leaves no partial record in the ledger.
     const fence = requireFence(handle);
     if (!fence.ok) return fence;
-    const outcomes: StateAppendOutcome[] = [];
-    for (const request of requests) {
-      const record = appendRecord(handle, request.kind, request.recordKey, request.payload);
-      if (!record.ok) return record;
-      outcomes.push({
-        sequence: record.value.sequence,
-        checksum: record.value.checksum,
+    if (requests.length === 0) return ok([]);
+    const header = readHeader();
+    if (!header.ok) return header;
+    const sealed = listSealedSegments(edge, stateDirectory);
+    const base = derivedSegmentBase(sealed);
+    const { text: tail, atStart } = edge.exists(ledgerPath)
+      ? readVerifiableTail(edge, ledgerPath, APPEND_TAIL_WINDOW_BYTES)
+      : { text: "", atStart: true };
+    const verification = verifyLedgerTail(tail, identity.schemaVersion, atStart, base);
+    if (verification.status === "schema") {
+      return fail("state.schema.mismatch", { path: ledgerPath, record: verification.position });
+    }
+    if (verification.status === "torn") {
+      return torn(ledgerPath, verification.position);
+    }
+    let sequence = verification.status === "empty" ? base : verification.lastSequence + 1;
+    const encoder = new TextEncoder();
+    const buildPlanned = () =>
+      requests.map((request, offset) => {
+        const record = buildRecord(
+          request.kind,
+          request.recordKey,
+          sequence + offset,
+          request.payload,
+          identity.schemaVersion,
+        );
+        const line = serializeRecord(record);
+        return { record, line, bytes: encoder.encode(line).length };
+      });
+    let planned = buildPlanned();
+    const oversized = planned.find((entry) => entry.bytes > STATE_SHARD_LIVE_BOUND_BYTES);
+    if (oversized !== undefined) {
+      return fail("state.write.failed", {
         path: ledgerPath,
+        record: oversized.record.sequence,
+        encodedSize: oversized.bytes,
       });
     }
-    return ok(outcomes);
+    let totalBytes = planned.reduce((sum, entry) => sum + entry.bytes, 0);
+    if (totalBytes > STATE_SHARD_LIVE_BOUND_BYTES) {
+      return fail("state.write.failed", {
+        path: ledgerPath,
+        record: sequence,
+        encodedSize: totalBytes,
+      });
+    }
+    let activePreAppendBytes = edge.exists(ledgerPath) ? edge.byteSize(ledgerPath) : 0;
+    if (
+      activePreAppendBytes > 0 &&
+      activePreAppendBytes + totalBytes > STATE_SHARD_LIVE_BOUND_BYTES
+    ) {
+      // Seal the current active segment before writing so the whole batch
+      // lands together in one fresh segment and no partial batch can cross.
+      const sealedNow = sealActiveSegment({
+        edge,
+        storeDirectory: stateDirectory,
+        workspaceId: identity.workspaceId,
+        shard: stateDirectory.split("/").at(-1) ?? stateDirectory,
+        reason: "bound",
+        schemaVersion: identity.schemaVersion,
+        ...(atStart ? { verifiedText: tail } : {}),
+      });
+      if ("refused" in sealedNow) {
+        return fail("state.write.failed", { path: ledgerPath, record: sequence });
+      }
+      if (sealedNow.sealed) {
+        sequence = sealedNow.segment.to + 1;
+        planned = buildPlanned();
+        const afterSealOversized = planned.find(
+          (entry) => entry.bytes > STATE_SHARD_LIVE_BOUND_BYTES,
+        );
+        if (afterSealOversized !== undefined) {
+          return fail("state.write.failed", {
+            path: ledgerPath,
+            record: afterSealOversized.record.sequence,
+            encodedSize: afterSealOversized.bytes,
+          });
+        }
+        totalBytes = planned.reduce((sum, entry) => sum + entry.bytes, 0);
+        activePreAppendBytes = 0;
+      }
+    }
+    const combined = planned.map((entry) => entry.line).join("");
+    const appendStartedAt = telemetrySink === undefined ? 0 : edge.now();
+    try {
+      ensureRoot();
+      edge.raiseFault("append-before-flush");
+      edge.appendFile(ledgerPath, combined);
+    } catch (error) {
+      return writeFailure(error, ledgerPath, sequence);
+    }
+    if (telemetrySink !== undefined) {
+      telemetryAppendMs += Math.max(0, edge.now() - appendStartedAt);
+      telemetryAppendCount += planned.length;
+    }
+    edge.raiseFault("append-after-flush");
+    let cursor = activePreAppendBytes;
+    for (const entry of planned) {
+      const postAppendBytes = cursor + entry.bytes;
+      if (strategy.kind === "indexed") {
+        strategy.afterAppend(
+          {
+            indexPath,
+            schemaVersion: identity.schemaVersion,
+            sequence: entry.record.sequence,
+            preAppendBytes: cursor,
+            postAppendBytes,
+            row: {
+              sequence: entry.record.sequence,
+              key: entry.record.key,
+              kind: entry.record.kind,
+              checksum: entry.record.checksum,
+              payload: JSON.stringify(entry.record.payload),
+            },
+          },
+          edge,
+        );
+      } else {
+        strategy.afterAppend();
+      }
+      cursor = postAppendBytes;
+    }
+    if (requests.some((request) => request.kind === "closeout.operation")) {
+      const all = verifiedAllState();
+      if (all.ok && isShardClosed(all.value.records)) {
+        sealActiveSegment({
+          edge,
+          storeDirectory: stateDirectory,
+          workspaceId: identity.workspaceId,
+          shard: stateDirectory.split("/").at(-1) ?? stateDirectory,
+          reason: "closeout",
+          schemaVersion: identity.schemaVersion,
+        });
+      }
+    }
+    return ok(
+      planned.map((entry) => ({
+        sequence: entry.record.sequence,
+        checksum: entry.record.checksum,
+        path: ledgerPath,
+      })),
+    );
   };
 
   /**
@@ -1540,6 +1680,72 @@ export const createSingleStateStore = (
       tailText,
       activeText,
       evidence: baseEvidence([]),
+    });
+  };
+
+  /**
+   * GH-543 RFIND-17: read verified records from a constant-size tail window of
+   * the active ledger whose key starts with `prefix`. The tail is checked for
+   * framing, terminal newline, sequence continuity within the window and
+   * checksums; corruption outside the window remains explicit verify's concern.
+   */
+  const readRecentRecordsOfLedger = (
+    prefix: string | undefined,
+    maxBytes?: number,
+  ): StateResult<{
+    readonly records: readonly StateRecord[];
+    readonly evidence: StateReadEvidence;
+  }> => {
+    if (failure !== undefined) return { ok: false, error: failure };
+    const header = readHeader();
+    if (!header.ok) return header;
+    const limit =
+      maxBytes !== undefined && Number.isFinite(maxBytes) && maxBytes > 0
+        ? Math.trunc(maxBytes)
+        : RECENT_READ_DEFAULT_MAX_BYTES;
+    if (!edge.exists(ledgerPath) || edge.byteSize(ledgerPath) === 0) {
+      return ok({ records: [], evidence: baseEvidence([]) });
+    }
+    let tail: { readonly text: string; readonly atStart: boolean };
+    try {
+      tail = readVerifiableTail(edge, ledgerPath, limit);
+    } catch {
+      return torn(ledgerPath, 1);
+    }
+    if (tail.text.length === 0) return ok({ records: [], evidence: baseEvidence([]) });
+    if (!tail.text.endsWith("\n")) return torn(ledgerPath, 1);
+    const rawLines = tail.text.slice(0, -1).split("\n");
+    const lines = tail.atStart ? rawLines : rawLines.slice(1);
+    const matched: StateRecord[] = [];
+    let previousSequence: number | undefined;
+    for (const line of lines) {
+      const record = parseRecordLine(line);
+      if (record === undefined) {
+        return torn(ledgerPath, (previousSequence ?? 0) + 1);
+      }
+      if (record.schemaVersion !== identity.schemaVersion) {
+        return fail("state.schema.mismatch", {
+          path: ledgerPath,
+          record: record.sequence,
+        });
+      }
+      if (previousSequence !== undefined && record.sequence !== previousSequence + 1) {
+        return torn(ledgerPath, previousSequence + 1);
+      }
+      if (record.checksum !== checksumOfPayload(record.payload)) {
+        return torn(ledgerPath, record.sequence);
+      }
+      previousSequence = record.sequence;
+      if (prefix === undefined || record.key.startsWith(prefix)) matched.push(record);
+    }
+    return ok({
+      records: matched,
+      evidence: {
+        storePath: ledgerPath,
+        verification: ["framing", "terminal", "sequence", "checksum"],
+        verifiedEmpty: matched.length === 0,
+        recordCount: matched.length,
+      },
     });
   };
 
@@ -1705,7 +1911,14 @@ export const createSingleStateStore = (
           );
           const remainingMs = boundMs - elapsedMs;
           const delayMs = Math.max(0, Math.min(pacing + fenceJitter(token, attempts), remainingMs));
-          edge.sleep(delayMs);
+          // Handoff-aware wait (RFIND-37): the edge returns as soon as the
+          // fence is released while preserving the declared pacing ceiling;
+          // an edge without the seam sleeps the full delay unchanged.
+          if (edge.waitForFenceRelease !== undefined) {
+            edge.waitForFenceRelease(fencePath, delayMs);
+          } else {
+            edge.sleep(delayMs);
+          }
           continue;
         }
         // Self-healing mutex: a recoverer that died between the mutex's create
@@ -2045,6 +2258,12 @@ export const createSingleStateStore = (
   };
   Object.defineProperty(port, "appendBatch", {
     value: appendBatch,
+    enumerable: false,
+    writable: true,
+    configurable: true,
+  });
+  Object.defineProperty(port, "readRecentRecords", {
+    value: readRecentRecordsOfLedger,
     enumerable: false,
     writable: true,
     configurable: true,

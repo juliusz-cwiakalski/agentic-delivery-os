@@ -7,8 +7,9 @@
  * marker-removal mutation control flips every surface back to unheld, and the
  * marker is restored to prove per-pass re-resolution.
  *
- * Doctor is deliberately not asserted: it is a command-runtime capability and
- * the production composer supplies no `DoctorComposition` (D20/GAP-T8).
+ * Doctor is deliberately not asserted here: its command-runtime carriage is
+ * proven by tests/behaviour/doctor-state.test.ts; the production composer now
+ * supplies the `DoctorComposition` carrying `readOwnerHold` and `readStateService`.
  */
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";

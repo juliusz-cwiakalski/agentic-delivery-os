@@ -7,8 +7,8 @@
  * "the poison never fired". The payload cases drive the composed program (D1).
  */
 import { describe, expect, test } from "bun:test";
-import { join } from "node:path";
 import { rmSync } from "node:fs";
+import { join } from "node:path";
 import type { DispatchCommandRuntime } from "../../../packages/cli/src/commands/dispatch";
 import { createDispatchCommandDefinition } from "../../../packages/cli/src/commands/dispatch";
 import { type CliStreams, runCli } from "../../../packages/cli/src/index";
@@ -287,5 +287,49 @@ describe("TC-GRAMMAR the family grammar", () => {
     } finally {
       h.dispose();
     }
+  });
+});
+
+describe("GH-541 TC-07 poisoned-runtime resume-prompt refusal", () => {
+  test("source/. env.sh invocations are refused input.value.rejected with zero runtime calls while a source-code prompt reaches the runtime", async () => {
+    const poisonedPrompts = [
+      "source /tmp/env.sh",
+      "source ~/.config/ados/env.sh",
+      'source "env.sh"',
+      ". /path/env.sh",
+      "cd x && source /path/env.sh",
+    ] as const;
+    for (const prompt of poisonedPrompts) {
+      const poisoned = poisonedRuntime();
+      const result = await invoke(poisoned.runtime, [
+        "dispatch",
+        "GH-541",
+        "--resume-prompt",
+        prompt,
+        "--json",
+      ]);
+      expect(result.exit, prompt).toBe(1);
+      expect(poisoned.calls(), prompt).toBe(0);
+      const envelope = result.envelope as {
+        readonly error?: { readonly code?: string; readonly summary?: string };
+        readonly data?: unknown;
+      };
+      expect(envelope.error?.code, prompt).toBe("input.value.rejected");
+      expect(envelope.error?.summary ?? "", prompt).toContain("source/. env.sh");
+      expect(envelope.error?.summary ?? "", prompt).toContain("lane environment");
+      expect(envelope.data, prompt).toBeUndefined();
+    }
+
+    const accepted = poisonedRuntime();
+    const control = await invoke(accepted.runtime, [
+      "dispatch",
+      "GH-541",
+      "--resume-prompt",
+      "review the source code in src",
+      "--json",
+    ]);
+    expect(accepted.calls()).toBe(1);
+    const envelope = control.envelope as { readonly error?: { readonly code?: string } };
+    expect(envelope.error?.code).not.toBe("input.value.rejected");
   });
 });

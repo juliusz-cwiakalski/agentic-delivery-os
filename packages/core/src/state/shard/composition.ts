@@ -235,19 +235,105 @@ export const createShardedStateStore = (
     return appended;
   };
 
+  const routeAppendDirectory = (
+    request: StateAppendRequest,
+  ): StateResult<{ readonly directory: string }> => {
+    const derivedRef =
+      request.workItemRef === undefined &&
+      request.kind !== "phase.transition" &&
+      isChangeShardKind(request.kind)
+        ? changeRefOfRecordLike(request.recordKey, request.payload)
+        : undefined;
+    const routed = routeRecord({
+      kind: request.kind,
+      ...(request.workItemRef === undefined
+        ? derivedRef === undefined
+          ? {}
+          : { workItemRef: derivedRef }
+        : { workItemRef: request.workItemRef }),
+      recordKey: request.recordKey,
+    });
+    if (!routed.ok) {
+      return fail(routed.refusal.code, { path: root, missingKeys: [request.kind] });
+    }
+    const directory =
+      routed.target.class === "change" && !legacyWriteMode()
+        ? shardDirectory(root, routed.target.key)
+        : root;
+    return { ok: true, value: { directory } };
+  };
+
   const appendBatch = (
     handle: StateFenceHandle,
     requests: readonly StateAppendRequest[],
   ): StateResult<readonly StateAppendOutcome[]> => {
     const held = activeHandles.get(handle);
     if (held === undefined) return fail("state.lock.busy", { path: root });
-    const outcomes: StateAppendOutcome[] = [];
+    if (requests.length === 0) return { ok: true, value: [] };
+    // Resolve every target and pre-acquire the shard fences for the batch
+    // before any record lands, so a refused fence leaves no partial state.
+    const planned: { readonly request: StateAppendRequest; readonly directory: string }[] = [];
     for (const request of requests) {
-      const appended = appendOne(held, request);
-      if (!appended.ok) return appended;
-      outcomes.push(appended.value);
+      const routed = routeAppendDirectory(request);
+      if (!routed.ok) return routed;
+      planned.push({ request, directory: routed.value.directory });
     }
-    return { ok: true, value: outcomes };
+    const transientDirs: string[] = [];
+    for (const directory of new Set(planned.map((entry) => entry.directory))) {
+      if (held.dirs.has(directory)) continue;
+      const acquired = acquireDir(directory, held.token);
+      if (!acquired.ok) {
+        for (const transient of transientDirs) {
+          const transientHandle = held.dirs.get(transient);
+          if (transientHandle !== undefined) {
+            storeFor(transient).releaseFence(transientHandle);
+            held.dirs.delete(transient);
+          }
+        }
+        return acquired;
+      }
+      held.dirs.set(directory, acquired.value);
+      transientDirs.push(directory);
+    }
+    const outcomes: StateAppendOutcome[] = [];
+    try {
+      let index = 0;
+      while (index < planned.length) {
+        const directory = planned[index]?.directory ?? root;
+        const run: StateAppendRequest[] = [];
+        while (index < planned.length && planned[index]?.directory === directory) {
+          const entry = planned[index];
+          if (entry !== undefined) run.push(entry.request);
+          index += 1;
+        }
+        const sub = storeFor(directory);
+        const subHandle = held.dirs.get(directory);
+        if (subHandle === undefined) {
+          return fail("state.lock.busy", { path: root });
+        }
+        const batch = sub.appendBatch;
+        if (batch !== undefined) {
+          const appended = batch.call(sub, subHandle, run);
+          if (!appended.ok) return appended;
+          outcomes.push(...appended.value);
+          continue;
+        }
+        for (const request of run) {
+          const appended = sub.append(subHandle, request);
+          if (!appended.ok) return appended;
+          outcomes.push(appended.value);
+        }
+      }
+      return { ok: true, value: outcomes };
+    } finally {
+      for (const transient of transientDirs) {
+        const transientHandle = held.dirs.get(transient);
+        if (transientHandle !== undefined) {
+          storeFor(transient).releaseFence(transientHandle);
+          held.dirs.delete(transient);
+        }
+      }
+    }
   };
 
   const selectDirs = (requiredKeys: readonly string[]): readonly string[] => {
@@ -338,6 +424,52 @@ export const createShardedStateStore = (
           ? { closed: singleClosed }
           : {}),
       },
+    };
+  };
+
+  /**
+   * GH-543 RFIND-17: bounded recent-record read over the shard(s) the prefix
+   * names. Each named shard reads only its constant tail window, so a mature
+   * group ledger is never scanned under the shared fence. A single-store that
+   * predates the additive method falls back to its prefix read.
+   */
+  const readRecentRecords = (
+    prefix: string | undefined,
+    maxBytes?: number,
+  ): StateResult<{
+    readonly records: readonly StateRecord[];
+    readonly evidence: StateReadEvidence;
+  }> => {
+    const target = prefix === undefined ? { kind: "all" as const } : routeReadPrefixOf(prefix);
+    const directories = dirsForRead(target);
+    if (directories.length === 1) {
+      const directory = directories[0] as string;
+      const sub = storeFor(directory);
+      const recent = sub.readRecentRecords;
+      return recent === undefined
+        ? sub.readRecords(prefix)
+        : maxBytes === undefined
+          ? recent.call(sub, prefix)
+          : recent.call(sub, prefix, maxBytes);
+    }
+    const records: StateRecord[] = [];
+    const parts: { shard: string; evidence: StateReadEvidence }[] = [];
+    for (const directory of directories) {
+      const sub = storeFor(directory);
+      const recent = sub.readRecentRecords;
+      const read =
+        recent === undefined
+          ? sub.readRecords(prefix)
+          : maxBytes === undefined
+            ? recent.call(sub, prefix)
+            : recent.call(sub, prefix, maxBytes);
+      if (!read.ok) return read;
+      parts.push({ shard: shardNameOf(directory), evidence: read.value.evidence });
+      records.push(...read.value.records);
+    }
+    return {
+      ok: true,
+      value: { records, evidence: atSeqEvidence(parts, records) },
     };
   };
 
@@ -451,9 +583,14 @@ export const createShardedStateStore = (
         if (!isCanonicalChangeRef(workItemRef)) {
           return fail("state.keys.missing", { path: root });
         }
-        const acquired = acquireDir(shardDirectory(root, workItemRef), token);
+        // RFIND-28: a never-split legacy root keeps single-ledger placement
+        // until the split, so a change-scoped acquisition takes the root fence
+        // and never creates the first change shard as a side effect. A fresh
+        // root or one that has begun sharding takes the change shard's fence.
+        const directory = legacyWriteMode() ? root : shardDirectory(root, workItemRef);
+        const acquired = acquireDir(directory, token);
         if (!acquired.ok) return acquired;
-        dirs.set(shardDirectory(root, workItemRef), acquired.value);
+        dirs.set(directory, acquired.value);
         activeHandles.set(handle, { token, dirs });
         return { ok: true, value: { handle, token } };
       }
@@ -556,6 +693,12 @@ export const createShardedStateStore = (
   });
   Object.defineProperty(port, "verifyShards", {
     value: verifyShards,
+    enumerable: false,
+    writable: true,
+    configurable: true,
+  });
+  Object.defineProperty(port, "readRecentRecords", {
+    value: readRecentRecords,
     enumerable: false,
     writable: true,
     configurable: true,

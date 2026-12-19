@@ -1030,6 +1030,14 @@ export type DispatchLaneSyncCause = (typeof DISPATCH_LANE_SYNC_CAUSES)[number];
 /** The whole lane-sync payload bound (DM-4, NFR-8): 1024 UTF-8 bytes. */
 export const DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES = 1024 as const;
 
+/**
+ * The additive optional open-sync trigger (GH-541 DEC-07): an engine re-sync
+ * record carries this member and omits `iteration`, so lane-owned consumption
+ * reads only records carrying `iteration`.
+ */
+export const DISPATCH_LANE_SYNC_OPEN_SYNC_TRIGGER = "open-sync" as const;
+export type DispatchLaneSyncTrigger = typeof DISPATCH_LANE_SYNC_OPEN_SYNC_TRIGGER;
+
 /** The `sync:<outcome>` evidence reference (DM-5): record outcomes only. */
 export const dispatchLaneSyncEvidenceRef = (outcome: DispatchLaneSyncRecordOutcome): string =>
   `sync:${outcome}`;
@@ -1052,7 +1060,11 @@ export const dispatchLaneSyncRecordKey = (ref: string): string =>
  * `headBefore` exactly when the lane HEAD could be read before the act (absent
  * is a valid record form, never an empty string or a fabricated SHA);
  * `headAfter` exactly when `synced`; `paths` and `pathsTotal` exactly when
- * `conflicted`; `cause` exactly when `failed`; `iteration` exactly when the invocation that
+ * `conflicted`; `resolved` and `resolvedTotal` exactly when `synced` and a
+ * conflict was resolved by rule — `lines` ordered `last_updated` then
+ * `related_changes`, paths sorted and unique, `resolvedTotal` the full count
+ * before fit truncation, and the zero-fit form `resolved: []` with
+ * `resolvedTotal >= 1`; `cause` exactly when `failed`; `iteration` exactly when the invocation that
  * wrote the record completed a merge; `attemptId`/`sessionId` exactly when a
  * lane record was readable.
  */
@@ -1070,8 +1082,15 @@ export type DispatchLaneSyncRecord = {
   readonly paths?: readonly string[];
   /** The total conflicted path count, present exactly when `conflicted` (R66). */
   readonly pathsTotal?: number;
+  readonly resolved?: readonly {
+    readonly path: string;
+    readonly lines: readonly ("last_updated" | "related_changes")[];
+  }[];
+  readonly resolvedTotal?: number;
   readonly cause?: DispatchLaneSyncCause;
   readonly iteration?: number;
+  /** Present on an engine open-sync act; never together with `iteration`. */
+  readonly trigger?: DispatchLaneSyncTrigger;
   readonly attemptId?: string;
   readonly sessionId?: string;
 };
@@ -1105,6 +1124,13 @@ export type SyncLaneSyncFact = {
   readonly paths?: readonly string[];
   /** The total conflicted path count, when the record carries a fitted prefix. */
   readonly pathsTotal?: number;
+  /** Present exactly when `synced` and a conflict was resolved by rule. */
+  readonly resolved?: readonly {
+    readonly path: string;
+    readonly lines: readonly ("last_updated" | "related_changes")[];
+  }[];
+  /** The full resolved-document count before fit truncation, with `resolved`. */
+  readonly resolvedTotal?: number;
   readonly cause?: DispatchLaneSyncCause;
   readonly iteration?: number;
   readonly consumed: boolean;

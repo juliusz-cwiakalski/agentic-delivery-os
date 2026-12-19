@@ -10,15 +10,30 @@
  */
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createGitMergeSeam } from "@delivery-os/adapters/git";
-import { buildLandingText, emitContractDocument, parseContractValue } from "@delivery-os/core";
+import {
+  buildLandingText,
+  emitContractDocument,
+  FAST_TIER_STEP_IDS,
+  GATE_CHAIN_STEP_IDS,
+  GATE_SET_FULL,
+  mergeBaseProductTreeIdentity,
+  parseCapsuleEvents,
+  parseContractValue,
+  productTreeIdentity,
+  toolchainIdentity,
+} from "@delivery-os/core";
 import { MERGE_COMPOSITION_EMITTABLE_CODES } from "../../packages/cli/src/production";
 import { projectExitCode } from "../../packages/cli/src/projection";
 import {
+  appendDispatchLane,
   queueParkRecordKey,
+  readDispatchLanePushes,
+  readDispatchLaneSyncs,
   readQueueParks,
   releaseLandedPeakParks,
   standingPeakPark,
@@ -2387,6 +2402,579 @@ describe("GH-568 TC-06 CI waiver listing on the production composition", () => {
       expect(JSON.stringify(envelopeOf(run).error ?? "")).not.toContain("fallback.internal");
     } finally {
       harness.dispose();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-541 TC-04 / TC-14 production open-lane sync after a landing            */
+/* ------------------------------------------------------------------------- */
+
+const CHANGE_FOLDER = "doc/changes/2026-11/2026-11-18--GH-293--engine-first-operations";
+const SYNC_CONFIG_YAML = [
+  "verify:",
+  "  tiers:",
+  "    fast:",
+  ...FAST_TIER_STEP_IDS.map((id) => `      - "${id}"`),
+  "    full:",
+  ...GATE_CHAIN_STEP_IDS.map((id) => `      - "${id}"`),
+  "",
+].join("\n");
+const SYNC_GIT_ENV = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_SYSTEM: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_TERMINAL_PROMPT: "0",
+  GIT_AUTHOR_NAME: "GH-541 fixture",
+  GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+  GIT_COMMITTER_NAME: "GH-541 fixture",
+  GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+};
+const openGit = (cwd: string, args: readonly string[]): string =>
+  execFileSync("git", [...args], {
+    cwd,
+    encoding: "utf8",
+    env: SYNC_GIT_ENV,
+    stdio: ["ignore", "pipe", "pipe"],
+  }).trim();
+const openGitRaw = (cwd: string, args: readonly string[]): string =>
+  execFileSync("git", [...args], {
+    cwd,
+    encoding: "utf8",
+    env: SYNC_GIT_ENV,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+const treeEntriesOf = (cwd: string, commitSha: string) => {
+  const output = openGitRaw(cwd, ["ls-tree", "-r", "-z", "--full-tree", commitSha]);
+  const records = output.split("\0");
+  if (records.at(-1) === "") records.pop();
+  return records.map((record) => {
+    const tab = record.indexOf("\t");
+    const [mode, type, blobSha] = record.slice(0, tab).split(" ");
+    return {
+      path: record.slice(tab + 1),
+      mode: mode ?? "",
+      type: type ?? "",
+      blobSha: blobSha ?? "",
+    };
+  });
+};
+const openBody = (ref: string, sha: string) => [
+  {
+    number: 901,
+    state: "open",
+    head: { ref, sha },
+    base: { ref: "main-tools" },
+    commits: 1,
+    changed_files: 1,
+  },
+];
+
+describe("GH-541 TC-04 production sync --open", () => {
+  test("(a) an open request with no recorded lane worktree is skipped with one open-list read and no sync or push act", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({
+      label: "gh541-open-skip",
+      configYaml: SYNC_CONFIG_YAML,
+    });
+    try {
+      harness.setReply((url) => {
+        if (url.includes("/pulls?") && url.includes("state=open")) {
+          return {
+            status: 200,
+            body: openBody("feat/GH-541/skipped", "a".repeat(40)),
+          };
+        }
+        return { status: 404, body: {} };
+      });
+      const run = await harness.run(["sync", "--open", "--json"]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      const data = envelopeOf(run).data as {
+        readonly entries?: readonly Record<string, unknown>[];
+      };
+      expect(data.entries).toHaveLength(1);
+      expect(data.entries?.[0]).toMatchObject({
+        ref: "GH-541",
+        sync: { outcome: "skipped", reason: "no-lane-worktree" },
+        verification: { mode: "none", passed: true },
+        publication: { outcome: "none" },
+      });
+      const openReads = harness.transportCalls.filter(
+        (url) => url.includes("/pulls?") && url.includes("state=open"),
+      );
+      expect(openReads).toHaveLength(1);
+      expect(harness.transportCalls).toHaveLength(1);
+      const syncs = readDispatchLaneSyncs(harness.store);
+      expect(syncs.ok && syncs.records).toEqual([]);
+      const pushes = readDispatchLanePushes(harness.store);
+      expect(pushes.ok && pushes.records).toEqual([]);
+      expect(openGit(harness.checkout, ["rev-parse", "HEAD"])).toBe(harness.headSha);
+      expect(guard.calls).toEqual([]);
+    } finally {
+      harness.dispose();
+      guard.restore();
+    }
+  });
+
+  test("(b)+(c) an active recorded-worktree lane syncs engine mode, reuses a green full-tier gate outcome, publishes through lane push, and leaves the lane-owned no-work arm honest", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({
+      label: "gh541-open-publish",
+      configYaml: SYNC_CONFIG_YAML,
+    });
+    try {
+      const checkout = harness.checkout;
+      openGit(checkout, ["config", "user.name", "GH-541 fixture"]);
+      openGit(checkout, ["config", "user.email", "fixture@example.invalid"]);
+      openGit(checkout, ["branch", "-D", "fix/GH-293/duplicate"]);
+      openGit(checkout, ["checkout", "--detach", "HEAD"]);
+      const lanePath = join(harness.host.hostRoot, "gh541-lane-worktree");
+      const remote = join(harness.host.hostRoot, "gh541-remote.git");
+      openGit(harness.host.hostRoot, ["init", "--bare", "--quiet", remote]);
+      openGit(checkout, ["worktree", "add", "--quiet", lanePath, MERGE_PROD_BRANCH]);
+      writeFileSync(join(lanePath, ".bun-version"), "1.4.4\n");
+      writeFileSync(
+        join(lanePath, "package.json"),
+        `${JSON.stringify({ name: "gh541-fixture", private: true, packageManager: "pnpm@10.0.0" })}\n`,
+      );
+      writeFileSync(join(lanePath, "pnpm-lock.yaml"), "lockfileVersion: 9.0\n");
+      openGit(lanePath, ["add", ".bun-version", "package.json", "pnpm-lock.yaml"]);
+      openGit(lanePath, ["commit", "--quiet", "-m", "chore: fixture toolchain pins"]);
+      const laneHeadBefore = openGit(lanePath, ["rev-parse", "HEAD"]);
+      openGit(checkout, ["remote", "set-url", "origin", remote]);
+      openGit(lanePath, ["push", "--quiet", "origin", `HEAD:refs/heads/${MERGE_PROD_BRANCH}`]);
+      openGit(checkout, [
+        "push",
+        "--quiet",
+        "origin",
+        "refs/heads/main-tools:refs/heads/main-tools",
+      ]);
+      const baseMover = join(harness.host.hostRoot, "gh541-base-mover");
+      openGit(checkout, ["worktree", "add", "--quiet", baseMover, "main-tools"]);
+      openGit(baseMover, ["commit", "--allow-empty", "--quiet", "-m", "feat: move base"]);
+      const movedBaseHead = openGit(baseMover, ["rev-parse", "HEAD"]);
+      openGit(baseMover, ["push", "--quiet", "origin", "main-tools"]);
+      openGit(checkout, ["worktree", "remove", baseMover]);
+      openGit(checkout, ["update-ref", "refs/remotes/origin/main-tools", movedBaseHead]);
+
+      const seededLane = appendDispatchLane(harness.store, "gh541-seed-lane", {
+        schema: "delivery.dispatch.lane.v1",
+        ref: MERGE_PROD_REF,
+        repository: MERGE_PROD_REPOSITORY,
+        attemptId: "attempt-gh541",
+        sessionId: "ses-gh541",
+        harnessKind: "opencode",
+        owner: { processId: 4242, startedAt: "2026-11-18T09:00:00.000Z" },
+        iterationOrdinal: 1,
+        restartsConsumed: 0,
+        state: "active",
+        worktreePath: lanePath,
+        baseRef: "main-tools",
+        recordedAt: "2026-11-18T10:00:00.000Z",
+      });
+      expect(seededLane.ok).toBe(true);
+
+      const productTreeHash = productTreeIdentity({
+        entries: treeEntriesOf(lanePath, laneHeadBefore),
+        changeFolder: CHANGE_FOLDER,
+        changeRef: MERGE_PROD_REF,
+      }).digest;
+      const baseTreeHash = mergeBaseProductTreeIdentity({
+        entries: treeEntriesOf(lanePath, movedBaseHead),
+        changeFolder: CHANGE_FOLDER,
+        changeRef: MERGE_PROD_REF,
+      }).digest;
+      const manifest = JSON.parse(readFileSync(join(lanePath, "package.json"), "utf8")) as {
+        readonly packageManager: string;
+      };
+      const toolchainHash = toolchainIdentity({
+        bunVersion: readFileSync(join(lanePath, ".bun-version"), "utf8").trim(),
+        packageManager: manifest.packageManager,
+        lockfileSha: createHash("sha256")
+          .update(readFileSync(join(lanePath, "pnpm-lock.yaml")))
+          .digest("hex"),
+      }).digest;
+      const changeFolderPath = join(lanePath, CHANGE_FOLDER);
+      mkdirSync(changeFolderPath, { recursive: true });
+      const seedEvents = [
+        {
+          schemaId: "delivery.capsule.event.v3",
+          sequence: 1,
+          eventKey: "seed-gh541-opened",
+          workItemRef: MERGE_PROD_REF,
+          runId: "seed",
+          kind: "capsule.opened",
+          writer: "contract",
+          occurredAt: "2026-11-18T09:00:00.000Z",
+          payload: { contractVersion: "delivery.capsule.v1", workItemRef: MERGE_PROD_REF },
+        },
+        {
+          schemaId: "delivery.capsule.event.v3",
+          sequence: 2,
+          eventKey: "seed-gh541-gate",
+          workItemRef: MERGE_PROD_REF,
+          runId: "seed",
+          kind: "gate.outcome",
+          writer: "verify",
+          occurredAt: "2026-11-18T09:30:00.000Z",
+          payload: {
+            gateSet: GATE_SET_FULL,
+            headSha: laneHeadBefore,
+            gates: [{ gate: "fixture", verdict: "pass" }],
+            tier: "full",
+            productTreeHash,
+            baseTreeHash,
+            toolchainHash,
+          },
+        },
+      ];
+      const eventsFile = join(changeFolderPath, "events.jsonl");
+      writeFileSync(eventsFile, `${seedEvents.map((event) => JSON.stringify(event)).join("\n")}\n`);
+
+      harness.setReply((url) => {
+        if (url.includes("/pulls?") && url.includes("state=open")) {
+          return {
+            status: 200,
+            body: openBody(MERGE_PROD_BRANCH, laneHeadBefore),
+          };
+        }
+        return { status: 404, body: {} };
+      });
+
+      const openRun = await harness.run(["sync", "--open", "--json"]);
+      expect(openRun.exitCode, `${openRun.stdout}\n${openRun.stderr}`).toBe(0);
+      const data = envelopeOf(openRun).data as {
+        readonly entries?: readonly {
+          readonly ref: string;
+          readonly sync: Record<string, unknown>;
+          readonly verification: Record<string, unknown>;
+          readonly publication: Record<string, unknown>;
+        }[];
+      };
+      expect(data.entries).toHaveLength(1);
+      const entry = data.entries?.[0];
+      expect(entry?.ref).toBe(MERGE_PROD_REF);
+      expect(entry?.sync.outcome).toBe("synced");
+      expect(entry?.verification).toMatchObject({ mode: "reuse", passed: true });
+      const syncedHead = entry?.sync.headAfter;
+      expect(typeof syncedHead).toBe("string");
+      if (typeof syncedHead !== "string") return;
+      expect(entry?.publication).toMatchObject({ outcome: "pushed", head: syncedHead });
+      expect(openGit(lanePath, ["rev-parse", "HEAD"])).toBe(syncedHead);
+      expect(openGit(remote, ["rev-parse", `refs/heads/${MERGE_PROD_BRANCH}`])).toBe(syncedHead);
+      const parents = openGit(lanePath, ["rev-list", "--parents", "-n", "1", "HEAD"]).split(" ");
+      expect(parents[1]).toBe(laneHeadBefore);
+      expect(parents[2]).toBe(movedBaseHead);
+      expect(
+        harness.transportCalls.filter(
+          (url) => url.includes("/pulls?") && url.includes("state=open"),
+        ),
+      ).toHaveLength(1);
+
+      const syncs = readDispatchLaneSyncs(harness.store);
+      expect(syncs.ok).toBe(true);
+      if (!syncs.ok) return;
+      expect(syncs.records).toHaveLength(1);
+      expect(syncs.records[0]).toMatchObject({
+        ref: MERGE_PROD_REF,
+        outcome: "synced",
+        trigger: "open-sync",
+        headAfter: syncedHead,
+      });
+      expect(syncs.records[0]?.iteration).toBeUndefined();
+      const pushes = readDispatchLanePushes(harness.store);
+      expect(pushes.ok).toBe(true);
+      if (!pushes.ok) return;
+      expect(pushes.records).toHaveLength(1);
+      expect(pushes.records[0]).toMatchObject({
+        ref: MERGE_PROD_REF,
+        branch: MERGE_PROD_BRANCH,
+        verdict: "pushed",
+        head: syncedHead,
+      });
+      const parsedEvents = parseCapsuleEvents(readFileSync(eventsFile, "utf8"));
+      expect(parsedEvents.ok).toBe(true);
+      if (!parsedEvents.ok) return;
+      const gateEvents = parsedEvents.events.filter((event) => event.kind === "gate.outcome");
+      expect(gateEvents.length).toBeGreaterThanOrEqual(2);
+      expect(gateEvents.at(-1)?.payload).toMatchObject({
+        gateSet: GATE_SET_FULL,
+        headSha: syncedHead,
+        tier: "full",
+        reusedFromSha: laneHeadBefore,
+      });
+
+      const transportsBeforeLaneSync = harness.transportCalls.length;
+      const laneRun = await harness.run(["sync", MERGE_PROD_REF, "--json"]);
+      expect(laneRun.exitCode, laneRun.stderr).toBe(0);
+      const laneData = envelopeOf(laneRun).data as {
+        readonly laneSync?: Record<string, unknown>;
+      };
+      expect(laneData.laneSync).toMatchObject({
+        outcome: "up-to-date",
+        consumed: false,
+        recorded: true,
+      });
+      expect(laneData.laneSync?.iteration).toBeUndefined();
+      expect(openGit(lanePath, ["rev-parse", "HEAD"])).toBe(syncedHead);
+      expect(openGit(remote, ["rev-parse", `refs/heads/${MERGE_PROD_BRANCH}`])).toBe(syncedHead);
+      expect(harness.transportCalls).toHaveLength(transportsBeforeLaneSync);
+      const syncsAfterLane = readDispatchLaneSyncs(harness.store);
+      expect(syncsAfterLane.ok).toBe(true);
+      if (!syncsAfterLane.ok) return;
+      expect(syncsAfterLane.records).toHaveLength(2);
+      expect(syncsAfterLane.records[1]?.outcome).toBe("up-to-date");
+      expect(syncsAfterLane.records[1]?.iteration).toBeUndefined();
+      const pushesAfterLane = readDispatchLanePushes(harness.store);
+      expect(pushesAfterLane.ok && pushesAfterLane.records).toHaveLength(1);
+      const eventsAfterLane = parseCapsuleEvents(readFileSync(eventsFile, "utf8"));
+      expect(eventsAfterLane.ok).toBe(true);
+      if (!eventsAfterLane.ok) return;
+      expect(eventsAfterLane.events.filter((event) => event.kind === "gate.outcome")).toHaveLength(
+        gateEvents.length,
+      );
+
+      const mover = join(harness.host.hostRoot, "gh541-next-base-mover");
+      openGit(harness.host.hostRoot, ["clone", "--quiet", remote, "gh541-next-base-mover"]);
+      openGit(mover, ["checkout", "--quiet", "main-tools"]);
+      writeFileSync(join(mover, "next-base.txt"), "next\n");
+      openGit(mover, ["add", "next-base.txt"]);
+      openGit(mover, ["commit", "--quiet", "-m", "feat: next landing"]);
+      openGit(mover, ["push", "--quiet", "origin", "main-tools"]);
+      const laneOwnedMerge = await harness.run(["sync", MERGE_PROD_REF, "--json"]);
+      expect(laneOwnedMerge.exitCode, laneOwnedMerge.stderr).toBe(0);
+      const laneOwnedData = envelopeOf(laneOwnedMerge).data as {
+        readonly laneSync?: Record<string, unknown>;
+      };
+      expect(laneOwnedData.laneSync).toMatchObject({
+        outcome: "synced",
+        consumed: true,
+        iteration: 1,
+      });
+      const finalSyncs = readDispatchLaneSyncs(harness.store);
+      expect(finalSyncs.ok).toBe(true);
+      if (!finalSyncs.ok) return;
+      expect(finalSyncs.records.at(-1)).toMatchObject({
+        ref: MERGE_PROD_REF,
+        outcome: "synced",
+        iteration: 1,
+      });
+      expect(finalSyncs.records.at(-1)?.trigger).toBeUndefined();
+      expect(guard.calls).toEqual([]);
+    } finally {
+      harness.dispose();
+      guard.restore();
+    }
+  });
+});
+
+describe("GH-541 TC-14 unlanded lane facts resolve in the lane worktree", () => {
+  test("a lane whose change folder exists only in its lane worktree syncs, reverifies and publishes from the main checkout", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createMergeProductionHarness({
+      label: "gh541-tc14-unlanded-lane",
+      configYaml: SYNC_CONFIG_YAML,
+    });
+    try {
+      const checkout = harness.checkout;
+      openGit(checkout, ["config", "user.name", "GH-541 fixture"]);
+      openGit(checkout, ["config", "user.email", "fixture@example.invalid"]);
+      openGit(checkout, ["branch", "-D", "fix/GH-293/duplicate"]);
+      // The invoking checkout stands at the base without the lane's change
+      // folder; the lane worktree alone carries the unlanded change folder.
+      openGit(checkout, ["checkout", "--detach", "main-tools"]);
+      const lanePath = join(harness.host.hostRoot, "gh541-tc14-lane-worktree");
+      const remote = join(harness.host.hostRoot, "gh541-tc14-remote.git");
+      openGit(harness.host.hostRoot, ["init", "--bare", "--quiet", remote]);
+      openGit(checkout, ["worktree", "add", "--quiet", lanePath, MERGE_PROD_BRANCH]);
+      expect(existsSync(join(checkout, CHANGE_FOLDER))).toBe(false);
+      expect(existsSync(join(lanePath, CHANGE_FOLDER, "chg-GH-293-pm-notes.yaml"))).toBe(true);
+      writeFileSync(join(lanePath, ".bun-version"), "1.4.4\n");
+      writeFileSync(
+        join(lanePath, "package.json"),
+        `${JSON.stringify({ name: "gh541-fixture", private: true, packageManager: "pnpm@10.0.0" })}\n`,
+      );
+      writeFileSync(join(lanePath, "pnpm-lock.yaml"), "lockfileVersion: 9.0\n");
+      openGit(lanePath, ["add", ".bun-version", "package.json", "pnpm-lock.yaml"]);
+      openGit(lanePath, ["commit", "--quiet", "-m", "chore: fixture toolchain pins"]);
+      const laneHeadBefore = openGit(lanePath, ["rev-parse", "HEAD"]);
+      openGit(checkout, ["remote", "set-url", "origin", remote]);
+      openGit(lanePath, ["push", "--quiet", "origin", `HEAD:refs/heads/${MERGE_PROD_BRANCH}`]);
+      openGit(checkout, [
+        "push",
+        "--quiet",
+        "origin",
+        "refs/heads/main-tools:refs/heads/main-tools",
+      ]);
+      const baseMover = join(harness.host.hostRoot, "gh541-tc14-base-mover");
+      openGit(checkout, ["worktree", "add", "--quiet", baseMover, "main-tools"]);
+      openGit(baseMover, ["commit", "--allow-empty", "--quiet", "-m", "feat: move base"]);
+      const movedBaseHead = openGit(baseMover, ["rev-parse", "HEAD"]);
+      openGit(baseMover, ["push", "--quiet", "origin", "main-tools"]);
+      openGit(checkout, ["worktree", "remove", baseMover]);
+      openGit(checkout, ["update-ref", "refs/remotes/origin/main-tools", movedBaseHead]);
+      const checkoutHeadBefore = openGit(checkout, ["rev-parse", "HEAD"]);
+
+      const seededLane = appendDispatchLane(harness.store, "gh541-seed-lane-tc14", {
+        schema: "delivery.dispatch.lane.v1",
+        ref: MERGE_PROD_REF,
+        repository: MERGE_PROD_REPOSITORY,
+        attemptId: "attempt-gh541",
+        sessionId: "ses-gh541",
+        harnessKind: "opencode",
+        owner: { processId: 4242, startedAt: "2026-11-18T09:00:00.000Z" },
+        iterationOrdinal: 1,
+        restartsConsumed: 0,
+        state: "active",
+        worktreePath: lanePath,
+        baseRef: "main-tools",
+        recordedAt: "2026-11-18T10:00:00.000Z",
+      });
+      expect(seededLane.ok).toBe(true);
+
+      const productTreeHash = productTreeIdentity({
+        entries: treeEntriesOf(lanePath, laneHeadBefore),
+        changeFolder: CHANGE_FOLDER,
+        changeRef: MERGE_PROD_REF,
+      }).digest;
+      const baseTreeHash = mergeBaseProductTreeIdentity({
+        entries: treeEntriesOf(lanePath, movedBaseHead),
+        changeFolder: CHANGE_FOLDER,
+        changeRef: MERGE_PROD_REF,
+      }).digest;
+      const manifest = JSON.parse(readFileSync(join(lanePath, "package.json"), "utf8")) as {
+        readonly packageManager: string;
+      };
+      const toolchainHash = toolchainIdentity({
+        bunVersion: readFileSync(join(lanePath, ".bun-version"), "utf8").trim(),
+        packageManager: manifest.packageManager,
+        lockfileSha: createHash("sha256")
+          .update(readFileSync(join(lanePath, "pnpm-lock.yaml")))
+          .digest("hex"),
+      }).digest;
+      const changeFolderPath = join(lanePath, CHANGE_FOLDER);
+      mkdirSync(changeFolderPath, { recursive: true });
+      const seedEvents = [
+        {
+          schemaId: "delivery.capsule.event.v3",
+          sequence: 1,
+          eventKey: "seed-gh541-opened",
+          workItemRef: MERGE_PROD_REF,
+          runId: "seed",
+          kind: "capsule.opened",
+          writer: "contract",
+          occurredAt: "2026-11-18T09:00:00.000Z",
+          payload: { contractVersion: "delivery.capsule.v1", workItemRef: MERGE_PROD_REF },
+        },
+        {
+          schemaId: "delivery.capsule.event.v3",
+          sequence: 2,
+          eventKey: "seed-gh541-gate",
+          workItemRef: MERGE_PROD_REF,
+          runId: "seed",
+          kind: "gate.outcome",
+          writer: "verify",
+          occurredAt: "2026-11-18T09:30:00.000Z",
+          payload: {
+            gateSet: GATE_SET_FULL,
+            headSha: laneHeadBefore,
+            gates: [{ gate: "fixture", verdict: "pass" }],
+            tier: "full",
+            productTreeHash,
+            baseTreeHash,
+            toolchainHash,
+          },
+        },
+      ];
+      const eventsFile = join(changeFolderPath, "events.jsonl");
+      writeFileSync(eventsFile, `${seedEvents.map((event) => JSON.stringify(event)).join("\n")}\n`);
+
+      harness.setReply((url) => {
+        if (url.includes("/pulls?") && url.includes("state=open")) {
+          return {
+            status: 200,
+            body: openBody(MERGE_PROD_BRANCH, laneHeadBefore),
+          };
+        }
+        return { status: 404, body: {} };
+      });
+
+      const openRun = await harness.run(["sync", "--open", "--json"]);
+      expect(openRun.exitCode, `${openRun.stdout}\n${openRun.stderr}`).toBe(0);
+      const data = envelopeOf(openRun).data as {
+        readonly entries?: readonly {
+          readonly ref: string;
+          readonly laneWorktreePath?: string;
+          readonly sync: Record<string, unknown>;
+          readonly verification: Record<string, unknown>;
+          readonly publication: Record<string, unknown>;
+        }[];
+      };
+      expect(data.entries).toHaveLength(1);
+      const entry = data.entries?.[0];
+      expect(entry?.ref).toBe(MERGE_PROD_REF);
+      expect(entry?.laneWorktreePath).toBe(lanePath);
+      expect(entry?.sync).toMatchObject({
+        outcome: "synced",
+        branch: MERGE_PROD_BRANCH,
+      });
+      const syncedHead = entry?.sync.headAfter;
+      expect(typeof syncedHead).toBe("string");
+      if (typeof syncedHead !== "string") return;
+      expect(entry?.verification).toMatchObject({ mode: "reuse", passed: true });
+      expect(entry?.publication).toMatchObject({ outcome: "pushed", head: syncedHead });
+
+      expect(openGit(lanePath, ["rev-parse", "HEAD"])).toBe(syncedHead);
+      const parents = openGit(lanePath, ["rev-list", "--parents", "-n", "1", "HEAD"]).split(" ");
+      expect(parents[1]).toBe(laneHeadBefore);
+      expect(parents[2]).toBe(movedBaseHead);
+      expect(openGit(remote, ["rev-parse", `refs/heads/${MERGE_PROD_BRANCH}`])).toBe(syncedHead);
+
+      const syncs = readDispatchLaneSyncs(harness.store);
+      expect(syncs.ok).toBe(true);
+      if (!syncs.ok) return;
+      expect(syncs.records).toHaveLength(1);
+      expect(syncs.records[0]).toMatchObject({
+        ref: MERGE_PROD_REF,
+        outcome: "synced",
+        branch: MERGE_PROD_BRANCH,
+        trigger: "open-sync",
+        headAfter: syncedHead,
+      });
+      expect(syncs.records[0]?.iteration).toBeUndefined();
+
+      const pushes = readDispatchLanePushes(harness.store);
+      expect(pushes.ok).toBe(true);
+      if (!pushes.ok) return;
+      expect(pushes.records).toHaveLength(1);
+      expect(pushes.records[0]).toMatchObject({
+        ref: MERGE_PROD_REF,
+        branch: MERGE_PROD_BRANCH,
+        verdict: "pushed",
+        head: syncedHead,
+      });
+
+      const parsedEvents = parseCapsuleEvents(readFileSync(eventsFile, "utf8"));
+      expect(parsedEvents.ok).toBe(true);
+      if (!parsedEvents.ok) return;
+      const gateEvents = parsedEvents.events.filter((event) => event.kind === "gate.outcome");
+      expect(gateEvents.length).toBeGreaterThanOrEqual(2);
+      expect(gateEvents.at(-1)?.payload).toMatchObject({
+        gateSet: GATE_SET_FULL,
+        headSha: syncedHead,
+        tier: "full",
+        reusedFromSha: laneHeadBefore,
+      });
+
+      // The invoking checkout stayed untouched: no lane facts were resolved
+      // from or written to it.
+      expect(existsSync(join(checkout, CHANGE_FOLDER))).toBe(false);
+      expect(openGit(checkout, ["rev-parse", "HEAD"])).toBe(checkoutHeadBefore);
+      expect(guard.calls).toEqual([]);
+    } finally {
+      harness.dispose();
+      guard.restore();
     }
   });
 });

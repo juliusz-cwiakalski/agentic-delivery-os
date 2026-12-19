@@ -513,8 +513,8 @@ const nextHandler = async (
       payload: workflowTransitionPayload({
         state: "preflight",
         operation: "reopen",
-        reason: `flag-confirmed:${reopen.confirmationEventKey}`,
-        finding: `flag-confirmed:${reopen.confirmationEventKey}`,
+        reason: `flag-confirmed:${reopen.confirmationEventKey.slice(0, 16)}`,
+        finding: `flag-confirmed:${reopen.confirmationEventKey.slice(0, 16)}`,
       }),
       references: { changeRef },
       meta: runtime.messageMeta?.() ?? messageMetaOf({ toolName: "", toolVersion: "0.0.0" }),

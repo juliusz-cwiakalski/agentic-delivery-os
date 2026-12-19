@@ -102,6 +102,7 @@ export const PRODUCTION_DEFAULTS = {
       { name: "HOME" },
       { name: "TMPDIR", optional: true },
       { name: "DELIVERY_WORK_PATH" },
+      { name: "GITHUB_TOKEN", credentialRef: "github-read" },
     ],
   },
   lane: {
@@ -116,6 +117,7 @@ export const PRODUCTION_DEFAULTS = {
     "ci-wait": LANE_DEFAULTS.ciWaitMs,
     // GH-426 DM-4: the resume-start bound, derived from LANE_DEFAULTS.
     "resume-start-bound": LANE_DEFAULTS.resumeStartBoundMs,
+    "provisioning-bound": LANE_DEFAULTS.provisioningBoundMs,
   },
   queue: {
     "lease-ttl": 90000,

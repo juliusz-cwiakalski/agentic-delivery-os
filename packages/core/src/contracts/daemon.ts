@@ -478,6 +478,8 @@ export type DaemonProcessPort = {
     readonly entry: string;
     readonly args: readonly string[];
     readonly environment: Readonly<Record<string, string>>;
+    /** The working directory the detached process resolves its scope in. */
+    readonly cwd?: string;
   }) => { readonly pid: number } | { readonly pid?: undefined; readonly code: string };
   readonly signal: (
     pid: number,

@@ -109,6 +109,11 @@
       "reason": "Pins the delivered persisted name(s) projectBoard through held-landing-budget-and-ci-waiver.acceptance.test.ts (zero-rename fence; persisted-name-pin)."
     },
     {
+      "path": "tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "Pins the delivered refusal wording `another project root` in the foreign-holder assertion regex (zero-rename fence; persisted-name-pin)."
+    },
+    {
       "path": "tests/acceptance/verification-evidence.acceptance.test.ts",
       "category": "persisted-name-pin",
       "reason": "Pins the delivered persisted name(s) parseProjectIdentityMarker, projectStateRoot through verification-evidence.acceptance.test.ts (zero-rename fence; persisted-name-pin)."

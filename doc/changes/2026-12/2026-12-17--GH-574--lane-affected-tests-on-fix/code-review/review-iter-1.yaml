@@ -1,0 +1,89 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-574
+branch: feat/GH-574/lane-affected-tests-on-fix
+status: PASS
+summary: >-
+  Local review round 1 of GH-574 at contract revision 34, base f7fbc020d, head
+  5a9701085. All five ACs are met: fixer.md, runner.md, the testing-strategy
+  rule, the lifecycle guide, both spec pages, the README, the regenerated
+  plugin and the five-package minor changeset state the post-fix affected
+  selection, last-green lookup, record contract, five fail-open conditions and
+  current quality-gates behavior; the workflow.ts late flag-confirmation fix
+  displays the first 16 hex while keeping full-key event-key derivation; and
+  the PH-04 audit confirms scripts/gate/**, .github/workflows/ci.yml and
+  packages/core/src/domain/workflow-state.ts are unchanged. Review ran all six
+  cited proof commands green (agent-role-conformance 27 pass, prompt-conformance
+  13 pass, contract-plugin-current 17 pass, doc-conformance 104 pass,
+  affected-select 11 pass, workflow-guard-completion 12 pass) and recorded
+  PROOF-07 candidate leg PASS (12/12, evidence
+  7a5aba522fe5ae3de10f48bd659ce991e8201d348fe2cf99d5f5133c32b1387d). All plan
+  phases and steps have step.done events and pm-notes phase evidence. Three
+  useful non-material findings are recorded: two pre-existing tooling defects
+  (RFIND-11 review guard reader conflation, RFIND-12 mutation cannot resolve a
+  test-backed proof) and RFIND-13 host-load test failures in untouched suites
+  (load average 16.9, p95 2571ms vs 2000ms budget, dispatch-parity timeout),
+  which the quality_gates fresh full record will settle; none fails the round.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 2
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: RFIND-11
+    severity: medium
+    confidence: high
+    category: process
+    location: packages/cli/src/production.ts:11194
+    message: >-
+      Pre-existing workflow guard conflates pre-code-reader and reviewer
+      verdicts: latestReviewRound folds every review.verdict event without
+      filtering the reader, so after the pre-code-reader round-2 pass
+      `jaiship workflow next GH-574` at state review advanced to gates without
+      a reviewer verdict. A ticket must be filed.
+    suggestion: >-
+      Make the review-state guard read only the reviewer seat's verdict (record
+      the reader in the payload or fold the eventKey reader) and file a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-12
+    severity: low
+    confidence: high
+    category: process
+    location: packages/core/src/domain/obligation-mutate.ts:218
+    message: >-
+      Pre-existing obligation mutate refuses a test-backed proof with
+      change.ref.unresolved "the obligation PROOF-07 cites no command; a
+      mutation needs one to run", while obligation run resolves the same proof
+      through proofs.tests to `bun test
+      tests/behaviour/workflow-guard-completion.test.ts` and records PASS. A
+      ticket must be filed.
+    suggestion: >-
+      Resolve obligation.test through the proofs.tests table in the mutation
+      path as obligation run does, and file a ticket for the tool defect.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-13
+    severity: low
+    confidence: high
+    category: environment
+    location: tests/checks/spend-join-performance.test.ts:18
+    message: >-
+      Under host load average ~16.9 the untouched TC-SPEND-011 fails p95
+      2571.28ms vs 2000ms budget and the untouched dispatch-parity TC-PARITY-003
+      times out at 60s (109s run); both reproduce in isolation, outside this
+      change's scope. The quality_gates state takes a fresh full record.
+    suggestion: >-
+      Take the fresh full quality-gates record under lower host load; optionally
+      file a ticket for the load-sensitive test thresholds.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-17T17:08:00Z
+next_step: PROCEED

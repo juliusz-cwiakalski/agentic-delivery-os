@@ -391,6 +391,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "createStateServiceEngine",
     "loadComposedStateServiceEngine",
     "loadVerifiedStateServiceEngine",
+    "stateServiceDigest",
     "stateServiceKeyFamily",
   ],
   "core/src/state/service/client.ts": [
@@ -503,6 +504,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/app/effects.ts": [
     "appendCommandReceipt",
+    "appendCommitEffectClose",
+    "appendCommitEffectStart",
     "appendOutboxEffect",
     "beginCommitEffect",
     "detectDaemonEffects",
@@ -725,7 +728,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "seatBindingVerificationView",
   ],
   "core/src/app/dispatch-lane-push.ts": ["runDispatchLanePush"],
-  "core/src/app/dispatch-lane-sync.ts": ["runLaneSync"],
+  "core/src/app/dispatch-lane-sync.ts": ["OPEN_SYNC_MAX_CANDIDATES", "runLaneSync", "runOpenSync"],
   "core/src/app/merge-held-landing.ts": [
     "deriveCiFailureEvidence",
     "evaluateHeldLanding",
@@ -1670,6 +1673,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "DISPATCH_LANE_SYNC_CAUSES",
     "DISPATCH_LANE_SYNC_KEY_PREFIX",
     "DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES",
+    "DISPATCH_LANE_SYNC_OPEN_SYNC_TRIGGER",
     "DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA",
     "DISPATCH_LANE_SYNC_RECORD_KIND",
     "DISPATCH_LANE_SYNC_RECORD_OUTCOMES",
@@ -2021,6 +2025,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "commandPolicyEnvironment",
     "createCommandPolicyRunner",
     "readCommandPolicyDeclaration",
+  ],
+  "adapters/src/host/command-telemetry-store.ts": [
+    "COMMAND_TELEMETRY_DIRECTORY",
+    "commandTelemetryDirectory",
+    "commandTelemetryFilePath",
+    "createNodeCommandTelemetryStore",
   ],
   "adapters/src/harness/opencode.ts": [
     "OPENCODE_CAPABILITIES",
@@ -2441,6 +2451,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "REVIEW_ROUND_DECISION_VERDICTS",
   ],
   "core/src/contracts/step.ts": [
+    "COMMAND_TELEMETRY_PARTS",
+    "COMMAND_TELEMETRY_SCHEMA_ID",
+    "STEP_DONE_FENCE_WAIT_MS",
+    "STEP_DONE_PART_BOUNDS_MS",
+    "STEP_DONE_TOTAL_BOUND_MS",
     "STEP_ID_PATTERN",
     "STEP_PHASE_PREFIX",
     "STEP_ROLES",
@@ -2589,6 +2604,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "citationParts",
     "deriveChangedLiterals",
     "deriveChangedLiteralsReport",
+    "recordedAdmissionDecision",
     "runPreflight",
     "typedBlockFactsOf",
   ],
@@ -3505,10 +3521,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/state/shard/dual-run.ts": ["compareShard", "dualRunReport"],
   "core/src/state/shard/composition.ts": ["createShardedStateStore"],
   "core/src/domain/step-state.ts": [
+    "buildCommandTelemetryRecord",
     "buildStepDoneEvent",
     "buildStepReopenEvent",
     "declaredStepIds",
     "doneCountOf",
+    "evaluateCommandTelemetryBreaches",
     "foldStepState",
     "isStepId",
     "phaseOfStep",
@@ -3909,7 +3927,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "cli/src/production-behind.ts": ["createBehindClosures"],
   "cli/src/output/push-text.ts": ["renderPushText"],
-  "cli/src/output/sync-text.ts": ["renderSyncText"],
+  "cli/src/output/sync-text.ts": ["renderOpenSyncText", "renderSyncText"],
   "cli/src/output/commit-text.ts": ["renderCommitHuman"],
   "cli/src/output/change-brief-text.ts": ["renderChangeBriefText"],
   "cli/src/output/context-text.ts": [

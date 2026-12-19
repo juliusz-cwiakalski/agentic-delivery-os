@@ -299,17 +299,18 @@ export const createPreflightHarness = (options: HarnessOptions = {}): PreflightH
         }),
   };
 
-  const command: PreflightCommandRuntime = {
-    preflight: runtime,
-    readHeadSha: async () => headOf(),
-    capsule: refuseCapsule ? refusingProducer : producer,
-  };
-
   const events = (): readonly CapsuleEvent[] => {
     const eventsFile = join(folder, "events.jsonl");
     if (!existsSync(eventsFile)) return [];
     const parsed = parseCapsuleEvents(readFileSync(eventsFile, "utf8"));
     return parsed.ok ? parsed.events : [];
+  };
+
+  const command: PreflightCommandRuntime = {
+    preflight: runtime,
+    readHeadSha: async () => headOf(),
+    readEvents: () => events(),
+    capsule: refuseCapsule ? refusingProducer : producer,
   };
 
   return {

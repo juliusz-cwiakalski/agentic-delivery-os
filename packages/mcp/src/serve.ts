@@ -47,10 +47,11 @@ import {
   deriveWorkflowShape,
   parseContractDocument,
   resolveCloneScope,
+  daemonScopeDigest,
   resolveOwnerHoldFact,
   type StateScopeRoots,
   stateScopeRoots,
-  stateServiceLockLive,
+  stateServiceAvailability,
   suiteMapReadOfDocument,
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
@@ -398,29 +399,57 @@ export const composeServeState = (facts: ServeStateFacts): ServeState => {
   };
   const serviceLockPath = `${roots.hostRoot}/${STATE_SERVICE_LOCK_NAME}`;
   const serviceSocketPath = `${roots.hostRoot}/${STATE_SERVICE_SOCKET_NAME}`;
-  const serviceLockLive =
-    stateServiceLockLive(createNodeServiceEdge(), serviceLockPath) !== undefined;
+  const serviceEdge = createNodeServiceEdge();
+  const availability = stateServiceAvailability(serviceEdge, serviceLockPath);
+  const lockRecord = availability.record;
+  const serviceLockLive = availability.live && lockRecord !== undefined;
+  const identified = availability.identified === true;
+  const ownScope = daemonScopeDigest(roots.projectRoot);
+  const servedRootOf = (record: NonNullable<typeof lockRecord>): "own" | "foreign" | "unknown" =>
+    record.scope === undefined ? "unknown" : record.scope === ownScope ? "own" : "foreign";
+  const servedRootPhrase = (root: "own" | "foreign" | "unknown"): string =>
+    root === "own"
+      ? "this root"
+      : root === "foreign"
+        ? "another project root"
+        : "an unidentified project root";
+  const lockServedRoot = lockRecord === undefined ? undefined : servedRootOf(lockRecord);
+  const unidentified = serviceLockLive && !identified;
+  const unidentifiedDetail =
+    lockRecord === undefined
+      ? undefined
+      : `the state service (pid ${lockRecord.pid}, build ${lockRecord.buildId}) holds a live ` +
+        `lock for ${servedRootPhrase(servedRootOf(lockRecord))}; its process identity cannot ` +
+        "be verified; confirm the holder with the host's process tools, stop it by its pid, " +
+        `or remove ${serviceLockPath} once it is gone`;
+  const identifiedDetail =
+    lockRecord === undefined
+      ? undefined
+      : `the state service (pid ${lockRecord.pid}, build ${lockRecord.buildId}) holds a live ` +
+        `lock for ${servedRootPhrase(servedRootOf(lockRecord))}; it did not answer on its ` +
+        "socket; run state service stop then retry";
   const serviceClientIdentity = {
     pid: process.pid,
     processStartMs: Math.max(0, Date.now() - Math.floor(process.uptime() * 1000)),
     buildId: SERVER_VERSION,
   };
-  const serviceTransport = serviceLockLive
-    ? (() => {
-        try {
-          return (
-            facts.serviceClientTransport?.() ??
-            createNodeServiceClientTransport({
-              root: roots.hostRoot,
-              socketPath: serviceSocketPath,
-              environment: facts.environment,
-            })
-          );
-        } catch {
-          return undefined;
-        }
-      })()
-    : undefined;
+  const serviceTransport =
+    serviceLockLive && identified && lockServedRoot !== "foreign"
+      ? (() => {
+          try {
+            return (
+              facts.serviceClientTransport?.() ??
+              createNodeServiceClientTransport({
+                root: roots.hostRoot,
+                socketPath: serviceSocketPath,
+                environment: facts.environment,
+              })
+            );
+          } catch {
+            return undefined;
+          }
+        })()
+      : undefined;
   const probe =
     serviceTransport === undefined
       ? undefined
@@ -429,11 +458,25 @@ export const composeServeState = (facts: ServeStateFacts): ServeState => {
           transport: serviceTransport,
           client: serviceClientIdentity,
         }).probe();
+  const servedRoot: "own" | "foreign" | "unknown" | undefined = unidentified
+    ? "unknown"
+    : probe !== undefined
+      ? probe.root === roots.projectRoot
+        ? "own"
+        : "foreign"
+      : lockServedRoot;
   const decision = decideStateServiceComposition({
     noService: false,
     lockLive: serviceLockLive,
     reachable: probe !== undefined && probe.root === roots.projectRoot,
+    ...(servedRoot === undefined ? {} : { servedRoot }),
   });
+  const unavailableDetail =
+    decision.kind !== "unavailable"
+      ? undefined
+      : unidentified
+        ? unidentifiedDetail
+        : identifiedDetail;
   const store: StateStorePort =
     decision.kind === "service" && serviceTransport !== undefined
       ? createStateServiceClient({
@@ -442,7 +485,7 @@ export const composeServeState = (facts: ServeStateFacts): ServeState => {
           client: serviceClientIdentity,
         })
       : decision.kind === "unavailable"
-        ? createUnavailableStateStore(storeIdentity)
+        ? createUnavailableStateStore(storeIdentity, unavailableDetail)
         : createStateStore(storeIdentity, productionStateOptions(createNodeStateEdge()));
   const warning = decision.kind === "file" ? decision.warning : undefined;
   const readOwnerHold = (): OwnerHoldFact => {

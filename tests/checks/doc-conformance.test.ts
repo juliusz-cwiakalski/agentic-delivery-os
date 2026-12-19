@@ -666,8 +666,8 @@ const IDENTITY_ROWS: readonly IdentityRow[] = [
     required: [
       "two executables",
       "exactly the declared five-site product-surface inventory, plus the one declared build-side site under `scripts/` registered with its own scan root",
-      "forty-two families",
-      "`message` (forty-first) and `evidence` (forty-second and last)",
+      "forty-three families",
+      "`message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last)",
       "one shared launcher composition",
       "The invoking bin's declared default working name",
       "`--print-install-path`",
@@ -949,8 +949,8 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "thirty-nine families",
     ],
     required: [
-      "forty-two families",
-      "`message` (forty-first) and `evidence` (forty-second and last)",
+      "forty-three families",
+      "`message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last)",
       "exactly the declared five-site product-surface inventory, plus the one declared build-side site under `scripts/` registered with its own scan root",
       "install.identity.not-owning",
       "compile-time constant",
@@ -2024,8 +2024,8 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "thirty-nine families",
     ],
     required: [
-      "forty-two families",
-      "`evidence` as the forty-second and last after `message`",
+      "forty-three families",
+      "`doctor` as the forty-third and last after `message`",
       "The `loop` family is the twenty-ninth prompt-required family, appended after `install`",
       "The `provider` family is the twenty-ninth prompt-required family, appended after `loop`",
       "the twenty-eighth prompt-required family",
@@ -2090,8 +2090,8 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "the twenty-sixth prompt-required `install` family",
     ],
     required: [
-      "forty-two-family prompt-required set",
-      "plus `message` and `evidence` last",
+      "forty-three-family prompt-required set",
+      "plus `message`, `evidence` and `doctor` last",
       "the twenty-eighth prompt-required `install` family",
     ],
   },
@@ -2112,9 +2112,9 @@ const GH350_PHASE8_ROWS: readonly GH350Row[] = [
       "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, `contract`, `preflight`, `sync`, `context`, `step`, `workflow` and `review`",
     ],
     required: [
-      "forty-two families",
-      "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, `contract`, `preflight`, `sync`, `context`, `step`, `workflow`, `review` and `obligation` — followed by `message` (forty-first) and `evidence` (forty-second and last)",
-      "followed by `message` (forty-first) and `evidence` (forty-second and last)",
+      "forty-three families",
+      "`supervise`, `products`, `clones`, `install`, `loop`, `provider`, `push`, `state`, `decisions`, `contract`, `preflight`, `sync`, `context`, `step`, `workflow`, `review` and `obligation` — followed by `message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last)",
+      "followed by `message` (forty-first), `evidence` (forty-second) and `doctor` (forty-third and last)",
     ],
   },
   {
@@ -4056,11 +4056,16 @@ const GH517_ROWS: readonly Gh517Row[] = [
   },
   {
     page: "doc/spec/features/feature-preflight.md",
-    stale: ["and again at admission to delivery"],
+    stale: [
+      "and again at admission to delivery",
+      "the `step done` admission guard keeps its own check",
+      "The first `step done` write keeps its admission guard.",
+      "the `step done` guard blocks or admits",
+    ],
     required: [
       "A completed preflight is durable",
       "never re-runs the check",
-      "the `step done` write keeps its declared admission guard",
+      "the `step done` write keeps its declared admission guard: an open step is admitted from the latest recorded `change.preflight.v1` gate outcome and never runs preflight or executes any cited command inline",
     ],
   },
   {
@@ -4952,6 +4957,236 @@ describe("GH-530 TC-08 the seven current-truth pages state the read recovery gui
 });
 
 /**
+ * GH-543 TC-09 — the current-truth reconciliation for the step done latency
+ * budget: six feature pages, two M6 reference pages and one guide state
+ * recorded-outcome admission and executor-attested evidence without inline
+ * cited commands or the old fresh guard, alreadyDone before admission, the
+ * eight-part delivery.command.telemetry.v1 split, bounds and breaches,
+ * commitlint 15000 ms, the 2500 ms per-batch fence wait, zero hook and signing
+ * durations, async commit telemetry and two-batch state closure, with no stale
+ * sentence denying them. A self-contained page-claim table in the GH-530 idiom.
+ */
+type Gh543Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH543_PAGES = [
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-commit-primitive.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-telemetry-v2.md",
+  "doc/spec/features/feature-command-policy.md",
+  "doc/spec/features/feature-preflight.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/step.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+  "doc/guides/change-lifecycle.md",
+] as const;
+
+const GH543_BOUNDARY =
+  "**Step done boundary.** Recorded-outcome admission executes no inline cited command execution; `alreadyDone` is checked before admission; rendered step verify verdicts are executor-attested with preflight, coder/step evidence, verify gates and the merge transaction backing verification; the eight-part `delivery.command.telemetry.v1` split reports bounds and breaches; commitlint keeps its 15000 ms default timeout; the 2500 ms per-batch fence wait bound (`STEP_DONE_FENCE_WAIT_MS`) sits within `stateWriteMs` 6000 ms; hooks and signing are bypassed with zero hook and signing bypass durations; commit telemetry is async; and two-batch state closure lands in at most two fenced `appendBatch` state writes with one tree read.";
+
+const GH543_SURFACES = [
+  GH543_BOUNDARY,
+  "`alreadyDone` is checked before admission",
+  "executor-attested",
+  "`delivery.command.telemetry.v1`",
+  "15000 ms",
+  "`STEP_DONE_FENCE_WAIT_MS` 2500 ms",
+  "zero hook and signing bypass durations",
+  "commit telemetry is async",
+  "two-batch state closure",
+] as const;
+
+const GH543_STALE = [
+  "the `step done` admission guard keeps its own check",
+  "The first `step done` write keeps its admission guard.",
+  "the `step done` guard blocks or admits",
+  "the `step done` admission guard blocks or admits",
+  "re-runs the cited commands",
+  "step done executes the cited commands inline",
+  "appends the `commit.telemetry` record synchronously",
+] as const;
+
+const GH543_ROWS: readonly Gh543Row[] = [
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      ...GH543_SURFACES,
+      "An open `step done` is admitted from the latest recorded `change.preflight.v1` `gate.outcome` in the capsule events and never runs preflight or executes any cited command inline.",
+      "One `step done` call returns an additive `data.telemetry` record under schema `delivery.command.telemetry.v1`",
+      "drained idempotently exactly once",
+    ],
+    stale: [...GH543_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-commit-primitive.md",
+    required: [
+      ...GH543_SURFACES,
+      "A `step done` commit passes `deferTelemetry: true`, so `runCommitAct` skips its synchronous `appendTelemetry`",
+      "Its admission reads the latest recorded `change.preflight.v1` gate outcome and executes no cited command inline",
+      "Step done also closes its commit effect in at most two fenced `appendBatch` state writes with one shared git tree read",
+    ],
+    stale: [...GH543_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      ...GH543_SURFACES,
+      "**Step done state closure and admission:**",
+      "Step done admission reads the latest recorded `change.preflight.v1` gate outcome and executes no cited command inline",
+      "`alreadyDone` is checked before admission, so a rerun performs no admission, commitlint, hook, signing or commit work.",
+    ],
+    stale: [...GH543_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-telemetry-v2.md",
+    required: [
+      ...GH543_SURFACES,
+      "A `step done` call emits its own host-local operational record",
+      "Step done admission itself reads the latest recorded `change.preflight.v1` gate outcome and executes no cited command inline",
+      "Step done defers commit telemetry to one async outbox intent drained idempotently",
+    ],
+    stale: [...GH543_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-command-policy.md",
+    required: [
+      ...GH543_SURFACES,
+      "`step done` admission does not run the command-policy runner or any cited command inline.",
+      "`alreadyDone: true` with `appended: false`",
+      "commit telemetry is deferred to one async outbox intent drained idempotently",
+    ],
+    stale: [...GH543_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-preflight.md",
+    required: [
+      ...GH543_SURFACES,
+      "**Step done admission reuses the recorded outcome.**",
+      "An open `step done` write consults that same recorded outcome through its admission guard without executing any cited command inline",
+      "Step done passes deferred commit telemetry, so one async outbox telemetry intent carries the `commit.telemetry` row and is drained idempotently",
+    ],
+    stale: [...GH543_STALE],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/step.md",
+    required: [
+      ...GH543_SURFACES,
+      "## Admission",
+      "## Command telemetry and commit closure",
+      "verify verdicts rendered into the landing commit are executor-attested:",
+    ],
+    stale: [...GH543_STALE],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    required: [
+      ...GH543_SURFACES,
+      "executor-attested and verification stays backed by the recorded preflight",
+      "The commitlint default timeout is 15000 ms",
+      "`alreadyDone` is checked before admission, so a done-step rerun returns",
+    ],
+    stale: [...GH543_STALE],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      ...GH543_SURFACES,
+      "**Step done admission and latency budget.**",
+      "An open `step done` is admitted from the latest recorded `change.preflight.v1` outcome without executing any cited command inline",
+      "Rendered step verify verdicts in the landing commit are executor-attested",
+    ],
+    stale: [...GH543_STALE],
+  },
+];
+
+export const gh543Violations = (
+  rows: readonly Gh543Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH543_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push(
+      "GH-543 page set is not the declared nine (six feature pages, two M6 reference pages and one guide)",
+    );
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    for (const phrase of row.stale) {
+      if (text.includes(phrase)) failures.push(`${row.page}: stale phrase present: ${phrase}`);
+    }
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`${row.page}: missing required phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-543 TC-09 the nine current-truth pages state the step done latency budget", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the nine declared pages carry every required phrase and no stale denial", () => {
+    expect(GH543_PAGES.length).toBe(9);
+    expect(gh543Violations(GH543_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact: six feature pages, two M6 reference pages and one guide", () => {
+    const failures = gh543Violations(GH543_ROWS.slice(0, 8), pageText).join("\n");
+    expect(failures).toContain(
+      "GH-543 page set is not the declared nine (six feature pages, two M6 reference pages and one guide)",
+    );
+  });
+
+  test("the stale arms are non-vacuous: injecting a retired sentence fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH543_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh543Violations(GH543_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every required arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH543_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? original.split(phrase).join("") : pageText(page);
+        const found = gh543Violations(GH543_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
+/**
  * GH-467 TC-05 — the three current-truth pages state the twenty-five-job set,
  * the full eighteen-job ts-* enumeration including ts-namespace-tree and
  * ts-retired-checks, and the new job's direct check invocation, with no stale
@@ -5539,6 +5774,481 @@ describe("GH-549 TC-DOCREC-005 the current truth states the recorded-lane resume
     expect(normalized).toContain("fresh-dispatch refusal");
     expect(normalized).toContain("queue.sync-budget-exhausted");
     expect(normalized).toContain("`lane:<ref>; iteration:<n>`");
+  });
+});
+
+// --- GH-541: landing-tail open-sync, lane environment, and non-lane peak parking ---
+
+type Gh541Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH541_PAGES = [
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-queue-ready.md",
+  "doc/spec/features/feature-resident-daemon.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/features/feature-peak-pausing.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-agents-and-commands.md",
+  "doc/spec/features/feature-merge-verify-deploy.md",
+  "doc/spec/features/feature-cli-entrypoint.md",
+  "doc/spec/features/feature-coordinator-supervision.md",
+  "doc/spec/features/feature-loop-supervision.md",
+  "doc/spec/features/feature-provider-profiles.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/guides/onboarding-existing-project.md",
+  "doc/planning/oss-tooling/milestones/m4/commands/sync.md",
+  "doc/quality/test-specs/test-spec-dispatch-engine.md",
+  "doc/quality/test-specs/test-spec-coordinator-supervision.md",
+  "doc/quality/test-specs/test-spec-loop-supervision.md",
+  "doc/templates/blueprints/pr-instructions--github-mcp.md",
+  "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md",
+  ".opencode/README.md",
+] as const;
+
+/**
+ * GH-541 adopter token-row phrases carry the canary's closed placeholder token
+ * and restore the exact documented environment reference at runtime, so the
+ * credential-shaped positive control never enters the committed test file.
+ */
+const DOCUMENTED_GITHUB_TOKEN_REFERENCE = "{env:GITHUB_TOKEN}";
+const restoreDocumentedEnvReference = (phrase: string): string =>
+  phrase.replace("<YOUR_KEY>", DOCUMENTED_GITHUB_TOKEN_REFERENCE);
+
+const GH541_ROWS: readonly Gh541Row[] = [
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "The prompt-required `sync --open` command is the one typed post-landing re-sync",
+      "`OPEN_SYNC_MAX_CANDIDATES`",
+      "separate engine re-sync budget",
+      'carries `trigger: "open-sync"` and omits `iteration`',
+      "repeated landings re-sync the same open lane",
+      "Each candidate lane's branch declaration, change folder, plan/contract lookup and gate-run capsule resolve from its recorded lane worktree",
+      "only a verified synced head is published by calling the delivered lane push use case",
+      "the tail legitimately takes its no-work arm",
+      "a lane-owned merge records `iteration: 1`",
+      "The dispatch admission `opencode --version` probe builds its environment from the same `harnessEnvironmentEntries(settings)` entries",
+      "fails closed `config.credential.missing` before admission when the token is absent",
+      "is refused `input.value.rejected` at exit `1`",
+      "`source` or `.` followed by an optional quoted path whose basename is `env.sh`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-scheduling-engine.md",
+    required: [
+      "The engine open-sync budget is separate",
+      'trigger: "open-sync"',
+      "read only records carrying `iteration`",
+      "repeated landings can re-sync the same open lane",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-queue-ready.md",
+    required: [
+      'An engine open-sync record carries the additive optional `trigger: "open-sync"` and no `iteration`',
+      "repeated landings re-sync the same open lane",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-resident-daemon.md",
+    required: [
+      'A `sync --open` engine re-sync record carries the additive optional `trigger: "open-sync"` and no `iteration`',
+      "daemon claims stay fresh",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: [
+      "The `sync --open` data-bearing answer adds no error row or exit class",
+      "reuses `input.value.rejected` at exit `1`",
+      "additive optional `trigger` member",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-peak-pausing.md",
+    required: [
+      "pre-spawn clearance",
+      "sessionPeakDelay",
+      "peakWindowOpenAt",
+      "This parking is pre-spawn only",
+      "an already-running non-lane session is not watched, parked, or recorded",
+      "The lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    required: [
+      'credential entry `{name: "GITHUB_TOKEN", credentialRef: "github-read"}`',
+      "honouring a declared `github.credential.sourceKey`",
+      "absolute `TMPDIR`",
+      "creating that directory mode `0700`",
+      "the probe carries the declared credential entry, not a credential-free minimal declaration",
+      "resolves the declared `github-read` credential as `GITHUB_TOKEN`",
+      "fails closed `config.credential.missing` before admission",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      '`{ name: "GITHUB_TOKEN", credentialRef: "github-read" }`',
+      "honouring a declared `github.credential.sourceKey`",
+      "absolute `TMPDIR` beside `PATH`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-agents-and-commands.md",
+    required: [
+      "the env-file prefix `source *` and `. *`",
+      "`git fetch*`",
+      "no broad `source`/`resource` substring deny",
+      "a PM lifecycle command whose summary, reason or note argument carries `source ` or `resource ` stays allowed",
+      "the body shell-policy help names the refused prefixes",
+      "`jaiship sync --open` verifies each synced open-lane head",
+      'its records carry `trigger: "open-sync"` and no `iteration`',
+      "The CEO coordinated iteration invokes `jaiship sync --open` after each `jaiship merge`",
+      "`merge` stays byte-identical",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-merge-verify-deploy.md",
+    required: [
+      "post-landing `jaiship sync --open` re-sync",
+      "`merge` stays byte-identical",
+      "performs no fetch or push",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-cli-entrypoint.md",
+    required: [
+      "the `sync --open` form takes no positional and no `--check`",
+      "exit `0` only when every entry is green and exit `1` otherwise",
+      "open-lane candidate and publication wiring",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-coordinator-supervision.md",
+    required: [
+      "pre-spawn peak clearance",
+      "`provider.profiles.preferenceChain.base`",
+      "`sessionPeakDelay`",
+      "This parking is pre-spawn only",
+      "an already-running non-lane session is not watched, parked, or recorded",
+      "the lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-loop-supervision.md",
+    required: [
+      "same pre-spawn peak clearance",
+      "`sessionPeakDelay`",
+      "pre-spawn only",
+      "an already-running non-lane session is not watched or parked",
+      "the lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-provider-profiles.md",
+    required: [
+      "Coordinator and loop session spawn and resume read the configured base profile",
+      "not through a resolve that refuses an open-window profile",
+      "pre-spawn only",
+    ],
+  },
+  {
+    page: "doc/guides/engine-first-operations.md",
+    required: [
+      "`jaiship sync --open` is the one typed post-landing re-sync",
+      "separate engine re-sync budget",
+      '`trigger: "open-sync"` and no `iteration`',
+      "publishes every verified synced head through the delivered lane push use case",
+      "the lane tail's no-work arm legitimately runs no gate, push or CI read",
+      "Lane sessions receive the declared `github-read` credential as `GITHUB_TOKEN` plus an absolute `TMPDIR` and `PATH`",
+      "refused `input.value.rejected` before any runtime call",
+      "the PM seat denies `source *`, `. *` and `git fetch*` with refused-prefix help",
+      "This parking is pre-spawn only",
+      "the lane-only in-flight residual does not cover outside-lane sessions",
+      "exits `0` only when every entry is `synced`, `up-to-date` or `skipped`",
+    ],
+  },
+  {
+    page: "doc/guides/onboarding-existing-project.md",
+    required: [
+      restoreDocumentedEnvReference('"GITHUB_PERSONAL_ACCESS_TOKEN": "<YOUR_KEY>"'),
+      "shipped harness environment delivers the declared `github-read` credential as `GITHUB_TOKEN`",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m4/commands/sync.md",
+    required: [
+      "<binary> sync --open",
+      "takes no positional reference and no value",
+      "OPEN_SYNC_MAX_CANDIDATES",
+      'trigger: "open-sync"',
+      "no-lane-worktree",
+      "data-bearing with `entries`",
+      "exit `0` only when every entry is `synced`, `up-to-date` or `skipped`",
+      "no-work arm",
+      "delivered lane push use case",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-dispatch-engine.md",
+    required: [
+      "GH-541 contracts under test",
+      "`sync --open` grammar",
+      "engine re-sync mode of `runLaneSync`",
+      'additive optional `trigger: "open-sync"` and no `iteration`',
+      "`OPEN_SYNC_MAX_CANDIDATES` 100",
+      "verified-head publication through the delivered lane push use case",
+      "dispatch admission `opencode --version` probe credential resolution and fail-closed `config.credential.missing`",
+      "`--resume-prompt` shell-source `env.sh` refusal",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-coordinator-supervision.md",
+    required: [
+      "Outside-lane peak clearance (GH-541)",
+      "sessionPeakDelay",
+      "pre-spawn only",
+      "already-running non-lane session is not watched or parked",
+      "lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-loop-supervision.md",
+    required: [
+      "Outside-lane peak clearance (GH-541)",
+      "sessionPeakDelay",
+      "pre-spawn only",
+      "already-running non-lane session is not watched or parked",
+      "lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/templates/blueprints/pr-instructions--github-mcp.md",
+    required: [
+      restoreDocumentedEnvReference('"GITHUB_PERSONAL_ACCESS_TOKEN": "<YOUR_KEY>"'),
+      "Set the `GITHUB_TOKEN` environment variable",
+      "The shipped harness environment delivers the declared `github-read` credential as `GITHUB_TOKEN`",
+    ],
+  },
+  {
+    page: "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md",
+    required: [
+      "Amended by GH-541 (DEC-07)",
+      "a separate engine re-sync budget governs `jaiship sync --open`",
+      "GH-541 calls this trigger",
+      "The interim spend bound is re-decided as two budgets",
+      "Made in place as a decision act authored by `@decision-advisor`",
+      "No new decision record is created",
+      "published through the delivered lane push use case with one `dispatch.lane-push` record",
+      "which keeps the tail's `consumed: false` no-work arm honest",
+      "**A-1: The separate engine budget.**",
+      "**A-2: The additive optional `trigger` member.**",
+      "**A-3: Verified-head publication.**",
+      "**A-4: The tail split.**",
+      "**A-5: The revisit trigger, called.**",
+      "the immutability rule binds Accepted records and this record is Proposed",
+      "Accepted-risk exception on C-12",
+    ],
+  },
+  {
+    page: ".opencode/README.md",
+    required: [
+      "the `source`/`.` env-file prefix (`source *`, `. *`)",
+      "`git fetch*`",
+      "its body help names the refused prefixes",
+      "no broad `source`/`resource` substring deny",
+      "lifecycle command arguments carrying `source ` or `resource ` stay allowed",
+      "role boundary, not a sandbox",
+    ],
+  },
+];
+
+const GH541_LANE_ONLY_PEAK_OVERCLAIMS: readonly RegExp[] = [
+  /lane-only (?:in-flight )?residual covers (?:outside|non-lane)/i,
+  /in-flight residual covers outside-lane sessions/i,
+  /already-running non-lane session is parked/i,
+  /in-flight (?:watch|residual) covers (?:outside-lane|non-lane) sessions/i,
+];
+
+export const gh541Violations = (
+  rows: readonly Gh541Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH541_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-541 page set is not the declared twenty-three");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-541 TC-13 the current truth states open-sync, lane environment, and pre-spawn non-lane parking", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the twenty-three declared pages are reconciled in both directions", () => {
+    expect(gh541Violations(GH541_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh541Violations(GH541_ROWS.slice(0, 22), pageText).join("\n")).toContain(
+      "is not the declared twenty-three",
+    );
+    const failures: string[] = [];
+    for (const row of GH541_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh541Violations(GH541_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("no declared page claims the lane-only residual covers outside-lane sessions", () => {
+    for (const page of GH541_PAGES) {
+      const text = read(page);
+      for (const pattern of GH541_LANE_ONLY_PEAK_OVERCLAIMS) {
+        expect(text, `${page}: ${pattern}`).not.toMatch(pattern);
+      }
+    }
+  });
+
+  test("retired probe and adopter-credential claims are absent", () => {
+    expect(read("doc/spec/features/feature-harness-adapters.md")).not.toContain(
+      "keep the delivered minimal declaration",
+    );
+    expect(read("doc/guides/onboarding-existing-project.md")).not.toContain("GITHUB_API_TOKEN");
+    expect(read("doc/templates/blueprints/pr-instructions--github-mcp.md")).not.toContain(
+      "GITHUB_API_TOKEN",
+    );
+    expect(read("doc/spec/features/feature-cli-entrypoint.md")).not.toContain(
+      "Its single verb takes exactly one positional work-item reference and the one `--check` value flag",
+    );
+  });
+
+  test("the lockstep five-package minor changeset records rollback plan and GITHUB_TOKEN migration", () => {
+    const path = ".changeset/gh-541-landing-tail-resync-lane-env-peak-policy-minor.md";
+    expect(existsSync(join(ROOT, path)), path).toBe(true);
+    const text = read(path);
+    for (const pkg of [
+      "@delivery-os/core",
+      "@delivery-os/adapters",
+      "@delivery-os/cli",
+      "@delivery-os/mcp",
+      "@delivery-os/opencode",
+    ]) {
+      expect(text, pkg).toContain(`"${pkg}": minor`);
+    }
+    const normalized = flatDocText(text);
+    expect(normalized).toContain('trigger: "open-sync"');
+    expect(normalized).toContain("Rollback plan");
+    expect(normalized).toContain("Set `GITHUB_TOKEN` instead of `GITHUB_API_TOKEN`");
+    expect(normalized).toContain("github-read");
+  });
+});
+
+const expectGh571DocPhrases = (
+  page: string,
+  required: readonly string[],
+  stale: readonly string[] = [],
+): void => {
+  const normalized = flatDocText(read(page));
+  for (const phrase of required) {
+    expect(normalized, `${page}: ${phrase}`).toContain(flatDocText(phrase));
+  }
+  for (const phrase of stale) {
+    expect(normalized, `${page}: stale ${phrase}`).not.toContain(flatDocText(phrase));
+  }
+};
+
+describe("GH-571 TC-DOCREC-006 the current truth states the per-child-step provisioning bound and refusal contract", () => {
+  test("feature-dispatch-engine.md pins the key, per-child-step worst case, elapsed, timedOut-gated retry and lease-ttl guidance", () => {
+    expectGh571DocPhrases(
+      "doc/spec/features/feature-dispatch-engine.md",
+      [
+        "`lane.provisioning-bound` (integer milliseconds greater than `0`, default `120 000` ms; the shipped default is `120000`)",
+        "The one resolved bound is applied per child step: it is the per-child-step bound for both install and build children rather than one bound per attempt, so the default worst case is about 2 x bound plus worktree add (~240 s default)",
+        "| Worktree provisioning child timeout | `lane.provisioning-bound` (integer milliseconds greater than `0`, default `120000` ms / `120 000` ms), applied as the per-child-step bound for both install and build children; default worst case about 2 x bound plus worktree add (~240 s default) |",
+        "the elapsed time (`elapsed <elapsedMs> ms`, measured on the injected composition clock `nowMs()` from the start of the fresh provisioning attempt)",
+        "a retry path naming re-running `jaiship dispatch <ref>`",
+        "The advice to raise `lane.provisioning-bound` is timedOut-gated: it appears only when the child's `ran.timedOut` is true and is omitted for a non-timeout exit failure.",
+        "The lane lease is claimed before provisioning and is not renewed between claim and the first post-spawn wake",
+        "Operators must set `queue.lease-ttl` above that provisioning worst case",
+        "A lease renewal after fresh provisioning is recorded as a proposed follow-up only, with no ticket created in this change; core dispatch lease behaviour is unchanged and `packages/core/src/app/dispatch.ts` stays unchanged.",
+      ],
+      [
+        "each bounded at 30 000 ms",
+        "30 000 ms per install and build child",
+        "fixed 30 000 ms",
+        "CLOSEOUT_OPERATION_TIMEOUT_MS",
+      ],
+    );
+  });
+
+  test("feature-config-layer.md lists the eleventh lane key, its default and both config.value.invalid paths", () => {
+    expectGh571DocPhrases("doc/spec/features/feature-config-layer.md", [
+      "resume-start bound, and the fresh-lane provisioning bound as policy data. All eleven keys are policy-as-data.",
+      "| `lane.provisioning-bound` | integer milliseconds | `120000` |",
+      "The per-child-step bound applied to each fresh lane worktree provisioning child — the lockfile install and the workspace gate build — so the bound is per child step, not per attempt, with a default worst case of about 2 x bound plus worktree add (~240 s).",
+      "an integer-domain violation (zero, negative, or non-integer) is `config.value.invalid` naming `lane.provisioning-bound`",
+      "a non-number value such as the string `'120000'` is refused at the configuration schema layer as `config.value.invalid` without a leaf key (branch-named)",
+      "`lane.provisioning-bound` (default `120000` ms) as the per-child-step bound applied to each fresh lane provisioning child (the install and the build)",
+    ]);
+  });
+
+  test("feature-doctor.md keeps the doctor configuration key, check and hint surface unchanged", () => {
+    expectGh571DocPhrases("doc/spec/features/feature-doctor.md", [
+      "Doctor adds no configuration key and no doctor configuration branch.",
+      "The `lane.provisioning-bound` lane key adds no doctor configuration key, check, or hint; doctor's tolerant configuration read and its five checks stay unchanged.",
+    ]);
+  });
+
+  test("test-spec-dispatch-engine.md carries the GH-571 provisioning-bound and config cases", () => {
+    expectGh571DocPhrases("doc/quality/test-specs/test-spec-dispatch-engine.md", [
+      "GH-571 contracts under test: the declared `lane.provisioning-bound` lane key (integer milliseconds greater than `0`, shipped default `120000` ms, exposed as `LaneSettings.provisioningBoundMs`",
+      "integer-domain violations refused `config.value.invalid` naming the key while a non-number string value is refused at the schema layer as `config.value.invalid` without a leaf key, branch-named",
+      "the production-composition provisioning bound applied per child step to both the install-dependencies and build-gate-prerequisites spawn timeouts with default worst case about 2 x bound plus worktree add (~240 s default)",
+      "the `worktree-provision-refused` detail reporting the applied bound, injected-clock elapsed time (`elapsed <elapsedMs> ms`) and a retry path naming `jaiship dispatch <ref>` whose raise-`lane.provisioning-bound` advice is timedOut-gated (present only when `ran.timedOut` is true and omitted for a non-timeout exit failure)",
+      "with rollback, the error identity, core dispatch lease behaviour and `CLOSEOUT_OPERATION_TIMEOUT_MS` unchanged",
+      "GH-571 adds to these suites:",
+      "`tests/behaviour/dispatch-worktree-lifecycle.test.ts` (AC-01, AC-02, AC-03, AC-04) — the production-composition provisioning-bound cases",
+      "a fresh lane build simulated at 35000 ms succeeds under the default 120000 ms `lane.provisioning-bound`",
+      "`tests/checks/config-default-positions.test.ts` (AC-02) — the resolved-configuration cases",
+      "an absent `lane.provisioning-bound` resolves `provisioningBoundMs` 120000 with defaults origin",
+      "the string `'120000'` is refused at the schema layer as `config.value.invalid` without a leaf key",
+      "`tests/checks/doc-conformance.test.ts` (AC-06) — the GH-571 statements on the dispatch engine, configuration layer and doctor pages and this test spec.",
+    ]);
   });
 });
 
@@ -6564,5 +7274,291 @@ describe("GH-545 the reconciled pages state the group-store fence and clear-obse
       }
     }
     expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-576 TC-08 — the four sync documents state the front-matter resolution
+ * rule, isolation, resolved/resolvedTotal (including zero-fit), unchanged
+ * conflicted behaviour and the failed merge-failed arm, and unchanged outcome
+ * vocabulary, grammar, exits and MERGE_GIT_OPERATIONS; the glossary row names
+ * the two additive members; TDR-0080 D5/D7 carry the amendment; the five
+ * fixed-group packages sit at minor in the lockstep changeset.
+ */
+type Gh576Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH576_PAGES = [
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/planning/oss-tooling/milestones/m4/commands/sync.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/quality/test-specs/test-spec-dispatch-engine.md",
+] as const;
+
+const GH576_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH576_CHANGESET = ".changeset/gh-576-sync-resolve-front-matter-conflict-minor.md";
+
+const GH576_ROWS: readonly Gh576Row[] = [
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "-c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>",
+      "Additive fields present exactly when the outcome is `synced` and a front-matter conflict was resolved by rule",
+      "The zero-fit form is `resolved: []` with `resolvedTotal >= 1`.",
+      "Every other conflict — any conflict on another line of the same document, in another conflicted file, a markerless or modify/delete path, a `diff3` `|||||||` section or another unrecognised marker shape, an unreadable or over-1048576-byte conflicted file, a multiline list, or a malformed date or non-work-item `related_changes` entry — fails resolution and stays `conflicted`",
+      "reports the existing `failed` arm with code `merge-failed` (never `conflicted`), restoring head and clean tree on the abort path.",
+      "The record outcome vocabulary, command grammar, exit projection, and `MERGE_GIT_OPERATIONS` union stay unchanged",
+      "both sides carry equal line counts and at least one line, paired by index",
+      "Identical pair lines (including identical intervening context lines inside a folded multi-line hunk, such as `owners`/`summary`/`links`) are preserved verbatim",
+      "with at most one differing pair per key per file and at least one recognized differing pair per conflicted file",
+      "a missing, unreadable, over-cap, or non-UTF-8 file (one whose UTF-8 decode/re-encode does not reproduce the read bytes) fails resolution",
+      "a resolvable hunk at EOF whose source lacked a trailing newline is written ending with one newline (a documented normalization)",
+      "git -c commit.cleanup=strip commit --no-edit",
+      "stripping git's `# Conflicts:` and `#\\t<path>` comment lines so the merge commit message carries only git's generated merge subject",
+      "a markerless or modify/delete path or a file with zero recognized differing pairs",
+      "a surplus marker line inside a hunk side; unequal hunk side line counts or an empty side",
+      "a repeated differing pair for the same key in one file (a second hunk or pair)",
+      "a multiline list or non-key differing line",
+      "the additive `resolved`/`resolvedTotal` fields",
+      "the human answer renders `resolved=<path>:<line>+<line>;...` only when `resolved` is non-empty and `resolvedTotal=<n>` whenever present (including the zero-fit form)",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m4/commands/sync.md",
+    required: [
+      "-c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>",
+      "`resolved` and `resolvedTotal` are additive fields present exactly when the outcome is `synced` and a front-matter conflict was resolved by rule",
+      "the zero-fit form is `resolved: []` with `resolvedTotal >= 1`",
+      "Every other conflict — another hunk line, another conflicted file, a markerless or modify/delete path, a `diff3` `|||||||` section or unrecognised marker shape, an unreadable or over-1048576-byte conflicted file, a multiline list, or a malformed date or non-work-item `related_changes` entry — stays `conflicted`",
+      "runs `git merge --abort` once and reports the existing `failed` arm with code `merge-failed` (never `conflicted`), restoring head and clean tree.",
+      "The outcome vocabulary, command grammar, exit projection, and `MERGE_GIT_OPERATIONS` union stay unchanged",
+      "no new verb, flag, CLI error identity, error-table row, or exit value is added.",
+      "must be strict UTF-8 (a decode/re-encode mismatch fails)",
+      "parsed line-wise with equal-length sides paired by index",
+      "Identical pair lines (including identical intervening context lines inside a folded multi-line hunk) are preserved verbatim",
+      "with leading indentation preserved, at least one recognized differing pair per conflicted file, and at most one differing pair per key",
+      "only differing pair lines are replaced, preserving every other byte (BOM, line endings, trailing newline, indentation) except that a resolvable hunk at EOF whose source lacked a trailing newline ends the file with one newline",
+      "git -c commit.cleanup=strip commit --no-edit",
+      "whose message carries only git's generated merge subject with no `# Conflicts:` or `#\\t<path>` commentary",
+      "a markerless/modify-delete path or zero recognized differing pairs",
+      "a surplus marker line inside a hunk side; unequal hunk side line counts or an empty side",
+      "a repeated differing pair for the same key (a second hunk or pair)",
+      "a multiline list or non-key differing line",
+      "A resolved merge reports outcome `synced` and exits `0`, and its two-parent merge commit carries only git's generated merge subject with no `# Conflicts:` commentary.",
+      "the additive `resolved` entries and `resolvedTotal`",
+    ],
+  },
+  {
+    page: "doc/guides/engine-first-operations.md",
+    required: [
+      "-c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>",
+      "fields present exactly when a resolution occurred (absent on a clean merge and on every other outcome)",
+      "the zero-fit form is `resolved: []` with `resolvedTotal >= 1`.",
+      "Any other conflict — another hunk line, another conflicted file, a markerless or modify/delete path, a `diff3` section or unrecognised marker shape, an unreadable or over-1048576-byte conflicted file, a multiline list, or a malformed date or non-work-item entry — stays `conflicted`",
+      "reports the existing `failed` arm with code `merge-failed`, never `conflicted`, restoring head and clean tree.",
+      "the outcome vocabulary, grammar, and exit projection are unchanged.",
+      "The `MERGE_GIT_OPERATIONS` union is unchanged",
+      "strict UTF-8 (UTF-8 decode/re-encode reproduces the read bytes)",
+      "parsed line-wise (equal-length sides paired by index)",
+      "identical pair lines, including identical intervening lines inside folded multi-line hunks, are preserved verbatim",
+      "with at least one recognized differing pair per conflicted file and at most one differing pair per key",
+      "a resolvable hunk at EOF whose source lacked a trailing newline ends the file with one newline",
+      "git -c commit.cleanup=strip commit --no-edit",
+      "carrying only git's generated merge subject with no `# Conflicts:` or `#\\t<path>` commentary",
+      "a markerless/modify-delete path or zero recognized differing pairs",
+      "a surplus marker line inside a hunk side; unequal hunk sides or an empty side",
+      "a repeated differing pair for the same key (a second hunk or pair)",
+      "a multiline list or non-key differing line",
+      "an unreadable, over-1048576-byte, or non-UTF-8 file",
+      "additive `resolved`/`resolvedTotal` fields present exactly when a resolution occurred",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-dispatch-engine.md",
+    required: [
+      "fixed-argv `-c rerere.enabled=false -c merge.conflictStyle=merge`",
+      "for GH-576 the additive `resolved`/`resolvedTotal` fields accepted only on a synced resolved record",
+      "the zero-entry form `resolved: []` only with `resolvedTotal >= 1`",
+      "including the zero-fit form `resolved: []` with `resolvedTotal >= 1`",
+      "the human answer naming `resolved=...` or omitting it when `resolved` is empty, and a clean synced merge carrying neither field.",
+      "fail-closed `conflicted` with merge aborted and tree untouched for a third hunk, another conflicted file, markerless/modify-delete, `diff3`/unrecognised markers, oversized/unreadable files, malformed dates and non-work-item entries",
+      "returning `failed` with code `merge-failed` after one abort with head and tree restored",
+      "The GH-576 doc-conformance assertions pin the reconciled feature, guide, sync reference, glossary row, test-spec, and TDR-0080 D5/D7 statements together with the unchanged outcome vocabulary, CLI grammar, exit projection, `MERGE_GIT_OPERATIONS` union, and five-package minor changeset.",
+      "repo-shaped single-line, adjacent-key multi-line, folded multi-line and two-hunk fixtures with identical intervening lines preserved verbatim",
+      "the declared parser fault set (a marker-like line outside a hunk, missing or unterminated markers, a `diff3` `|||||||` section, a surplus marker line inside a hunk side, unequal hunk sides or an empty side, a same-key second hunk or repeated differing pair, a differing non-key pair inside a folded hunk, a multiline list, and a non-UTF-8 file)",
+      "EOF hunk without trailing newline normalizing to one newline with other bytes preserved",
+      "the cleaned merge commit message carrying only git's merge subject with no `# Conflicts:` commentary",
+      "Those pins also cover the line-wise differing-pair rule, the parser fault set, strict UTF-8 and EOF newline normalization, and the cleaned merge commit message.",
+    ],
+  },
+];
+
+export const gh576Violations = (
+  rows: readonly Gh576Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH576_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-576 page set is not the declared four sync documents");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh576ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH576_CHANGESET}`];
+  const parts = changesetText.split(/^---$/m);
+  const frontmatter = parts[1] ?? "";
+  const parsed = parseYaml(frontmatter) as Record<string, unknown>;
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH576_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH576_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  return failures;
+};
+
+describe("GH-576 TC-08 the current truth states front-matter resolution and the release boundary", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the four declared sync documents state the rule, isolation, resolved fields and unchanged posture", () => {
+    expect(gh576Violations(GH576_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh576Violations(GH576_ROWS.slice(0, 3), pageText).join("\n")).toContain(
+      "is not the declared four sync documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH576_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh576Violations(GH576_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the glossary row names resolved and resolvedTotal without asserting the 512-byte figure", () => {
+    const row = read("doc/overview/glossary.md")
+      .split("\n")
+      .find((line) => line.startsWith("| `dispatch.lane-sync` record |"));
+    expect(row).toBeDefined();
+    if (row === undefined) return;
+    const normalized = flatDocText(row);
+    expect(normalized).toContain("the additive `resolved` and `resolvedTotal` members");
+    expect(normalized).not.toContain("resolved=<path>");
+  });
+
+  test("TDR-0080 D5 and D7 carry the in-place GH-576 amendment", () => {
+    const text = read("doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md");
+    const d5 = text.slice(text.indexOf("### D5:"), text.indexOf("### D6:"));
+    const d7 = text.slice(text.indexOf("### D7:"), text.indexOf("### D8:"));
+    expect(d5).toContain(
+      "Amended by GH-576: the one append-only sync merge invokes git with fixed-argv `-c rerere.enabled=false -c merge.conflictStyle=merge merge --no-ff --no-edit <baseHead>`",
+    );
+    expect(d5).toContain(
+      "resolves a conflict by rule when every conflicted file is readable within 1048576 bytes",
+    );
+    expect(d5).toContain("later valid `YYYY-MM-DD` date wins");
+    expect(d5).toContain(
+      "deduplicated union preserving lane list order then base-only entries in base order",
+    );
+    expect(d5).toContain("the zero-fit form `resolved: []` and `resolvedTotal >= 1`");
+    expect(d5).toContain(
+      "fails closed as `conflicted` with the merge aborted and head and tree untouched",
+    );
+    expect(d5).toContain(
+      "reports the existing `failed` arm with code `merge-failed`, never `conflicted`",
+    );
+    expect(d5).toContain("is strict UTF-8");
+    expect(d5).toContain(
+      "parsed line-wise (equal-length sides paired by index; single-line, adjacent-key multi-line and folded multi-line hunks with identical lines preserved verbatim)",
+    );
+    expect(d5).toContain("at most one differing pair per key");
+    expect(d5).toContain(
+      "ending a resolvable EOF hunk that lacked a trailing newline with one newline",
+    );
+    expect(d5).toContain("git -c commit.cleanup=strip commit --no-edit");
+    expect(d5).toContain(
+      "whose message carries only git's generated merge subject with no `# Conflicts:` or `#\\t<path>` commentary",
+    );
+    expect(d5).toContain("zero recognized differing pairs");
+    expect(d5).toContain(
+      "a `diff3` `|||||||` section, a surplus marker line, unequal hunk sides or an empty side",
+    );
+    expect(d5).toContain("a same-key second hunk or repeated pair");
+    expect(d5).toContain("non-UTF-8 file");
+    expect(d7).toContain(
+      "the commit run as fixed-argv `git -c commit.cleanup=strip commit --no-edit`",
+    );
+    expect(d7).toContain(
+      "so the merge commit message carries only git's generated merge subject with no `# Conflicts:` or `#\\t<path>` commentary",
+    );
+    expect(d7).toContain(
+      "every declared parser fault fails closed as `conflicted` with the merge aborted and head and tree untouched",
+    );
+    expect(d7).toContain(
+      "`MERGE_GIT_OPERATIONS` is unchanged with no new member, the merge seam keeps its no-network contract, and the sync command grammar, exit projection, and record/answer outcome vocabulary are unchanged.",
+    );
+  });
+
+  test("the five fixed packages sit at minor in the GH-576 changeset and testkit is absent", () => {
+    const changeset = existsSync(join(ROOT, GH576_CHANGESET)) ? read(GH576_CHANGESET) : undefined;
+    expect(gh576ChangesetViolations(changeset)).toEqual([]);
+    expect(gh576ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh576ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/mcp at minor");
+    expect(
+      gh576ChangesetViolations(
+        `${changeset ?? ""}`.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
   });
 });
