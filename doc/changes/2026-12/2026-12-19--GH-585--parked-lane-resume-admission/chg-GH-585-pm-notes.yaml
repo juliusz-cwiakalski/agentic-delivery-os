@@ -55,3 +55,9 @@ notes:
   - text: "Retro: PH-02 landed source edits without running format:check, so ts-aggregate failed at PH-03 on formatting in 3 PH-02 files; workflow next refused verify.gates.failed. Prevent recurrence: coder should run pnpm format:check (or pnpm check) before landing a source phase."
     type: retro
     date: "2026-12-19"
+  - text: "Post-PH-03 gate fixes on delivery: @fixer applied formatter-only edits to packages/cli/src/edge.ts, packages/core/src/app/dispatch-lane.ts, packages/core/src/app/queue.ts (commit fc91c7611; pnpm format:check pass 4033 files 0 errors); @coder renamed the internal retry-exhausted discriminant `failed` -> `exhausted` in dispatch-lane.ts to clear tests/structure/dispatch-token-home.test.ts TC-TOKEN-001 forbidden token literal (commit 8d75ddc45; token-home 7/7, overlap 37/37, sync-admission 15/15, typecheck/format pass). pnpm check then only failed tests/checks/ci-baseline-parity.test.ts with git clone --local cross-device link because runner env TMPDIR=/tmp (tmpfs) while worktree is on /home; verified environmental: with TMPDIR=<worktree>/tmp/tmpdir (same fs, git-ignored) the test passes 1/1. Fold advanced delivery -> review (workflow next completed delivery pass ordinal 0)."
+    type: info
+    date: "2026-12-19"
+  - text: "Retro: repository invariant tc-TOKEN-001 forbids delivery-result token literals in dispatch production modules (dispatch*.ts outside contracts); PH-02's internal discriminant named `failed` tripped it at full pnpm check. Prevent recurrence: coder should run tests/structure/dispatch-token-home.test.ts when editing dispatch-named sources. Also local gates on this host need TMPDIR on the same filesystem as the worktree (/home) for tests/checks/ci-baseline-parity.test.ts (git clone --local hardlinks); runner env defaults TMPDIR=/tmp tmpfs."
+    type: retro
+    date: "2026-12-19"
