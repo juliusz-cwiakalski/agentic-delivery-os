@@ -3,11 +3,11 @@ ados_distribution: redistributable
 id: GUIDE-ENGINE-FIRST-OPERATIONS
 status: Current
 created: 2026-11-18
-last_updated: 2026-12-17
+last_updated: 2026-12-19
 owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
-related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576"]
+related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585"]
   related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089"]
 ---
 
@@ -171,7 +171,7 @@ A refused second lane is one of four identities, and each names what to fix:
 | Refusal | Meaning | Remedy |
 |---|---|---|
 | `queue.single-flight` (exit `1`) | The same work item already has a live lane; the envelope-root `detail.holder` names the holder. | Wait for that lane to end, or resume it instead of dispatching again. |
-| `queue.lease-conflict` (exit `1`) | The lane cap is full and this work item is not live. Above cap `1` the bounded detail reads `cap:<n>; live:<n>` and names the newest other-ref live lease. | Wait for a lane to end, raise `lane.max-concurrent-lanes` if the host can carry more, or close out a merged lane. |
+| `queue.lease-conflict` (exit `1`) | A live lane's declared paths overlap the request, its declared scope cannot be read (fresh dispatch), or the lane cap is full without a live-scope reader. The bounded overlap detail names the live holder, lease and shared paths; above cap `1` without a scope reader it reads `cap:<n>; live:<n>` and names the newest other-ref live lease. | Wait for the overlapping lane to end, raise `lane.max-concurrent-lanes` if the host can carry more, or close out a merged lane. |
 | `queue.budget-unmet` (exit `1`) | The declared budget cannot fund a further lane. The summary names the floor, the required total, and the declared balance or its absence. | Declare `lane.paid-balance` at least `lane.min-paid-balance-per-lane × (live + 1)`, or lower the floor. |
 | `queue.sync-budget-exhausted` (exit `1`) | A fresh dispatch whose requesting ref already consumed its own sync iteration; the claim detail `lane:<ref>; iteration:<n>` projects into `error.summary`. | Resume the recorded lane with `--resume-prompt` (which skips only this refusal), or let the lane finish; there is no second merge per fresh lane claim. |
 
@@ -692,7 +692,26 @@ session identity) is admitted past the consumed sync iteration; a fresh dispatch
 keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` in
 `error.summary`. The admission order, the unreadable-family fail-closed refusal,
 per-ref scope, and the error identity and table are unchanged, with no CLI help or
-grammar change.
+grammar change. The recorded-lane resume's skips-only scope is the sync-iteration
+verdict alone: every other admission verdict (single flight, declared-path overlap,
+unreadable scope, repository exclusivity, declared budget and the numeric-cap
+fallback) still applies to a resuming lane. On the dispatch claim's recorded-lane
+resume path, live-scope re-resolution runs outside the fence (a live lease observed
+inside the fence whose ref is not in the pre-fence declared-scope list returns an
+internal retryable non-refusal signal, never surfaced as a refusal), every
+`state.store.torn` and `state.lock.busy` during lane resolution
+(`existingLane`/`resolveDispatchLane`), pre-fence scope resolution
+(`laneDeclaredScope`/`claimLease`) or the claim (`claimDispatchLease`) is retried
+through the injected `claim-fence` delay until the queue lease TTL (90 000 ms
+default) is spent, with a tear outliving the budget returning typed
+`state.store.torn` (never no lane, a scope-less refusal or a fresh dispatch);
+resolved overlap refuses `queue.lease-conflict` naming the overlap
+(`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared`
+detail), and another live lane's unreadable lease or declared-scope record is
+tolerated while a refusal for the requesting lane's own unreadable record names
+the requesting lane ref and bounded relative record key (`ref:<lane>; record:<bounded
+key or source>`, no host path or secret); fresh-dispatch fail-closed admission,
+readable no-lane resolution and the park stay unchanged.
 
 `jaiship sync --open` is the post-landing form: it takes no positional and no
 `--check` (a ref with `--open`, `--open` with `--check`, or a non-boolean `--open`
