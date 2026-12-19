@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-595"
-revision: 6
-generatedBy: "contract set@0.1.0"
+revision: 7
+generatedBy: "contract path-sync@0.1.0"
 title: "preflight reports the duration of every check and meets its 60-second p95 budget"
 kind: "fix"
 changeType: "fix"
@@ -238,6 +238,7 @@ work:
         - {path: "doc/changes/2026-12/2026-12-19--GH-595--preflight-check-timing-and-reuse/readiness-review/readiness-iter-1.md", access: "read"}
         - {path: "doc/changes/2026-12/2026-12-19--GH-595--preflight-check-timing-and-reuse/readiness-review/readiness-iter-2.md", access: "read"}
         - {path: "doc/changes/2026-12/2026-12-19--GH-595--preflight-check-timing-and-reuse/readiness-review/readiness-iter-3.md", access: "read"}
+        - {path: "doc/changes/2026-12/2026-12-19--GH-595--preflight-check-timing-and-reuse/readiness-review/readiness-iter-4.md", access: "read"}
       steps:
         - id: "PH-04-S01"
           action: "Extend tests/checks/doc-conformance.test.ts with the GH-595 case asserting the four reconciled pages state durationMs fields, disposition/reuse, verify.preflight-max-concurrent-commands integer >= 1 default 2 config.value.invalid and additive reviewer-record duration; assert feature-preflight.md replaces the KPI, artifact, reuse, read, byte-identical, cost and stale-preflight sentences at lines 40, 41, 55, 59, 97, 146, 180, 217 and 226 with the cold-cache cleared-before-each-sample KPI, separate warm run, no-change-artifact-byte rule with .local cache exception, cited-command-once-on-re-run/reused-commands-none rule, contract-plus-.local-cache read statement with the tool-written lifecycle carve-out (lines 146 statement), no-clock/no-cache byte-identical determinism, bounded concurrent cost and stale-preflight risk; assert commands/preflight.md reconciles lines 12, 65, 77, Recording and Bounds; assert every existing required phrase remains, .changeset/gh-595-preflight-check-timing-and-reuse-minor.md declares exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body, and no contract schema, event payload, command policy allowlist or CI workflow change is present."
