@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-616"
-revision: 13
-generatedBy: "contract set@0.1.0"
+revision: 14
+generatedBy: "contract revise@0.1.0"
 title: "Lift the step done fence wait clamp for explicit asks and name the largest askable wait"
 kind: "fix"
 changeType: "fix"
@@ -160,7 +160,7 @@ work:
       executor: "acceptance-author"
     - id: "PH-02"
       title: "Implement step done fence wait lift and max wait"
-      goal: "The entrypoint resolves step done's 2500 ms default separately from explicit --wait-ms or JAISHIP_STATE_FENCE_WAIT_MS asks, production stops re-clamping explicit asks to 2500 ms while keeping the unasked and direct-composition default, every state.lock.busy refusal location and CLI envelope names effective bound and maxWaitMs 30000, and extended unit and production behaviour tests prove default, lift, cap and refusal fields."
+      goal: "The entrypoint resolves step done's 2500 ms default separately from explicit --wait-ms or JAISHIP_STATE_FENCE_WAIT_MS asks, production stops re-clamping explicit asks to 2500 ms while keeping the unasked and direct-composition default, the central acquireFence state.lock.busy refusal location, CLI envelope and stateBatchDetail printed detail report effective bound and maxWaitMs 30000, the contract-flag consumer check runs in PH-02-S03 and PH-02-S05, and extended unit and production behaviour tests prove default, lift and refusal fields without a second 30 s case."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
       paths:
         - "packages/cli/src/entrypoint.ts"
