@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-581"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-ef28302216ce64d592f4ab8b69665ab9"
+  key: "idem-a6cd3df1222ac001caac71ee9b318e80"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Owner sign-off requested: the change edits .opencode/agents/coder.md (surface-map protected path .opencode/agents/**); answer with --flag protected-path"
-    owner: "owner"
-    askedAt: "2026-12-19T04:05:25.820Z"
+questions: []
 decisions: []
