@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 41
+revision: 42
 generatedBy: "contract add@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
@@ -112,6 +112,7 @@ proofs:
     - {id: "TC-09", path: "tests/checks/operator-contract-invariance.test.ts", case: "GH-614 the operator contract baseline records configurationKeyCount 138 with the verify.quality-gates-bound-ms leaf row and operator-contract-invariance exits 0"}
     - {id: "TC-10", path: "tests/acceptance/capsule-additive-keys.acceptance.test.ts", case: "GH-614 acceptance gate.outcome payload with elapsedMs and steps is accepted by the strict capsule runtime, undeclared keys are refused capsule.invalid-vocabulary, and a timed-out quality-gates run records elapsed and finished steps with unchanged-head duplicate behavior"}
     - {id: "TC-11", path: "tests/structure/capsule-contract.test.ts", case: "GH-614 CAPSULE_PAYLOAD_FIELDS gate.outcome pins required three and optional seven keys including elapsedMs and steps, strict runtime accepts an extended payload carrying them, refuses undeclared keys capsule.invalid-vocabulary, and accepts the three-key payload unchanged"}
+    - {id: "TC-12", path: "tests/behaviour/preflight-pass.test.ts", case: "GH-614 preflight-pass pins gate.outcome optional seven keys including elapsedMs and steps while preflight appends its unchanged three-key payload with no payloadFieldViolations"}
 work:
   phases:
     - id: "PH-01"
