@@ -1,6 +1,7 @@
 # retro(1)
 
-Status: Delivered M1-S8 (GH-232). Implemented contract.
+Status: Delivered M1-S8 (GH-232); the scoped `retro report --level window`
+held-landing listing is delivered by GH-568. Implemented contract.
 
 ## NAME
 
@@ -20,11 +21,12 @@ comes from the independent sidecar: a separate append-only artifact
 family a delivery agent cannot write, keyed-chain verified on every
 read, with collector trace ids, collection windows, and pipeline-truth
 checks. Malformed entries classify in-band with every valid entry
-preserved. The validated retro registry declares levels R1-R6; only
-`change` (R1) is implemented, and an omitted `--level` defaults to it.
-A declared-but-unimplemented level refuses with a hint naming its
-owning story. A collect with no eligible uncollected target is an
-explicit exit-0 `no-target` success, not a vacuous run.
+preserved. The validated retro registry declares levels R1-R6; `change` (R1) is implemented
+for collect and report, and an omitted `--level` defaults to it.
+`retro report --level window` is implemented as the scoped held-landing listing;
+`retro collect --level window` and the other declared-but-unimplemented levels
+still refuse with a hint naming the owning story. A collect with no eligible
+uncollected target is an explicit exit-0 `no-target` success, not a vacuous run.
 
 Evidence export is a bounded library/engine surface in M1; the command
 surface carries no export verb.
@@ -33,10 +35,25 @@ surface carries no export verb.
 
 Collect `data`: `level`, `outcome` (`collected` | `no-target`),
 `selection`, `counts`, and (for a collected run) `runId` and `truth`.
-Report `data`: exactly `level`, `findings[]`, `followThrough[]`, and
-`evidenceRefs[]`. Findings carry `kind`, `text`, and evidence refs;
-follow-through entries carry `action`, `verdict` (`verified` |
-`unverified` | `unknown`), and an optional artifact ref.
+Report `data`: `level`, `findings[]`, `followThrough[]`, and
+`evidenceRefs[]` (plus the optional `spend` citation; for `--level window`
+also `heldLandings` and `heldLandingsOmitted`). Findings carry `kind`, `text`,
+and evidence refs; follow-through entries carry `action`, `verdict` (`verified`
+| `unverified` | `unknown`), and an optional artifact ref.
+
+### Window held-landing listing
+
+`retro report --level window` reads the bounded `merge.held-landing:` records
+through an injected bounded state-store read and returns `heldLandings[]`
+(`ref`, `headSha`, `heldSince`, `ageMs`, `failureClass`, `failingChecks`,
+`status`, optional `wakeQuestionId`) and `heldLandingsOmitted`. Episodes are
+grouped by ref/headSha/heldSince with the newest sequence winning, sorted by
+`heldSince` descending then ref, and capped at `RETRO_MAX_HELD_EPISODES` (100)
+newest episodes. An open episode's age is `nowMs` minus `heldSince`; a cleared
+episode uses its cleared-record `ageMs`. An unreadable held-landing read yields
+empty `heldLandings`, `heldLandingsOmitted: 0`, and evidence reference
+`held-landings:unreadable`. `retro collect --level window` keeps the
+owning-story refusal and appends no record.
 
 ## EXIT STATUS
 

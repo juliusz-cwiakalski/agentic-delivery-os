@@ -4,8 +4,8 @@ Status: Delivered (M2, GH-297)
 
 ## NAME
 
-`board` - the full M2 board: lanes, gates, owner asks, actions, and parked work
-across managed repository checkouts.
+`board` - the full M2 board: lanes, held landings, gates, owner asks, actions, and
+parked work across managed repository checkouts.
 
 ## SYNOPSIS
 
@@ -15,10 +15,14 @@ across managed repository checkouts.
 
 ## DESCRIPTION
 
-The full board, extending the M1 single-screen view. It renders lanes, open
+The full board, extending the M1 single-screen view. It renders lanes, held landings, open
 gates, owner asks, follow-through actions, and parked work from the same state
 source as brief and status, plus the repository's own action registry, so
-coordination stops re-deriving the world. It
+coordination stops re-deriving the world. The additive `HELD` section (GH-568)
+sits immediately after `LANES` and carries active held-landing episodes with
+`ref`, `state: held`, `headSha`, `heldSince`, `ageMs`, `budgetSeconds`, bounded
+`failingChecks`, `failureClass`, and optional `wakeQuestionId` when the budget
+wake question is recorded; a cleared episode leaves the section. It
 reads managed
 repository checkouts through the per-repository state scope and host index
 delivered by M2-S11, so one board can span several repositories without mixing
@@ -30,7 +34,7 @@ checkout. The board is a host view over clone identities; it is not
 group-scoped, and no board surface enumerates groups.
 
 The production entrypoint composes `board` unconditionally and advertises it
-as the 21st prompt-required family. The five sections render from the shared
+as the 21st prompt-required family. The six sections render from the shared
 `delivery.status-facts.v1` bundle, the delivered lane/phase fold, and the
 repository's own action registry, and the
 repository set resolves through the delivered multi-repository state scope and
@@ -51,8 +55,10 @@ the root delta and [../contracts.md](../contracts.md) for the contract.
 
 ## OUTPUT
 
-Text: five sections in fixed order - `LANES`, `GATES`, `ASKS`, `ACTIONS`, `PARKED` - each
-row naming its clone identity, ref, and owner. A `LANES` row appends
+Text: six sections in fixed order - `LANES`, `HELD`, `GATES`, `ASKS`, `ACTIONS`, `PARKED` - each
+row naming its clone identity, ref, and owner. A `HELD` row renders
+`state=held head=<headSha> heldSince=<instant> age=<age> budget=<seconds>s
+class=<failureClass> checks=<a,b|null>`. A `LANES` row appends
 `behind=<true|false>` when the additive `behind` fact is present and nothing when
 it is absent; the fact is `true` when the lane's branch does not contain the base
 head its newest sync record fetched (and otherwise the local head of the lane
@@ -72,6 +78,7 @@ Envelope `data` carries:
 | `selection` | `current`, `project`, or `all` |
 | `repositories[]` | The included clone identities, ascending, unique, at most 128 |
 | `lanes[]` | Active lanes with ref, phase, lease holder, owner, and the additive optional `worktreePath` and `behind` |
+| `held[]` | Active held-landing episodes with `ref`, `state: "held"`, `headSha`, `heldSince`, `ageMs`, `budgetSeconds`, `failureClass`, bounded `failingChecks`, and optional `wakeQuestionId` |
 | `gates[]` | Open gates with ref, condition, SLA state, drawn default, and owner |
 | `asks[]` | Owner asks with age, drawn default, and default state |
 | `actions[]` | Open retro improvement actions with owner, level, age, aging state, and window count/limit |
@@ -79,10 +86,14 @@ Envelope `data` carries:
 | `collectors[]` | Per-repository `{ collector, outcome, repository }` evidence |
 | `ownerHold` | The host-wide owner-hold fact |
 | `stateSource` | `delivery.status-facts.v1`, equal to the status and brief member |
-| `truncated`, `omitted`, `omittedBySection` | Drop markers and per-section counts |
+| `truncated`, `omitted`, `omittedBySection` | Drop markers and per-section counts (including `omittedBySection.held`) |
 
 The repository-list field is `repositories[]`; the board names clone
-identities throughout and never enumerates groups.
+identities throughout and never enumerates groups. The `HELD` section is capped
+at 8 rows per repository (`BOARD_MAX_HELD`, human cap 4) and participates in the
+payload byte-guard drop order `parked` → `asks` → `actions` → `lanes` → `held`
+→ `gates`; a cleared held-landing record is not a row. A queue entry in state
+`held` (an unmet dependency or scheduling hold) is not a board held-landing row.
 
 ## EXIT STATUS
 

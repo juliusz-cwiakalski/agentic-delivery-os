@@ -21,6 +21,7 @@ import {
   RETRO_FINDING_KINDS,
   RETRO_LEVEL_NAMES,
   RETRO_LEVEL_OWNING_STORIES,
+  RETRO_MAX_HELD_EPISODES,
   RETRO_NO_TARGET_REASON,
   RETRO_PAYLOAD_SCHEMAS,
   RETRO_REPORT_SCHEMA,
@@ -40,6 +41,7 @@ import {
   type RetroFinding,
   type RetroFollowThroughEntry,
   type RetroFollowThroughRegistryEntry,
+  type RetroHeldLandingEntry,
   type RetroLevelName,
   type RetroRegistryPort,
   type RetroReportData,
@@ -52,6 +54,7 @@ import {
   type RetroTruthCheckId,
   type RetroTruthCheckOutcome,
   type RetroTruthVerdict,
+  type MergeHeldLandingRecord,
   type StateFailureCode,
 } from "#contracts";
 
@@ -93,6 +96,12 @@ export type RetroReportDeps = {
   readonly readFollowThrough?: (
     level: RetroLevelName,
   ) => readonly RetroFollowThroughRegistryEntry[];
+  /** The window report's bounded injected held-landing record read (GH-568 AC-09). */
+  readonly readHeldLandings?: () =>
+    | { readonly ok: true; readonly records: readonly MergeHeldLandingRecord[] }
+    | { readonly ok: false; readonly code?: string };
+  /** The injected clock instant used to age open held episodes (GH-568 AC-09). */
+  readonly nowMs?: number;
 };
 
 /** The injected seams for the export engine surface. */
@@ -171,6 +180,82 @@ const validateLevel = (
       code: "input.value.rejected",
       consequence: "not_landed",
       summary: `Unknown retro level "${level}"; declared levels: ${RETRO_LEVEL_NAMES.join(", ")}.`,
+    },
+  };
+};
+
+const validateReportLevel = (
+  level: string,
+): { readonly ok: true } | { readonly ok: false; readonly error: RetroFailure } => {
+  if (level === "window") return { ok: true };
+  return validateLevel(level);
+};
+
+const heldLandingEntryOf = (
+  record: MergeHeldLandingRecord,
+  nowMs: number | undefined,
+): RetroHeldLandingEntry => {
+  const heldSinceMs = Date.parse(record.heldSince);
+  const ageMs =
+    record.status === "cleared"
+      ? record.ageMs
+      : nowMs !== undefined && Number.isFinite(heldSinceMs)
+        ? Math.max(0, nowMs - heldSinceMs)
+        : record.ageMs;
+  const wakeQuestionId = record.wakeQuestionId ?? record.wake?.questionId;
+  return {
+    ref: record.changeRef,
+    headSha: record.headSha,
+    heldSince: record.heldSince,
+    ageMs,
+    failureClass: record.failureClass,
+    failingChecks: [...record.failingChecks],
+    status: record.status,
+    ...(wakeQuestionId === undefined ? {} : { wakeQuestionId }),
+  };
+};
+
+const windowHeldLandingsReport = (deps: RetroReportDeps): RetroCommandOutcome => {
+  const read = deps.readHeldLandings?.();
+  if (read === undefined || !read.ok) {
+    return {
+      ok: true,
+      data: {
+        level: deps.level,
+        findings: [],
+        followThrough: [],
+        evidenceRefs: ["held-landings:unreadable"],
+        heldLandings: [],
+        heldLandingsOmitted: 0,
+      },
+    };
+  }
+  // Group episodes by ref/headSha/heldSince; the newest ledger sequence wins.
+  const latest = new Map<string, MergeHeldLandingRecord>();
+  for (const record of read.records) {
+    latest.set(`${record.changeRef}|${record.headSha}|${record.heldSince}`, record);
+  }
+  const entries = [...latest.values()]
+    .map((record) => heldLandingEntryOf(record, deps.nowMs))
+    .sort((left, right) => {
+      const leftMs = Date.parse(left.heldSince);
+      const rightMs = Date.parse(right.heldSince);
+      if (Number.isFinite(leftMs) && Number.isFinite(rightMs) && leftMs !== rightMs) {
+        return rightMs - leftMs;
+      }
+      if (left.heldSince !== right.heldSince) return left.heldSince < right.heldSince ? 1 : -1;
+      return left.ref < right.ref ? -1 : left.ref > right.ref ? 1 : 0;
+    });
+  const kept = entries.slice(0, RETRO_MAX_HELD_EPISODES);
+  return {
+    ok: true,
+    data: {
+      level: deps.level,
+      findings: [],
+      followThrough: [],
+      evidenceRefs: [],
+      heldLandings: kept,
+      heldLandingsOmitted: Math.max(0, entries.length - kept.length),
     },
   };
 };
@@ -1190,8 +1275,9 @@ const mergeFollowThrough = (
 
 /** Fold verified evidence and registry runs into the four-key report data. */
 export const reportRetro = (deps: RetroReportDeps): RetroCommandOutcome => {
-  const levelValidation = validateLevel(deps.level);
+  const levelValidation = validateReportLevel(deps.level);
   if (!levelValidation.ok) return { ok: false, error: levelValidation.error };
+  if (deps.level === "window") return windowHeldLandingsReport(deps);
   const sidecar = deps.sidecar.read();
   if (!sidecar.ok) return { ok: false, error: sidecar.error };
   if (sidecar.value.malformed.length > 0) {

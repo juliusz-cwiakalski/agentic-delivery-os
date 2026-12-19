@@ -77,6 +77,7 @@ export const PRODUCTION_DEFAULTS = {
   },
   merge: {
     "gate-freshness": 1800,
+    "held-landing-budget": 1800,
   },
   harness: {
     kind: "opencode",

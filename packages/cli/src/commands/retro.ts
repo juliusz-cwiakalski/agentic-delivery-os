@@ -242,7 +242,10 @@ type LevelParse =
   | { readonly ok: true; readonly level: RetroLevelName }
   | { readonly ok: false; readonly error: RetroFailure };
 
-const parseLevel = (values: Readonly<Record<string, string>>): LevelParse => {
+const parseLevel = (
+  values: Readonly<Record<string, string>>,
+  options: { readonly allowWindowReport?: boolean } = {},
+): LevelParse => {
   const raw = values[ACTION_FLAGS.level];
   if (raw === undefined) return { ok: true, level: RETRO_DEFAULT_LEVEL };
   if (!isDeclaredLevel(raw)) {
@@ -251,6 +254,9 @@ const parseLevel = (values: Readonly<Record<string, string>>): LevelParse => {
       error: reject(`unknown level "${raw}"; declared levels: ${RETRO_LEVEL_NAMES.join(", ")}`)
         .error,
     };
+  }
+  if (options.allowWindowReport === true && raw === "window") {
+    return { ok: true, level: raw };
   }
   if (!isImplemented(raw)) {
     return {
@@ -427,7 +433,9 @@ export const createRetroCommandDefinition = (
     }
     const parsed = parseFlags(tokens, ["--level"], 2);
     if (!parsed.ok) return reject(parsed.detail);
-    const parsedLevel = parseLevel(parsed.values);
+    const parsedLevel = parseLevel(parsed.values, {
+      allowWindowReport: subcommand === "report",
+    });
     if (!parsedLevel.ok) return { error: parsedLevel.error };
     const level = parsedLevel.level;
     const outcome =

@@ -12,6 +12,7 @@
  */
 
 import type { ActionAgingState } from "./action.js";
+import type { CiFailureClass } from "./merge.js";
 import type { STATUS_FACTS_SCHEMA_VERSION } from "./status.js";
 
 /** The declared escalation threshold: 24 hours in integer milliseconds (DEC-2). */
@@ -80,6 +81,8 @@ export const OWNER_GATE_SLA_DECISION_PAYLOAD_SCHEMA = "delivery.owner-gate.decis
 /** The board machine payload schema (DM-1). */
 export const BOARD_SCHEMA_VERSION = "delivery.board.v1" as const;
 
+/** The board's additive HELD section label, rendered immediately after LANES (GH-568). */
+export const BOARD_HELD_SECTION_LABEL = "HELD" as const;
 /** Maximum rendered gates; every drop is marked (NFR-4). */
 export const BOARD_MAX_GATES = 8 as const;
 /** Machine `data` UTF-8 byte cap (NFR-4). */
@@ -140,6 +143,8 @@ export const BOARD_MAX_LANES = 20 as const;
 export const BOARD_MAX_ASKS = 8 as const;
 /** Per-repository parked cap (DM-11). */
 export const BOARD_MAX_PARKED = 8 as const;
+/** Per-repository held-landing cap (GH-568 API-04). */
+export const BOARD_MAX_HELD = 8 as const;
 /** Per-field display caps beyond the delivered gate caps (DM-11). */
 export const BOARD_MAX_OWNER_CHARS = 120 as const;
 export const BOARD_MAX_KIND_CHARS = 120 as const;
@@ -152,6 +157,7 @@ export const BOARD_MAX_HUMAN_LINE_BYTES = 400 as const;
 /** The human per-section row allocation (DEC-9, AMB-TP-1; GH-287 adds actions). */
 export const BOARD_HUMAN_SECTION_CAPS = {
   lanes: 6,
+  held: 4,
   gates: 6,
   asks: 4,
   actions: 6,
@@ -275,6 +281,20 @@ export type BoardLaneRow = {
   readonly behind?: boolean;
 };
 
+/** One held-landing row (GH-568 API-04): the board's additive HELD section. */
+export type BoardHeldRow = {
+  readonly repository: string;
+  readonly ref: string;
+  readonly state: "held";
+  readonly headSha: string;
+  readonly heldSince: string;
+  readonly ageMs: number;
+  readonly budgetSeconds: number;
+  readonly failingChecks: readonly string[];
+  readonly failureClass: CiFailureClass;
+  readonly wakeQuestionId?: string;
+};
+
 /** One owner-ask row with its drawn default (DM-5, DEC-4, DEC-16, DEC-19). */
 export type BoardAskRow = {
   readonly repository: string;
@@ -318,6 +338,7 @@ export type BoardOwnerHold =
 export type BoardOmittedBySection = {
   readonly repositories: number;
   readonly lanes: number;
+  readonly held: number;
   readonly gates: number;
   readonly asks: number;
   readonly actions: number;
@@ -395,12 +416,33 @@ export type BoardParkedFact = {
   readonly owner: string | null;
 };
 
+/** One held-landing fact the edge resolves from the repository's own ledger (GH-568). */
+export type BoardHeldFact = {
+  readonly repository?: string;
+  readonly ref?: string;
+  readonly changeRef?: string;
+  readonly state?: "held" | "cleared";
+  readonly status?: "held" | "cleared";
+  readonly headSha: string;
+  readonly heldSince: string;
+  readonly ageMs?: number;
+  readonly budgetSeconds: number;
+  readonly failingChecks: readonly string[];
+  readonly failureClass: CiFailureClass;
+  readonly wakeQuestionId?: string;
+  readonly wake?: { readonly questionId: string; readonly wokenAt: string };
+};
+
 /** One repository's facts for the pure four-section projection (DM-2, DM-7). */
 export type BoardRepositoryFacts = {
   readonly key: string;
   readonly lanes: readonly BoardLaneFact[];
   /** Lanes dropped by the edge-side per-repository cap before the projection. */
   readonly omittedLanes?: number;
+  /** Current held-landing facts projected into the additive HELD section. */
+  readonly heldLandings?: readonly BoardHeldFact[];
+  /** Alias accepted by direct projections (GH-568). */
+  readonly held?: readonly BoardHeldFact[];
   readonly gates: readonly OwnerGateFact[];
   readonly asks: readonly BoardAskFact[];
   readonly parks: readonly BoardParkedFact[];
@@ -449,6 +491,7 @@ export type BoardData = {
   readonly selection: BoardSelection;
   readonly repositories: readonly string[];
   readonly lanes: readonly BoardLaneRow[];
+  readonly held: readonly BoardHeldRow[];
   readonly gates: readonly BoardGateRow[];
   readonly asks: readonly BoardAskRow[];
   readonly actions: readonly BoardActionRow[];
