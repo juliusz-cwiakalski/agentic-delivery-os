@@ -229,6 +229,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "isGreenGateOutcome",
     "recordedGateOutcomeOf",
     "recordedGateTier",
+    "recordedPathOnlyLintOutcome",
     "sameGateIdentity",
   ],
   "core/src/domain/gate-tier.ts": [
@@ -2759,6 +2760,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "contractScanStrings",
     "contractSectionPrefix",
     "contractSectionsOf",
+    "evaluatePathSyncFromDiff",
     "mechanicalFinding",
     "parseContractWriteForm",
     "runContractWrite",

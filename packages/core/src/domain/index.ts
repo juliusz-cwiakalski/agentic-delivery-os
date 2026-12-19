@@ -8,16 +8,6 @@ export type DomainPlaceholder = { readonly __tier: "domain" };
 
 export type { CloseoutTelemetryRuntime } from "#contracts";
 export {
-  buildCompactionTelemetryRecord,
-  type CompactionEvaluation,
-  type CompactionEvaluationInput,
-  type CompactionTelemetryRecordInput,
-  evaluateCompactionPolicy,
-  isCompactionPolicyActive,
-  normalizeCompactionUsageObservation,
-} from "./compaction.js";
-
-export {
   type BlockerDelegationDecision,
   type BlockerGuardRequest,
   type BlockerGuardVerdict,
@@ -115,11 +105,11 @@ export {
   CHANGE_BRIEF_SCHEMA_ID,
   type ChangeBriefAddOn,
   type ChangeBriefDecision,
+  type ChangeBriefDefinitionOfDone,
   type ChangeBriefFlag,
   type ChangeBriefHandover,
   type ChangeBriefHandoverInput,
   type ChangeBriefInput,
-  type ChangeBriefDefinitionOfDone,
   type ChangeBriefOpenItem,
   type ChangeBriefPayload,
   changeBriefNextCommand,
@@ -309,9 +299,9 @@ export {
 export { classifyCommitDelta } from "./commit-converge.js";
 export {
   appendTrailerLines,
-  commitTrackerPattern,
   type CommitMessageValidation,
   type CommitMessageValidationInput,
+  commitTrackerPattern,
   hasIntactRepairTrailers,
   normalizeMessage,
   renderCommitMessage,
@@ -345,6 +335,15 @@ export {
   selectCommitTransport,
 } from "./commit-transport.js";
 export {
+  buildCompactionTelemetryRecord,
+  type CompactionEvaluation,
+  type CompactionEvaluationInput,
+  type CompactionTelemetryRecordInput,
+  evaluateCompactionPolicy,
+  isCompactionPolicyActive,
+  normalizeCompactionUsageObservation,
+} from "./compaction.js";
+export {
   buildContextBundle,
   type ContextBundleBuildInput,
   type ContextBundleTicket,
@@ -367,9 +366,9 @@ export {
   resolvePathRecord,
 } from "./contract-compact-form.js";
 export {
-  changeFolderRecoveryGuidance,
   type ChangeFolderShape,
   type ChangeReadModel,
+  changeFolderRecoveryGuidance,
   foldOpenLegacy,
   isLegacyChangeFolder,
   LEGACY_ARTIFACT_SUFFIXES,
@@ -386,10 +385,10 @@ export {
   type ContractParseOptions,
   type ContractYamlParse,
   type ContractYamlPort,
-  PHASE_TITLE_VERBS,
   checkContractBytes,
   effectiveExecutor,
   emitContractDocument,
+  PHASE_TITLE_VERBS,
   parseContractDocument,
   parseContractValue,
   pathOf,
@@ -444,7 +443,13 @@ export {
   contractScanStrings,
   contractSectionPrefix,
   contractSectionsOf,
+  type DiffAddition,
+  type DiffAdditionAttribution,
+  type DiffMovePlan,
+  evaluatePathSyncFromDiff,
   mechanicalFinding,
+  type PathSyncFromDiffEvaluation,
+  type PathSyncFromDiffFacts,
   parseContractWriteForm,
   runContractWrite,
 } from "./contract-write.js";
@@ -774,6 +779,7 @@ export {
   type RecordedGateOutcome,
   recordedGateOutcomeOf,
   recordedGateTier,
+  recordedPathOnlyLintOutcome,
   sameGateIdentity,
 } from "./gate-reuse.js";
 export {
@@ -848,11 +854,8 @@ export {
   normalizeHarnessVersion,
 } from "./harness-version-window.js";
 export {
-  evaluateImpactPins,
-  impactBoundsDetail,
-  impactInputOf,
-  impactPinDetail,
   type ContractImpactAnswer,
+  evaluateImpactPins,
   type ImpactAnswer,
   type ImpactDeclaredPath,
   type ImpactFacts,
@@ -860,6 +863,9 @@ export {
   type ImpactReference,
   type ImpactScanDiagnostics,
   type ImpactUndeclaredPin,
+  impactBoundsDetail,
+  impactInputOf,
+  impactPinDetail,
   sourceIdentifiersOf,
 } from "./impact-scan.js";
 export {
@@ -1439,6 +1445,24 @@ export {
 
 /* ---------------------- coordinator supervision (GH-241) ----------------- */
 
+// The security/data acceptance phase-order guard (GH-438 PH-02; AC-08).
+// The acceptance-path immutability guard (GH-438 PH-05; AC-08, DEC-08).
+export {
+  ACCEPTANCE_AUTHOR_IDENTITY,
+  ACCEPTANCE_PHASE_ORDER_FLAGS,
+  type AcceptancePathDeclaration,
+  type AcceptancePathDocument,
+  type AcceptancePathGuardInput,
+  type AcceptancePathViolation,
+  type AcceptancePhaseOrderDocument,
+  type AcceptancePhaseOrderInput,
+  type AcceptancePhaseOrderPhase,
+  type AcceptancePhaseOrderViolation,
+  acceptancePathViolation,
+  acceptancePhaseOrderInputOf,
+  acceptancePhaseOrderViolation,
+  declaredAcceptanceTestPaths,
+} from "./acceptance-guard.js";
 /** The derived aging ladder (GH-287 F-3; DEC-3, DEC-9). */
 export {
   actionOpenDays,
@@ -1472,6 +1496,18 @@ export {
   windowDisclosure,
   windowDisclosures,
 } from "./action-window.js";
+// GH-438 PH-05: waiver validation and audited gate.run payload helpers.
+export {
+  buildObligationWaiverGateRunPayload,
+  isWaiverApproverRole,
+  type ObligationWaiverRequest,
+  type ObligationWaiverValidated,
+  type ObligationWaiverValidation,
+  obligationWaiverEventKey,
+  validateObligationWaiver,
+  WAIVER_APPROVER_ROLES,
+  type WaiverApproverRole,
+} from "./blockers.js";
 /** The built-in ceremony folds and renderers (GH-296 F-3). */
 export {
   CEREMONY_ASSESSMENT_VERDICTS,
@@ -1704,6 +1740,32 @@ export {
   type ProjectedEvent,
   type ProjectionWatermarkEntry,
 } from "./event-projection.js";
+// The host-level evidence vault pure rules (GH-438 PH-03; AC-10, AC-11, AC-12).
+export {
+  buildEvidenceRecord,
+  evidenceAvailabilityOf,
+  evidenceBodyCapRefusal,
+  evidenceChangeCapRefusal,
+  evidenceDefaultTrustLevel,
+  evidenceEnvironmentFingerprint,
+  evidenceIntegrityMatches,
+  evidenceKeepRoleRefusal,
+  evidencePutRoleRefusal,
+  evidenceQualifiedChangeId,
+  evidenceReadRefusal,
+  evidenceRetentionExpired,
+  evidenceVaultRoot,
+  evidenceVaultRules,
+  isEvidenceContentHash,
+  isEvidenceKeepRole,
+  isEvidencePutRole,
+  isEvidenceSafeSegment,
+  isEvidenceTrustLevel,
+  markEvidenceKept,
+  parseEvidenceRecord,
+  validateEvidenceContext,
+  validateEvidencePut,
+} from "./evidence-vault.js";
 export {
   buildFindingRaise,
   buildFindingTransition,
@@ -1854,65 +1916,61 @@ export {
   resolveMutationObligation,
   runObligationMutation,
 } from "./obligation-mutate.js";
-
-// The security/data acceptance phase-order guard (GH-438 PH-02; AC-08).
-export {
-  ACCEPTANCE_PHASE_ORDER_FLAGS,
-  acceptancePhaseOrderInputOf,
-  acceptancePhaseOrderViolation,
-  type AcceptancePhaseOrderDocument,
-  type AcceptancePhaseOrderInput,
-  type AcceptancePhaseOrderPhase,
-  type AcceptancePhaseOrderViolation,
-} from "./acceptance-guard.js";
-
-// The acceptance-path immutability guard (GH-438 PH-05; AC-08, DEC-08).
-export {
-  ACCEPTANCE_AUTHOR_IDENTITY,
-  acceptancePathViolation,
-  type AcceptancePathDeclaration,
-  type AcceptancePathDocument,
-  type AcceptancePathGuardInput,
-  type AcceptancePathViolation,
-  declaredAcceptanceTestPaths,
-} from "./acceptance-guard.js";
-
 // The obligation run's pure decision (GH-438 PH-04; AC-02, AC-03, AC-09).
 export {
   buildObligationGateRunPayload,
   evaluateObligationRunStaleness,
   isObligationRunScope,
+  type ObligationRunInput,
+  type ObligationRunOutcome,
+  type ObligationRunRefusal,
   obligationDigestOf,
   obligationEnvironmentFingerprint,
   obligationGateRunEventKey,
   obligationRedKindOfOutput,
   obligationWatchlistDigest,
   parseObligationCounts,
+  type ResolvedRunObligation,
+  type ResolvedRunSelection,
   resolveObligationRunCommand,
   resolveObligationTestPath,
   runObligationLeg,
   selectObligationRunTargets,
-  type ObligationRunInput,
-  type ObligationRunOutcome,
-  type ObligationRunRefusal,
-  type ResolvedRunObligation,
-  type ResolvedRunSelection,
 } from "./obligation-run.js";
-
 // The obligation status, red-kind and guard rules (GH-438 PH-02; AC-01, AC-03).
 export {
   classifyObligationRun,
   isGreenObligationStatus,
   isRedObligationKind,
-  obligationExpectedOnBaseOf,
-  obligationGuardIssues,
-  obligationMethodOf,
   type ObligationAttemptResult,
   type ObligationClassification,
   type ObligationGuardIssue,
   type ObligationRunFacts,
+  obligationExpectedOnBaseOf,
+  obligationGuardIssues,
+  obligationMethodOf,
 } from "./obligation-status.js";
-
+// GH-438 PH-05: obligation watchlists, touched paths and owner gates (AC-05, DEC-06).
+export {
+  computeObligationWatchlist,
+  normalizeWatchlistPath,
+  OBLIGATION_WATCHLIST_CATEGORIES,
+  OBLIGATION_WATCHLIST_CI_WORKFLOW_PATHS,
+  OBLIGATION_WATCHLIST_TEST_CONFIG_PATHS,
+  type ObligationWatchlist,
+  type ObligationWatchlistCategory,
+  type ObligationWatchlistEntry,
+  type ObligationWatchlistInput,
+  type ObligationWatchlistPath,
+  type ObligationWatchlistReport,
+  type ObligationWatchlistTouch,
+  obligationWatchlistReport,
+  relativeImportSpecifiers,
+  type WatchedOwnerGate,
+  type WatchlistFileReader,
+  watchlistCategoryOfPath,
+  watchlistOwnerGatesOf,
+} from "./obligation-watchlist.js";
 /**
  * The derived phase commit message (GH-436 F-8, AC-12, AC-13): the verb-phrase
  * title lint and the subject/body derivation with no model call.
@@ -2054,10 +2112,9 @@ export {
   WORKFLOW_REOPEN_REASON,
   WORKFLOW_STATE_GUARD_FACTS,
   WORKFLOW_STATE_GUARDS,
-  workflowCriteriaProvedOf,
-  type WorkflowCriteriaProvedObservation,
   type WorkflowCompletionAppend,
   type WorkflowCompletionPlan,
+  type WorkflowCriteriaProvedObservation,
   type WorkflowFold,
   type WorkflowGuardEvaluation,
   type WorkflowGuardFact,
@@ -2069,71 +2126,10 @@ export {
   type WorkflowTransition,
   type WorkflowTransitionMerge,
   workflowBundleOf,
+  workflowCriteriaProvedOf,
   workflowFactSourceOf,
   workflowJudgmentOf,
   workflowPhaseOf,
   workflowStateOf,
   workflowTransitionsOf,
 } from "./workflow-state.js";
-
-// The host-level evidence vault pure rules (GH-438 PH-03; AC-10, AC-11, AC-12).
-export {
-  buildEvidenceRecord,
-  evidenceAvailabilityOf,
-  evidenceBodyCapRefusal,
-  evidenceChangeCapRefusal,
-  evidenceDefaultTrustLevel,
-  evidenceEnvironmentFingerprint,
-  evidenceIntegrityMatches,
-  evidenceKeepRoleRefusal,
-  evidencePutRoleRefusal,
-  evidenceQualifiedChangeId,
-  evidenceReadRefusal,
-  evidenceRetentionExpired,
-  evidenceVaultRoot,
-  evidenceVaultRules,
-  isEvidenceContentHash,
-  isEvidenceKeepRole,
-  isEvidencePutRole,
-  isEvidenceSafeSegment,
-  isEvidenceTrustLevel,
-  markEvidenceKept,
-  parseEvidenceRecord,
-  validateEvidenceContext,
-  validateEvidencePut,
-} from "./evidence-vault.js";
-
-// GH-438 PH-05: waiver validation and audited gate.run payload helpers.
-export {
-  buildObligationWaiverGateRunPayload,
-  isWaiverApproverRole,
-  obligationWaiverEventKey,
-  type ObligationWaiverRequest,
-  type ObligationWaiverValidated,
-  type ObligationWaiverValidation,
-  validateObligationWaiver,
-  WAIVER_APPROVER_ROLES,
-  type WaiverApproverRole,
-} from "./blockers.js";
-
-// GH-438 PH-05: obligation watchlists, touched paths and owner gates (AC-05, DEC-06).
-export {
-  computeObligationWatchlist,
-  normalizeWatchlistPath,
-  OBLIGATION_WATCHLIST_CATEGORIES,
-  OBLIGATION_WATCHLIST_CI_WORKFLOW_PATHS,
-  OBLIGATION_WATCHLIST_TEST_CONFIG_PATHS,
-  type ObligationWatchlist,
-  type ObligationWatchlistCategory,
-  type ObligationWatchlistEntry,
-  type ObligationWatchlistInput,
-  type ObligationWatchlistPath,
-  type ObligationWatchlistReport,
-  type ObligationWatchlistTouch,
-  obligationWatchlistReport,
-  relativeImportSpecifiers,
-  type WatchedOwnerGate,
-  type WatchlistFileReader,
-  watchlistCategoryOfPath,
-  watchlistOwnerGatesOf,
-} from "./obligation-watchlist.js";

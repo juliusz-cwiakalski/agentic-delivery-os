@@ -1,0 +1,264 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-584
+branch: feat/GH-584/contract-path-sync-follows-diff
+base_ref: 9ac2460e1d50a77bc945fa6720bd9240694965f0
+head_sha: e77b74b2c8160d20a7d437f0fd511dde69060891
+contract_revision: 28
+status: FAIL
+summary: >-
+  Round-3 review of GH-584 at candidate e77b74b2c against the ticket, contract revision 28 and its plan projection
+  (the ceiling round, earned by a changed goal and decisions since round 2). The two round-2 material findings are
+  fixed and closed: RFIND-25 (a phase never empties and step done admits when reconciliation cannot land) and RFIND-26
+  (contract provenance restored; lint change passes on the candidate). The revision-26/28 policy converges for every
+  mid-delivery multi-phase case reproduced with the candidate's own CLI except one: once the generated --from-diff
+  reason exceeds the 4 KiB capsule payload cap, step done still names a --from-diff that refuses whole with advice
+  written for contract set, and no refusal names a landing route. The round FAILS on RFIND-32 (code, material). Four
+  further findings are useful, and AC-08 is not established: the aggregate gate has one timeout in a file outside the
+  diff.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 2
+  low: 2
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+verification:
+  commands:
+  - >-
+    jaiship context bundle GH-584 --for reviewer --ref GH-584 — shape phased; flags irreversible, contract,
+    thin-coverage, first-of-a-kind; revision 28; bundle sha256:b11367fd924c
+  - jaiship plan validate GH-584 — valid (contract projection)
+  - >-
+    jaiship review rounds allowed GH-584 --reader reviewer --round 3 --goal-changed — allowed=yes; --round 4 —
+    allowed=no (ceiling 3, escalation=yes)
+  - >-
+    jaiship obligation run GH-584 --leg candidate --id PROOF-01..07 and 09 (per id) — PASS 29/29 for PROOF-01..06 and
+    PROOF-09, PASS 129/129 for PROOF-07; candidate e77b74b2c, tree 9b253297de; gate.outcome event 229 and gate.run
+    events 230-237, each with an evidence reference
+  - >-
+    jaiship obligation run GH-584 --leg candidate --id PROOF-08 — refused: the obligation cites the repository gate
+    ts-aggregate, which is not a policy vector; the aggregate gate was run manually below
+  - >-
+    jaiship obligation mutate GH-584 --id PROOF-01, PROOF-05, PROOF-09 --removal --role reviewer — refused for each:
+    the obligation cites no command; a mutation needs one to run (RFIND-24 accepted)
+  - jaiship obligation run GH-584 --leg base --scope acceptance — refused: no obligation matches leg base scope acceptance
+  - jaiship lint change GH-584 at e77b74b2c — pass (reaches measures; provenance pass; 0 findings)
+  - pnpm lint, pnpm format:check, pnpm typecheck, pnpm check:boundaries — exit 0
+  - >-
+    bun test over the eight diff-relevant files (contract-write-transaction, content-inventory,
+    contract-lint-path-map, contract-error-table, admission-preflight, help-guide-coverage, contract-plugin-current,
+    lint-change) — 108 pass / 0 fail
+  - >-
+    bun test tests/structure/contract-production-composition.test.ts — 40 pass / 0 fail; bun run
+    scripts/checks/surface-map.ts — OK; bun test tests/checks/doc-conformance.test.ts — 129 pass / 0 fail; bash
+    scripts/.tests/test-doc-distribution.sh — no drift across 96 in-scope docs
+  - >-
+    pnpm check with TMPDIR isolated — exit 1 after 38.5 minutes: steps 1-4 exit 0, test 16880 pass / 1 fail; the
+    sixteen later steps exit 0 when run individually; see aggregate_gate
+  - ./scripts/lint-commit-range.sh --base 9ac2460e1 — VERDICT PASS (135 commits in range) at e77b74b2c
+  - >-
+    git diff 9ac2460e1...e77b74b2c --check — clean; scope audit — 30 changed files outside the change folder, 0
+    outside a declared path, every declared path touched
+  - >-
+    jaiship contract classify GH-584 (read-only) — proposes the four declared flags and, from the history of the
+    shared guide path, protected-path, environment-bound, data and security; a PM decision, not recorded here
+  - >-
+    jaiship review finding add-batch GH-584 --round 3 — commit b913c7b53 (RFIND-32..36 plus this round's gate
+    events); jaiship review verdict GH-584 --reader reviewer --round 3 --verdict fail — commit 11cf04b81, capsule
+    sequence 243, round_earned=no, closed RFIND-25, 26, 27, 29, 30 and 31
+  aggregate_gate: >-
+    AC-08 is not established on the candidate: no clean aggregate run exists. pnpm check started at e77b74b2c at
+    11:31:30Z with TMPDIR under the worktree (host load about 7, one other lane's battery beside it) and ended at
+    12:10:00Z with exit 1 after 38.5 minutes. lint, format:check, typecheck and changeset-precheck exited 0. The test
+    step ran 16881 tests across 1983 files: 16880 pass, 1 fail. TC-CHGSET-030 in
+    tests/checks/changeset-precheck.test.ts exceeded its 5000 ms budget while spawning git commit in a scratch
+    repository; kind timeout, not an assertion. Because the chain stops at its first failure the sixteen steps after
+    test did not start in that run; run individually at the same head they all exit 0 (boundaries,
+    allowlist-tripwire, memory, forbidden-literals, new-code-naming, vocabulary-prose, namespace-tree,
+    id-prefix-register, harness-seat-binding, prompt-conformance, v1-frontmatter, help-guide-coverage,
+    contract-schema-examples, surface-map, retired-phase-callers, exports-parity; 23 seconds in total). The failing
+    file fails the same way alone on the quiet host (12 pass, 1 fail, 5001 ms). Cause (RFIND-36, outside this
+    change): this workstation sets commit.gpgsign true globally, so each scratch commit is OpenPGP-signed (456 to
+    472 ms) and createReleaseRepo, unlike tests/checks/fixture-repo.ts, does not disable signing; the file and its
+    support code are not touched by the diff. The aggregate run belongs to the quality-gates phase on the remediated
+    candidate. Logs: tmp/opencode/review-r3/pnpm-check.log, changeset-precheck-isolated.log, post-test-steps.log.
+  production_reproduction: >-
+    The candidate's built CLI from this worktree's dist over isolated fixture repositories under /tmp/opencode/gh584-r3
+    (separate HOME and state dir; the installed pre-change build 51506de as comparator; two phases of three steps
+    each). S1, PH-02's only declared path unmodified with no replacement in the diff: lint change
+    change.paths.unmodified; step done PH-01-S01 admits; --from-diff refuses change.schema.invalid naming PH-02 and
+    the --from-file form with zero bytes and no commit (RFIND-25 fixed). S1c, PH-02's only declared path stale and
+    its replacement already in the diff under a Step: PH-02-S01 trailer: --from-diff still refuses because removals
+    are judged before additions; a --from-file form carrying both lands; step done then names lint change and admits
+    after a re-run. S2, the ticket's main flow with paths attributed through a literal pathspec (glob/a*b.ts to
+    PH-01, glob/axxb.ts to PH-02): step done refuses naming --from-diff; one commit lands revision 2 with generatedBy
+    contract path-sync@0.1.0 and one contract.written event with sections [work]; lint change passes; step done
+    admits (RFIND-29 fixed). S4, a step-4 impact pin behind the first path reason: step done refuses naming
+    --from-diff; --from-diff refuses whole naming the --from-file and revise actions; the pair repeats with HEAD
+    unchanged. S6, a declared path deleted by the diff: lint change change.ref.unresolved (not path-only); step done
+    admits; --from-diff refuses naming the --from-file remove action (RFIND-27 fixed); a remove-only --from-file form
+    on a single-path phase refuses change.schema.invalid "plan.schema.invalid: scope.files missing" (existing
+    --from-file behaviour). S7 and S7b, 40 to 90 undeclared paths attributed to one phase: step done refuses naming
+    --from-diff; --from-diff lands at and below 42 paths of 77 characters, 54 of 56 characters and 86 of 29
+    characters (event payload 96 + n x (path length + 17) bytes) and refuses change.budget.exceeded above them, with
+    no commit; step done refuses again. S8, an undeclared path whose commits carry no trailer, and one whose trailer
+    names a phase that does not exist: --from-diff lands it in the last declared phase and lint change passes. The
+    final step of a phase in a fixture with no harness profile: step done exits 2 fallback.internal on the candidate
+    and on the pre-change build (RFIND-34). No source file was edited for any probe. Outputs: JSON and stderr per
+    step under tmp/opencode/review-r3/probe-out/; scripts s1.sh, s-more.sh, s-more2.sh, s7.sh, s7b.sh, s8.sh.
+  owner_gate: >-
+    The diff touches the irreversible surface .changeset/gh-584-contract-path-sync-follows-diff-minor.md (declared
+    and confirmed at classification revision 10). The open-items store is at revision 4 with blockers, questions and
+    decisions empty and the capsule holds no blocker event, so no owner gate is materialized or signed for that
+    touch, although the contract requires the signature before PH-03 completion and DoD. This is the standing
+    RFIND-22: the reviewer reports the owner gate and does not clear it. No CI workflow or test configuration file
+    is touched (five test files are), so no owner gate opens from that side. The bundle of this revision exposes no
+    watchlist key; these facts were read from the diff and the stores.
+resolved:
+  - >-
+    RFIND-25 — closed by the round-3 verdict. A phase never empties: S1 reproduces admission plus the named
+    --from-file refusal; TC-08 passes.
+  - >-
+    RFIND-26 — closed. lint change passes at e77b74b2c with provenance pass; revisions 22-28 were written through
+    the contract family.
+  - RFIND-27 — closed. S6: the non-path refusal names the --from-file remove action.
+  - >-
+    RFIND-29 — closed. S2: a path containing a glob metacharacter is attributed only by the commits that touch that
+    exact path.
+  - RFIND-30 — closed. pm-notes note 20 names the PH-03 re-landing commits and its test result.
+  - RFIND-31 — closed. pm-notes note 11 corrects the round-1 report reference.
+plan_audit:
+  status: ALL_STEPS_DONE
+  open_phases: []
+  scope_deviation: []
+  evidence_missing: []
+  note: >-
+    Every declared step PH-01-S01..S04, PH-02-S01..S02 and PH-03-S01..S03 has a step.done event after its latest
+    reopen; pm-notes notes 16-20 name each phase's round-2 remediation commits and test results; 30 changed files
+    outside the change folder all sit inside declared paths and every declared path is touched. The plan carries no
+    gap for the budget refusal class because AC-05's proof injects the clearability fact; that is recorded as
+    RFIND-32, a code and coverage finding, not as a plan gap.
+still_open_from_earlier_rounds: >-
+  RFIND-22 (process, useful, PM): PH-03 was recorded complete with its own gate unmet and the owner gate open.
+  Reported, not re-raised.
+findings:
+- id: F-1
+  rfind: RFIND-32
+  severity: high
+  confidence: high
+  category: correctness
+  location: packages/cli/src/production.ts:12478
+  message: >-
+    Step done names a --from-diff that cannot land whenever the trigger refuses whole for a reason other than an
+    emptying removal. pathOnlyMissClearableOf (production.ts:12478-12521) answers false only for an emptying removal,
+    while AC-05, DEC-04 and API-2 define the fact as false whenever diff reconciliation would refuse whole and promise
+    that admission then never names a dead-end command. Reproduced with the candidate CLI: above 42 undeclared paths
+    of 77 characters (54 of 56, 86 of 29) the generated reason exceeds the 4 KiB capsule cap, lint change is
+    path-only red, step done refuses naming --from-diff, that command refuses change.budget.exceeded with advice
+    written for contract set, and step done refuses again with HEAD unchanged. A step-4 impact pin behind the first
+    path reason behaves the same way, with an exit named one hop out. Base admitted step done regardless of lint
+    (VFACT-15), so the stall is new with this change. No test exercises the production computation: the proof injects
+    the fact and the composition suite covers only the stale branch.
+  suggestion: >-
+    Derive the fact from the trigger's own evaluation (live map, impact, budget) in one exported domain function
+    instead of a private closure in the composer; make the budget refusal name the --from-file route or bound the
+    generated reason; add production composition cases for a fresh path-only outcome per refusal class, including
+    one over the payload cap.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+- id: F-2
+  rfind: RFIND-33
+  severity: medium
+  confidence: high
+  category: design
+  location: packages/core/src/domain/contract-write.ts:1669
+  message: >-
+    The phase-never-empties policy converges, but through a second manual invocation and one lint re-run per step, so
+    the ticket's one-invocation promise holds only while every phase keeps at least one modified declared path.
+    (a) emptiedPhaseOfRemovals judges removals before additions, so a stale declared path whose replacement is
+    already in the diff still refuses whole (TC-08 encodes this shape). (b) The refusals advise "replace or remove"
+    and "remove or revise" through --from-file, yet a remove-only form on a single-path phase refuses
+    change.schema.invalid "plan.schema.invalid: scope.files missing", naming no replacement. (c) In the non-clearable
+    state every step commit makes the lint outcome stale, so step done refuses naming lint change before it admits.
+  suggestion: >-
+    Decide whether emptiness is judged on the reconciled draft (removals plus additions) and whether the non-clearable
+    state should name both commands in one refusal; record the answer in OQ-04 and DEC-04 and reconcile the docs and
+    TC-08 with it.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+- id: F-3
+  rfind: RFIND-34
+  severity: low
+  confidence: high
+  category: correctness
+  location: packages/cli/src/commands/step.ts:649
+  message: >-
+    Outside this change: step done on a phase's final declared step exits 2 fallback.internal when the compaction
+    policy refuses the scope. step.ts:649 returns that refusal as kind change with code config.value.invalid, a pair
+    the classifier cannot resolve. Reproduced with lint change green on the candidate CLI and on the pre-change build
+    51506de, so it is independent of GH-584.
+  suggestion: File a ticket to give the compaction refusal a registered kind and code with a classified exit.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+- id: F-4
+  rfind: RFIND-35
+  severity: medium
+  confidence: high
+  category: process
+  location: packages/cli/src/commands/review.ts:770
+  message: >-
+    Outside this change: review rounds allowed --allow records a ceiling raise as a review.verdict event with verdict
+    pass for that round (review.ts:770-776). On GH-584 that event (sequence 174, 09:02:56Z) made round 3 read as
+    passed before it ran: review finding list pointed to round 4, and workflow status reads gates under the guard
+    "the review verdict stands on the candidate" although this round failed. The reviewer's own verdict lands as a
+    second review.verdict event for the same round.
+  suggestion: >-
+    File a ticket to record a ceiling raise under its own event kind or a non-verdict payload, and to seat-scope the
+    verdict fold (RFIND-23) so a failed round cannot read as ready for gates.
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+- id: F-5
+  rfind: RFIND-36
+  severity: low
+  confidence: high
+  category: process
+  location: tests/checks/changeset-support.ts:101
+  message: >-
+    Outside this change: the aggregate gate cannot pass on a workstation whose global git config signs commits.
+    createReleaseRepo does not disable commit.gpgsign in its scratch repositories, unlike tests/checks/fixture-repo.ts
+    and ten other fixtures, so each commit is signed (456 to 472 ms) and TC-CHGSET-030 exceeds its 5000 ms budget;
+    the chain stops there and sixteen later steps never start.
+  suggestion: >-
+    File a ticket to set commit.gpgsign false in createReleaseRepo and to review the other fixed 5 second budgets
+    that spawn git (privacy-literals, privacy-ci-wiring).
+  suppressed: false
+  published_url: null
+  published_at: null
+  published_comment_id: null
+  published_thread_id: null
+reviewed_at: '2026-12-19T12:14:26Z'
+next_step: >-
+  FAIL; RETURN_TO_DELIVERY. RFIND-32 (material, code) returns the change to delivery through the PM: jaiship workflow
+  reopen GH-584 delivery --reason RFIND-32; it rides a declared plan step (the PH-02 production wiring and a test).
+  The finding names no flag: it is code on a surface the change already flags (thin-coverage covers
+  packages/cli/src/production.ts). RFIND-33 goes to @contract-author through the PM. RFIND-34, RFIND-35, RFIND-36 and
+  the standing RFIND-22 go to the PM as tickets or typed items. workflow status reads gates although the round failed
+  (RFIND-35 with RFIND-23); workflow next was not run. Round 4 is earned by RFIND-32 but lies past the ceiling of 3:
+  jaiship review rounds allowed GH-584 --reader reviewer --round 4 answers allowed=no, so the PM or the CEO raises
+  the ceiling with a recorded reason before the re-review. AC-08 needs a clean aggregate run on the remediated
+  candidate. This report is uncommitted and is committed through the commit primitive.

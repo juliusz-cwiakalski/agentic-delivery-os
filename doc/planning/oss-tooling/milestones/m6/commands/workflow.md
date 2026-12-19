@@ -133,7 +133,8 @@ before a base move still completes; at `gates` it completes over the recorded
 an unconfirmed active flag it names `contract classify <ref> --confirm`. Only
 the `step done` write keeps its declared admission guard: for an open step it
 reads the latest recorded `change.preflight.v1` gate outcome and executes no
-cited command inline, admitting all `pass` or `skipped` gates, refusing a
+cited command inline, admitting all `pass` or `skipped` gates unless the latest
+recorded `change.lint.v1` outcome is path-only red below, refusing a
 recorded non-passing outcome with the recorded gate id, its reason, a
 deterministic mechanical `RFIND-` and `jaiship preflight <ref>`, refusing a
 malformed outcome (including a `gates` array mixing gate records and non-record
@@ -143,7 +144,31 @@ A later preflight run at the same head records a new event when its verdict
 changes because the gate event key chains the latest preflight event key and
 payload, while an identical re-run dedupes, so admission reads the latest
 outcome: a later red fails closed and a later green recorded after the cause is
-removed admits without a head move.
+removed admits without a head move. Admission reads the latest recorded `change.lint.v1` outcome beside the preflight: when preflight admits and that lint outcome is path-only red — its only non-passing gate (a verdict outside `pass` and `skipped`, so `skipped` counts as passing) is `paths` with reason `change.paths.unmodified` or `change.paths.out-of-scope` — `step done` refuses `change.ref.unresolved` with a deterministic mechanical `RFIND-` (`change.lint.v1:admission`) and appends no `step.done` event and lands no commit: when the recorded `headSha` equals the current HEAD it names `jaiship contract path-sync <ref> --from-diff --role coder` only when `pathOnlyMissClearable` is not false, and when `pathOnlyMissClearable` is false (the diff reconciliation would refuse whole, including removing a phase's last declared write path) `step done` admits under the preflight decision without naming a dead-end command, and when the recorded `headSha` differs from the current HEAD or a `contract.written` event follows the lint outcome (stale) it names `jaiship lint change <ref>`; absent, green, non-path-only or non-path-reason lint outcomes leave the preflight decision unchanged, and no cited command executes inline. The stale check runs first, before clearability is evaluated, so one fresh lint run per step in the non-clearable state is intended.
+`jaiship contract path-sync <ref> --from-diff --role contract-author|coder`
+reconciles declared paths from the diff only after that current-HEAD path-only
+red `change.lint.v1` outcome with no live surface-map finding and no impact pin
+surviving reconciliation on the reconciled draft: it removes
+unmodified declared write paths from every phase and exact step path that
+declares them while every phase retains at least one effective declared path
+(emptying is judged on the net reconciled phase result after additions
+attributed to the phase, so a replacement path added in the same diff prevents
+the refusal, and a removal that would still leave a phase with no effective
+declared path refuses whole `change.schema.invalid` at field `paths` naming the
+phase and the `--from-file` form and instructing the caller to include the
+replacement add path in the same form, so a phase never empties), adds each out-of-scope diff path outside the change folder (a
+deleted path stored with `edit: delete`) to
+the phase attributed by a bounded 20-commit newest-first per-path walk that
+reads each path through a literal pathspec (`:(literal)<path>`) so glob
+metacharacters match only that exact path and skips
+commits carrying a `Contract-Revision` trailer and trailerless commits (last
+declared phase fallback), refuses whole a declared write path the diff deleted
+or renamed naming the `--from-file` remove or revise action with replacement-add guidance (include the replacement add path in the same `--from-file` form when removing a phase's last path)
+(`jaiship contract path-sync <ref> --from-file --role coder`), refuses a
+modified `change.map.protected` path whole,
+leaves criteria, proofs and phases unchanged, and lands one revision and one
+`contract.written` event with reason naming every moved path and target phase
+and head-derived same-head replay. An over-cap generated `path-sync --from-diff` event payload (over the 4 KiB capsule payload cap) refuses whole `change.budget.exceeded` at field `paths` naming the `--from-file` route (`jaiship contract path-sync <ref> --from-file --role coder`) to split the moved paths across bounded 32-entry forms with zero bytes, no event and no commit. One exported domain function `evaluatePathSyncFromDiff` is the single exported clearability evaluation: it covers net-result emptying, live map findings, impact pins on the reconciled draft and the 4 KiB payload budget cap, and both the write trigger and production admission consume it with no private predicate copy.
 `alreadyDone` is checked before admission, so a done-step rerun returns
 `alreadyDone: true` with `appended: false` and performs no admission,
 commitlint, hook, signing or commit work. Rendered step verify verdicts are

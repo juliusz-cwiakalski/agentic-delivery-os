@@ -249,6 +249,7 @@ import {
   evaluateHeldLanding,
   evaluateModelExpressibility,
   evaluateObligationRunStaleness,
+  evaluatePathSyncFromDiff,
   evaluateRestartBudget,
   evaluateSeatBindingCoverage,
   evidenceVaultRules,
@@ -378,6 +379,7 @@ import {
   readTelemetryAsyncIntent,
   recordedAdmissionDecision,
   recordedGateOutcomeOf,
+  recordedPathOnlyLintOutcome,
   recoverQueueParks,
   releaseLandedPeakParks,
   releaseQueueLease,
@@ -12032,6 +12034,51 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // F-11: the write validates every cited command against the same
         // merge-base allowlist the lint and the preflight consume.
         const allowlist = await readCommandAllowlist();
+        const fromDiffFacts =
+          request.verb === "path-sync" && request.fromDiff === true
+            ? await (async () => {
+                const headSha = await commitRuntime.currentHead();
+                const mergeBase = await mergeBaseOf();
+                const diff =
+                  mergeBase === undefined
+                    ? undefined
+                    : await gitBranches.changedPathsSince({ ref: mergeBase });
+                const deletedPaths =
+                  mergeBase === undefined
+                    ? undefined
+                    : await gitBranches.deletedPathsSince({ ref: mergeBase });
+                const surfaceMap = await readLintSurfaceMap(mergeBase);
+                const signedFlags = signedFlagsOf(request.changeRef);
+                const eventsRead = readChangeEvents(request.changeRef);
+                const events = eventsRead.ok ? eventsRead.events : [];
+                return {
+                  ...(diff === undefined ? {} : { diff }),
+                  ...(deletedPaths === undefined ? {} : { deletedPaths }),
+                  surfaceMap,
+                  signedFlags,
+                  events,
+                  ...(headSha === undefined ? {} : { headSha }),
+                  // The core write invokes this reader only for candidate added
+                  // paths after its trigger passes; a failed read is disclosed
+                  // in the revision reason instead of being swallowed.
+                  readPathCommitMessages: async (path: string) => {
+                    try {
+                      const messages = await gitBranches.readPathCommitMessages({
+                        ref: "HEAD",
+                        path,
+                        maxCommits: 20,
+                        maxBytes: 64 * 1024,
+                      });
+                      return messages === undefined
+                        ? { failure: "the per-path commit read returned no result" }
+                        : { messages };
+                    } catch {
+                      return { failure: "the per-path commit read failed" };
+                    }
+                  },
+                };
+              })()
+            : {};
         return runContractWrite(
           {
             store: contractStore,
@@ -12055,6 +12102,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               }
             },
             impact: impactFacts,
+            ...fromDiffFacts,
             lockPath: (ref) => changeLockFilePath(hostRoot, ref),
             lock: {
               port: changeLockPort,
@@ -12083,10 +12131,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 // and names the cap and the split, instead of being contained as
                 // `fallback.internal` with consequence `unknown`.
                 if (appended.code === "capsule.payload-cap") {
+                  const fromDiffPathSync =
+                    request.verb === "path-sync" && request.fromDiff === true;
                   return {
                     ok: false,
                     code: "change.budget.exceeded",
-                    detail: `the applied event payload exceeds the ${String(CAPSULE_MAX_EVENT_PAYLOAD_BYTES)}-byte capsule cap: this write records more identifiers than one event carries; split the write by section (for example the criteria first, then the proofs) and retry`,
+                    detail: fromDiffPathSync
+                      ? `the path-sync --from-diff generated event payload exceeds the ${String(CAPSULE_MAX_EVENT_PAYLOAD_BYTES)}-byte capsule payload cap; split the moved paths across \`jaiship contract path-sync ${request.changeRef} --from-file --role coder\` forms of at most 32 entries per add or remove list; path-sync --from-diff refuses whole`
+                      : `the applied event payload exceeds the ${String(CAPSULE_MAX_EVENT_PAYLOAD_BYTES)}-byte capsule cap: this write records more identifiers than one event carries; split the write by section (for example the criteria first, then the proofs) and retry`,
                   };
                 }
                 return { ok: false, code: appended.code, detail: appended.detail };
@@ -13397,7 +13449,73 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     > => {
       const events = readChangeEvents(ref);
       if (!events.ok) return { ok: false, code: events.code, detail: events.detail };
-      return recordedAdmissionDecision({ changeRef: ref, events: events.events });
+      const currentHeadSha = await commitRuntime.currentHead();
+      const pathOnlyMissClearable = await (async (): Promise<boolean> => {
+        // Cheap necessary-condition gate: only a recorded path-only lint
+        // outcome can make the clearability evaluation need the diff and
+        // worktree facts. The evaluation itself remains the single authority.
+        const recordedLint = recordedPathOnlyLintOutcome({
+          events: events.events,
+          gateSet: LINT_CHANGE_GATE_SET,
+          pathReasons: ["change.paths.unmodified", "change.paths.out-of-scope"],
+        });
+        if (recordedLint.status !== "path-only") return false;
+        const read = contractRead(ref);
+        if (!read.ok) return false;
+        const mergeBase = await mergeBaseOf();
+        const diff =
+          mergeBase === undefined
+            ? undefined
+            : await gitBranches.changedPathsSince({ ref: mergeBase });
+        const deletedPaths =
+          mergeBase === undefined
+            ? undefined
+            : await gitBranches.deletedPathsSince({ ref: mergeBase });
+        const surfaceMap = await readLintSurfaceMap(mergeBase);
+        const signedFlags = signedFlagsOf(ref);
+        const pathCommitMessages = new Map<string, readonly string[]>();
+        const pathCommitFailures = new Map<string, string>();
+        for (const path of [...new Set(diff ?? [])]) {
+          try {
+            const messages = await gitBranches.readPathCommitMessages({
+              ref: "HEAD",
+              path,
+              maxCommits: 20,
+              maxBytes: 64 * 1024,
+            });
+            if (messages === undefined) {
+              pathCommitFailures.set(path, "the per-path commit read returned no result");
+            } else {
+              pathCommitMessages.set(path, messages);
+            }
+          } catch {
+            pathCommitFailures.set(path, "the per-path commit read failed");
+          }
+        }
+        const evaluation = evaluatePathSyncFromDiff({
+          changeRef: ref,
+          document: read.document,
+          folderRelative: readChangeFolder(ref) ?? "",
+          facts: {
+            diff,
+            deletedPaths,
+            surfaceMap,
+            signedFlags,
+            events: events.events,
+            headSha: currentHeadSha,
+            impact: impactFacts,
+            pathCommitMessages: (path) => pathCommitMessages.get(path),
+            pathCommitFailures: (path) => pathCommitFailures.get(path),
+          },
+        });
+        return evaluation.clearable;
+      })();
+      return recordedAdmissionDecision({
+        changeRef: ref,
+        events: events.events,
+        ...(currentHeadSha === undefined ? {} : { currentHeadSha }),
+        pathOnlyMissClearable,
+      });
     };
     // GH-532 PH-03-S02 (API-4, OQ-01): resolve the compaction branch per
     // boundary scope and supply the host-local telemetry sink while leaving the
