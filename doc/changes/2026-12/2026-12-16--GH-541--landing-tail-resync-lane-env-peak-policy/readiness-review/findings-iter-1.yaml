@@ -1,0 +1,187 @@
+# GH-541 pre-code-reader round 1 findings (contract revision 8,
+# bundle sha256:e5cffd5c8277fc574fffd1356e1e44e4cd396167d194cc4bb8299bc4380785e9).
+# Nine entries: the `review.findings.raised` Findings trailer is capped at 100 characters.
+findings:
+  - category: design
+    materiality: material
+    path: doc/changes/2026-12/2026-12-16--GH-541--landing-tail-resync-lane-env-peak-policy/chg-GH-541-contract.yaml
+    line: 104
+    cites: AC-01,DEC-01,API-02,API-03,PROOF-01,PROOF-03,RSK-01
+    ticket: GH-541
+    checkableBy: reader
+    summary: >-
+      spec_completeness: `sync --open` inherits the lane's single whole-life sync iteration, so every open
+      lane can be re-synced once and never again. runLaneSync marks the iteration spent when any family record
+      carries `iteration` (packages/core/src/app/dispatch-lane-sync.ts:6-8,173) and answers the answer-only
+      `sync-budget-exhausted` with no merge and no record on every later behind sync (dispatch-lane-sync.ts:370-388);
+      the spec states consumption is a whole-life fact and a fresh dispatch of a spent ref is refused
+      `queue.sync-budget-exhausted` (doc/spec/features/feature-dispatch-engine.md:437-445); the lane's own
+      pr_creation tail stops on `sync-budget-exhausted` (.opencode/agents/pm.md:484-491) while merge answers
+      `merge.sync-required` for a behind lane (feature-merge-verify-deploy.md:328). Tracker read
+      `gh pr list -R juliusz-cwiakalski/agentic-delivery-os --state merged --base main-tools` shows five base
+      moves between PR #537 opening (2026-12-14T22:43Z) and merging (2026-12-15T02:27Z). AC-01 as contracted
+      therefore passes its gates (PROOF-01/PROOF-03 prove one sync) while ticket scope 1 / AC-01 "after a landing,
+      open lanes behind the new tip are synced" is unachievable from the second landing, and an open sync also
+      spends the iteration the lane's own tail and fresh re-dispatch depend on. No DEC, OQ or RSK names the budget,
+      and AC-01 codifies the refusal as an accepted exit-1 entry. Fix target: contract (DEC-01/API-02/AC-01):
+      decide and specify the budget model for post-landing open syncs (for example open syncs that do not spend
+      the lane's pr_creation iteration, or a per-landing budget), reconcile the dispatch-admission refusal, add a
+      DEC/OQ/RSK, a second-landing proof, and the pages stating the one-iteration rule
+      (feature-scheduling-engine.md:105,597; feature-queue-ready.md:412; feature-resident-daemon.md:320;
+      feature-result-contract.md:292) to goal.docs.
+  - category: design
+    materiality: material
+    path: doc/changes/2026-12/2026-12-16--GH-541--landing-tail-resync-lane-env-peak-policy/chg-GH-541-contract.yaml
+    line: 10
+    cites: AC-02,API-06,DEC-04,PROOF-11,TC-11,PH-04-S01
+    ticket: GH-541
+    checkableBy: reader
+    summary: >-
+      ac_quality: AC-02, API-06, DEC-04 and PH-04-S01 append the containing-form deny `*source *` after the PM
+      seat's `jaiship *` allows. Under the harness semantics the repository pins (whole-value wildcards, the last
+      matching rule wins: tests/checks/pm-seat-permissions.test.ts:505-533;
+      doc/spec/features/feature-agents-and-commands.md:70) `*source *` is the anchored pattern `^.*source .*$`, so
+      it matches every PM shell command whose free text contains "source " or "resource " — for example
+      `jaiship review finding add GH-9 --category design --summary "lane source prefix"` or
+      `jaiship workflow reopen GH-3 delivery --reason "RFIND-02 source ref mapping"` — and, coming last, it
+      overrides the `jaiship review *` / `jaiship workflow *` allows. The rule added for ticket AC-02 thus denies
+      lifecycle commands of the kind that criterion protects ("a pm subagent runs lifecycle commands with no
+      source prefix") and recreates the seat refusals the ticket reports. PROOF-11/TC-11 assert only
+      `cd x && source env.sh` and unnamed "lifecycle allows", with no free-text control, so the gates would pass.
+      Fix target: contract (AC-02, API-06, DEC-04, PROOF-11/TC-11, PH-04-S01): drop `*source *` (the seat is
+      default-deny, so a chained `source env.sh` segment is already refused) or narrow it to a form that cannot
+      match an argument value, keep `source *` and `. *`, and add a negative control asserting a `jaiship *`
+      lifecycle command carrying "source " in a summary/reason/note value stays allowed.
+  - category: coverage
+    materiality: material
+    path: doc/changes/2026-12/2026-12-16--GH-541--landing-tail-resync-lane-env-peak-policy/chg-GH-541-contract.yaml
+    line: 132
+    cites: AC-01,AC-04,API-03,PROOF-01,PROOF-03,PROOF-04,PROOF-14,TC-03,TC-04,PH-01-S04,PH-05-S02
+    ticket: GH-541
+    checkableBy: reader
+    summary: >-
+      test_traceability: the proof set does not establish what its criteria claim. (1) No proof drives a lane that
+      has a recorded worktree through the production path of `sync --open` (API-03: candidate selection from real
+      lane records plus the provider page, the branch-convention mapping `<type>/<ref>/<slug>`, the join to the
+      recorded worktree, the per-lane runLaneSync and the per-worktree full-tier runGateRun factory). PROOF-04/TC-04
+      exercises only the skip arm (its own notProven admits no synced lane through the production composer),
+      PROOF-01/TC-01 runs over injected ports, and PROOF-03/TC-03 restates cases already green on base
+      (tests/behaviour/dispatch-sync-real-git.test.ts:17-83 TC-SYNCTAIL-009;
+      tests/behaviour/dispatch-sync-command.test.ts:97-121 TC-SYNCTAIL-002), so its declared expectedOnBase red is
+      unsupported. A mapping, join or cwd defect that skips or mis-verifies every real lane would pass every gate
+      with ticket AC-01 ("synced and re-verified through the engine") unproven. (2) Cosmetic, same cause:
+      PROOF-14's predicate requires both ts-aggregate and doc-distribution-guard to exit 0 while its command names
+      only ts-aggregate, and PH-05-S02 (the doc-conformance test step) is verified by doc-distribution-guard, a job
+      that runs only scripts/.tests/test-doc-distribution.sh and test-doc-distribution-modes.sh
+      (.github/workflows/ci.yml:76,83) and never that test. Fix target: contract (proofs/tests, PH-01-S04):
+      add a production-composition case that seeds an active lane record with a recorded worktree and a scripted
+      open page, then asserts the selection, the sync act in that worktree and the full-tier verification at that
+      worktree; correct PROOF-03's expectedOnBase or repoint TC-03 at the open path; name both gates on PROOF-14
+      and verify PH-05-S02 with ts-aggregate.
+  - category: design
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-16--GH-541--landing-tail-resync-lane-env-peak-policy/chg-GH-541-contract.yaml
+    line: 117
+    cites: DEC-01,OQ-01,NG-01,AC-01
+    ticket: GH-541
+    summary: >-
+      decision_capture: the post-landing tail has no owner. DEC-01's consequence says "an engine or PM session
+      invokes `sync --open` after a landing", but the PM seat denies `jaiship merge` (.opencode/agents/pm.md:56-57),
+      the CEO is the merge authority whose coordinated iteration names `jaiship merge` and no re-sync
+      (.opencode/agents/ceo.md:157-164,287), the merge command stays byte-identical (NG-01) and ceo.md is in no
+      phase path; a synced head is also not pushed, so the provider request stays behind until that lane's own
+      pr_creation tail runs. In the repository's autonomous mode nothing prompts the typed command, and OQ-01
+      covers only automatic invocation inside merge. Fix target: contract: record an OQ/DEC stating who runs
+      `sync --open` after a CEO or human landing and that synced heads are pushed only by each lane's tail, or
+      declare the ceo.md / merge next-step change.
+    nonMaterialReason: >-
+      Ticket scope 1 admits "through one typed command" and AC-01's proofs bind the command's own behaviour.
+      It becomes material if the owner reads "no hand-run session is needed" as requiring an engine-driven
+      invocation and an updated provider request after a CEO landing.
+  - category: design
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-16--GH-541--landing-tail-resync-lane-env-peak-policy/chg-GH-541-contract.yaml
+    line: 112
+    cites: AC-03,DEC-05,OQ-03,OQ-04,PROOF-10
+    ticket: GH-541
+    summary: >-
+      spec_completeness: DEC-05 and PH-03-S01 gate only coordinator and loop spawn/resume, so a non-lane session
+      already running when a weekday window opens (base profile `delivery`: 00:30-04:05Z and 05:55-10:10Z,
+      .jaiship/config.yaml:158-162,196-197) runs through it with no park, no episode and no record, although ticket
+      scope 3 says such a session "is admitted and parked by the same rules as a lane" and the lane rules include
+      the in-flight bounded-grace stop and window-end resume (doc/spec/features/feature-peak-pausing.md:86;
+      doc/guides/change-lifecycle.md:100). The residual appears only as PROOF-10's notProven, not as a DEC or OQ.
+      The ticket's telemetry that would settle it is unreproduced: the 1,093 turns, 100 seat refusals with the
+      per-prefix split, 234 in-window turns and about 0.31 USD live in state telemetry no command this lane's
+      policy admits exposes, so whether those in-window turns came from sessions started before the window is
+      unknown and the spawn-time gate may not cover the reported spend; no VFACT covers the split. Fix target:
+      contract: record the residual as an OQ with its default and have AC-05 state that non-lane parking is
+      pre-spawn only.
+    nonMaterialReason: >-
+      Ticket AC-03 binds only a session started during an active window and PROOF-09/PROOF-10 cover it. It
+      becomes material if scope 3's "same rules as a lane" is read to require the in-flight window watch for
+      non-lane sessions.
+  - category: contract
+    materiality: useful
+    path: doc/spec/features/feature-harness-adapters.md
+    line: 662
+    cites: AC-02,AC-05,API-04,DEC-02,PROOF-05,PROOF-06
+    ticket: GH-541
+    summary: >-
+      cross_artifact_consistency: adding the required GITHUB_TOKEN credential entry to the shipped defaults also
+      changes the dispatch admission version probe, which builds its environment from
+      harnessEnvironmentEntries(settings) over the shipped declaration (packages/cli/src/production.ts:6663-6676):
+      the probe now resolves the token, fails closed `config.credential.missing` before admission when it is
+      absent, and hands the token to `opencode --version`. AC-02, API-04, DEC-02 and AC-05 never state it, while
+      doc/spec/features/feature-harness-adapters.md:662-663 states the probe keeps the delivered minimal
+      declaration byte-for-byte. Fix target: contract: state the probe consequence in API-04/DEC-02, add the
+      harness-adapters sentence to the AC-05 reconciliation list and pin it in TC-13.
+    nonMaterialReason: >-
+      The probe and the session receive the same credential from the same port. It becomes material if a test or
+      spec page pins the probe environment as credential-free after delivery, or if the earlier fail-closed point
+      changes a delivered refusal identity or admission order.
+  - category: design
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-16--GH-541--landing-tail-resync-lane-env-peak-policy/chg-GH-541-contract.yaml
+    line: 125
+    cites: OQ-05,DEC-02,API-04,RSK-03
+    ticket: GH-541
+    summary: >-
+      system_spec_consistency: after delivery every installation's shipped default requires the `github-read`
+      credential at spawn (RSK-03: fail closed `config.credential.missing`), while
+      doc/guides/onboarding-existing-project.md:660,722 and
+      doc/templates/blueprints/pr-instructions--github-mcp.md:75,90 still direct adopters to GITHUB_API_TOKEN for
+      the MCP server. An adopter following them gains a new fail-closed requirement and still gets lane sessions
+      whose MCP server lacks its token, because the session variable is named GITHUB_TOKEN. OQ-05 records the
+      default but no doc or release-note consequence. Fix target: contract: add the consequence to OQ-05 and name
+      it in the changeset summary.
+    nonMaterialReason: >-
+      The ticket scopes this repository's operation and OQ-05 records the onboarding default. It becomes material
+      if adopter onboarding is judged part of ticket scope 2, or if the minor changeset must carry a migration
+      note for a newly required environment entry.
+  - category: process
+    materiality: useful
+    path: packages/core/src/domain/flag-proposal.ts
+    line: 221
+    cites: VFACT-18
+    summary: >-
+      Outside this change's scope: `jaiship contract classify GH-541` proposes `first-of-a-kind` from the change's
+      own contract path ("source=history no delivered change declared
+      doc/changes/2026-12/2026-12-16--GH-541--landing-tail-resync-lane-env-peak-policy/chg-GH-541-contract.yaml";
+      packages/core/src/domain/flag-proposal.ts:16,221-223), which holds for every new change, so the proposal
+      never distinguishes anything and every change reads flagged/phased. A ticket must be filed; none is known to
+      track it.
+  - category: process
+    materiality: useful
+    path: packages/core/src/messages/registry.ts
+    line: 160
+    cites: PROOF-01,PROOF-14
+    summary: >-
+      Outside this change's scope: `review finding add-batch` cannot land ten or more findings. The
+      review.findings.raised template joins every id into one `Findings` trailer
+      (packages/core/src/messages/registry.ts:158-165) capped at 100 characters
+      (packages/core/src/contracts/message.ts:141), so a ten-entry batch renders a 108-character trailer and fails
+      validation (packages/core/src/messages/validate.ts:103-104). Observed:
+      `jaiship review finding add-batch GH-541 --round 1 --reader pre-code-reader --from-file <ten entries>` exited 2
+      with the unclassified `fallback.internal` "the trailer line is 108 characters" and appended nothing. This
+      round was regrouped to nine entries to land. A ticket must be filed; none is known to track it.

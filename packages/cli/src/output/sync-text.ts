@@ -81,3 +81,39 @@ export const renderSyncText = (data: unknown): string | undefined => {
   const text = `${lines.slice(0, MAX_LINES).join("\n")}\n`;
   return Buffer.byteLength(text, "utf8") <= MAX_BYTES ? text : undefined;
 };
+
+const OPEN_MAX_LINES = 64;
+const OPEN_MAX_BYTES = 8192;
+
+const openEntryLine = (entry: unknown): string | undefined => {
+  if (!isRecord(entry) || !isRecord(entry.sync)) return undefined;
+  if (!isRecord(entry.verification) || !isRecord(entry.publication)) return undefined;
+  if (
+    typeof entry.ref !== "string" ||
+    typeof entry.sync.outcome !== "string" ||
+    typeof entry.verification.mode !== "string" ||
+    typeof entry.verification.passed !== "boolean" ||
+    typeof entry.publication.outcome !== "string"
+  ) {
+    return undefined;
+  }
+  return (
+    `ref=${singleLine(entry.ref)} ` +
+    `sync=${singleLine(entry.sync.outcome)} ` +
+    `verification=${singleLine(entry.verification.mode)} ` +
+    `publication=${singleLine(entry.publication.outcome)}`
+  );
+};
+
+/** Render the `sync --open` answer's bounded one-line-per-entry block. */
+export const renderOpenSyncText = (data: unknown): string | undefined => {
+  if (!isRecord(data) || !Array.isArray(data.entries)) return undefined;
+  const lines: string[] = [];
+  for (const entry of data.entries) {
+    const line = openEntryLine(entry);
+    if (line === undefined) return undefined;
+    lines.push(line);
+  }
+  const text = `${lines.slice(0, OPEN_MAX_LINES).join("\n")}\n`;
+  return Buffer.byteLength(text, "utf8") <= OPEN_MAX_BYTES ? text : undefined;
+};

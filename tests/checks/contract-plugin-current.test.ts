@@ -99,14 +99,16 @@ const section = (text: string, start: string, end: string): string => {
 };
 
 describe("TC-INV-005 the generated Claude plugin is current", () => {
-  test("a regeneration changes no byte, the unstaged diff is empty and the live index is untouched", () => {
+  test("a regeneration changes no byte, adds no update and leaves the live index untouched", () => {
     const before = treeDigest(PLUGIN);
+    const statusBefore = git(["status", "--porcelain", "--", `${PLUGIN}/`]);
     const cachedBefore = git(["diff", "--cached", "--name-only", "--", PLUGIN]);
     execFileSync(BUILD, [], { cwd: ROOT, stdio: "pipe" });
     expect(treeDigest(PLUGIN)).toEqual(before);
-    // The local check is an unstaged diff: nothing under the generated tree
-    // differs from HEAD, and no file was staged by the build.
-    expect(git(["status", "--porcelain", "--", `${PLUGIN}/`])).toBe("");
+    // Regeneration adds no byte or status update: the generated tree already
+    // matches its sources (a pending working-tree update is carried to commit
+    // unchanged), and the build stages nothing.
+    expect(git(["status", "--porcelain", "--", `${PLUGIN}/`])).toBe(statusBefore);
     expect(git(["diff", "--cached", "--name-only", "--", PLUGIN])).toBe(cachedBefore);
   });
 
@@ -426,6 +428,47 @@ describe("GH-519 AC-05 the regenerated seats carry the hardened text and the min
       "@delivery-os/mcp": "minor",
       "@delivery-os/opencode": "minor",
     });
+  });
+});
+
+describe("GH-541 TC-12 the generated PM and CEO bodies carry the reconciled tail and sync --open iteration", () => {
+  test("generated pm.md mirrors the source, fixed allowed-tools list and reconciled tail rule", () => {
+    const source = read(".opencode/agents/pm.md");
+    const generated = read(`${PLUGIN}/agents/pm.md`);
+    expect(splitFrontmatter(generated).body).toBe(splitFrontmatter(source).body);
+    const front = parseYaml(splitFrontmatter(generated).frontmatter) as Record<string, unknown>;
+    expect(front["allowed-tools"]).toEqual([...FIXED_ALLOWED_TOOLS]);
+    expect(front.permissions).toBeUndefined();
+    expect(generated).not.toContain("permissions:");
+    expect(generated).toContain("role boundary, not a sandbox");
+    expect(generated).toContain("`source` and `.` env-file prefix");
+    expect(generated).toContain("`git fetch`");
+    expect(generated).toContain(
+      "summary, reason or note argument carries `source ` or `resource `",
+    );
+    expect(generated).toContain(
+      "`jaiship sync --open` verifies each synced open-lane head through the full gate tier and pushes it through the lane push seam with one recorded `dispatch.lane-push` fact",
+    );
+    expect(generated).toContain(
+      "stays `consumed: false` for a head the engine already verified and published",
+    );
+    expect(generated).toContain(
+      "a lane-owned merge records `iteration: 1` and keeps the three-act tail",
+    );
+  });
+
+  test("generated ceo.md mirrors the source and coordinated iteration invokes sync --open after merge with exit-1 handling", () => {
+    const source = read(".opencode/agents/ceo.md");
+    const generated = read(`${PLUGIN}/agents/ceo.md`);
+    expect(splitFrontmatter(generated).body).toBe(splitFrontmatter(source).body);
+    const front = parseYaml(splitFrontmatter(generated).frontmatter) as Record<string, unknown>;
+    expect(front["allowed-tools"]).toEqual([...FIXED_ALLOWED_TOOLS]);
+    expect(front.permissions).toBeUndefined();
+    expect(generated).not.toContain("permissions:");
+    expect(generated).toContain("`jaiship sync --open` after each `jaiship merge`");
+    expect(generated).toContain("On exit 1");
+    expect(generated).toContain("names the failing entries");
+    expect(generated).toContain("continue the iteration without retrying or halting");
   });
 });
 
