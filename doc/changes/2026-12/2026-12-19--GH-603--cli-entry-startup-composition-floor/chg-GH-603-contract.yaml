@@ -1,0 +1,171 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-603"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "Record CLI entry start-up breakdown, command-needs census and reachable composition floor"
+kind: "docs"
+changeType: "chore"
+deliveryRequest:
+  title: "chore(GH-603): measure CLI entry start-up and per-command composition floor"
+  description: "## What\n\nRecord the GH-603 discovery report in `doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/measurements.md` with: (1) a start-up breakdown across module load, composition, command selection, argument parsing, first state call and rendering for one read verb, one light command, `--version` and `--help`, naming method, host and p50 over at least 20 local runs; (2) a census script over the 43 prompt-required commands that classifies each command's composition-root needs and fails naming any unclassified command; (3) the reachable start-up floor for a read verb and a light command composed from only their needs, measured by execution on a one-command-at-a-time prototype with peak RSS; and (4) per-command composition risks (cycles, hidden order dependencies, test seam) each with the follow-up ticket it implies.\n\n## Scope guardrails\n\nOnly change-folder artifacts are written: `measurements.md`, `command-needs-census.ts` and `composition-floor-prototype.ts`. No production composition-root change, no command behaviour change, no new command, no test/script/schema/prompt/configuration edit, no changeset, local runs only with no credential or network, one lane size S, accessibility/compatibility/migration N/A.\n\n## Acceptance\n\n- All four ticket exit items are recorded with named method, run count, host and p50 over at least 20 runs.\n- The census script fails non-zero naming a command left unclassified.\n- The floor is measured on the prototype, not only estimated.\n- Every risk names the ticket it implies.\n"
+squash:
+  commitTitle: "chore(GH-603): measure CLI entry start-up and per-command composition floor"
+  commitMessage: "Record the GH-603 discovery report in the change folder: the CLI entry start-up breakdown for one read verb, one light command, --version and --help with method, host and p50 over at least 20 local runs; the command-needs census script that fails naming an unclassified command; the measured one-command-at-a-time composition floor prototype; and the per-command composition risks each with its implied ticket. Change-folder artifacts only, no production change and no changeset."
+milestone: "M7: SQLite state store and thin client"
+goal:
+  statement: "Record the GH-603 discovery report in the change folder: the CLI entry start-up breakdown, the census of every prompt-required command's composition-root needs, the measured need-limited start-up floor and the composition risks with the tickets each implies, using local credential-free runs only and no production change."
+  docs: none
+  scope:
+    in:
+      - "The GH-603 change folder's measurements.md carrying the four discovery outputs with method, host, run count and p50 for every number."
+      - "A change-folder census script over the 43 prompt-required commands that exits non-zero naming any unclassified command."
+      - "A change-folder one-command-at-a-time composition prototype that measures the reachable start-up floor and peak RSS by execution."
+    interfaces: []
+  nonGoals:
+    - {id: "NG-01", statement: "No production composition-root change: packages/cli/src/production.ts, entrypoint.ts, index.ts, help/prompt-required-commands.ts and the three pinned tests are read-only context and are never modified."}
+    - {id: "NG-02", statement: "No command behaviour change, no new command, no composition-root restructuring and no runtime optimisation: the work is measurement, census and a throwaway prototype under the change folder."}
+    - {id: "NG-03", statement: "No changeset or release artifact is added and no product, test, schema, prompt, definition or configuration path changes."}
+    - {id: "NG-04", statement: "No tracker ticket is created or updated and no measurement call uses the network or any credential; runs are local only."}
+    - {id: "NG-05", statement: "Accessibility, compatibility and migration are not applicable to this discovery report."}
+criteria:
+  - id: "AC-01"
+    type: "table"
+    statement: "Given the start-up report in measurements.md, each listed invocation has a breakdown covering module load, composition, command selection, argument parsing, first state call and rendering, with method named, host named and p50 over at least 20 local runs, and any unreached stage marked not-reached with its reason."
+    vectors:
+      - {input: "one read verb: status --json", expected: "all six stages carry a duration or not-reached with reason; method, host and p50 over >=20 runs are named; first state call and rendering are measured."}
+      - {input: "one light command: events list --json", expected: "all six stages carry a duration or not-reached with reason; method, host and p50 over >=20 runs are named; composition and state-call stages are identified."}
+      - {input: "--version", expected: "all six stage rows carry a duration or not-reached with reason; method, host and p50 over >=20 runs are named; the early self-description return is shown."}
+      - {input: "--help", expected: "all six stage rows carry a duration or not-reached with reason; method, host and p50 over >=20 runs are named; the early self-description return is shown."}
+  - {id: "AC-02", type: "property", statement: "Given the census script over the command registry, when it runs, then every one of the 43 prompt-required commands has a classified set of composition-root needs and a command missing from the classification makes the script exit non-zero naming that command."}
+  - id: "AC-03"
+    type: "table"
+    statement: "Given the composition-floor prototype composing the census needs of one command at a time, measurements.md records by execution the p50 start-up floor, peak RSS and need set for one read verb and one light command on the named host over at least 20 local runs, never an estimate alone."
+    vectors:
+      - {input: "read verb status --json", expected: "the prototype composes only its declared needs and reports measured p50 floor and peak RSS with method, host and run count >=20."}
+      - {input: "light command events list --json", expected: "the prototype composes only its declared needs and reports measured p50 floor and peak RSS with method, host and run count >=20."}
+      - {input: "a floor value not produced by running the prototype", expected: "rejected as the reachable floor: the report labels it estimated and does not present it as measured."}
+  - id: "AC-04"
+    type: "table"
+    statement: "Given the per-command composition risks in measurements.md, each listed risk category is assessed for every command and every named risk carries the follow-up ticket it implies."
+    vectors:
+      - {input: "composition cycles among command needs", expected: "cycle risk is named per affected command with evidence and a proposed ticket title (and a real identifier only when one exists)."}
+      - {input: "hidden order dependencies between composed runtimes", expected: "ordering risk is named with the dependency, evidence and implied ticket."}
+      - {input: "test-seam breakage when composing one command", expected: "test-seam risk is named with the seam, evidence and implied ticket."}
+      - {input: "a risk row without an implied ticket", expected: "the report is incomplete: every named risk names its implied ticket."}
+  - {id: "AC-05", type: "example", statement: "Given the branch diff and measurements.md, the change touches only the declared change-folder artifacts, changes no production, script, test, schema, prompt or listed read-only context file, adds no changeset, and states local-only credential-free runs, one lane size S, and accessibility, compatibility and migration N/A."}
+facts:
+  - {id: "VFACT-01", statement: "The production composition root builds every prompt-required command runtime eagerly in one call made after the early help/version return and before runCli parses the selected command.",
+     check: {kind: "read", target: "packages/cli/src/production.ts#createProductionComposer", observed: "The composer at line 3473 returns one program building the prompt-required command runtimes and their dependencies in a single call; entrypoint.ts awaits it before runCli selects and parses the command."}}
+  - {id: "VFACT-02", statement: "--version and --help are answered via the self-description path before the production composer is invoked.",
+     check: {kind: "read", target: "packages/cli/src/entrypoint.ts#runEntrypoint", observed: "The first-token --version, --print-install-path, root --help and command --help branches return emitSelfDescription before the composeProgram call at line 654; other invocations call composeProgram then runCli."}}
+  - {id: "VFACT-03", statement: "The prompt-required command registry holds 43 command families from status to doctor.",
+     check: {kind: "read", target: "packages/cli/src/help/prompt-required-commands.ts#PROMPT_REQUIRED_COMMANDS", observed: "The array holds 43 quoted names from status first to doctor last."}}
+  - {id: "VFACT-04", statement: "The current-truth CLI entrypoint spec describes the 43 prompt-required families, help/version isolation from composition and the no-store events family.",
+     check: {kind: "read", target: "doc/spec/features/feature-cli-entrypoint.md", observed: "The summary and body state forty-three prompt-required families, that help and version perform no state, network, git or configuration read and never invoke the command composer, and that the events runtime is the compiled taxonomy declaration with no store, configuration, transport or supervisor input."}}
+  - {id: "VFACT-05", statement: "Existing tests pin entrypoint composition, help isolation and prompt-required registry conformance on the base.",
+     check: {kind: "read", target: ["tests/behaviour/entrypoint-composition.test.ts", "tests/behaviour/entrypoint-help-isolation.test.ts", "tests/checks/prompt-conformance.test.ts"], observed: "All three files exist on the base tip and pass locally; the two behaviour tests pin entrypoint composition and help isolation and prompt-conformance pins the 43-family registry and its help pages."}}
+  - {id: "VFACT-06", statement: "The command policy allowlist admits only six local prefixes and no egress vector.",
+     check: {kind: "read", target: ".jaiship/config.yaml#commandPolicy.allow", observed: "The allow list is [bun,test], [bun,run,scripts/checks], [pnpm,typecheck], [pnpm,test], [pnpm,check:boundaries] and [git,diff]; it carries no egress entry."}}
+  - {id: "VFACT-07", statement: "Paths under doc/ are documentation-only for changeset classification, while packages, scripts and tests are release-affecting.",
+     check: {kind: "read", target: "scripts/checks/changeset/classification.ts#DOCUMENTATION_CLASSES", observed: "DOC-1 is the prefix doc; the boundary cases treat doc/changes paths as documentation-only while packages/, scripts/ and tests/ paths are release-affecting, so change-folder artifacts need no changeset."}}
+  - {id: "VFACT-08", statement: "The pm-notes intake records the attached milestone and the four required discovery outputs.",
+     check: {kind: "read", target: "doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/chg-GH-603-pm-notes.yaml", observed: "The milestone reads `M7: SQLite state store and thin client`; the intake note records the four ticket exit items, the out-of-scope list and lane size S."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Where do the discovery artifacts live, and what is the change's blast radius?", choice: "All artifacts live under the GH-603 change folder: measurements.md, command-needs-census.ts and composition-floor-prototype.ts; no packages/, scripts/, tests/, schemas/, .opencode/ or listed read-only context file changes, and no changeset.",
+   why: "The ticket scope forbids production composition-root and command behaviour changes and expects no changeset; doc/** classification is documentation-only and the change folder is the evidence capsule.", consequences: ["The diff is documentation-only and leaves the suite gates green.", "Promoting the census script into scripts/checks or the prototype into product code needs its own ticket and changeset.", "goal.docs stays none because no current-truth spec page changes."], status: "accepted"}
+  - {id: "DEC-02", question: "How are start-up breakdown and floor numbers measured and reported?", choice: "Local runs only on one named host, no credential or network, at least 20 runs per invocation with median (p50) and peak RSS where relevant; every number names its method, run count, host and command; stage timings use a repeatable instrumentation wrapper around the entry stages, not estimates.",
+   why: "The ticket requires p50 of at least 20 runs per invocation, method named, host named, local-only runs and no credential or network; the GH-520 measurements.md is the repository measurement convention.", consequences: ["Numbers are comparable only within the same host and run batch.", "The report states host details, run count and method for each table and records an unreached stage with its reason.", "Enough summary (p50 plus range or raw runs) is recorded to audit every p50."], status: "accepted"}
+  - {id: "DEC-03", question: "Which concrete invocations represent the read verb and the light command?", choice: "status --json as the read verb and events list --json as the light command, with root --version and --help measured as the two self-description invocations.",
+   why: "status is the delivered read verb over repository and state facts, while events is the prompt-required family whose runtime is the compiled taxonomy declaration with no store, configuration, transport or supervisor input (VFACT-04); help and version are required separately.", consequences: ["The census still classifies all 43 families, not only these four invocations.", "The prototype composes only the declared needs of the command under test, one command at a time.", "If a chosen invocation's needs change during delivery, the report records the current registry and need classification."], status: "accepted"}
+  - {id: "DEC-04", question: "How does the census script decide and enforce classification of every command's composition-root needs?", choice: "A standalone TypeScript script under the change folder enumerates the command registry (PROMPT_REQUIRED_COMMANDS), maps each family to a category set covering state store, configuration, credentials, transport/network, repository/git, filesystem paths, clock/ids, process/supervisor, harness/session and tracker, prints one census row per command and exits non-zero naming any registry command lacking a classification; a classification key no longer in the registry is refused too.",
+   why: "The ticket asks for a script over the command registry with a check that fails when a command is unclassified; driving enumeration from the registry prevents the census from drifting silently.", consequences: ["The script is evidence, not a shipped gate; promoting it to scripts/checks needs a later ticket.", "The report records the 43-row census and the demonstrated unclassified-command refusal."], status: "accepted"}
+  - {id: "DEC-05", question: "What does the composition-floor prototype compose to prove reachability without restructuring the production composition root?", choice: "A standalone prototype under the change folder composes one command at a time from only the needs the census declares for that command, excluding all other command runtimes and unrelated composers, then measures start-up and peak RSS with the same instrument and run protocol as the breakdown.",
+   why: "The ticket requires the floor measured on a prototype of one command, not only estimated, and forbids production composition-root changes.", consequences: ["The prototype is a measurement artifact, not production code or a proposed implementation.", "The report states which needs were included or left out and names the gap between the prototype and the production composer."], status: "accepted"}
+  - {id: "DEC-06", question: "How are the per-command composition risks and their implied tickets recorded, and does this change create tracker tickets?", choice: "The report records each risk row with its category (cycle, hidden order dependency, test seam or additional evidence-backed risk), affected commands, evidence and a proposed follow-up ticket title; where the tracker already has a matching ticket its identifier is named, and no tracker ticket is created or modified by this change.",
+   why: "The ticket requires each risk named with the ticket it implies; this change is local discovery with no tracker mutation, so proposed titles are the reproducible output and the PM can file them later.", consequences: ["Every risk row carries an implied ticket title, and an identifier only when a real ticket exists.", "Filing the follow-up tickets happens outside this change (OQ-02)."], status: "accepted"}
+  - {id: "DEC-07", question: "Which flags does this discovery change carry, given that history-based classification may propose first-of-a-kind?", choice: "This contract writes no active flag; the PM owns classification and may dispose of a history-sourced first-of-a-kind proposal by citing VFACT-07 and DEC-01.",
+   why: "The change adds only change-folder evidence paths, no surface-map flag pattern or protected path matches them, and the contract author does not run classify, confirm or remove.", consequences: ["flags.active stays empty in the stored contract.", "The change derives the light shape unless the PM confirms a flag."], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Should the census script and prototype be promoted into repository scripts or tests in this change?",
+   default: "No: the ticket scope is a discovery report in the change folder and no product or test change is expected; promotion needs a separate ticket."}
+  - {id: "OQ-02", question: "Should the report's proposed follow-up tickets be filed in the tracker during this change?",
+   default: "No: the report lists each proposed ticket with its risk and the PM files them after review; no tracker call is made by this change."}
+  - {id: "OQ-03", question: "How is a stage that --help or --version does not execute reported in the breakdown?",
+   default: "As not-reached with its reason (the early self-description branch returns before that stage) and excluded from any sum, never fabricated as a zero-duration measurement."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "measurements.md carries a complete start-up breakdown for the read verb, the light command, --version and --help.", observable: "The start-up breakdown tables in doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/measurements.md after delivery.", predicate: "For status --json, events list --json, --version and --help, the report has rows for module load, composition, command selection, argument parsing, first state call and rendering, naming the method and host and p50 over at least 20 local runs, with any unreached stage marked not-reached and its reason; any missing stage, method, host, run count or p50 fails.", method: "manual", notProven: "It is a reviewer read of the recorded report; the numbers are host-specific measurements and are not re-executed by a test.", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "the census script classifies every prompt-required command's needs from the composition root and refuses an unclassified command.", observable: "The census script doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/command-needs-census.ts and its 43-command census table in measurements.md.", predicate: "The script enumerates the command registry (PROMPT_REQUIRED_COMMANDS or the equivalent composed registry), classifies every one of the 43 families with a declared need set and prints or records one row per command; a registry command without a classification makes it exit non-zero naming that command, and the recorded run classifies all 43 with no unclassified command.", method: "manual", notProven: "It is a reviewer read and local run of change-folder evidence, not a CI gate; promotion to scripts/checks is a separate ticket.", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "the reachable start-up floor is measured by executing a prototype that composes only one command's declared needs.", observable: "The prototype doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/composition-floor-prototype.ts and the floor section of measurements.md.", predicate: "The prototype composes one command at a time from only the census-declared needs for that command, with no other command runtimes and without importing the full production composer, runs the measured invocation, and the report records the executed p50 start-up floor, peak RSS and need set for status --json and events list --json on the named host with method and at least 20 runs; a floor value presented only as an estimate or produced by the full composer fails.", method: "manual", notProven: "It is a reviewer read and local execution of a prototype; it does not prove the production composer can adopt the same split without restructuring.", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "every command has its composition risks assessed and every named risk carries the ticket it implies.", observable: "The composition-risk section of measurements.md keyed by command.", predicate: "Every census command is assessed for composition cycles, hidden order dependencies and test-seam risk; every named risk states its category, affected command or needs, evidence from the census and composition root, and a proposed follow-up ticket title or existing ticket identifier, so no risk lacks an implied ticket.", method: "manual", notProven: "Risk completeness is a reasoned audit, not a machine-proven exhaustive graph analysis; the follow-up tickets are proposed and not filed.", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "the change stays inside the declared change-folder artifacts with no production, test, script, schema, prompt or changeset edit and records the stated constraints.", observable: "The branch diff against the merge base and the scope and method statements in measurements.md.", predicate: "No changed path lies outside doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor: no packages/, scripts/, tests/, schemas/, .opencode/, .github/, package.json, .changeset/ or listed read-only context file changes; measurements.md states one lane size S, local runs only with no credential or network, and accessibility, compatibility and migration N/A.", method: "manual", notProven: "It is a reviewer read of the diff and report; no automated test pins the absence of production changes beyond lint and preflight gates.", expectedOnBase: "red", requiredForMerge: true}
+  tests: []
+work:
+  phases:
+    - id: "PH-01"
+      title: "Record CLI start-up breakdown and composition floor"
+      goal: "The census script classifies every prompt-required command's composition-root needs and fails on an unclassified command, the start-up breakdown and measured prototype floor for the read verb, light command, --version and --help are recorded in measurements.md, and per-command composition risks name their implied tickets."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
+      paths:
+        - {path: "doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/measurements.md", edit: "add"}
+        - {path: "doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/command-needs-census.ts", edit: "add"}
+        - {path: "doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/composition-floor-prototype.ts", edit: "add"}
+      steps:
+        - id: "PH-01-S01"
+          action: "Write command-needs-census.ts to enumerate the 43 prompt-required commands from the command registry, classify each command's composition-root needs across state store, configuration, credentials, transport/network, repository/git, filesystem paths, clock/ids, process/supervisor, harness/session and tracker, print one census row per command, and exit non-zero naming any unclassified registry command or stale classification key."
+          paths:
+            - {path: "doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/command-needs-census.ts", edit: "add"}
+          verify: [{cite: "cmd-prompt-conformance"}]
+        - id: "PH-01-S02"
+          action: "Measure the start-up breakdown for status --json, events list --json, --version and --help over at least 20 local runs each with one repeatable instrumentation method, recording all six stages, method, host details, run count and p50 in measurements.md; mark unused stages not-reached with reason."
+          paths:
+            - {path: "doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/measurements.md", edit: "add"}
+          verify: [{cite: "cmd-entrypoint-composition"}]
+        - id: "PH-01-S03"
+          action: "Write composition-floor-prototype.ts to compose one command at a time from only its census-declared needs without the full production composer, run it at least 20 times for status --json and events list --json, and record the measured p50 start-up floor, peak RSS, need set, method, host and run count in measurements.md."
+          paths:
+            - {path: "doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/composition-floor-prototype.ts", edit: "add"}
+            - "doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/measurements.md"
+          verify: [{cite: "cmd-entrypoint-composition"}, {gate: "ts-typecheck"}]
+        - id: "PH-01-S04"
+          action: "Audit every census command for composition cycles, hidden order dependencies and test-seam risk, record each risk with its evidence and the implied follow-up ticket title (or real identifier when one exists) in measurements.md, then self-check PROOF-01 to PROOF-04 against their predicates and fix any gap."
+          paths:
+            - "doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/measurements.md"
+          verify: [{cite: "cmd-prompt-conformance"}]
+      verify: [{cite: "cmd-prompt-conformance"}, {cite: "cmd-entrypoint-composition"}, {gate: "ts-typecheck"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Reconcile documentation and release scope"
+      goal: "Read the current-truth CLI entrypoint spec against the discovery findings and record that no doc/spec edit is needed, and confirm the branch diff stays change-folder-only with the stated scope constraints and no changeset."
+      criteria: ["AC-05"]
+      paths:
+        - "doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/measurements.md"
+      steps:
+        - id: "PH-02-S01"
+          action: "Read doc/spec/features/feature-cli-entrypoint.md and the discovery findings, record in measurements.md that this discovery changes no current-truth spec page and name any follow-up documentation handoff as a proposed ticket only."
+          verify: [{cite: "cmd-entrypoint-composition"}]
+        - id: "PH-02-S02"
+          action: "Confirm from git diff --name-only that only the declared change-folder artifacts changed with no production, script, test, schema, prompt, configuration or changeset path, and record in measurements.md that runs are local-only and credential-free, lane size is S, and accessibility, compatibility and migration are N/A."
+          verify: [{cite: "cmd-diff-scope"}, {gate: "ts-typecheck"}]
+      verify: [{cite: "cmd-diff-scope"}, {gate: "ts-typecheck"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+  commands:
+    - {name: "cmd-prompt-conformance", spec: {argv: ["bun", "test", "tests/checks/prompt-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-entrypoint-composition", spec: {argv: ["bun", "test", "tests/behaviour/entrypoint-composition.test.ts", "tests/behaviour/entrypoint-help-isolation.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-diff-scope", spec: {argv: ["git", "diff", "--name-only"], cwd: ".", origin: "author", expect: {exit: 0}}}
+flags:
+  active: []
+  removed: []
+  risks: []
+notes:
+  - {name: "measurement-protocol", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "Use one repeatable local method on the named delivery host: at least 20 runs per invocation, median (p50) and peak RSS where relevant, no credential or network; record host OS, kernel, CPU model, memory and Bun version plus run count and method beside every table. Stage timings cover module load, composition, command selection, argument parsing, first state call and rendering; a stage the invocation does not execute is marked not-reached with its reason. measurements.md is the only report; the census script and prototype are change-folder evidence and never imported by production code."}
+  - {name: "scope-and-read-only", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "The change writes only the three declared change-folder files; it never edits packages/, scripts/, tests/, schemas/, .opencode/, .github/, package.json or .changeset/ and never edits the read-only context list production.ts, entrypoint.ts, index.ts, help/prompt-required-commands.ts, tests/behaviour/entrypoint-composition.test.ts, tests/behaviour/entrypoint-help-isolation.test.ts and tests/checks/prompt-conformance.test.ts. No command behaviour or composition-root restructuring occurs. Accessibility, compatibility and migration are N/A and the lane size is S; every run is local with no credential or network."}
+  - {name: "manual-proofs-and-risks", readBy: ["reviewer", "readiness-reviewer", "pm"], text: "The five proofs are manual reads and runs of change-folder evidence because preflight executes cited commands on the base tree where the new files do not exist yet and doc-only paths need no changeset; the cited existing suite commands verify unchanged entrypoint and prompt-conformance behaviour. Risk rows name their proposed follow-up ticket title and an existing identifier only when one exists; this change creates no tracker ticket (OQ-02) and flags stay empty for PM classification (DEC-07)."}
