@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-569"
-revision: 16
+revision: 17
 generatedBy: "contract revise@0.1.0"
 title: "workflow next refuses the late flag-confirmation preflight reopen: 79-char body line exceeds the 72-char cap"
 kind: "fix"
@@ -112,13 +112,13 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Reconcile the renderer spec statement"
-      goal: "doc/spec/features/feature-commit-primitive.md states the renderer wraps prose at the line limit and hard-splits a word longer than the line limit at that limit so no body line overruns it and no token is dropped, with continuation lines carrying no leading space, keeping existing and GH-242 required phrases and the GH-574 statements in other docs intact."
+      goal: "doc/spec/features/feature-commit-primitive.md states the renderer wraps prose at the line limit and hard-splits a word longer than the line limit at that limit so no body line overruns it and no token is dropped, with continuation lines carrying no leading space, keeping existing and frozen required phrases and the existing workflow-family and lifecycle statements in other docs intact."
       criteria: ["AC-03"]
       paths:
         - "doc/spec/features/feature-commit-primitive.md"
       steps:
         - id: "PH-02-S01"
-          action: "Update the renderer bullet in doc/spec/features/feature-commit-primitive.md to state wrap prose at the line limit and hard-split a word longer than the line limit at that limit so no body line overruns it and no token is dropped, continuation lines carrying no leading space; keep existing and GH-242 required phrases and GH-574 statements intact (DEC-04)."
+          action: "Update the renderer bullet in doc/spec/features/feature-commit-primitive.md to state wrap prose at the line limit and hard-split a word longer than the line limit at that limit so no body line overruns it and no token is dropped, continuation lines carrying no leading space; keep the frozen required phrases and the existing workflow-family/lifecycle statements intact (DEC-04)."
           verify: [{cite: "cmd-doc"}]
       verify: [{cite: "cmd-doc"}]
       dependsOn: ["PH-01"]
@@ -135,7 +135,7 @@ work:
         - {path: ".changeset/gh-569-message-renderer-hard-split-minor.md", edit: "add"}
       steps:
         - id: "PH-03-S01"
-          action: "Add a GH-569 page-claim block in tests/checks/doc-conformance.test.ts pinning the feature-commit-primitive.md hard-split renderer statement with a present assertion and injected missing-phrase detection, keeping GH-242 required phrases and existing pins (DEC-04)."
+          action: "Add a GH-569 page-claim block in tests/checks/doc-conformance.test.ts pinning the feature-commit-primitive.md hard-split renderer statement with a present assertion and injected missing-phrase detection, keeping the frozen required phrases and existing pins (DEC-04)."
           paths:
             - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-doc"}]
