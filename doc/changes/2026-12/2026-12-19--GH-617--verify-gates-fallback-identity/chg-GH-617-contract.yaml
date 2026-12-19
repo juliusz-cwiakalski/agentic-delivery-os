@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-617"
 revision: 6
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "verify gates exits 2 with fallback.internal after the green record was written, and contract revise reports fallback.internal 12 times in 29 hours"
 kind: "fix"
 changeType: "fix"
@@ -294,7 +294,7 @@ work:
     - {path: "tests/fixtures/verify-deploy/harness.ts", reason: "Existing verify-deploy fixture imports createVerifyCommandDefinition; the change preserves that export unchanged."}
     - {path: "doc/spec/features/feature-verify-change-and-exit-taxonomy.md", reason: "Existing current-truth page names the verify command module and its runtime; the change adds only a local quality-gates human branch in packages/cli/src/commands/verify.ts and preserves the change path and interface described there."}
 flags:
-  active: ["thin-coverage", "contract", "irreversible"]
+  active: ["thin-coverage", "contract", "irreversible", "security"]
   removed: []
   risks: []
 notes:
