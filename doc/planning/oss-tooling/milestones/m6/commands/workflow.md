@@ -67,19 +67,27 @@ same nine states until the capsule events are the only source.
   commits the event log and prints the state that now stands.
   At `delivery` completion, before review, the command runs the repository's
   static checks through the production default runner, which starts each
-  `GATE_STEP_TABLE` argv vector as a real child process in the repository cwd:
-  the default set is `pnpm lint`, `pnpm format:check`, `pnpm check:boundaries`
-  and `bun run scripts/checks/new-code-naming.ts`, or the ordered unique subset
-  a contract cites in the optional additive `work.staticChecks` field from
-  those same four cheap checks (no migration). The checks run sequentially under
-  a shared 180 000 ms total budget; a failing check or timeout records no
-  completion, stops before review and returns `verify.gates.failed` naming the
-  check, the reported failing file and a bounded redacted output tail of at most
-  512 characters, routing back to the coder to fix and re-run `workflow next`.
-  An absent static-check runner seam fails closed with
-  `verify.gates.unavailable` and records no completion. A clean set never runs
-  `pnpm check` or a whole-repository `bun test` and appends no `gate.outcome`;
-  the full battery and the quality gates phase stay after review unchanged.
+  `GATE_STEP_TABLE` argv vector as a real child process in the repository cwd,
+  in its own process group, and kills that group at the deadline (SIGTERM, then
+  SIGKILL): the default set is `pnpm lint`, `pnpm format:check`,
+  `pnpm check:boundaries` and `bun run scripts/checks/new-code-naming.ts`, or
+  the ordered unique subset a contract cites in the optional additive
+  `work.staticChecks` field from those same four cheap checks (no migration).
+  The checks run sequentially under a shared 180 000 ms total budget; a failing
+  check or timeout records no completion, stops before review and returns
+  `verify.gates.failed` naming the check, the reported failing file and a
+  bounded redacted output tail of at most 512 characters, routing back to the
+  coder to fix and re-run `workflow next`. A budget exhausted before a check
+  starts returns `verify.gates.failed` naming the budget exhaustion with no
+  output tail. The failing file comes only from the first error-severity diagnostic across
+  the recorded Biome lint, Biome format, depcruise and `FAIL <rule>:` shapes
+  (Biome warnings and infos are skipped; absolute, parent-relative and redacted
+  paths are skipped), and the tail carries the bounded excerpt of that error
+  diagnostic's own block when reported. An absent static-check runner seam fails
+  closed with `verify.gates.unavailable` and records no completion. A clean set
+  never runs `pnpm check` or a whole-repository `bun test` and appends no
+  `gate.outcome`; the full battery and the quality gates phase stay after review
+  unchanged.
 - `workflow reopen <ref> <state> --reason <...>` appends one `phase.transition`
   event with operation `reopen`, records the reason in the landing commit's body
   and prints the reopened state and the next allowed command.
