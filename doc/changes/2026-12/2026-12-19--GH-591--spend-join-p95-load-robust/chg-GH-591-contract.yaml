@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-591"
-revision: 18
+revision: 19
 generatedBy: "contract revise@0.1.0"
 title: "Make TC-SPEND-011 load-robust and spend join linear per runId index"
 kind: "fix"
@@ -89,7 +89,7 @@ proofs:
   tests:
     - {id: "TC-01", path: "tests/checks/spend-join-performance.test.ts", case: "TC-SPEND-011 performance > 10 000 records fold within a per-fold deterministic event-examination bound on one instrumented fold and CPU-time p95 <= 2000 ms over 20 uninstrumented samples with wall-clock p95 reference, timeout and documented reference-load header"}
     - {id: "TC-02", path: "tests/checks/spend-join-determinism.test.ts", case: "GH-591 indexed join preserves exact attribution, shared-runId records, dedupe, interleaved non-sorted ambiguous candidates, Map-hostile runIds __proto__/constructor/empty, reportPhases divergence, missing/unattributed ordering, sorted entries and byte identity; characterization case green on base before the index edit"}
-    - {id: "TC-03", path: "tests/checks/doc-conformance.test.ts", case: "GH-591 TC-03 the spend performance-budget docs state the indexed linear join and load-robust measurement method and the changeset names five packages at minor"}
+    - {id: "TC-03", path: "tests/checks/doc-conformance.test.ts", case: "GH-591 TC-03 the spend performance-budget docs, their last_updated/related_changes front matter, the spend-join-performance test header phrases and the five-package minor changeset are pinned"}
 work:
   phases:
     - id: "PH-01"
