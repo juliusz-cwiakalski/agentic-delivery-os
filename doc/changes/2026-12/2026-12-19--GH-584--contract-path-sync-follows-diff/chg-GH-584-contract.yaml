@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-584"
-revision: 19
-generatedBy: "contract revise@0.1.0"
+revision: 20
+generatedBy: "contract set@0.1.0"
 title: "Reconcile contract paths from the diff and name path-sync in step done refusal"
 kind: "feature"
 changeType: "feat"
@@ -222,7 +222,7 @@ work:
         nextInputs: []
       executor: "doc-syncer"
   commands:
-    - {name: "cmd-paths", spec: {argv: ["bun", "test", "tests/behaviour/lint-change.test.ts", "tests/behaviour/contract-write-transaction.test.ts", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-paths", spec: {argv: ["bun", "test", "tests/behaviour/lint-change.test.ts", "tests/behaviour/contract-write-transaction.test.ts", "tests/structure/content-inventory.test.ts", "tests/checks/contract-lint-path-map.test.ts", "tests/checks/contract-error-table.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-admission", spec: {argv: ["bun", "test", "tests/behaviour/admission-preflight.test.ts", "tests/behaviour/lint-change.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts", "tests/checks/help-guide-coverage.test.ts", "tests/checks/contract-plugin-current.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
