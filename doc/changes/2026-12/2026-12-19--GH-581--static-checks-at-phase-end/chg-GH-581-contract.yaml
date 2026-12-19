@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-581"
-revision: 10
+revision: 11
 generatedBy: "contract path-sync@0.1.0"
 title: "Run the repository's static checks at delivery completion, before the review"
 kind: "feature"
@@ -185,6 +185,7 @@ work:
         - "tests/behaviour/workflow-legacy-facts.test.ts"
         - "tests/behaviour/workflow-next-output.test.ts"
         - "tests/structure/content-inventory.test.ts"
+        - "packages/adapters/src/host/index.ts"
       steps:
         - id: "PH-02-S01"
           action: "Update `WorkflowCommandRuntime` and `nextHandler` in `packages/cli/src/commands/workflow.ts` per the phase goal: require the static-check runner seam at delivery completion, refusing `verify.gates.unavailable` with no append/commit when absent; otherwise run the resolved set from `packages/core/src/domain/static-checks.ts` before the completion event on the injected `nowMs` clock within `DELIVERY_STATIC_CHECK_BUDGET_MS`, stopping at first failure and returning `verify.gates.failed`; on clean continue append/commit/projection. Compose the production default runner on `ProductionCompositionFacts` per the phase goal and record any exported helper in `tests/structure/content-inventory.test.ts`."
