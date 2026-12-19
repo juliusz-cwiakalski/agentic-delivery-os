@@ -78,6 +78,9 @@ export const PRODUCTION_DEFAULTS = {
   merge: {
     "gate-freshness": 1800,
   },
+  verify: {
+    "preflight-max-concurrent-commands": 2,
+  },
   harness: {
     kind: "opencode",
     mode: "per-invocation-private-server",

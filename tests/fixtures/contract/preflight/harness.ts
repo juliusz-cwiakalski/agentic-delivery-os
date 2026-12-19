@@ -191,6 +191,8 @@ export type HarnessOptions = {
   }) => Promise<PreflightCommandRun>;
   readonly refuseCapsule?: boolean;
   readonly headSha?: string | (() => string);
+  readonly nowMs?: () => number;
+  readonly maxConcurrentCommands?: number;
 };
 
 export type PreflightHarness = {
@@ -259,6 +261,10 @@ export const createPreflightHarness = (options: HarnessOptions = {}): PreflightH
   };
 
   const runtime: PreflightRuntime = {
+    ...(options.nowMs === undefined ? {} : { nowMs: options.nowMs }),
+    ...(options.maxConcurrentCommands === undefined
+      ? {}
+      : { maxConcurrentCommands: options.maxConcurrentCommands }),
     read: (changeRef) => {
       const path = join(folder, `chg-${changeRef}-contract.yaml`);
       if (!existsSync(path)) return { ok: false, reason: "missing" };

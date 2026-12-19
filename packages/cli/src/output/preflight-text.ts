@@ -41,8 +41,10 @@ export const renderPreflightText = (data: unknown): string | undefined => {
   );
   for (const check of report.checks) {
     const misses = check.misses.length;
+    const duration =
+      check.durationMs === undefined ? "" : ` durationMs=${String(check.durationMs)}`;
     lines.push(
-      `check=${check.id} status=${stateOf(check.status)} checked=${String(check.checked)}${misses > 0 ? ` misses=${String(misses)}` : ""}${check.detail === undefined ? "" : ` — ${check.detail}`}`,
+      `check=${check.id} status=${stateOf(check.status)} checked=${String(check.checked)}${duration}${misses > 0 ? ` misses=${String(misses)}` : ""}${check.detail === undefined ? "" : ` — ${check.detail}`}`,
     );
   }
   for (const entry of report.misses ?? []) {
@@ -51,8 +53,10 @@ export const renderPreflightText = (data: unknown): string | undefined => {
     );
   }
   for (const command of report.commands ?? []) {
+    const duration =
+      command.durationMs === undefined ? "" : ` durationMs=${String(command.durationMs)}`;
     lines.push(
-      `command=${command.argv.join(" ")} origin=${command.origin ?? "absent"} outcome=${command.outcome}${command.exitCode === undefined ? "" : ` exit=${String(command.exitCode)}`} result=${command.result}`,
+      `command=${command.argv.join(" ")} origin=${command.origin ?? "absent"} outcome=${command.outcome}${command.exitCode === undefined ? "" : ` exit=${String(command.exitCode)}`}${duration} result=${command.result}`,
     );
   }
   for (const proposal of report.docProposals ?? []) {

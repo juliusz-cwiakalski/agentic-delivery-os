@@ -211,8 +211,6 @@ import {
   createDispatchLogSink,
   createOutboxConsumer,
   createStateServiceClient,
-  decodeStateServiceFrame,
-  encodeStateServiceFrame,
   createStateSupervisionReadPort,
   createStateSupervisionWritePort,
   createUnavailableStateStore,
@@ -228,27 +226,30 @@ import {
   type DispatchSeatBindingCoveragePort,
   type DispatchTrackerFacts,
   type DispatchTruthReads,
+  daemonScopeDigest,
   decideCommandPolicy,
   decideStateServiceComposition,
   declaredAcceptanceTestPaths,
   declaredBindingEntries,
   declaredPathsOfScope,
+  decodeStateServiceFrame,
   deriveChangedLiteralsReport,
   deriveLaneWorktreeEnvironment,
   deriveMessageAreas,
   deriveWorkflowShape,
   detectPriorNamespace,
-  evaluateObligationRunStaleness,
-  evidenceVaultRules,
   dispatchLogsFamilyRoot,
   EvaluateVerifyChange,
   emptyHandoverGate,
   emptyOpenItemsDocument,
+  encodeStateServiceFrame,
   evaluateCoordinatorRestartAdmission,
   evaluateHarnessModeAvailability,
   evaluateModelExpressibility,
+  evaluateObligationRunStaleness,
   evaluateRestartBudget,
   evaluateSeatBindingCoverage,
+  evidenceVaultRules,
   executeDispatchStop,
   foldDispatchHandover,
   foldFindings,
@@ -345,7 +346,6 @@ import {
   proposeFlags,
   protectedTouches,
   queueParkRecordKey,
-  resolveObligationRunCommand,
   type RecordedGateOutcome,
   rankBlockerQuestions,
   readActiveLeases,
@@ -383,6 +383,7 @@ import {
   resolveLaneSettings,
   resolveLaneWorktreePlacement,
   resolveLocalStateScopes,
+  resolveObligationRunCommand,
   resolveOwnerHoldFact,
   resolveProjectGroupMember,
   resolveQueueSettings,
@@ -413,7 +414,6 @@ import {
   spendChangeOutboxGap,
   spendChangeOutboxGapIsEmpty,
   spendChangeOutboxMissingSource,
-  daemonScopeDigest,
   stateScopeEnvironmentName,
   stateScopeRoots,
   stateServiceAvailability,
@@ -5103,6 +5103,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * injected; the run makes no model, provider or network call.
      */
     const preflightRuntime: PreflightRuntime = {
+      nowMs,
+      maxConcurrentCommands: (() => {
+        const configured = verifyConfigurationNode("preflight-max-concurrent-commands");
+        return typeof configured === "number" ? configured : 2;
+      })(),
       read: (changeRef: string) => {
         const located = contractStore.resolve(changeRef);
         if (!located.ok) return { ok: false, reason: "missing" as const };

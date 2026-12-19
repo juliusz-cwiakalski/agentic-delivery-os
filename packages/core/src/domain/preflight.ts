@@ -139,6 +139,8 @@ export type PreflightCheckReport = {
   readonly subject: string;
   readonly misses: readonly PreflightMiss[];
   readonly detail?: string;
+  /** The measured check duration in milliseconds; zero when no clock is injected. */
+  readonly durationMs?: number;
 };
 
 /** The whole run's report (DM-5). */
@@ -277,6 +279,13 @@ export type PreflightRuntime = {
    * Absent reports the check skipped visibly.
    */
   readonly impact?: ImpactFacts;
+  /** Optional injected clock for per-check and per-command duration measurement. */
+  readonly nowMs?: () => number;
+  /**
+   * The maximum cited commands in flight when the commands check runs. Absent
+   * reads the shipped default 2; an integer >= 1 is required.
+   */
+  readonly maxConcurrentCommands?: number;
 };
 
 /** The outcome: the report, or the first miss as the command envelope's refusal. */
@@ -308,6 +317,29 @@ const isRecordValue = (value: unknown): value is Record<string, unknown> =>
 
 const gatePassesAdmission = (verdict: unknown): boolean =>
   verdict === "pass" || verdict === "green" || verdict === "skipped";
+
+/** The shipped cited-command concurrency cap when the runtime declares none. */
+const DEFAULT_MAX_CONCURRENT_COMMANDS = 2;
+
+/** The typed configuration key the cited-command concurrency cap is validated at. */
+const MAX_CONCURRENT_COMMANDS_KEY = "verify.preflight-max-concurrent-commands";
+
+const clockNow = (runtime: PreflightRuntime): number => runtime.nowMs?.() ?? 0;
+
+/** A non-negative integer elapsed duration from the optional injected clock. */
+const elapsedSince = (runtime: PreflightRuntime, startedAt: number): number => {
+  const elapsed = Math.trunc((runtime.nowMs?.() ?? 0) - startedAt);
+  return Number.isFinite(elapsed) && elapsed > 0 ? elapsed : 0;
+};
+
+/** The configured cap, or undefined when the declared value is outside its domain. */
+const configuredMaxConcurrentCommands = (runtime: PreflightRuntime): number | undefined => {
+  const configured = runtime.maxConcurrentCommands;
+  if (configured === undefined) return DEFAULT_MAX_CONCURRENT_COMMANDS;
+  return typeof configured === "number" && Number.isInteger(configured) && configured >= 1
+    ? configured
+    : undefined;
+};
 
 /**
  * Decide step done admission from the latest recorded `change.preflight.v1`
@@ -594,6 +626,7 @@ const readRefusal = (read: PreflightFileRead): PreflightOutcome => {
       checked: 0,
       subject: "",
       misses: [],
+      durationMs: 0,
     })),
     misses: [],
     commands: [],
@@ -645,6 +678,49 @@ const readRefusal = (read: PreflightFileRead): PreflightOutcome => {
       subject: "contract",
       section: "unreadable",
     }),
+    writtenBytes: 0,
+    report,
+  };
+};
+
+/** The configuration refusal: an invalid concurrency cap stops before any check runs. */
+const invalidConfigRefusal = (
+  runtime: PreflightRuntime,
+  changeRef: string,
+  file: string,
+): PreflightOutcome => {
+  const detail = `${MAX_CONCURRENT_COMMANDS_KEY} must be an integer >= 1; received ${String(runtime.maxConcurrentCommands)}`;
+  const finding = mechanicalFinding({
+    check: "preflight:config",
+    subject: MAX_CONCURRENT_COMMANDS_KEY,
+    section: "config.value.invalid",
+  });
+  const report: PreflightReport = {
+    changeRef,
+    file,
+    verdict: "fail",
+    checks: PREFLIGHT_CHECK_IDS.map((id) => ({
+      id,
+      status: "skipped" as const,
+      checked: 0,
+      subject: "",
+      misses: [],
+      durationMs: 0,
+    })),
+    misses: [],
+    commands: [],
+    commandCounts: { ran: 0, failed: 0, refused: 0 },
+    literals: [],
+    docProposals: [],
+    tree: { worktree: runtime.worktreeRoot },
+    counts: { checked: 0, misses: 0, byCategory: {} },
+  };
+  return {
+    ok: false,
+    code: "config.value.invalid",
+    field: MAX_CONCURRENT_COMMANDS_KEY,
+    detail,
+    finding,
     writtenBytes: 0,
     report,
   };
@@ -754,24 +830,44 @@ const versionCheck = (
 const commandCheck = async (
   runtime: PreflightRuntime,
   document: ContractDocument,
+  maxConcurrentCommands: number,
 ): Promise<{
   readonly report: PreflightCheckReport;
   readonly records: readonly CommandReviewerRecord[];
 }> => {
+  const cited = citedCommands(document);
+  const runs: (PreflightCommandRun | undefined)[] = cited.map(() => undefined);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < cited.length) {
+      const index = next;
+      next += 1;
+      const current = cited[index];
+      if (current === undefined) return;
+      const startedAt = clockNow(runtime);
+      const run = await runtime.runCommand(current);
+      const durationMs = elapsedSince(runtime, startedAt);
+      runs[index] = { ...run, record: { ...run.record, durationMs } };
+    }
+  };
+  const workerCount = Math.min(maxConcurrentCommands, cited.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
   const misses: PreflightMiss[] = [];
   const records: CommandReviewerRecord[] = [];
   let checked = 0;
-  for (const cited of citedCommands(document)) {
+  for (const [index, current] of cited.entries()) {
+    const run = runs[index];
+    if (run === undefined) continue;
     checked += 1;
-    const run = await runtime.runCommand(cited);
     records.push(run.record);
     if (run.denial !== undefined) {
       misses.push(
         miss({
           category: "command",
           check: "commands",
-          field: cited.field,
-          subject: cited.argv.join(" "),
+          field: current.field,
+          subject: current.argv.join(" "),
           detail: run.denial.detail,
           decisionId: run.denial.decisionId,
         }),
@@ -783,22 +879,22 @@ const commandCheck = async (
         miss({
           category: "command",
           check: "commands",
-          field: cited.field,
-          subject: cited.argv.join(" "),
+          field: current.field,
+          subject: current.argv.join(" "),
           detail: "the cited command did not run",
         }),
       );
       continue;
     }
-    const expected = expectedExitOf(document, cited);
+    const expected = expectedExitOf(document, current);
     const observed = run.exitCode ?? 0;
     if (observed !== expected) {
       misses.push(
         miss({
           category: "command",
           check: "commands",
-          field: cited.field,
-          subject: cited.argv.join(" "),
+          field: current.field,
+          subject: current.argv.join(" "),
           detail: `the cited command exited ${String(observed)}; the contract expects ${String(expected)}`,
         }),
       );
@@ -1161,6 +1257,11 @@ export const runPreflight = async (
   const read = runtime.read(changeRef);
   if (!read.ok) return readRefusal(read);
 
+  const maxConcurrentCommands = configuredMaxConcurrentCommands(runtime);
+  if (maxConcurrentCommands === undefined) {
+    return invalidConfigRefusal(runtime, changeRef, read.file);
+  }
+
   const milestoneExpectation =
     typeof runtime.milestone === "function"
       ? await runtime.milestone(changeRef)
@@ -1176,6 +1277,7 @@ export const runPreflight = async (
     subject: "",
     misses: [],
     detail,
+    durationMs: 0,
   });
 
   const budget = checkContractBytes(read.bytes);
@@ -1238,6 +1340,7 @@ export const runPreflight = async (
           checked: 1,
           subject: read.file,
           misses: [missEntry],
+          durationMs: 0,
         },
         ...PREFLIGHT_CHECK_IDS.slice(1).map((id) =>
           skipped(id, "the contract does not parse, so nothing after the citations check ran"),
@@ -1268,28 +1371,45 @@ export const runPreflight = async (
   }
 
   const parsedDocument = document.document;
+  const citationsStarted = clockNow(runtime);
   const citations = citationCheck(runtime, parsedDocument);
+  const citationsDurationMs = elapsedSince(runtime, citationsStarted);
+  const versionsStarted = clockNow(runtime);
   const versions = versionCheck(runtime, parsedDocument);
-  const commands = await commandCheck(runtime, parsedDocument);
-  const literals = literalCheck({ literals: await runtime.literals(changeRef), runtime });
+  const versionsDurationMs = elapsedSince(runtime, versionsStarted);
+  const commandsStarted = clockNow(runtime);
+  const commands = await commandCheck(runtime, parsedDocument, maxConcurrentCommands);
+  const commandsDurationMs = elapsedSince(runtime, commandsStarted);
+  const literalsStarted = clockNow(runtime);
+  const literalSet = await runtime.literals(changeRef);
+  const literals = literalCheck({ literals: literalSet, runtime });
+  const literalsDurationMs = elapsedSince(runtime, literalsStarted);
+  const gatesStarted = clockNow(runtime);
   const gates = gateCheck(runtime, parsedDocument);
+  const gatesDurationMs = elapsedSince(runtime, gatesStarted);
+  const obligationsStarted = clockNow(runtime);
   const obligations = obligationCheck(parsedDocument);
+  const obligationsDurationMs = elapsedSince(runtime, obligationsStarted);
+  const impactStarted = clockNow(runtime);
   const impact = impactCheck(parsedDocument, runtime.impact);
+  const impactDurationMs = elapsedSince(runtime, impactStarted);
+  const typedBlockStarted = clockNow(runtime);
   const typedBlockFacts =
     typeof runtime.typedBlock === "function"
       ? await runtime.typedBlock(changeRef)
       : runtime.typedBlock;
   const typedBlock = typedBlockCheck(parsedDocument, typedBlockFacts);
+  const typedBlockDurationMs = elapsedSince(runtime, typedBlockStarted);
 
   const rawChecks: readonly PreflightCheckReport[] = [
-    citations.report,
-    versions,
-    commands.report,
-    literals.report,
-    gates,
-    obligations,
-    impact,
-    typedBlock,
+    { ...citations.report, durationMs: citationsDurationMs },
+    { ...versions, durationMs: versionsDurationMs },
+    { ...commands.report, durationMs: commandsDurationMs },
+    { ...literals.report, durationMs: literalsDurationMs },
+    { ...gates, durationMs: gatesDurationMs },
+    { ...obligations, durationMs: obligationsDurationMs },
+    { ...impact, durationMs: impactDurationMs },
+    { ...typedBlock, durationMs: typedBlockDurationMs },
   ];
   const checks: readonly PreflightCheckReport[] = rawChecks;
   const misses = checks.flatMap((check) => check.misses);
