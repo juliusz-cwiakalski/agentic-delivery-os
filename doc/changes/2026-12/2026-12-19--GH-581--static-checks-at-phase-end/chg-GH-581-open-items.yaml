@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-581"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-eac34a95e29a38491c72ed0424145694"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Owner sign-off requested: the change adds .changeset/gh-581-static-checks-at-phase-end-minor.md (surface-map irreversible path .changeset/**); answer with --flag irreversible"
+    owner: "owner"
+    askedAt: "2026-12-19T03:37:09.396Z"
+decisions: []
