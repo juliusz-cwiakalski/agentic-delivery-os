@@ -1,0 +1,55 @@
+# GH-616 readiness round 1 findings (pre-code-reader); input to `jaiship review finding add-batch`
+findings:
+  - category: "contract"
+    materiality: "material"
+    path: "packages/cli/src/edge.ts"
+    line: 1274
+    cites: ["AC-04", "PROOF-04", "TC-04", "AC-06", "AC-08", "TC-07", "DEC-02", "PH-02-S05"]
+    summary: "Ticket AC2, the observability NFR and the done boundary (`the refusal text`) require the state.lock.busy refusal to name the effective bound and the largest askable wait, but the refusal a caller reads is the summary line built by stateBatchDetail (packages/cli/src/edge.ts:1274-1283, reached for step done through packages/cli/src/commands/step.ts:771) from location.bound, elapsedMs and attempts only; reproduced on base in human mode and as error.summary as `state.lock.busy; bound 2500; waited 2500 ms; attempts 10`. packages/cli/src/edge.ts is declared in no phase, AC-04, PROOF-04, TC-04, AC-08 and TC-07 assert only the store location and the --json envelope, and PROOF-04's notProven drops human rendering with no DEC or OQ, so the delivered refusal text still omits the cap while AC-06 pins ten pages to `the state.lock.busy refusal naming effective bound and maxWaitMs 30000`; only coder.md gains guidance (OQ-03), so the loops the ticket counted behind `review finding`, `commit`, `workflow next` and `contract revise` get no in-band signal. Remediation: contract. Declare packages/cli/src/edge.ts in PH-02-S05 and extend AC-04, PROOF-04, TC-04 and TC-07 so the refusal detail names the largest askable wait beside bound, waited and attempts, or record a DEC/OQ that the printed detail stays unchanged and narrow AC-06's wording to the JSON envelope."
+  - category: "contract"
+    materiality: "useful"
+    path: "doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/chg-GH-616-contract.yaml"
+    line: 16
+    cites: ["DEC-02", "AC-04", "API-2"]
+    nonMaterialReason: "AC-04 and PROOF-04 are scoped to the fence-wait refusal and provable as written; it becomes material if a proof or a TC-06 doc-conformance pin asserts the claim for every state.lock.busy refusal."
+    summary: "goal.statement (line 16), scope.in (line 32), API-2 (line 38) and the squash commitMessage (line 13) say every state.lock.busy refusal location and envelope names the effective bound and maxWaitMs, while DEC-02, the semantics note and PH-02-S05 change only the central acquireFence refusal; on base packages/core/src/state/index.ts:1187,1190,1951,1954,1980,1988,1992, state/shard/composition.ts:271,312,537,556,609,652, state/retro-sidecar.ts:459,539, state/daemon-lock.ts:85,102,112 and adapters/file/capsule.ts:235 refuse state.lock.busy with a path-only location that carries no fence wait, so the squash message would record an untrue claim. Remediation: contract. Narrow the four sentences to the state-store fence-wait (acquireFence) refusal and its CLI envelope."
+  - category: "process"
+    materiality: "useful"
+    path: "doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/chg-GH-616-contract.yaml"
+    line: 324
+    cites: ["RSK-02", "RSK-04"]
+    summary: "Owner gates are not materialized and the protected-path deep review is unscheduled: `jaiship blockers list GH-616` answers revision 0, the open-items store is missing, and `jaiship brief change GH-616` shows `irreversible unmet: a rollback plan, sign-off` beside `open items: none`, while RSK-02's mitigation (line 324) and the definitions-dispatch-and-flags note (line 330) state that the protected-path and irreversible owner gates are materialized and signed by the owner; no contract or pm-notes entry schedules the protected-path `a deep review` add-on that is due by the review state. Remediation: PM. Run `jaiship blockers sync GH-616` before delivery so the irreversible sign-off is a typed owner gate, record the deep review for the review_fix phase, and reword RSK-02 and the note to the planned tense."
+  - category: "contract"
+    materiality: "useful"
+    path: "doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/chg-GH-616-contract.yaml"
+    line: 102
+    cites: ["DEC-04"]
+    nonMaterialReason: "The bundle header and the brief read the stored flags section, which every reader treats as authority; it becomes material if a reader or a check takes DEC-04's consequence as the current flag set."
+    summary: "DEC-04 states that the contract writes flags.active and flags.removed empty and that the stored contract has empty flags.active, but revision 5 stores five active flags (contract, thin-coverage, data, protected-path, irreversible) confirmed by the change.classified events of sequences 10 and 11, so a reader of the decisions section gets a flag set that contradicts the header. Remediation: contract. Revise DEC-04's consequence to name the confirmed flags, the classifying roles and the owner gates that remain."
+  - category: "contract"
+    materiality: "useful"
+    path: "tests/checks/doc-conformance.test.ts"
+    line: 4988
+    cites: ["DEC-07", "AC-06", "PROOF-06", "TC-06", "PH-04-S03"]
+    nonMaterialReason: "The sentence stays true for the unasked default and no gate depends on its qualifier; it becomes material if TC-06's stale-phrase detection must flag the frozen sentence or the reviewer reads it as contradicting AC-06."
+    summary: "DEC-07 and PH-04-S03 preserve the frozen GH543_BOUNDARY sentence `the 2500 ms per-batch fence wait bound (`STEP_DONE_FENCE_WAIT_MS`) sits within `stateWriteMs` 6000 ms` verbatim on nine pages, but after the lift it holds only for a caller asking nothing: an explicit or environment ask makes the per-batch bound the ask up to 30000 ms (DEC-05, RSK-01), so each reconciled page keeps an unconditional sentence beside the new lift statement while AC-06 demands no old unconditional wording. Remediation: contract. Have PH-04-S03 state the unasked-caller qualifier in the sentence beside the frozen one and have TC-06 pin that qualifier, keeping the frozen phrase byte-identical."
+  - category: "contract"
+    materiality: "useful"
+    path: "doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/chg-GH-616-contract.yaml"
+    line: 261
+    cites: ["PH-02-S05", "PH-05-S02", "DEC-06"]
+    nonMaterialReason: "cmd-typecheck in PH-02-S05 covers type consumers and no export or module moves; it becomes material if a runtime consumer pins the busy location key set or the lint demands the add-on in the editing phase."
+    summary: "The contract flag's `a consumer check` add-on is discharged only by cmd-inventory cited in PH-05-S02 (line 261), three phases after PH-02-S05 (line 185) adds maxWaitMs to StateSafeLocation, and it is framed as confirming that no export moves rather than as the consumer check; the GH-540 and GH-568 precedents name the consumer check in the phase that edits the source, so a runtime consumer pinning the busy location key set would surface only at PH-05. Remediation: contract. Cite cmd-inventory (and tests/structure/state-contract.test.ts) in PH-02-S05's verify as the named consumer check."
+  - category: "design"
+    materiality: "cosmetic"
+    path: "doc/changes/2026-12/2026-12-19--GH-616--step-done-fence-wait-lift/chg-GH-616-contract.yaml"
+    line: 130
+    cites: ["TC-02", "TC-07", "TC-03", "RSK-05"]
+    nonMaterialReason: "It is a test-cost remark that changes nothing the proofs establish; it becomes material if the ts-aggregate job or an obligation leg exceeds its time budget."
+    summary: "TC-02 (line 130) and TC-07 (line 135) each require a production `--wait-ms 60000` refusal against a held fence, which waits the full 30000 ms cap before refusing and so adds about a minute of wall-clock to every run of tests/structure/contract-production-composition.test.ts and the acceptance file, repeated by each obligation leg and by ts-aggregate, although the cap clamp is unit-proven by TC-03 and the 30000 location field can be read through the suite's recording edge. Remediation: contract. Keep one 30 s production case in the acceptance file and prove the 30000 bound elsewhere at the resolver or store level."
+  - category: "coverage"
+    materiality: "useful"
+    path: "tests/behaviour/state-fence-wait.test.ts"
+    line: 27
+    cites: ["TC-04", "PH-02-S05", "AC-04"]
+    summary: "The existing helper numericField (tests/behaviour/state-fence-wait.test.ts:24-38) returns the first number under a key matching /bound|wait|deadline/i at any depth, so the additive maxWaitMs key also matches: the envelope reads at lines 240, 348 and 373 return error.bound only while it precedes error.maxWaitMs in key order, and a store-level read returns location.bound only while it precedes location.maxWaitMs. Remediation: delivery. When PH-02-S05 extends the suite, read error.bound and location.bound directly in those cases instead of relying on the regex order."
