@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-MERGE-VERIFY-DEPLOY
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-13
+last_updated: 2026-12-16
 owners: ["engineering"]
 service: delivery-os
 summary: "The merge transaction and verify-deploy engine: the config-declared versioned gate registry shared by verify gates and merge, the fenced EVT-1 gate-verification record and the freshness envelope that accepts records from both producers — the verify-gates battery projection and the merge dry-run merge-applicable projection — under total equality of the full-declared-sequence gate-set identity, the post-verification tracker and CI probe extended to every not-green declared required job with its recorded-or-probe attribution, owner-gate classification as merge authority, recorded authorized waivers, the one composed provider-side squash landing whose title and message are derived from the change contract at the asserted head (squash, else deliveryRequest, else the compatibility path), with the divergent-title and unreadable-record refusals, an evaluated, normalized, or refused landing subject under the repository commitlint contract, and an exact-head guard, the total mergeability refusal taxonomy and its closed sync-required reason pair, the retained local landing and refresh capabilities with no composed caller, the post-landing branch-deletion deferral to closeout while a linked worktree holds the branch, the recorded landing identity's provider provenance and the truthful `shaOnBase` third state, the verify deploy trace verdict taxonomy, the recorded merge commit that anchors closeout's merged-diff sweep, the credential-condition refusal's name-shaped evidence (the declared reference, the resolved source identity, and the classified source/reason/remedy projection — never material), the merged-in base a synced lane carries with `merge.sync-required` as the run-time backstop for a base that moved after the fetch, the CI-only `verify gates <ref> --head <sha>` head read that appends no verification record so it never feeds the freshness envelope, the landed-ref release of a standing `peak-window` park after a `merged` outcome (leaving an `owner-hold` or `liveness-stall` park byte-unchanged), and the merge.* / verify.deploy.* error identities."
 links:
-  related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404", "GH-412", "GH-445", "GH-436", "GH-495", "GH-496", "GH-493", "GH-520"]
+  related_changes: ["GH-225", "GH-237", "GH-240", "GH-242", "GH-300", "GH-293", "GH-338", "GH-349", "GH-366", "GH-388", "GH-394", "GH-404", "GH-412", "GH-445", "GH-436", "GH-495", "GH-496", "GH-493", "GH-520", "GH-541"]
   related_decisions: ["ADR-0003", "ADR-0004", "ADR-0014", "PDR-0003", "TDR-0031", "TDR-0033", "ADR-0012", "TDR-0094"]
   contracts:
     - "packages/core/src/contracts/merge.ts"
@@ -328,7 +328,14 @@ performs no fetch: it reads the head it verified and the provider's mergeability
 `merge.sync-required` remains the backstop for a base that moved after the lane's
 fetch — `dirty` when the request reads conflicting with no landing attempt, and
 `behind-unconfirmed` when the provider refused and the one bounded re-read cannot
-separate an out-of-date head from another protection rule.
+separate an out-of-date head from another protection rule. The post-landing
+`jaiship sync --open` re-sync runs the same bounded fetch, behind test and
+append-only merge per open lane per invocation in that lane's worktree under the
+separate engine re-sync budget (`trigger: "open-sync"`, no `iteration`), verifies
+each synced head at the full tier with green gate reuse, and publishes only a
+verified synced head through the delivered lane push use case (one
+`dispatch.lane-push` record and a provider branch update); `merge` stays
+byte-identical and performs no fetch or push.
 
 ## Change-branch resolution and convergence
 
@@ -699,6 +706,13 @@ identity.
 The enduring coverage map is the [merge and verify-deploy test specification](../../quality/test-specs/test-spec-merge-verify-deploy.md). The enduring coverage spans the production composition's reachability and classification (`merge-production-composition`, `merge-dry-run`, `merge-classification`, `merge-classification-conformance`), the landing mechanism, its contract-derived title and message, and its evaluated landing subject (`merge-landing`, `merge-landing-metadata`, `merge-landing-metadata-compat`, `merge-delivery-metadata-divergent`, `merge-delivery-metadata-unreadable`, `merge-head-guard`, `merge-landing-retirement`, `merge-landing-subject`, `merge-landing-subject-refusal`, `merge-landing-contract`), the refusal taxonomy (`merge-refusal-taxonomy`, `merge-refusal-surface`, `merge-refusal-rows`), the required-check contract and attribution (`merge-required-job-probe`, `merge-probe`, `merge-check-path-scan`), the retained git-seam capabilities (`merge-git-seam-capabilities`), the post-landing deferral for a branch held by a linked worktree over real repositories (`merge-production-composition`, `dispatch-production-worktree`), idempotent replay (`merge-convergence`), and the named-defect regressions `defect-f1-merge-refusal-containment` and `defect-f8-serial-merge-churn`. The shipped verify-gates composition's record persistence and its counting and narrowed-refusal no-append posture (`verify-gates-persistence`), the native `verify gates` → `merge` landing sequence, the absence fail-closed cell, the byte-exact remediation pin, the shipped-record identity fixture, and the recorded-verdict consumption cells extend that map. The determinism, budget, bounds, state-write, privacy, and verify-gates rows of that specification are unchanged.
 
 ## Related
+
+The post-landing `jaiship sync --open` re-sync re-synchronises open lanes and
+delivery requests through the bounded fetch/behind/append-only merge under the
+separate engine re-sync budget, full-tier verification with green gate reuse, and
+verified-head publication through the delivered lane push use case; `merge` stays
+byte-identical and runs no fetch, push, or automatic re-sync inside its
+transaction.
 
 [Verify Gates](feature-verify-gates.md) · [Owner-Gate SLA](feature-owner-gate-sla.md) ·
 [Configuration Layer](feature-config-layer.md) · [State Layer](feature-state-layer.md) ·

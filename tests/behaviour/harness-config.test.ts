@@ -107,6 +107,8 @@ describe("TC-HARN-016 harness configuration defaults and selection", () => {
       "harness.environment[2].name",
       "harness.environment[2].optional",
       "harness.environment[3].name",
+      "harness.environment[4].name",
+      "harness.environment[4].credentialRef",
     ]) {
       expect(resolved.value.origins[path]?.layer, path).toBe("defaults");
     }
@@ -120,6 +122,7 @@ describe("TC-HARN-016 harness configuration defaults and selection", () => {
       { name: "HOME" },
       { name: "TMPDIR", optional: true },
       { name: "DELIVERY_WORK_PATH" },
+      { name: "GITHUB_TOKEN", credentialRef: "github-read" },
     ]);
   });
 
@@ -336,7 +339,7 @@ const resolveEnvironment = (environment: readonly unknown[]) =>
   resolveHarnessSettings(validHarnessValues(environment));
 
 describe("TC-HDA-005 exact shipped default allowlist", () => {
-  test("required entries are PATH, HOME, DELIVERY_WORK_PATH; TMPDIR is the only optional", () => {
+  test("required entries are PATH, HOME, DELIVERY_WORK_PATH; TMPDIR is the only optional; GITHUB_TOKEN is the github-read credential", () => {
     const resolved = resolveConfig();
     expect(resolved.ok).toBe(true);
     if (!resolved.ok) return;
@@ -351,6 +354,9 @@ describe("TC-HDA-005 exact shipped default allowlist", () => {
       .map((entry) => entry.name);
     expect(required).toEqual(["PATH", "HOME", "DELIVERY_WORK_PATH"]);
     expect(optional).toEqual(["TMPDIR"]);
+    expect(settings.value.environment.filter((entry) => "credentialRef" in entry)).toEqual([
+      { name: "GITHUB_TOKEN", credentialRef: "github-read" },
+    ]);
     const names = settings.value.environment.map((entry) => entry.name);
     expect(names).not.toContain("HARNESS_MODEL");
     expect(names).not.toContain("HARNESS_SMALL_MODEL");
