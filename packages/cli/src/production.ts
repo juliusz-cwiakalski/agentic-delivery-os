@@ -8513,18 +8513,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * scope keeps the delivered numeric-cap admission rather than admitting on
      * a scope nobody could read.
      */
-    const laneDeclaredScope = (
-      repository: string,
-      requestingRef: string,
-    ): QueueDeclaredScope | undefined => {
-      const activeRead = readActiveLeases(store, nowMs());
-      if (!activeRead.ok) return undefined;
-      const live = activeRead.active.filter(
-        (lease) =>
-          lease.repository === repository && !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs),
-      );
-      const requested = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, requestingRef);
-      if (requested.status === "unreadable") return undefined;
+    /**
+     * GH-611 A-1: resolve only the refs asked for, outside the claim fence.
+     * The composition supplies this resolver to `claimDispatchLease`; the claim
+     * asks it only for live leases its fenced read found and the snapshot lacks.
+     */
+    const resolveLiveDeclaredScopes = (refs: readonly string[]) => {
       const lanes = readDispatchLanes(store);
       const laneOf = (ref: string): { readonly worktreePath?: string } | undefined => {
         if (!lanes.ok) return undefined;
@@ -8534,21 +8528,59 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         }
         return found;
       };
+      return refs.map((ref) =>
+        readLiveDeclaredScope({
+          ref,
+          lane: laneOf(ref),
+          checkoutRoot: cwd,
+          fs: notesFs,
+        }),
+      );
+    };
+    const laneDeclaredScope = (
+      repository: string,
+      requestingRef: string,
+    ): {
+      readonly snapshot?: QueueDeclaredScope;
+      readonly requestingScopeUnreadable: boolean;
+    } => {
+      const activeRead = readActiveLeases(store, nowMs());
+      if (!activeRead.ok) return { requestingScopeUnreadable: false };
+      const live = activeRead.active.filter(
+        (lease) =>
+          lease.repository === repository && !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs),
+      );
+      const requested = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, requestingRef);
+      if (requested.status === "unreadable") return { requestingScopeUnreadable: true };
       return {
-        requestedScope: requested.scope,
-        // A live lane with no record yet (still provisioning) or whose recorded
-        // worktree is gone is unreadable and fails admission closed; an
-        // in-checkout lane reads the invoking checkout (RFIND-22).
-        live: live.map((lease) =>
-          readLiveDeclaredScope({
-            ref: lease.ref,
-            lane: laneOf(lease.ref),
-            checkoutRoot: cwd,
-            fs: notesFs,
-          }),
-        ),
+        requestingScopeUnreadable: false,
+        snapshot: {
+          requestedScope: requested.scope,
+          // A live lane with no record yet (still provisioning) or whose
+          // recorded worktree is gone is unreadable and fails admission closed;
+          // an in-checkout lane reads the invoking checkout (RFIND-22).
+          live: resolveLiveDeclaredScopes(live.map((lease) => lease.ref)),
+        },
       };
     };
+    const sessionActivityReadFor = (settings: HarnessSettings): DispatchTranscriptRead =>
+      facts.runObservationRead ??
+      facts.operatorTranscript ??
+      ((input) => {
+        try {
+          return createOpencodeTranscriptReader({
+            opener: createBunSqliteStoreOpener(),
+            storePath: settings.opencodeDatabasePath,
+          }).read(input);
+        } catch {
+          return { ok: false, reason: "unreadable" };
+        }
+      });
+    const supportsSessionIntrospectionFor = (): ((kind: HarnessKind) => boolean) =>
+      facts.runObservationCapability ??
+      facts.operatorSupportsIntrospection ??
+      ((kind) =>
+        harnessDeclaration(kind).lifecycleCapabilities.includes("session-introspection"));
 
     /**
      * GH-475 DEC-01: the checkout identity answers a stop request only for a ref
@@ -8754,7 +8786,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         dispatchMultiRepositoryRefusalFrom(readPlanMembers, ref),
       baseRef: dispatchBaseBranch,
       claimLease: (ref, _repository, resume) => {
-        const declaredScope = laneDeclaredScope(repository, ref);
+        const declared = laneDeclaredScope(repository, ref);
         return claimDispatchLease(store, {
           ref,
           nowIso,
@@ -8768,7 +8800,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ...(lane.paidBalance === undefined ? {} : { paidBalance: lane.paidBalance }),
             resume,
           },
-          ...(declaredScope === undefined ? {} : { declaredScope }),
+          ...(declared.snapshot === undefined ? {} : { declaredScope: declared.snapshot }),
+          ...(declared.requestingScopeUnreadable ? { requestingScopeUnreadable: true } : {}),
+          resolveDeclaredScopes: (refs) => resolveLiveDeclaredScopes(refs),
+          sessionActivityRead: sessionActivityReadFor(settings),
+          supportsSessionIntrospection: supportsSessionIntrospectionFor(),
         });
       },
       renewLease: ({ repository: renewalRepository, ref, expectedHeartbeatAt }) =>
@@ -8994,24 +9030,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // supplies one, otherwise the delivered opencode reader over the resolved
       // store path, exactly as the operator runtime composes it. No instant is
       // ever fabricated: a failed resolution answers the closed absence.
-      sessionActivityRead:
-        facts.runObservationRead ??
-        facts.operatorTranscript ??
-        ((input) => {
-          try {
-            return createOpencodeTranscriptReader({
-              opener: createBunSqliteStoreOpener(),
-              storePath: settings.opencodeDatabasePath,
-            }).read(input);
-          } catch {
-            return { ok: false, reason: "unreadable" };
-          }
-        }),
-      supportsSessionIntrospection:
-        facts.runObservationCapability ??
-        facts.operatorSupportsIntrospection ??
-        ((kind) =>
-          harnessDeclaration(kind).lifecycleCapabilities.includes("session-introspection")),
+      sessionActivityRead: sessionActivityReadFor(settings),
+      supportsSessionIntrospection: supportsSessionIntrospectionFor(),
       waitForCadence,
       // The lane resolver seam (GH-347 API-3, AC-F9-2): the one function that
       // resolves the newest recorded lane carrying a session identity.

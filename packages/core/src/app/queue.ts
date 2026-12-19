@@ -14,6 +14,8 @@ import {
   type CloseoutQueueRemovalData,
   type CredentialFailureReason,
   type DispatchDelay,
+  type DispatchTranscriptRead,
+  type HarnessKind,
   LOCAL_CALLER_PRINCIPAL,
   type OwnerHoldFact,
   PLAN_SCHEMA_VERSION,
@@ -136,6 +138,8 @@ import {
   releasedParkRecord,
 } from "../domain/queue-park.js";
 import { computePlanOverlap } from "../domain/plan-overlap.js";
+import { sessionActivityOf } from "../domain/dispatch-operator-view.js";
+import { runObservationOf } from "../domain/dispatch-resume-observation.js";
 import type { QueueParkEvaluation } from "../domain/queue-readiness.js";
 import { readDispatchLanes, readDispatchLaneSyncs } from "./dispatch-ledger.js";
 
@@ -2082,7 +2086,54 @@ export type QueueLiveDeclaredScope =
 export type QueueDeclaredScope = {
   readonly requestedScope: PlanScope;
   readonly live: readonly QueueLiveDeclaredScope[];
+  /**
+   * GH-611 API-1: the requesting ref's own declared scope could not be read.
+   * The delivered numeric-cap admission stands, and a cap refusal names the
+   * condition with `requesting-scope:unreadable`.
+   */
+  readonly requestedScopeUnreadable?: boolean;
 };
+
+type StaleSessionState = "working" | "idle" | "unknown";
+
+type StaleSessionConfirmation = {
+  readonly state: StaleSessionState;
+  readonly sessionId?: string;
+};
+
+type InternalClaimOptions = {
+  readonly requestingScopeUnreadable?: boolean;
+  readonly deferStaleConfirmation?: boolean;
+  readonly staleConfirmation?: StaleSessionConfirmation;
+};
+
+type ClaimPending =
+  | {
+      readonly kind: "scope-mismatch";
+      readonly missingRefs: readonly string[];
+      readonly lease: QueueActiveLease;
+    }
+  | { readonly kind: "stale-confirmation-needed"; readonly lease: QueueActiveLease };
+
+type QueueClaimAttempt =
+  | { readonly kind: "decision"; readonly result: QueueClaimResult }
+  | ClaimPending;
+
+const attemptDecision = (result: QueueClaimResult): QueueClaimAttempt => ({
+  kind: "decision",
+  result,
+});
+
+const scopeUnresolvedFailure = (
+  lease: QueueActiveLease,
+  cause: "snapshot-fixed" | "retry-exhausted",
+): QueueLeaseFailure => ({
+  ok: false,
+  kind: "queue",
+  code: "queue.lease-conflict",
+  conflict: leaseConflict(lease),
+  detail: conflictDetail(lease, `; scope:unresolved; ref:${lease.ref}; cause:${cause}`),
+});
 
 /** True when a declared scope names no path in any bucket. */
 const scopeIsEmpty = (scope: PlanScope): boolean =>
@@ -2114,19 +2165,53 @@ const conflictDetail = (lease: QueueActiveLease, suffix: string): string => {
  * scope on either side contributes nothing. The numeric cap is never consulted
  * here: disjoint lanes are admitted whatever the cap.
  */
-const declaredScopeRefusal = (
+type DeclaredScopeVerdict =
+  | { readonly kind: "ok" }
+  | { readonly kind: "refusal"; readonly failure: QueueLeaseFailure }
+  | {
+      readonly kind: "mismatch";
+      readonly missingRefs: readonly string[];
+      readonly lease: QueueActiveLease;
+    };
+
+/**
+ * The declared-scope admission verdict (GH-472 AC-03, PROOF-03; GH-611 A-1).
+ *
+ * A live `repo-exclusive` lease fills every slot. A live lane whose scope entry
+ * is absent is a mismatch resolved outside the fence by the claim invocation;
+ * one whose entry is `unreadable` fails CLOSED. A live lane whose declared paths
+ * share a path with the request refuses `queue.lease-conflict` naming every
+ * overlapping ref and shared path; an empty scope on either side contributes
+ * nothing. The numeric cap is never consulted here: disjoint lanes are admitted
+ * whatever the cap.
+ */
+const declaredScopeVerdict = (
   live: readonly QueueActiveLease[],
   scope: QueueDeclaredScope,
   ref: string,
-): QueueLeaseFailure | undefined => {
+): DeclaredScopeVerdict => {
   for (const lease of live) {
     if (lease.scope !== "repo-exclusive") continue;
     return {
-      ok: false,
-      kind: "queue",
-      code: "queue.lease-conflict",
-      conflict: leaseConflict(lease),
-      detail: conflictDetail(lease, "; scope:repo-exclusive"),
+      kind: "refusal",
+      failure: {
+        ok: false,
+        kind: "queue",
+        code: "queue.lease-conflict",
+        conflict: leaseConflict(lease),
+        detail: conflictDetail(lease, `; scope:repo-exclusive; ref:${lease.ref}`),
+      },
+    };
+  }
+  const missing = live.filter(
+    (lease) => !scope.live.some((candidate) => candidate.ref === lease.ref),
+  );
+  if (missing.length > 0) {
+    const first = missing[0] as QueueActiveLease;
+    return {
+      kind: "mismatch",
+      missingRefs: [...new Set(missing.map((lease) => lease.ref))].sort(compareText),
+      lease: first,
     };
   }
   const requested = scope.requestedScope;
@@ -2136,14 +2221,17 @@ const declaredScopeRefusal = (
     const entry = scope.live.find((candidate) => candidate.ref === lease.ref);
     if (entry === undefined || entry.status === "unreadable") {
       return {
-        ok: false,
-        kind: "queue",
-        code: "queue.lease-conflict",
-        conflict: leaseConflict(lease),
-        detail: conflictDetail(
-          lease,
-          `; scope:${entry === undefined ? "unresolved" : "unreadable"}; ref:${lease.ref}`,
-        ),
+        kind: "refusal",
+        failure: {
+          ok: false,
+          kind: "queue",
+          code: "queue.lease-conflict",
+          conflict: leaseConflict(lease),
+          detail: conflictDetail(
+            lease,
+            `; scope:${entry === undefined ? "unresolved" : "unreadable"}; ref:${lease.ref}`,
+          ),
+        },
       };
     }
     if (requestedEmpty || scopeIsEmpty(entry.scope)) continue;
@@ -2156,16 +2244,19 @@ const declaredScopeRefusal = (
     if (overlap.verdict !== "run-in-sequence") continue;
     overlapping.push({ lease, paths: overlap.overlappingPaths });
   }
-  if (overlapping.length === 0) return undefined;
+  if (overlapping.length === 0) return { kind: "ok" };
   const first = overlapping[0] as (typeof overlapping)[number];
   const refs = [...new Set(overlapping.map((entry) => entry.lease.ref))].sort(compareText);
   const shared = [...new Set(overlapping.flatMap((entry) => entry.paths))].sort(compareText);
   return {
-    ok: false,
-    kind: "queue",
-    code: "queue.lease-conflict",
-    conflict: leaseConflict(first.lease),
-    detail: conflictDetail(first.lease, `; overlap:${refs.join(",")}; shared:${shared.join(",")}`),
+    kind: "refusal",
+    failure: {
+      ok: false,
+      kind: "queue",
+      code: "queue.lease-conflict",
+      conflict: leaseConflict(first.lease),
+      detail: conflictDetail(first.lease, `; overlap:${refs.join(",")}; shared:${shared.join(",")}`),
+    },
   };
 };
 
@@ -2200,12 +2291,19 @@ const incidentPayload = (record: QueueIncidentRecord): StateJsonValue =>
 const runClaimFence = (
   store: StateStorePort,
   fenceToken: string,
-  body: (handle: StateFenceHandle) => QueueClaimResult,
-): QueueClaimResult => {
+  body: (handle: StateFenceHandle) => QueueClaimResult | ClaimPending,
+): QueueClaimAttempt => {
   const acquired = store.acquireFence(fenceToken);
-  if (!acquired.ok) return stateFailureOf(acquired.error);
+  if (!acquired.ok) return attemptDecision(stateFailureOf(acquired.error));
   try {
-    return body(acquired.value.handle);
+    const outcome = body(acquired.value.handle);
+    if (
+      "kind" in outcome &&
+      (outcome.kind === "scope-mismatch" || outcome.kind === "stale-confirmation-needed")
+    ) {
+      return outcome;
+    }
+    return attemptDecision(outcome as QueueClaimResult);
   } finally {
     store.releaseFence(acquired.value.handle);
   }
@@ -2307,9 +2405,7 @@ const newLeaseRecord = (input: {
  * `queue.lease-conflict` like any other holder's). Every append is verified
  * post-append.
  */
-export const claimQueueLease = (
-  store: StateStorePort,
-  request: {
+type ClaimQueueLeaseRequest = {
     readonly ref: string;
     readonly holder: string;
     readonly runner: string;
@@ -2354,62 +2450,76 @@ export const claimQueueLease = (
      * absent keeps the delivered numeric-cap admission unchanged.
      */
     readonly declaredScope?: QueueDeclaredScope;
-  },
-): QueueClaimResult => {
+    /**
+     * GH-611 API-1: the requesting ref's own declared scope could not be read;
+     * the delivered numeric-cap admission stands and names the condition.
+     */
+    readonly requestingScopeUnreadable?: boolean;
+};
+
+const claimQueueLeaseAttempt = (
+  store: StateStorePort,
+  request: ClaimQueueLeaseRequest & InternalClaimOptions,
+): QueueClaimAttempt => {
   if (request.holder.length === 0) {
-    return { ok: false, kind: "input", code: "input.value.rejected", detail: "holder is empty" };
+    return attemptDecision({
+      ok: false,
+      kind: "input",
+      code: "input.value.rejected",
+      detail: "holder is empty",
+    });
   }
   if (request.ownerHold?.active === true) {
-    return {
+    return attemptDecision({
       ok: false,
       kind: "queue",
       code: "queue.precondition.unmet",
       reason: "owner-hold",
       detail: ownerHoldDetail(request.ownerHold),
-    };
+    });
   }
   if (request.precheck !== undefined) {
     const pre = request.precheck();
     if (!pre.ok) {
       if (pre.code === "queue.park-condition-stuck") {
-        return {
+        return attemptDecision({
           ok: false,
           kind: "queue",
           code: pre.code,
           ...(pre.detail === undefined ? {} : { detail: pre.detail }),
-        };
+        });
       }
-      return {
+      return attemptDecision({
         ok: false,
         kind: "queue",
         code: pre.code,
         reason: pre.reason,
         ...(pre.detail === undefined ? {} : { detail: pre.detail }),
-      };
+      });
     }
   }
   const fold = readQueueFold(store);
-  if (!fold.ok) return fold;
+  if (!fold.ok) return attemptDecision(fold);
   const ref = canonicalQueueRef(request.ref);
   if (ref === undefined) {
-    return {
+    return attemptDecision({
       ok: false,
       kind: "input",
       code: "input.value.rejected",
       detail: `ref ${request.ref} is not canonical`,
-    };
+    });
   }
   const resolved = entryRepository(fold.value, ref);
-  if (!resolved.ok) return resolved;
+  if (!resolved.ok) return attemptDecision(resolved);
   const repository = resolved.repository;
   const ttlMs = request.ttlMs ?? QUEUE_DEFAULT_LEASE_TTL_MS;
   if (!Number.isInteger(ttlMs) || ttlMs <= 0) {
-    return {
+    return attemptDecision({
       ok: false,
       kind: "input",
       code: "input.value.rejected",
       detail: "ttlMs must be positive",
-    };
+    });
   }
   return runClaimFence(store, request.fenceToken, (handle) => {
     const activeRead = readActiveLeases(store, request.nowMs);
@@ -2443,21 +2553,34 @@ export const claimQueueLease = (
       const cap = lane.maxConcurrentLanes;
       const liveCount = liveLaneCount(live, cap);
       const declaredScope = request.declaredScope;
-      if (declaredScope !== undefined) {
+      const requestingScopeUnreadable =
+        request.requestingScopeUnreadable === true ||
+        declaredScope?.requestedScopeUnreadable === true;
+      if (declaredScope !== undefined && !requestingScopeUnreadable) {
         // GH-472 AC-03: declared-path overlap decides, independent of the cap.
-        const refusal = declaredScopeRefusal(live, declaredScope, ref);
-        if (refusal !== undefined) return refusal;
+        // GH-611 A-1: a missing live-lease entry is a mismatch resolved
+        // outside the fence inside this claim invocation, not a verdict.
+        const verdict = declaredScopeVerdict(live, declaredScope, ref);
+        if (verdict.kind === "mismatch") {
+          return {
+            kind: "scope-mismatch",
+            missingRefs: verdict.missingRefs,
+            lease: verdict.lease,
+          };
+        }
+        if (verdict.kind === "refusal") return verdict.failure;
       } else if (liveCount >= cap) {
         const named = newestOtherRefLease(live, ref) ?? live[0];
         if (named !== undefined) {
           const conflict = leaseConflict(named);
           const capacity = cap > 1 ? `; cap:${String(cap)}; live:${String(liveCount)}` : "";
+          const requesting = requestingScopeUnreadable ? "; requesting-scope:unreadable" : "";
           return {
             ok: false,
             kind: "queue",
             code: "queue.lease-conflict",
             conflict,
-            detail: `holder:${conflict.holder}; lease:${conflict.leaseId}; heartbeatAgeMs:${String(conflict.heartbeatAgeMs)}; earliestTakeoverAt:${conflict.earliestTakeoverAt}${capacity}`,
+            detail: `holder:${conflict.holder}; lease:${conflict.leaseId}; heartbeatAgeMs:${String(conflict.heartbeatAgeMs)}; earliestTakeoverAt:${conflict.earliestTakeoverAt}; lane-cap${capacity}${requesting}`,
           };
         }
       }
@@ -2499,6 +2622,26 @@ export const claimQueueLease = (
       // Step 5: acquire, or take over a stale same-lane lease with its
       // incident evidence. A live same-ref lease never reaches here.
       const staleSameLane = repositoryLeases.find((lease) => lease.ref === ref);
+      if (staleSameLane !== undefined) {
+        if (request.staleConfirmation === undefined) {
+          if (request.deferStaleConfirmation === true) {
+            // GH-611 A-3: release the fence and read the recorded session's run
+            // state outside it, bound to the entry that follows.
+            return { kind: "stale-confirmation-needed", lease: staleSameLane };
+          }
+        } else if (
+          request.staleConfirmation.state === "working" &&
+          staleSameLane.heartbeatAgeMs < 2 * staleSameLane.ttlMs
+        ) {
+          return {
+            ok: false,
+            kind: "queue",
+            code: "queue.single-flight",
+            holder: staleSameLane.holder,
+            detail: `holder:${staleSameLane.holder}; ref:${staleSameLane.ref}; stale-lease; in-flight-session`,
+          };
+        }
+      }
       // NFR-1 cap-1 fidelity: the delivered claim RENEWS an own-holder lease for
       // the same ref (stale or not); the lane mode keeps that outcome instead of
       // turning a re-dispatch into a takeover.
@@ -2658,12 +2801,13 @@ export const claimQueueLease = (
     // holder's other-ref claim refuses exactly like any other holder's.
     if (!isLeaseStale(existing.heartbeatAgeMs, existing.ttlMs)) {
       const conflict = leaseConflict(existing);
+      const repoExclusiveOtherRef = existing.ref !== ref ? `; scope:repo-exclusive; ref:${existing.ref}` : "";
       return {
         ok: false,
         kind: "queue",
         code: "queue.lease-conflict",
         conflict,
-        detail: `holder:${conflict.holder}; lease:${conflict.leaseId}; heartbeatAgeMs:${conflict.heartbeatAgeMs}; earliestTakeoverAt:${conflict.earliestTakeoverAt}`,
+        detail: `holder:${conflict.holder}; lease:${conflict.leaseId}; heartbeatAgeMs:${conflict.heartbeatAgeMs}; earliestTakeoverAt:${conflict.earliestTakeoverAt}${repoExclusiveOtherRef}`,
       };
     }
     const record = newLeaseRecord({
@@ -2711,6 +2855,26 @@ export const claimQueueLease = (
     if (!appended.ok) return appended;
     return { ok: true, value: { result: "taken-over", lease: record, incident } };
   });
+};
+
+/** The synchronous fixed-snapshot claim (residual unresolved carries cause:snapshot-fixed). */
+export const claimQueueLease = (
+  store: StateStorePort,
+  request: ClaimQueueLeaseRequest,
+): QueueClaimResult => {
+  const attempt = claimQueueLeaseAttempt(store, request);
+  if (attempt.kind === "decision") return attempt.result;
+  if (attempt.kind === "scope-mismatch") {
+    return scopeUnresolvedFailure(attempt.lease, "snapshot-fixed");
+  }
+  // The synchronous claim never defers the stale-arm confirmation.
+  return {
+    ok: false,
+    kind: "queue",
+    code: "queue.precondition.unmet",
+    reason: "not-ready",
+    detail: "stale-confirmation-unavailable",
+  };
 };
 
 /** The dispatch caller's bounded fence-wait step (GH-347 AC-F2-3, TDR-0050). */
@@ -2884,6 +3048,56 @@ const claimRefusalOf = (failure: QueueLeaseFailure): DispatchLeaseClaimOutcome =
  * fence that never frees returns the typed `state.*` row, never a queue
  * relabelling. No admission outcome is an internal containment identity.
  */
+const readStaleSessionConfirmation = async (
+  store: StateStorePort,
+  request: {
+    readonly ref: string;
+    readonly repository?: string;
+    readonly sessionActivityRead?: DispatchTranscriptRead;
+    readonly supportsSessionIntrospection?: (kind: HarnessKind) => boolean;
+  },
+): Promise<StaleSessionConfirmation> => {
+  const read = request.sessionActivityRead;
+  if (read === undefined) return { state: "unknown" };
+  const lanes = readDispatchLanes(store);
+  if (!lanes.ok) return { state: "unknown" };
+  const ref = canonicalQueueRef(request.ref) ?? request.ref;
+  let record: (typeof lanes.records)[number] | undefined;
+  for (let index = lanes.records.length - 1; index >= 0; index -= 1) {
+    const candidate = lanes.records[index];
+    if (candidate === undefined || candidate.ref !== ref || candidate.sessionId.length === 0) {
+      continue;
+    }
+    if (request.repository !== undefined && candidate.repository !== request.repository) {
+      continue;
+    }
+    record = candidate;
+    break;
+  }
+  if (record === undefined) return { state: "unknown" };
+  const capability = request.supportsSessionIntrospection?.(record.harnessKind) ?? true;
+  if (!capability) return { state: "unknown" };
+  try {
+    const result = await read({
+      harnessKind: record.harnessKind,
+      sessionId: record.sessionId,
+      ref,
+    });
+    const observation = runObservationOf(result);
+    const activity = sessionActivityOf({
+      sessionId: record.sessionId,
+      readable: observation.readable,
+      run: observation.readable ? observation.run : null,
+      ...(observation.readable && observation.neverStarted === true
+        ? { neverStarted: true }
+        : {}),
+    });
+    return { state: activity.state, sessionId: record.sessionId };
+  } catch {
+    return { state: "unknown" };
+  }
+};
+
 export const claimDispatchLease = async (
   store: StateStorePort,
   request: {
@@ -2903,12 +3117,37 @@ export const claimDispatchLease = async (
     };
     /** GH-472 AC-03: the resolved live scopes, forwarded to the claim. */
     readonly declaredScope?: QueueDeclaredScope;
+    /** GH-611 API-1: the requesting ref's own declared scope was unreadable. */
+    readonly requestingScopeUnreadable?: boolean;
+    /**
+     * GH-611 A-1: resolve only the live leases the fenced read found and the
+     * snapshot lacks. Called outside the fence after a claim-fence wait step.
+     */
+    readonly resolveDeclaredScopes?: (
+      refs: readonly string[],
+    ) => readonly QueueLiveDeclaredScope[] | Promise<readonly QueueLiveDeclaredScope[]>;
+    /** GH-611 A-3: the delivered session run-lifecycle read. */
+    readonly sessionActivityRead?: DispatchTranscriptRead;
+    /** GH-611 A-3: the adapter's declared `session-introspection` support. */
+    readonly supportsSessionIntrospection?: (kind: HarnessKind) => boolean;
   },
 ): Promise<DispatchLeaseClaimOutcome> => {
   const ttlMs = request.ttlMs ?? QUEUE_DEFAULT_LEASE_TTL_MS;
   let waitedMs = 0;
+  let declaredScope = request.declaredScope;
+  let staleArmActive = false;
+  let staleRepository: string | undefined;
+  let staleConfirmation: StaleSessionConfirmation | undefined;
+  const deferStaleConfirmation =
+    request.lane !== undefined && request.sessionActivityRead !== undefined;
   for (;;) {
-    const attempt = claimQueueLease(store, {
+    if (staleArmActive && staleConfirmation === undefined) {
+      staleConfirmation = await readStaleSessionConfirmation(store, {
+        ...request,
+        ...(staleRepository === undefined ? {} : { repository: staleRepository }),
+      });
+    }
+    const attempt = claimQueueLeaseAttempt(store, {
       ref: request.ref,
       holder: "dispatch",
       runner: "dispatch",
@@ -2919,19 +3158,71 @@ export const claimDispatchLease = async (
       fenceToken: request.fenceToken,
       ...(request.ownerHold === undefined ? {} : { ownerHold: request.ownerHold }),
       ...(request.lane === undefined ? {} : { lane: request.lane }),
-      ...(request.declaredScope === undefined ? {} : { declaredScope: request.declaredScope }),
+      ...(declaredScope === undefined ? {} : { declaredScope }),
+      ...(request.requestingScopeUnreadable === true
+        ? { requestingScopeUnreadable: true }
+        : {}),
       noRenewal: true,
+      deferStaleConfirmation,
+      ...(staleConfirmation === undefined ? {} : { staleConfirmation }),
     });
-    if (attempt.ok)
+    if (attempt.kind === "stale-confirmation-needed") {
+      staleArmActive = true;
+      staleRepository = attempt.lease.repository;
+      staleConfirmation = await readStaleSessionConfirmation(store, {
+        ...request,
+        repository: staleRepository,
+      });
+      continue;
+    }
+    if (attempt.kind === "scope-mismatch") {
+      staleConfirmation = undefined;
+      const remaining = ttlMs - waitedMs;
+      if (remaining <= 0) {
+        return claimRefusalOf(
+          scopeUnresolvedFailure(
+            attempt.lease,
+            request.resolveDeclaredScopes === undefined ? "snapshot-fixed" : "retry-exhausted",
+          ),
+        );
+      }
+      const step = Math.min(DISPATCH_FENCE_WAIT_STEP_MS, remaining);
+      await (request.delay === undefined ? Promise.resolve() : request.delay(step, "claim-fence"));
+      waitedMs += step;
+      if (request.resolveDeclaredScopes !== undefined && declaredScope !== undefined) {
+        const known = new Set(declaredScope.live.map((entry) => entry.ref));
+        const missing = attempt.missingRefs.filter((ref) => !known.has(ref));
+        if (missing.length > 0) {
+          const missingSet = new Set(missing);
+          let resolved: readonly QueueLiveDeclaredScope[];
+          try {
+            resolved = await request.resolveDeclaredScopes(missing);
+          } catch {
+            resolved = missing.map((ref) => ({ ref, status: "unreadable" as const }));
+          }
+          const merged = [...declaredScope.live];
+          for (const entry of resolved) {
+            if (!missingSet.has(entry.ref)) continue;
+            if (merged.some((existing) => existing.ref === entry.ref)) continue;
+            merged.push(entry);
+          }
+          declaredScope = { ...declaredScope, live: merged };
+        }
+      }
+      continue;
+    }
+    const result = attempt.result;
+    if (result.ok)
       return {
         ok: true,
-        leaseId: attempt.value.lease.leaseId,
-        heartbeatAt: attempt.value.lease.heartbeatAt,
+        leaseId: result.value.lease.leaseId,
+        heartbeatAt: result.value.lease.heartbeatAt,
       };
-    const contention = attempt.kind === "state" && attempt.code === "state.lock.busy";
-    if (!contention) return claimRefusalOf(attempt);
+    const contention = result.kind === "state" && result.code === "state.lock.busy";
+    if (!contention) return claimRefusalOf(result);
+    staleConfirmation = undefined;
     const remaining = ttlMs - waitedMs;
-    if (remaining <= 0) return claimRefusalOf(attempt);
+    if (remaining <= 0) return claimRefusalOf(result);
     const step = Math.min(DISPATCH_FENCE_WAIT_STEP_MS, remaining);
     // The injected delay is the only time source; absent a composed fact the
     // wait is a deterministic tick that still consumes the declared budget.

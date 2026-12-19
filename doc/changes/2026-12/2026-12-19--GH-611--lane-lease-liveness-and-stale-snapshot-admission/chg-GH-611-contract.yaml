@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-611"
-revision: 30
-generatedBy: "contract set@0.1.0"
+revision: 31
+generatedBy: "contract path-sync@0.1.0"
 title: "Keep lane leases live under lock contention and resolve stale-snapshot admission"
 kind: "fix"
 changeType: "fix"
@@ -122,6 +122,9 @@ work:
         - "tests/behaviour/dispatch-lane-overlap-admission.test.ts"
         - "tests/behaviour/dispatch-lease-liveness.test.ts"
         - {path: "tests/behaviour/queue-claim-single-flight.test.ts", access: "read"}
+        - "tests/behaviour/queue-lane-lease.test.ts"
+        - "tests/golden/queue-lease-conflict.test.ts"
+        - "tests/fixtures/queue/golden/queue-lease-conflict.json"
       steps:
         - id: "PH-01-S01"
           action: "Extend tests/behaviour/dispatch-lane-overlap-admission.test.ts with GH-611 cases TC-01, TC-02 (core lazy resolver for stale-then-renewed/fixed-snapshot/budget causes plus a production-composition parity case via createParityHarness where production claimLease supplies the resolver and admits a disjoint lane acquired during the fence wait), TC-04 (stale same-ref working-session refusal under either holder in the core case and production-composition parity case, with one read per fence entry and re-read after a wait), TC-06 and TC-07; re-scope its existing 'a live lane with no resolved scope entry refuses rather than admitting' case. Extend tests/behaviour/dispatch-lease-liveness.test.ts with TC-03 (retry ladders at default, zero and cap fence waits and widest cadence; heartbeat bound and renewal-only wake advancing no budgeted count; one lease:renewal-failed reference)."

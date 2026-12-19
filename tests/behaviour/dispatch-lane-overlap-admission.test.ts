@@ -25,8 +25,13 @@ import {
   claimQueueLease,
   declareQueueEntry,
   readActiveLeases,
+  readQueueIncidents,
   readQueueLeases,
+  renewDispatchLease,
 } from "../../packages/core/src/app/index";
+import { createParityHarness } from "../fixtures/dispatch/parity/harness";
+import { createFenceLatch } from "../fixtures/dispatch/parity/interleave";
+import { seedDispatchLane } from "../fixtures/dispatch/parity/lane";
 import { computePlanOverlap } from "../../packages/core/src/domain/plan-overlap";
 import {
   CHANGE_REF,
@@ -217,7 +222,7 @@ describe("AC-03 a live lane with an unreadable or unresolved scope fails admissi
     }
   });
 
-  test("a live lane with no resolved scope entry refuses rather than admitting", () => {
+  test("a live lane with no resolved scope entry refuses with cause:snapshot-fixed on a fixed snapshot", () => {
     const fixture = makeAuditStore("gh472-overlap-missing");
     seed(fixture.store, "GH-132");
     seed(fixture.store, "GH-133");
@@ -229,7 +234,14 @@ describe("AC-03 a live lane with an unreadable or unresolved scope fails admissi
       declaredScope: { requestedScope: { files: ["src/b.ts"] }, live: [] },
     });
     expect(refused.ok).toBe(false);
-    if (!refused.ok) expect(refused.code).toBe("queue.lease-conflict");
+    if (!refused.ok) {
+      expect(refused.code).toBe("queue.lease-conflict");
+      if (refused.code === "queue.lease-conflict") {
+        expect(refused.detail).toContain(
+          "scope:unresolved; ref:GH-132; cause:snapshot-fixed",
+        );
+      }
+    }
   });
 
   test("a live lane that reads as empty (a prep lane) does not block a disjoint claimant", () => {
@@ -581,6 +593,957 @@ describe("AC-03 the pre-fence live-scope reader fails closed on an absent source
       if (liveScope.status === "resolved") expect(liveScope.scope).toEqual({});
     } finally {
       removeRoot(root);
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-611 — lazy stale-snapshot resolution, stale same-ref session refusal,   */
+/* refusal-detail deltas and the delivered stale arm under no run in flight.  */
+/* ------------------------------------------------------------------------- */
+
+type LivenessClock = {
+  readonly nowMs: () => number;
+  readonly nowIso: () => string;
+  readonly advance: (ms: number) => void;
+};
+
+const makeClock = (startMs: number): LivenessClock => {
+  let value = startMs;
+  return {
+    nowMs: () => value,
+    nowIso: () => new Date(value).toISOString(),
+    advance: (ms: number) => {
+      value += ms;
+    },
+  };
+};
+
+const wrapStore = (
+  base: Store,
+  options: { readonly failOnAttempts?: readonly number[] } = {},
+) => {
+  const failOn = new Set(options.failOnAttempts ?? []);
+  let fenceDepth = 0;
+  let attempts = 0;
+  const store: Store = {
+    ...base,
+    acquireFence: (token) => {
+      attempts += 1;
+      if (failOn.has(attempts)) {
+        return {
+          ok: false,
+          error: {
+            code: "state.lock.busy",
+            location: { path: "state/ledger.lock" },
+          },
+        } as ReturnType<Store["acquireFence"]>;
+      }
+      const outcome = base.acquireFence(token);
+      if (outcome.ok) fenceDepth += 1;
+      return outcome;
+    },
+    releaseFence: (handle) => {
+      const outcome = base.releaseFence(handle);
+      if (outcome.ok) fenceDepth -= 1;
+      return outcome;
+    },
+  };
+  return { store, depth: () => fenceDepth, attempts: () => attempts };
+};
+
+const leaseRecordCount = (store: Store): number => {
+  const read = readQueueLeases(store);
+  if (!read.ok) throw new Error("lease read failed");
+  return read.records.length;
+};
+
+const recordCount = (store: Store): number => {
+  const read = store.readRecords();
+  if (!read.ok) throw new Error("record read failed");
+  return read.value.records.length;
+};
+
+const seedLaneLease = (
+  store: Store,
+  ref: string,
+  options: {
+    readonly holder?: string;
+    readonly offsetMs?: number;
+    readonly cap?: number;
+  } = {},
+) => {
+  const offsetMs = options.offsetMs ?? 0;
+  return claimQueueLease(store, {
+    ref,
+    holder: options.holder ?? "dispatch",
+    runner: options.holder ?? "dispatch",
+    weightClass: "standard",
+    nowIso: new Date(NOW_MS + offsetMs).toISOString(),
+    nowMs: NOW_MS + offsetMs,
+    fenceToken: `seed-lane-${ref}-${options.holder ?? "dispatch"}`,
+    noRenewal: true,
+    lane: { maxConcurrentLanes: options.cap ?? 2, minPaidBalancePerLane: 0 },
+  });
+};
+
+const workingTranscriptRead = (
+  calls?: { readonly input: unknown; readonly depth?: number }[],
+  fenceDepth?: () => number,
+) =>
+  async (input: unknown) => {
+    calls?.push({
+      input,
+      ...(fenceDepth === undefined ? {} : { depth: fenceDepth() }),
+    });
+    return {
+      ok: true as const,
+      message: "",
+      recordedAt: null,
+      run: {
+        startedAt: new Date(NOW_MS).toISOString(),
+        endedAt: null,
+        outcome: null,
+      },
+    };
+  };
+
+const idleTranscriptRead = async () => ({
+  ok: true as const,
+  message: "",
+  recordedAt: null,
+  run: {
+    startedAt: new Date(NOW_MS - 1_000).toISOString(),
+    endedAt: new Date(NOW_MS).toISOString(),
+    outcome: "succeeded" as const,
+  },
+});
+
+describe("GH-611 TC-01 resumed lane admission under contention and six disjoint live lanes", () => {
+  test("GH-611 resumed lane admitted on first attempt with disjoint live lanes, state.lock.busy renewal contention and an in-fence live lease absent from the pre-fence snapshot", async () => {
+    const fixture = makeAuditStore("gh611-tc01-resumed-lane");
+    try {
+      const target = "GH-400";
+      const laneRefs = ["GH-401", "GH-402", "GH-403", "GH-404", "GH-405", "GH-406"];
+      seed(fixture.store, target);
+      seedDispatchLane(fixture.store, {
+        ref: target,
+        repository: REPO,
+        sessionId: "ses-resumed",
+        state: "active",
+      });
+      for (const [index, ref] of laneRefs.entries()) {
+        seed(fixture.store, ref);
+        const claimed = seedLaneLease(fixture.store, ref, {
+          offsetMs: index * 100,
+          cap: 6,
+        });
+        expect(claimed.ok).toBe(true);
+      }
+      const resolvedScopes = laneRefs.map((ref, index) => ({
+        ref,
+        status: "resolved" as const,
+        scope: { files: [`src/lane-${index}.ts`] },
+      }));
+      const clock = makeClock(NOW_MS + 10_000);
+      const waits: { readonly reason: string; readonly ms: number }[] = [];
+      const resolverCalls: (readonly string[])[] = [];
+      const wrapped = wrapStore(fixture.store, { failOnAttempts: [1] });
+      const outcome = await claimDispatchLease(wrapped.store, {
+        ref: target,
+        nowIso: clock.nowIso,
+        nowMs: clock.nowMs,
+        fenceToken: "gh611-tc01-claim",
+        lane: { maxConcurrentLanes: 6, minPaidBalancePerLane: 0, resume: true },
+        declaredScope: {
+          requestedScope: { files: ["src/target.ts"] },
+          live: resolvedScopes.slice(0, 5),
+        },
+        resolveDeclaredScopes: (refs) => {
+          resolverCalls.push([...refs]);
+          return resolvedScopes.filter((entry) => refs.includes(entry.ref));
+        },
+        delay: async (ms, reason) => {
+          waits.push({ reason, ms });
+          clock.advance(ms);
+        },
+      } as Parameters<typeof claimDispatchLease>[1]);
+      expect(outcome.ok).toBe(true);
+      expect(waits).toEqual([
+        { reason: "claim-fence", ms: 1_000 },
+        { reason: "claim-fence", ms: 1_000 },
+      ]);
+      expect(resolverCalls).toEqual([["GH-406"]]);
+      const active = readActiveLeases(fixture.store, clock.nowMs());
+      expect(active.ok).toBe(true);
+      if (active.ok) {
+        expect(active.active.map((lease) => lease.ref).sort()).toEqual(
+          [target, ...laneRefs].sort(),
+        );
+      }
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+});
+
+describe("GH-611 TC-02 stale-snapshot lazy re-resolution", () => {
+  test("a lease stale at the snapshot and renewed before the fenced read resolves outside the fence and admits", async () => {
+    const fixture = makeAuditStore("gh611-tc02-renewed");
+    try {
+      seed(fixture.store, "GH-310");
+      seed(fixture.store, "GH-311");
+      const staleAt = NOW_MS - 100_000;
+      const seeded = claimQueueLease(fixture.store, {
+        ref: "GH-311",
+        holder: "dispatch",
+        runner: "dispatch",
+        weightClass: "standard",
+        nowIso: new Date(staleAt).toISOString(),
+        nowMs: staleAt,
+        fenceToken: "seed-gh311",
+        noRenewal: true,
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+      });
+      expect(seeded.ok).toBe(true);
+      if (!seeded.ok) return;
+      const renewed = renewDispatchLease(fixture.store, {
+        repository: REPO,
+        ref: "GH-311",
+        holder: "dispatch",
+        expectedHeartbeatAt: seeded.value.lease.heartbeatAt,
+        nowIso: NOW_ISO,
+        nowMs: NOW_MS,
+        fenceToken: "renew-gh311",
+      });
+      expect(renewed.ok).toBe(true);
+
+      const clock = makeClock(NOW_MS + 1_000);
+      const waits: { readonly reason: string; readonly ms: number }[] = [];
+      const resolverCalls: { readonly refs: readonly string[]; readonly depth: number }[] = [];
+      const wrapped = wrapStore(fixture.store);
+      const outcome = await claimDispatchLease(wrapped.store, {
+        ref: "GH-310",
+        nowIso: clock.nowIso,
+        nowMs: clock.nowMs,
+        fenceToken: "gh611-tc02-renewed-claim",
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+        declaredScope: {
+          requestedScope: { files: ["src/b.ts"] },
+          live: [],
+        },
+        resolveDeclaredScopes: (refs) => {
+          resolverCalls.push({ refs: [...refs], depth: wrapped.depth() });
+          return [{ ref: "GH-311", status: "resolved", scope: { files: ["src/a.ts"] } }];
+        },
+        delay: async (ms, reason) => {
+          waits.push({ reason, ms });
+          clock.advance(ms);
+        },
+      } as Parameters<typeof claimDispatchLease>[1]);
+      expect(outcome.ok).toBe(true);
+      expect(waits).toEqual([{ reason: "claim-fence", ms: 1_000 }]);
+      expect(resolverCalls).toEqual([{ refs: ["GH-311"], depth: 0 }]);
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("a claim with no snapshot mismatch makes no resolver call and no wait", async () => {
+    const fixture = makeAuditStore("gh611-tc02-no-mismatch");
+    try {
+      seed(fixture.store, "GH-312");
+      seed(fixture.store, "GH-313");
+      expect(seedLaneLease(fixture.store, "GH-313").ok).toBe(true);
+      const clock = makeClock(NOW_MS + 1_000);
+      const resolverCalls: (readonly string[])[] = [];
+      const waits: { readonly reason: string; readonly ms: number }[] = [];
+      const outcome = await claimDispatchLease(fixture.store, {
+        ref: "GH-312",
+        nowIso: clock.nowIso,
+        nowMs: clock.nowMs,
+        fenceToken: "gh611-tc02-no-mismatch-claim",
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+        declaredScope: {
+          requestedScope: { files: ["src/b.ts"] },
+          live: [{ ref: "GH-313", status: "resolved", scope: { files: ["src/a.ts"] } }],
+        },
+        resolveDeclaredScopes: (refs) => {
+          resolverCalls.push([...refs]);
+          return [];
+        },
+        delay: async (ms, reason) => {
+          waits.push({ reason, ms });
+        },
+      } as Parameters<typeof claimDispatchLease>[1]);
+      expect(outcome.ok).toBe(true);
+      expect(resolverCalls).toEqual([]);
+      expect(waits).toEqual([]);
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("a fixed snapshot with no resolver refuses cause:snapshot-fixed after the budget and appends nothing", async () => {
+    const fixture = makeAuditStore("gh611-tc02-fixed");
+    try {
+      seed(fixture.store, "GH-316");
+      seed(fixture.store, "GH-317");
+      expect(seedLaneLease(fixture.store, "GH-317").ok).toBe(true);
+      const before = leaseRecordCount(fixture.store);
+      const clock = makeClock(NOW_MS + 1_000);
+      const waits: { readonly reason: string; readonly ms: number }[] = [];
+      const outcome = await claimDispatchLease(fixture.store, {
+        ref: "GH-316",
+        ttlMs: 2_000,
+        nowIso: clock.nowIso,
+        nowMs: clock.nowMs,
+        fenceToken: "gh611-tc02-fixed-claim",
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+        declaredScope: { requestedScope: { files: ["src/b.ts"] }, live: [] },
+        delay: async (ms, reason) => {
+          waits.push({ reason, ms });
+          clock.advance(ms);
+        },
+      } as Parameters<typeof claimDispatchLease>[1]);
+      expect(outcome.ok).toBe(false);
+      if (!outcome.ok) {
+        expect(outcome.code).toBe("queue.lease-conflict");
+        expect(outcome.summary).toContain(
+          "scope:unresolved; ref:GH-317; cause:snapshot-fixed",
+        );
+      }
+      expect(waits).toEqual([
+        { reason: "claim-fence", ms: 1_000 },
+        { reason: "claim-fence", ms: 1_000 },
+      ]);
+      expect(leaseRecordCount(fixture.store)).toBe(before);
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("a mismatch that outlives the budget refuses cause:retry-exhausted, keeps earlier entries and appends nothing", async () => {
+    const fixture = makeAuditStore("gh611-tc02-budget");
+    try {
+      seed(fixture.store, "GH-318");
+      seed(fixture.store, "GH-314");
+      seed(fixture.store, "GH-315");
+      expect(seedLaneLease(fixture.store, "GH-314", { offsetMs: 0, cap: 3 }).ok).toBe(true);
+      expect(seedLaneLease(fixture.store, "GH-315", { offsetMs: 1_000, cap: 3 }).ok).toBe(true);
+      const before = leaseRecordCount(fixture.store);
+      const clock = makeClock(NOW_MS + 2_000);
+      const waits: { readonly reason: string; readonly ms: number }[] = [];
+      const resolverCalls: { readonly refs: readonly string[]; readonly depth: number }[] = [];
+      const wrapped = wrapStore(fixture.store);
+      const outcome = await claimDispatchLease(wrapped.store, {
+        ref: "GH-318",
+        ttlMs: 2_000,
+        nowIso: clock.nowIso,
+        nowMs: clock.nowMs,
+        fenceToken: "gh611-tc02-budget-claim",
+        lane: { maxConcurrentLanes: 3, minPaidBalancePerLane: 0 },
+        declaredScope: { requestedScope: { files: ["src/b.ts"] }, live: [] },
+        resolveDeclaredScopes: (refs) => {
+          resolverCalls.push({ refs: [...refs], depth: wrapped.depth() });
+          return refs.includes("GH-314")
+            ? [{ ref: "GH-314", status: "resolved", scope: { files: ["src/a.ts"] } }]
+            : [];
+        },
+        delay: async (ms, reason) => {
+          waits.push({ reason, ms });
+          clock.advance(ms);
+        },
+      } as Parameters<typeof claimDispatchLease>[1]);
+      expect(outcome.ok).toBe(false);
+      if (!outcome.ok) {
+        expect(outcome.code).toBe("queue.lease-conflict");
+        expect(outcome.summary).toContain(
+          "scope:unresolved; ref:GH-315; cause:retry-exhausted",
+        );
+      }
+      expect(waits).toEqual([
+        { reason: "claim-fence", ms: 1_000 },
+        { reason: "claim-fence", ms: 1_000 },
+      ]);
+      expect(resolverCalls).toEqual([
+        { refs: ["GH-314", "GH-315"], depth: 0 },
+        { refs: ["GH-315"], depth: 0 },
+      ]);
+      expect(leaseRecordCount(fixture.store)).toBe(before);
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("the production composition supplies the resolver and admits a disjoint lane acquired during the fence wait", async () => {
+    const latch = createFenceLatch();
+    const otherRef = "GH-400";
+    const h = createParityHarness({
+      label: "gh611-tc02-parity",
+      extraRefs: [otherRef],
+      delay: latch.delay,
+      fenceWaitMs: 250,
+    });
+    try {
+      seedDispatchLane(h.store, {
+        ref: otherRef,
+        sessionId: "ses-other",
+        harnessKind: "opencode",
+        state: "active",
+      });
+      const held = h.holdFence();
+      const parkedRun = h.run(["dispatch", "GH-347", "--json"]);
+      await latch.parked();
+      h.releaseFence(held);
+      const otherClaim = claimQueueLease(h.store, {
+        ref: otherRef,
+        holder: "dispatch",
+        runner: "dispatch",
+        weightClass: "standard",
+        nowIso: h.clock.nowIso(),
+        nowMs: h.clock.nowMs(),
+        fenceToken: "gh611-tc02-other-claim",
+        noRenewal: true,
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+      });
+      expect(otherClaim.ok).toBe(true);
+      latch.release();
+      const result = await parkedRun;
+      const observation = h.observe();
+      expect(result.envelope?.error?.code).toBeUndefined();
+      expect(JSON.stringify(result.envelope ?? {})).not.toContain("queue.lease-conflict");
+      expect(JSON.stringify(result.envelope ?? {})).not.toContain("queue.single-flight");
+      expect(observation.attempts).toHaveLength(1);
+      const claimWaits = observation.waits.filter((wait) => wait.reason === "claim-fence");
+      expect(claimWaits.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      latch.release();
+      h.dispose();
+    }
+  });
+});
+
+describe("GH-611 TC-04 stale same-ref working session refusal", () => {
+  const seedStaleRef = (
+    fixture: ReturnType<typeof makeAuditStore>,
+    ref: string,
+    holder: string,
+    laneState: "active" | "terminal" = "active",
+  ): number => {
+    seed(fixture.store, ref);
+    const claimed = seedLaneLease(fixture.store, ref, { holder, offsetMs: 0, cap: 2 });
+    expect(claimed.ok).toBe(true);
+    seedDispatchLane(fixture.store, {
+      ref,
+      repository: REPO,
+      sessionId: "ses-working",
+      harnessKind: "opencode",
+      state: laneState,
+    });
+    return NOW_MS + 100_000;
+  };
+
+  for (const holder of ["dispatch", "lane-other"] as const) {
+    test(`a working session refuses queue.single-flight under ${holder} and appends nothing`, async () => {
+      const fixture = makeAuditStore(`gh611-tc04-${holder}`);
+      try {
+        const ref = holder === "dispatch" ? "GH-320" : "GH-321";
+        const claimAt = seedStaleRef(fixture, ref, holder);
+        const reads: { readonly input: unknown; readonly depth?: number }[] = [];
+        const wrapped = wrapStore(fixture.store);
+        const beforeRecords = recordCount(fixture.store);
+        const beforeLeases = leaseRecordCount(fixture.store);
+        const outcome = await claimDispatchLease(wrapped.store, {
+          ref,
+          nowIso: () => new Date(claimAt).toISOString(),
+          nowMs: () => claimAt,
+          fenceToken: `gh611-tc04-claim-${holder}`,
+          lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+          sessionActivityRead: workingTranscriptRead(reads, wrapped.depth) as never,
+          supportsSessionIntrospection: () => true,
+        } as Parameters<typeof claimDispatchLease>[1]);
+        expect(outcome.ok).toBe(false);
+        if (!outcome.ok) {
+          expect(outcome.code).toBe("queue.single-flight");
+          expect(outcome.holder).toBe(holder);
+          expect(outcome.summary).toContain(`holder:${holder}`);
+          expect(outcome.summary).toContain("stale-lease");
+          expect(outcome.summary).toContain("in-flight-session");
+        }
+        expect(reads).toHaveLength(1);
+        expect(reads[0]?.depth).toBe(0);
+        expect(reads[0]?.input).toMatchObject({
+          harnessKind: "opencode",
+          sessionId: "ses-working",
+          ref,
+        });
+        expect(recordCount(fixture.store)).toBe(beforeRecords);
+        expect(leaseRecordCount(fixture.store)).toBe(beforeLeases);
+      } finally {
+        removeRoot(fixture.root);
+      }
+    });
+  }
+
+  test("a wait after the read voids the confirmation and re-reads before the next fence entry", async () => {
+    const fixture = makeAuditStore("gh611-tc04-reread");
+    try {
+      const ref = "GH-322";
+      const claimAt = seedStaleRef(fixture, ref, "dispatch");
+      const wrapped = wrapStore(fixture.store, { failOnAttempts: [2] });
+      const waits: { readonly reason: string; readonly ms: number }[] = [];
+      let clockMs = claimAt;
+      let reads = 0;
+      const outcome = await claimDispatchLease(wrapped.store, {
+        ref,
+        ttlMs: 90_000,
+        nowIso: () => new Date(clockMs).toISOString(),
+        nowMs: () => clockMs,
+        fenceToken: "gh611-tc04-reread-claim",
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+        sessionActivityRead: (async () => {
+          reads += 1;
+          if (reads === 1) return idleTranscriptRead();
+          return {
+            ok: true as const,
+            message: "",
+            recordedAt: null,
+            run: {
+              startedAt: new Date(NOW_MS).toISOString(),
+              endedAt: null,
+              outcome: null,
+            },
+          };
+        }) as never,
+        supportsSessionIntrospection: () => true,
+        delay: async (ms, reason) => {
+          waits.push({ reason, ms });
+          clockMs += ms;
+        },
+      } as Parameters<typeof claimDispatchLease>[1]);
+      expect(waits).toEqual([{ reason: "claim-fence", ms: 1_000 }]);
+      expect(reads).toBe(2);
+      expect(outcome.ok).toBe(false);
+      if (!outcome.ok) {
+        expect(outcome.code).toBe("queue.single-flight");
+        expect(outcome.summary).toContain("stale-lease");
+        expect(outcome.summary).toContain("in-flight-session");
+      }
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("a terminal lane record does not decide; a working session still refuses", async () => {
+    const fixture = makeAuditStore("gh611-tc04-terminal-record");
+    try {
+      const ref = "GH-323";
+      const claimAt = seedStaleRef(fixture, ref, "dispatch", "terminal");
+      const reads: { readonly input: unknown; readonly depth?: number }[] = [];
+      const outcome = await claimDispatchLease(fixture.store, {
+        ref,
+        nowIso: () => new Date(claimAt).toISOString(),
+        nowMs: () => claimAt,
+        fenceToken: "gh611-tc04-terminal-claim",
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+        sessionActivityRead: workingTranscriptRead(reads) as never,
+        supportsSessionIntrospection: () => true,
+      } as Parameters<typeof claimDispatchLease>[1]);
+      expect(reads).toHaveLength(1);
+      expect(outcome.ok).toBe(false);
+      if (!outcome.ok) expect(outcome.code).toBe("queue.single-flight");
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("the production composition supplies the session read and refuses under either holder", async () => {
+    for (const holder of ["dispatch", "lane-other"] as const) {
+      const reads: { readonly sessionId?: string }[] = [];
+      const h = createParityHarness({
+        label: `gh611-tc04-parity-${holder}`,
+        runObservationRead: async (input) => {
+          reads.push(input);
+          return {
+            ok: true as const,
+            message: "",
+            recordedAt: null,
+            run: {
+              startedAt: new Date(NOW_MS).toISOString(),
+              endedAt: null,
+              outcome: null,
+            },
+          };
+        },
+      });
+      try {
+        seedDispatchLane(h.store, {
+          ref: "GH-347",
+          sessionId: "ses-working",
+          harnessKind: "opencode",
+          state: "active",
+        });
+        h.seedLease({ ref: "GH-347", holder, ageMs: 100_000 });
+        const result = await h.run(["dispatch", "GH-347", "--json"]);
+        const observation = h.observe();
+        expect(result.exit).toBe(1);
+        expect(result.envelope?.error?.code).toBe("queue.single-flight");
+        const envelopeText = JSON.stringify(result.envelope ?? {});
+        expect(envelopeText).toContain(holder);
+        expect(envelopeText).toContain("stale-lease");
+        expect(envelopeText).toContain("in-flight-session");
+        expect(observation.attempts).toHaveLength(0);
+        expect(observation.spawns).toBe(0);
+        expect(observation.leaseRecords).toBe(1);
+        expect(reads).toHaveLength(1);
+        expect(reads[0]?.sessionId).toBe("ses-working");
+      } finally {
+        h.dispose();
+      }
+    }
+  });
+});
+
+describe("GH-611 TC-06 queue.lease-conflict refusal detail deltas", () => {
+  const expectConflictFields = (refused: ReturnType<typeof claim>) => {
+    expect(refused.ok).toBe(false);
+    if (refused.ok) return;
+    expect(refused.kind).toBe("queue");
+    expect(refused.code).toBe("queue.lease-conflict");
+    if (refused.code !== "queue.lease-conflict") return;
+    expect(refused.conflict.holder.length).toBeGreaterThan(0);
+    expect(refused.conflict.leaseId.length).toBeGreaterThan(0);
+    expect(refused.conflict.heartbeatAgeMs).toBeGreaterThanOrEqual(0);
+    expect(refused.conflict.earliestTakeoverAt.length).toBeGreaterThan(0);
+  };
+
+  test("declared-path overlap keeps overlap and shared", () => {
+    const fixture = makeAuditStore("gh611-tc06-overlap");
+    try {
+      seed(fixture.store, "GH-330");
+      seed(fixture.store, "GH-331");
+      expect(claim(fixture.store, "GH-330", { cap: 2 }).ok).toBe(true);
+      const refused = claim(fixture.store, "GH-331", {
+        cap: 2,
+        offsetMs: 1_000,
+        declaredScope: {
+          requestedScope: { files: ["src/shared.ts", "src/b.ts"] },
+          live: [{ ref: "GH-330", status: "resolved", scope: { files: ["src/shared.ts"] } }],
+        },
+      });
+      expectConflictFields(refused);
+      if (!refused.ok && refused.code === "queue.lease-conflict") {
+        expect(refused.detail).toContain("; overlap:GH-330; shared:src/shared.ts");
+      }
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("an unreadable live scope keeps scope:unreadable and ref", () => {
+    const fixture = makeAuditStore("gh611-tc06-unreadable");
+    try {
+      seed(fixture.store, "GH-332");
+      seed(fixture.store, "GH-333");
+      expect(claim(fixture.store, "GH-332", { cap: 2 }).ok).toBe(true);
+      const refused = claim(fixture.store, "GH-333", {
+        cap: 2,
+        offsetMs: 1_000,
+        declaredScope: {
+          requestedScope: { files: ["src/b.ts"] },
+          live: [{ ref: "GH-332", status: "unreadable" }],
+        },
+      });
+      expectConflictFields(refused);
+      if (!refused.ok && refused.code === "queue.lease-conflict") {
+        expect(refused.detail).toContain("; scope:unreadable; ref:GH-332");
+      }
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("a live repo-exclusive lease in declared-path admission names scope:repo-exclusive and ref", () => {
+    const fixture = makeAuditStore("gh611-tc06-exclusive");
+    try {
+      seed(fixture.store, "GH-334");
+      seed(fixture.store, "GH-335");
+      expect(claim(fixture.store, "GH-334", { holder: "operator", lane: false }).ok).toBe(true);
+      const refused = claim(fixture.store, "GH-335", {
+        cap: 2,
+        offsetMs: 1_000,
+        declaredScope: {
+          requestedScope: { files: ["src/b.ts"] },
+          live: [{ ref: "GH-334", status: "resolved", scope: { files: ["src/a.ts"] } }],
+        },
+      });
+      expectConflictFields(refused);
+      if (!refused.ok && refused.code === "queue.lease-conflict") {
+        expect(refused.detail).toContain("; scope:repo-exclusive; ref:GH-334");
+      }
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("the lane cap at cap 1 appends lane-cap with no cap or live counts", () => {
+    const fixture = makeAuditStore("gh611-tc06-cap1");
+    try {
+      seed(fixture.store, "GH-336");
+      seed(fixture.store, "GH-337");
+      expect(claim(fixture.store, "GH-336", { cap: 1 }).ok).toBe(true);
+      const refused = claim(fixture.store, "GH-337", { cap: 1, offsetMs: 1_000 });
+      expectConflictFields(refused);
+      if (!refused.ok && refused.code === "queue.lease-conflict") {
+        expect(refused.detail).toContain("; lane-cap");
+        expect(refused.detail).not.toContain("cap:");
+        expect(refused.detail).not.toContain("live:");
+      }
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("the lane cap above cap 2 appends lane-cap beside cap and live counts", () => {
+    const fixture = makeAuditStore("gh611-tc06-cap2");
+    try {
+      seed(fixture.store, "GH-338");
+      seed(fixture.store, "GH-339");
+      seed(fixture.store, "GH-340");
+      expect(claim(fixture.store, "GH-338", { cap: 2 }).ok).toBe(true);
+      expect(claim(fixture.store, "GH-339", { cap: 2, offsetMs: 1_000 }).ok).toBe(true);
+      const refused = claim(fixture.store, "GH-340", { cap: 2, offsetMs: 2_000 });
+      expectConflictFields(refused);
+      if (!refused.ok && refused.code === "queue.lease-conflict") {
+        expect(refused.detail).toContain("; lane-cap; cap:2; live:2");
+      }
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("a requesting ref whose own declared scope is unreadable appends requesting-scope:unreadable", () => {
+    const fixture = makeAuditStore("gh611-tc06-requesting");
+    try {
+      seed(fixture.store, "GH-341");
+      seed(fixture.store, "GH-342");
+      expect(claim(fixture.store, "GH-341", { cap: 1 }).ok).toBe(true);
+      const refused = claimQueueLease(fixture.store, {
+        ref: "GH-342",
+        holder: "dispatch",
+        runner: "dispatch",
+        weightClass: "standard",
+        nowIso: new Date(NOW_MS + 1_000).toISOString(),
+        nowMs: NOW_MS + 1_000,
+        fenceToken: "gh611-tc06-requesting-claim",
+        noRenewal: true,
+        lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+        requestingScopeUnreadable: true,
+      });
+      expectConflictFields(refused);
+      if (!refused.ok && refused.code === "queue.lease-conflict") {
+        expect(refused.detail).toContain("; lane-cap; requesting-scope:unreadable");
+        expect(refused.detail).not.toContain("cap:");
+        expect(refused.detail).not.toContain("live:");
+      }
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("the repo-exclusive claim path's other-ref live lease refusal appends scope:repo-exclusive and ref", () => {
+    const fixture = makeAuditStore("gh611-tc06-other-ref");
+    try {
+      seed(fixture.store, "GH-343");
+      seed(fixture.store, "GH-344");
+      expect(claim(fixture.store, "GH-343", { holder: "operator", lane: false }).ok).toBe(true);
+      const refused = claimQueueLease(fixture.store, {
+        ref: "GH-344",
+        holder: "dispatch",
+        runner: "dispatch",
+        weightClass: "standard",
+        nowIso: new Date(NOW_MS + 1_000).toISOString(),
+        nowMs: NOW_MS + 1_000,
+        fenceToken: "gh611-tc06-other-ref-claim",
+      });
+      expectConflictFields(refused);
+      if (!refused.ok && refused.code === "queue.lease-conflict") {
+        expect(refused.detail).toContain("; scope:repo-exclusive; ref:GH-343");
+      }
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+});
+
+describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale leases take the delivered arm", () => {
+  const seedStaleLane = (
+    fixture: ReturnType<typeof makeAuditStore>,
+    ref: string,
+    holder: string,
+  ): { readonly claimAt: number; readonly leaseId: string } => {
+    seed(fixture.store, ref);
+    const claimed = seedLaneLease(fixture.store, ref, { holder, offsetMs: 0, cap: 2 });
+    if (!claimed.ok) throw new Error("stale lease seed failed");
+    seedDispatchLane(fixture.store, {
+      ref,
+      repository: REPO,
+      sessionId: "ses-stale",
+      harnessKind: "opencode",
+      state: "active",
+    });
+    return { claimAt: NOW_MS, leaseId: claimed.value.lease.leaseId };
+  };
+
+  const lastLease = (store: Store) => {
+    const read = readQueueLeases(store);
+    if (!read.ok) throw new Error("lease read failed");
+    return read.records[read.records.length - 1];
+  };
+
+  test("an idle session takes the own-holder renewed arm", async () => {
+    const fixture = makeAuditStore("gh611-tc07-idle-own");
+    try {
+      const ref = "GH-350";
+      const seeded = seedStaleLane(fixture, ref, "dispatch");
+      const claimAt = seeded.claimAt + 100_000;
+      const outcome = await claimDispatchLease(fixture.store, {
+        ref,
+        nowIso: () => new Date(claimAt).toISOString(),
+        nowMs: () => claimAt,
+        fenceToken: "gh611-tc07-idle-own-claim",
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+        sessionActivityRead: idleTranscriptRead as never,
+        supportsSessionIntrospection: () => true,
+      } as Parameters<typeof claimDispatchLease>[1]);
+      expect(outcome.ok).toBe(true);
+      const lease = lastLease(fixture.store);
+      expect(lease?.operation).toBe("renewed");
+      expect(lease?.leaseId).toBe(seeded.leaseId);
+      expect(lease?.holder).toBe("dispatch");
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("an idle session under another holder takes the taken-over arm with incident evidence", async () => {
+    const fixture = makeAuditStore("gh611-tc07-idle-other");
+    try {
+      const ref = "GH-351";
+      const seeded = seedStaleLane(fixture, ref, "lane-other");
+      const claimAt = seeded.claimAt + 100_000;
+      const outcome = await claimDispatchLease(fixture.store, {
+        ref,
+        nowIso: () => new Date(claimAt).toISOString(),
+        nowMs: () => claimAt,
+        fenceToken: "gh611-tc07-idle-other-claim",
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+        sessionActivityRead: idleTranscriptRead as never,
+        supportsSessionIntrospection: () => true,
+      } as Parameters<typeof claimDispatchLease>[1]);
+      expect(outcome.ok).toBe(true);
+      const lease = lastLease(fixture.store);
+      expect(lease?.operation).toBe("taken-over");
+      expect(lease?.holder).toBe("dispatch");
+      const incidents = readQueueIncidents(fixture.store);
+      expect(incidents.ok).toBe(true);
+      if (incidents.ok) {
+        expect(incidents.records.some((incident) => incident.type === "lease-stale-takeover")).toBe(
+          true,
+        );
+      }
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("an unknown session fact keeps the delivered renewed arm", async () => {
+    const fixture = makeAuditStore("gh611-tc07-unknown");
+    try {
+      const ref = "GH-352";
+      const seeded = seedStaleLane(fixture, ref, "dispatch");
+      const claimAt = seeded.claimAt + 100_000;
+      const outcome = await claimDispatchLease(fixture.store, {
+        ref,
+        nowIso: () => new Date(claimAt).toISOString(),
+        nowMs: () => claimAt,
+        fenceToken: "gh611-tc07-unknown-claim",
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+        sessionActivityRead: (async () => ({
+          ok: false as const,
+          reason: "session-unknown" as const,
+        })) as never,
+        supportsSessionIntrospection: () => true,
+      } as Parameters<typeof claimDispatchLease>[1]);
+      expect(outcome.ok).toBe(true);
+      expect(lastLease(fixture.store)?.operation).toBe("renewed");
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("a harness that declares no session-introspection makes no read and takes the delivered arm", async () => {
+    const fixture = makeAuditStore("gh611-tc07-no-capability");
+    try {
+      const ref = "GH-353";
+      const seeded = seedStaleLane(fixture, ref, "lane-other");
+      const claimAt = seeded.claimAt + 100_000;
+      let reads = 0;
+      const outcome = await claimDispatchLease(fixture.store, {
+        ref,
+        nowIso: () => new Date(claimAt).toISOString(),
+        nowMs: () => claimAt,
+        fenceToken: "gh611-tc07-no-capability-claim",
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+        sessionActivityRead: (async () => {
+          reads += 1;
+          return {
+            ok: true as const,
+            message: "",
+            recordedAt: null,
+            run: {
+              startedAt: new Date(NOW_MS).toISOString(),
+              endedAt: null,
+              outcome: null,
+            },
+          };
+        }) as never,
+        supportsSessionIntrospection: () => false,
+      } as Parameters<typeof claimDispatchLease>[1]);
+      expect(outcome.ok).toBe(true);
+      expect(reads).toBe(0);
+      expect(lastLease(fixture.store)?.operation).toBe("taken-over");
+    } finally {
+      removeRoot(fixture.root);
+    }
+  });
+
+  test("a working session whose lease is two TTLs old takes the delivered renewed or taken-over arm", async () => {
+    for (const holder of ["dispatch", "lane-other"] as const) {
+      const fixture = makeAuditStore(`gh611-tc07-two-ttl-${holder}`);
+      try {
+        const ref = holder === "dispatch" ? "GH-354" : "GH-355";
+        const seeded = seedStaleLane(fixture, ref, holder);
+        const claimAt = seeded.claimAt + 180_000;
+        const reads: { readonly input: unknown }[] = [];
+        const outcome = await claimDispatchLease(fixture.store, {
+          ref,
+          nowIso: () => new Date(claimAt).toISOString(),
+          nowMs: () => claimAt,
+          fenceToken: `gh611-tc07-two-ttl-${holder}`,
+          lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+          sessionActivityRead: workingTranscriptRead(reads) as never,
+          supportsSessionIntrospection: () => true,
+        } as Parameters<typeof claimDispatchLease>[1]);
+        expect(outcome.ok).toBe(true);
+        expect(reads).toHaveLength(1);
+        expect(lastLease(fixture.store)?.operation).toBe(
+          holder === "dispatch" ? "renewed" : "taken-over",
+        );
+      } finally {
+        removeRoot(fixture.root);
+      }
     }
   });
 });
