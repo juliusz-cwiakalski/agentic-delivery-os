@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-595"
-revision: 14
+revision: 15
 generatedBy: "contract revise@0.1.0"
 title: "preflight reports the duration of every check and meets its 60-second p95 budget"
 kind: "fix"
@@ -90,6 +90,8 @@ decisions:
    default: "Not in this change: GH-582 is out of scope and open; preflight ships verify.preflight-max-concurrent-commands with default 2 and a later change may align the default with the GH-582 key when it exists."}
   - {id: "OQ-02", question: "Should repeated citations of the same command vector be deduplicated instead of bounded concurrently?",
    default: "No deduplication in this change: each citation still runs exactly once under the command policy and the concurrency cap bounds in-flight executions, preserving delivered command counts and reviewer evidence."}
+  - {id: "OQ-03", question: "Should a cited command that implicitly reads the live doc/changes tree, without naming a change-folder path in its vector, disable commands reuse or should a reused commands entry carry a bounded age?",
+   default: "No change in this change: no cited command in this contract reads doc/changes implicitly; a follow-up decision measures whether implicit readers disable commands reuse or a reused commands entry gets a bounded age (RFIND-23)."}
 proofs:
   obligations:
     - {id: "PROOF-01", criterion: "AC-01", establishes: "The JSON report carries exact stepping-clock durationMs deltas on all eight check reports and both cited command records of a two-cited-command fixture and the bounded human report shows the same duration numbers, with verdict, RFIND- derivation and gate.outcome payload unchanged.", observable: "The eight PreflightCheckReport durationMs values, the two CommandReviewerRecord durationMs values and the renderPreflightText output for a two-cited-command fixture with a stepping injected clock in tests/behaviour/preflight-commands.test.ts.", predicate: "With a fixture contract carrying two cited commands and a stepping injected clock returning successive values, each of the eight check reports carries durationMs equal to the exact difference between the clock values at that check's start and end and each of the two cited command records carries durationMs equal to the exact difference between the clock values bracketing its run (not merely non-negative), the verdict and gate.outcome payload keys gateSet, headSha and gates stay unchanged, renderPreflightText contains the same durationMs values for each check and command inside 200 lines and 32,768 bytes, and the added unit behaviour test exits 0.", method: "test", notProven: "It proves exact clock-delta reporting and rendering on an in-memory fixture with a stepping clock; it does not prove wall-clock accuracy on the idle reference host, which PROOF-05 records manually, and it changes no check verdict semantics.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
