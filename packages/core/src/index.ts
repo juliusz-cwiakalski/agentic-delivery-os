@@ -584,6 +584,9 @@ export {
 // tier vocabulary, the two gate set identities, the closed step table and the
 // ordered tier membership declared once in the contracts subpath.
 export {
+  DELIVERY_STATIC_CHECK_BUDGET_MS,
+  DELIVERY_STATIC_CHECK_IDS,
+  type DeliveryStaticCheckId,
   FAST_TIER_STEP_CEILING_MS,
   FAST_TIER_STEP_IDS,
   FAST_TIER_TOTAL_BUDGET_MS,
@@ -1986,6 +1989,8 @@ export {
   SERVED_READ_AMPLIFICATION_TARGET,
   SHIPPED_DETECTION_BOUND_MS,
   type SpendChangeInput,
+  type StaticCheckCitationsParse,
+  type StaticCheckResolution,
   type SpendJoinEvent,
   type SpendJoinGateEvent,
   type SpendJoinInput,
@@ -2021,6 +2026,10 @@ export {
   sha256Hex,
   spendChangeFigureIds,
   spendChangeTokens,
+  extractFirstFailingFile,
+  failingDiagnosticExcerpt,
+  parseStaticCheckCitations,
+  resolveStaticChecks,
   staticPrefix,
   normalizeMessage,
   commitTrackerPattern,

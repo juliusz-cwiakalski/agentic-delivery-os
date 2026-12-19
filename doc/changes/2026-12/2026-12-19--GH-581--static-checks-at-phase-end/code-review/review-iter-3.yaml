@@ -1,0 +1,315 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-581
+branch: feat/GH-581/static-checks-at-phase-end
+status: FAIL
+summary: >-
+  Local review round 3 of GH-581 (targeted re-review after the round-2
+  remediation) at contract revision 12, merge base 9ac2460e1, reviewed source
+  head 2b35c05f1 (remediation delta ec14122c3..2b35c05f1, 15 commits, 47
+  changed paths, 37 outside doc/changes). The three open round-2 findings are
+  confirmed fixed on real outputs and real child processes and are closed by
+  this round's verdict (commit 9f31ddd54): RFIND-25 (the
+  privacy scanner exits 0 over 7030 files; 53 privacy tests pass), RFIND-26
+  (no `node:child_process` under packages/cli; the 22 importers equal the
+  registered sites; TC-HARN-014 and the neutrality suite pass; the CLI composes
+  `createHostSpawnTreeRunner` from the adapters host module), RFIND-28 (a real
+  pnpm tree is refused timed out at 1762 ms against a 1500 ms budget with the
+  tree dead; the referenced escalation timer keeps a short-lived process alive
+  until SIGKILL lands, 660 ms alive against 766 ms gone). The reviewer re-ran
+  all 13 cited commands green and recorded fresh candidate-leg PASS for
+  PROOF-01..08 and PROOF-10 at 2b35c05f1. The round fails on two material
+  regressions
+  introduced after the PM's aggregate at d7245f56f, each reproduced on the
+  unmodified tree: RFIND-30 the path-sync that added
+  packages/adapters/src/host/index.ts skipped the classification the surface map
+  requires (`first-of-a-kind`), so `bun run scripts/checks/surface-map.ts`
+  exits 1 and its suite fails TC-06; RFIND-31 the doc-syncer's commit ead55a0f6
+  grew doc/spec/nonfunctional.md by one line without moving the line-addressed
+  pin registry in tests/checks/operation-count-pages.test.ts (3 of 6 fail). The
+  unmodified `pnpm check` at 2b35c05f1 exits 1 (`pnpm test`: 16880 pass, 4 fail
+  of 16884, 2328 s), so AC-06 (`ts-aggregate` exits 0) is false on the merge
+  candidate and the only quality-gates record (sequence 126, head d7245f56f)
+  predates the remediation.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 2
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+plan_gaps: [EVIDENCE_MISSING]
+plan_gap_detail: >-
+  EVIDENCE_MISSING: PH-05-S02's declared `ts-aggregate` gate is evidenced only
+  by the delivery.quality-gates.v1 record at sequence 126 (head d7245f56f),
+  which predates the remediation commits c1f562d35, 7ef865a9f and ead55a0f6,
+  and the unmodified aggregate at 2b35c05f1 is red (RFIND-30, RFIND-31); the
+  gate must be re-established on the remediated head (the PM's quality-gates
+  run writes that record). OPEN_PHASES: none (13/13 step.done; delivery
+  complete recorded at 93691cba5). SCOPE_DEVIATION: none (37 changed paths
+  outside doc/changes, all inside the declared phase paths after the path-sync
+  to revision 12). Phase-commit derivation for PH-02, PH-04 and PH-05 is not
+  re-audited: RFIND-20 is accepted and stands.
+spec_compliance_detail: >-
+  AC-01, AC-02, AC-03, AC-04, AC-05, AC-07 and AC-08 met at 2b35c05f1 (fresh
+  candidate PASS for PROOF-01..08 and PROOF-10). AC-06 not met: the lifecycle
+  pin suite, verify-gates.ts, error-table.ts, scripts/gate/** and ci.yml are
+  unchanged (PROOF-07 PASS) but `pnpm check` exits 1 (16880 pass, 4 fail of
+  16884), so `ts-aggregate` does not exit 0. PROOF-09 stays off the command
+  policy (the gate is run by the PM through the quality-gates phase) and its
+  quality-gates record is stale.
+obligations: >-
+  Candidate leg at 2b35c05f1, tree 0d33904a5 (reviewer-requested runs, gate.run
+  sequences 209-225, environment fingerprint 6fa2bed805f2): PROOF-01 PASS (26
+  tests, evidence 1e0792f434d9318c), PROOF-02 PASS (26, b0a7b94f027b3afa),
+  PROOF-03 PASS (30, 5f5788f553ad1b72), PROOF-04 PASS (39, 96d0c48552d944d5),
+  PROOF-05 PASS (26, fc4d2d6df4a16763), PROOF-06 PASS (127, ed74b25047730c73),
+  PROOF-07 PASS (15, 1aa8037bd512e8c4), PROOF-08 PASS (26, 28bf5b48d32e8806),
+  PROOF-10 PASS (26, 032a1cf1e29b7f14); the first run without `--id` recorded
+  the whole set again (sequences 209-217), so PROOF-02..08 and PROOF-10 carry
+  two fresh records. All 13 records at 2b35c05f1 are tool-observed with an
+  available body (`jaiship evidence show`; one body retrieved with
+  `jaiship evidence get`). PROOF-09: no policy vector; its
+  delivery.quality-gates.v1 record (sequence 126, PASS at d7245f56f) is STALE
+  because the candidate changed, and the reviewer's unmodified `pnpm check` at
+  2b35c05f1 exits 1: TC-06 of tests/checks/surface-map-ci-check.test.ts
+  (RFIND-30) and three cases of TC-SYNC-010 in
+  tests/checks/operation-count-pages.test.ts (RFIND-31); nothing else fails
+  (RFIND-29's cross-device parity failure does not occur with TMPDIR on the
+  repository filesystem). Base leg: `--scope acceptance` answers 'no obligation
+  matches leg base scope acceptance' (RFIND-24, accepted); `--leg base --id
+  PROOF-05` records ERROR unresolved-import (sequence 226; RFIND-24), so
+  expected-on-base red stays unproven by the base leg. Mutation and removal
+  through the tool: refused again for PROOF-02 ('cites no command; a mutation
+  needs one to run', RFIND-23, accepted), so mutation sensitivity was probed on
+  scratch copies under the ignored tmp/ directory instead (RFIND-33).
+verification: >-
+  RFIND-25 (resolved in cedd2968c, verified fixed): `bun run
+  scripts/checks/privacy-literals.ts` exits 0 (7030 files, 0 violations) and
+  privacy-literals.test.ts with privacy-ci-wiring.test.ts pass 53 of 53.
+  RFIND-26 (fix 7ef865a9f, resolved in a4ade1f0f, verified fixed):
+  harness-imports.test.ts with
+  harness-neutrality.test.ts pass 16 of 16; `grep -r node:child_process
+  packages/cli` finds nothing; the 22 importers of `node:child_process` equal
+  the hand-registered DECLARED_CHILD_PROCESS_SITES; the content-inventory and
+  port-inventory suites pass 31 of 31; production.ts composes
+  `createHostSpawnTreeRunner` from `@delivery-os/adapters/host`
+  (packages/cli/src/production.ts:12556-12594); under packages/cli the
+  `harnessSpawnRunner` fact is read only at the two composition sites
+  (production.ts:4370 and 12557). RFIND-28 (resolved in 74c64a5bc, verified
+  fixed): through the
+  production default runner with the real pnpm and a 1500 ms budget, `pnpm lint`
+  to node to `sleep` refuses `verify.gates.failed` 'timed out' after 1762 ms
+  with the node and the sleep gone and nothing appended; a clean real set spawns
+  lint, format:check, check:boundaries and new-code-naming in order in the
+  repository cwd and completes to review; in a driver that exits after the
+  runner resolves, a SIGTERM-ignoring short-lived process stays until SIGKILL
+  fires under the delivered module (dead at 766 ms) and is left alive under a
+  scratch copy with the timer unref'd (660 ms, state S), 3 runs of 3; SIGTERM and
+  SIGINT sent to a real process running `workflow next` reach the check group and
+  the process re-raises the signal (exit 143 and 130 after 13-19 ms, check dead),
+  3 runs of 3. All 13 cited commands are green at 2b35c05f1: through the
+  obligation runs (cmd-workflow, cmd-roles, cmd-schema, cmd-docs,
+  cmd-verify-gates-lifecycle), run individually (cmd-inventory and cmd-ports 31
+  pass, cmd-plugin 17, cmd-prompt 13, cmd-schema-examples 10,
+  cmd-workflow-next-output 7, cmd-workflow-legacy-facts 7) and inside
+  `pnpm check` (cmd-typecheck). The chain's own run: lint, format:check,
+  typecheck, changeset-precheck and build exit 0, `pnpm test` exits 1, so the
+  chain stops there; the 17 remaining chain steps were run individually, 16
+  exit 0 and the surface-map check exits 1.
+test_coverage_gaps: >-
+  No contract-declared scenario is untested. RFIND-33: two of the three
+  behaviours of the RFIND-28 fix are not pinned by the two tests added for it
+  (forwarding disabled and timer unref'd both survive). As in round 2, both new
+  regressions sit in suites that only the aggregate runs
+  (tests/checks/surface-map-ci-check.test.ts,
+  tests/checks/operation-count-pages.test.ts): the cited-command set stays
+  green while the aggregate is red, so a path-sync or a doc edit can turn the
+  gate red without any cited command noticing.
+findings:
+  - id: RFIND-30
+    severity: high
+    confidence: high
+    category: contract
+    materiality: material
+    location: doc/changes/2026-12/2026-12-19--GH-581--static-checks-at-phase-end/chg-GH-581-contract.yaml:369
+    message: >-
+      The round-2 remediation put packages/adapters/src/host/index.ts into the
+      diff (path-sync c1f562d35, fix 7ef865a9f) without re-running the
+      classification the lifecycle guide requires for a newly touched flagged
+      path: the merge-base surface map maps `packages/adapters/src/**` to
+      `first-of-a-kind` (.jaiship/config.yaml:257-258) while `flags.active` is
+      still `[contract, thin-coverage, protected-path, irreversible]`, so at
+      2b35c05f1 `bun run scripts/checks/surface-map.ts` exits 1
+      (`change.map.protected: packages/adapters/src/host/index.ts ... maps to
+      first-of-a-kind ... and the contract does not flag first-of-a-kind`),
+      tests/checks/surface-map-ci-check.test.ts fails TC-06 (6 pass, 1 fail) and
+      the unmodified aggregate is red (16880 pass, 4 fail of 16884). AC-06 and
+      PROOF-09 are false on the merge candidate; the suite was green in the PM's
+      aggregate at d7245f56f. Differential probe over the check's own function:
+      HEAD's 47 changed paths yield exactly this one finding, the same set
+      without the adapters host module yields none. The proposal read
+      `jaiship contract classify GH-581 --paths packages/adapters/src/host/index.ts`
+      proposes `first-of-a-kind` (source=path) and prints `contract classify
+      GH-581 --confirm first-of-a-kind --role pm`.
+    suggestion: >-
+      The PM confirms the flag (the tool's escalation names `contract`, which
+      revision 12 already carries at line 369; the surface-map check itself
+      demands `first-of-a-kind`, the PM decides), then re-runs the surface-map
+      check, its suite and one unmodified `pnpm check` on the new head. Repeat
+      the classify proposal read after every path-sync.
+    escalation: '{"category":"contract","flag":"contract","role":"pm","addOns":[{"name":"the pre-code reader","due":"delivery"},{"name":"a consumer check","due":"gates"}],"command":"contract classify GH-581 --confirm contract --role pm"}'
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-31
+    severity: high
+    confidence: high
+    category: code
+    materiality: material
+    location: tests/checks/operation-count-pages.test.ts:95
+    message: >-
+      The doc-syncer's post-remediation commit ead55a0f6 rewrote the
+      host-module paragraph of doc/spec/nonfunctional.md from two lines into
+      three (the page grows from 614 to 615 lines) without moving the pin
+      registry that addresses that page by line number: nonfunctional.parity at
+      line 95 (`line: 451`), nonfunctional.clause-ids at line 123 (`line: 454`)
+      and `[NONFUNCTIONAL]: [454]` at line 153 of
+      tests/checks/operation-count-pages.test.ts, while the two statements now
+      sit at 452 and 455. At 2b35c05f1 `bun test
+      tests/checks/operation-count-pages.test.ts` exits 1 (3 pass, 3 fail under
+      TC-SYNC-010), the aggregate is red and AC-06 and PROOF-09 are false; the
+      suite was green in the PM's aggregate at d7245f56f and the pins still
+      match the page at ec14122c3.
+    suggestion: >-
+      Move the three registry numbers with the page (the test file is outside
+      every declared phase path and matches no surface-map pattern, so
+      `contract path-sync` PH-04 first) or rewrap the paragraph so the page
+      keeps its line count (doc/spec/nonfunctional.md is declared in PH-04),
+      then re-run the suite and one unmodified `pnpm check`.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-32
+    severity: medium
+    confidence: high
+    category: code
+    materiality: useful
+    location: packages/adapters/src/host/index.ts:189
+    message: >-
+      In `createHostSpawnTreeRunner` the SIGKILL escalation armed by a forwarded
+      CLI signal is cancelled when the direct child closes inside the 100 ms
+      grace: `finish()` clears `killTimer` unless `keepEscalation` is set and
+      only the deadline path sets it (packages/adapters/src/host/index.ts:181-192),
+      so a signal-ignoring descendant that holds no pipe outlives the interrupted
+      `workflow next`, while six reconciled pages state the runner keeps the
+      SIGKILL escalation timer referenced until it fires. Reproduced 3 of 3 in a
+      real process: exit 143 after 13-19 ms, a SIGTERM-ignoring tree holding the
+      pipes dead 110-119 ms after the signal, a SIGTERM-ignoring `sleep` holding
+      no pipe still alive 3 s after the process exited. Not material: an edge
+      beyond the two cases RFIND-28 named, fail-closed, no event appended.
+    suggestion: >-
+      Keep the timer once scheduled in the forwarded path too and narrow the
+      sentence, or state the exception in the six pages.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-33
+    severity: medium
+    confidence: high
+    category: coverage
+    materiality: useful
+    location: tests/behaviour/workflow-guard-completion.test.ts:2309
+    message: >-
+      Two of the three behaviours of the RFIND-28 fix are not pinned by the two
+      tests added for it. Against scratch copies of the host module (source
+      tree untouched), the forwarding test (line 2309) still passes with
+      forwarding disabled because it awaits the driver's exit and bounds no time
+      (the 20 s check runs to its end, 21.3 s against 1.3 s) and reads no exit
+      code, and the escalation test (line 2264) still passes with the timer
+      unref'd because the `bun test` process is long-lived; only the copy that
+      cancels the deadline escalation is killed (3824 ms). Both properties are
+      real in a short-lived process (RFIND-28 verification). Not material: no
+      criterion or proof obliges these two behaviours and the delivered code
+      works; the tool's own mutation path is refused for this change (RFIND-23).
+    suggestion: >-
+      Bound the time between the signal and the death and assert the process
+      exit code in the forwarding test, and add a spawned-driver case that exits
+      after the runner resolves.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: RFIND-34
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/cli/src/commands/review.ts:774
+    message: >-
+      Tooling defect outside this change's scope, recorded once; no ticket found
+      open by title or body, so a ticket must be filed. `review rounds allowed
+      --allow --reason` records the PM's ceiling raise through
+      `buildReviewVerdict` with `verdict: "pass"` for the requested round
+      (packages/cli/src/commands/review.ts:770-775) and the verdict identity
+      carries only reader, round and verdict
+      (packages/core/src/domain/finding-lifecycle.ts:697-736), so the capsule
+      carries a reviewer `pass` verdict for round 3 at 13:44:59Z (sequence 208)
+      before the round ran; a reviewer's own `review verdict --round 3 --verdict
+      pass` has the same event key and is a duplicate no-op at the capsule
+      append that lands only the closures; and the read `review rounds allowed
+      GH-581 --reader reviewer --round 3` after the raise still answers
+      allowed=false with `nextRequest --round 4`, so `review finding list` names
+      round 4 for a round-3 verdict.
+    suggestion: >-
+      Give the ceiling raise its own event identity and let the rounds read and
+      the next-round hint consult recorded raises. File a ticket.
+    suppressed: false
+    published_url: null
+    published_at: null
+deviations: >-
+  (1) The aggregate ran as one unmodified `pnpm check` with
+  `TMPDIR=<worktree>/tmp/review-r3/tmpdir` and `CI=1` because of RFIND-29
+  (accepted: the cross-device parity test needs TMPDIR on the repository
+  filesystem); the two failing suites were reproduced in isolation without
+  those variables. (2) Mutation sensitivity was probed on scratch copies of the
+  delivered test file and of the adapters host module under the ignored
+  tmp/review-r3/ directory because `obligation mutate` is refused for every
+  proof of this change (RFIND-23, accepted); the source tree, the contract and
+  the tool-owned state were not edited (`git status --porcelain` clean before
+  each gated append). (3) Two `contract classify` proposal reads without
+  `--confirm` (writes nothing) and read-only `gh issue list --search` calls.
+  (4) The reviewer-requested candidate run left two fresh records for
+  PROOF-02..08 and PROOF-10 (sequences 209-225).
+reviewed_at: 2026-12-19T14:56:30Z
+next_step: RETURN_TO_DELIVERY
+verdict:
+  result: fail
+  round: 3
+  commit: 9f31ddd54
+  appended_events: 4
+  closed_by_this_verdict: [RFIND-25, RFIND-26, RFIND-28]
+  open_after: [RFIND-30, RFIND-31, RFIND-32, RFIND-33, RFIND-34]
+  round_earned: false
+  round_reason: the third round of a large change needs the goal or a decision to have changed in between
+  request: review rounds allowed GH-581 --reader reviewer --round 4
+  next_round_read: >-
+    `review rounds allowed GH-581 --reader reviewer --round 4` (read without
+    `--allow`) answers allowed=no, material_findings=2, large=yes, ceiling=3,
+    escalation=yes: round 4 is past the ceiling of 3; the PM or the CEO decides
+    between the positions, or raises the ceiling with a recorded reason.
+  workflow_state_after: review
+  owner_gate: none (ownerGateRequired=false; no CI workflow or test configuration path is in the diff)
+remediation: >-
+  Through the PM: `jaiship workflow reopen GH-581 delivery --reason RFIND-31`
+  (the RFIND-31 fix rides a declared plan step after a `contract path-sync`
+  that adds tests/checks/operation-count-pages.test.ts, or stays inside PH-04
+  on doc/spec/nonfunctional.md); RFIND-30 is the PM's classify confirm named in
+  the escalation. Both fixes then need the surface-map check, its suite, the
+  pin suite and one unmodified `pnpm check` green on the new head, and the
+  PM's quality-gates run to re-establish delivery.quality-gates.v1. A further
+  round is earned by RFIND-30 and RFIND-31 and is requested through
+  `jaiship review rounds allowed GH-581 --reader reviewer --round 4`; note
+  RFIND-34: the round-3 ceiling raise is recorded as a round-3 `pass` verdict
+  (sequence 208), so the rounds read answers `nextRequest --round 4`.

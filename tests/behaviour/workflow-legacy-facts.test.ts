@@ -540,6 +540,12 @@ const buildProbe = (): Probe => {
   const brand = SYNTHETIC_BRAND;
   const facts: ProductionCompositionFacts = {
     harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    staticCheckRunner: async () => ({
+      exitCode: 0,
+      timedOut: false,
+      stdout: "",
+      stderr: "",
+    }),
     environment,
     cwd: repo,
     homeDirectory: home,

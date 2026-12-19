@@ -160,6 +160,12 @@ const writingRuntimeOf = (
       observations: [],
       factSource: "events",
     }),
+    staticCheckRunner: async () => ({
+      exitCode: 0,
+      timedOut: false,
+      stdout: "",
+      stderr: "",
+    }),
     append: (request) => {
       sequence += 1;
       events.push(event(request.kind, request.payload, sequence));

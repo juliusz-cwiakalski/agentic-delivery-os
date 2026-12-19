@@ -1381,6 +1381,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "FALLBACK_INVOCATION_CODE",
   ],
   "core/src/contracts/gate-tier.ts": [
+    "DELIVERY_STATIC_CHECK_BUDGET_MS",
+    "DELIVERY_STATIC_CHECK_IDS",
     "FAST_TIER_STEP_CEILING_MS",
     "FAST_TIER_STEP_IDS",
     "FAST_TIER_TOTAL_BUDGET_MS",
@@ -2002,6 +2004,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "adapters/src/host/index.ts": [
     "createHostSpawnRunner",
     "createHostSpawnStarter",
+    "createHostSpawnTreeRunner",
     "compactionTelemetryDirectory",
     "compactionTelemetryFilePath",
     "createNodeCompactionTelemetryStore",
@@ -2854,6 +2857,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "memberRefFor",
     "parseMemberRef",
     "parsePlanMembers",
+  ],
+  "core/src/domain/static-checks.ts": [
+    "extractFirstFailingFile",
+    "failingDiagnosticExcerpt",
+    "parseStaticCheckCitations",
+    "resolveStaticChecks",
   ],
   "core/src/domain/plan-validate.ts": [
     "planDocumentFromValidateData",

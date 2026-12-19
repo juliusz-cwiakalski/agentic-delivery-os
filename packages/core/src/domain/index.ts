@@ -788,6 +788,15 @@ export {
   type VerifyEvidencePathsRead,
   type VerifyTiersConfigRead,
 } from "./gate-tier.js";
+// The delivery static-check resolution and failing-file extraction (GH-581).
+export {
+  extractFirstFailingFile,
+  failingDiagnosticExcerpt,
+  parseStaticCheckCitations,
+  resolveStaticChecks,
+  type StaticCheckCitationsParse,
+  type StaticCheckResolution,
+} from "./static-checks.js";
 export { canonicalHarnessJson } from "./harness-canonical.js";
 export {
   type HarnessCapabilityInspection,
