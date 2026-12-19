@@ -105,7 +105,11 @@ and `--no-service` apply to the invoking store.
   window (`split` only).
 - `--wait-ms <n>` — bound the in-process fence wait to `n` milliseconds (the
   invoking store only; without it the bound is `JAISHIP_STATE_FENCE_WAIT_MS`,
-  then the 8,000 ms default, clamped to 30,000 ms).
+  then the invocation default: `STEP_DONE_FENCE_WAIT_MS` 2500 ms for an unasked
+  `step done` and 8000 ms for other commands; an explicit `--wait-ms` or valid
+  `JAISHIP_STATE_FENCE_WAIT_MS` ask is honored up to `STATE_FENCE_WAIT_CAP_MS`
+  30000 ms with the flag winning over the environment, and `0`/`--no-wait`
+  makes one attempt).
 - `--no-wait` — make one fence attempt instead of waiting (the invoking store
   only).
 - `--no-service` — force the offline file path instead of the resident state
@@ -117,14 +121,21 @@ and `--no-service` apply to the invoking store.
 
 Every writing `state` verb opens the invoking store with a bounded, jittered,
 configurable fence wait. The bound is `--wait-ms <n>` when given, else the
-environment value `JAISHIP_STATE_FENCE_WAIT_MS`, else the declared 8,000 ms
-default, clamped to a 30,000 ms cap that equals the 30 s staleness window; `0`
-and `--no-wait` are one attempt. Pacing is 25 ms doubling to a 500 ms per-delay
-cap plus 0-10 ms jitter, and every delay is clipped to the remaining bound, so
-the elapsed wait cannot exceed the resolved bound by more than one final attempt
-and a released fence is noticed within 500 ms. A busy refusal comes only after
-the bound and carries `attempts`, the elapsed wait and the effective clamped
-`bound` in its location. A writing command leaves one
+environment value `JAISHIP_STATE_FENCE_WAIT_MS`, else the invocation default (`STEP_DONE_FENCE_WAIT_MS` 2500 ms for an unasked `step done` and 8000 ms for other commands), clamped to a `STATE_FENCE_WAIT_CAP_MS` 30000 ms cap that equals the 30 s staleness window; `0` and `--no-wait` are one attempt, and the flag wins over the environment, so an explicit `--wait-ms` or valid `JAISHIP_STATE_FENCE_WAIT_MS` ask is honored up to 30000 ms. Pacing is
+25 ms doubling to a 500 ms per-delay cap plus 0-10 ms jitter, and every delay
+is clipped to the remaining bound, so the elapsed wait cannot exceed the
+resolved bound by more than one final attempt and a released fence is noticed
+within 500 ms. A busy refusal comes only after the bound and the central
+state-store `acquireFence` `state.lock.busy` refusal carries `attempts`, the
+elapsed wait, the effective `bound` and `maxWaitMs` 30000 in its location; the
+CLI JSON error envelope, the human printed refusal detail and `error.summary`
+name the effective bound and `maxWaitMs` 30000 (for example `state.lock.busy;
+bound 2500; waited <ms> ms; attempts <n>; maxWaitMs 30000`), while path-only
+`state.lock.busy` refusals stay unchanged. `step done` has no retry loop, and
+`.opencode/agents/coder.md` carries the one-time wait-ask guidance to ask once
+for a longer wait with `--wait-ms` up to 30000 ms or
+`JAISHIP_STATE_FENCE_WAIT_MS`, rerun, and treat a second refusal as a typed
+blocker. A writing command leaves one
 host-local append-only telemetry entry beside the ledger — the fence wait, fence
 hold and append durations — written best-effort, and the entry never changes the
 command's exit code or payload.
