@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-611"
-revision: 21
+revision: 22
 generatedBy: "contract revise@0.1.0"
 title: "Keep lane leases live under lock contention and resolve stale-snapshot admission"
 kind: "fix"
@@ -112,7 +112,7 @@ work:
   phases:
     - id: "PH-01"
       title: "Harden lane lease renewal and stale-snapshot admission"
-      goal: "A live lane's heartbeat stays below queue.lease-ttl across three state.lock.busy refusal rounds via the derived retry step; any in-fence live lease absent from the pre-fence snapshot resolves by one lazy re-resolution round inside the same claim invocation with no filesystem read under the fence; a stale same-ref lease younger than two TTLs with a run in flight refuses queue.single-flight under either holder while idle/unknown/no-capability/two-TTL leases take the delivered arm; each queue.lease-conflict refusal detail carries the required delta."
+      goal: "With packages/cli/src/production.ts supplying the declared-scope resolver and the stale same-ref session run-state read to the claim, a live lane's heartbeat stays below queue.lease-ttl across the conditional number of state.lock.busy refusal rounds TDR-0078 D10 A-2 bounds at defaults, zero wait, widest cadence and cap wait via the derived retry step and renewal-only wakes advance no budgeted count; any in-fence live lease absent from the pre-fence snapshot resolves by one lazy re-resolution round inside the same claim invocation with no filesystem read under the fence; a stale same-ref lease younger than two TTLs with a run in flight refuses queue.single-flight under either holder while idle/unknown/no-capability/two-TTL leases take the delivered arm; each queue.lease-conflict refusal detail carries the required delta."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-06", "AC-08"]
       paths:
         - "packages/cli/src/production.ts"
@@ -123,19 +123,20 @@ work:
         - {path: "tests/behaviour/queue-claim-single-flight.test.ts", access: "read"}
       steps:
         - id: "PH-01-S01"
-          action: "Extend tests/behaviour/dispatch-lane-overlap-admission.test.ts with GH-611 cases TC-01, TC-02 (stale-then-renewed and disjoint lane claimed during the claimant's fence wait), TC-04 (stale same-ref working session refuses queue.single-flight), TC-06 (all refusal-arm detail deltas) and TC-07 (active lane record with no run in flight admits stale takeover); re-scope its existing 'a live lane with no resolved scope entry refuses rather than admitting' case to the fixed-snapshot cause:snapshot-fixed and lazy-resolver re-resolution arms. Extend tests/behaviour/dispatch-lease-liveness.test.ts with TC-03 (at least three consecutive state.lock.busy refusals inside one TTL, retry one floor(TTL/8) step after each refusal, heartbeat below TTL, one lease:renewal-failed reference)."
+          action: "Extend tests/behaviour/dispatch-lane-overlap-admission.test.ts with GH-611 cases TC-01, TC-02 (core lazy resolver for stale-then-renewed/fixed-snapshot/budget causes plus a production-composition parity case via createParityHarness where production claimLease supplies the resolver and admits a disjoint lane acquired during the fence wait), TC-04 (stale same-ref working-session refusal under either holder in the core case and production-composition parity case, with one read per fence entry and re-read after a wait), TC-06 and TC-07; re-scope its existing 'a live lane with no resolved scope entry refuses rather than admitting' case. Extend tests/behaviour/dispatch-lease-liveness.test.ts with TC-03 (retry ladders at default, zero and cap fence waits and widest cadence; heartbeat bound and renewal-only wake advancing no budgeted count; one lease:renewal-failed reference)."
           paths:
             - "tests/behaviour/dispatch-lane-overlap-admission.test.ts"
             - "tests/behaviour/dispatch-lease-liveness.test.ts"
           verify: [{cite: "cmd-overlap-admission"}, {cite: "cmd-lease-liveness"}]
         - id: "PH-01-S02"
-          action: "Implement in packages/core/src/app/dispatch.ts (maybeRenewLease and the renewing loops) and packages/core/src/app/queue.ts (renewDispatchLease) the TDR-0078 D10 A-2 retry: after a state.lock.busy refusal the next renewal attempt is due one floor(queue.lease-ttl / 8) step after the refusal returns as a new wake of each renewing loop with no new delay reason, other failures keeping next-cadence retry; implement in claimQueueLease the TDR-0078 D10 A-3 stale same-ref confirmation through the injected session run-state read outside the fence bound to one fence entry, refusing queue.single-flight under either holder with a bounded stale-lease and in-flight-session detail while heartbeatAgeMs < 2 × ttlMs, else taking the delivered renewed/taken-over arm; TTL default unchanged."
+          action: "Implement in packages/cli/src/production.ts (claimLease supplies the composed sessionActivityRead and supportsSessionIntrospection capability to claimDispatchLease), packages/core/src/app/dispatch.ts (maybeRenewLease and the renewing loops) and packages/core/src/app/queue.ts (renewDispatchLease, claimQueueLease) the TDR-0078 D10 A-2 retry: after a state.lock.busy refusal retry one floor(queue.lease-ttl / 8) step after the refusal returns as a new wake with no new delay reason, other failures keeping next-cadence retry; and the D10 A-3 stale same-ref confirmation through the injected session run-state read outside the fence bound to one fence entry, refusing queue.single-flight under either holder with a bounded stale-lease and in-flight-session detail while heartbeatAgeMs < 2 × ttlMs, else the delivered renewed/taken-over arm; TTL default unchanged."
           paths:
+            - "packages/cli/src/production.ts"
             - "packages/core/src/app/dispatch.ts"
             - "packages/core/src/app/queue.ts"
           verify: [{cite: "cmd-lease-liveness"}, {cite: "cmd-overlap-admission"}]
         - id: "PH-01-S03"
-          action: "Implement in packages/cli/src/production.ts (laneDeclaredScope, claimLease) and packages/core/src/app/queue.ts (declaredScopeRefusal, claimQueueLease, claimDispatchLease) the TDR-0078 D10 A-1 lazy resolver: on any in-fence live lease absent from the snapshot, wait one claim-fence step, resolve outside the fence only the missing leases, and re-enter the same claim invocation, keeping one claim invocation and no filesystem read under the fence; residual scope:unresolved carries cause:retry-exhausted or cause:snapshot-fixed. Make each queue.lease-conflict detail suffix carry the API-1 deltas without changing identities or exits."
+          action: "Implement in packages/cli/src/production.ts (claimLease supplies its declared-scope resolver built from laneDeclaredScope/readLiveDeclaredScope to claimDispatchLease) and packages/core/src/app/queue.ts (declaredScopeRefusal, claimQueueLease, claimDispatchLease) the TDR-0078 D10 A-1 lazy resolver: on any in-fence live lease absent from the snapshot, wait one claim-fence step, resolve outside the fence only the missing leases, and re-enter the same claim invocation, keeping one claim invocation and no filesystem read under the fence; residual scope:unresolved carries cause:retry-exhausted or cause:snapshot-fixed. Make each queue.lease-conflict detail suffix carry the API-1 deltas without changing identities or exits."
           paths:
             - "packages/cli/src/production.ts"
             - "packages/core/src/app/queue.ts"
