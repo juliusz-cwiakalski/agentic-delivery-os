@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-581"
-revision: 11
+revision: 12
 generatedBy: "contract path-sync@0.1.0"
 title: "Run the repository's static checks at delivery completion, before the review"
 kind: "feature"
@@ -254,6 +254,8 @@ work:
         - "doc/spec/features/feature-agents-and-commands.md"
         - "tests/checks/doc-conformance.test.ts"
         - "doc/spec/features/feature-command-policy.md"
+        - "doc/spec/features/feature-harness-adapters.md"
+        - "doc/spec/nonfunctional.md"
       steps:
         - id: "PH-04-S01"
           action: "Reconcile `doc/guides/change-lifecycle.md` (`### 6) delivery` and review boundary) with delivered behavior: at delivery completion before review, static checks run through the production default runner (default `pnpm lint`, `pnpm format:check`, `pnpm check:boundaries` and new-code naming, or contract `work.staticChecks` from those four) under the 180 000 ms budget; failure or timeout stops before review with `verify.gates.failed` naming check, reported file and redacted tail, routing the coder to fix and re-run `workflow next`; absent seam fails closed `verify.gates.unavailable`; clean set never runs `pnpm check` or whole-repo `bun test`; full battery and quality gates stay after review unchanged; keep every required guide phrase."
