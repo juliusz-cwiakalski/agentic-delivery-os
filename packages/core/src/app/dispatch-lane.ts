@@ -107,7 +107,7 @@ export const resolveDispatchLane = async (
     | { readonly ok: false; readonly ignored: true }
     | {
         readonly ok: false;
-        readonly failed: true;
+        readonly exhausted: true;
         readonly code: "state.store.torn" | "state.lock.busy";
       }
   > => {
@@ -116,7 +116,7 @@ export const resolveDispatchLane = async (
       if (result.ok) return result;
       if (!isRetryableLaneReadCode(result.code)) return { ok: false, ignored: true };
       const remaining = budgetMs - waitedMs;
-      if (remaining <= 0) return { ok: false, failed: true, code: result.code };
+      if (remaining <= 0) return { ok: false, exhausted: true, code: result.code };
       const step = Math.min(1_000, remaining);
       await (input.delay === undefined ? Promise.resolve() : input.delay(step, "claim-fence"));
       waitedMs += step;
@@ -125,7 +125,7 @@ export const resolveDispatchLane = async (
 
   const dispatchLanes = await readWithRetry(() => readDispatchLanes(store));
   if (!dispatchLanes.ok) {
-    if ("failed" in dispatchLanes) {
+    if ("exhausted" in dispatchLanes) {
       return {
         ok: false,
         kind: "state",
@@ -140,7 +140,7 @@ export const resolveDispatchLane = async (
 
   const daemonLanes = await readWithRetry(() => readDaemonLanes(store));
   if (!daemonLanes.ok) {
-    if ("failed" in daemonLanes) {
+    if ("exhausted" in daemonLanes) {
       return {
         ok: false,
         kind: "state",
