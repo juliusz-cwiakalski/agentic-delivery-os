@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-591"
-revision: 21
+revision: 22
 generatedBy: "contract revise@0.1.0"
 title: "Make TC-SPEND-011 load-robust and spend join linear per runId index"
 kind: "fix"
@@ -135,7 +135,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Reconcile spend performance-budget documentation"
-      goal: "doc/spec/features/feature-spend.md, doc/spec/features/feature-cost-join.md and doc/spec/nonfunctional.md state the event-by-runId indexed linear join, the TC-SPEND-011 load-robust measurement method (deterministic event-examination bound plus process CPU-time p95 <= 2 s at 10 000 records with wall-clock p95 reference), the retained budget (p95 <= 500 ms at 1 000 and <= 2 s at 10 000) and the tests/checks/spend-join-performance.test.ts evidence path, keeping doc conformance green."
+      goal: "doc/spec/features/feature-spend.md, doc/spec/features/feature-cost-join.md and doc/spec/nonfunctional.md state the event-by-runId indexed linear join, the TC-SPEND-011 load-robust measurement method (deterministic per-fold event-examination bound on one instrumented fold plus process CPU-time p95 <= 2 s over 20 uninstrumented samples at 10 000 records with wall-clock p95 reference), the retained budget (p95 <= 500 ms at 1 000 and <= 2 s at 10 000) and the tests/checks/spend-join-performance.test.ts evidence path, with each page's front matter reconciled (last_updated: 2026-12-19, links.related_changes including GH-591 plus existing entries), keeping doc conformance green."
       criteria: ["AC-02"]
       paths:
         - "doc/spec/features/feature-spend.md"
@@ -143,7 +143,7 @@ work:
         - "doc/spec/nonfunctional.md"
       steps:
         - id: "PH-03-S01"
-          action: "Update the three current-truth pages: doc/spec/features/feature-spend.md Fold latency and bounded work row and doc/spec/features/feature-cost-join.md section 5.2 state the join builds one event-by-runId index and is linear in records and events with no per-record event scan; TC-SPEND-011 in tests/checks/spend-join-performance.test.ts gates the deterministic event-examination bound (at most 8 x (records + events)) and process CPU-time p95 <= 2 000 ms at 10 000 records with wall-clock p95 reported as non-gated reference (budget retained; same verdict idle and under concurrent gate-battery load); doc/spec/nonfunctional.md NFR-TOOL-003 Spend row states the same method and budget and adds tests/checks/spend-join-performance.test.ts to evidence beside tests/behaviour/spend-performance.test.ts and spend-readonly.test.ts; keep all existing required phrases."
+          action: "Update three current-truth pages: feature-spend.md Fold latency and bounded work row and feature-cost-join.md section 5.2 state one event-by-runId index, linear in records and events with no per-record event scan; TC-SPEND-011 in tests/checks/spend-join-performance.test.ts gates the per-fold deterministic event-examination bound on one instrumented fold (<= 8 x (records + events)) and process CPU-time p95 <= 2 000 ms over 20 uninstrumented samples at 10 000 records with wall-clock p95 reference, budget retained, same verdict idle and under concurrent gate-battery load; nonfunctional.md NFR-TOOL-003 Spend row states the same method and budget and adds the suite beside spend-performance.test.ts and spend-readonly.test.ts; keep required phrases. Reconcile front matter on each page: last_updated: 2026-12-19, links.related_changes including GH-591 plus existing entries."
           verify: [{cite: "cmd-docs"}]
       verify: [{cite: "cmd-docs"}]
       dependsOn: ["PH-02"]
