@@ -40,3 +40,6 @@ notes:
   - text: "Range lint gate: `./scripts/lint-commit-range.sh --base main-tools` VERDICT PASS, 39 commits in range, 0 offending commits, 0 distinct rules hit, mode none, merge-base 9ac2460e1d50a77bc945fa6720bd9240694965f0, head 2a73991fa5e48c1596f26c62bb3dcef912be50dd, commitlint binary node_modules/.bin/commitlint origin=repository-local ref=refs/remotes/origin/main-tools."
     type: info
     date: "2026-12-19"
+  - text: "Gate evidence, first run at head e44216322. Range lint PASS 40 commits 0 offending (head e44216322). Obligation legs fresh: candidate PROOF-01..09 all PASS; base 01/03/09 FAIL assertion-failure, 02/04/05/07/08 PASS, 06 ERROR unresolved-import (accepted RFIND-04). `GITHUB_TOKEN=... GIT_CONFIG_GLOBAL=/dev/null BUN_OPTIONS=--timeout=15000 jaiship verify gates GH-608 --quality-gates` FAILED exit 1 after 1453.8s: gate.outcome seq 122 delivery.quality-gates.v1 tests fail `aggregate-check-failed: failed 1 of 16861 executed tests`, remaining gates shared: see first gate; log tmp/run-logs-runner/2026-12-19/010808-verify-gates-quality-gates.log. Host accommodation disclosed (BUN_OPTIONS=--timeout=15000, GIT_CONFIG_GLOBAL=/dev/null; GH-470 precedent; CI default 5s authoritative). Delegating reproduction to @fixer."
+    type: retro
+    date: "2026-12-19"
