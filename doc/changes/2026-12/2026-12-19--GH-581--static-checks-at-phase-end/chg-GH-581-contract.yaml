@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-581"
-revision: 8
+revision: 9
 generatedBy: "contract revise@0.1.0"
 title: "Run the repository's static checks at delivery completion, before the review"
 kind: "feature"
@@ -151,7 +151,7 @@ work:
             - "tests/fixtures/ports/v1-contract-inventory.json"
           verify: [{cite: "cmd-ports"}, {cite: "cmd-typecheck"}]
         - id: "PH-01-S02"
-          action: "Create `packages/core/src/domain/static-checks.ts` exporting the pure resolver and extraction helpers: resolve the ordered `{id, argv}` check list from `document.work.staticChecks ?? DELIVERY_STATIC_CHECK_IDS` via `GATE_STEP_TABLE`; validate citations against the four citable cheap static check identifiers; extract the first repository-relative failing file token from check output in the recorded real formats of Biome lint, Biome format, depcruise and new-code-naming while skipping absolute/redacted paths and never inventing a path; export through `packages/core/src/domain/index.ts` and `packages/core/src/index.ts`, add the file to `tests/structure/inventory.json`, and add its executable exports to `EXECUTABLE_ALLOWANCES` in `tests/structure/content-inventory.test.ts`."
+          action: "Create `packages/core/src/domain/static-checks.ts` with the pure resolver and extraction helpers: resolve the ordered `{id, argv}` list from `document.work.staticChecks ?? DELIVERY_STATIC_CHECK_IDS` via `GATE_STEP_TABLE`; validate citations against the four citable identifiers; extract the first repository-relative failing file from Biome lint/format, depcruise and new-code-naming real output while skipping absolute/redacted paths and never inventing one; export via `packages/core/src/domain/index.ts` and `packages/core/src/index.ts`, add the file to `tests/structure/inventory.json` and its executable exports to `EXECUTABLE_ALLOWANCES` in `tests/structure/content-inventory.test.ts`."
           paths:
             - {path: "packages/core/src/domain/static-checks.ts", edit: "add"}
             - "packages/core/src/domain/index.ts"
@@ -160,7 +160,7 @@ work:
             - "tests/structure/content-inventory.test.ts"
           verify: [{cite: "cmd-inventory"}, {cite: "cmd-typecheck"}]
         - id: "PH-01-S03"
-          action: "Add `work.staticChecks` to the closed parser and canonical emitter in `packages/core/src/domain/contract-document.ts`, to `compactContract` preservation in `packages/core/src/domain/contract-compact-form.ts`, to `renderContractShowText` in `packages/cli/src/output/contract-text.ts`, and to the closed `work` object in `schemas/contract.schema.json` as a non-empty unique array restricted to the four citable cheap static check identifiers; refuse empty, duplicate, non-string, unknown, `typecheck`, `test-structure`, `test` and every other non-citable identifier at `work.staticChecks` or `work.staticChecks[i]`; ensure citations resolve to tool-origin `GATE_STEP_TABLE` vectors outside the authored-command policy; extend `tests/behaviour/contract-schema.test.ts` and `tests/checks/contract-schema-examples.test.ts` with round-trip, compaction, rendering, absent-field byte-identity, authored-command-policy and invalid-entry cases."
+          action: "Add `work.staticChecks` to the closed parser/emitter (`packages/core/src/domain/contract-document.ts`), `contract-compact-form.ts` (`compactContract`), `packages/cli/src/output/contract-text.ts` (`renderContractShowText`) and `schemas/contract.schema.json` (closed `work`): a non-empty unique array of only the four citable identifiers, refusing empty, duplicate, non-string, unknown, `typecheck`, `test-structure`, `test` and any other non-citable value at `work.staticChecks` or `work.staticChecks[i]`; citations resolve to tool-origin `GATE_STEP_TABLE` vectors outside the authored-command policy. Extend the schema tests (step paths) with round-trip, compaction, rendering, absent-field byte-identity, command-policy and invalid-entry cases."
           paths:
             - "packages/core/src/domain/contract-document.ts"
             - "packages/core/src/domain/contract-compact-form.ts"
