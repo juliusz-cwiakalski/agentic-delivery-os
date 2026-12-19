@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-614"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-59857f4d525874a93a5bc3abe6495447"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Owner gate: confirm the data flag for GH-614 — the change extends CapsuleGatePayload in packages/core/src/contracts/capsule.ts with elapsedMs and finished step results in the gate.outcome payload the capsule stores."
+    owner: "owner"
+    askedAt: "2026-12-19T22:01:23.678Z"
+decisions: []
