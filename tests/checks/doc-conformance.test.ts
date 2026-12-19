@@ -7986,3 +7986,357 @@ describe("GH-569 TC-05 the five-package minor changeset shape is pinned", () => 
     ).toContain("the changeset body is empty");
   });
 });
+
+/**
+ * GH-616 TC-06 — the ten current-truth pages state the step done fence-wait
+ * lift: the 2500 ms unasked default, the explicit --wait-ms or
+ * JAISHIP_STATE_FENCE_WAIT_MS lift up to the 30000 ms cap with flag
+ * precedence and 0/--no-wait, the central acquireFence state.lock.busy refusal
+ * naming the effective bound and maxWaitMs 30000 including printed refusal
+ * detail and error.summary, and the one-time wait-ask coder guidance with no
+ * retry loop. The nine GH-543 pages keep the frozen Step done boundary
+ * sentence byte-identical beside an adjacent unasked-caller qualifier, while
+ * the M6 state reference carries neither; planted stale unconditional-clamp
+ * and retry-loop phrases fail by name and never flag the frozen sentence.
+ */
+type Gh616Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH616_M6_STATE = "doc/planning/oss-tooling/milestones/m6/commands/state.md";
+
+const GH616_PAGES = [...GH543_PAGES, GH616_M6_STATE] as const;
+
+const GH616_QUALIFIER =
+  "The 2500 ms per-batch fence wait bound applies to a caller asking nothing, while an explicit or environment ask raises it up to 30000 ms.";
+
+const GH616_PAGE_SET_ERROR =
+  "GH-616 page set is not the declared ten (the nine GH-543 pages plus the M6 state reference)";
+
+const GH616_COMMON_REQUIRED = [
+  "2500 ms",
+  "unasked `step done`",
+  "--wait-ms",
+  "JAISHIP_STATE_FENCE_WAIT_MS",
+  "30000 ms",
+  "`maxWaitMs` 30000",
+  "error.summary",
+  "printed refusal detail",
+  "one-time wait-ask guidance",
+  "typed blocker",
+  "no retry loop",
+  "state.lock.busy",
+  "acquireFence",
+  "effective bound",
+  "`state.lock.busy; bound 2500; waited <ms> ms; attempts <n>; maxWaitMs 30000`",
+] as const;
+
+const GH616_LIFT_FULL =
+  "An unasked `step done` with no `--wait-ms` flag and no valid `JAISHIP_STATE_FENCE_WAIT_MS` keeps the `STEP_DONE_FENCE_WAIT_MS` 2500 ms default within `stateWriteMs` 6000 ms, while an explicit `--wait-ms` or valid `JAISHIP_STATE_FENCE_WAIT_MS` ask lifts the wait up to `STATE_FENCE_WAIT_CAP_MS` 30000 ms with the flag winning over the environment, `0` and `--no-wait` making one attempt, and other commands keeping the 8000 ms default";
+
+const GH616_GUIDANCE_GENERIC =
+  "`.opencode/agents/coder.md` carries the one-time wait-ask guidance to ask for a longer wait once with `--wait-ms` up to 30000 ms or `JAISHIP_STATE_FENCE_WAIT_MS`, rerun, and treat a second refusal as a typed blocker, with no retry loop in `step done`";
+
+const GH616_STALE = [
+  "the 2500 ms per-acquisition step done fence-wait clamp",
+  "the 2500 ms per-acquisition fence-wait clamp",
+  "clamps every acquisition to `STEP_DONE_FENCE_WAIT_MS` 2500 ms",
+  "each fence acquisition clamped to `STEP_DONE_FENCE_WAIT_MS` 2500 ms",
+  "the effective clamped bound 2500",
+  "effective clamped `bound`",
+  "run the same command once more",
+  "reruns the same command once more",
+  "unconditional 2500 ms clamp",
+] as const;
+
+const GH616_ROWS: readonly Gh616Row[] = [
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      ...GH616_COMMON_REQUIRED,
+      GH616_LIFT_FULL,
+      "`.opencode/agents/coder.md` carries the one-time wait-ask guidance: ask for a longer wait once with `--wait-ms` up to 30000 ms or `JAISHIP_STATE_FENCE_WAIT_MS`, rerun, and treat a second refusal as a typed blocker, with no retry loop in `step done`",
+    ],
+    stale: [...GH616_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-commit-primitive.md",
+    required: [
+      ...GH616_COMMON_REQUIRED,
+      "a step done `state.lock.busy` refusal envelope carries the effective bound, `maxWaitMs` 30000, `attempts` and `elapsedMs`",
+      "each fence acquisition waits at most `STEP_DONE_FENCE_WAIT_MS` 2500 ms by default for an unasked `step done` within `stateWriteMs` 6000 ms, while an explicit `--wait-ms` or valid `JAISHIP_STATE_FENCE_WAIT_MS` ask lifts the wait up to `STATE_FENCE_WAIT_CAP_MS` 30000 ms with the flag winning over the environment, `0` and `--no-wait` making one attempt, and other commands keeping the 8000 ms default",
+      "`.opencode/agents/coder.md` carries the one-time wait-ask guidance to ask for a longer wait once on `state.lock.busy` using `--wait-ms` up to 30000 ms or `JAISHIP_STATE_FENCE_WAIT_MS`, rerunning with that wait and treating a second refusal as a typed blocker",
+    ],
+    stale: [...GH616_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      ...GH616_COMMON_REQUIRED,
+      "The fence wait is a bounded, jittered, configurable wait whose bound is `--wait-ms <n>` when given, else the environment value `JAISHIP_STATE_FENCE_WAIT_MS`, else the invocation default (2,500 ms for `step done` and 8,000 ms for other commands), clamped to a 30,000 ms cap that equals the 30 s staleness window; `0` and `--no-wait` are one attempt",
+      "For the `step done` invocation (not `step reopen` or `step handover`) an unasked caller keeps the `STEP_DONE_FENCE_WAIT_MS` 2500 ms default, while an explicit `--wait-ms` or valid `JAISHIP_STATE_FENCE_WAIT_MS` ask is honored up to `STATE_FENCE_WAIT_CAP_MS` 30000 ms with the flag winning over the environment and `0`/`--no-wait` staying one attempt",
+      "`.opencode/agents/coder.md` carries the one-time wait-ask guidance to ask for a longer wait once on `state.lock.busy` using `--wait-ms` up to 30000 ms or `JAISHIP_STATE_FENCE_WAIT_MS`, rerunning with that wait and treating a second refusal as a typed blocker",
+    ],
+    stale: [...GH616_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-telemetry-v2.md",
+    required: [...GH616_COMMON_REQUIRED, GH616_LIFT_FULL, GH616_GUIDANCE_GENERIC],
+    stale: [...GH616_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-command-policy.md",
+    required: [...GH616_COMMON_REQUIRED, GH616_LIFT_FULL, GH616_GUIDANCE_GENERIC],
+    stale: [...GH616_STALE],
+  },
+  {
+    page: "doc/spec/features/feature-preflight.md",
+    required: [...GH616_COMMON_REQUIRED, GH616_LIFT_FULL, GH616_GUIDANCE_GENERIC],
+    stale: [...GH616_STALE],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/step.md",
+    required: [...GH616_COMMON_REQUIRED, GH616_LIFT_FULL, GH616_GUIDANCE_GENERIC],
+    stale: [...GH616_STALE],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    required: [...GH616_COMMON_REQUIRED, GH616_LIFT_FULL, GH616_GUIDANCE_GENERIC],
+    stale: [...GH616_STALE],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      ...GH616_COMMON_REQUIRED,
+      GH616_LIFT_FULL,
+      GH616_GUIDANCE_GENERIC,
+      "2,500 ms for an unasked `step done`, 8,000 ms for other commands; an explicit `--wait-ms` or valid `JAISHIP_STATE_FENCE_WAIT_MS` ask is honored up to 30,000 ms, flag over environment, and `--no-wait` or `0` makes one attempt",
+    ],
+    stale: [...GH616_STALE],
+  },
+  {
+    page: GH616_M6_STATE,
+    required: [
+      ...GH616_COMMON_REQUIRED,
+      "then the invocation default: `STEP_DONE_FENCE_WAIT_MS` 2500 ms for an unasked `step done` and 8000 ms for other commands; an explicit `--wait-ms` or valid `JAISHIP_STATE_FENCE_WAIT_MS` ask is honored up to `STATE_FENCE_WAIT_CAP_MS` 30000 ms with the flag winning over the environment, and `0`/`--no-wait` makes one attempt",
+      "clamped to a `STATE_FENCE_WAIT_CAP_MS` 30000 ms cap that equals the 30 s staleness window; `0` and `--no-wait` are one attempt, and the flag wins over the environment, so an explicit `--wait-ms` or valid `JAISHIP_STATE_FENCE_WAIT_MS` ask is honored up to 30000 ms",
+      "`.opencode/agents/coder.md` carries the one-time wait-ask guidance to ask once for a longer wait with `--wait-ms` up to 30000 ms or `JAISHIP_STATE_FENCE_WAIT_MS`, rerun, and treat a second refusal as a typed blocker",
+    ],
+    stale: [...GH616_STALE],
+  },
+];
+
+export const gh616Violations = (
+  rows: readonly Gh616Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH616_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push(GH616_PAGE_SET_ERROR);
+  }
+  const boundaryFlat = flatDocText(GH543_BOUNDARY);
+  const qualifierFlat = flatDocText(GH616_QUALIFIER);
+  for (const phrase of GH616_STALE) {
+    const phraseFlat = flatDocText(phrase);
+    if (boundaryFlat.includes(phraseFlat)) {
+      failures.push(
+        `stale phrase overlaps the frozen GH-543 Step done boundary sentence: ${phrase}`,
+      );
+    }
+    if (qualifierFlat.includes(phraseFlat)) {
+      failures.push(`stale phrase overlaps the unasked-caller qualifier: ${phrase}`);
+    }
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const flat = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  for (const page of GH543_PAGES) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const occurrences = text.split(GH543_BOUNDARY).length - 1;
+    if (occurrences !== 1) {
+      failures.push(
+        `${page}: frozen GH-543 Step done boundary sentence is missing or not byte-identical`,
+      );
+    }
+    const boundaryIndex = text.indexOf(GH543_BOUNDARY);
+    if (
+      boundaryIndex >= 0 &&
+      !text.slice(boundaryIndex + GH543_BOUNDARY.length).startsWith(` ${GH616_QUALIFIER}`)
+    ) {
+      failures.push(
+        `${page}: unasked-caller qualifier is not adjacent to the frozen GH-543 boundary sentence`,
+      );
+    }
+  }
+  const m6State = pageText(GH616_M6_STATE);
+  if (m6State !== undefined) {
+    if (m6State.includes(GH543_BOUNDARY)) {
+      failures.push(
+        `${GH616_M6_STATE}: M6 state reference must not carry the frozen GH-543 boundary sentence`,
+      );
+    }
+    if (m6State.includes(GH616_QUALIFIER)) {
+      failures.push(
+        `${GH616_M6_STATE}: M6 state reference must not carry the unasked-caller qualifier`,
+      );
+    }
+  }
+  return failures;
+};
+
+describe("GH-616 TC-06 the ten current-truth pages pin the step done fence wait lift", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the ten declared pages carry every required phrase and no stale denial", () => {
+    expect(GH616_PAGES.length).toBe(10);
+    expect(gh616Violations(GH616_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact: the nine GH-543 pages plus the M6 state reference", () => {
+    for (const page of GH543_PAGES) expect(GH616_PAGES).toContain(page);
+    expect(GH616_PAGES).toContain(GH616_M6_STATE);
+    expect(
+      gh616Violations(
+        GH616_ROWS.filter((row) => row.page !== GH616_M6_STATE),
+        pageText,
+      ).join("\n"),
+    ).toContain(GH616_PAGE_SET_ERROR);
+  });
+
+  test("the nine frozen pages keep the boundary byte-identical beside the qualifier and M6 state excludes it", () => {
+    const failures: string[] = [];
+    for (const page of GH543_PAGES) {
+      const original = pageText(page) ?? "";
+      const alteredBoundary = (candidate: string): string | undefined =>
+        candidate === page
+          ? original.replace(
+              GH543_BOUNDARY,
+              GH543_BOUNDARY.replace(
+                "2500 ms per-batch fence wait bound",
+                "2500 ms fence wait bound",
+              ),
+            )
+          : pageText(candidate);
+      const boundaryFound = gh616Violations(GH616_ROWS, alteredBoundary).join("\n");
+      if (
+        !boundaryFound.includes(
+          `${page}: frozen GH-543 Step done boundary sentence is missing or not byte-identical`,
+        )
+      ) {
+        failures.push(`${page}: altered frozen boundary was not detected`);
+      }
+      const removedQualifier = (candidate: string): string | undefined =>
+        candidate === page ? original.replace(` ${GH616_QUALIFIER}`, "") : pageText(candidate);
+      const qualifierFound = gh616Violations(GH616_ROWS, removedQualifier).join("\n");
+      if (
+        !qualifierFound.includes(
+          `${page}: unasked-caller qualifier is not adjacent to the frozen GH-543 boundary sentence`,
+        )
+      ) {
+        failures.push(`${page}: missing unasked-caller qualifier was not detected`);
+      }
+      const changedQualifier = (candidate: string): string | undefined =>
+        candidate === page
+          ? original.replace(GH616_QUALIFIER, GH616_QUALIFIER.replace("30000 ms", "2500 ms"))
+          : pageText(candidate);
+      const changedFound = gh616Violations(GH616_ROWS, changedQualifier).join("\n");
+      if (
+        !changedFound.includes(
+          `${page}: unasked-caller qualifier is not adjacent to the frozen GH-543 boundary sentence`,
+        ) &&
+        !changedFound.includes(`${page}: missing required phrase`)
+      ) {
+        failures.push(`${page}: altered unasked-caller qualifier was not detected`);
+      }
+    }
+    const stateOriginal = pageText(GH616_M6_STATE) ?? "";
+    const stateWithFrozen = (candidate: string): string | undefined =>
+      candidate === GH616_M6_STATE
+        ? `${stateOriginal}\n${GH543_BOUNDARY} ${GH616_QUALIFIER}\n`
+        : pageText(candidate);
+    const stateFound = gh616Violations(GH616_ROWS, stateWithFrozen).join("\n");
+    if (
+      !stateFound.includes("M6 state reference must not carry the frozen GH-543 boundary sentence")
+    ) {
+      failures.push("M6 state.md: frozen boundary presence was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the stale arms are non-vacuous, fail by name, and never flag the frozen sentence", () => {
+    const failures: string[] = [];
+    for (const phrase of GH616_STALE) {
+      if (flatDocText(GH543_BOUNDARY).includes(flatDocText(phrase))) {
+        failures.push(`stale phrase overlaps the frozen boundary: ${phrase}`);
+      }
+      if (flatDocText(GH616_QUALIFIER).includes(flatDocText(phrase))) {
+        failures.push(`stale phrase overlaps the qualifier: ${phrase}`);
+      }
+    }
+    for (const row of GH616_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh616Violations(GH616_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    const frozenOnly = (page: string): string | undefined =>
+      page === GH543_PAGES[0] ? `${GH543_BOUNDARY} ${GH616_QUALIFIER}` : pageText(page);
+    const frozenFound = gh616Violations(GH616_ROWS, frozenOnly).join("\n");
+    if (frozenFound.includes("stale phrase present")) {
+      failures.push("the frozen sentence alone was flagged by a stale arm");
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every required arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH616_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh616Violations(GH616_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});
