@@ -2131,9 +2131,10 @@ describe("GH-394 the credential projection stays off the row", () => {
 
 describe("GH-617 detail.underlying and failure telemetry stay synchronized with the contract", () => {
   const CANARY = "planted-error-table-sync-secret-canary-617";
+  const flat = (text: string): string => text.replace(/\s+/gu, " ");
 
-  test("feature-result-contract.md documents the bounded underlying member and the failure telemetry artifact", () => {
-    const doc = sourceOf(DOC);
+  test("feature-result-contract.md documents the bounded underlying member, discriminator, redaction chokepoint and stream-diagnostic scope", () => {
+    const doc = flat(sourceOf(DOC));
     expect(doc).toContain("`detail.underlying`");
     expect(doc).toContain("^[A-Za-z][A-Za-z0-9._:-]{0,127}$");
     expect(doc).toContain("`COMMAND_FAILURE_DETAIL_MAX_CHARS` (128)");
@@ -2149,6 +2150,45 @@ describe("GH-617 detail.underlying and failure telemetry stay synchronized with 
     );
     expect(doc).toContain("failure-telemetry.<workspace>.jsonl");
     expect(doc).toContain("never carrying raw messages, stacks or secret values");
+  });
+
+  test("the reconciled pages pin the projected exit code, kind-only discriminator, capsule line, redaction chokepoint and stream-diagnostic scope", () => {
+    const doc = flat(sourceOf(DOC));
+    expect(doc).toContain("preserves the successful data and its computed projected exit code");
+    expect(doc).toContain("A returned kind-only `fallback` refusal without that code");
+    expect(doc).toContain('does not declare `kind: "fallback"` with `code: "fallback.internal"`');
+    expect(doc).toContain(
+      "redacted by the single redaction chokepoint (`redact`) to `[redacted]` in both the serialized envelope and the telemetry record",
+    );
+    expect(doc).toContain("`redact(finalUnderlying, secretValuesOf(deps.secrets))`");
+    expect(doc).toContain(
+      "post-success stream-consumption diagnostic (`queue`/`lanes` `--watch`) writes no envelope detail or telemetry record",
+    );
+
+    const verifyGates = flat(sourceOf("doc/spec/features/feature-verify-gates.md"));
+    expect(verifyGates).toContain("`capsule: not appended (<code>)`");
+    expect(verifyGates).toContain("projected exit code remain intact");
+    expect(verifyGates).toContain("warning: post-success-render-failed` in every mode");
+    expect(verifyGates).toContain("rather than `fallback.internal` at exit `2`");
+    expect(verifyGates).toContain("adds no error-table row");
+
+    const stateLayer = flat(sourceOf("doc/spec/features/feature-state-layer.md"));
+    expect(stateLayer).toContain("failure-telemetry.<workspace>.jsonl");
+    expect(stateLayer).toContain("single redaction chokepoint");
+    expect(stateLayer).toContain("a registered secret appears as `[redacted]` and never in clear");
+    expect(stateLayer).toContain(
+      "a returned kind-only `fallback` refusal is runCli-derived and records",
+    );
+    expect(stateLayer).toContain(
+      "post-success stream-consumption diagnostic (`queue`/`lanes` `--watch`) writes no record and is outside this scope",
+    );
+
+    const verifySource = sourceOf("packages/cli/src/commands/verify.ts");
+    expect(verifySource).toContain("capsule: not appended (");
+    expect(verifySource).toContain('report.capsule.code ?? "unknown"');
+    const cliSource = sourceOf("packages/cli/src/index.ts");
+    expect(cliSource).toContain("warning: post-success-render-failed");
+    expect(cliSource).toContain("redact(finalUnderlying, secretValuesOf(deps.secrets))");
   });
 
   test("result.ts and result-conformance.ts declare and validate underlying under the 128-character single-line rule", () => {
@@ -2269,5 +2309,67 @@ describe("GH-617 detail.underlying and failure telemetry stay synchronized with 
         entry.code.includes("underlying"),
       ),
     ).toBe(false);
+  });
+
+  test("a registered-secret explicit detail.underlying records [redacted] in the envelope and telemetry with the secret absent", async () => {
+    const registeredSecret = `${CANARY}-explicit-underlying`;
+    const brand = resolveBrandIdentity({ workingName: "Fixture" });
+    if (!brand.ok) throw new Error("invalid fixture brand");
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const telemetry: CliFailureTelemetryRecord[] = [];
+    const deps: CliDependencies = {
+      brand: brand.value,
+      clock: { now: () => 1 },
+      newRunId: () => "run-error-table-sync-redaction-fixture",
+      secrets: [registeredSecret],
+      program: {
+        commands: {
+          probe: {
+            handler: () => ({
+              error: {
+                kind: "mystery",
+                code: "mystery.unknown",
+                detail: { underlying: registeredSecret },
+              },
+            }),
+          },
+        },
+        failureTelemetry: (record) => {
+          telemetry.push(record);
+        },
+      },
+    };
+    const exit = await runCli(
+      ["probe", "--json", "--verbose"],
+      {
+        stdout: { write: (text) => stdout.push(text) },
+        stderr: { write: (text) => stderr.push(text) },
+      },
+      deps,
+    );
+    expect(exit).toBe(2);
+    const out = stdout.join("");
+    const err = stderr.join("");
+    const envelope = JSON.parse(out) as Record<string, unknown>;
+    const error = envelope.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe(FALLBACK_INTERNAL_CODE);
+    expect(envelope.detail).toEqual({ underlying: "[redacted]" });
+    expect(telemetry).toHaveLength(1);
+    const record = telemetry[0];
+    expect(record).toBeDefined();
+    if (record === undefined) return;
+    expect(record).toEqual({
+      schemaId: "delivery.failure.telemetry.v1",
+      runId: "run-error-table-sync-redaction-fixture",
+      identity: FALLBACK_INTERNAL_CODE,
+      underlying: "[redacted]",
+      exitCode: 2,
+    });
+    for (const surface of [out, err, JSON.stringify(envelope), JSON.stringify(telemetry)]) {
+      expect(surface).not.toContain(registeredSecret);
+      expect(surface).not.toContain(CANARY);
+    }
+    expect(ERROR_TABLE as readonly ErrorTableEntry[]).toHaveLength(230);
   });
 });
