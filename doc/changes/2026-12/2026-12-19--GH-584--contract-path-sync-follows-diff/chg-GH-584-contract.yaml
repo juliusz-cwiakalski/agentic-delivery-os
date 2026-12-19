@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-584"
-revision: 14
+revision: 15
 generatedBy: "contract revise@0.1.0"
 title: "Reconcile contract paths from the diff and name path-sync in step done refusal"
 kind: "feature"
@@ -106,8 +106,10 @@ decisions:
    default: "No: only the failing path gates change.paths.unmodified and change.paths.out-of-scope are reconciled; a covered path stays the non-gating warning."}
   - {id: "OQ-02", question: "Should a later change let --from-diff own step-level path additions or reassign a phase path to its step?",
    default: "No: diff reconciliation edits phase paths and removes unmodified exact paths from steps; step-level additions stay with contract revise or the --from-file form."}
-  - {id: "OQ-03", question: "When the newest commit touching an added path carries no Phase or Step trailer, should a later change walk older commits before falling back?",
-   default: "No for this change: attribute to the last declared phase in work.phases order and record the target phase in the reason; a later change may walk older commits if the fallback proves insufficient."}
+  - {id: "OQ-03", question: "When no commit touching an added path within the 20-commit attribution walk carries a recognized Phase or Step trailer naming an existing phase, should a later change walk further or use another attribution source?",
+   default: "No for this change: skip contract-write commits carrying a Contract-Revision trailer and trailerless commits within the 20-commit walk, and when none carries a recognized trailer attribute to the last declared phase in work.phases order and record the target phase in the reason; a later change may extend the walk or add another source if the fallback proves insufficient."}
+  - {id: "OQ-04", question: "Should a later change preserve or automatically re-add declared paths of phases with no done step that a mid-delivery --from-diff removes, and automate declaration of new untracked files?",
+   default: "No for this change: removal applies to every phase and exact step path declaring an unmodified write path, including phases with no done step, because lint change.paths.unmodified fires for every not-yet-modified declared write path once delivery started; affected paths and new untracked files are re-declared with the --from-file path-sync form, and RSK-06 records the consequence."}
 proofs:
   obligations:
     - {id: "PROOF-01", criterion: "AC-01", establishes: "One path-sync --from-diff invocation reconciles a stale path list from the diff and records one revision naming the moved paths.", observable: "A fixture change with a stale path list whose latest recorded change.lint.v1 outcome is path-only red at step paths for the current HEAD, linting before and after, the stored contract bytes, capsule events and recorded commits.", predicate: "The command lands revision n+1 with the unmodified declared write path removed from every phase and exact step path and the out-of-scope diff path added to its phase, appends one contract.written event with throughCommand path-sync whose reason names every moved path and target phase, records generatedBy contract path-sync@0.1.0, lands one commit, replays identically on retry, and rejects --from-diff combined with --from-file while the --from-file 32-entry bound, roles and refusals stay unchanged.", method: "test", notProven: "A concurrent writer outside the change lock and paths never presented by the lint outcome.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
