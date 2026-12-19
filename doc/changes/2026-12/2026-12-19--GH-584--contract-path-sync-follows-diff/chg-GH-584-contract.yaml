@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-584"
-revision: 27
+revision: 28
 generatedBy: "contract revise@0.1.0"
 title: "Reconcile contract paths from the diff and name path-sync in step done refusal"
 kind: "feature"
@@ -180,7 +180,7 @@ work:
         - "tests/behaviour/lint-change.test.ts"
       steps:
         - id: "PH-02-S01"
-          action: "Extend recordedAdmissionDecision in preflight.ts with optional injected current-HEAD SHA and pathOnlyMissClearable facts (absent keeps existing callers source-compatible and skips only the head comparison and the clearability narrowing) and, after preflight admits, read the latest recorded change.lint.v1 gate.outcome: a path-only red outcome (only non-passing gate, verdict outside pass and skipped, is step paths with reason change.paths.unmodified or change.paths.out-of-scope) at the current HEAD refuses change.ref.unresolved with a deterministic mechanical finding and detail naming jaiship contract path-sync <ref> --from-diff --role coder only when pathOnlyMissClearable is not false, admits under the preflight decision when it is false (including an emptying removal that --from-diff would refuse), while a recorded headSha differing from current HEAD or a contract.written event following the lint outcome refuses naming jaiship lint change <ref>; wire the production admission composition to pass the current HEAD SHA and compute and pass pathOnlyMissClearable from the stored contract and current diff"
+          action: "Extend preflight.ts recordedAdmissionDecision with optional current-HEAD SHA and pathOnlyMissClearable facts (absent skips only head comparison and clearability narrowing, keeping existing callers source-compatible); after preflight admits, read the latest change.lint.v1 outcome: path-only red (only non-passing gate is step paths, skipped passes, reason change.paths.unmodified or change.paths.out-of-scope) at current HEAD refuses change.ref.unresolved with deterministic finding and detail naming jaiship contract path-sync <ref> --from-diff --role coder only when pathOnlyMissClearable is not false; a non-clearable path-only miss admits under the preflight decision; stale head or contract.written after lint names jaiship lint change <ref>; existing preflight decisions unchanged; production wiring passes current HEAD SHA"
           verify: [{cite: "cmd-admission"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S02"
           action: "Add admission cases in tests/behaviour/lint-change.test.ts for path-only lint red at the current HEAD with pathOnlyMissClearable true or absent naming contract path-sync --from-diff, with pathOnlyMissClearable false admitting under the preflight decision without a dead-end refusal including the multi-phase emptied-phase fixture, stale-head and post-contract.written outcomes naming lint change, the no-event and no-commit refusal, lint green, non-path-only and non-path-reason controls, preflight red precedence and alreadyDone returning first"
