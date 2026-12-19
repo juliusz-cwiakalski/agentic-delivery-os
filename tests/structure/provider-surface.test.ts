@@ -267,6 +267,7 @@ describe("TC-STATUS-022 unchanged operation set and collection-read surface", ()
       "readPipelineRun",
       "readWorkItem",
       "readWorkItemObservation",
+      "readWorkflowRunEvidence",
       "resolveDeliveryThread",
       "transitionWorkItem",
       "writeComment",

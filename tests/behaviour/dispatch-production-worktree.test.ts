@@ -87,6 +87,7 @@ import {
   appendDispatchLane,
   latestDispatchLaneFor,
   latestDispatchLaneWorktreeFor,
+  readDispatchAttempts,
   readDispatchLanes,
   readDispatchLaneWorktrees,
 } from "../../packages/core/src/app/dispatch-ledger";
@@ -105,6 +106,7 @@ import {
   type BrandIdentity,
   type CloseoutData,
   type CredentialPort,
+  type CredentialReference,
   type DispatchLaneRecord,
   type HarnessSpawnRunner,
   QUEUE_PARK_RECORD_KIND,
@@ -162,6 +164,12 @@ type Harness = {
     readonly cwd: string;
     readonly env: Readonly<Record<string, string>>;
   }[];
+  readonly probeCalls: readonly {
+    readonly file: string;
+    readonly args: readonly string[];
+    readonly env: Readonly<Record<string, string>>;
+  }[];
+  readonly credentialReferences: readonly CredentialReference[];
   readonly laneWorktreePath: (ref: string) => string | undefined;
   readonly setProvisionExit: (byArgs: (args: readonly string[]) => number | undefined) => void;
   readonly git: (cwd: string, args: readonly string[]) => string;
@@ -177,6 +185,12 @@ const makeHarness = (
     readonly provisionLeftovers?: boolean;
     /** Explicit `lane.worktree-root`; absent keeps the managed default. */
     readonly worktreeRoot?: string;
+    /** A declared `github.credential.sourceKey` literal name (absent keeps GITHUB_TOKEN). */
+    readonly githubCredentialSourceKey?: string;
+    /** Omit the injected version probe so the production probe runner is observed. */
+    readonly useProductionVersionProbe?: boolean;
+    /** Number of credential resolutions that succeed before returning missing. */
+    readonly credentialAvailableResolutions?: number;
   } = {},
 ): Harness => {
   const root = mkdtempSync(join(tmpdir(), `gh404-prod-${label}-`));
@@ -194,10 +208,14 @@ const makeHarness = (
   git(repo, ["commit", "-q", "-m", "base"]);
   git(repo, ["remote", "add", "origin", "https://github.com/owner/repo.git"]);
   mkdirSync(join(repo, BRAND.configDirectoryName), { recursive: true });
-  const configText =
+  const worktreeConfig =
     options.worktreeRoot === undefined
       ? DEFAULT_MODE_CONFIG
       : `${DEFAULT_MODE_CONFIG}lane:\n  worktree-root: "${options.worktreeRoot}"\n`;
+  const configText =
+    options.githubCredentialSourceKey === undefined
+      ? worktreeConfig
+      : `${worktreeConfig}github:\n  credential:\n    sourceKey:\n      style: literal\n      name: ${options.githubCredentialSourceKey}\n`;
   writeFileSync(join(repo, BRAND.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE), configText);
 
   const home = mkdtempSync(join(tmpdir(), `gh404-prod-home-${label}-`));
@@ -222,6 +240,12 @@ const makeHarness = (
     cwd: string;
     env: Readonly<Record<string, string>>;
   }[] = [];
+  const probeCalls: {
+    file: string;
+    args: readonly string[];
+    env: Readonly<Record<string, string>>;
+  }[] = [];
+  const credentialReferences: CredentialReference[] = [];
   let provisionExit: (args: readonly string[]) => number | undefined =
     options.provisionExit ?? (() => undefined);
   const spawnRunner: HarnessSpawnRunner = async (file, args, spawnOptions) => {
@@ -245,6 +269,10 @@ const makeHarness = (
         timedOut: false,
       };
     }
+    if (args.includes("--version")) {
+      probeCalls.push({ file, args, env: spawnOptions.env });
+      return { stdout: "opencode v2.3.2", stderr: "", status: 0, timedOut: false };
+    }
     sessionSpawns.push({ file, cwd: spawnOptions.cwd, env: spawnOptions.env });
     return {
       stdout: JSON.stringify({
@@ -257,10 +285,34 @@ const makeHarness = (
     };
   };
   const credentials: CredentialPort = {
-    resolve: () => ({ ok: true, material: { value: "synthetic-credential" } }),
+    resolve: (reference) => {
+      credentialReferences.push(reference);
+      if (
+        options.credentialAvailableResolutions !== undefined &&
+        credentialReferences.length > options.credentialAvailableResolutions
+      ) {
+        return {
+          ok: false as const,
+          code: "config.credential.missing" as const,
+          domainKind: "config" as const,
+          category: "user" as const,
+          retryable: false as const,
+          consequence: "not_landed" as const,
+          projectionClass: "user-validation" as const,
+        };
+      }
+      return { ok: true, material: { value: "synthetic-credential" } };
+    },
   };
   const program = createProductionComposer({
-    harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    ...(options.useProductionVersionProbe === true
+      ? {}
+      : {
+          harnessVersionProbe: async () => ({
+            status: "answered" as const,
+            stdout: "opencode v2.3.2",
+          }),
+        }),
     environment: {
       HOME: home,
       PATH: process.env.PATH ?? "",
@@ -340,6 +392,8 @@ const makeHarness = (
     run,
     provisioningChildren,
     sessionSpawns,
+    probeCalls,
+    credentialReferences,
     laneWorktreePath: (ref) => {
       const lanes = readDispatchLanes(store);
       return lanes.ok ? latestDispatchLaneFor(lanes.records, ref)?.worktreePath : undefined;
@@ -359,6 +413,100 @@ const dispatchRef = async (harness: Harness, ref: string): Promise<void> => {
   const added = await harness.run(["queue", "add", ref, "--json"]);
   expect(added.exitCode, `queue add ${ref}`).toBe(0);
 };
+
+describe("GH-541 TC-06 lane environment, credential mapping and admission probe", () => {
+  test("a declared github.credential.sourceKey is honoured by the production credential reference", async () => {
+    const harness = makeHarness("gh541-source-key", {
+      githubCredentialSourceKey: "GH541_DECLARED_TOKEN",
+    });
+    try {
+      await dispatchRef(harness, "GH-541");
+      const dispatch = await harness.run(["dispatch", "GH-541", "--json"]);
+      expect([0, 2]).toContain(dispatch.exitCode);
+      const worktreePath = harness.laneWorktreePath("GH-541");
+      expect(worktreePath).toBeDefined();
+      expect(harness.sessionSpawns.length).toBeGreaterThan(0);
+      for (const session of harness.sessionSpawns) {
+        expect(session.env.GITHUB_TOKEN).toBe("synthetic-credential");
+        expect(session.env.TMPDIR).toBe(`${worktreePath}/tmp/tmpdir`);
+        expect(session.env.PATH.startsWith(`${worktreePath}/node_modules/.bin:`)).toBe(true);
+      }
+      const githubReadReferences = harness.credentialReferences.filter(
+        (reference) => reference.referenceName === "github-read",
+      );
+      expect(githubReadReferences.length).toBeGreaterThan(0);
+      for (const reference of githubReadReferences) {
+        expect(reference.sourceKey).toEqual({
+          style: "literal",
+          name: "GH541_DECLARED_TOKEN",
+        });
+      }
+      expect(
+        harness.credentialReferences.some(
+          (reference) =>
+            reference.referenceName === "github-read" &&
+            reference.sourceKey.style === "literal" &&
+            reference.sourceKey.name === "GITHUB_TOKEN",
+        ),
+      ).toBe(false);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("the production admission opencode --version probe receives GITHUB_TOKEN from the credential port", async () => {
+    const harness = makeHarness("gh541-probe", { useProductionVersionProbe: true });
+    try {
+      await dispatchRef(harness, "GH-542");
+      const dispatch = await harness.run(["dispatch", "GH-542", "--json"]);
+      expect([0, 2]).toContain(dispatch.exitCode);
+      expect(harness.probeCalls.length).toBeGreaterThan(0);
+      const probe = harness.probeCalls[0];
+      expect(probe?.file).toBe("opencode");
+      expect(probe?.args).toEqual(["--version"]);
+      expect(probe?.env.GITHUB_TOKEN).toBe("synthetic-credential");
+      const githubReadReferences = harness.credentialReferences.filter(
+        (reference) => reference.referenceName === "github-read",
+      );
+      expect(githubReadReferences.length).toBeGreaterThan(0);
+      for (const reference of githubReadReferences) {
+        expect(reference.sourceKey).toEqual({ style: "literal", name: "GITHUB_TOKEN" });
+      }
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("a missing credential fails closed config.credential.missing before admission with zero spawns or attempts", async () => {
+    const harness = makeHarness("gh541-missing", {
+      useProductionVersionProbe: true,
+      credentialAvailableResolutions: 0,
+    });
+    try {
+      await dispatchRef(harness, "GH-543");
+      const dispatch = await harness.run(["dispatch", "GH-543", "--json"]);
+      expect(dispatch.exitCode).toBe(1);
+      const error = dispatch.envelope?.error as
+        | { readonly code?: string; readonly summary?: string; readonly field?: string }
+        | undefined;
+      expect(error?.code).toBe("config.credential.missing");
+      expect(error?.summary ?? "").toContain("GITHUB_TOKEN");
+      expect(error?.summary ?? "").toContain("github-read");
+      expect(harness.probeCalls).toEqual([]);
+      expect(harness.sessionSpawns).toEqual([]);
+      expect(harness.provisioningChildren).toEqual([]);
+      expect(readDispatchAttempts(harness.store).records).toEqual([]);
+      expect(harness.credentialReferences.length).toBeGreaterThanOrEqual(1);
+      for (const reference of harness.credentialReferences.filter(
+        (candidate) => candidate.referenceName === "github-read",
+      )) {
+        expect(reference.sourceKey).toEqual({ style: "literal", name: "GITHUB_TOKEN" });
+      }
+    } finally {
+      harness.dispose();
+    }
+  });
+});
 
 describe("F-6 the default-mode worktree lane through the production composition", () => {
   test("scenario 1 — first dispatch provisions detached and the phases run in the worktree", async () => {
@@ -406,7 +554,21 @@ describe("F-6 the default-mode worktree lane through the production composition"
         expect(session.cwd).toBe(worktreePath);
         expect(session.env.PATH.startsWith(`${worktreePath}/node_modules/.bin:`)).toBe(true);
         expect(session.env.TMPDIR).toBe(`${worktreePath}/tmp/tmpdir`);
+        expect(session.env.GITHUB_TOKEN).toBe("synthetic-credential");
       }
+      const githubReadReferences = harness.credentialReferences.filter(
+        (reference) => reference.referenceName === "github-read",
+      );
+      expect(githubReadReferences.length).toBeGreaterThan(0);
+      for (const reference of githubReadReferences) {
+        expect(reference.sourceKey).toEqual({ style: "literal", name: "GITHUB_TOKEN" });
+      }
+      expect(
+        harness.credentialReferences.some(
+          (reference) =>
+            reference.sourceKey.style === "literal" && reference.sourceKey.name === "github-read",
+        ),
+      ).toBe(false);
       // The gate temporary directory exists inside the worktree (DEC-6).
       expect(existsSync(`${worktreePath}/tmp/tmpdir`)).toBe(true);
     } finally {

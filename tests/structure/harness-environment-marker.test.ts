@@ -6,14 +6,14 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
+import { PRODUCTION_DEFAULTS } from "../../packages/core/src/config/defaults";
+import { resolveHarnessSettings } from "../../packages/core/src/config/harness";
 import {
   HARNESS_FAILURE_CODES,
   HARNESS_OUTCOMES,
   type HarnessEnvironmentCredential,
   type HarnessEnvironmentVariable,
 } from "../../packages/core/src/contracts/index";
-import { PRODUCTION_DEFAULTS } from "../../packages/core/src/config/defaults";
-import { resolveHarnessSettings } from "../../packages/core/src/config/harness";
 import { buildHarnessSpawnEnvironment } from "../../packages/core/src/domain/harness-spawn-env";
 
 const ROOT = process.cwd();
@@ -146,12 +146,13 @@ describe("GH-422 record-only marker: additive-optional, variable-only, mutually 
     expect(credentialBlock).not.toContain("valueFrom");
   });
 
-  test("the shipped four-entry declaration is unchanged in name, order and optionality", () => {
+  test("the shipped five-entry declaration keeps its name, order, optionality and credential entry", () => {
     expect(PRODUCTION_DEFAULTS.harness.environment).toEqual([
       { name: "PATH" },
       { name: "HOME" },
       { name: "TMPDIR", optional: true },
       { name: "DELIVERY_WORK_PATH" },
+      { name: "GITHUB_TOKEN", credentialRef: "github-read" },
     ]);
   });
 

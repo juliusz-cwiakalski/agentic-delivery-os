@@ -37,6 +37,7 @@ import {
   MERGE_POST_LANDING_STEP_IDS,
   MERGE_REFUSAL_OPERATIONS,
   MERGE_TRANSACTION_SCHEMA,
+  type CiFailureClass,
   type MergeDeliveryMetadataUnreadableReason,
   type MergeDeliveryRequestInput,
   type MergeDryRunAuthorization,
@@ -313,6 +314,43 @@ export type MergeTransactionPorts = {
    */
   readonly land: (input: MergeDeliveryRequestInput) => Promise<MergeLandResult>;
   readonly deleteBranch: (input: { readonly branch?: string }) => Promise<"ok" | "failed">;
+  /**
+   * The non-gating held-landing evaluator hook (GH-568 API-07): invoked when
+   * this merge observes a recorded `ci-green` gate-verification failure at the
+   * request head. Absent keeps the delivered behavior; a hook failure never
+   * changes the merge outcome.
+   */
+  readonly afterRecordedCiGreenFailure?: (input: {
+    readonly changeRef: string;
+    readonly headSha: string;
+  }) => Promise<void> | void;
+  /**
+   * The explicit ci-green waiver classifier read (GH-568 AC-05, DEC-03):
+   * invoked at most once fresh per invocation when a ci-green declaration is
+   * present. Absent or failed evidence yields own/unavailable-own and refuses.
+   */
+  readonly readCiFailureEvidence?: () => Promise<
+    | {
+        readonly ok: true;
+        readonly failureClass: CiFailureClass;
+        readonly checks: readonly string[];
+      }
+    | { readonly ok: false; readonly reason?: string }
+  >;
+  /**
+   * The adapter's declared capability for the fix-ticket listing comment write
+   * (GH-568 AC-06, DEC-05): `undefined` when supported, else the gap reason.
+   * An absent writer is also unsupported.
+   */
+  readonly readFixTicketListingGap?: () => string | undefined;
+  /**
+   * One bounded fix-ticket listing comment write, invoked once before the
+   * waiver append and any landing on a non-dry-run merge (GH-568 AC-06).
+   */
+  readonly writeFixTicketListing?: (input: {
+    readonly fixTicket: string;
+    readonly body: string;
+  }) => Promise<{ readonly ok: true } | { readonly ok: false; readonly code: string }>;
 };
 
 /** The resolved configuration the transaction consumes. */
@@ -1478,6 +1516,13 @@ export const runMergeTransaction = async (input: {
   const recordedCiFailure =
     recordedCi !== undefined && recordedCi.verdict !== "pass" ? recordedCi : undefined;
   if (recordedCiFailure !== undefined) {
+    if (ports.afterRecordedCiGreenFailure !== undefined) {
+      try {
+        await ports.afterRecordedCiGreenFailure({ changeRef, headSha: head });
+      } catch {
+        // The held-landing evaluator hook is non-gating on the merge outcome.
+      }
+    }
     const entry = config.gateSet.enforcedMergeEntries.find(
       (candidate) => candidate.id === "ci-green",
     );
@@ -1636,7 +1681,9 @@ export const runMergeTransaction = async (input: {
   const byGate = new Map(
     input.waiverDeclarations.map((declaration) => [declaration.gateId, declaration]),
   );
+  const authorizedCiWaivers: MergeWaiverRecord[] = [];
   if (byGate.size > 0) {
+    const ciClassification = byGate.has("ci-green") ? await classifyCiForWaiver(ports) : undefined;
     const authorized: MergeWaiverRecord[] = [];
     for (const declaration of byGate.values()) {
       const entry = config.gateSet.enforcedMergeEntries.find(
@@ -1649,6 +1696,9 @@ export const runMergeTransaction = async (input: {
         policy: config.policy,
         ownerPrincipal: config.ownerPrincipal,
         authorizedAt: nowIso,
+        ...(declaration.gateId === "ci-green" && ciClassification !== undefined
+          ? { ciClassification }
+          : {}),
       });
       if (!verdict.ok) {
         return refused(changeRef, {
@@ -1664,6 +1714,42 @@ export const runMergeTransaction = async (input: {
         });
       }
       authorized.push(verdict.record);
+      if (verdict.record.gateId === "ci-green" && verdict.record.fixTicket !== undefined) {
+        authorizedCiWaivers.push(verdict.record);
+      }
+    }
+    // GH-568 AC-06: one bounded fix-ticket listing comment is written before
+    // any waiver record is appended and before any landing; an unsupported or
+    // failed write refuses with no record and no landing.
+    for (const waiver of authorizedCiWaivers) {
+      const gap =
+        ports.readFixTicketListingGap?.() ??
+        (ports.writeFixTicketListing === undefined ? "adapter-not-implemented" : undefined);
+      if (gap !== undefined || ports.writeFixTicketListing === undefined) {
+        return refused(changeRef, {
+          code: "merge.waiver-unauthorized",
+          domainKind: "merge",
+          exit: 1,
+          evidence: {
+            gateId: "ci-green",
+            gateClass: waiver.gateClass,
+            authorizer: waiver.authorizer,
+            detail: "fix-ticket-listing-unsupported",
+          },
+        });
+      }
+      let listed: { readonly ok: true } | { readonly ok: false; readonly code: string };
+      try {
+        listed = await ports.writeFixTicketListing({
+          fixTicket: waiver.fixTicket as string,
+          body: fixTicketListingBody(changeRef, waiver),
+        });
+      } catch {
+        listed = { ok: false, code: "provider.outage" };
+      }
+      if (!listed.ok) {
+        return refused(changeRef, readFailure(listed.code));
+      }
     }
     for (const waiver of authorized) {
       const appended = ports.appendWaiver(waiver);
@@ -1697,20 +1783,24 @@ export const runMergeTransaction = async (input: {
   const pageIsProjectionHead = checkRuns.value.sha === undefined || checkRuns.value.sha === head;
   // A landing run has no remaining gate failures (the refusal above), so the
   // evaluated projection here is the passing posture per entry.
+  const ciWaiverApplied = authorizedCiWaivers.length > 0;
   const evaluatedGates: MergeGateVerdictRecord[] = config.gateSet.mergeEntries.map((entry) => {
     if (entry.id === "ci-green") {
-      const posture = pageIsProjectionHead
-        ? checksPostureOf({
-            runs: checkRuns.value.items,
-            pageSha: checkRuns.value.sha ?? head,
-            headSha: head,
-            requiredJobs: expectedNames,
-          })
-        : ({ reason: "head-unresolved", jobs: ["ci-green"] } as const);
-      const reason: VerifyGateReason = posture === undefined ? "ci-green" : posture.reason;
+      const posture = ciWaiverApplied
+        ? undefined
+        : pageIsProjectionHead
+          ? checksPostureOf({
+              runs: checkRuns.value.items,
+              pageSha: checkRuns.value.sha ?? head,
+              headSha: head,
+              requiredJobs: expectedNames,
+            })
+          : ({ reason: "head-unresolved", jobs: ["ci-green"] } as const);
+      const reason: VerifyGateReason =
+        ciWaiverApplied || posture === undefined ? "ci-green" : posture.reason;
       return {
         id: entry.id,
-        verdict: posture === undefined ? "pass" : "fail",
+        verdict: ciWaiverApplied || posture === undefined ? "pass" : "fail",
         reason,
         citation: citationFor({
           identity: { changeRef, headSha: head },
@@ -1720,7 +1810,7 @@ export const runMergeTransaction = async (input: {
             { name: "runs", value: checkRuns.value.pageItemCount },
           ],
           names:
-            posture === undefined
+            ciWaiverApplied || posture === undefined
               ? [{ kind: "failed-jobs", values: [], omitted: 0 }]
               : [{ kind: "failed-jobs", values: posture.jobs, omitted: 0 }],
           reason,
@@ -2380,6 +2470,49 @@ export const renderMergeFailure = (
   return text;
 };
 
+/** Read the one fresh CI classification used by a ci-green declaration. */
+const classifyCiForWaiver = async (
+  ports: MergeTransactionPorts,
+): Promise<{ readonly failureClass: CiFailureClass; readonly checks: readonly string[] }> => {
+  const read = ports.readCiFailureEvidence;
+  if (read === undefined) return { failureClass: "own", checks: [] };
+  try {
+    const result = await read();
+    if (!result.ok) return { failureClass: "own", checks: [] };
+    return { failureClass: result.failureClass, checks: result.checks };
+  } catch {
+    return { failureClass: "own", checks: [] };
+  }
+};
+
+/** The deterministic bounded fix-ticket listing comment body (GH-568 AC-06). */
+const fixTicketListingBody = (changeRef: string, waiver: MergeWaiverRecord): string => {
+  const checks = waiver.checks ?? [];
+  const checkText =
+    checks.length === 0
+      ? "-"
+      : checks
+          .slice(0, MERGE_MAX_EVIDENCE_NAMES)
+          .map((name) =>
+            name.length > MERGE_MAX_EVIDENCE_NAME_CHARS
+              ? name.slice(0, MERGE_MAX_EVIDENCE_NAME_CHARS)
+              : name,
+          )
+          .join(", ");
+  const lines = [
+    `CI failure waiver for ${changeRef}`,
+    `changeRef: ${changeRef}`,
+    `fixTicket: ${waiver.fixTicket ?? "-"}`,
+    `authorizer: ${waiver.authorizer}`,
+    `authorizedAt: ${waiver.authorizedAt}`,
+    `failureClass: ${waiver.failureClass ?? "-"}`,
+    `checks: ${checkText}`,
+    `reason: ${waiver.reason ?? "-"}`,
+  ];
+  const text = lines.join("\n");
+  return text.length > MERGE_MAX_HUMAN_BYTES ? text.slice(0, MERGE_MAX_HUMAN_BYTES) : text;
+};
+
 const remediationFor = (code: string): string | undefined => {
   const direct = (ERROR_TABLE as readonly { code: string; remediationHint: string }[]).find(
     (entry) => entry.code === code,
@@ -2610,6 +2743,12 @@ const runDryRun = async (input: {
   if (!appended.ok) return refused(changeRef, stateFailure("unreadable", appended.code));
 
   const authorizations: MergeDryRunAuthorization[] = [];
+  const authorizedGateIds = new Set<string>();
+  const ciClassification = input.declarations.some(
+    (declaration) => declaration.gateId === "ci-green",
+  )
+    ? await classifyCiForWaiver(ports)
+    : undefined;
   for (const declaration of input.declarations) {
     const entry = config.gateSet.enforcedMergeEntries.find(
       (candidate) => candidate.id === declaration.gateId,
@@ -2621,7 +2760,11 @@ const runDryRun = async (input: {
       policy: config.policy,
       ownerPrincipal: config.ownerPrincipal,
       authorizedAt: input.nowIso,
+      ...(declaration.gateId === "ci-green" && ciClassification !== undefined
+        ? { ciClassification }
+        : {}),
     });
+    if (verdict.ok) authorizedGateIds.add(declaration.gateId);
     authorizations.push({
       gateId: declaration.gateId,
       authorizer: declaration.authorizer,
@@ -2631,7 +2774,12 @@ const runDryRun = async (input: {
     });
   }
 
-  const firstFailure = gates.find((gate) => gate.verdict !== "pass");
+  const effectiveGates: MergeGateVerdictRecord[] = gates.map((gate) =>
+    gate.verdict !== "pass" && authorizedGateIds.has(gate.id)
+      ? { ...gate, verdict: "pass" as const, reason: "ci-green" }
+      : gate,
+  );
+  const firstFailure = effectiveGates.find((gate) => gate.verdict !== "pass");
   if (firstFailure !== undefined) {
     return refused(changeRef, {
       code: failureCode(firstFailure.id),
@@ -2649,8 +2797,8 @@ const runDryRun = async (input: {
       result: "verified",
       changeRef,
       headSha: head,
-      gates: gates.slice(0, MERGE_MAX_REPORT_GATES),
-      gatesOmitted: Math.max(0, gates.length - MERGE_MAX_REPORT_GATES),
+      gates: effectiveGates.slice(0, MERGE_MAX_REPORT_GATES),
+      gatesOmitted: Math.max(0, effectiveGates.length - MERGE_MAX_REPORT_GATES),
       authorizations,
       // The evaluated required-check posture (F-2): the derivation evaluated
       // every name in the derived set, whose size is disclosed with it.

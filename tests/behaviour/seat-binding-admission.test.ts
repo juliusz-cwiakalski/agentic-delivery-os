@@ -478,7 +478,11 @@ const runComposedDispatch = async (input: {
 }): Promise<ComposedRun> => {
   const stdout = bufferSink();
   const stderr = bufferSink();
-  const environment = { HOME: input.home, PATH: process.env.PATH ?? "/usr/bin:/bin" };
+  const environment = {
+    HOME: input.home,
+    PATH: process.env.PATH ?? "/usr/bin:/bin",
+    GITHUB_TOKEN: "synthetic-gh541-github-token",
+  };
   const composeProgram = (input.composition ?? createProductionComposer)({
     environment,
     cwd: input.checkout,

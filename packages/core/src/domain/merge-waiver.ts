@@ -8,19 +8,25 @@
  * class policy) and records nothing; recording is the transaction's act.
  */
 import {
+  MERGE_MAX_EVIDENCE_NAME_CHARS,
+  MERGE_MAX_EVIDENCE_NAMES,
   MERGE_MAX_REASON_CHARS,
   MERGE_WAIVER_SCHEMA,
+  type CiFailureClass,
   type MergeGateEntry,
   type MergeWaiverDeclaration,
   type MergeWaiverRecord,
+  type MergeWaiverRefusalReason,
   type OwnerGateSlaPolicy,
 } from "#contracts";
 
-/** Why a declaration is refused; every case shares `merge.waiver-unauthorized`. */
-export type MergeWaiverRefusalReason =
-  | "non-waivable-gate"
-  | "unresolvable-principal"
-  | "unauthorized-principal";
+export type { MergeWaiverRefusalReason } from "#contracts";
+
+/** The classified gate class a ci-green waiver record carries (GH-568 AC-05). */
+const CI_FAILURE_GATE_CLASS = "ci-failure";
+
+/** The non-own failure classes a ci-green waiver accepts for any principal. */
+const CI_WAIVABLE_CLASSES: readonly CiFailureClass[] = ["systemic", "flaky", "infrastructure"];
 
 /** One authorization verdict (a record to append, or a classified refusal). */
 export type MergeWaiverVerdict =
@@ -48,11 +54,93 @@ const boundedReason = (value: string | undefined): string | undefined => {
   return trimmed.length === 0 ? undefined : clamp(trimmed, MERGE_MAX_REASON_CHARS);
 };
 
+/** Bound, trim, and dedupe failing-check names to the declared cap. */
+const boundedChecks = (values: readonly string[] | undefined): readonly string[] => {
+  const seen = new Set<string>();
+  const bounded: string[] = [];
+  for (const raw of values ?? []) {
+    const name = raw.trim();
+    if (name.length === 0) continue;
+    const clamped = clamp(name, MERGE_MAX_EVIDENCE_NAME_CHARS);
+    if (seen.has(clamped)) continue;
+    seen.add(clamped);
+    if (bounded.length < MERGE_MAX_EVIDENCE_NAMES) bounded.push(clamped);
+  }
+  return bounded;
+};
+
+const refusal = (
+  declaration: MergeWaiverDeclaration,
+  gateClass: string | undefined,
+  reason: MergeWaiverRefusalReason,
+): MergeWaiverVerdict => ({
+  ok: false,
+  code: "merge.waiver-unauthorized",
+  gateId: declaration.gateId,
+  gateClass,
+  authorizer: declaration.authorizer,
+  reason,
+});
+
+/**
+ * Authorize one ci-green declaration from the classified failing checks
+ * (GH-568 AC-05, DEC-04). Any resolvable principal authorizes a non-own class
+ * with a non-empty reason and a fix ticket; own/unavailable-own is refused for
+ * every principal and records nothing.
+ */
+const authorizeCiGreenWaiver = (
+  input: {
+    readonly declaration: MergeWaiverDeclaration;
+    readonly changeRef: string;
+    readonly authorizedAt: string;
+  },
+  classification: {
+    readonly failureClass: CiFailureClass;
+    readonly checks?: readonly string[];
+  },
+): MergeWaiverVerdict => {
+  const { declaration } = input;
+  const gateClass = CI_FAILURE_GATE_CLASS;
+  const authorizer = declaration.authorizer;
+  if (typeof authorizer !== "string" || authorizer.trim().length === 0) {
+    return refusal(declaration, gateClass, "unresolvable-principal");
+  }
+  if (!CI_WAIVABLE_CLASSES.includes(classification.failureClass)) {
+    return refusal(declaration, gateClass, "own-failure-class");
+  }
+  const reason = boundedReason(declaration.reason);
+  if (reason === undefined) {
+    return refusal(declaration, gateClass, "reason-required");
+  }
+  const fixTicket = declaration.fixTicket?.trim();
+  if (fixTicket === undefined || fixTicket.length === 0) {
+    return refusal(declaration, gateClass, "fix-ticket-required");
+  }
+  return {
+    ok: true,
+    gateClass,
+    record: {
+      schema: MERGE_WAIVER_SCHEMA,
+      changeRef: input.changeRef,
+      gateId: declaration.gateId,
+      gateClass,
+      authorizer,
+      authorizedAt: input.authorizedAt,
+      reason,
+      checks: boundedChecks(classification.checks),
+      failureClass: classification.failureClass,
+      fixTicket,
+    },
+  };
+};
+
 /**
  * Authorize one override declaration against the declared class policy.
  *
  * `ownerPrincipal` is the provider-resolved repository identity; undefined means
- * unresolvable and therefore never authorizes a never-merge class.
+ * unresolvable and therefore never authorizes a never-merge class. A ci-green
+ * declaration carrying a classification uses the CI failure class policy
+ * instead of a policy row.
  */
 export const authorizeMergeWaiver = (input: {
   readonly declaration: MergeWaiverDeclaration;
@@ -61,8 +149,27 @@ export const authorizeMergeWaiver = (input: {
   readonly policy: OwnerGateSlaPolicy;
   readonly ownerPrincipal: string | undefined;
   readonly authorizedAt: string;
+  readonly ciClassification?: {
+    readonly failureClass: CiFailureClass;
+    readonly checks?: readonly string[];
+  };
 }): MergeWaiverVerdict => {
   const { declaration, entry, policy } = input;
+  if (
+    entry !== undefined &&
+    entry.id === "ci-green" &&
+    declaration.gateId === "ci-green" &&
+    input.ciClassification !== undefined
+  ) {
+    return authorizeCiGreenWaiver(
+      {
+        declaration,
+        changeRef: input.changeRef,
+        authorizedAt: input.authorizedAt,
+      },
+      input.ciClassification,
+    );
+  }
   const gateClass = entry?.class;
   if (gateClass === undefined) {
     return {

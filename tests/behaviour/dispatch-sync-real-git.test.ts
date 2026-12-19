@@ -10,12 +10,13 @@ import { execFile, execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { createGitFetchSeam } from "../../packages/adapters/src/git/fetch";
 import {
   createGitMergeSeam,
   type MergeChildRunner,
   type MergeChildRunnerResult,
 } from "../../packages/adapters/src/git/merge";
-import { runLaneSync } from "../../packages/core/src/app/dispatch-lane-sync";
+import { runLaneSync, type LaneSyncPorts } from "../../packages/core/src/app/dispatch-lane-sync";
 import { isDispatchLaneSyncRecord } from "../../packages/core/src/app/dispatch-ledger";
 import type { DispatchLaneSyncRecord } from "../../packages/core/src/contracts/index";
 import { MERGE_GIT_OPERATIONS } from "../../packages/core/src/contracts/merge";
@@ -155,6 +156,177 @@ describe("GH-412 R34 an in-progress rebase is an unmet sync precondition", () =>
       expect(outcome).toEqual({ outcome: "precondition-unmet", precondition: "merge-in-progress" });
       rmSync(join(gitDirectory, "rebase-merge"), { recursive: true, force: true });
       expect((await seam.syncMerge({ branch: landscape.branch, baseHead })).outcome).toBe("merged");
+    } finally {
+      landscape.dispose();
+    }
+  });
+});
+
+const realSyncPorts = (landscape: ReturnType<typeof createFetchLandscape>) => {
+  const family: DispatchLaneSyncRecord[] = [];
+  let fetchCalls = 0;
+  let mergeCalls = 0;
+  const fetchSeam = createGitFetchSeam({ cwd: landscape.clone });
+  const mergeSeam = createGitMergeSeam({ cwd: landscape.clone });
+  const ports: LaneSyncPorts = {
+    repository: "github.com/acme/widgets",
+    nowIso: () => "2026-11-28T10:00:00.000Z",
+    compositionBaseRef: landscape.baseRef,
+    readLane: () => ({
+      branch: landscape.branch,
+      baseRef: landscape.baseRef,
+      attemptId: "attempt-1",
+      sessionId: "ses-1",
+      worktreePath: landscape.clone,
+    }),
+    readFamily: () => ({ ok: true, records: [...family] }),
+    fetchBase: async (input) => {
+      fetchCalls += 1;
+      return fetchSeam.fetchBase(input);
+    },
+    mergeBase: async (input) => {
+      mergeCalls += 1;
+      return mergeSeam.syncMerge(input);
+    },
+    isContained: (sha, refName) => mergeSeam.isContained(sha, refName),
+    readHead: () => mergeSeam.head(),
+    appendRecord: (record) => {
+      family.push(record);
+      return { recorded: true, recordedAt: record.recordedAt };
+    },
+  };
+  return { ports, family, counts: () => ({ fetchCalls, mergeCalls }) };
+};
+
+const advanceBase = (
+  landscape: ReturnType<typeof createFetchLandscape>,
+  name: string,
+  file: string,
+): string => {
+  const publisher = join(landscape.root, name);
+  landscape.runIn(landscape.root, ["clone", "--quiet", landscape.bareRemote, name]);
+  writeFileSync(join(publisher, file), `${file}\n`);
+  landscape.runIn(publisher, ["add", file]);
+  landscape.runIn(publisher, ["commit", "--quiet", "-m", `landing ${name}`]);
+  landscape.runIn(publisher, ["push", "--quiet", "origin", landscape.baseRef]);
+  return landscape.baseHead();
+};
+
+describe("GH-541 TC-03 open-sync engine mode against real git", () => {
+  test("successive landings re-merge append-only under engine mode without consuming the lane-owned iteration", async () => {
+    const landscape = createFetchLandscape({ label: "open-sync-repeated" });
+    try {
+      const { ports, family, counts } = realSyncPorts(landscape);
+      const laneHead = landscape.cloneHead();
+      const baseHead1 = landscape.baseHead();
+      const first = await runLaneSync(ports, {
+        ref: "GH-412",
+        check: false,
+        mode: "engine-resync",
+      });
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      expect(first.data.laneSync.outcome).toBe("synced");
+      expect(first.data.laneSync.iteration).toBeUndefined();
+      expect(first.data.laneSync.consumed).toBe(false);
+      const firstHead = first.data.laneSync.headAfter;
+      expect(firstHead).toBeDefined();
+      expect(firstHead).not.toBe(laneHead);
+      const firstParents = landscape
+        .runIn(landscape.clone, ["rev-list", "--parents", "-n", "1", "HEAD"])
+        .split(" ");
+      expect(firstParents[1]).toBe(laneHead);
+      expect(firstParents[2]).toBe(baseHead1);
+      expect(family).toHaveLength(1);
+      expect(family[0]).toMatchObject({ outcome: "synced", trigger: "open-sync" });
+      expect(family[0]?.iteration).toBeUndefined();
+      expect(isDispatchLaneSyncRecord(family[0])).toBe(true);
+
+      advanceBase(landscape, "publisher-2", "ahead-2.txt");
+      const second = await runLaneSync(ports, {
+        ref: "GH-412",
+        check: false,
+        mode: "engine-resync",
+      });
+      expect(second.ok).toBe(true);
+      if (!second.ok) return;
+      expect(second.data.laneSync.outcome).toBe("synced");
+      expect(second.data.laneSync.iteration).toBeUndefined();
+      expect(second.data.laneSync.headAfter).not.toBe(firstHead);
+      expect(family).toHaveLength(2);
+      for (const record of family) {
+        expect(record.trigger).toBe("open-sync");
+        expect(record.iteration).toBeUndefined();
+        expect(isDispatchLaneSyncRecord(record)).toBe(true);
+      }
+
+      const upToDate = await runLaneSync(ports, { ref: "GH-412", check: false });
+      expect(upToDate.ok).toBe(true);
+      if (!upToDate.ok) return;
+      expect(upToDate.data.laneSync).toMatchObject({
+        outcome: "up-to-date",
+        consumed: false,
+      });
+      expect(upToDate.data.laneSync.iteration).toBeUndefined();
+
+      advanceBase(landscape, "publisher-3", "ahead-3.txt");
+      const laneOwned = await runLaneSync(ports, { ref: "GH-412", check: false });
+      expect(laneOwned.ok).toBe(true);
+      if (!laneOwned.ok) return;
+      expect(laneOwned.data.laneSync).toMatchObject({
+        outcome: "synced",
+        consumed: true,
+        iteration: 1,
+      });
+      const last = family.at(-1);
+      expect(last?.iteration).toBe(1);
+      expect(last?.trigger).toBeUndefined();
+      expect(last === undefined ? false : isDispatchLaneSyncRecord(last)).toBe(true);
+      expect(counts()).toEqual({ fetchCalls: 4, mergeCalls: 3 });
+    } finally {
+      landscape.dispose();
+    }
+  });
+
+  test("a conflicting open lane answers conflicted with sorted paths and leaves the lane head unchanged", async () => {
+    const landscape = createFetchLandscape({ label: "open-sync-conflict" });
+    try {
+      const { ports, family } = realSyncPorts(landscape);
+      writeFileSync(join(landscape.clone, "shared.txt"), "lane side\n");
+      landscape.runIn(landscape.clone, ["add", "shared.txt"]);
+      landscape.runIn(landscape.clone, ["commit", "--quiet", "-m", "lane shared"]);
+      const laneTip = landscape.cloneHead();
+      const publisher = join(landscape.root, "conflict-publisher");
+      landscape.runIn(landscape.root, [
+        "clone",
+        "--quiet",
+        landscape.bareRemote,
+        "conflict-publisher",
+      ]);
+      writeFileSync(join(publisher, "shared.txt"), "base side\n");
+      landscape.runIn(publisher, ["add", "shared.txt"]);
+      landscape.runIn(publisher, ["commit", "--quiet", "-m", "base shared"]);
+      landscape.runIn(publisher, ["push", "--quiet", "origin", landscape.baseRef]);
+
+      const result = await runLaneSync(ports, {
+        ref: "GH-412",
+        check: false,
+        mode: "engine-resync",
+      });
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.data.laneSync.outcome).toBe("conflicted");
+      expect(result.data.laneSync.paths).toEqual(["shared.txt"]);
+      expect(result.data.laneSync.iteration).toBeUndefined();
+      expect(landscape.cloneHead()).toBe(laneTip);
+      expect(landscape.runIn(landscape.clone, ["status", "--porcelain"])).toBe("");
+      expect(family).toHaveLength(1);
+      expect(family[0]).toMatchObject({
+        outcome: "conflicted",
+        trigger: "open-sync",
+        paths: ["shared.txt"],
+      });
+      expect(family[0]?.iteration).toBeUndefined();
     } finally {
       landscape.dispose();
     }

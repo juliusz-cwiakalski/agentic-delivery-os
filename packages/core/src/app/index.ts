@@ -7,6 +7,25 @@
 export type AppPlaceholder = { readonly __tier: "app" };
 
 export {
+  deriveCiFailureEvidence,
+  evaluateHeldLanding,
+  failingChecksOfPage,
+  isGreenCheckRunPage,
+  type HeldLandingAppendResult,
+  type HeldLandingCheckRunPage,
+  type HeldLandingCheckRunsRead,
+  type HeldLandingEvaluationInput,
+  type HeldLandingEvaluationOutcome,
+  type HeldLandingEvaluationPorts,
+  type HeldLandingEvaluationResult,
+  type HeldLandingEvidenceDerivation,
+  type HeldLandingOpenRequest,
+  type HeldLandingOpenRequestsRead,
+  type HeldLandingRecordsRead,
+  type HeldLandingWorkflowEvidenceRead,
+} from "./merge-held-landing.js";
+
+export {
   type ControlHandlerResult,
   type ControlServer,
   type ControlServerHandlers,
@@ -144,6 +163,20 @@ export {
   type LaneSyncMergeOutcome,
   type LaneSyncPorts,
   type LaneSyncResult,
+  OPEN_SYNC_MAX_CANDIDATES,
+  type OpenSyncCandidate,
+  type OpenSyncCandidateList,
+  type OpenSyncCommandData,
+  type OpenSyncEntry,
+  type OpenSyncEntrySync,
+  type OpenSyncPorts,
+  type OpenSyncPublicationFact,
+  type OpenSyncPublishResult,
+  type OpenSyncResult,
+  type OpenSyncSummary,
+  type OpenSyncVerificationFact,
+  type OpenSyncVerifyResult,
+  runOpenSync,
   runLaneSync,
 } from "./dispatch-lane-sync.js";
 export {

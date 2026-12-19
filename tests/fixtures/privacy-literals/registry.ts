@@ -203,6 +203,12 @@ export const EXPECTED_ALLOWLIST: readonly ExpectedAllowlist[] = [
     rules: ["private.absolute-user-path"],
   },
   {
+    id: "gh-541-capsule-obligation-run-paths",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-16--GH-541--landing-tail-resync-lane-env-peak-policy/events.jsonl",
+    rules: ["private.absolute-user-path"],
+  },
+  {
     id: "gh-545-capsule-events",
     kind: "file",
     path: "doc/changes/2026-12/2026-12-16--GH-545--queue-park-recovery-fence/events.jsonl",

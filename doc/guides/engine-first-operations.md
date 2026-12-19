@@ -7,7 +7,7 @@ last_updated: 2026-12-17
 owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
-related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-576"]
+related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576"]
   related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089"]
 ---
 
@@ -47,6 +47,24 @@ prints is the record `merge` consumes. `merge --dry-run` is an evaluation-only
 surface — it appends a verification record and lands nothing — and it is never a
 required pre-step.
 
+`jaiship sync --open` is the one typed post-landing re-sync. The CEO coordinated
+iteration invokes it after each `jaiship merge`: it selects the open recorded
+lanes and open delivery requests behind the new base tip, runs one bounded fetch,
+behind test and append-only merge per lane per invocation in its own lane
+worktree under the separate engine re-sync budget (records carry the additive
+optional `trigger: "open-sync"` and no `iteration`), verifies each synced head at
+the full tier with green gate reuse, and publishes every verified synced head
+through the delivered lane push use case with one recorded `dispatch.lane-push`
+fact, resolving each lane's branch declaration, change folder and gate-run capsule
+in its lane worktree. The answer is data-bearing per entry (`sync`,
+`verification`, `publication`) with exit `0` only when every entry is green and
+exit `1` when any entry failed; on exit `1` the CEO names the failing entries and
+continues without retrying or halting. `merge` stays byte-identical. A lane the
+engine re-synced answers `up-to-date` with `consumed: false`, so the lane tail's
+no-work arm legitimately runs no gate, push or CI read for the already
+engine-published head, while a lane-owned merge records `iteration: 1` and keeps
+the delivered three-act tail.
+
 `dispatch <ref>` appends exactly one real `pilot` attempt record per delivery with
 its outcome and corroboration. The lifecycle merge and closeout run through those
 engine primitives; `@pr-manager` never merges and the platform merge command is
@@ -76,7 +94,15 @@ truncation disclosed) at `<state root>/closeout-lane-logs/<ref>`, discards the
 `tmp/tmpdir` gate scratch, and removes the recorded worktree and its branch only
 once the merge is confirmed — the merge step defers that branch deletion to
 closeout while the branch is checked out in the lane's worktree — so a stalled
-lane keeps its worktree until it is resumed or closed out.
+lane keeps its worktree until it is resumed or closed out. Lane sessions receive
+the declared `github-read` credential as `GITHUB_TOKEN` plus an absolute `TMPDIR`
+and `PATH`; the dispatch admission `opencode --version` probe resolves the same
+credential and fails closed `config.credential.missing` before admission when the
+token is absent. A `dispatch --resume-prompt` that prescribes a shell `source` or
+`.` prefix for `env.sh` is refused `input.value.rejected` before any runtime call,
+and the PM seat denies `source *`, `. *` and `git fetch*` with refused-prefix help
+while letting lifecycle command arguments carrying `source ` or `resource `
+through.
 
 **Where a lane's state lives.** The change folder under `doc/changes/**` carries
 the typed stores (`chg-<workItemRef>-pm-notes.yaml`,
@@ -236,6 +262,16 @@ Run it as follows:
   windows on the profile your lanes are nominated to, or rely on the central
   defaults, and run on a harness that declares the terminate operation; a
   terminate-less harness never pauses.
+- **Outside-lane sessions wait before spawn.** Coordinator and loop session spawn
+  and resume resolve the configured base profile (`provider.profiles.preferenceChain.base`)
+  and its effective peak rules directly from the repository configuration, evaluate the
+  open effective window, and wait until its end through the injected
+  `sessionPeakDelay` before starting; a disabled or rule-less profile, an absent
+  chain or base, or a non-governing day proceeds immediately. This parking is
+  pre-spawn only: an already-running non-lane session is not watched, parked, or
+  recorded, attach and liveness are not gated, no queue park record is written,
+  internal OpenCode subagent sessions are not intercepted individually, and the
+  lane-only in-flight residual does not cover outside-lane sessions.
 - **Request the pause yourself with `dispatch stop`.** `dispatch stop <ref>
   --cause peak-window --until <iso>` sends the same bounded-grace stop to a running
   lane and parks it at the declared end. It admits the `peak-window` cause only and
@@ -657,6 +693,30 @@ keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` in
 `error.summary`. The admission order, the unreadable-family fail-closed refusal,
 per-ref scope, and the error identity and table are unchanged, with no CLI help or
 grammar change.
+
+`jaiship sync --open` is the post-landing form: it takes no positional and no
+`--check` (a ref with `--open`, `--open` with `--check`, or a non-boolean `--open`
+value is refused `input.value.rejected` before any runtime call), selects active
+recorded lanes with a worktree path and open delivery requests mapped by branch
+convention, skips a candidate with no recorded lane worktree (`skipped` reason
+`no-lane-worktree`), caps one invocation at `OPEN_SYNC_MAX_CANDIDATES` (100), and
+processes candidates sorted by ref. Each ref runs the bounded sync in its lane
+worktree under the separate engine re-sync budget — every record carries
+`trigger: "open-sync"` and no `iteration`, so repeated landings re-sync the same
+open lane without spending its lane-owned iteration and `sync-budget-exhausted`
+admission reads only records carrying `iteration`. Only a `synced` entry is
+verified at the full tier with green gate reuse, and only a verified synced head
+is published through the delivered lane push use case with one
+`dispatch.lane-push` record; publication is `pushed` only when the pushed head
+equals the verified head, `failed` with the delivered cause on refusal, and `none`
+otherwise. The answer is data-bearing with per-entry `sync`, `verification` and
+`publication` facts, summary counts, `saturated` and `truncated` flags, renders
+at most 64 lines and 8 KiB as one
+`ref=<ref> sync=<outcome> verification=<mode> publication=<pushed|failed|none>`
+line per entry, and exits `0` only when every entry is `synced`, `up-to-date` or
+`skipped` with verification passed and publication `pushed` or `none`; any failed,
+conflicted, `sync-budget-exhausted`, verification-failed or publication-failed
+entry exits `1` without stopping the other refs.
 
 ## 6. Declared residuals
 

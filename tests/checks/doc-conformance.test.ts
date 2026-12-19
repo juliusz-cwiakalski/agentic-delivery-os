@@ -5777,6 +5777,407 @@ describe("GH-549 TC-DOCREC-005 the current truth states the recorded-lane resume
   });
 });
 
+// --- GH-541: landing-tail open-sync, lane environment, and non-lane peak parking ---
+
+type Gh541Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH541_PAGES = [
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-queue-ready.md",
+  "doc/spec/features/feature-resident-daemon.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/features/feature-peak-pausing.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-agents-and-commands.md",
+  "doc/spec/features/feature-merge-verify-deploy.md",
+  "doc/spec/features/feature-cli-entrypoint.md",
+  "doc/spec/features/feature-coordinator-supervision.md",
+  "doc/spec/features/feature-loop-supervision.md",
+  "doc/spec/features/feature-provider-profiles.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/guides/onboarding-existing-project.md",
+  "doc/planning/oss-tooling/milestones/m4/commands/sync.md",
+  "doc/quality/test-specs/test-spec-dispatch-engine.md",
+  "doc/quality/test-specs/test-spec-coordinator-supervision.md",
+  "doc/quality/test-specs/test-spec-loop-supervision.md",
+  "doc/templates/blueprints/pr-instructions--github-mcp.md",
+  "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md",
+  ".opencode/README.md",
+] as const;
+
+/**
+ * GH-541 adopter token-row phrases carry the canary's closed placeholder token
+ * and restore the exact documented environment reference at runtime, so the
+ * credential-shaped positive control never enters the committed test file.
+ */
+const DOCUMENTED_GITHUB_TOKEN_REFERENCE = "{env:GITHUB_TOKEN}";
+const restoreDocumentedEnvReference = (phrase: string): string =>
+  phrase.replace("<YOUR_KEY>", DOCUMENTED_GITHUB_TOKEN_REFERENCE);
+
+const GH541_ROWS: readonly Gh541Row[] = [
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "The prompt-required `sync --open` command is the one typed post-landing re-sync",
+      "`OPEN_SYNC_MAX_CANDIDATES`",
+      "separate engine re-sync budget",
+      'carries `trigger: "open-sync"` and omits `iteration`',
+      "repeated landings re-sync the same open lane",
+      "Each candidate lane's branch declaration, change folder, plan/contract lookup and gate-run capsule resolve from its recorded lane worktree",
+      "only a verified synced head is published by calling the delivered lane push use case",
+      "the tail legitimately takes its no-work arm",
+      "a lane-owned merge records `iteration: 1`",
+      "The dispatch admission `opencode --version` probe builds its environment from the same `harnessEnvironmentEntries(settings)` entries",
+      "fails closed `config.credential.missing` before admission when the token is absent",
+      "is refused `input.value.rejected` at exit `1`",
+      "`source` or `.` followed by an optional quoted path whose basename is `env.sh`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-scheduling-engine.md",
+    required: [
+      "The engine open-sync budget is separate",
+      'trigger: "open-sync"',
+      "read only records carrying `iteration`",
+      "repeated landings can re-sync the same open lane",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-queue-ready.md",
+    required: [
+      'An engine open-sync record carries the additive optional `trigger: "open-sync"` and no `iteration`',
+      "repeated landings re-sync the same open lane",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-resident-daemon.md",
+    required: [
+      'A `sync --open` engine re-sync record carries the additive optional `trigger: "open-sync"` and no `iteration`',
+      "daemon claims stay fresh",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: [
+      "The `sync --open` data-bearing answer adds no error row or exit class",
+      "reuses `input.value.rejected` at exit `1`",
+      "additive optional `trigger` member",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-peak-pausing.md",
+    required: [
+      "pre-spawn clearance",
+      "sessionPeakDelay",
+      "peakWindowOpenAt",
+      "This parking is pre-spawn only",
+      "an already-running non-lane session is not watched, parked, or recorded",
+      "The lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    required: [
+      'credential entry `{name: "GITHUB_TOKEN", credentialRef: "github-read"}`',
+      "honouring a declared `github.credential.sourceKey`",
+      "absolute `TMPDIR`",
+      "creating that directory mode `0700`",
+      "the probe carries the declared credential entry, not a credential-free minimal declaration",
+      "resolves the declared `github-read` credential as `GITHUB_TOKEN`",
+      "fails closed `config.credential.missing` before admission",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      '`{ name: "GITHUB_TOKEN", credentialRef: "github-read" }`',
+      "honouring a declared `github.credential.sourceKey`",
+      "absolute `TMPDIR` beside `PATH`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-agents-and-commands.md",
+    required: [
+      "the env-file prefix `source *` and `. *`",
+      "`git fetch*`",
+      "no broad `source`/`resource` substring deny",
+      "a PM lifecycle command whose summary, reason or note argument carries `source ` or `resource ` stays allowed",
+      "the body shell-policy help names the refused prefixes",
+      "`jaiship sync --open` verifies each synced open-lane head",
+      'its records carry `trigger: "open-sync"` and no `iteration`',
+      "The CEO coordinated iteration invokes `jaiship sync --open` after each `jaiship merge`",
+      "`merge` stays byte-identical",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-merge-verify-deploy.md",
+    required: [
+      "post-landing `jaiship sync --open` re-sync",
+      "`merge` stays byte-identical",
+      "performs no fetch or push",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-cli-entrypoint.md",
+    required: [
+      "the `sync --open` form takes no positional and no `--check`",
+      "exit `0` only when every entry is green and exit `1` otherwise",
+      "open-lane candidate and publication wiring",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-coordinator-supervision.md",
+    required: [
+      "pre-spawn peak clearance",
+      "`provider.profiles.preferenceChain.base`",
+      "`sessionPeakDelay`",
+      "This parking is pre-spawn only",
+      "an already-running non-lane session is not watched, parked, or recorded",
+      "the lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-loop-supervision.md",
+    required: [
+      "same pre-spawn peak clearance",
+      "`sessionPeakDelay`",
+      "pre-spawn only",
+      "an already-running non-lane session is not watched or parked",
+      "the lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-provider-profiles.md",
+    required: [
+      "Coordinator and loop session spawn and resume read the configured base profile",
+      "not through a resolve that refuses an open-window profile",
+      "pre-spawn only",
+    ],
+  },
+  {
+    page: "doc/guides/engine-first-operations.md",
+    required: [
+      "`jaiship sync --open` is the one typed post-landing re-sync",
+      "separate engine re-sync budget",
+      '`trigger: "open-sync"` and no `iteration`',
+      "publishes every verified synced head through the delivered lane push use case",
+      "the lane tail's no-work arm legitimately runs no gate, push or CI read",
+      "Lane sessions receive the declared `github-read` credential as `GITHUB_TOKEN` plus an absolute `TMPDIR` and `PATH`",
+      "refused `input.value.rejected` before any runtime call",
+      "the PM seat denies `source *`, `. *` and `git fetch*` with refused-prefix help",
+      "This parking is pre-spawn only",
+      "the lane-only in-flight residual does not cover outside-lane sessions",
+      "exits `0` only when every entry is `synced`, `up-to-date` or `skipped`",
+    ],
+  },
+  {
+    page: "doc/guides/onboarding-existing-project.md",
+    required: [
+      restoreDocumentedEnvReference('"GITHUB_PERSONAL_ACCESS_TOKEN": "<YOUR_KEY>"'),
+      "shipped harness environment delivers the declared `github-read` credential as `GITHUB_TOKEN`",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m4/commands/sync.md",
+    required: [
+      "<binary> sync --open",
+      "takes no positional reference and no value",
+      "OPEN_SYNC_MAX_CANDIDATES",
+      'trigger: "open-sync"',
+      "no-lane-worktree",
+      "data-bearing with `entries`",
+      "exit `0` only when every entry is `synced`, `up-to-date` or `skipped`",
+      "no-work arm",
+      "delivered lane push use case",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-dispatch-engine.md",
+    required: [
+      "GH-541 contracts under test",
+      "`sync --open` grammar",
+      "engine re-sync mode of `runLaneSync`",
+      'additive optional `trigger: "open-sync"` and no `iteration`',
+      "`OPEN_SYNC_MAX_CANDIDATES` 100",
+      "verified-head publication through the delivered lane push use case",
+      "dispatch admission `opencode --version` probe credential resolution and fail-closed `config.credential.missing`",
+      "`--resume-prompt` shell-source `env.sh` refusal",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-coordinator-supervision.md",
+    required: [
+      "Outside-lane peak clearance (GH-541)",
+      "sessionPeakDelay",
+      "pre-spawn only",
+      "already-running non-lane session is not watched or parked",
+      "lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-loop-supervision.md",
+    required: [
+      "Outside-lane peak clearance (GH-541)",
+      "sessionPeakDelay",
+      "pre-spawn only",
+      "already-running non-lane session is not watched or parked",
+      "lane-only in-flight residual does not cover outside-lane sessions",
+    ],
+  },
+  {
+    page: "doc/templates/blueprints/pr-instructions--github-mcp.md",
+    required: [
+      restoreDocumentedEnvReference('"GITHUB_PERSONAL_ACCESS_TOKEN": "<YOUR_KEY>"'),
+      "Set the `GITHUB_TOKEN` environment variable",
+      "The shipped harness environment delivers the declared `github-read` credential as `GITHUB_TOKEN`",
+    ],
+  },
+  {
+    page: "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md",
+    required: [
+      "Amended by GH-541 (DEC-07)",
+      "a separate engine re-sync budget governs `jaiship sync --open`",
+      "GH-541 calls this trigger",
+      "The interim spend bound is re-decided as two budgets",
+      "Made in place as a decision act authored by `@decision-advisor`",
+      "No new decision record is created",
+      "published through the delivered lane push use case with one `dispatch.lane-push` record",
+      "which keeps the tail's `consumed: false` no-work arm honest",
+      "**A-1: The separate engine budget.**",
+      "**A-2: The additive optional `trigger` member.**",
+      "**A-3: Verified-head publication.**",
+      "**A-4: The tail split.**",
+      "**A-5: The revisit trigger, called.**",
+      "the immutability rule binds Accepted records and this record is Proposed",
+      "Accepted-risk exception on C-12",
+    ],
+  },
+  {
+    page: ".opencode/README.md",
+    required: [
+      "the `source`/`.` env-file prefix (`source *`, `. *`)",
+      "`git fetch*`",
+      "its body help names the refused prefixes",
+      "no broad `source`/`resource` substring deny",
+      "lifecycle command arguments carrying `source ` or `resource ` stay allowed",
+      "role boundary, not a sandbox",
+    ],
+  },
+];
+
+const GH541_LANE_ONLY_PEAK_OVERCLAIMS: readonly RegExp[] = [
+  /lane-only (?:in-flight )?residual covers (?:outside|non-lane)/i,
+  /in-flight residual covers outside-lane sessions/i,
+  /already-running non-lane session is parked/i,
+  /in-flight (?:watch|residual) covers (?:outside-lane|non-lane) sessions/i,
+];
+
+export const gh541Violations = (
+  rows: readonly Gh541Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH541_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-541 page set is not the declared twenty-three");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-541 TC-13 the current truth states open-sync, lane environment, and pre-spawn non-lane parking", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the twenty-three declared pages are reconciled in both directions", () => {
+    expect(gh541Violations(GH541_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh541Violations(GH541_ROWS.slice(0, 22), pageText).join("\n")).toContain(
+      "is not the declared twenty-three",
+    );
+    const failures: string[] = [];
+    for (const row of GH541_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh541Violations(GH541_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("no declared page claims the lane-only residual covers outside-lane sessions", () => {
+    for (const page of GH541_PAGES) {
+      const text = read(page);
+      for (const pattern of GH541_LANE_ONLY_PEAK_OVERCLAIMS) {
+        expect(text, `${page}: ${pattern}`).not.toMatch(pattern);
+      }
+    }
+  });
+
+  test("retired probe and adopter-credential claims are absent", () => {
+    expect(read("doc/spec/features/feature-harness-adapters.md")).not.toContain(
+      "keep the delivered minimal declaration",
+    );
+    expect(read("doc/guides/onboarding-existing-project.md")).not.toContain("GITHUB_API_TOKEN");
+    expect(read("doc/templates/blueprints/pr-instructions--github-mcp.md")).not.toContain(
+      "GITHUB_API_TOKEN",
+    );
+    expect(read("doc/spec/features/feature-cli-entrypoint.md")).not.toContain(
+      "Its single verb takes exactly one positional work-item reference and the one `--check` value flag",
+    );
+  });
+
+  test("the lockstep five-package minor changeset records rollback plan and GITHUB_TOKEN migration", () => {
+    const path = ".changeset/gh-541-landing-tail-resync-lane-env-peak-policy-minor.md";
+    expect(existsSync(join(ROOT, path)), path).toBe(true);
+    const text = read(path);
+    for (const pkg of [
+      "@delivery-os/core",
+      "@delivery-os/adapters",
+      "@delivery-os/cli",
+      "@delivery-os/mcp",
+      "@delivery-os/opencode",
+    ]) {
+      expect(text, pkg).toContain(`"${pkg}": minor`);
+    }
+    const normalized = flatDocText(text);
+    expect(normalized).toContain('trigger: "open-sync"');
+    expect(normalized).toContain("Rollback plan");
+    expect(normalized).toContain("Set `GITHUB_TOKEN` instead of `GITHUB_API_TOKEN`");
+    expect(normalized).toContain("github-read");
+  });
+});
+
 const expectGh571DocPhrases = (
   page: string,
   required: readonly string[],
@@ -5848,6 +6249,437 @@ describe("GH-571 TC-DOCREC-006 the current truth states the per-child-step provi
       "the string `'120000'` is refused at the schema layer as `config.value.invalid` without a leaf key",
       "`tests/checks/doc-conformance.test.ts` (AC-06) — the GH-571 statements on the dispatch engine, configuration layer and doctor pages and this test spec.",
     ]);
+  });
+});
+
+/**
+ * GH-568 TC-12 — the sixteen reconciled spec pages, seven command references
+ * and the CEO merge rule state the held-landing budget, evaluated head,
+ * PR-tail bounded CI and budget wait, eligibility and concrete records,
+ * classifier derivation, caps and cache, provider evidence read, held
+ * projections and naming scope, waiver policy, command-path wake authority,
+ * record routing and window listing exactly as declared; the minor changeset
+ * names the changed packages. This expectation is authored in PH-06 before the
+ * doc-syncer phase edits the pages.
+ */
+type Gh568Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH568_SPEC_PAGES = [
+  "doc/spec/features/feature-merge-verify-deploy.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-board.md",
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-retro-pipeline.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-coordinator-supervision.md",
+  "doc/spec/features/feature-autonomous-delivery.md",
+  "doc/spec/features/feature-loop-supervision.md",
+  "doc/spec/features/feature-event-taxonomy.md",
+  "doc/spec/features/feature-provider-client-seeds.md",
+  "doc/spec/features/feature-blockers.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-dispatch-engine.md",
+] as const;
+
+const GH568_COMMAND_PAGES = [
+  "doc/planning/oss-tooling/milestones/m1/commands/merge.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/lanes.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+  "doc/planning/oss-tooling/milestones/m2/commands/board.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+  "doc/planning/oss-tooling/milestones/m4/commands/push.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md",
+] as const;
+
+const GH568_CEO_PAGE = ".opencode/agents/ceo.md" as const;
+const GH568_CHANGESET = ".changeset/gh-568-held-landing-budget-minor.md" as const;
+const GH568_CHANGED_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+] as const;
+
+const GH568_ROWS: readonly Gh568Row[] = [
+  {
+    page: "doc/spec/features/feature-merge-verify-deploy.md",
+    required: [
+      "merge.held-landing-budget",
+      "1800 seconds",
+      "evaluated head",
+      "sourceHeadSha",
+      "PR-tail",
+      "delivery.merge.held-landing.v1",
+      "merge.held-landing:",
+      "unavailable-own",
+      "episode-level flaky",
+      "rerunPassedChecks",
+      "MERGE_EVIDENCE_MAX_REQUESTS",
+      "HELD_EVIDENCE_REFRESH_MS",
+      "300000",
+      "jaiship merge <ref> --waive ci-green",
+      "merge.waiver-unauthorized",
+      "fix-ticket-listing-unsupported",
+      "dry-run",
+      "checks",
+      "failureClass",
+      "fixTicket",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    required: [
+      "merge.held-landing-budget",
+      "evaluated head",
+      "heldSince",
+      "delivery.merge.held-landing.v1",
+      "workflow-start:",
+      "HELD_EVIDENCE_REFRESH_MS",
+      "300000",
+      "q-held-<changeRef>-<headSha12>",
+      "decision-needed",
+      "resume lane with CI result",
+      "waive with fix ticket as reference",
+      "wait for named fix",
+      "battery",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-board.md",
+    required: [
+      "HELD",
+      "wakeQuestionId",
+      "heldSince",
+      "failureClass",
+      "queue entry",
+      "lease-held",
+      "lanes",
+      "heldLandings",
+      "heldLandingsOmitted",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-scheduling-engine.md",
+    required: [
+      "merge.held-landing-budget",
+      "1800 seconds",
+      "evaluated head",
+      "write-capable command path",
+      "no supervisor",
+      "held landing",
+      "retro report --level window",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-retro-pipeline.md",
+    required: [
+      "retro report --level window",
+      "heldLandings",
+      "heldLandingsOmitted",
+      "RETRO_MAX_HELD_EPISODES",
+      "100",
+      "merge.held-landing:",
+      "held-landings:unreadable",
+      "owning story",
+      "nowMs minus heldSince",
+      "cleared-record ageMs",
+      "wakeQuestionId",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      "merge.held-landing",
+      "merge.held-landing:",
+      "delivery.merge.held-landing.v1",
+      "63",
+      "15",
+      "change shard",
+      "delivery.merge.waiver.v1",
+      "checks",
+      "failureClass",
+      "fixTicket",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: [
+      "merge.waiver-unauthorized",
+      "own-failure-class",
+      "fix-ticket-required",
+      "reason-required",
+      "fix-ticket-listing-unsupported",
+      "no new error row",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: ["merge.held-landing-budget", "1800", "135", "config.value.invalid"],
+  },
+  {
+    page: "doc/spec/features/feature-coordinator-supervision.md",
+    required: [
+      "write-capable command path",
+      "no supervisor",
+      "no coordinator tick",
+      "no loop cycle",
+      "no coordinator.wake",
+      "no lane-session resume",
+      "TDR-0056 C-8",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-autonomous-delivery.md",
+    required: [
+      "write-capable command path",
+      "PR-tail",
+      "merge.held-landing-budget",
+      "q-held-<changeRef>-<headSha12>",
+      "no supervisor",
+      "Mode A",
+      "jaiship status",
+      "board ASKS",
+      "lane brief",
+      "blockers list",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-loop-supervision.md",
+    required: [
+      "no loop-cycle question publication",
+      "no supervisor",
+      "write-capable command path",
+      "does not evaluate",
+      "TDR-0056 C-8",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-event-taxonomy.md",
+    required: [
+      "merge.held-landing",
+      "delivery.merge.held-landing.v1",
+      "merge.held-landing:",
+      "63",
+      "15",
+      "change shard",
+      "delivery.merge.waiver.v1",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-provider-client-seeds.md",
+    required: [
+      "readWorkflowRunEvidence",
+      "workflow-run",
+      "attempt",
+      "MERGE_EVIDENCE_MAX_REQUESTS",
+      "16",
+      "MERGE_EVIDENCE_WORKFLOW_REQUEST_BUDGET",
+      "9",
+      "MERGE_EVIDENCE_WORKFLOW_RUN_LIMIT",
+      "MERGE_EVIDENCE_ATTEMPT_LIMIT",
+      "workflow-start:",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-blockers.md",
+    required: [
+      "q-held-<changeRef>-<headSha12>",
+      "decision-needed",
+      "audience owner",
+      "resume lane with CI result",
+      "waive with fix ticket as reference",
+      "wait for named fix",
+      "blockers list",
+      "status typed-questions",
+      "board ASKS",
+      "lane brief",
+      "held-question producer",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      "workflow next",
+      "pr completion",
+      "evaluator",
+      "held landing",
+      "write-capable command path",
+      "no loop-cycle question publication",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "PR-tail",
+      "evaluated head",
+      "sourceHeadSha",
+      "lane.ci-wait",
+      "merge.held-landing-budget",
+      "bounded CI wait",
+      "budget wait",
+      "same invocation",
+      "no supervisor",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/merge.md",
+    required: [
+      "--waive ci-green",
+      "--waived-by",
+      "--waive-reason",
+      "--waive-fix-ticket",
+      "merge.held-landing-budget",
+      "held landing",
+      "dry-run",
+      "fix-ticket-listing-unsupported",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/lanes.md",
+    required: [
+      "lanes show",
+      "state held",
+      "held block",
+      "wakeQuestionId",
+      "queue entry",
+      "lease-held",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+    required: [
+      "retro report --level window",
+      "retro collect --level window",
+      "heldLandings",
+      "heldLandingsOmitted",
+      "RETRO_MAX_HELD_EPISODES",
+      "owning story",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m2/commands/board.md",
+    required: ["HELD", "ASKS", "wakeQuestionId", "heldSince", "failureClass"],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md",
+    required: [
+      "workflow next",
+      "pr completion",
+      "evaluator",
+      "held landing",
+      "q-held-<changeRef>-<headSha12>",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m4/commands/push.md",
+    required: [
+      "PR-tail",
+      "lane.ci-wait",
+      "merge.held-landing-budget",
+      "bounded CI wait",
+      "budget wait",
+      "no supervisor",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md",
+    required: [
+      "verify gates",
+      "held landing",
+      "q-held-<changeRef>-<headSha12>",
+      "decision-needed",
+      "resume lane with CI result",
+      "waive with fix ticket as reference",
+      "wait for named fix",
+    ],
+  },
+  {
+    page: GH568_CEO_PAGE,
+    required: [
+      "merge.held-landing-budget",
+      "1800 seconds",
+      "q-held-<ref>-<headSha12>",
+      "decision-needed",
+      "resume lane with CI result",
+      "waive with fix ticket as reference",
+      "wait for named fix",
+      "jaiship merge <ref> --waive ci-green",
+      "--waive-fix-ticket",
+      "merge.waiver-unauthorized",
+      "fix-ticket-listing-unsupported",
+      "dry-run",
+      "supervisor or loop cycle",
+    ],
+  },
+];
+
+export const gh568Violations = (
+  rows: readonly Gh568Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH568_SPEC_PAGES, ...GH568_COMMAND_PAGES, GH568_CEO_PAGE].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push(
+      "GH-568 page set is not the declared sixteen spec pages, seven command references and CEO rule",
+    );
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    for (const phrase of row.required) {
+      if (!text.includes(phrase)) failures.push(`${row.page}: missing required phrase: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-568 TC-12 the reconciled pages and changeset state the held-landing contract", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the declared pages carry every required phrase", () => {
+    expect(gh568Violations(GH568_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh568Violations(GH568_ROWS.slice(0, -1), pageText).join("\n")).toContain(
+      "is not the declared sixteen spec pages, seven command references and CEO rule",
+    );
+    const failures: string[] = [];
+    for (const row of GH568_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? original.split(phrase).join("") : pageText(page);
+        const found = gh568Violations(GH568_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the GH-568 changeset names the changed packages with a minor release", () => {
+    const text = read(GH568_CHANGESET);
+    for (const packageName of GH568_CHANGED_PACKAGES) {
+      expect(text).toContain(`"${packageName}": minor`);
+    }
   });
 });
 

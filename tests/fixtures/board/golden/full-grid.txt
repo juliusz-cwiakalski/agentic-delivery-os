@@ -4,6 +4,7 @@ delivery-a-1a2b3c4d  GH-7010  state=delivering  phase=delivery  holder=principal
 delivery-a-1a2b3c4d  GH-7011  state=failed  phase=phase-unrecorded  holder=null
 delivery-b-5e6f7a8b  GH-7110  state=delivering  phase=delivery  holder=principal-a
 delivery-b-5e6f7a8b  GH-7111  state=failed  phase=phase-unrecorded  holder=null
+HELD
 GATES
 delivery-a-1a2b3c4d  GH-7002:waiver  waiver  GH-7002  age=30h  sla=escalated  default=null  waivedBy=principal-w  owner=principal-w  cond=waiver:escalated
 delivery-a-1a2b3c4d  GH-7001:owner-review  owner-review  GH-7001  age=26h  sla=escalated  default=null  waivedBy=null  owner=owner  cond=owner-review:escalated

@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-BLOCKERS
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-13
+last_updated: 2026-12-17
 owners: ["engineering"]
 service: delivery-os
 summary: "The typed blocker and question channel with its two arms: the lane arm's closed four-type question vocabulary with one answer channel per type, the `owner` | `coordinator` audience and the delegation policy-as-data confused-deputy guard, the layered credential guard (registered-secret-value refusal on every content path including lane/ref identifiers, the variable-name shape on credential-missing question text, no pattern layer per TDR-0012), the append-only question and answer intent records with derived open/answered closure, the recorded `laneResume` projection (boundary-note, attach-continue, or the resume-prompt-reentry fallback with its prefill cost) conditioned on the adapter resume-injection capability, the deliberate `applied: false` v0 posture, the single shared ranking consumed by the blockers list, the digest `typed-questions` section, the brief blocker-questions anchor, the board `ASKS` section, the bounded deterministic `blockers list`/`answer`/`publish` surface and its exit matrix, and the four-row `blockers` error family; and the change arm's six verbs over the tool-written change-folder open-items store (typed blocker, question, owner gate and decision items written only through the one write transaction), the `sync` verb that materializes each applicable unmet owner-signable add-on as one typed owner gate under the one pure owner add-on rule, and the `answer --flag` signature that makes it met, with the arm named in every payload and the two stores never conflated."
 links:
-  related_changes: ["GH-230", "GH-238", "GH-242", "GH-239", "GH-241", "GH-297", "GH-298", "GH-410", "GH-434", "GH-458", "GH-517"]
+  related_changes: ["GH-230", "GH-238", "GH-242", "GH-239", "GH-241", "GH-297", "GH-298", "GH-410", "GH-434", "GH-458", "GH-517", "GH-568"]
   related_decisions: ["ADR-0003", "TDR-0012"]
   contracts:
     - "packages/core/src/contracts/blockers.ts"
@@ -138,6 +138,30 @@ One pure ranking produces the order for every attention surface.
 The declared pickup predicate is payload-determinable: an open question carrying `rank: 1` and `audience: "coordinator"` at the head of the digest ranking is the coordinator pickup signal. The channel only makes the predicate determinable; it wakes nothing and starts no iteration.
 
 **Coordination supervision as the enforcement arm (GH-241).** Coordinator supervision consumes this channel as its enforcement arm: it performs one verified ledger read per collection cycle, applies the delivered `isCoordinatorPickup` predicate strictly (rank 1, open — an absent `status` counts as open — and `coordinator` audience), and wakes the coordinator within one collection cycle. Exactly one durable wake record per question lifetime is appended on a successful wake; `already-woken`, `answered-before-wake`, `delivery-failed`, and `no-pickup` are tick results that append nothing, so a retry cannot duplicate a record. Restart exhaustion publishes exactly one owner-audience `decision-needed` question with `lane` `coordinator`, `ref` `<coordinatorId>#<budgetEpochId>`, and the durable `historyRef` on the question payload itself, and the digest and brief keep a reserved render-first slot for it. The coordinator consumes the delivered question vocabulary, ranking, audience routing, and command grammar without adding a question type, rank rule, or command.
+
+### Held-landing wake question
+
+The held-landing evaluator is the deterministic held-question producer in the
+channel: when a red pull request reaches `merge.held-landing-budget`, its pure
+evaluator pass appends one typed question record directly to the blocker ledger
+under the deterministic id `q-held-<changeRef>-<headSha12>`. The question has
+type `decision-needed`, audience `owner`, lane and ref set to the change ref,
+and options exactly `resume lane with CI result`, `waive with fix ticket as reference`, and `wait for named fix`; the question text is bounded to 120
+characters naming the failure class and a bounded check summary while the full
+bounded failing-checks list stays on the `merge.held-landing` record. The
+producer runs from delivered write-capable command paths only, requires no
+supervisor, coordinator tick or loop cycle, and never writes from a read-only
+command. A duplicate append with the same deterministic id is refused and
+treated as success, so the wake lands once and the held record carries the
+question reference.
+
+The open question ranks through the shared ordering and surfaces on the
+blocker surfaces: `blockers list`, the status typed-questions section,
+`jaiship status`, the board ASKS section, and the lane brief. No surface invents
+a held-landing question; each reads the same verified ledger record. The
+coordination-supervision pickup predicate stays coordinator-audience-only, so
+this owner-audience question is consumed by the merge authority of its delivery
+mode rather than by a coordinator wake.
 
 ### List surface
 

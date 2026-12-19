@@ -81,9 +81,9 @@ describe("TC-ACTION-017 the actions surface beside the asks", () => {
       const human = await board.run([], { json: false });
       const labels = human.stdout
         .split("\n")
-        .filter((line) => /^(LANES|GATES|ASKS|ACTIONS|PARKED)/u.test(line))
+        .filter((line) => /^(LANES|HELD|GATES|ASKS|ACTIONS|PARKED)/u.test(line))
         .map((line) => line.split(" ")[0]);
-      expect(labels).toEqual(["LANES", "GATES", "ASKS", "ACTIONS", "PARKED"]);
+      expect(labels).toEqual(["LANES", "HELD", "GATES", "ASKS", "ACTIONS", "PARKED"]);
       expect(human.stdout).toContain("aging=escalated");
     } finally {
       board.cleanup();

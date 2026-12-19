@@ -98,8 +98,9 @@ process in a single review.
 
 The baseline for the delivery conversation, and nothing here waits for an owner answer.
 
-The order of record of every pending ticket is `../../oss-tooling/delivery-master-plan.md`:
-this epic is its line A, from A3 to A10, and T7 and T8 are in its line B.
+The order of record of every pending ticket of M3 to M7 is
+`../../oss-tooling/delivery-master-plan.md` (second edition, 2026-12-18): of this epic, #439 is
+the first ticket of its line A, and #442 and #443 are in its pool.
 
 - **One ticket, one pull request:** T0 #441, T1 #434, T2 #435, T3 #436, T4 #437, then the pilot,
   then T5 #438. T6 #439 after T2; T7 #442 after T6; T8 #443 after T5. T6 to T8 are separable and
@@ -117,8 +118,9 @@ this epic is its line A, from A3 to A10, and T7 and T8 are in its line B.
   the live CI, pull-request and lifecycle state, and reads #445 and the open prerequisites then.
   This document makes no claim about their state at the time of delivery. The sequencing notes of
   #407 and #391 stand as recorded, and #405 is absorbed by T6. The order of record of every
-  pending ticket of M3 to M6, with its kickoff and resume prompt, is
-  `../../oss-tooling/delivery-master-plan.md`; this epic is its line A.
+  pending ticket of M3 to M7, with its kickoff and resume prompt, is
+  `../../oss-tooling/delivery-master-plan.md` (second edition, 2026-12-18), which places the
+  open tickets of this epic.
 - **Tracker placement is settled:** the epic and its nine tickets are in M6, Efficient change
   delivery. The delivery conversation verifies their sequencing and readiness live before
   starting the first lane.

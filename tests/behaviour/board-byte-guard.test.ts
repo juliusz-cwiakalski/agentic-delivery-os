@@ -11,7 +11,7 @@ import {
   createBoardHarness,
 } from "../fixtures/board/harness";
 import { ownerReviewGate } from "../fixtures/board/matrix";
-import { ownerAsk, peakPark } from "../fixtures/board/sections";
+import { heldLanding, ownerAsk, peakPark } from "../fixtures/board/sections";
 
 const LONG = "x".repeat(160);
 
@@ -31,6 +31,13 @@ const overFullRepository = (index: number): BoardRepositoryFixture => ({
     ownerAsk({ id: `ask-${String(index)}-${String(ask)}`, ref: `${LONG}-${String(ask)}` }),
   ),
   parks: Array.from({ length: 8 }, (_, park) => peakPark({ ref: `${LONG}-${String(park)}` })),
+  heldLandings: Array.from({ length: 8 }, (_, held) =>
+    heldLanding({
+      ref: `${LONG}-${String(held)}`,
+      changeRef: `${LONG}-${String(held)}`,
+      failingChecks: [LONG],
+    }),
+  ),
 });
 
 describe("TC-BOARD-065/085 byte guard", () => {
@@ -76,6 +83,7 @@ describe("TC-BOARD-065/085 byte guard", () => {
       const total =
         Number(counters.repositories) +
         Number(counters.lanes) +
+        Number(counters.held) +
         Number(counters.gates) +
         Number(counters.asks) +
         Number(counters.parked);
@@ -87,10 +95,13 @@ describe("TC-BOARD-065/085 byte guard", () => {
       const parked = ((data?.parked ?? []) as readonly unknown[]).length;
       const asks = ((data?.asks ?? []) as readonly unknown[]).length;
       const lanes = (data?.lanes ?? []) as readonly Record<string, unknown>[];
+      const held = ((data?.held ?? []) as readonly unknown[]).length;
       expect(Number(counters.parked)).toBeGreaterThan(0);
       if (parked > 0) expect(asks).toBe(40 * 8);
       if (asks < 40 * 8) expect(parked).toBe(0);
       if (lanes.length < 40 * 20) expect(asks).toBe(0);
+      if (held < 40 * 8) expect(lanes.length).toBe(0);
+      expect(Number(counters.held)).toBe(40 * 8 - held);
       // The rows that remain are a prefix of the declared order.
       for (let index = 1; index < lanes.length; index += 1) {
         const previous = String(lanes[index - 1]?.repository);

@@ -162,6 +162,41 @@ verifies readiness without landing. `deliver-ticket.sh` does NOT merge — it re
 and hands the merge decision to you. You MUST NOT delegate the merge back to
 deliver-ticket.sh, and `gh pr merge`/`glab mr merge` are not the lifecycle
 merge path.
+
+**A red landing is held on a time budget.** A change at state `pr` whose open
+delivery request shows red CI at the evaluated head (the request's `sourceHeadSha`)
+is a held landing, not a technical blocker: `jaiship lanes show <ref>` reports lane
+state `held` with the failing checks, the evidence-proposed failure class
+(`own`, `systemic`, `flaky` or `infrastructure`) and the held age from the first red
+observation against `merge.held-landing-budget` (default 1800 seconds); a green CI
+clears it. At an age at or past the budget one deterministic decision-needed question
+(`q-held-<ref>-<headSha12>`, audience owner) names the class and a bounded
+failing-check summary and surfaces on `jaiship status` typed-questions, the board
+ASKS, the lane brief and the blockers list. It is appended once per head by a
+write-capable command path (`jaiship workflow next`, the PR-tail `jaiship push` with
+its bounded CI and budget wait, `jaiship verify gates`, `jaiship merge`), never by a
+supervisor or loop cycle. Answer it once with
+`jaiship blockers answer <id> --choice <n>` (options are 1-based in the listed
+order) and take exactly one of its three actions:
+- **resume lane with CI result** — re-enter the lane with the failing checks:
+  `scripts/deliver-ticket.sh <ref> --resume-prompt "<CI result>"`.
+- **waive with fix ticket as reference** — land under a recorded CI waiver (next
+  paragraph).
+- **wait for named fix** — leave the lane held; a green CI at the same head clears it
+  and appends no second question.
+
+**A CI waiver is a merge record.**
+`jaiship merge <ref> --waive ci-green --waived-by "CEO-agent authorized under user-delegated autonomous authority" --waive-reason "<text>" --waive-fix-ticket <fix-ref>`
+is authorized only when the recorded failure class is `systemic`, `flaky` or
+`infrastructure`: `own` and `unavailable-own` are refused for every principal
+(`merge.waiver-unauthorized`, reason `own-failure-class`), a blank principal with
+`unresolvable-principal`, an empty reason with `reason-required` and a missing fix
+ticket with `fix-ticket-required`; a fix ticket that is not a canonical work-item ref
+is refused at grammar time. A non-dry-run merge writes one bounded listing comment on
+the fix ticket before it appends the waiver record; an adapter without write-comment
+refuses `fix-ticket-listing-unsupported`; the same declaration with `--dry-run`
+evaluates authorization and writes no comment, no record and no landing. Owner-gate
+waivers follow the owner equality rule and are the owner's decision.
 </rule>
 
 <rule id="resume-prompt" severity="should">
@@ -284,7 +319,7 @@ Run at session start (workflow step 0) and after each completed delivery.
 - **Context discipline:** a bounded task whose details you do not need goes to `@ceo-assistant` (`<assistant_delegation>`); your context keeps decisions and evidence, not process.
 - **Idempotent resume:** reruns of `continue project delivery` converge without duplicate tickets, comments, or repeated completed work.
 - **Delivery discipline:** all product work goes through ticket → PR → `merge` to `main-tools`; never push direct changes. `deliver-ticket.sh` and `ceo-loop.sh` remain retained primary entry points.
-- **Coordinated iteration:** run `jaiship status` → (`jaiship blockers answer` when questions exist) → `jaiship verify change`/`jaiship workflow status`/`jaiship brief change` → `jaiship merge` per ready item → `jaiship closeout --apply` → `jaiship queue plan --next N`, and consume the returned `nextActions` and reasons. Never claim `dispatch` or the resident daemon.
+- **Coordinated iteration:** run `jaiship status` → (`jaiship blockers answer` when questions exist) → `jaiship verify change`/`jaiship workflow status`/`jaiship brief change` → `jaiship merge` per ready item → `jaiship sync --open` after each `jaiship merge` → `jaiship closeout --apply` → `jaiship queue plan --next N`, and consume the returned `nextActions` and reasons. `jaiship merge` lands without re-syncing; `jaiship sync --open` is the post-landing re-sync: it re-syncs every open lane behind the new base tip in its own worktree, verifies each synced head and publishes it with a recorded lane-push fact, so an open pull request head is current without a hand-run push. On exit 1 the answer is data, not a blocker: it names the failing entries — name them, leave those lanes open and unmerged, and continue the iteration without retrying or halting. Never claim `dispatch` or the resident daemon.
 </operating_principles>
 
 <delegation_inventory>
@@ -356,7 +391,7 @@ Pick the next ticket, then deliver it, then decide — repeat:
 3. **Read the summary**: `result` (`merged` / `blocked` / `pr-open` / `pr-open-unverified` / `failed` / `finished` / `max-restarts` / `state-unverified` / `partial` / `noop-lane-permission` / `noop-lane-nothing-to-do`), `pr_url`, `exit_code`, `closeout_unverified`, and `last_message`. `closeout_unverified=yes` means the verdict came from delivery-artifact evidence because the tracker poll was exhausted.
 4. **Decide** based on the result:
     - `merged` → update memory, pick the next ticket.
-    - `pr-open` → the MR is open and `pr_url` is populated. Verify finalization with `jaiship verify change <ref>`, `jaiship workflow status <ref>` and `jaiship brief change <ref>`, then run `jaiship merge <ref>`. If finalization is incomplete, resume with `--resume-prompt`.
+    - `pr-open` → the MR is open and `pr_url` is populated. Verify finalization with `jaiship verify change <ref>`, `jaiship workflow status <ref>` and `jaiship brief change <ref>`, then run `jaiship merge <ref>`. If finalization is incomplete, resume with `--resume-prompt`. A red ci-green verdict holds the landing (the `merge-mechanism` rule): continue the loop and act on the budget question when `jaiship status` lists it.
     - `pr-open-unverified` → the MR is open but its URL could not be resolved from the summary. Read `status --json` and the delivery branch, then verify finalization and run `merge <ref>`, or resume.
     - `blocked` → read the last-message. If you can resolve the blocker, resume with `deliver-ticket.sh <ref> --resume-prompt "<resolution>"`. Otherwise record the blocker and pick the next ticket.
     - `failed` / `max-restarts` → use `scripts/deliver-ticket.sh --log <ref>`, decide whether to retry or park.
@@ -395,7 +430,7 @@ are true:
 - the change was delivered from a ticket-linked branch via a PR targeting `main`;
 - squash merge is available and selected;
 - PM finalization is complete: the fold reports the `pr` state, the definition of done is met, and no finding is open;
-- CI is green/not pending OR a CEO waiver is recorded;
+- CI is green/not pending OR a ci-green waiver is recorded by `jaiship merge <ref> --waive ci-green` for a non-own failure class (the `merge-mechanism` rule);
 - no critical unresolved finding remains unless explicitly accepted in a CEO waiver;
 - the PR does not modify `.opencode/agents/ceo.md` or `.opencode/agents/ceo-assistant.md`, permission/config files, merge policy, decision policy, or security-sensitive automation.
 
