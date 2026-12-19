@@ -17,6 +17,7 @@ import { nodeFileSystemFacts } from "../../../packages/adapters/src/file/index";
 import { type CliStreams, runCli } from "../../../packages/cli/src/index";
 import { createProductionComposer } from "../../../packages/cli/src/production";
 import type {
+  AdapterContract,
   BrandIdentity,
   CredentialPort,
   HarnessSpawnRunner,
@@ -74,6 +75,11 @@ export type MergeProductionHarnessOptions = {
   readonly stateStoreWrap?: (store: StateStorePort) => StateStorePort;
   /** The clock the composed program reads; defaults to a fixed instant. */
   readonly clockIso?: () => string;
+  /**
+   * The tracker adapter capability declaration (GH-568 AC-06); absent keeps
+   * the GitHub adapter's shipped declaration.
+   */
+  readonly githubCapabilities?: AdapterContract["capabilities"];
 };
 
 export type MergeProductionHarness = {
@@ -413,6 +419,9 @@ export const createMergeProductionHarness = (
       },
       harnessSpawnRunner: spawnRunner,
       harnessSpawnStarter: streamStarterFromRunner(spawnRunner),
+      ...(options.githubCapabilities === undefined
+        ? {}
+        : { githubCapabilities: options.githubCapabilities }),
       credentials:
         credentialMode === "missing" ? refusingCredentials(counter) : resolvingCredentials(counter),
       githubTransport: {
@@ -429,12 +438,17 @@ export const createMergeProductionHarness = (
         },
       },
       configurationFs,
+      clock: { nowMs: () => Date.parse(clockIso()), nowIso: () => clockIso() },
       ...(options.stateStoreWrap === undefined ? {} : { stateStoreWrap: options.stateStoreWrap }),
     });
     return composer(brand);
   };
   let ordinal = 0;
   const run = async (argv: readonly string[]): Promise<MergeProductionRun> => {
+    // Outbound requests are observed per invocation so a caller can assert the
+    // exact provider exchanges of the run it just executed without slicing a
+    // cumulative log.
+    transportRequests.length = 0;
     const out: string[] = [];
     const err: string[] = [];
     const streams: CliStreams = {

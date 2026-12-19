@@ -14,6 +14,7 @@ import { type CliDependencies, runCli } from "../../../packages/cli/src/index";
 import type {
   BoardActionFact,
   BoardAskFact,
+  BoardHeldFact,
   BoardLaneFact,
   BoardOwnerHold,
   BoardParkedFact,
@@ -98,6 +99,9 @@ export type BoardRepositoryFixture = {
   /** The open actions read from the repository's own registry (GH-287). */
   readonly actions?: readonly BoardActionFact[];
   readonly actionsSource?: "available" | "unavailable";
+  /** Current held-landing facts (GH-568). */
+  readonly heldLandings?: readonly BoardHeldFact[];
+  readonly held?: readonly BoardHeldFact[];
 };
 
 export type BoardRun = {
@@ -233,6 +237,8 @@ export const createBoardHarness = (options: BoardHarnessOptions = {}): BoardHarn
         asks,
         ...(fixture?.actions === undefined ? {} : { actions: fixture.actions }),
         ...(fixture?.actionsSource === undefined ? {} : { actionsSource: fixture.actionsSource }),
+        ...(fixture?.heldLandings === undefined ? {} : { heldLandings: fixture.heldLandings }),
+        ...(fixture?.held === undefined ? {} : { held: fixture.held }),
         parks: fixture?.parks ?? [],
         decisions: records,
       },
@@ -282,6 +288,8 @@ export const createBoardHarness = (options: BoardHarnessOptions = {}): BoardHarn
           asks: fixture.asks ?? [],
           ...(fixture.actions === undefined ? {} : { actions: fixture.actions }),
           ...(fixture.actionsSource === undefined ? {} : { actionsSource: fixture.actionsSource }),
+          ...(fixture.heldLandings === undefined ? {} : { heldLandings: fixture.heldLandings }),
+          ...(fixture.held === undefined ? {} : { held: fixture.held }),
           parks: fixture.parks ?? [],
           decisions: records,
         } satisfies BoardRepositoryFacts,

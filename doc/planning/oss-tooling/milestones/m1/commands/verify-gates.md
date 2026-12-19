@@ -2,7 +2,8 @@
 
 Status: Delivered M0-S9; M1-S4 (GH-225) delivered and extends the gate
 set to config-declared gates; GH-493 binds the appended single-target record
-head to the resolved request's asserted source head. Implemented contract.
+head to the resolved request's asserted source head; GH-568 adds the non-gating
+held-landing evaluator hook after the battery. Implemented contract.
 
 ## NAME
 
@@ -84,6 +85,23 @@ from `fail` with `ci-failed`; `pending` from `ci-pending` at the bound; `unknown
 from `unknown` or an unconfirmed read at the bound), so the derived labels are the
 tail's decision vocabulary, not contract tokens. `--head` adds no verdict, reason,
 or failure class.
+
+## Held landing after the battery
+
+After a full battery evaluation appends its gate-verification record — on every
+outcome — the shipped composition invokes the pure held-landing evaluator once
+as a non-gating hook; a hook failure never changes the verify gates verdict,
+output or exit. When the folded state is `pr` and an open delivery request
+exists, the evaluated head is the request's full-hex `sourceHeadSha` (the
+record's `headSha` is bound to the resolved request head or the local checkout
+head); the evaluator reads its own bounded CI evidence, records a `merge.held-landing`
+held landing episode on red, clears on green, and once `merge.held-landing-budget` elapses
+appends one owner-audience `decision-needed` question with deterministic id
+`q-held-<changeRef>-<headSha12>` and the three merge-authority options
+`resume lane with CI result`, `waive with fix ticket as reference`, and
+`wait for named fix`. An earlier-state battery with no open request records no
+held state and no wake. The pass needs no supervisor, coordinator tick or loop
+cycle and never changes the battery record or verdicts.
 
 ## ERRORS
 

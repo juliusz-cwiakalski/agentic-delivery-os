@@ -10,6 +10,10 @@ by GH-366; the contract-derived landing title and message and their refusals are
 delivered by GH-496; GH-493 delivers the definite-versus-indeterminate landing
 classification, the `--reland` operation, the transaction `deliveryRequest`
 identity, and the identity-ladder replay with the declared 20-entry fallback.
+GH-568 adds the evaluated-head held-landing episode bounded by
+`merge.held-landing-budget`, the evidence-derived CI failure class, the audited
+`merge --waive ci-green` waiver with its fix-ticket listing, and the
+deterministic budget wake question.
 Implemented contract; scenarios SC-M1-01..04.
 
 ## NAME
@@ -19,7 +23,7 @@ Implemented contract; scenarios SC-M1-01..04.
 ## SYNOPSIS
 
 ```
-<binary> merge <ref> [--dry-run] [--reland] [--waive <gate-id> --waived-by <principal>] [--waive-reason <text>]
+<binary> merge <ref> [--dry-run] [--reland] [--waive <gate-id> --waived-by <principal>] [--waive-reason <text>] [--waive-fix-ticket <ref>]
 <binary> merge --help
 <binary> merge --version
 ```
@@ -106,6 +110,27 @@ landing attempt's optional additive `deliveryRequest` provider entity id,
 written by every merged, landing-unverified and convergence-replay record; a
 record without it stays valid.
 
+A `ci-green` waiver (`--waive ci-green`) is accepted only for a classified
+non-own failure class (`systemic`, `flaky`, or `infrastructure`) with a
+resolvable principal (`--waived-by`), a non-empty `--waive-reason`, and a
+canonical fix-ticket reference (`--waive-fix-ticket`). Class `own` and the
+`unavailable-own` fallback are refused for every principal on the delivered
+`merge.waiver-unauthorized` row with reason token `own-failure-class`; missing
+or empty reason is `reason-required`, missing or blank fix ticket is
+`fix-ticket-required`, and an adapter that cannot write the fix-ticket listing
+comment refuses `fix-ticket-listing-unsupported` before recording. On success
+the fix ticket receives one bounded listing comment before the waiver record
+(`delivery.merge.waiver.v1`, with additive `checks`, `failureClass`, and
+`fixTicket` fields) is appended. A dry-run merge computes and reports the
+classification and authorization but writes no listing and no waiver record.
+
+When the merge reads a recorded `ci-green` gate-verification failure at the
+request head, the pure held-landing evaluator pass runs once for that evaluated head
+and may record a held landing bounded by `merge.held-landing-budget` (default
+`1800` seconds, `>=` at-bound, non-finite or negative refused
+`config.value.invalid`) and append the one budget wake question; the held
+landing state surfaces on the board and in `lanes show`.
+
 A recorded `merged` transaction replays `result=merged` at exit 0 with the same
 identity, no landing call, and no duplicate record. A recorded
 `landing-unverified` is terminal until provider truth: a run without `--reland`
@@ -185,9 +210,10 @@ never the abort row and never a raw port code.
 | `<ref>` | Change reference in the declared work-item-ref grammar (`^[A-Za-z][A-Za-z0-9]*-[0-9]+$`, the shared `QUEUE_REF_PATTERN`). A shape outside it refuses `input.value.rejected` at exit 1 before any read, and a digit-bearing prefix (`ABC2-12`) resolves to its work item. |
 | `--dry-run` | Evaluate the merge-applicable gate set, append one gate-verification record, and print the verdict: no waiver record, no transaction record, no git mutation, and never `result=merged` or `squash=`. A failing gate refuses `merge.gate.<gate-id>.failed` at exit 1. |
 | `--reland` | Proceed past a recorded `landing-unverified` exactly once: run the unchanged freshness envelope, probe and gate evaluation and land at most once. A recorded `merged` transaction replays with no landing; a recorded `landing-unverified` proceeds; with no recorded transaction it refuses `merge.transaction-aborted` with detail `no-landing-unverified` and performs no landing or mutation. |
-| `--waive <gate-id>` | Declare one override naming the gate. Paired with `--waived-by`: one flag without the other, or an empty value, refuses `input.value.rejected` at exit 1 before any read. |
-| `--waived-by <principal>` | The declared authorizer. A never-merge gate authorizes only the provider-resolved owner principal; an unresolvable principal never authorizes. |
-| `--waive-reason <text>` | Optional rationale, truncated to 280 characters. |
+| `--waive <gate-id>` | Declare one override naming the gate. For an owner-gate override, paired with `--waived-by`: one flag without the other, or an empty value, refuses `input.value.rejected` at exit 1 before any read. `--waive ci-green` is the gate-class waiver for a non-own CI failure; its missing or blank principal, empty reason and missing fix ticket reach authorization and refuse `merge.waiver-unauthorized`. |
+| `--waived-by <principal>` | The declared authorizer. A never-merge gate authorizes only the provider-resolved owner principal; an unresolvable principal never authorizes. A `ci-green` waiver accepts any resolvable principal for a non-own class and refuses class `own` for every principal; a missing or blank principal refuses `merge.waiver-unauthorized` with `unresolvable-principal`. |
+| `--waive-reason <text>` | Optional rationale for an owner-gate override, truncated to 280 characters; required and non-empty for a `ci-green` waiver (`reason-required`). |
+| `--waive-fix-ticket <ref>` | The canonical work-item reference of the fix ticket that tracks a waived non-own CI failure. Required for `--waive ci-green` (`fix-ticket-required`); the fix ticket receives one bounded listing comment before the waiver is recorded (`fix-ticket-listing-unsupported` when the adapter cannot write a comment). A dry run writes no listing comment and no waiver record. |
 | `--json` | Global flag: emit the machine envelope instead of the human report. |
 | `--verbose` | Global flag: add diagnostic detail to human output. |
 | `--pretty` | Global flag: indent machine output. |
@@ -195,8 +221,12 @@ never the abort row and never a raw port code.
 
 An authorized declaration is appended before any landing mutation and persists
 regardless of the final verdict. An unauthorized declaration refuses
-`merge.waiver-unauthorized` and records no waiver. A dry run reports each
-declaration's authorization verdict and never appends a waiver record.
+`merge.waiver-unauthorized` and records no waiver; for a `ci-green` waiver the
+row carries one of the four additive reason tokens `own-failure-class`,
+`reason-required`, `fix-ticket-required`, or `fix-ticket-listing-unsupported`,
+and the recorded waiver persists the additive `checks`, `failureClass`, and
+`fixTicket` fields. A dry run reports each declaration's authorization verdict
+and never appends a waiver record or writes the fix-ticket listing comment.
 
 ## OUTPUT
 
@@ -348,7 +378,11 @@ head-mismatched, or gate-set-mismatched record and a head that moved before the
 landing; its evidence carries the age, the bound, the SHAs, the set delta, and
 any probe observation. `merge.sync-required` carries the closed reason pair
 `dirty` \| `behind-unconfirmed` and instructs a sync-and-re-verify rather than an
-internal rebase. `merge.mergeability-unknown` reports that the provider has not
+internal rebase. `merge.waiver-unauthorized` covers both an owner-gate override whose authorizer
+is not authorized and a `ci-green` waiver refused for `own-failure-class`,
+`reason-required`, `fix-ticket-required`, or `fix-ticket-listing-unsupported`;
+the row's identity, projection and exit are unchanged and no new error row is
+added. `merge.mergeability-unknown` reports that the provider has not
 decided after one exact-head re-read and is retryable. `merge.owner-gate-override-without-waiver`
 names the gate and the declared override path. `merge.rebase-conflict` stays
 declared and reserved: no delivered command path emits it, and no force variant
@@ -405,8 +439,8 @@ an unreadable document forwards its own classified code
 (`config.file.malformed`, `config.value.invalid`, `config.key.unknown`,
 `config.reset.invalid`, `config.interpolation.rejected`,
 `config.secret.forbidden`, `config.path.forbidden`) instead of resolving empty
-values, and an invalid `merge.gates` or `merge.gate-freshness` value is
-`config.value.invalid`.
+values, and an invalid `merge.gates`, `merge.gate-freshness`, or
+`merge.held-landing-budget` value is `config.value.invalid`.
 
 A missing credential is `config.credential.missing` at exit 1: it is a `config`
 refusal with its declared `user-validation` projection, and `fallback.internal`

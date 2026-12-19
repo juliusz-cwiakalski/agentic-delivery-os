@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-RETRO-PIPELINE
 status: Current
 created: 2026-11-06
-last_updated: 2026-11-16
+last_updated: 2026-12-17
 owners: ["engineering"]
 service: delivery-os
 summary: "The retro evidence pipeline: the `retro collect` and `retro report` command family over an independent append-only evidence sidecar outside the delivery state store, a distinct HMAC-SHA-256 keyed chain with its own store-managed key artifact, collector-assigned trace ids and claimed collector identity, one collector fence, verified reads that flag tamper, the two-level shape-crash guard, five pipeline-truth checks, the explicit no-target collect success, the validated retro registry with three record kinds and levels R1-R6, the periodic memory-audit trigger home, the seven delivered collector sources including the spend-telemetry citation, the bounded library-only export bundle, doctor state-store visibility, deterministic zero-model-call render paths, the read-only closeout coverage consumer, and the four evidence-plane `retro` error identities (the action-registry rows are owned by Retro Action Registry)."
 links:
-  related_changes: ["GH-232", "GH-240", "GH-291", "GH-296", "GH-287"]
+  related_changes: ["GH-232", "GH-240", "GH-291", "GH-296", "GH-287", "GH-568"]
   related_decisions: ["TDR-0009", "ADR-0003", "TDR-0004", "TDR-0005"]
   contracts:
     - "packages/core/src/contracts/retro.ts"
@@ -27,7 +27,7 @@ Evidence lives in an **independent evidence sidecar**: an append-only JSONL arti
 
 The chain is a distinct keyed construction from the cryptographic keyed-hash family: HMAC-SHA-256 over the sidecar chaining key, the previous link (or the chain anchor), and canonically ordered record content. The 32-byte key is generated once at the runtime edge and persisted as `chain-key.retro.<workspace>.json`, `0600`, with its own bytes separate from the audit ledger's chain key. Every later process reads the same artifact, so verification spans processes without false breaks. A recomputed link that diverges from the stored link is a chain break naming the record position and trace id; altered records are never served as verified findings.
 
-The retro registry is a validated state-store boundary with exactly three additive record kinds: `retro.level` (levels R1-R6 declared, with trigger declarations and implementation status), `retro.run` (one validated record per collection run), and `retro.trigger` (the periodic memory-audit trigger). Levels `session`, `incident`, `window`, `project`, and `fleet` are declared but unimplemented; selecting one refuses classified with a hint naming its owning story. Only `change` (R1) is implemented.
+The retro registry is a validated state-store boundary with exactly three additive record kinds: `retro.level` (levels R1-R6 declared, with trigger declarations and implementation status), `retro.run` (one validated record per collection run), and `retro.trigger` (the periodic memory-audit trigger). Level `change` (R1) is implemented for collection and reporting. `retro report --level window` is implemented as the scoped held-landing window listing, while `retro collect --level window` and the other declared levels (`session`, `incident`, `project`, and `fleet`) remain declared but unimplemented and refuse classified with a hint naming the owning story.
 
 The feature also provides the bounded export engine surface, the doctor state-store visibility of the retro registry, and the four evidence-plane `retro` error identities; the three action-registry identities are owned by [Retro Action Registry](feature-retro-action-registry.md). The result envelope, exit projection, redaction chokepoint, and existing state identities are consumed unchanged. See [Result Contract and Error Table](feature-result-contract.md), [State Layer](feature-state-layer.md), [Command Audit Ledger](feature-audit-ledger.md), and [Doctor](feature-doctor.md).
 
@@ -163,6 +163,27 @@ Finding kinds come from the closed vocabulary `retro-note`, `collector-finding`,
 Follow-through verdicts are `verified` when the optional artifact verifier accepts the reference, `unverified` when an artifact reference is present but not verified, and `unknown` when no artifact reference exists. Entries fold only when a follow-through reader is injected; they are never invented, and an empty fold is an explicit empty array. The production composition injects the registry follow-through reader (GH-287): recorded actions fold as `verified`/`unverified`/`unknown` from the artifact oracle with registry provenance inside the entry, and no new top-level report key is added (`delivery.retro.report.v1` keeps exactly its four delivered keys).
 
 A clean run with an empty evidence fold is a verified-empty success: empty findings and follow-through, populated evidence refs where records exist, and exit 0. Findings are never fabricated to justify a run, and the render path contains zero model calls.
+
+#### Window held-landing listing
+
+`retro report --level window` is the one implemented window read: it returns the
+scoped held-landing episode listing from the verified `merge.held-landing:`
+state-store records through an injected bounded read, instead of the sidecar
+evidence fold. `retro collect --level window` keeps the owning story refusal at
+exit 1 and the collect level grammar stays `change`-only. The report's `data`
+carries `heldLandings` (bounded episode entries `ref`, `headSha`, `heldSince`,
+`ageMs`, `failureClass`, `failingChecks`, `status`, and optional
+`wakeQuestionId` when the budget wake question was appended) and
+`heldLandingsOmitted` (the count of episodes beyond the cap).
+
+Episodes are grouped by `ref`/`headSha`/`heldSince` with the newest ledger
+sequence winning, sorted by `heldSince` descending then ref ascending, and the
+listing is capped at `RETRO_MAX_HELD_EPISODES` (100) newest episodes. An open episode's age is `nowMs minus heldSince`; a cleared episode reports its
+cleared-record ageMs. A missing or unreadable held-landing read is not an
+error: the report returns empty `heldLandings` with `heldLandingsOmitted: 0`
+and the evidence reference `held-landings:unreadable`, while the report's
+`level`, `findings`, `followThrough`, and `evidenceRefs` keys remain present
+with the delivered change-report shape unchanged.
 
 ### Pipeline-truth checks
 

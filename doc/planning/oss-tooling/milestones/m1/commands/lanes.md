@@ -1,6 +1,7 @@
 # lanes(1)
 
-Status: shipped by GH-237 (M1-S17); `--watch` is accepted by GH-238 (M1-S18).
+Status: shipped by GH-237 (M1-S17); `--watch` is accepted by GH-238 (M1-S18);
+the lane-scoped held state and bounded held block are delivered by GH-568.
 
 ## NAME
 
@@ -22,8 +23,15 @@ state exits 2 with the delivered `state.*` identity.
 ## DESCRIPTION
 
 Read view over lanes: state (delivering, idle-with-reason, parked,
-merge-ready, in-review, failed), lease scope and holder, restart
-counters, resume-amplification signal. `--watch` streams bounded daemon
+merge-ready, in-review, failed, and the lane-scoped closed state held for an
+active held landing), lease scope and holder, restart counters,
+resume-amplification signal. A held-landing lane carries an optional bounded
+held block (`headSha`, `heldSince`, `ageMs`, `budgetSeconds`, `failingChecks`,
+`failureClass`, and `wakeQuestionId` when the budget wake question was
+appended); `lanes show <ref>` returns the lane's held detail. Lane state held is
+distinct from queue entry state held (produced by unmet dependencies and scheduling holds)
+and from the
+`lease-held` idle reason, which are unchanged. `--watch` streams bounded daemon
 frames when the daemon is reachable and declares degraded bounded polling
 when it is not.
 
@@ -33,8 +41,18 @@ Text: one line per lane with state and reason. Envelope `data` (schema
 `delivery.lanes.v1`): `lanes[]` (`id`, `ref`, `state`, `reason`, `lease`,
 `leaseScope`, `restarts`, `amplification`, `amplificationWarning`,
 `weightClass`, and the additive optional `leaseHolder`, `worktreePath`, `until`,
-`behind`, `seatBounds`, `seats`, and `seatVerification`), `findings[]`,
-`degraded[]`, `truncated`, `counts`.
+`behind`, `held`, `seatBounds`, `seats`, and `seatVerification`), `findings[]`,
+`degraded[]`, `truncated`, and `counts` (including `counts.held`, counting only
+lanes in state held).
+
+`held` is the additive bounded held block (GH-568) carried by a lane whose
+newest `merge.held-landing` record at the evaluated head has status held; it
+carries `headSha`, `heldSince`, `ageMs`, `budgetSeconds`, bounded
+`failingChecks`, `failureClass`, and optional `wakeQuestionId`, and is present
+only on a lane in state held. A cleared record removes both the state and the
+block. The lanes projection reads the held records and never evaluates CI or
+appends a record; queue entry state held and the `lease-held` idle reason stay
+unchanged.
 
 `behind` is the additive advisory boolean (GH-412): `true` when the lane's branch
 does not contain the base head its newest `dispatch.lane-sync` record fetched (and
@@ -135,12 +153,14 @@ $ <binary> lanes list --watch --json
 `lanes list` and `lanes show <ref>` fold queue entries, leases, parks, and the
 economics view. Lane identity is the canonical work-item ref. The closed state
 set is `delivering`, `idle-with-reason`, `parked`, `merge-ready`, `in-review`,
-`failed`; an idle reason is a declared token, and a parked reason is
-`parked:<cause>` over the closed cause set. Each lane carries its lease holder
+`failed`, `held`; an idle reason is a declared token (including `lease-held`),
+and a parked reason is `parked:<cause>` over the closed cause set. The lane
+state held is the lane-scoped held-landing state and never changes the queue
+entry state held. Each lane carries its lease holder
 and scope when held, `restarts` and `amplification` from the delivered economics
 fold (`null` plus a warning when underivable), its weight class, and the additive
-optional `leaseHolder`, `worktreePath`, `until`, `behind`, `seatBounds`, `seats`,
-and `seatVerification` facts (GH-412, GH-422).
+optional `leaseHolder`, `worktreePath`, `until`, `behind`, `held`, `seatBounds`,
+`seats`, and `seatVerification` facts (GH-412, GH-422, GH-568).
 
 Machine envelope: `lanes[]`, `findings[]`, `degraded[]`, `truncated`, `counts`.
 An empty queue is an explicit observed-empty with counts. `show` returns one

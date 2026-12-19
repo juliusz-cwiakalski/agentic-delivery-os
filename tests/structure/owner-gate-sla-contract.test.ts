@@ -12,7 +12,9 @@ import {
   BOARD_COLLECTOR_ERROR_PREFIX,
   BOARD_COLLECTOR_ERROR_SUFFIX,
   BOARD_COLLECTOR_IDS,
+  BOARD_HELD_SECTION_LABEL,
   BOARD_HUMAN_SECTION_CAPS,
+  BOARD_MAX_HELD,
   BOARD_LANE_PHASE_UNKNOWN_REASONS,
   BOARD_LANE_STATES,
   BOARD_MAX_ASKS,
@@ -240,8 +242,11 @@ describe("TC-SLA-001 policy contract data pinned", () => {
     expect(BOARD_MAX_UNTIL_CHARS).toBe(40);
     expect(BOARD_MAX_HUMAN_LINE_BYTES).toBe(400);
     // GH-287 adds the fifth section's human cap beside the delivered four.
+    expect(BOARD_HELD_SECTION_LABEL).toBe("HELD");
+    expect(BOARD_MAX_HELD).toBe(8);
     expect({ ...BOARD_HUMAN_SECTION_CAPS }).toEqual({
       lanes: 6,
+      held: 4,
       gates: 6,
       asks: 4,
       actions: 6,

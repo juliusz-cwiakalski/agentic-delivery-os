@@ -28,7 +28,8 @@
       "delivering": 1,
       "idle": 0,
       "parked": 0,
-      "failed": 0
+      "failed": 0,
+      "held": 0
     },
     "peakEnforcement": {
       "mode": "iteration-start-gating",

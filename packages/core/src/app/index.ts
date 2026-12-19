@@ -7,6 +7,25 @@
 export type AppPlaceholder = { readonly __tier: "app" };
 
 export {
+  deriveCiFailureEvidence,
+  evaluateHeldLanding,
+  failingChecksOfPage,
+  isGreenCheckRunPage,
+  type HeldLandingAppendResult,
+  type HeldLandingCheckRunPage,
+  type HeldLandingCheckRunsRead,
+  type HeldLandingEvaluationInput,
+  type HeldLandingEvaluationOutcome,
+  type HeldLandingEvaluationPorts,
+  type HeldLandingEvaluationResult,
+  type HeldLandingEvidenceDerivation,
+  type HeldLandingOpenRequest,
+  type HeldLandingOpenRequestsRead,
+  type HeldLandingRecordsRead,
+  type HeldLandingWorkflowEvidenceRead,
+} from "./merge-held-landing.js";
+
+export {
   type ControlHandlerResult,
   type ControlServer,
   type ControlServerHandlers,

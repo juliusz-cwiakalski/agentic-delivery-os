@@ -216,7 +216,7 @@ describe("GH-412 R60 the production behind closures, counted", () => {
     const withLane = await lanesRuntime(counted.store, closures.lanes).readLanes();
     expect(withLane.ok).toBe(true);
     expect(familyReads).toBe(1);
-    expect(counted.counters.readRecords - readsBefore).toBeLessThanOrEqual(9);
+    expect(counted.counters.readRecords - readsBefore).toBeLessThanOrEqual(10);
 
     const empty = makeAuditStore("gh412-r60-lanes-empty");
     const countedEmpty = countStore(empty.store);
@@ -234,7 +234,7 @@ describe("GH-412 R60 the production behind closures, counted", () => {
     const withoutLane = await lanesRuntime(countedEmpty.store, closuresEmpty.lanes).readLanes();
     expect(withoutLane.ok).toBe(true);
     expect(emptyFamily).toBe(0);
-    expect(countedEmpty.counters.readRecords - emptyReadsBefore).toBeLessThanOrEqual(8);
+    expect(countedEmpty.counters.readRecords - emptyReadsBefore).toBeLessThanOrEqual(9);
   });
 
   test("dispatch status: the production worktree guard is load-bearing", async () => {

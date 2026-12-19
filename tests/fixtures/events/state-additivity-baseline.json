@@ -129,6 +129,8 @@
     "loop.ts:LOOP_STOP_RECORD_KIND": "loop.stop",
     "merge.ts:MERGE_GATE_VERIFICATION_RECORD_KIND": "merge.gate-verification",
     "merge.ts:MERGE_GATE_VERIFICATION_SCHEMA": "delivery.merge.gate-verification.v1",
+    "merge.ts:MERGE_HELD_LANDING_RECORD_KIND": "merge.held-landing",
+    "merge.ts:MERGE_HELD_LANDING_SCHEMA": "delivery.merge.held-landing.v1",
     "merge.ts:MERGE_TRANSACTION_RECORD_KIND": "merge.transaction",
     "merge.ts:MERGE_TRANSACTION_SCHEMA": "delivery.merge.transaction.v1",
     "merge.ts:MERGE_WAIVER_RECORD_KIND": "merge.waiver",
