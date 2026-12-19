@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-581"
-revision: 9
-generatedBy: "contract revise@0.1.0"
+revision: 10
+generatedBy: "contract path-sync@0.1.0"
 title: "Run the repository's static checks at delivery completion, before the review"
 kind: "feature"
 changeType: "feat"
@@ -138,7 +138,6 @@ work:
         - "tests/checks/contract-schema-examples.test.ts"
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
-        - "tests/structure/port-contract-inventory.test.ts"
         - "tests/fixtures/ports/v1-contract-inventory.json"
       steps:
         - id: "PH-01-S01"
