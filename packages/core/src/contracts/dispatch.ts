@@ -1030,6 +1030,14 @@ export type DispatchLaneSyncCause = (typeof DISPATCH_LANE_SYNC_CAUSES)[number];
 /** The whole lane-sync payload bound (DM-4, NFR-8): 1024 UTF-8 bytes. */
 export const DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES = 1024 as const;
 
+/**
+ * The additive optional open-sync trigger (GH-541 DEC-07): an engine re-sync
+ * record carries this member and omits `iteration`, so lane-owned consumption
+ * reads only records carrying `iteration`.
+ */
+export const DISPATCH_LANE_SYNC_OPEN_SYNC_TRIGGER = "open-sync" as const;
+export type DispatchLaneSyncTrigger = typeof DISPATCH_LANE_SYNC_OPEN_SYNC_TRIGGER;
+
 /** The `sync:<outcome>` evidence reference (DM-5): record outcomes only. */
 export const dispatchLaneSyncEvidenceRef = (outcome: DispatchLaneSyncRecordOutcome): string =>
   `sync:${outcome}`;
@@ -1081,6 +1089,8 @@ export type DispatchLaneSyncRecord = {
   readonly resolvedTotal?: number;
   readonly cause?: DispatchLaneSyncCause;
   readonly iteration?: number;
+  /** Present on an engine open-sync act; never together with `iteration`. */
+  readonly trigger?: DispatchLaneSyncTrigger;
   readonly attemptId?: string;
   readonly sessionId?: string;
 };

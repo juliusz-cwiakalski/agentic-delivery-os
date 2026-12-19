@@ -29,6 +29,7 @@ import {
   DISPATCH_LANE_SYNC_CAUSES,
   DISPATCH_LANE_SYNC_KEY_PREFIX,
   DISPATCH_LANE_SYNC_MAX_PAYLOAD_BYTES,
+  DISPATCH_LANE_SYNC_OPEN_SYNC_TRIGGER,
   DISPATCH_LANE_SYNC_PAYLOAD_SCHEMA,
   DISPATCH_LANE_SYNC_RECORD_KIND,
   DISPATCH_LANE_SYNC_RECORD_OUTCOMES,
@@ -910,6 +911,10 @@ export const isDispatchLaneSyncRecord = (value: unknown): value is DispatchLaneS
       value.iteration < 1)
   ) {
     return false;
+  }
+  if (value.trigger !== undefined) {
+    if (value.trigger !== DISPATCH_LANE_SYNC_OPEN_SYNC_TRIGGER) return false;
+    if (value.iteration !== undefined) return false;
   }
   if (!isOptionalNonEmptyString(value.attemptId)) return false;
   if (!isOptionalNonEmptyString(value.sessionId)) return false;

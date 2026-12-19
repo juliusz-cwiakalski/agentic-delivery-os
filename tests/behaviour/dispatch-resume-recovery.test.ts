@@ -412,3 +412,43 @@ describe("GH-549 TC-01 a consumed sync refuses fresh dispatch but admits a recor
     }
   });
 });
+
+describe("GH-541 TC-08 production dispatch rejects source env.sh resume prompts", () => {
+  test("a source env.sh prompt exits 1 input.value.rejected with zero session spawns while a control prompt reaches a spawn", async () => {
+    const harness = makeRealRepoHarness("gh541-prompt-guard");
+    try {
+      const ref = "GH-541";
+      expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+
+      const refused = await harness.run([
+        "dispatch",
+        ref,
+        "--resume-prompt",
+        "source /path/env.sh",
+        "--json",
+      ]);
+      expect(refused.exitCode).toBe(1);
+      const error = refused.envelope?.error as
+        | { readonly code?: string; readonly summary?: string }
+        | undefined;
+      expect(error?.code).toBe("input.value.rejected");
+      expect(error?.summary ?? "").toContain("source/. env.sh");
+      expect(error?.summary ?? "").toContain("lane environment");
+      expect(harness.sessionSpawns).toHaveLength(0);
+
+      const control = await harness.run([
+        "dispatch",
+        ref,
+        "--resume-prompt",
+        "review the source code in src",
+        "--json",
+      ]);
+      expect([0, 2]).toContain(control.exitCode);
+      const controlError = control.envelope?.error as { readonly code?: string } | undefined;
+      expect(controlError?.code).not.toBe("input.value.rejected");
+      expect(harness.sessionSpawns.length).toBeGreaterThan(0);
+    } finally {
+      harness.dispose();
+    }
+  });
+});
