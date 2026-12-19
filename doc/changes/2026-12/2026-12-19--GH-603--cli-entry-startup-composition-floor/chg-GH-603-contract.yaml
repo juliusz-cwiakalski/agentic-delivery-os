@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-603"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "Record CLI entry start-up breakdown, command-needs census and reachable composition floor"
 kind: "docs"
 changeType: "chore"
@@ -164,7 +164,10 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "Measured p50 numbers are host-specific and can shift under multi-lane contention, so cross-host or cross-batch comparisons could mislead.", mitigation: "Record host OS, kernel, CPU model, memory, Bun version, method and run count beside every table, run the breakdown and floor in one batch, and compare only within the same host and batch."}
+    - {id: "RSK-02", statement: "The standalone composition-floor prototype could omit a need the census missed or diverge from production composition, overstating the reachable floor.", mitigation: "Derive the prototype need set from the census, list included and excluded needs beside the floor, and name the gap to the production composer in the report and PROOF-03 notProven."}
+    - {id: "RSK-03", statement: "Change-folder measurements and risk rows are verified by manual proofs, so report content could drift without an automated check.", mitigation: "Bind each manual proof to explicit observables and predicates, verify them at readiness and review, and keep promoting the census script or report checks to CI as a separate ticket (OQ-01)."}
 notes:
   - {name: "measurement-protocol", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "Use one repeatable local method on the named delivery host: at least 20 runs per invocation, median (p50) and peak RSS where relevant, no credential or network; record host OS, kernel, CPU model, memory and Bun version plus run count and method beside every table. Stage timings cover module load, composition, command selection, argument parsing, first state call and rendering; a stage the invocation does not execute is marked not-reached with its reason. measurements.md is the only report; the census script and prototype are change-folder evidence and never imported by production code."}
   - {name: "scope-and-read-only", readBy: ["coder", "reviewer", "readiness-reviewer"], text: "The change writes only the three declared change-folder files; it never edits packages/, scripts/, tests/, schemas/, .opencode/, .github/, package.json or .changeset/ and never edits the read-only context list production.ts, entrypoint.ts, index.ts, help/prompt-required-commands.ts, tests/behaviour/entrypoint-composition.test.ts, tests/behaviour/entrypoint-help-isolation.test.ts and tests/checks/prompt-conformance.test.ts. No command behaviour or composition-root restructuring occurs. Accessibility, compatibility and migration are N/A and the lane size is S; every run is local with no credential or network."}
