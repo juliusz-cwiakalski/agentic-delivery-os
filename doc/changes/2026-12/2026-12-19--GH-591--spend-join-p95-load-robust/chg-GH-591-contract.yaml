@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-591"
-revision: 22
+revision: 23
 generatedBy: "contract revise@0.1.0"
 title: "Make TC-SPEND-011 load-robust and spend join linear per runId index"
 kind: "fix"
@@ -153,7 +153,7 @@ work:
       executor: "doc-syncer"
     - id: "PH-04"
       title: "Pin docs, add changeset and verify release"
-      goal: "The five-package minor lockstep changeset .changeset/gh-591-spend-join-linear-and-robust-p95-minor.md exists, tests/checks/doc-conformance.test.ts pins the three reconciled doc statements and the changeset shape with a GH-591 case (red on base), tests/checks/spend-join-performance.test.ts and spend-join-determinism.test.ts are green, and the aggregate ts-aggregate gate passes with the release and spec-reconciliation obligations complete."
+      goal: "The five-package minor lockstep changeset .changeset/gh-591-spend-join-linear-and-robust-p95-minor.md exists, tests/checks/doc-conformance.test.ts pins the three reconciled doc statements, the spend-join-performance test header phrases, the three pages' front matter and the changeset shape with a GH-591 case (red on base), tests/checks/spend-join-performance.test.ts and spend-join-determinism.test.ts are green, the authored decision record doc/decisions/TDR-0096-load-robust-performance-gates.md and its doc/decisions/00-index.md entry are accounted for in the change and not rewritten by implementation phases, and the aggregate ts-aggregate gate passes with the release and spec-reconciliation obligations complete."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04"]
       paths:
         - {path: ".changeset/gh-591-spend-join-linear-and-robust-p95-minor.md", edit: "add"}
@@ -164,19 +164,21 @@ work:
         - {path: "packages/core/src/domain/spend-join.ts", access: "read"}
         - {path: "tests/checks/spend-join-performance.test.ts", access: "read"}
         - {path: "tests/checks/spend-join-determinism.test.ts", access: "read"}
+        - {path: "doc/decisions/TDR-0096-load-robust-performance-gates.md", edit: "add"}
+        - "doc/decisions/00-index.md"
       steps:
         - id: "PH-04-S01"
-          action: "Add .changeset/gh-591-spend-join-linear-and-robust-p95-minor.md with front matter declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor, @delivery-os/testkit absent, and a non-empty body summarizing the event-by-runId indexed linear spend join, the load-robust TC-SPEND-011 deterministic event-examination bound plus process CPU-time p95 <= 2 s measurement with wall-clock reference, and the reconciled performance-budget docs; do not hand-edit package versions or package.json; verify with cmd-changeset."
+          action: "Add .changeset/gh-591-spend-join-linear-and-robust-p95-minor.md with front matter declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor, @delivery-os/testkit absent, and a non-empty body summarizing the event-by-runId indexed linear spend join replacing the quadratic per-record scan, the load-robust TC-SPEND-011 deterministic per-fold event-examination bound plus process CPU-time p95 <= 2 s over uninstrumented samples with wall-clock reference, and the reconciled performance-budget docs; do not hand-edit package versions or package.json; verify with cmd-changeset."
           paths:
             - {path: ".changeset/gh-591-spend-join-linear-and-robust-p95-minor.md", edit: "add"}
           verify: [{cite: "cmd-changeset"}]
         - id: "PH-04-S02"
-          action: "Extend tests/checks/doc-conformance.test.ts with a GH-591 case (TC-03) after PH-03 writes the docs: assert doc/spec/features/feature-spend.md Fold latency and bounded work, doc/spec/features/feature-cost-join.md section 5.2 and doc/spec/nonfunctional.md NFR-TOOL-003 Spend row state the event-by-runId indexed linear join, the deterministic event-examination bound and process CPU-time p95 <= 2 000 ms at 10 000 records measurement method with wall-clock p95 reference, the retained budget (p95 <= 500 ms at 1 000 and <= 2 s at 10 000) and the tests/checks/spend-join-performance.test.ts evidence path; assert .changeset/gh-591-spend-join-linear-and-robust-p95-minor.md declares exactly the five fixed packages at minor with testkit absent and a non-empty body, including negative-control assertions like the GH-576 case."
+          action: "Extend tests/checks/doc-conformance.test.ts with a GH-591 case (TC-03) after PH-03: assert the three docs state the event-by-runId indexed linear join, the per-fold deterministic event-examination bound on one instrumented fold, process CPU-time p95 <= 2 000 ms over 20 uninstrumented samples at 10 000 records with wall-clock reference, the retained budget (<= 500 ms at 1 000, <= 2 s at 10 000) and evidence path; assert each page carries last_updated: 2026-12-19 and links.related_changes including GH-591; read the spend-join-performance header and assert method, bound, CPU budget, wall reference, timeout and reference load; assert the five-package minor changeset shape with testkit absent and non-empty body, with negative controls like GH-576."
           paths:
             - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-04-S03"
-          action: "Confirm the release boundary and run the aggregate gate: the changeset .changeset/gh-591-spend-join-linear-and-robust-p95-minor.md declares the five fixed packages at minor with testkit absent, packages/core/src/domain/spend-join.ts exports and tests/structure inventory are unchanged, the three docs state the method and budget, the PH-01/PH-02/PH-04 test cases are green (cmd-join-det, cmd-join-perf, cmd-docs), typecheck passes, and ts-aggregate (pnpm check) exits 0 with changeset-precheck, doc-conformance, spend suites and all aggregate chain steps green; rollback is a normal revert of source, test, doc and changeset commits."
+          action: "Confirm the release boundary and run the aggregate gate: the changeset .changeset/gh-591-spend-join-linear-and-robust-p95-minor.md declares the five fixed packages at minor with testkit absent, packages/core/src/domain/spend-join.ts exports and tests/structure inventory are unchanged, the three docs state the method and budget with reconciled front matter, doc/decisions/TDR-0096-load-robust-performance-gates.md and its doc/decisions/00-index.md row/paragraph (authored by @decision-advisor, landed by PM) are present in the change and not rewritten by implementation phases, the PH-01/PH-02/PH-04 test cases are green (cmd-join-det, cmd-join-perf, cmd-docs), typecheck passes, and ts-aggregate (pnpm check) exits 0 with changeset-precheck, doc-conformance, spend suites and all aggregate steps green; rollback reverts source, test, doc, decision-record and changeset commits."
           paths:
             - {path: ".changeset/gh-591-spend-join-linear-and-robust-p95-minor.md", access: "read"}
             - {path: "doc/spec/features/feature-spend.md", access: "read"}
@@ -186,6 +188,8 @@ work:
             - {path: "tests/checks/spend-join-performance.test.ts", access: "read"}
             - {path: "tests/checks/spend-join-determinism.test.ts", access: "read"}
             - {path: "tests/checks/doc-conformance.test.ts", access: "read"}
+            - {path: "doc/decisions/TDR-0096-load-robust-performance-gates.md", access: "read"}
+            - {path: "doc/decisions/00-index.md", access: "read"}
           verify: [{gate: "ts-aggregate"}]
       verify: [{cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-03"]
