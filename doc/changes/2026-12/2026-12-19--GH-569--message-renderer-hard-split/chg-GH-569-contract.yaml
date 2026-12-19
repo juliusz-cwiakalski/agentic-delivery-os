@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-569"
-revision: 14
+revision: 15
 generatedBy: "contract revise@0.1.0"
 title: "workflow next refuses the late flag-confirmation preflight reopen: 79-char body line exceeds the 72-char cap"
 kind: "fix"
@@ -96,12 +96,12 @@ work:
             - "tests/behaviour/message-render.test.ts"
           verify: [{cite: "cmd-render-tests"}]
         - id: "PH-01-S02"
-          action: "Update wrapMessageText in packages/core/src/messages/transforms.ts per DEC-01 to hard-split over-width words at width with the remainder as current line, no leading space on continuation lines, no token dropped, width guarded to at least 1, preserving paragraph behavior."
+          action: "Update wrapMessageText in packages/core/src/messages/transforms.ts per DEC-01 to hard-split over-width words at width with the remainder as current line, no leading space on continuation lines, no token dropped, a total width guard (a non-finite width such as NaN or Infinity or a width below 1 resolves to 1 via Number.isFinite(width) ? Math.max(1, Math.trunc(width)) : 1), preserving paragraph behavior."
           paths:
             - "packages/core/src/messages/transforms.ts"
           verify: [{cite: "cmd-render-tests"}, {cite: "cmd-typecheck"}]
         - id: "PH-01-S03"
-          action: "Add GH-569 regression tests in tests/behaviour/message-render.test.ts: a workflow.transition context with payload.reason and payload.finding flag-confirmed:<64-hex> renders ok, all body lines <=72, token reconstructed from hard-split lines equals the original; plus an over-width token in a workflow.transition payload.guards fact list item wraps within 70 with the `- ` first line <=72."
+          action: "Add GH-569 regression tests in tests/behaviour/message-render.test.ts: a workflow.transition context with payload.reason and payload.finding flag-confirmed:<64-hex> renders ok with every body line <=72 and the reason paragraph is `reason`, the first 72 token chars and the remaining 7 chars, joining the token lines reconstructs the original; an over-width token in a workflow.transition payload.guards fact list item wraps within 70 with the `- ` first line <=72; and a non-finite (NaN, Infinity) or sub-1 width resolves to 1 with single-character chunks and no overflow."
           paths:
             - "tests/behaviour/message-render.test.ts"
           verify: [{cite: "cmd-render-tests"}, {cite: "cmd-typecheck"}]
