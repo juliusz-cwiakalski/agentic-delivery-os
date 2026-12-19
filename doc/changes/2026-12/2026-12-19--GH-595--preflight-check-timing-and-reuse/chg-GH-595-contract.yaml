@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-595"
 revision: 9
-generatedBy: "contract path-sync@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "preflight reports the duration of every check and meets its 60-second p95 budget"
 kind: "fix"
 changeType: "fix"
@@ -314,7 +314,7 @@ work:
     - {path: "tests/behaviour/preflight-typed-block.test.ts", reason: "Existing reference to typedBlockFactsOf from an unchanged surface; this change adds timing, reuse and concurrency without changing that named API contract."}
     - {path: "tests/behaviour/workflow-guard-completion.test.ts", reason: "Existing reference to PreflightCheckId from an unchanged surface; this change adds timing, reuse and concurrency without changing that named API contract."}
 flags:
-  active: ["thin-coverage", "irreversible"]
+  active: ["thin-coverage", "irreversible", "contract"]
   removed: []
   risks: []
 notes:
