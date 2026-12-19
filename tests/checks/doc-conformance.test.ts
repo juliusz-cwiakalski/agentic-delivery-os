@@ -6730,3 +6730,252 @@ describe("GH-576 TC-08 the current truth states front-matter resolution and the 
     ).toContain("does not name exactly the five fixed-group packages");
   });
 });
+
+/**
+ * GH-595 TC-06 — the four preflight reconciliation documents state per-check
+ * and per-command `durationMs`, check `disposition`/reuse, the bounded
+ * disposable `.local` cache exception, the lifecycle carve-out, byte-identical
+ * output only without clock and cache, bounded concurrent cost under
+ * `verify.preflight-max-concurrent-commands`, the cold-cache cleared-before-each-sample
+ * KPI, and the unchanged gate/event/policy posture; the five fixed-group
+ * packages sit at minor in the lockstep changeset with a non-empty body.
+ */
+type Gh595Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH595_PAGES = [
+  "doc/spec/features/feature-preflight.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/preflight.md",
+  "doc/spec/features/feature-command-policy.md",
+  "doc/spec/features/feature-config-layer.md",
+] as const;
+
+const GH595_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH595_CHANGESET = ".changeset/gh-595-preflight-check-timing-and-reuse-minor.md";
+
+const GH595_ROWS: readonly Gh595Row[] = [
+  {
+    page: "doc/spec/features/feature-preflight.md",
+    required: [
+      "reuse unchanged passing non-tracker check results from a bounded disposable cache, and report per-check and per-command durations within the 60-second p95 budget",
+      "p95 duration on the reference tree for a 30-phase contract on a cold cache, with `<changeFolder>/.local/preflight-check-cache.json` cleared before each sample (cold-cache cleared-before-each-sample), excluding the cited commands' own runtime: **≤ 60 s**",
+      "A warm run is measured and reported separately and is not part of that cold-cache KPI.",
+      "every cited command runs exactly once under the command policy on a cold or re-run `commands` check and meets its declared expected exit, while a reused `commands` check executes none of its cited commands and reports `durationMs` 0 on the check and on every command record",
+      "cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2), preserving citation order in the report and keeping each command's 120-second bound",
+      "every check report carries an additive non-negative integer `durationMs` and a `disposition` of `re-run` or `reused`",
+      "A pass writes no change artifact byte, with one bounded disposable cache exception.",
+      "the only file the run may write is the bounded disposable git-ignored check cache at `<changeFolder>/.local/preflight-check-cache.json` (at most 8 entries and 65,536 serialized bytes), and a cache read or write failure is non-gating",
+      "The gate runtime appends exactly one `gate.outcome` under the `verify` writer with `gateSet` `change.preflight.v1`, the head SHA and one `{ gateId, verdict, reason }` entry per check",
+      "The run reads the stored contract plus the `.local` cache scratch directory and no other change artifact.",
+      "carves the change folder's tool-written lifecycle files — `events.jsonl` (including `contract.written` and `gate.outcome` appends), the `chg-<ref>-` pm-notes, open-items and handovers stores, `candidates/**`, `readiness-review/**`, `code-review/**`, `.local/**` and any other tool-written report — out of the commands check hash",
+      "any cited command vector naming a change-folder path is never reused",
+      "only without an injected clock and without a cache do identical inputs and injected facts produce byte-identical output",
+      "bounding concurrent command cost to the cap while each child keeps its 120-second per-command bound",
+      "The bounded disposable check cache adds a second staleness surface: reuse is keyed by the check id, that check's document projection and the production input fingerprint over HEAD tree content plus uncommitted working-tree changes outside the change folder",
+      "only passing non-tracker results are reused, and tracker-derived `typed-block` and every miss, error or skipped result are never reused",
+      "The typed `verify.preflight-max-concurrent-commands` key caps cited commands in flight.",
+      "valid domain integer >= 1 else refused `config.value.invalid` at `verify.preflight-max-concurrent-commands` before any check runs, and carries the shipped default 2 under an absent `verify` branch or a partial `verify` declaration",
+    ],
+    stale: [
+      "every cited command runs exactly once under the command policy and meets its declared expected exit",
+      "The run reads one stored contract and nothing else from the change",
+      "No configuration key is added.",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/preflight.md",
+    required: [
+      "It writes no change artifact byte on a pass: no contract, open-items or finding file is written.",
+      "The bounded disposable git-ignored check cache at `<changeFolder>/.local/preflight-check-cache.json` (at most 8 entries and 65,536 serialized bytes) is the only file exception, and cache failures are non-gating.",
+      "Every cited command runs once under the command policy on a cold or re-run `commands` check and meets its declared exit, concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (default 2, preserving citation order, each command keeping its 120-second bound); a reused check executes none and reports `durationMs` 0",
+      "The run reads the stored contract and the `.local` cache scratch directory and no other change artifact",
+      "A cited command is executed exactly once on a cold or re-run `commands` check, through the confined runner",
+      "A reused `commands` check executes none of its cited commands and reports `durationMs` 0 on the check and every command record.",
+      "Cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key before any check runs), preserving citation order in `report.commands` and the `commands` check while each child keeps the 120-second per-command bound.",
+      "Every check report carries additive non-negative integer `durationMs` (0 when no clock is injected or the check is reused) and a `disposition` of `re-run` or `reused`; every reviewer command record carries additive `durationMs` (0 on a reused `commands` check), rendered in the human report.",
+      "Every check reports additive `durationMs` (0 without an injected clock or on a reused check) and `disposition` (`re-run` or `reused`), and a warm report equals the fresh report modulo `disposition` and `durationMs`.",
+      "A warm run equals the fresh run modulo `disposition` and `durationMs` across the whole report.",
+      "carves the tool-written change-folder lifecycle files (`events.jsonl` including `contract.written` and `gate.outcome` appends, the `chg-<ref>-` pm-notes, open-items and handovers stores, `candidates/**`, `readiness-review/**`, `code-review/**`, `.local/**` and any other tool-written report) out of the commands hash",
+      "never reuses a check whose cited command vector names a change-folder path, and re-runs on a missing or corrupt entry; cache failures are non-gating",
+      "`gate.outcome` under the delivered `verify` writer with the delivered `gateSet`/`headSha`/`gates` payload (unchanged, with no duration or cache data)",
+      "No new capsule kind, envelope version or alias is introduced.",
+      "The human report is at most 200 lines and 32 768 UTF-8 bytes",
+      "the 200-line/32,768-byte bounds are unchanged",
+      "Cited commands run concurrently under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key otherwise), each child keeping the 120-second per-command default bound.",
+      "The check cache stays within 8 entries and 65,536 serialized bytes.",
+      "Only without an injected clock and without a cache does identical input produce byte-identical output.",
+    ],
+    stale: [
+      "It writes no artifact byte on a pass. The one thing a run records is the non-gating `gate.outcome` capsule event under the `verify` writer.",
+      "The run reads the contract once, checks the byte cap first",
+      "A cited command is executed exactly once, through the confined runner",
+      "Every cited command runs once under the command policy and meets its declared exit | a miss",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-command-policy.md",
+    required: [
+      "an additive optional `durationMs` — a non-negative integer measured around the command, absent on a caller-supplied record, rendered in the preflight human report and preserved with `durationMs` 0 on a record replayed from a reused preflight `commands` check",
+      "The policy facts, allowlist and refusal identities are unchanged; the preflight consumer may run cited commands concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2), preserving citation order in the bundle while each command keeps its 120-second per-command bound.",
+      "Runs each cited command once through the injected runner on a cold or re-run `commands` check, concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` while preserving citation order, reports the bundle with per-command `durationMs`, and executes none on a reused `commands` check.",
+      "it carries an additive optional `durationMs` measured in milliseconds, absent on a caller-supplied record and set to 0 on a record replayed from a reused preflight `commands` check",
+      "The preflight commands check bounds concurrent children by `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key otherwise) while keeping the 120-second per-command bound and citation order; a reused commands check executes none.",
+      "At preflight, cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, default 2), so at most that many children are in flight while each child keeps its 120-second per-command bound; a reused commands check starts none.",
+    ],
+    stale: [
+      "runs each cited command once through the injected runner and reports the bundle.",
+      "and `CommandReviewerRecord` is the record a run yields.",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "The production catalog declares a typed `verify` branch with four keys:",
+      "| `verify.preflight-max-concurrent-commands` | integer >= 1 (catalog type `number`) | `2` |",
+      "The shipped default is 2 and applies under an absent `verify` branch or a partial `verify` declaration; a declared integer >= 1 is honored.",
+      "A declared value that is not an integer >= 1 (zero, negative or fractional) is refused `config.value.invalid` at `verify.preflight-max-concurrent-commands` before any check runs, and a non-number is refused at the configuration schema layer as `config.value.invalid`.",
+      "Each child keeps its 120-second per-command default bound, and `.jaiship/config.yaml` is unchanged.",
+      "`verify.preflight-max-concurrent-commands` is validated by the preflight run's own integer >= 1 domain check, which refuses `config.value.invalid` at that key before any check runs, while the catalog shape already refuses a non-number.",
+    ],
+    stale: [
+      "The production catalog declares a typed `verify` branch with three keys:",
+      "rules. A declare-once projection turns a validated declaration into the ordered plan",
+    ],
+  },
+];
+
+export const gh595Violations = (
+  rows: readonly Gh595Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH595_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-595 page set is not the declared four preflight documents");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh595ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH595_CHANGESET}`];
+  const parts = changesetText.split(/^---$/m);
+  const frontmatter = parts[1] ?? "";
+  const body = parts.slice(2).join("---").trim();
+  const parsed = parseYaml(frontmatter) as Record<string, unknown>;
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH595_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH595_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if (body.length === 0) failures.push("the changeset body is empty");
+  return failures;
+};
+
+describe("GH-595 TC-06 the preflight documents state timing, reuse, concurrency and unchanged posture", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the four declared documents carry every required phrase and no stale phrase", () => {
+    expect(GH595_PAGES.length).toBe(4);
+    expect(gh595Violations(GH595_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required arm fails by name", () => {
+    expect(gh595Violations(GH595_ROWS.slice(0, 3), pageText).join("\n")).toContain(
+      "is not the declared four preflight documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH595_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh595Violations(GH595_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale arm fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH595_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh595Violations(GH595_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the five fixed packages sit at minor in the GH-595 changeset with a non-empty body", () => {
+    const changeset = existsSync(join(ROOT, GH595_CHANGESET)) ? read(GH595_CHANGESET) : undefined;
+    expect(gh595ChangesetViolations(changeset)).toEqual([]);
+    expect(gh595ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh595ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/mcp at minor");
+    expect(
+      gh595ChangesetViolations(
+        `${changeset ?? ""}`.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    const emptyBody = (changeset ?? "").replace(/^---$/m, "---").split(/^---$/m);
+    const emptied = `---${emptyBody[1] ?? ""}---\n`;
+    expect(gh595ChangesetViolations(emptied).join("\n")).toContain("the changeset body is empty");
+  });
+});

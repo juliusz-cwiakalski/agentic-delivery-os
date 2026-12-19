@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-595"
-revision: 8
-generatedBy: "contract revise@0.1.0"
+revision: 9
+generatedBy: "contract path-sync@0.1.0"
 title: "preflight reports the duration of every check and meets its 60-second p95 budget"
 kind: "fix"
 changeType: "fix"
@@ -239,6 +239,9 @@ work:
         - {path: "doc/changes/2026-12/2026-12-19--GH-595--preflight-check-timing-and-reuse/readiness-review/readiness-iter-2.md", access: "read"}
         - {path: "doc/changes/2026-12/2026-12-19--GH-595--preflight-check-timing-and-reuse/readiness-review/readiness-iter-3.md", access: "read"}
         - {path: "doc/changes/2026-12/2026-12-19--GH-595--preflight-check-timing-and-reuse/readiness-review/readiness-iter-4.md", access: "read"}
+        - "packages/cli/src/production.ts"
+        - "tests/checks/dispatch-contract-invariance.test.ts"
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
       steps:
         - id: "PH-04-S01"
           action: "Extend tests/checks/doc-conformance.test.ts for GH-595: the four reconciled pages state durationMs, disposition/reuse, verify.preflight-max-concurrent-commands domain (integer >=1 default 2 config.value.invalid) and additive reviewer-record duration; feature-preflight.md lines 40/41/55/59/97/146/180/217/226 carry cold-cache KPI, warm separate, no-artifact-byte + .local exception, once-on-re-run/reused-none commands, contract+.local read + lifecycle carve-out, no-clock/no-cache byte-identical output, bounded concurrent cost, stale-preflight risk; commands/preflight.md lines 12/65/77 and Recording/Bounds reconciled; required phrases remain; .changeset/gh-595-preflight-check-timing-and-reuse-minor.md lists exactly @delivery-os {core,adapters,cli,mcp,opencode} at minor, excludes @delivery-os/testkit, non-empty body; no schema/event-payload/allowlist/CI-workflow change."
