@@ -265,7 +265,7 @@ work:
     - {path: "tests/structure/dispatch-bash-authority.test.ts", reason: "Existing structure test names the testkit Violation type; the change preserves that result-conformance export unchanged."}
     - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "Existing structure test names MergeCompositionEmittableFamily from production; the change preserves that export unchanged."}
 flags:
-  active: ["thin-coverage"]
+  active: ["thin-coverage", "contract"]
   removed: []
   risks: []
 notes:
