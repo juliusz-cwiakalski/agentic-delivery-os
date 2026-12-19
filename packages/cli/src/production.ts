@@ -5151,7 +5151,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         { cwd },
       );
       if (status.status === 0) {
-        for (const record of status.stdout.split("\0")) {
+        const statusOutput = status.stdout;
+        for (const record of statusOutput.split("\0")) {
           if (record.length < 4) continue;
           const path = record.slice(3);
           if (preflightExcludedFromFingerprint(path, folder)) continue;
