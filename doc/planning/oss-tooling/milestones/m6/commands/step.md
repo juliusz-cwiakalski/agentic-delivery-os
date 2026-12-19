@@ -44,7 +44,7 @@ prompts.
 
 ## What lands
 
-- `step done` admission refuses a path-only red `change.lint.v1` outcome at the current HEAD naming `jaiship contract path-sync <ref> --from-diff --role coder` and names `jaiship lint change <ref>` when the outcome is stale or a `contract.written` event follows it, never executing either command inline; `contract path-sync --from-diff` removes unmodified declared write paths from every declaring phase, attributes out-of-scope diff paths by a 20-commit walk skipping commits carrying a `Contract-Revision` trailer and trailerless commits, blocks on a modified `change.map.protected` path, leaves criteria, proofs and phases unchanged, and records one revision and one `contract.written` event with head-derived same-head replay.
+- `step done` admission refuses a path-only red `change.lint.v1` outcome at the current HEAD naming `jaiship contract path-sync <ref> --from-diff --role coder` and names `jaiship lint change <ref>` when the outcome is stale or a `contract.written` event follows it, never executing either command inline; `contract path-sync --from-diff` removes unmodified declared write paths from every declaring phase, attributes out-of-scope diff paths by a 20-commit walk skipping commits carrying a `Contract-Revision` trailer and trailerless commits, blocks on a modified `change.map.protected` path, stores a deleted diff path with `edit: delete`, evaluates impact pins on the reconciled draft, leaves criteria, proofs and phases unchanged, and records one revision and one `contract.written` event with head-derived same-head replay.
 - `step done` appends one `step.done` event carrying the step, its phase, the
   role and, when given, the session. The append is gating: a refused append is
   the command's refusal, and the capsule bytes are restored, so nothing survives
@@ -98,10 +98,12 @@ green, non-path-only or non-path-reason lint outcomes leave the preflight
 decision unchanged, and no cited command executes inline.
 `jaiship contract path-sync <ref> --from-diff --role contract-author|coder`
 reconciles declared paths from the diff only after that current-HEAD path-only
-red `change.lint.v1` outcome with no live map or impact finding: it removes
+red `change.lint.v1` outcome with no live surface-map finding and no impact pin
+surviving reconciliation on the reconciled draft: it removes
 each unmodified declared write path from every phase and exact step path that
 declares it regardless of phase completion, adds each out-of-scope diff path
-outside the change folder to the phase attributed by a bounded 20-commit
+outside the change folder (a deleted path stored with `edit: delete`) to the
+phase attributed by a bounded 20-commit
 newest-first per-path walk skipping commits carrying a `Contract-Revision`
 trailer and trailerless commits (last declared phase fallback), refuses a
 modified `change.map.protected` path whole without adding it, leaves criteria,

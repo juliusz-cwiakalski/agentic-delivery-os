@@ -6799,6 +6799,8 @@ const GH584_COMMON = [
   "`change.paths.unmodified`",
   "`change.paths.out-of-scope`",
   "newest-first",
+  "no impact pin surviving reconciliation on the reconciled draft",
+  "`edit: delete`",
 ] as const;
 
 const GH584_STALE = [
@@ -6807,6 +6809,9 @@ const GH584_STALE = [
   "all `pass`/`skipped` gates admit,",
   "an outcome whose gates are all `pass` or `skipped` admits;",
   "admitting all `pass` or `skipped` gates,",
+  "with no live map or impact finding",
+  "surface-map and impact facts report no non-path finding",
+  "live `change.map.narrowed` or `change.impact.undeclared`",
 ] as const;
 
 const GH584_ROWS: readonly Gh584Row[] = [
@@ -6816,6 +6821,7 @@ const GH584_ROWS: readonly Gh584Row[] = [
       ...GH584_COMMON,
       "Criteria, facts, decisions, proofs, phases",
       "`change.schema.invalid` at field `paths` naming `change.map.protected`",
+      "clearing action",
     ],
     stale: [...GH584_STALE],
   },
@@ -6921,6 +6927,7 @@ const GH584_ROWS: readonly Gh584Row[] = [
       "criteria proofs and phases stay unchanged",
       "mutually exclusive with `--from-file`",
       "## Path-sync from the diff",
+      "clearing action",
     ],
     stale: [...GH584_STALE],
   },

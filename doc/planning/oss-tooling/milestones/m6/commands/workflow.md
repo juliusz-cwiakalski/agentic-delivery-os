@@ -104,9 +104,11 @@ outcome: a later red fails closed and a later green recorded after the cause is
 removed admits without a head move. Admission reads the latest recorded `change.lint.v1` outcome beside the preflight: when preflight admits and that lint outcome is path-only red — its only non-passing gate (a verdict outside `pass` and `skipped`, so `skipped` counts as passing) is `paths` with reason `change.paths.unmodified` or `change.paths.out-of-scope` — `step done` refuses `change.ref.unresolved` with a deterministic mechanical `RFIND-` (`change.lint.v1:admission`) and appends no `step.done` event and lands no commit: when the recorded `headSha` equals the current HEAD it names `jaiship contract path-sync <ref> --from-diff --role coder`, and when the recorded `headSha` differs from the current HEAD or a `contract.written` event follows the lint outcome (stale) it names `jaiship lint change <ref>`; absent, green, non-path-only or non-path-reason lint outcomes leave the preflight decision unchanged, and no cited command executes inline.
 `jaiship contract path-sync <ref> --from-diff --role contract-author|coder`
 reconciles declared paths from the diff only after that current-HEAD path-only
-red `change.lint.v1` outcome with no live map or impact finding: it removes
+red `change.lint.v1` outcome with no live surface-map finding and no impact pin
+surviving reconciliation on the reconciled draft: it removes
 unmodified declared write paths from every phase and exact step path that
-declares them, adds each out-of-scope diff path outside the change folder to
+declares them, adds each out-of-scope diff path outside the change folder (a
+deleted path stored with `edit: delete`) to
 the phase attributed by a bounded 20-commit newest-first per-path walk skipping
 commits carrying a `Contract-Revision` trailer and trailerless commits (last
 declared phase fallback), refuses a modified `change.map.protected` path whole,

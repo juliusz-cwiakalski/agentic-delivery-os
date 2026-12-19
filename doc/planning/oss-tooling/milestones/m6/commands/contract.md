@@ -64,8 +64,9 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
   recorded `change.lint.v1` `gate.outcome` for the current HEAD has step
   `paths` as its only non-passing gate (a verdict outside `pass` and `skipped`,
   so `skipped` counts as passing) with reason `change.paths.unmodified` or
-  `change.paths.out-of-scope` and live surface-map and impact facts report no
-  non-path finding.
+  `change.paths.out-of-scope`, no live surface-map finding, and no impact pin
+  surviving reconciliation on the reconciled draft (adding the pinning path
+  clears its pin).
 - `--expect-revision <n>`, `--expect-generation <g>` — the value the writer read.
   A mismatch is `change.revision.stale` or `change.generation.stale` and reports
   the observed value.
@@ -114,7 +115,8 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
   `change.paths.unmodified` or `change.paths.out-of-scope`, counting `skipped`
   as passing): each unmodified declared write path is removed from every phase
   and exact step path that declares it regardless of phase completion, each
-  out-of-scope diff path outside the change folder is added to the phase
+  out-of-scope diff path outside the change folder (a deleted path with
+  `edit: delete`) is added to the phase
   attributed by a bounded 20-commit newest-first per-path walk that skips
   commits carrying a `Contract-Revision` trailer and trailerless commits (last
   declared phase fallback), a modified protected path blocks the write whole
@@ -151,13 +153,17 @@ mutually exclusive with `--from-file`. It triggers only when the latest recorded
 `change.lint.v1` `gate.outcome` for the current HEAD has step `paths` as its
 only non-passing gate (a verdict outside `pass` and `skipped`, so `skipped`
 counts as passing) with reason `change.paths.unmodified` or
-`change.paths.out-of-scope`, and the injected surface-map and impact facts
-report no non-path finding. An absent, malformed or stale-head outcome refuses
-whole `change.ref.unresolved` at field `lint` naming
-`jaiship lint change <ref>`; a green outcome, non-path failing gate or reason,
-or a live `change.map.narrowed` or `change.impact.undeclared` finding refuses
-whole `change.schema.invalid` at field `paths` naming the blocking code, with
-zero bytes, no event and no commit.
+`change.paths.out-of-scope`, with no live surface-map finding and no impact pin
+surviving reconciliation on the reconciled draft (adding the pinning path clears
+its pin). An absent, malformed or stale-head outcome refuses whole
+`change.ref.unresolved` at field `lint` naming `jaiship lint change <ref>`; a
+green outcome, non-path failing gate or reason, or a live `change.map.narrowed`
+or surviving `change.impact.undeclared` finding refuses whole
+`change.schema.invalid` at field `paths` naming the blocking code and the
+clearing action (`blockers answer <ref> <item-ref> --flag protected-path` or
+restoring the removed pattern for a map finding, and
+`jaiship contract path-sync <ref> --from-file --role coder` or an impact answer
+for a pin), with zero bytes, no event and no commit.
 
 The reconciliation removes each declared write path absent from the diff from
 every phase and exact step path that declares it regardless of phase
@@ -168,7 +174,9 @@ to the phase attributed by the newest commit touching it within a bounded
 `Contract-Revision` trailer (contract-write and classification commits) and
 trailerless commits carrying no recognized trailer, reading a `Phase: PH-nn`
 trailer or the `PH-nn` of a `Step: PH-nn-Snn` trailer when that phase exists in
-`work.phases` and otherwise the last declared phase. A modified
+`work.phases` and otherwise the last declared phase. A path deleted by the diff is stored with
+`edit: delete` and a failed per-path commit read falls back to the last declared
+phase with the failure disclosed in the revision reason. A modified
 `change.map.protected` path without its signed flag blocks whole and is never
 added: the command refuses `change.schema.invalid` at field `paths` naming
 `change.map.protected` with zero bytes, no event and no commit.
