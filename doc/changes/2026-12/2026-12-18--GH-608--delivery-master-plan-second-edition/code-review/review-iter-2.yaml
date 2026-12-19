@@ -1,0 +1,38 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-608
+branch: docs/GH-608/delivery-master-plan-second-edition
+status: PASS
+summary: 'Round 2 passes: no material finding stands, and the round-1 remediation holds at candidate 85fc2d2f9. RFIND-01: all nine required obligations are policy-admitted command proofs, and the fresh candidate runs this round recorded PASS for each (PROOF-04 30/30, PROOF-05 39/39, PROOF-06 142/142 tests; git proofs 1/1) with available tool-observed evidence bodies; base legs are red for PROOF-01, PROOF-03 and PROOF-09 as declared, green for PROOF-02, 04, 05, 07 and 08, and ERROR for PROOF-06 (unresolved-import: the RFIND-04 engine defect the PM accepted; the cited command passes 142/142 on a real merge-base tree); removal checks kill PROOF-01, PROOF-03 and PROOF-09, and removal was not requested for the green-on-base proofs because that leg restates their recorded base legs; `brief change` read criteriaProved=true before this round''s own commits. The checks the proofs delegate to the reviewer (notProven; RFIND-07 accepted) were repeated at HEAD: the plan file is byte-equal to the issue block (sha256 58dac996cbeb19adabf9e0f4f6e670acc27ff1e021ef5126cb71674fa1294cdf, 56007 bytes, 644 LF lines, no CR); each pointer file equals the merge base plus the four ticket replacements, each old text occurring once; `git grep -n "every pending ticket of M3 to M6" doc/planning` returns nothing and the three carried amendment entries match the tip word for word (one em dash is a colon, as the plan''s own note at line 577 says); `bun run scripts/checks/forbidden-literals.ts` and `privacy-literals.ts` exit 0 with 0 violations; the 90 document test files under tests/checks/ give 1218 pass and 0 fail; the path set is the four documents plus six change-folder files; no doc/spec path changed and no doc/spec page references the plan in any case; no tracker item moved except GH-608''s own RFIND-06 comment; no pull request exists. Plan status ALL_STEPS_DONE: four step.done events, pm-notes notes for PH-01 (c4fb0431d) and PH-02 (98f6fc155) with their test results, `jaiship lint GH-608` conforms, `plan validate` valid/full/readyForDevelopment=true, `lint change` pass, lint-commit-range PASS over 35 commits, and no scope deviation (`plan diff` still refuses, RFIND-05 accepted; the scope was audited with `git diff --name-only main-tools...HEAD`). The four documents are byte-identical to c4fb0431d. Two new useful process findings (RFIND-09, RFIND-10) are engine defects outside the change''s scope: they need the PM''s acceptance and a ticket proposal, and they do not fail the round. Disclosed. (1) The reviewer''s round-2 PASS on record (events.jsonl sequence 86, commit 85fc2d2f9, 2026-12-18T23:40:27Z) was written by the PM''s `review rounds allowed GH-608 --reader reviewer --round 2 --allow` before this round ran, and the plain read still answers allowed=no ceiling=1 before and after it. The reviewer''s own `review verdict GH-608 --reader reviewer --round 2 --verdict pass` at 2026-12-19T00:02:09Z was refused with commit.staging-blocked-untracked, the commit primitive''s answer for nothing to commit on a same-key replay (packages/cli/src/production.ts:10396-10398), so it appended nothing; this report and commit 69c01f9cc are the reviewer''s attestation that the recorded pass matches its independent verdict. (2) The nine candidate runs recorded at 85fc2d2f9 read STALE at 69c01f9cc and will at every later commit, because the candidate is HEAD and its root tree (packages/core/src/domain/obligation-run.ts:476-477): the runner repeats the nine candidate legs after the last commit and before `verify gates`. (3) A first run of the 90 document test files gave 1217 pass and 1 fail (TC-PRIVACY-020): its tree-unchanged snapshot caught the reviewer''s own `obligation mutate` appends to events.jsonl at 23:54:01Z to 23:54:05Z, inside the run''s window; the clean re-run with no concurrent writer is the 1218/0 result. (4) Housekeeping, not a finding: open-items question 1 (the typed twin of the closed RFIND-02) stays open with default yes and expiry 2026-12-25, `blockers list GH-608` prints no item while `brief change` lists it, and `jaiship lint GH-608 --open-items` answers that the target is not configured (exit 2).'
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 2
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+- id: F-1
+  severity: low
+  confidence: high
+  category: process
+  location: packages/cli/src/commands/review.ts:774
+  message: 'RFIND-09 (useful, route pm; outside the change''s scope). The reviewer''s round-2 pass verdict stands in the capsule before the round ran: `review rounds allowed --allow` (commit 85fc2d2f9) landed a `review.verdict` with verdict pass under the reviewer''s own event identity (sequence 86), so `review finding list` named round 3 and `workflow status --json` read the gates guard reviewVerdictStands met=true before the reviewer recorded anything; the plain read still answers allowed=no ceiling=1 because it never reads the recorded raise; the latest-verdict fold ignores the reader, so the pre-code reader''s round-1 pass read as the round-1 verdict over the reviewer''s fail; and the reviewer''s own same-key verdict command is refused with commit.staging-blocked-untracked.'
+  suggestion: 'File a tool ticket: record a ceiling raise as its own event or guard fact that `review rounds allowed` reads, never as the reader''s pass; key the latest-verdict fold by reader; answer a same-key verdict replay as already recorded instead of a commit refusal.'
+  suppressed: false
+  published_url: null
+  published_at: null
+- id: F-2
+  severity: low
+  confidence: high
+  category: process
+  location: packages/core/src/domain/verify-change.ts:339
+  message: 'RFIND-10 (useful, route pm; outside the change''s scope). `jaiship verify change GH-608` exits 1 with verify.ledger.incomplete, result=partial, variant=full, missing all eleven phases, although the capsule records six completed phases: the completed set comes only from the pm-notes timestamps and the state-layer registry overlay, never from the capsule''s phase.transition events; the merged precedent GH-574, with nine completed phases in its capsule, answers the same.'
+  suggestion: 'File a tool ticket: let `verify change` overlay the capsule''s phase.transition events, or have the typed lane mirror them into the registry, so a capsule-led lane can answer finished.'
+  suppressed: false
+  published_url: null
+  published_at: null
+reviewed_at: '2026-12-19T00:04:00Z'
+next_step: 'PROCEED. The PM settles RFIND-09 and RFIND-10 (accept with a reason and expiry, ticket proposals to the owner); the runner repeats the nine candidate obligation legs on the final candidate, then runs `jaiship verify gates GH-608 --quality-gates` and the PM runs `workflow next GH-608`. Round 3 is not allowed (`review rounds allowed GH-608 --reader reviewer --round 3`: allowed=no). Local full log (git-ignored, this lane''s worktree only): doc/changes/2026-12/2026-12-18--GH-608--delivery-master-plan-second-edition/.local/review-round-2/full-log.txt'
