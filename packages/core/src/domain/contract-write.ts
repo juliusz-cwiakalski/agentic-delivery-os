@@ -89,13 +89,13 @@ import {
   phaseIdentifierViolation,
 } from "./contract-identifiers.js";
 import { deriveContractPlan } from "./contract-scope.js";
+import { recordedPathOnlyLintOutcome } from "./gate-reuse.js";
 import {
   evaluateImpactPins,
   type ImpactFacts,
   impactInputOf,
   impactPinDetail,
 } from "./impact-scan.js";
-import { recordedPathOnlyLintOutcome } from "./gate-reuse.js";
 import { obligationGuardIssues } from "./obligation-status.js";
 import { globToRegExp } from "./plan-paths.js";
 import { validatePlanValue } from "./plan-validate.js";
@@ -1387,8 +1387,7 @@ const diffTouchesDeclaredPath = (declared: string, diff: readonly string[]): boo
 
 /** Whether a repository path lies inside the change folder. */
 const isInsideChangeFolder = (path: string, folderRelative: string): boolean =>
-  folderRelative.length > 0 &&
-  (path === folderRelative || path.startsWith(`${folderRelative}/`));
+  folderRelative.length > 0 && (path === folderRelative || path.startsWith(`${folderRelative}/`));
 
 /** Every declared write path with the phases that declare it. */
 const declaredWritePathPhases = (document: ContractDocument): Map<string, string[]> => {
@@ -1660,9 +1659,7 @@ const mergeFromDiffPathSync = (input: {
   }
   const removalParts = plan.removals.map((path) => {
     const phases = plan.writePhases.get(path) ?? [];
-    return phases.length === 0
-      ? `removed ${path}`
-      : `removed ${path} from ${phases.join(",")}`;
+    return phases.length === 0 ? `removed ${path}` : `removed ${path} from ${phases.join(",")}`;
   });
   const additionParts = attributed.map((item) => `added ${item.path} to ${item.phaseId ?? ""}`);
   const generatedReason = `path-sync --from-diff: ${[...removalParts, ...additionParts].join("; ")}`;
@@ -2626,27 +2623,20 @@ export const runContractWrite = async (
   };
   const effectiveIdempotencyKey = (() => {
     if (request.verb !== "path-sync" || request.fromDiff !== true) return request.idempotencyKey;
-    const storedText = runtime.store.read(located.file);
-    let storedDoc: ContractDocument | undefined;
-    if (storedText !== undefined) {
-      const decoded = runtime.yaml.parse(storedText);
-      if (decoded.ok) {
-        const parsed = parseContractValue(decoded.value);
-        if (parsed.ok) storedDoc = parsed.document;
-      }
-    }
-    const plan =
-      storedDoc === undefined
-        ? { removals: [], additions: [] }
-        : diffMovePlan(storedDoc, runtime.diff ?? [], folderRelative);
+    // The key is derived from the ref, the mode, the current head SHA and the
+    // sorted diff paths, so an identical same-head retry replays the recorded
+    // revision while a retry after HEAD moved derives a different key and is
+    // refused stale by the trigger.
+    const diffPaths = [...new Set(runtime.diff ?? [])].sort((left, right) =>
+      left.localeCompare(right, "en"),
+    );
     return deriveChangeIdempotencyKey([
       "contract",
       "path-sync",
       "from-diff",
       request.changeRef,
       runtime.headSha ?? "",
-      ...plan.removals,
-      ...plan.additions,
+      ...diffPaths,
     ]);
   })();
   const eventKey = deriveCapsuleEventKey([

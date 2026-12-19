@@ -211,8 +211,6 @@ import {
   createDispatchLogSink,
   createOutboxConsumer,
   createStateServiceClient,
-  decodeStateServiceFrame,
-  encodeStateServiceFrame,
   createStateSupervisionReadPort,
   createStateSupervisionWritePort,
   createUnavailableStateStore,
@@ -228,27 +226,30 @@ import {
   type DispatchSeatBindingCoveragePort,
   type DispatchTrackerFacts,
   type DispatchTruthReads,
+  daemonScopeDigest,
   decideCommandPolicy,
   decideStateServiceComposition,
   declaredAcceptanceTestPaths,
   declaredBindingEntries,
   declaredPathsOfScope,
+  decodeStateServiceFrame,
   deriveChangedLiteralsReport,
   deriveLaneWorktreeEnvironment,
   deriveMessageAreas,
   deriveWorkflowShape,
   detectPriorNamespace,
-  evaluateObligationRunStaleness,
-  evidenceVaultRules,
   dispatchLogsFamilyRoot,
   EvaluateVerifyChange,
   emptyHandoverGate,
   emptyOpenItemsDocument,
+  encodeStateServiceFrame,
   evaluateCoordinatorRestartAdmission,
   evaluateHarnessModeAvailability,
   evaluateModelExpressibility,
+  evaluateObligationRunStaleness,
   evaluateRestartBudget,
   evaluateSeatBindingCoverage,
+  evidenceVaultRules,
   executeDispatchStop,
   foldDispatchHandover,
   foldFindings,
@@ -345,7 +346,6 @@ import {
   proposeFlags,
   protectedTouches,
   queueParkRecordKey,
-  resolveObligationRunCommand,
   type RecordedGateOutcome,
   rankBlockerQuestions,
   readActiveLeases,
@@ -383,6 +383,7 @@ import {
   resolveLaneSettings,
   resolveLaneWorktreePlacement,
   resolveLocalStateScopes,
+  resolveObligationRunCommand,
   resolveOwnerHoldFact,
   resolveProjectGroupMember,
   resolveQueueSettings,
@@ -413,7 +414,6 @@ import {
   spendChangeOutboxGap,
   spendChangeOutboxGapIsEmpty,
   spendChangeOutboxMissingSource,
-  daemonScopeDigest,
   stateScopeEnvironmentName,
   stateScopeRoots,
   stateServiceAvailability,
@@ -12466,7 +12466,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     > => {
       const events = readChangeEvents(ref);
       if (!events.ok) return { ok: false, code: events.code, detail: events.detail };
-      return recordedAdmissionDecision({ changeRef: ref, events: events.events });
+      const currentHeadSha = await commitRuntime.currentHead();
+      return recordedAdmissionDecision({
+        changeRef: ref,
+        events: events.events,
+        ...(currentHeadSha === undefined ? {} : { currentHeadSha }),
+      });
     };
     // GH-532 PH-03-S02 (API-4, OQ-01): resolve the compaction branch per
     // boundary scope and supply the host-local telemetry sink while leaving the

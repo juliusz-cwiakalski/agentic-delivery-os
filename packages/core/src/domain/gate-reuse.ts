@@ -11,12 +11,7 @@
  * No clock, no I/O and no ambient read: the capture, the clean-tree check and
  * the identity computation arrive as values.
  */
-import {
-  type CapsuleEvent,
-  GATE_SET_FAST,
-  GATE_SET_FULL,
-  type GateTierId,
-} from "#contracts";
+import { type CapsuleEvent, GATE_SET_FAST, GATE_SET_FULL, type GateTierId } from "#contracts";
 import { deriveCapsuleEventKey } from "./capsule.js";
 
 /** The closed run reasons the decision answers. */
@@ -170,7 +165,12 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The closed classification of the latest recorded lint gate outcome. */
-export type RecordedPathOnlyLintStatus = "absent" | "malformed" | "green" | "non-path" | "path-only";
+export type RecordedPathOnlyLintStatus =
+  | "absent"
+  | "malformed"
+  | "green"
+  | "non-path"
+  | "path-only";
 
 /** What the latest recorded lint outcome says about the path-only trigger. */
 export type RecordedPathOnlyLintOutcome = {
@@ -222,29 +222,42 @@ export const recordedPathOnlyLintOutcome = (input: {
   if (nonPassing.length === 0) {
     return { status: "green", headSha: latest.outcome.headSha, contractWrittenAfter };
   }
-  const first = nonPassing[0];
-  const gateId =
-    typeof first?.gateId === "string" && first.gateId.length > 0 ? first.gateId : "gate";
-  const reason =
-    typeof first?.reason === "string" && first.reason.length > 0
-      ? first.reason
-      : typeof first?.verdict === "string"
-        ? first.verdict
-        : "non-passing verdict";
-  if (nonPassing.length === 1 && gateId === "paths" && input.pathReasons.includes(reason)) {
+  const describe = (
+    gate: Readonly<Record<string, unknown>> | undefined,
+  ): {
+    readonly gateId: string;
+    readonly reason: string;
+  } => ({
+    gateId: typeof gate?.gateId === "string" && gate.gateId.length > 0 ? gate.gateId : "gate",
+    reason:
+      typeof gate?.reason === "string" && gate.reason.length > 0
+        ? gate.reason
+        : typeof gate?.verdict === "string"
+          ? gate.verdict
+          : "non-passing verdict",
+  });
+  const isPathOnly = (gate: Readonly<Record<string, unknown>> | undefined): boolean => {
+    const described = describe(gate);
+    return described.gateId === "paths" && input.pathReasons.includes(described.reason);
+  };
+  const single = nonPassing.length === 1 ? nonPassing[0] : undefined;
+  if (isPathOnly(single)) {
+    const described = describe(single);
     return {
       status: "path-only",
       headSha: latest.outcome.headSha,
-      blockingCode: reason,
-      blockingGateId: gateId,
+      blockingCode: described.reason,
+      blockingGateId: described.gateId,
       contractWrittenAfter,
     };
   }
+  const blocking = nonPassing.find((gate) => !isPathOnly(gate)) ?? nonPassing[0];
+  const described = describe(blocking);
   return {
     status: "non-path",
     headSha: latest.outcome.headSha,
-    blockingCode: reason,
-    blockingGateId: gateId,
+    blockingCode: described.reason,
+    blockingGateId: described.gateId,
     contractWrittenAfter,
   };
 };

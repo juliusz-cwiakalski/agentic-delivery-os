@@ -44,7 +44,11 @@ import {
   parseContractValue,
 } from "./contract-document.js";
 import { mechanicalFinding } from "./contract-write.js";
-import { type RecordedGateOutcome, recordedGateOutcomeOf } from "./gate-reuse.js";
+import {
+  type RecordedGateOutcome,
+  recordedGateOutcomeOf,
+  recordedPathOnlyLintOutcome,
+} from "./gate-reuse.js";
 import {
   evaluateImpactPins,
   type ImpactFacts,
@@ -56,6 +60,12 @@ import { obligationGuardIssues } from "./obligation-status.js";
 
 /** The one gate-set identity a `preflight` run records (EVT-GATE-OUTCOME). */
 export const PREFLIGHT_GATE_SET = "change.preflight.v1" as const;
+
+/** The recorded lint gate-set identity admission reads beside preflight. */
+const LINT_CHANGE_GATE_SET = "change.lint.v1" as const;
+
+/** The two path-only lint reasons admission recognizes. */
+const LINT_PATH_REASONS = ["change.paths.unmodified", "change.paths.out-of-scope"] as const;
 
 /** The ordered checks, in the order the run reports them (Appendix D). */
 export const PREFLIGHT_CHECK_IDS = [
@@ -322,6 +332,11 @@ const gatePassesAdmission = (verdict: unknown): boolean =>
 export const recordedAdmissionDecision = (input: {
   readonly changeRef: string;
   readonly events: readonly CapsuleEvent[];
+  /**
+   * The current HEAD SHA production supplies; absent skips only the head
+   * comparison so existing preflight-only callers stay source-compatible.
+   */
+  readonly currentHeadSha?: string;
 }): RecordedAdmissionDecision => {
   let latest: RecordedGateOutcome | undefined;
   let malformed = false;
@@ -377,7 +392,45 @@ export const recordedAdmissionDecision = (input: {
       finding,
     };
   }
-  if (nonPassing === undefined) return { ok: true };
+  if (nonPassing === undefined) {
+    const lint = recordedPathOnlyLintOutcome({
+      events: input.events,
+      gateSet: LINT_CHANGE_GATE_SET,
+      pathReasons: LINT_PATH_REASONS,
+    });
+    if (lint.status !== "path-only") return { ok: true };
+    const gateId =
+      typeof lint.blockingGateId === "string" && lint.blockingGateId.length > 0
+        ? lint.blockingGateId
+        : "paths";
+    const code =
+      typeof lint.blockingCode === "string" && lint.blockingCode.length > 0
+        ? lint.blockingCode
+        : "change.paths.unmodified";
+    const finding = mechanicalFinding({
+      check: `${LINT_CHANGE_GATE_SET}:admission`,
+      subject: gateId,
+      section: code,
+    });
+    const staleHead = input.currentHeadSha !== undefined && lint.headSha !== input.currentHeadSha;
+    if (staleHead || lint.contractWrittenAfter) {
+      const reason = lint.contractWrittenAfter
+        ? "a contract write follows the recorded lint outcome"
+        : `the recorded head ${lint.headSha ?? "<unknown>"} differs from the current head ${input.currentHeadSha ?? "<unknown>"}`;
+      return {
+        ok: false,
+        code: "change.ref.unresolved",
+        detail: `the latest recorded lint outcome for ${input.changeRef} is path-only red at gate ${gateId}: ${code} but stale (${reason}); next: jaiship lint change ${input.changeRef}`,
+        finding,
+      };
+    }
+    return {
+      ok: false,
+      code: "change.ref.unresolved",
+      detail: `the latest recorded lint outcome for ${input.changeRef} is path-only red at gate ${gateId}: ${code}; next: jaiship contract path-sync ${input.changeRef} --from-diff --role coder`,
+      finding,
+    };
+  }
   const gateId =
     typeof nonPassing.gateId === "string" && nonPassing.gateId.length > 0
       ? nonPassing.gateId

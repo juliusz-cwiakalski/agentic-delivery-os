@@ -711,9 +711,7 @@ export const createGitBranchSeam = (options: GitBranchSeamOptions = {}): GitBran
       if (result.status !== 0) return undefined;
       const encoded = Buffer.from(result.stdout, "utf8");
       const text =
-        encoded.length > maxBytes
-          ? encoded.subarray(0, maxBytes).toString("utf8")
-          : result.stdout;
+        encoded.length > maxBytes ? encoded.subarray(0, maxBytes).toString("utf8") : result.stdout;
       return text
         .split("\x1e")
         .map((message) => message.replace(/^\n+|\n+$/gu, ""))
@@ -801,6 +799,10 @@ export {
   type MergeGitSyncResult,
 } from "./merge.js";
 export {
+  createGitTreeReadPort,
+  type GitTreeReadPortOptions,
+} from "./product-tree.js";
+export {
   createGitPushSeam,
   type GitPushChildRunner,
   type GitPushOutcome,
@@ -815,10 +817,6 @@ export {
   type WatchdogGitSeam,
   type WatchdogGitSeamOptions,
 } from "./watchdog.js";
-export {
-  createGitTreeReadPort,
-  type GitTreeReadPortOptions,
-} from "./product-tree.js";
 
 /**
  * The synchronous local runner the install source reads consume (GH-415 DM-7).

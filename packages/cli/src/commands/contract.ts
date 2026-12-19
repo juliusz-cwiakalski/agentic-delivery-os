@@ -18,10 +18,10 @@ import {
   deriveChangeIdempotencyKey,
   parseContractWriteForm,
   proposeFlags,
-  type SurfaceMap,
   type StateApplyOperation,
   type StateApplyOutcome,
   type StateApplyRequest,
+  type SurfaceMap,
 } from "@delivery-os/core";
 import {
   type ChangeWriterRole,

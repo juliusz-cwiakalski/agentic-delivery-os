@@ -1565,7 +1565,10 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ],
     [
       ["--from-file <path>", "The form or item the write reads; never stdin"],
-      ["--from-diff", "Reconcile declared paths from the committed diff after a path-only lint failure"],
+      [
+        "--from-diff",
+        "Reconcile declared paths from the committed diff after a path-only lint failure",
+      ],
       ["--section <id>", "The section the write addresses"],
       ["--id <id>", "An existing identifier to update; never renumbered"],
       ["--reason <text>", "Why the revision or the removal happened"],
