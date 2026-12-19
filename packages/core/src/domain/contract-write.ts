@@ -623,6 +623,8 @@ export type ContractWriteRuntime = {
   readonly impact?: ImpactFacts;
   /** The changed paths of the committed diff (path-sync --from-diff). */
   readonly diff?: readonly string[];
+  /** The deleted paths of the committed diff (path-sync --from-diff). */
+  readonly deletedPaths?: readonly string[];
   /** The merge-base surface-map read (path-sync --from-diff). */
   readonly surfaceMap?: SurfaceMapRead;
   /** The owner-signed flags the surface-map rule reads. */
@@ -633,6 +635,15 @@ export type ContractWriteRuntime = {
   readonly headSha?: string;
   /** The ordered commit messages touching one path, newest-first. */
   readonly pathCommitMessages?: (path: string) => readonly string[] | undefined;
+  /**
+   * The bounded ordered per-path commit read for path-sync --from-diff. The
+   * write reads only candidate added paths after its trigger passes; a failed
+   * read is disclosed in the revision reason and falls back to the last phase.
+   */
+  readonly readPathCommitMessages?: (path: string) => Promise<{
+    readonly messages?: readonly string[];
+    readonly failure?: string;
+  }>;
 };
 
 /** The successful write's report: the transaction's facts plus the write's own. */
@@ -1356,12 +1367,27 @@ const writeInvariantViolation = (
 /** The optional facts the path-sync --from-diff trigger and attribution read. */
 type FromDiffRuntimeFacts = {
   readonly diff: readonly string[] | undefined;
+  readonly deletedPaths: readonly string[] | undefined;
   readonly surfaceMap: SurfaceMapRead | undefined;
   readonly signedFlags: readonly string[] | undefined;
   readonly events: readonly CapsuleEvent[] | undefined;
   readonly headSha: string | undefined;
   readonly pathCommitMessages: ((path: string) => readonly string[] | undefined) | undefined;
+  readonly pathCommitFailures: ((path: string) => string | undefined) | undefined;
   readonly impact: ImpactFacts | undefined;
+};
+
+/** One path a diff reconciliation adds, with the edit the stored contract records. */
+type DiffAddition = {
+  readonly path: string;
+  readonly edit: "modify" | "delete";
+};
+
+/** The deterministic moved paths one diff reconciliation applies. */
+type DiffMovePlan = {
+  readonly removals: readonly string[];
+  readonly additions: readonly DiffAddition[];
+  readonly writePhases: Map<string, string[]>;
 };
 
 /** The repository-relative change-folder label derived from a folder path. */
@@ -1415,12 +1441,10 @@ const diffMovePlan = (
   document: ContractDocument,
   diff: readonly string[],
   folderRelative: string,
-): {
-  readonly removals: readonly string[];
-  readonly additions: readonly string[];
-  readonly writePhases: Map<string, string[]>;
-} => {
+  deletedPaths: readonly string[] = [],
+): DiffMovePlan => {
   const diffPaths = [...new Set(diff)];
+  const deleted = new Set(deletedPaths);
   const writePhases = declaredWritePathPhases(document);
   const removals = [...writePhases.keys()]
     .filter((path) => !diffTouchesDeclaredPath(path, diffPaths))
@@ -1429,14 +1453,15 @@ const diffMovePlan = (
     ...phase.paths,
     ...phase.steps.flatMap((step) => step.paths ?? []),
   ]);
-  const additions = diffPaths
+  const additions: DiffAddition[] = diffPaths
     .filter((path) => {
       if (isInsideChangeFolder(path, folderRelative)) return false;
       if (declared.some((entry) => entry.path === path)) return false;
       if (declared.some((entry) => coversRepositoryPath(entry.path, path))) return false;
       return true;
     })
-    .sort((left, right) => left.localeCompare(right, "en"));
+    .sort((left, right) => left.localeCompare(right, "en"))
+    .map((path) => ({ path, edit: deleted.has(path) ? "delete" : "modify" }));
   return { removals, additions, writePhases };
 };
 
@@ -1454,31 +1479,82 @@ const attributedPhaseForPath = (
   path: string,
   document: ContractDocument,
   facts: FromDiffRuntimeFacts,
-): string | undefined => {
+): { readonly phaseId: string | undefined; readonly failure?: string } => {
+  const lastPhase = document.work.phases[document.work.phases.length - 1]?.id;
+  const failure = facts.pathCommitFailures?.(path);
+  if (failure !== undefined) return { phaseId: lastPhase, failure };
   const phaseIds = new Set(document.work.phases.map((phase) => phase.id));
   const messages = facts.pathCommitMessages?.(path) ?? [];
   for (const message of messages.slice(0, PATH_ATTRIBUTION_WALK_LIMIT)) {
     if (/^Contract-Revision:\s*\S+/mu.test(message)) continue;
     const phase = /^Phase:\s*(PH-[0-9]{2,})\s*$/mu.exec(message)?.[1];
-    if (phase !== undefined && phaseIds.has(phase)) return phase;
+    if (phase !== undefined && phaseIds.has(phase)) return { phaseId: phase };
     const stepPhase = /^Step:\s*(PH-[0-9]{2,})-S[0-9]{2,}\s*$/mu.exec(message)?.[1];
-    if (stepPhase !== undefined && phaseIds.has(stepPhase)) return stepPhase;
+    if (stepPhase !== undefined && phaseIds.has(stepPhase)) return { phaseId: stepPhase };
   }
-  return document.work.phases[document.work.phases.length - 1]?.id;
+  return { phaseId: lastPhase };
 };
+
+/** The one shared impact-pin sentence (DEC-09), wrapped so this file calls it once. */
+const impactPinSentence = (pin: Parameters<typeof impactPinDetail>[0]): string =>
+  impactPinDetail(pin);
 
 /** The undeclared, unanswered impact pins of one document over injected facts (DEC-09). */
 const undeclaredImpactPins = (
   document: ContractDocument,
   facts: ImpactFacts | undefined,
-): ReturnType<typeof evaluateImpactPins> =>
-  facts === undefined ? [] : evaluateImpactPins({ ...impactInputOf(document), facts });
+  plan?: DiffMovePlan,
+): ReturnType<typeof evaluateImpactPins> => {
+  if (facts === undefined) return [];
+  const input = impactInputOf(document);
+  if (plan === undefined) return evaluateImpactPins({ ...input, facts });
+  // The pin is evaluated on the reconciled draft: declaring the pinning path in
+  // this same write clears the pin (RFIND-13).
+  const removalSet = new Set(plan.removals);
+  const adjusted: { -readonly [K in keyof typeof input]: (typeof input)[K] } = { ...input };
+  const paths: { readonly path: string; readonly edit?: string }[] = [];
+  for (const phase of document.work.phases) {
+    for (const entry of phase.paths) {
+      if ((entry.access ?? "write") === "write" && removalSet.has(entry.path)) continue;
+      paths.push({ path: entry.path, edit: entry.edit });
+    }
+    for (const step of phase.steps) {
+      for (const entry of step.paths ?? []) {
+        if ((entry.access ?? "write") === "write" && removalSet.has(entry.path)) continue;
+        paths.push({ path: entry.path, edit: entry.edit });
+      }
+    }
+  }
+  for (const addition of plan.additions) paths.push({ path: addition.path, edit: addition.edit });
+  adjusted.workPaths = paths;
+  return evaluateImpactPins({ ...adjusted, facts });
+};
+
+/** The actionable detail one live surface-map finding carries (RFIND-18). */
+const mapFindingAction = (
+  finding: ReturnType<typeof checkSurfaceMap>["findings"][number],
+  ref: string,
+): string => {
+  if (finding.code === "change.map.protected") {
+    return finding.detail.replace("<ref>", ref);
+  }
+  const pattern =
+    typeof finding.identifier === "string" && finding.identifier.length > 0
+      ? ` ${finding.identifier}`
+      : "";
+  return `restore the removed pattern${pattern} or record the owner's sign-off through the owner gate before reconciling`;
+};
+
+/** The actionable detail one live impact finding carries (RFIND-18). */
+const impactFindingDetail = (pin: Parameters<typeof impactPinDetail>[0], ref: string): string =>
+  `${impactPinSentence(pin)}; declare ${pin.path} with \`jaiship contract path-sync ${ref} --from-file --role coder\` or record an impact answer through a contract revise; path-sync --from-diff refuses whole`;
 
 /** The whole trigger and live-finding refusal of path-sync --from-diff. */
 const fromDiffTriggerFailure = (input: {
   readonly document: ContractDocument;
   readonly request: ContractWriteRequest;
   readonly facts: FromDiffRuntimeFacts;
+  readonly plan: DiffMovePlan | undefined;
 }): ContractFailure | undefined => {
   const ref = input.request.changeRef;
   const nextLint = `jaiship lint change ${ref}`;
@@ -1538,25 +1614,37 @@ const fromDiffTriggerFailure = (input: {
     return failure(
       "change.schema.invalid",
       "paths",
-      `the live surface-map check reports ${mapFinding.code} at ${mapFinding.field}; path-sync --from-diff refuses whole; next: ${nextLint}`,
+      `the live surface-map check reports ${mapFinding.code} at ${mapFinding.field}; ${mapFindingAction(mapFinding, ref)}; path-sync --from-diff refuses whole`,
     );
   }
-  if (input.facts.impact !== undefined) {
-    const pin = undeclaredImpactPins(input.document, input.facts.impact)[0];
-    if (pin !== undefined) {
-      return failure(
-        "change.schema.invalid",
-        "paths",
-        `the live impact check reports change.impact.undeclared at ${pin.path} (${pin.identifier}); path-sync --from-diff refuses whole; next: ${nextLint}`,
-      );
-    }
-  }
   if (diff === undefined) {
+    if (input.facts.impact !== undefined) {
+      const pin = undeclaredImpactPins(input.document, input.facts.impact)[0];
+      if (pin !== undefined) {
+        return failure(
+          "change.schema.invalid",
+          "paths",
+          `the live impact check reports change.impact.undeclared; ${impactFindingDetail(pin, ref)}`,
+        );
+      }
+    }
     return failure(
       "change.schema.invalid",
       "paths",
       `the changed-path diff is unreadable, so path-sync --from-diff cannot reconcile; next: ${nextLint}`,
     );
+  }
+  if (input.facts.impact !== undefined) {
+    const plan =
+      input.plan ?? diffMovePlan(input.document, diff, "", input.facts.deletedPaths ?? []);
+    const pin = undeclaredImpactPins(input.document, input.facts.impact, plan)[0];
+    if (pin !== undefined) {
+      return failure(
+        "change.schema.invalid",
+        "paths",
+        `the live impact check reports change.impact.undeclared; ${impactFindingDetail(pin, ref)}`,
+      );
+    }
   }
   return undefined;
 };
@@ -1571,15 +1659,19 @@ const mergeFromDiffPathSync = (input: {
   readonly milestone: ContractMilestoneExpectation | undefined;
 }): MutationResult => {
   const { current, request, facts } = input;
+  const diff = facts.diff;
+  const plan =
+    diff === undefined
+      ? undefined
+      : diffMovePlan(current, diff, input.folderRelative, facts.deletedPaths ?? []);
   const triggerFailure = fromDiffTriggerFailure({
     document: current,
     request,
     facts,
+    plan,
   });
   if (triggerFailure !== undefined) return { ok: false, failures: [triggerFailure] };
-  const diff = facts.diff ?? [];
-  const plan = diffMovePlan(current, diff, input.folderRelative);
-  if (plan.removals.length === 0 && plan.additions.length === 0) {
+  if (plan === undefined || (plan.removals.length === 0 && plan.additions.length === 0)) {
     return {
       ok: false,
       failures: [
@@ -1603,10 +1695,14 @@ const mergeFromDiffPathSync = (input: {
       ],
     };
   }
-  const attributed = plan.additions.map((path) => ({
-    path,
-    phaseId: attributedPhaseForPath(path, current, facts),
-  }));
+  const attributed = plan.additions.map((addition) => {
+    const attribution = attributedPhaseForPath(addition.path, current, facts);
+    return {
+      ...addition,
+      phaseId: attribution.phaseId,
+      ...(attribution.failure === undefined ? {} : { failure: attribution.failure }),
+    };
+  });
   const value = input.storedValue;
   const work = readPath(value, ["work"]);
   if (!isRecord(work) || !Array.isArray(work.phases)) {
@@ -1658,14 +1754,21 @@ const mergeFromDiffPathSync = (input: {
       };
     }
     const paths = Array.isArray(phase.paths) ? [...phase.paths] : [];
-    if (!paths.some((entry) => storedPathText(entry) === item.path)) paths.push(item.path);
+    if (!paths.some((entry) => storedPathText(entry) === item.path)) {
+      paths.push(item.edit === "delete" ? { path: item.path, edit: "delete" } : item.path);
+    }
     phase.paths = paths;
   }
   const removalParts = plan.removals.map((path) => {
     const phases = plan.writePhases.get(path) ?? [];
     return phases.length === 0 ? `removed ${path}` : `removed ${path} from ${phases.join(",")}`;
   });
-  const additionParts = attributed.map((item) => `added ${item.path} to ${item.phaseId ?? ""}`);
+  const additionParts = attributed.map((item) => {
+    const edit = item.edit === "delete" ? " (delete)" : "";
+    const failure =
+      item.failure === undefined ? "" : ` (commit attribution unreadable: ${item.failure})`;
+    return `added ${item.path} to ${item.phaseId ?? ""}${edit}${failure}`;
+  });
   const generatedReason = `path-sync --from-diff: ${[...removalParts, ...additionParts].join("; ")}`;
   const reason =
     request.finding === undefined ? generatedReason : `${generatedReason} (${request.finding})`;
@@ -2616,15 +2719,63 @@ export const runContractWrite = async (
   }
 
   const folderRelative = changeFolderRelative(located.folder);
-  const fromDiffFacts: FromDiffRuntimeFacts = {
+  let fromDiffFacts: FromDiffRuntimeFacts = {
     diff: runtime.diff,
+    deletedPaths: runtime.deletedPaths,
     surfaceMap: runtime.surfaceMap,
     signedFlags: runtime.signedFlags,
     events: runtime.events,
     headSha: runtime.headSha,
     pathCommitMessages: runtime.pathCommitMessages,
+    pathCommitFailures: undefined,
     impact: runtime.impact,
   };
+  if (
+    request.verb === "path-sync" &&
+    request.fromDiff === true &&
+    runtime.readPathCommitMessages !== undefined &&
+    runtime.diff !== undefined
+  ) {
+    const storedText = runtime.store.read(located.file);
+    const decoded = storedText === undefined ? undefined : runtime.yaml.parse(storedText);
+    const parsedDocument = decoded?.ok ? parseContractValue(decoded.value) : undefined;
+    if (parsedDocument?.ok) {
+      const plan = diffMovePlan(
+        parsedDocument.document,
+        runtime.diff,
+        folderRelative,
+        runtime.deletedPaths ?? [],
+      );
+      const trigger = fromDiffTriggerFailure({
+        document: parsedDocument.document,
+        request,
+        facts: fromDiffFacts,
+        plan,
+      });
+      if (trigger === undefined && plan.additions.length > 0) {
+        const messages = new Map<string, readonly string[]>();
+        const failures = new Map<string, string>();
+        for (const addition of plan.additions) {
+          try {
+            const read = await runtime.readPathCommitMessages(addition.path);
+            if (read.messages !== undefined) messages.set(addition.path, read.messages);
+            else
+              failures.set(
+                addition.path,
+                read.failure ?? "the per-path commit read returned no result",
+              );
+          } catch {
+            failures.set(addition.path, "the per-path commit read failed");
+          }
+        }
+        fromDiffFacts = {
+          ...fromDiffFacts,
+          pathCommitMessages: (path) => messages.get(path) ?? runtime.pathCommitMessages?.(path),
+          pathCommitFailures: (path) => failures.get(path),
+        };
+      }
+    }
+  }
   const effectiveIdempotencyKey = (() => {
     if (request.verb !== "path-sync" || request.fromDiff !== true) return request.idempotencyKey;
     // The key is derived from the ref, the mode, the current head SHA and the
@@ -2801,7 +2952,7 @@ export const runContractWrite = async (
             ok: false,
             code: "change.impact.undeclared",
             field: pin.path,
-            detail: impactPinDetail(pin),
+            detail: impactPinSentence(pin),
           } satisfies ChangeTransactionRefusal;
         }
       }

@@ -5,6 +5,7 @@
  * (AC-F4-1, AC-F4-5, AC-F4-6, AC-G1-7, DM-2, DM-3, EVT-GATE-OUTCOME, NFR-1).
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { createGitBranchSeam } from "@delivery-os/adapters/git";
 import {
   collectContractIdentifiers,
   compactContract,
@@ -26,6 +27,7 @@ import {
 } from "../../packages/cli/src/commands/step";
 import type { SurfaceMap } from "../../packages/core/src/contracts/surface-map";
 import type { SurfaceMapRead } from "../../packages/core/src/domain/surface-map";
+import { createTempGitRepository } from "../../packages/testkit/src/commit/git-repo";
 import {
   baseValue,
   CHANGE_REF,
@@ -1233,7 +1235,7 @@ describe("TC-02 GH-584 path-sync --from-diff attributes added paths by the bound
     const diff = [keep1, keep2, keep3, pathA, pathB, pathC];
     const messages: Record<string, readonly string[]> = {
       [pathA]: [
-        "docs(contract): path sync\n\nContract-Revision: 2\nRole: coder",
+        "docs(contract): path sync\n\nContract-Revision: 2\nPhase: PH-03\nRole: coder",
         "feat(GH-901): step commit\n\nStep: PH-01-S01\nPhase: PH-01\nRole: coder",
       ],
       [pathB]: ["chore: trailerless update", "feat(GH-901): phase commit\n\nPhase: PH-02"],
@@ -1308,7 +1310,7 @@ describe("TC-03 GH-584 path-sync --from-diff refuses a protected path touch whol
       ),
     ]);
     const diff = [SK_KEEP_A, PROTECTED];
-    const lintBefore = createHarness({
+    let lintBefore = createHarness({
       contract,
       diff,
       pathExists: () => true,
@@ -1384,10 +1386,260 @@ describe("TC-03 GH-584 path-sync --from-diff refuses a protected path touch whol
       );
       expect(afterOutcome.ok).toBe(false);
       if (!afterOutcome.ok) expect(afterOutcome.code).toBe("change.map.protected");
+
+      // RFIND-16: an undeclared protected path records a path finding first,
+      // so the recorded lint reason is a path code and production reaches the
+      // live surface-map refusal rather than the non-path-reason branch.
+      const liveMapContract = skContract([
+        skPhase(
+          "PH-01",
+          "Write the probe contract",
+          [SK_KEEP_A, SK_STALE_A],
+          [skStep("PH-01-S01", "Write the first probe")],
+        ),
+      ]);
+      lintBefore.dispose();
+      lintBefore = createHarness({
+        contract: liveMapContract,
+        diff: [SK_KEEP_A, PROTECTED],
+        pathExists: () => true,
+      });
+      lintBefore.setHead(SK_HEAD);
+      const liveLint = lintChange(
+        { ...lintBefore.runtime, surfaceMap: mapRead, signedFlags: [] },
+        CHANGE_REF,
+      );
+      expect(liveLint.ok).toBe(false);
+      if (liveLint.ok) return;
+      const liveReport = liveLint.report;
+      if (liveReport === undefined) throw new Error("the live map lint carries no report");
+      const livePathsStep = liveReport.steps.find((step) => step.id === "paths");
+      expect(["change.paths.unmodified", "change.paths.out-of-scope"]).toContain(
+        livePathsStep?.findings[0]?.code,
+      );
+      expect(liveReport.findings.some((finding) => finding.code === "change.map.protected")).toBe(
+        true,
+      );
+
+      target.dispose();
+      target = createWriteHarness({
+        contract: liveMapContract,
+        diff: [SK_KEEP_A, PROTECTED],
+        headSha: SK_HEAD,
+        surfaceMap: mapRead,
+        signedFlags: [],
+        pathCommitMessages: skPathMessages(),
+      });
+      target.appendGateOutcome({
+        headSha: SK_HEAD,
+        gates: liveReport.steps.map((step) => ({
+          gateId: step.id,
+          verdict: step.status,
+          reason: step.findings[0]?.code ?? (step.warnings.length > 0 ? "warn" : "clean"),
+        })),
+      });
+      const saveBytes = target.readContractFile();
+      const saveEvents = target.events().length;
+      const liveRefused = await write(target, {
+        verb: "path-sync",
+        role: "coder",
+        fromDiff: true,
+        generatedBy: "contract path-sync@0.1.0",
+        idempotencyKey: "idem-path-sync-live-map-0000000000000000000000000000",
+      });
+      expect(liveRefused.ok).toBe(false);
+      if (!liveRefused.ok) {
+        expect(liveRefused.code).toBe("change.schema.invalid");
+        expect(liveRefused.detail).toContain("change.map.protected");
+        expect(liveRefused.detail).toContain("blockers answer");
+        expect(liveRefused.detail).toContain("protected-path");
+        expect(liveRefused.detail).not.toContain("next: jaiship lint change");
+      }
+      expect(target.readContractFile()).toBe(saveBytes);
+      expect(target.events()).toHaveLength(saveEvents);
+      expect(target.commits).toHaveLength(0);
+      expect(
+        storedContract(target).work.phases.flatMap((phase) =>
+          phase.paths.map((entry) => entry.path),
+        ),
+      ).not.toContain(PROTECTED);
     } finally {
       lintBefore.dispose();
       target?.dispose();
       lintAfter?.dispose();
+    }
+  });
+});
+
+describe("RFIND-13 GH-584 path-sync --from-diff evaluates impact pins on the reconciled draft", () => {
+  test("adding the pinning path clears the pin, while an unchanged pin still refuses", async () => {
+    const pathOnlyGates = [
+      { gateId: "paths", verdict: "fail", reason: "change.paths.out-of-scope" },
+      { gateId: "commands", verdict: "skipped", reason: "change.paths.out-of-scope" },
+    ];
+    const target = createWriteHarness({
+      contract: impactContract(),
+      diff: [IMPACT_SOURCE, IMPACT_PIN],
+      headSha: SK_HEAD,
+      impact: lintImpactFacts(),
+      pathCommitMessages: (path) =>
+        path === IMPACT_PIN
+          ? ["feat(GH-901): add the pinning test\n\nStep: PH-01-S01\nPhase: PH-01"]
+          : undefined,
+    });
+    let lintAfter: LintHarness | undefined;
+    try {
+      target.appendGateOutcome({ headSha: SK_HEAD, gates: pathOnlyGates });
+      const outcome = await invokeWrite(target, pathSyncArgv, pathSyncFlags);
+      expect(outcome.arm).toBe("contract");
+      const stored = storedContract(target);
+      const paths = stored.work.phases.flatMap((phase) => phase.paths.map((entry) => entry.path));
+      expect(paths).toContain(IMPACT_SOURCE);
+      expect(paths).toContain(IMPACT_PIN);
+      const reason = String(
+        target.events().find((event) => event.kind === "contract.written")?.payload.reason ?? "",
+      );
+      expect(reason).toContain(IMPACT_PIN);
+      expect(reason).toContain("PH-01");
+
+      lintAfter = createHarness({
+        contract: target.readContractFile() ?? "",
+        diff: [IMPACT_SOURCE, IMPACT_PIN],
+        impact: lintImpactFacts(),
+        pathExists: () => true,
+      });
+      expect(lintChange(lintAfter.runtime, CHANGE_REF).ok).toBe(true);
+    } finally {
+      target.dispose();
+      lintAfter?.dispose();
+    }
+  });
+});
+
+describe("RFIND-14 GH-584 path-sync --from-diff stores a deleted path as edit delete", () => {
+  test("a deleted undeclared diff path converges and lint change passes", async () => {
+    const deletedPath = "doc/decisions/README.md";
+    const contract = skStaleContract();
+    const diff = [SK_KEEP_A, SK_KEEP_B, deletedPath];
+    const target = createWriteHarness({
+      contract,
+      diff,
+      deletedPaths: [deletedPath],
+      headSha: SK_HEAD,
+      pathCommitMessages: (path) =>
+        path === deletedPath
+          ? ["docs: remove the old register\n\nStep: PH-01-S01\nPhase: PH-01\nRole: coder"]
+          : skPathMessages()(path),
+    });
+    let lintAfter: LintHarness | undefined;
+    try {
+      target.appendGateOutcome({
+        headSha: SK_HEAD,
+        gates: [
+          { gateId: "paths", verdict: "fail", reason: "change.paths.out-of-scope" },
+          { gateId: "commands", verdict: "skipped", reason: "change.paths.out-of-scope" },
+        ],
+      });
+      const outcome = await invokeWrite(target, pathSyncArgv, pathSyncFlags);
+      expect(outcome.arm).toBe("contract");
+      const stored = storedContract(target);
+      const phase01 = stored.work.phases.find((phase) => phase.id === "PH-01");
+      const deletedEntry = phase01?.paths.find((entry) => entry.path === deletedPath);
+      expect(deletedEntry?.edit).toBe("delete");
+      const reason = String(
+        target.events().find((event) => event.kind === "contract.written")?.payload.reason ?? "",
+      );
+      expect(reason).toContain(deletedPath);
+      expect(reason).toContain("delete");
+
+      lintAfter = createHarness({
+        contract: target.readContractFile() ?? "",
+        diff,
+        pathExists: (path) => path !== deletedPath,
+      });
+      const lintOutcome = lintChange(lintAfter.runtime, CHANGE_REF);
+      expect(lintOutcome.ok).toBe(true);
+    } finally {
+      target.dispose();
+      lintAfter?.dispose();
+    }
+  });
+});
+
+describe("RFIND-19 GH-584 path-sync --from-diff reads only candidate additions and discloses a failed read", () => {
+  test("a refusing run reads no commit history, a passing run reads only candidates, and a failed read is disclosed", async () => {
+    const pathOnlyGates = [
+      { gateId: "paths", verdict: "fail", reason: "change.paths.unmodified" },
+      { gateId: "commands", verdict: "skipped", reason: "change.paths.unmodified" },
+    ];
+    const calls: string[] = [];
+    const refusedTarget = createWriteHarness({
+      contract: skStaleContract(),
+      diff: [...skDiff],
+      headSha: SK_HEAD,
+      readPathCommitMessages: async (path) => {
+        calls.push(path);
+        return { messages: [] };
+      },
+    });
+    const lazyTarget = createWriteHarness({
+      contract: skStaleContract(),
+      diff: [...skDiff],
+      headSha: SK_HEAD,
+      readPathCommitMessages: async (path) => {
+        calls.push(path);
+        return { messages: ["feat(GH-901): step\n\nStep: PH-01-S01\nPhase: PH-01"] };
+      },
+    });
+    const failedTarget = createWriteHarness({
+      contract: skStaleContract(),
+      diff: [...skDiff],
+      headSha: SK_HEAD,
+      readPathCommitMessages: async (path) => {
+        calls.push(path);
+        return { failure: "the per-path commit read failed" };
+      },
+    });
+    try {
+      refusedTarget.appendGateOutcome({
+        headSha: SK_HEAD,
+        gates: [{ gateId: "paths", verdict: "fail", reason: "change.map.protected" }],
+      });
+      const refused = await invokeWrite(refusedTarget, pathSyncArgv, pathSyncFlags);
+      expect(pathSyncErrorOf(refused).code).toBe("change.schema.invalid");
+      expect(calls).toEqual([]);
+
+      lazyTarget.appendGateOutcome({ headSha: SK_HEAD, gates: pathOnlyGates });
+      const lazy = await invokeWrite(lazyTarget, pathSyncArgv, pathSyncFlags);
+      expect(lazy.arm).toBe("contract");
+      expect(calls).toEqual([SK_ADDED]);
+      expect(
+        storedContract(lazyTarget)
+          .work.phases.find((phase) => phase.id === "PH-01")
+          ?.paths.map((entry) => entry.path),
+      ).toContain(SK_ADDED);
+
+      calls.length = 0;
+      failedTarget.appendGateOutcome({ headSha: SK_HEAD, gates: pathOnlyGates });
+      const failed = await invokeWrite(failedTarget, pathSyncArgv, pathSyncFlags);
+      expect(failed.arm).toBe("contract");
+      expect(calls).toEqual([SK_ADDED]);
+      const stored = storedContract(failedTarget);
+      const addedPhase = stored.work.phases.find((phase) =>
+        phase.paths.some((entry) => entry.path === SK_ADDED),
+      );
+      expect(addedPhase?.id).toBe("PH-02");
+      const reason = String(
+        failedTarget.events().find((event) => event.kind === "contract.written")?.payload.reason ??
+          "",
+      );
+      expect(reason).toContain("commit attribution unreadable");
+      expect(reason).toContain("the per-path commit read failed");
+      expect(reason).toContain("PH-02");
+    } finally {
+      refusedTarget.dispose();
+      lazyTarget.dispose();
+      failedTarget.dispose();
     }
   });
 });
@@ -1986,5 +2238,81 @@ describe("TC-05 GH-584 step done admission refuses a path-only lint failure", ()
     expect(alreadyDone.outcome.data?.alreadyDone).toBe(true);
     expect(alreadyDone.admissionCalls).toBe(0);
     expect(alreadyDone.appends).toEqual([]);
+  });
+});
+
+describe("RFIND-15 GH-584 git adapter readPathCommitMessages and deletedPathsSince", () => {
+  test("reads newest-first bounded commit messages, applies the 20-commit and 64 KiB caps, and validates refs and paths", async () => {
+    const repo = createTempGitRepository({
+      label: "gh584-path-commits",
+      seedFiles: { "a.txt": "0\n", "b.txt": "0\n", "many.txt": "0\n", "big.txt": "0\n" },
+    });
+    try {
+      repo.write("a.txt", "1\n");
+      repo.run(["add", "a.txt"]);
+      repo.run(["commit", "-m", "first subject\n\nbody one"]);
+      repo.write("a.txt", "2\n");
+      repo.run(["add", "a.txt"]);
+      repo.run(["commit", "-m", "second subject\n\nPhase: PH-01"]);
+      repo.write("b.txt", "1\n");
+      repo.run(["add", "b.txt"]);
+      repo.run(["commit", "-m", "other path"]);
+      for (let index = 0; index < 21; index += 1) {
+        repo.write("many.txt", `${String(index)}\n`);
+        repo.run(["add", "many.txt"]);
+        repo.run(["commit", "-m", `many ${String(index)}`]);
+      }
+      repo.write("big.txt", "large\n");
+      repo.run(["add", "big.txt"]);
+      repo.run(["commit", "-m", `large\n\n${"x".repeat(70 * 1024)}`]);
+      const seam = createGitBranchSeam({ cwd: repo.root, timeoutMs: 10_000 });
+
+      const recent = await seam.readPathCommitMessages({ ref: "HEAD", path: "a.txt" });
+      expect(recent?.length).toBe(3);
+      expect(recent?.[0]).toContain("second subject");
+      expect(recent?.[0]).toContain("Phase: PH-01");
+      expect(recent?.[1]).toContain("first subject");
+      expect(recent?.[1]).toContain("body one");
+      expect(recent?.[2]).toContain("chore: seed");
+      expect(recent?.some((message) => message.includes("\x1e"))).toBe(false);
+
+      const capped = await seam.readPathCommitMessages({
+        ref: "HEAD",
+        path: "a.txt",
+        maxCommits: 2,
+      });
+      expect(capped?.length).toBe(2);
+      const many = await seam.readPathCommitMessages({
+        ref: "HEAD",
+        path: "many.txt",
+        maxCommits: 100,
+      });
+      expect(many?.length).toBe(20);
+
+      const big = await seam.readPathCommitMessages({ ref: "HEAD", path: "big.txt" });
+      expect(big?.length).toBe(1);
+      expect(Buffer.byteLength(big?.[0] ?? "", "utf8")).toBeLessThanOrEqual(64 * 1024);
+
+      for (const invalid of [
+        { ref: "HEAD", path: "" },
+        { ref: "HEAD", path: "-x" },
+        { ref: "HEAD", path: "a:b" },
+        { ref: "HEAD", path: "a..b" },
+        { ref: "HEAD", path: "a\\b" },
+        { ref: "..", path: "a.txt" },
+      ]) {
+        expect(await seam.readPathCommitMessages(invalid), JSON.stringify(invalid)).toBeUndefined();
+      }
+
+      repo.write("README-extra.txt", "extra\n");
+      repo.run(["add", "README-extra.txt"]);
+      repo.run(["commit", "-m", "add extra"]);
+      const beforeDelete = repo.run(["rev-parse", "HEAD"]).stdout.trim();
+      repo.run(["rm", "b.txt"]);
+      repo.run(["commit", "-m", "delete b"]);
+      expect(await seam.deletedPathsSince({ ref: beforeDelete })).toEqual(["b.txt"]);
+    } finally {
+      repo.cleanup();
+    }
   });
 });

@@ -201,6 +201,15 @@ export type GitBranchSeam = {
     readonly maxBytes?: number;
   }) => Promise<readonly string[] | undefined>;
   /**
+   * The deleted paths since one ref (GH-584): one bounded fixed-argv
+   * `git diff --diff-filter=D --name-only` read, so a deleted diff path is
+   * stored as `edit: delete` rather than a write path that no longer exists.
+   */
+  readonly deletedPathsSince: (input: {
+    readonly ref: string;
+    readonly maxBytes?: number;
+  }) => Promise<readonly string[] | undefined>;
+  /**
    * The changed lines since one ref (GH-435 F-23): one bounded fixed-argv
    * `git diff --unified=0` read, so the changed-literal set includes literals
    * changed inside a file and not only the changed file names.
@@ -663,6 +672,18 @@ export const createGitBranchSeam = (options: GitBranchSeamOptions = {}): GitBran
       if (!isSafeRef(input.ref)) return undefined;
       const result = await git(
         ["diff", "--name-only", "--no-color", `${input.ref}...HEAD`],
+        input.maxBytes,
+      );
+      if (result.status !== 0) return undefined;
+      return result.stdout
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+    },
+    deletedPathsSince: async (input) => {
+      if (!isSafeRef(input.ref)) return undefined;
+      const result = await git(
+        ["diff", "--name-only", "--diff-filter=D", "--no-color", `${input.ref}...HEAD`],
         input.maxBytes,
       );
       if (result.status !== 0) return undefined;

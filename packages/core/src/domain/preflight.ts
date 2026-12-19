@@ -321,13 +321,24 @@ const gatePassesAdmission = (verdict: unknown): boolean =>
 
 /**
  * Decide step done admission from the latest recorded `change.preflight.v1`
- * gate outcome only (GH-543 DEC-01, API-3).
+ * gate outcome and, when it admits, the latest recorded `change.lint.v1`
+ * outcome (GH-543 DEC-01, API-3; GH-584 DEC-04).
  *
- * All recorded gates pass, are green or are skipped: admit. A non-passing gate
- * refuses with its recorded gate id, its recorded reason, a deterministic
- * mechanical RFIND- and the next command `jaiship preflight <ref>`. No matching
- * recorded outcome refuses `change.ref.unresolved` naming that command. The
- * decision reads capsule events alone and executes no cited command.
+ * All recorded preflight gates pass, are green or are skipped: then read the
+ * latest recorded lint outcome. A path-only red lint outcome (only non-passing
+ * gate is step paths with reason `change.paths.unmodified` or
+ * `change.paths.out-of-scope`) refuses `change.ref.unresolved` with a
+ * deterministic mechanical finding: at the current HEAD it names
+ * `jaiship contract path-sync <ref> --from-diff --role coder`, while a stale
+ * recorded head or a contract.written event after the lint outcome names
+ * `jaiship lint change <ref>`. A non-passing preflight gate refuses with its
+ * recorded gate id, its recorded reason, a deterministic mechanical RFIND- and
+ * the next command `jaiship preflight <ref>`; no matching preflight outcome
+ * refuses `change.ref.unresolved` naming that command. The optional
+ * `currentHeadSha` fact production supplies enables the lint head comparison;
+ * absent skips only that comparison so preflight-only callers stay
+ * source-compatible. The decision reads capsule events alone and executes no
+ * cited command.
  */
 export const recordedAdmissionDecision = (input: {
   readonly changeRef: string;

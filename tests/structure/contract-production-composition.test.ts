@@ -557,6 +557,88 @@ describe("TC-10 production lint recognizes a path-synced contract's generatedBy"
   });
 });
 
+describe("RFIND-15 GH-584 production path-sync --from-diff composition and current HEAD admission wiring", () => {
+  test("production --from-diff reads the real diff, attributes the added path and stores a deleted path as delete", async () => {
+    const composition = await buildComposition();
+    mkdirSync(join(composition.root, "tmp/forms"), { recursive: true });
+    const formPath = join(composition.root, "tmp/forms/form.yaml");
+    writeFileSync(formPath, CONTRACT_FORM, "utf8");
+    const written = await run(composition, [
+      "contract",
+      "set",
+      REF,
+      "--from-file",
+      formPath,
+      "--role",
+      "contract-author",
+    ]);
+    expect(written.exitCode, JSON.stringify(written.envelope)).toBe(0);
+
+    const extraPath = "packages/core/src/domain/probe-extra.ts";
+    writeFileSync(join(composition.root, extraPath), "export const probeExtra = 1;\n", "utf8");
+    rmSync(join(composition.root, "README.md"));
+    git(composition.root, ["add", "--", "README.md", extraPath]);
+    git(composition.root, [
+      "commit",
+      "-m",
+      `feat(${REF}): add the extra probe\n\nStep: PH-01-S01\nPhase: PH-01\nRole: coder`,
+    ]);
+
+    const lintBefore = await run(composition, ["lint", "change", REF]);
+    expect(lintBefore.exitCode).toBe(1);
+    expect(JSON.stringify(lintBefore.envelope)).toContain("change.paths.out-of-scope");
+
+    const synced = await run(composition, [
+      "contract",
+      "path-sync",
+      REF,
+      "--from-diff",
+      "--role",
+      "coder",
+    ]);
+    expect(synced.exitCode, JSON.stringify(synced.envelope)).toBe(0);
+    const syncedData = dataOf(synced);
+    expect(syncedData.arm).toBe("contract");
+    expect(syncedData.revision).toBe(2);
+    const storedText = readFileSync(
+      join(composition.root, FOLDER, `chg-${REF}-contract.yaml`),
+      "utf8",
+    );
+    expect(storedText).toContain(extraPath);
+    expect(storedText).toContain('{path: "README.md", edit: "delete"}');
+    expect(storedText).not.toContain("packages/core/src/domain/probe.ts");
+    const payloads = writtenPayloads(composition.root);
+    expect(payloads).toHaveLength(2);
+    const reason = String(payloads[1]?.reason ?? "");
+    expect(reason).toContain(extraPath);
+    expect(reason).toContain("PH-01");
+    expect(reason).toContain("README.md");
+    expect(reason).toContain("delete");
+
+    const lintAfter = await run(composition, ["lint", "change", REF]);
+    expect(lintAfter.exitCode, JSON.stringify(lintAfter.envelope)).toBe(0);
+  });
+
+  test("production step done passes current HEAD SHA to admission so a stale path-only lint outcome names lint change", async () => {
+    const scratch = await createGH543Scratch({ recorded: "green", lintPathOnly: true });
+    const outcome = await run(scratch, [
+      "step",
+      "done",
+      GH543_REF,
+      GH543_STEPS[0] as string,
+      "--role",
+      "coder",
+    ]);
+    expect(outcome.exitCode).toBe(1);
+    const error = outcome.envelope?.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(error?.code).toBe("change.ref.unresolved");
+    expect(String(error?.summary)).toContain(`jaiship lint change ${GH543_REF}`);
+    expect(String(error?.summary)).not.toContain("contract path-sync");
+  });
+});
+
 describe("TC-COMPOSE-435 the composed tracker read, a refused commit and the owner-answer gate (R-8, N-17)", () => {
   test("a present typed block is read through the composed tracker over an injected transport (R-8)", async () => {
     const requests: string[] = [];
@@ -1747,7 +1829,11 @@ const gh543RedGatePayload = (
   ),
 });
 
-const gh543SeededEvents = (recorded: "green" | "red" | "absent", seedDoneStep = false): string => {
+const gh543SeededEvents = (
+  recorded: "green" | "red" | "absent",
+  seedDoneStep = false,
+  lintPathOnly = false,
+): string => {
   const lines = [
     gh543EventLine(1, "capsule.opened", "contract", {
       contractVersion: "delivery.capsule.v1",
@@ -1766,6 +1852,18 @@ const gh543SeededEvents = (recorded: "green" | "red" | "absent", seedDoneStep = 
         step: GH543_STEPS[0],
         phase: "PH-01",
         role: "coder",
+      }),
+    );
+  }
+  if (lintPathOnly) {
+    lines.push(
+      gh543EventLine(lines.length + 1, "gate.outcome", "verify", {
+        gateSet: "change.lint.v1",
+        headSha: "0".repeat(40),
+        gates: [
+          { gateId: "paths", verdict: "fail", reason: "change.paths.unmodified" },
+          { gateId: "commands", verdict: "skipped", reason: "change.paths.unmodified" },
+        ],
       }),
     );
   }
@@ -1798,6 +1896,8 @@ type GH543ScratchOptions = {
   readonly fenceWaitMs?: number;
   /** Seed PH-01-S01 as already done so `step reopen` has a step to reopen. */
   readonly seedDoneStep?: boolean;
+  /** Seed a path-only red change.lint.v1 outcome at a stale head. */
+  readonly lintPathOnly?: boolean;
   readonly prepare?: (context: {
     readonly base: string;
     readonly root: string;
@@ -1851,7 +1951,11 @@ const createGH543Scratch = async (options: GH543ScratchOptions): Promise<GH543Sc
   writeFileSync(join(repo, GH543_FOLDER, `chg-${GH543_REF}-pm-notes.yaml`), GH543_PM_NOTES, "utf8");
   writeFileSync(
     join(repo, GH543_FOLDER, "events.jsonl"),
-    gh543SeededEvents(options.recorded, options.seedDoneStep === true),
+    gh543SeededEvents(
+      options.recorded,
+      options.seedDoneStep === true,
+      options.lintPathOnly === true,
+    ),
     "utf8",
   );
   git(repo, ["add", "-A"]);

@@ -179,6 +179,8 @@ export const createHarness = (
     readonly diagnostics?: ImpactScanDiagnostics;
     /** The committed diff the path-sync --from-diff trigger reconciles. */
     readonly diff?: readonly string[];
+    /** The deleted paths inside the committed diff. */
+    readonly deletedPaths?: readonly string[];
     /** The merge-base surface-map read the trigger consults. */
     readonly surfaceMap?: SurfaceMapRead;
     /** The owner-signed flags the surface-map rule reads. */
@@ -187,6 +189,11 @@ export const createHarness = (
     readonly headSha?: string;
     /** The ordered per-path commit messages (newest-first) attribution walks. */
     readonly pathCommitMessages?: (path: string) => readonly string[] | undefined;
+    /** The async per-path commit read the production composition supplies. */
+    readonly readPathCommitMessages?: (path: string) => Promise<{
+      readonly messages?: readonly string[];
+      readonly failure?: string;
+    }>;
   } = {},
 ): Harness => {
   const root = mkdtempSync(join(tmpdir(), "gh435-contract-"));
@@ -315,13 +322,20 @@ export const createHarness = (
           impact:
             options.diagnostics === undefined
               ? options.impact
-              : { ...options.impact, diagnostics: () => options.diagnostics! },
+              : (() => {
+                  const diagnostics = options.diagnostics;
+                  return { ...options.impact, diagnostics: () => diagnostics };
+                })(),
         }),
     ...(options.surfaceMap === undefined ? {} : { surfaceMap: options.surfaceMap }),
     ...(options.signedFlags === undefined ? {} : { signedFlags: options.signedFlags }),
     ...(options.pathCommitMessages === undefined
       ? {}
       : { pathCommitMessages: options.pathCommitMessages }),
+    ...(options.deletedPaths === undefined ? {} : { deletedPaths: options.deletedPaths }),
+    ...(options.readPathCommitMessages === undefined
+      ? {}
+      : { readPathCommitMessages: options.readPathCommitMessages }),
     get diff(): readonly string[] | undefined {
       return currentDiff;
     },

@@ -11072,31 +11072,39 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                   mergeBase === undefined
                     ? undefined
                     : await gitBranches.changedPathsSince({ ref: mergeBase });
+                const deletedPaths =
+                  mergeBase === undefined
+                    ? undefined
+                    : await gitBranches.deletedPathsSince({ ref: mergeBase });
                 const surfaceMap = await readLintSurfaceMap(mergeBase);
                 const signedFlags = signedFlagsOf(request.changeRef);
                 const eventsRead = readChangeEvents(request.changeRef);
                 const events = eventsRead.ok ? eventsRead.events : [];
-                const messages = new Map<string, readonly string[]>();
-                for (const path of diff ?? []) {
-                  try {
-                    const list = await gitBranches.readPathCommitMessages({
-                      ref: "HEAD",
-                      path,
-                      maxCommits: 20,
-                      maxBytes: 64 * 1024,
-                    });
-                    if (list !== undefined) messages.set(path, list);
-                  } catch {
-                    // A missing per-path read falls back to the last declared phase.
-                  }
-                }
                 return {
                   ...(diff === undefined ? {} : { diff }),
+                  ...(deletedPaths === undefined ? {} : { deletedPaths }),
                   surfaceMap,
                   signedFlags,
                   events,
                   ...(headSha === undefined ? {} : { headSha }),
-                  pathCommitMessages: (path: string) => messages.get(path),
+                  // The core write invokes this reader only for candidate added
+                  // paths after its trigger passes; a failed read is disclosed
+                  // in the revision reason instead of being swallowed.
+                  readPathCommitMessages: async (path: string) => {
+                    try {
+                      const messages = await gitBranches.readPathCommitMessages({
+                        ref: "HEAD",
+                        path,
+                        maxCommits: 20,
+                        maxBytes: 64 * 1024,
+                      });
+                      return messages === undefined
+                        ? { failure: "the per-path commit read returned no result" }
+                        : { messages };
+                    } catch {
+                      return { failure: "the per-path commit read failed" };
+                    }
+                  },
                 };
               })()
             : {};
