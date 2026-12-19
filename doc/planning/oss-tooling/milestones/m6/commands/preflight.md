@@ -9,8 +9,12 @@ waited. It checks the citations a lint cannot, searches the literals the change
 moved, scans declared source paths for undeclared test or document pins, and
 fails closed on the first miss with one deterministic mechanical identifier.
 
-It writes no artifact byte on a pass. The one thing a run records is the
-non-gating `gate.outcome` capsule event under the `verify` writer.
+It writes no change artifact byte on a pass: no contract, open-items or finding
+file is written. The bounded disposable git-ignored check cache at
+`<changeFolder>/.local/preflight-check-cache.json` (at most 8 entries and 65,536
+serialized bytes) is the only file exception, and cache failures are non-gating.
+The one thing any run records is the non-gating `gate.outcome` capsule event
+under the `verify` writer; its payload is unchanged.
 
 ## Help and version
 
@@ -62,7 +66,7 @@ Eight checks run in this declared order:
 |---|---|---|
 | 1 | Every cited fact's path exists and its anchor resolves | a mechanical `RFIND-`, exit 1 |
 | 2 | Every cited version resolves through the injected resolver | a mechanical `RFIND-`, exit 1 |
-| 3 | Every cited command runs once under the command policy and meets its declared exit | a miss; an off-allowlist vector is `change.command.not-allowed` |
+| 3 | Every cited command runs once under the command policy on a cold or re-run `commands` check and meets its declared exit, concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (default 2, preserving citation order, each command keeping its 120-second bound); a reused check executes none and reports `durationMs` 0 | a miss; an off-allowlist vector is `change.command.not-allowed` |
 | 4 | Every changed literal is searched across the repository, its tests, its CI and its documentation | every occurrence reported with its path and surface |
 | 5 | Every named gate exists in the CI configuration | a mechanical `RFIND-`, exit 1 |
 | 6 | Every criterion has a `proofs` entry | a mechanical `RFIND-` of category `coverage`, exit 1 |
@@ -71,15 +75,34 @@ Eight checks run in this declared order:
 
 ## Behaviour
 
-- The run reads the contract once, checks the byte cap first, and stops
-  reporting work only where a fact cannot be checked: a document that does not
-  parse is a miss on the citation check and the later checks report `skipped`.
-- A cited command is executed exactly once, through the confined runner: no
-  shell, a `cwd` inside the worktree, a minimal credential-free environment,
-  egress denied by default, no raw-API subcommand, a capped payload, and an
-  origin of `tracker`, `author` or `tool`. A `tracker`-origin command must name a
-  known gate or an existing test path. A refusal runs nothing and records its
-  policy decision id.
+- The run reads the stored contract and the `.local` cache scratch directory
+  and no other change artifact, checks the byte cap first, and stops reporting
+  work only where a fact cannot be checked: a document that does not parse is a
+  miss on the citation check and the later checks report `skipped`.
+- A cited command is executed exactly once on a cold or re-run `commands` check,
+  through the confined runner: no shell, a `cwd` inside the worktree, a minimal
+  credential-free environment, egress denied by default, no raw-API subcommand, a
+  capped payload, and an origin of `tracker`, `author` or `tool`. A
+  `tracker`-origin command must name a known gate or an existing test path. A
+  refusal runs nothing and records its policy decision id. A reused `commands`
+  check executes none of its cited commands and reports `durationMs` 0 on the
+  check and every command record.
+- Cited commands run concurrently in a bounded worker pool under
+  `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2,
+  refused `config.value.invalid` at that key before any check runs), preserving
+  citation order in `report.commands` and the `commands` check while each child
+  keeps the 120-second per-command bound.
+- Passing non-tracker check results are reused from the bounded disposable
+  git-ignored cache keyed by the check id, that check's document projection and
+  the production input fingerprint over HEAD tree content plus uncommitted
+  working-tree changes outside the change folder; tracker-derived `typed-block`
+  and every miss, error or skipped result are never reused, the change folder's
+  tool-written lifecycle files are carved out of the commands hash, a cited
+  command vector naming a change-folder path is never reused, and a missing or
+  corrupt entry re-runs the check. Every check reports additive `durationMs`
+  (0 without an injected clock or on a reused check) and `disposition`
+  (`re-run` or `reused`), and a warm report equals the fresh report modulo
+  `disposition` and `durationMs`.
 - Every command the run executes or refuses appears in the reviewer's bundle
   with its origin and its bounded one-line result.
 - The `docs:` candidates the run proposes are proposals. The author writes the
@@ -98,16 +121,37 @@ Eight checks run in this declared order:
 
 ## Recording
 
+Every check report carries additive non-negative integer `durationMs` (0 when no
+clock is injected or the check is reused) and a `disposition` of `re-run` or
+`reused`; every reviewer command record carries additive `durationMs` (0 on a
+reused `commands` check), rendered in the human report. The bounded disposable
+git-ignored check cache lives at `<changeFolder>/.local/preflight-check-cache.json`
+(at most 8 entries and 65,536 serialized bytes); its fingerprint covers HEAD tree
+content plus uncommitted working-tree changes outside the change folder, carves
+the tool-written change-folder lifecycle files (`events.jsonl` including
+`contract.written` and `gate.outcome` appends, the `chg-<ref>-` pm-notes,
+open-items and handovers stores, `candidates/**`, `readiness-review/**`,
+`code-review/**`, `.local/**` and any other tool-written report) out of the
+commands hash, never reuses tracker-derived `typed-block` or any non-pass result,
+never reuses a check whose cited command vector names a change-folder path, and
+re-runs on a missing or corrupt entry; cache failures are non-gating. A warm run
+equals the fresh run modulo `disposition` and `durationMs` across the whole report.
 A run appends exactly one non-gating `gate.outcome` under the delivered `verify`
-writer with the delivered `gateSet`/`headSha`/`gates` payload. A capsule refusal
-is disclosed beside the unchanged verdict and never turns a pass into an artifact
-write. No new capsule kind, envelope version or alias is introduced.
+writer with the delivered `gateSet`/`headSha`/`gates` payload (unchanged, with no
+duration or cache data). A capsule refusal is disclosed beside the unchanged
+verdict and never turns a pass into an artifact write. No new capsule kind,
+envelope version or alias is introduced.
 
 ## Bounds
 
 The human report is at most 200 lines and 32 768 UTF-8 bytes; a truncation names
-the total and never changes the verdict. The machine payload stays
-authoritative.
+the total and never changes the verdict, and the 200-line/32,768-byte bounds are
+unchanged. The machine payload stays authoritative. Cited commands run
+concurrently under `verify.preflight-max-concurrent-commands` (integer >= 1,
+shipped default 2, refused `config.value.invalid` at that key otherwise), each
+child keeping the 120-second per-command default bound. The check cache stays
+within 8 entries and 65,536 serialized bytes. Only without an injected clock and
+without a cache does identical input produce byte-identical output.
 
 ## Exit projection
 

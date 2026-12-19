@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-COMMAND-POLICY
 status: Current
 created: 2026-12-04
-last_updated: 2026-12-16
+last_updated: 2026-12-19
 owners: ["engineering"]
 service: delivery-os
-summary: "The command policy every cited command runs under: the per-repository argument-vector allowlist read from the merge base, no shell, a `cwd` confined to the worktree, a minimal credential-free environment, egress denied by default, no raw-API subcommand, a payload cap, the tracker hint that binds a tracker-origin command to a known gate or an existing test path, an origin on every command, the reviewer's bundle of every command with its origin and result, and the obligation run and mutation citations that run inside a materialized base tree or an isolated copy under the same decision; the `change.command.not-allowed` refusal with its deterministic policy decision id, the checks that consume it, the confined runner that executes an allowed vector once, and the recorded-outcome `step done` admission boundary that executes no cited command inline."
+summary: "The command policy every cited command runs under: the per-repository argument-vector allowlist read from the merge base, no shell, a `cwd` confined to the worktree, a minimal credential-free environment, egress denied by default, no raw-API subcommand, a payload cap, the tracker hint that binds a tracker-origin command to a known gate or an existing test path, an origin on every command, the reviewer's bundle of every command with its origin and result, and the obligation run and mutation citations that run inside a materialized base tree or an isolated copy under the same decision; the `change.command.not-allowed` refusal with its deterministic policy decision id, the checks that consume it, the confined runner that executes an allowed vector once, the additive `durationMs` on the reviewer record, bounded concurrent execution under `verify.preflight-max-concurrent-commands` keeping the 120-second per-command bound, and the recorded-outcome `step done` admission boundary that executes no cited command inline."
 links:
-  related_changes: ["GH-435", "GH-437", "GH-438", "GH-543"]
+  related_changes: ["GH-435", "GH-437", "GH-438", "GH-543", "GH-595"]
   decisions: ["ODR-0003"]
   contracts:
     - "packages/core/src/domain/command-policy.ts"
@@ -58,7 +58,7 @@ Ten facts are enforced: the argument vector must match a prefix on the repositor
 - **The tracker hint.** A command whose origin is `tracker` must name a known gate or an existing test path; otherwise it is refused `tracker-hint`. A command from `author` or `tool` is not bound by this rule.
 - **An origin on every command.** A command that declares no origin is refused `origin-absent`.
 - **One refusal identity and one deterministic decision id.** Every refusal is `change.command.not-allowed` with a named reason. The decision id is `cpol-` plus twelve hex characters derived from the verdict (or the refusal reason), the origin and the vector, so the same request yields the same id across runs and two distinct decisions never collide in one envelope.
-- **The reviewer's bundle.** Every command the tool runs or refuses is a record with its vector, its `cwd`, its origin, its outcome (`ran`, `failed` or `refused`), its exit code when it ran, a bounded one-line result (at most 200 characters) and its decision id. The bundle carries the ran, failed and refused counts, and the preflight report carries the same records.
+- **The reviewer's bundle.** Every command the tool runs or refuses is a record with its vector, its `cwd`, its origin, its outcome (`ran`, `failed` or `refused`), its exit code when it ran, a bounded one-line result (at most 200 characters), its decision id and an additive optional `durationMs` — a non-negative integer measured around the command, absent on a caller-supplied record, rendered in the preflight human report and preserved with `durationMs` 0 on a record replayed from a reused preflight `commands` check. The bundle carries the ran, failed and refused counts, and the preflight report carries the same records. The policy facts, allowlist and refusal identities are unchanged; the preflight consumer may run cited commands concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2), preserving citation order in the bundle while each command keeps its 120-second per-command bound.
 
 ### 3.2 User Flows
 
@@ -115,11 +115,11 @@ That same `step done` call returns an additive `data.telemetry` record under `de
 |---|---|---|
 | `packages/core/src/domain/obligation-run.ts` | Obligation run consumer | Leg selection (`base`/`candidate`), merge-base tree materialization, command resolution for a test or command obligation, and the recorded gate.run facts. |
 | `packages/core/src/domain/obligation-mutate.ts` | Mutation consumer | Fault-set and `--removal` mutation planning and execution over a copied tree under the same policy port. |
-| `packages/core/src/domain/command-policy.ts` | Decision | `decideCommandPolicy`, the refusal reasons and decision-id derivation, the environment, shell, egress and raw-API vocabularies, `citedCommands`, `refusedCitedCommand` and `commandReviewerBundle`. |
+| `packages/core/src/domain/command-policy.ts` | Decision | `decideCommandPolicy`, the refusal reasons and decision-id derivation, the environment, shell, egress and raw-API vocabularies, `citedCommands`, `refusedCitedCommand`, `commandReviewerBundle` and the additive optional `durationMs` on `CommandReviewerRecord`. |
 | `packages/adapters/src/host/command-policy-runner.ts` | Confined runner | Executes one allowed vector with a confined `cwd`, the minimal environment, a payload cap and a timeout bound; reads `commandPolicy.allow` at a given ref. |
 | `packages/core/src/contracts/contract.ts` | Citation vocabulary | `ContractCommandOrigin`, `ContractCommandSpec`, `ContractCommandSlot` and the definition-once rule's types. |
 | `packages/core/src/domain/lint-change.ts` | Lint consumer | Step five checks every cited command against the decision and never executes one. |
-| `packages/core/src/domain/preflight.ts` | Preflight consumer | Runs each cited command once through the injected runner and reports the bundle. |
+| `packages/core/src/domain/preflight.ts` | Preflight consumer | Runs each cited command once through the injected runner on a cold or re-run `commands` check, concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` while preserving citation order, reports the bundle with per-command `durationMs`, and executes none on a reused `commands` check. |
 | `packages/core/src/domain/contract-write.ts` | Write consumer | Refuses a write whose whole document cites a refused command. |
 | `.jaiship/config.yaml` | Declaration | `commandPolicy.allow`: the repository's argument-vector prefixes. |
 | `packages/cli/src/production.ts` | Composition | The merge-base allowlist read, the CI gate names and the path-existence read for the tracker hint; the obligation run and mutation policy ports bind the same decision and spawn seam to the materialized or copied tree. |
@@ -139,7 +139,7 @@ createCommandPolicyRunner(deps: { decide; spawn; environment }): CommandPolicyRu
 readCommandPolicyDeclaration(input: { ref; readBlob; parse }): CommandPolicyDeclaration
 ```
 
-`CommandPolicyRequest` carries the vector, the `cwd`, the origin, the allowlist, the worktree root and the optional declared environment, payload size and cap, egress allowlist and tracker hint. `CommandPolicyDecision` is `{ allowed: true, argv, cwd, origin, decisionId }` or `{ allowed: false, code, reason, detail, decisionId, argv, origin? }`. `CommandPolicyDenial` is the record a refusal yields, and `CommandReviewerRecord` is the record a run yields.
+`CommandPolicyRequest` carries the vector, the `cwd`, the origin, the allowlist, the worktree root and the optional declared environment, payload size and cap, egress allowlist and tracker hint. `CommandPolicyDecision` is `{ allowed: true, argv, cwd, origin, decisionId }` or `{ allowed: false, code, reason, detail, decisionId, argv, origin? }`. `CommandPolicyDenial` is the record a refusal yields, and `CommandReviewerRecord` is the record a run yields; it carries an additive optional `durationMs` measured in milliseconds, absent on a caller-supplied record and set to 0 on a record replayed from a reused preflight `commands` check.
 
 ### 4.4 Data Architecture
 
@@ -164,7 +164,7 @@ The refusal reason set is closed: `origin-absent`, `argv-empty`, `shell-vector`,
 
 - **`decideCommandPolicy`** — total and pure; every branch returns a decision, and the checks run in the declared order (origin, vector, shell, worktree root, `cwd`, environment, payload cap, egress, raw API, tracker hint, allowlist).
 - **`decideCommandPolicy` consumers** — `lint change` step five (which never executes), the preflight's `runCommand` (which executes once through the runner), the contract write's whole-file validation (which refuses the write on the first refused citation), and `obligation run` / `obligation mutate` (which execute inside the materialized or copied tree).
-- **The runner** — one child per allowed vector through the delivered spawn seam, the minimal environment, a 120-second default bound and the default 1 048 576-byte payload cap; it captures a bounded stdout, stderr and exit code and returns one reviewer record plus, on a refusal, the denial.
+- **The runner** — one child per allowed vector through the delivered spawn seam, the minimal environment, a 120-second default bound and the default 1 048 576-byte payload cap; it captures a bounded stdout, stderr and exit code and returns one reviewer record (with its additive `durationMs` when measured by the consumer) plus, on a refusal, the denial. The preflight commands check bounds concurrent children by `verify.preflight-max-concurrent-commands` (integer >= 1, shipped default 2, refused `config.value.invalid` at that key otherwise) while keeping the 120-second per-command bound and citation order; a reused commands check executes none.
 - **The refusal identity** — `change.command.not-allowed`, category `user`, non-retryable, consequence `not_landed`, `user-validation`, exit `1` ([Result Contract](feature-result-contract.md)).
 - **No new surface** — the policy adds no command, no HTTP endpoint, no MCP tool and no capsule kind.
 
@@ -182,7 +182,7 @@ The refusal reason set is closed: `origin-absent`, `argv-empty`, `shell-vector`,
 
 ### 5.2 Performance & Scalability
 
-A decision is a constant-time evaluation over the vector and the allowlist. The allowlist is read once per composition and cached; the gate names and the version list are read once. The runner starts one bounded child per command and never retries a refusal.
+A decision is a constant-time evaluation over the vector and the allowlist. The allowlist is read once per composition and cached; the gate names and the version list are read once. The runner starts one bounded child per command and never retries a refusal. At preflight, cited commands run concurrently in a bounded worker pool under `verify.preflight-max-concurrent-commands` (integer >= 1, default 2), so at most that many children are in flight while each child keeps its 120-second per-command bound; a reused commands check starts none.
 
 ### 5.3 Localization & Accessibility
 
