@@ -1,0 +1,292 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-603
+branch: chore/GH-603/cli-entry-startup-composition-floor
+status: PASS
+round:
+  reader: reviewer
+  number: 1
+  verdict: pass
+  verdict_commit: 5202e70a0f2568df8089f2353df5eeab784e5094
+  findings_commit: 2c1134a3713dcaf94912d8a63089e41740f1cece
+  further_round_allowed: false
+  further_round_reason: "review rounds allowed GH-603 --reader reviewer --round 2 -> allowed=no material_findings=0 ceiling=1"
+  second_seat: none
+  second_seat_reason: no security flag
+summary: >-
+  Discovery-only change: the diff adds six files, all inside the change folder (contract, pm-notes, events.jsonl,
+  measurements.md, command-needs-census.ts, composition-floor-prototype.ts); no production, script, test, schema,
+  prompt, configuration or changeset path changes and none of the listed read-only context files is touched. The
+  ticket's four exit items and AC-01..AC-05 hold on reproduction: the raw batch results recompute to every reported
+  p50 and min-max over 21 runs, an independent 21-run reproduction of the prototype and of the real bin shows the
+  same shape on a quieter host, the census exits 0 on the 43-family registry and exits 1 naming an unclassified
+  command and a stale key through both the demo flags and a scratch registry, and a strace module trace shows the
+  prototype never opens production.ts while the bin opens it once. No material finding stands; nine useful or
+  cosmetic findings are recorded and never earn a round.
+criteria:
+  AC-01: PASS
+  AC-02: PASS
+  AC-03: PASS
+  AC-04: PASS
+  AC-05: PASS
+spec_compliance: PASS
+plan_compliance: PASS
+plan_audit:
+  open_phases: []
+  evidence_missing: []
+  scope_deviation: []
+  notes:
+    - "step.done recorded for PH-01-S01..S04 and PH-02-S01..S02 (events.jsonl sequences 9-14); delivery complete at sequence 15."
+    - "PH-01 carries phase commit cf8ac89d2 and test results in pm-notes; PH-02 has no separate phase commit (commit --from-phase PH-02 refused commit.staging-blocked-untracked because the step commits b08db1ff3 and 784e2902 already carried measurements.md and events.jsonl), which the pm-notes entry records with its test results."
+    - "Diff paths equal the declared phase paths plus the tool-owned change-folder files."
+test_coverage_gaps: []
+test_coverage_note: >-
+  No automated tests are declared or expected: all five proofs are manual by the contract's own note.
+  jaiship obligation run GH-603 --leg candidate --id PROOF-01..05 refuses each with change.ref.unresolved
+  (cites no runnable command under the policy), so no mechanical run is recorded; each obligation was established
+  in this round by reviewer read and local execution (see evidence).
+obligations:
+  PROOF-01: established_by_reviewer
+  PROOF-02: established_by_reviewer
+  PROOF-03: established_by_reviewer
+  PROOF-04: established_by_reviewer
+  PROOF-05: established_by_reviewer
+mutation: not-applicable
+mutation_note: >-
+  No runnable obligation exists to mutate; the removal and fault-set checks have no target on this change.
+evidence:
+  - command: git diff --name-status 9ac2460e1...HEAD
+    result: six added paths, all under doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor; git diff --stat against the merge base over packages scripts tests schemas .opencode .github package.json .changeset is empty.
+  - command: python3 recomputation over tmp/tmpdir/gh603-results.json (coder scratch, git-ignored)
+    result: every p50 and min-max in measurements.md sections 1 and 3 matches to two decimals over 21 runs per invocation; all runs exitCode=0 and spawnExitCode=0; host facts match (linux 7.0.0-48-generic x64, i7-11850H, 16 CPUs, 65788297216 B, Bun 1.4.4).
+  - command: bun run <census>; --simulate-unclassified frobnicate; --simulate-stale retired-family; scratch copy with a real registry plus one name and minus one name
+    result: default exit 0 with 43 ROW lines identical to the report table (one evidence-text drift on lint); unclassified exit 1 naming the command; stale exit 1 naming the key; real-registry plus and minus both exit 1.
+  - command: strace -f -e trace=openat over the prototype and over packages/cli/bin/jaiship.ts in a scratch no-remote repository
+    result: prototype opens production.ts 0 times for status --json and events list --json (14 and 13 cli/src files); the bin opens it once for status, events and --version (92 cli/src files). R-06's static chain bin/jaiship.ts -> bin-launcher.ts -> production.ts confirmed by reading.
+  - command: independent 21-run reproduction (prototype --measure and the real bin), sanitized environment, scratch HOME, same host at a quieter moment
+    result: prototype status --json in-process p50 302.12 ms, wall 324.36 ms, RSS 104202240 B; events list --json in-process 48.66 ms, wall 67.25 ms, RSS 47960064 B; bin wall p50 status 681.47 ms, events 624.03 ms, --version 238.52 ms, --help 244.72 ms. Same shape as the recorded batch; absolute values are lower than the recorded 408.94 / 65.94 / 933.98 / 745.97 / 244.40 / 255.89 ms, consistent with the report's batch-contention caveat (RSK-01).
+  - command: interleaved A/B n=11, coder scratch runner against the real bin
+    result: runner wall minus bin wall is -16.4 ms (status), -40.2 ms (events), -14.4 ms (--version), -38.6 ms (--help); the instrument is faithful to the bin path within a few percent.
+  - command: bun test tests/checks/prompt-conformance.test.ts; bun test tests/behaviour/entrypoint-composition.test.ts tests/behaviour/entrypoint-help-isolation.test.ts; pnpm typecheck; pnpm check:boundaries
+    result: 13 pass / 0 fail; 10 pass / 0 fail; exit 0; no dependency violations (689 modules, 2360 dependencies).
+  - command: reviewer tsc (tsconfig.base.json, allowImportingTsExtensions) and Biome (repository config extended to doc/**) over the two change-folder scripts
+    result: TS2345 at composition-floor-prototype.ts:97; Biome format diffs in both scripts. No repository gate includes doc/** (tsconfig references six packages, biome files.includes lists packages, scripts/checks, tests).
+  - command: jaiship plan validate GH-603; jaiship verify change GH-603; jaiship obligation run GH-603 --leg candidate --id PROOF-01..05
+    result: plan valid, tier full, readyForDevelopment true; verify change answers verify.ledger.incomplete (partial, lite; missing clarify_scope, specification, delivery, quality_gates, dod_check, pr_creation) while events.jsonl and workflow status show intake, contract, preflight and delivery complete (RFIND-09); each obligation run is refused because the proofs are manual.
+  - command: prototype output against the real bin in the same scratch repository
+    result: events outputs have equal size (9205 B); status differs in the spend section (observed/observed-empty against unknown/local-context-missing; 8162 against 8219 B) (RFIND-02).
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 5
+  info: 3
+materiality:
+  material: 0
+  useful: 6
+  cosmetic: 3
+escalation_flags_named: none
+escalation_note: >-
+  No material finding exists, so no category or materiality names a flag; the contract's active flags stay empty (DEC-07).
+open_items:
+  - id: RFIND-01
+    materiality: useful
+    category: code
+    route: coder
+  - id: RFIND-02
+    materiality: useful
+    category: code
+    route: coder
+  - id: RFIND-03
+    materiality: useful
+    category: code
+    route: coder
+  - id: RFIND-04
+    materiality: useful
+    category: code
+    route: coder
+  - id: RFIND-05
+    materiality: useful
+    category: contract
+    route: contract-author
+  - id: RFIND-06
+    materiality: cosmetic
+    category: code
+    route: coder
+  - id: RFIND-07
+    materiality: cosmetic
+    category: code
+    route: coder
+  - id: RFIND-08
+    materiality: cosmetic
+    category: format
+    route: pm
+  - id: RFIND-09
+    materiality: useful
+    category: process
+    route: pm
+  - id: OI-1
+    text: >-
+      jaiship verify change GH-603 is partial at the review state (RFIND-09); the PM should confirm at dod_check
+      which ledger is authoritative before relying on it.
+  - id: OI-2
+    text: >-
+      The bundle served no ticket section (the tracker read was not supplied) and no handover; the reviewer read
+      the ticket GH-603 body through the tracker tool. The watchlist reports no touch and no owner gate.
+  - id: OI-3
+    text: >-
+      jaiship workflow status still reads state review after the pass verdict; the PM's workflow next GH-603 records
+      the review completion when its guard passes (diff complete, no material finding, no further round allowed).
+findings:
+  - id: F-1
+    rfind: RFIND-01
+    severity: low
+    materiality: useful
+    confidence: high
+    category: correctness
+    location: doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/measurements.md:75
+    message: >-
+      The reported numbers cannot be audited from the merged branch: the runner, batch script and raw samples stay
+      in git-ignored tmp/, the section 3 stage p50s carry no min-max although DEC-02 promises a range or raw runs,
+      and no row reconciles the stage table to the in-process total (status 870.91 of 918.97 ms, events 722.02 of
+      727.03 ms). The raw file recomputes to every reported value, so the numbers are real.
+    suggestion: >-
+      Name the post-first-state-call remainder as a row and record ranges or raw samples in the report.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-02
+    severity: medium
+    materiality: useful
+    confidence: high
+    category: correctness
+    location: doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/measurements.md:262
+    message: >-
+      The status --json floor is a reduced-prototype floor: about 157 ms of the 510 ms gap is handler behaviour the
+      prototype omits (production first state call 118.37 ms plus remainder against a 10.15 ms run) and its status
+      output differs from production's in the spend section; the events floor is faithful.
+    suggestion: >-
+      Add a handler-side row to the gap table and a numeric caveat on the 408.94 ms floor.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-03
+    severity: low
+    materiality: useful
+    confidence: high
+    category: correctness
+    location: doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/command-needs-census.ts:73
+    message: >-
+      Evidence line numbers miss the named wiring sites for 13 of 53 census citations and 3 of 9 risk-row
+      citations (for example doctor 13450 is 12987, blockers 13519 is 13020, provider 1068/13010 is 12963); the
+      identifiers are correct.
+    suggestion: >-
+      Cite verified lines or symbol paths.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-04
+    severity: low
+    materiality: useful
+    confidence: high
+    category: correctness
+    location: doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/measurements.md:115
+    message: >-
+      The report does not say the numbers are source-run under bun run rather than measured on the installed
+      binary the ticket's figures describe; the --version row attributes the module load to the bin's static import
+      although the runner imports production.ts itself. An interleaved A/B shows the runner tracks the bin within
+      15-40 ms.
+    suggestion: >-
+      State the measured artifact in the method section and mark absolute values as source-run values.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-05
+    severity: low
+    materiality: useful
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/chg-GH-603-contract.yaml:163
+    message: >-
+      The plan's verify cites do not verify what their steps deliver: ts-typecheck covers only packages/*/src and
+      biome lists no doc/**, so neither change-folder script is checked by a gate, and cmd-diff-scope reads the
+      clean working tree and exits 0 whatever the branch touches.
+    suggestion: >-
+      Cite a command that fails on the failure it guards; the scope proof that holds is git diff --name-only against the merge base.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-06
+    severity: info
+    materiality: cosmetic
+    confidence: high
+    category: correctness
+    location: doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/composition-floor-prototype.ts:97
+    message: >-
+      TS2345 under the repository's strict configuration (predicate annotated Category against a literal
+      core-taxonomy element type) and Biome format diffs in both scripts; no gate covers doc/**. Execution is
+      unaffected.
+    suggestion: >-
+      Drop the predicate annotation and run the formatter.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-07
+    severity: info
+    materiality: cosmetic
+    confidence: high
+    category: correctness
+    location: doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/composition-floor-prototype.ts:357
+    message: >-
+      Hardening nits: --measure exits 0 whatever the composed command returned; HOME, cwd and credentials come
+      from the ambient environment with no guard on the credential-free condition; the census CATEGORIES list is
+      duplicated; the census demo flags accept an existing key or name and exit 0.
+    suggestion: >-
+      Propagate the inner exit code, guard the environment, reuse the census list and refuse colliding demo names.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    rfind: RFIND-08
+    severity: info
+    materiality: cosmetic
+    confidence: high
+    category: format
+    location: doc/changes/2026-12/2026-12-19--GH-603--cli-entry-startup-composition-floor/measurements.md:4
+    message: >-
+      Text drift: lines 4-5 say the PH-02 reconciliation is not performed in this file while section 6 performs
+      it; the lint evidence text differs from the script; the module-load note omits the runner's index.ts import.
+    suggestion: >-
+      Reconcile the three sentences with the current file and script.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    rfind: RFIND-09
+    severity: low
+    materiality: useful
+    confidence: medium
+    category: process
+    location: packages/core/src/domain/verify-change.ts:337
+    message: >-
+      jaiship verify change GH-603 answers verify.ledger.incomplete naming delivery, clarify_scope and
+      specification as missing although events.jsonl and workflow status show them complete. Outside this change's
+      scope; cause not established.
+    suggestion: >-
+      A ticket must be filed against the ledger read unless one already tracks it; the PM confirms at dod_check.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-19T03:43:12Z
+next_step: PROCEED
+next_step_note: >-
+  No material finding stands and round 2 is not allowed. The nine findings stay open on the definition-of-done
+  list until the coder resolves them or the PM accepts or withdraws them; none reopens delivery or requests a
+  contract revision.
