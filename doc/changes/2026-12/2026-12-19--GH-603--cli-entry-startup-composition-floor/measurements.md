@@ -35,7 +35,7 @@ against `doc/spec/features/feature-cli-entrypoint.md` is PH-02 (`doc-syncer`) an
 | Memory | 65,788,297,216 bytes total (61.27 GiB) |
 | Bun | 1.4.4 |
 | Host contention | shared multi-lane host; one batch was run sequentially to reduce cross-lane noise (RSK-01) |
-| Worktree | `/home/juliusz/.jaiship-state/worktrees/agentic-delivery-os-gh-288-2c548742/GH-603` |
+| Worktree | `<worktree>` |
 | Scratch run cwd | `<worktree>/tmp/tmpdir/gh603-scratch/repo` (fresh `git init`, no remote), scratch `HOME`/`TMPDIR` |
 
 ### Measurement method
