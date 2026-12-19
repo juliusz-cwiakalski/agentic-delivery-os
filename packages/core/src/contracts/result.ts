@@ -100,6 +100,14 @@ export type CommandResultDetail = {
   readonly report?: CommandResultReport;
   /** The non-gating `gate.outcome` append disclosure (GH-435 F-25, F-32). */
   readonly gateOutcome?: CapsuleDisclosure;
+  /**
+   * The bounded identifier-only underlying identity of a `runCli`-derived
+   * `fallback.internal` failure (GH-617): one single line, identifiers only,
+   * at most `COMMAND_FAILURE_DETAIL_MAX_CHARS` (128) characters, matching
+   * `^[A-Za-z][A-Za-z0-9._:-]{0,127}$`. Malformed or over-bound values are
+   * dropped; raw messages, stacks and secrets never appear here.
+   */
+  readonly underlying?: string;
 };
 
 /** The bounded normalized-version member of the harness evidence slot (TDR-0041). */

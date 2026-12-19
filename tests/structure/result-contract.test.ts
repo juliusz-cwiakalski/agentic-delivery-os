@@ -359,6 +359,48 @@ describe("TC-RESULT-006 golden-file sweep", () => {
 });
 
 /**
+ * GH-617 API-1 — the declared `detail.underlying` bounded identifier member:
+ * the validator admits a valid single-line identifier token and rejects empty,
+ * multi-line, over-bound, and non-identifier values, naming `detail.underlying`.
+ */
+describe("GH-617 detail.underlying bounded identifier member", () => {
+  const underlyingEnvelope = (underlying: unknown): Record<string, unknown> => ({
+    ...failureEnvelope(),
+    error: { ...errorObject(), code: "fallback.internal" },
+    detail: { underlying },
+  });
+
+  test("the validator admits a non-empty single-line identifier token", () => {
+    for (const underlying of ["TypeError", "Error", "fallback.internal", "a".repeat(128)]) {
+      expect(assertEnvelopeContract(underlyingEnvelope(underlying)), underlying).toEqual([]);
+    }
+  });
+
+  test("the validator rejects malformed, multi-line, and over-bound values", () => {
+    for (const underlying of [
+      "",
+      123,
+      null,
+      "TypeError\n    at runCli",
+      "TypeError: raw message",
+      "1TypeError",
+      "a".repeat(129),
+      "-leading-dash",
+    ]) {
+      const violations = assertEnvelopeContract(underlyingEnvelope(underlying));
+      expect(violations.length, JSON.stringify(underlying)).toBeGreaterThan(0);
+      expect(
+        violations.some(
+          (violation) =>
+            violation.rule === "envelope.keys.failure" && violation.field === "detail.underlying",
+        ),
+        JSON.stringify(underlying),
+      ).toBe(true);
+    }
+  });
+});
+
+/**
  * TC-HARNESS-035 / TC-HARNESS-040 (pin half) — the declared `detail.harness`
  * evidence member: the validator admits it, validates its four members against
  * the closed vocabularies, and rejects an out-of-vocabulary or inconsistent
@@ -371,8 +413,13 @@ describe("TC-HARNESS-035 detail.harness evidence member", () => {
     detail: { harness },
   });
 
-  test("the documented member list carries holder, suiteBreadth, and harness", () => {
-    expect([...KEY_SET.failureDetailMembers].sort()).toEqual(["harness", "holder", "suiteBreadth"]);
+  test("the documented member list carries holder, suiteBreadth, harness, and underlying", () => {
+    expect([...KEY_SET.failureDetailMembers].sort()).toEqual([
+      "harness",
+      "holder",
+      "suiteBreadth",
+      "underlying",
+    ]);
   });
 
   test("the validator admits the four-fact member and the indeterminate no-mode form", () => {

@@ -79,7 +79,15 @@ const ERROR_REQUIRED_KEYS = [
 ] as const;
 const ERROR_ALLOWED_KEYS = [...ERROR_REQUIRED_KEYS, "summary"] as const;
 /** The declared failure-envelope detail members (TDR-0027, TDR-0041, GH-300). */
-const FAILURE_OPTIONAL_DETAIL_MEMBERS = ["holder", "suiteBreadth", "harness"] as const;
+const FAILURE_OPTIONAL_DETAIL_MEMBERS = [
+  "holder",
+  "suiteBreadth",
+  "harness",
+  "underlying",
+] as const;
+
+/** The bounded identifier-only shape `detail.underlying` must match (GH-617). */
+const SINGLE_LINE_IDENTIFIER = /^[A-Za-z][A-Za-z0-9._:-]{0,127}$/;
 
 /** The declared `detail.harness` member set (TDR-0041). */
 const HARNESS_DETAIL_KEYS = ["kind", "observedVersion", "versionVerdict", "mode"] as const;
@@ -398,6 +406,21 @@ export const assertEnvelopeContract = (parsed: unknown): Violation[] => {
             rule: "envelope.keys.failure",
             field: violation.field,
             message: violation.message,
+          });
+        }
+      }
+      if (Object.hasOwn(detail, "underlying")) {
+        const underlying = detail.underlying;
+        const invalid =
+          typeof underlying !== "string" ||
+          underlying.length === 0 ||
+          underlying.length > COMMAND_FAILURE_DETAIL_MAX_CHARS ||
+          !SINGLE_LINE_IDENTIFIER.test(underlying);
+        if (invalid) {
+          violations.push({
+            rule: "envelope.keys.failure",
+            field: "detail.underlying",
+            message: `detail.underlying must be a non-empty single-line identifier token of at most ${COMMAND_FAILURE_DETAIL_MAX_CHARS} characters`,
           });
         }
       }
