@@ -822,6 +822,68 @@ describe("GH-617 runCli-derived fallback.internal underlying and failure telemet
     }
   });
 
+  test("a registered secret explicit detail.underlying is redacted in the envelope and the telemetry record", async () => {
+    const registeredSecret = "planted.secret-token:617-redaction";
+    const run = await runProbe(
+      () => ({
+        error: {
+          kind: "mystery",
+          code: "mystery.unknown",
+          detail: { underlying: registeredSecret },
+        },
+      }),
+      { secrets: [registeredSecret] },
+    );
+    expect(run.exit).toBe(2);
+    const error = run.envelope?.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe(FALLBACK_INTERNAL_CODE);
+    expect(run.envelope?.detail).toEqual({ underlying: "[redacted]" });
+    expect(run.telemetry).toEqual([
+      {
+        schemaId: "delivery.failure.telemetry.v1",
+        runId: "run-underlying-fixture",
+        identity: FALLBACK_INTERNAL_CODE,
+        underlying: "[redacted]",
+        exitCode: 2,
+      },
+    ]);
+    for (const surface of [
+      run.stdout,
+      run.stderr,
+      JSON.stringify(run.envelope ?? {}),
+      JSON.stringify(run.telemetry),
+    ]) {
+      expect(surface).not.toContain(registeredSecret);
+    }
+  });
+
+  test("a kind-only fallback refusal is runCli-derived with unclassified underlying and one sink call", async () => {
+    const run = await runProbe(() => ({
+      error: { kind: "fallback", summary: "kind-only fallback refusal" },
+    }));
+    expect(run.exit).toBe(2);
+    const error = run.envelope?.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe(FALLBACK_INTERNAL_CODE);
+    expect(run.envelope?.detail).toEqual({ underlying: "unclassified" });
+    expect(run.telemetry).toEqual([
+      {
+        schemaId: "delivery.failure.telemetry.v1",
+        runId: "run-underlying-fixture",
+        identity: FALLBACK_INTERNAL_CODE,
+        underlying: "unclassified",
+        exitCode: 2,
+      },
+    ]);
+    for (const surface of [
+      run.stdout,
+      run.stderr,
+      JSON.stringify(run.envelope ?? {}),
+      JSON.stringify(run.telemetry),
+    ]) {
+      expect(surface).not.toContain(CANARY);
+    }
+  });
+
   test("a handler-returned (fallback, fallback.internal) refusal keeps its bytes with no detail and no sink call", async () => {
     const refusal = {
       error: {

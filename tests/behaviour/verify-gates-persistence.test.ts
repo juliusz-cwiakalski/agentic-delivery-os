@@ -798,4 +798,65 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
       ].join("\n") + "\n",
     );
   });
+
+  test("GH-617 a post-success render failure on user-validation data preserves the projection and data", async () => {
+    const stdout = bufferSink();
+    const stderr = bufferSink();
+    const thrownMessage = "planted non-success render failure";
+    const payload = { verdict: "fail", marker: "preserved-user-validation-data" };
+    const program: CommandProgram = {
+      commands: {
+        probe: {
+          humanSuccess: true,
+          handler: () => ({ data: payload }),
+          exitProjection: () => "user-validation",
+          humanText: () => {
+            throw new TypeError(thrownMessage);
+          },
+        },
+      },
+    };
+    const exitCode = await runCli(
+      ["probe"],
+      { stdout, stderr },
+      {
+        brand: SYNTHETIC_BRAND,
+        clock: { now: () => 1 },
+        newRunId: () => "run-gh617-projection",
+        secrets: [],
+        program,
+      },
+    );
+    expect(exitCode).toBe(1);
+    expect(JSON.parse(stdout.value)).toEqual(payload);
+    expect(stderr.value).toContain(
+      `${SYNTHETIC_BRAND.binaryName}: warning: post-success-render-failed`,
+    );
+    expect(stdout.value + stderr.value).not.toContain("fallback.internal");
+    expect(stdout.value + stderr.value).not.toContain(thrownMessage);
+  });
+
+  test("GH-617 the delivered quality-gates human run discloses a failed capsule append", async () => {
+    const throwingCapsule: CapsuleProducerPort = {
+      append: () => {
+        throw new Error("the capsule is offline");
+      },
+    };
+    const reads = { lifecycle: 0, provider: 0, verification: 0 };
+    const outcome = await runHuman(
+      ["verify", "gates", "GH-617", "--quality-gates"],
+      qualityRuntime(throwingCapsule, reads),
+    );
+    expect(outcome.exitCode).toBe(0);
+    expect(outcome.stderr).toBe("");
+    expect(outcome.stdout).toBe(
+      [
+        `${SYNTHETIC_BRAND.binaryName} verify gates GH-617  pass  2/2`,
+        "tests  pass  aggregate-check-passed",
+        "lint  pass  aggregate-check-passed",
+        "capsule: not appended (capsule.append-failed)",
+      ].join("\n") + "\n",
+    );
+    expect(outcome.stdout.split("capsule: not appended (capsule.append-failed)")).toHaveLength(2);
+  });
 });
