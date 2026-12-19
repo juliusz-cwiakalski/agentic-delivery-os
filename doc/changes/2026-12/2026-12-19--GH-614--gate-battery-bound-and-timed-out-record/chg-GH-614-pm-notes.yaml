@@ -1,0 +1,24 @@
+change_id: GH-614
+title: "A gate battery that crosses the fixed one-hour bound is lost whole, although the quiet-host battery takes 27 to 36 minutes"
+branch: fix/GH-614/gate-battery-bound-and-timed-out-record
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Intake. Ticket GH-614 is OPEN with labels bug/change/priority:high and milestone `M6: Efficient change delivery` attached. No change folder, branch, pull request, or prior lane session existed; worktree was a fresh checkout detached at main-tools tip f801a0648 (equal to local main-tools and origin/main-tools); branch `fix/GH-614/gate-battery-bound-and-timed-out-record` created from that tip. Scope: the `--quality-gates` recorder bound must become a declared configuration value whose default follows the host's recorded battery time (for example 2.5x the median of the last five recorded runs, floor one hour) and the command prints the bound it used; a run that hits the bound records its outcome with elapsed time and the result of each aggregate step that finished; existing suites stay green. In scope: `packages/core/src/contracts/verify-gates.ts` (`QUALITY_GATES_TIMEOUT_MS`), `packages/cli/src/production.ts` (recorder timeout), the `aggregate-check-timed-out` record path, `doc/spec/features/feature-verify-gates.md`, and tests under `tests/behaviour/` and `tests/unit/`. Out of scope: batteries per host (#582), batteries per lane (#597), re-admission after environmental stop (#596), no change to the aggregate command or step list, no gate verdict identity change, no recorder refactor outside the bound and timed-out record. Spec cross-check: `doc/spec/features/feature-verify-gates.md` section 'The lifecycle quality-gates recorder' promises one recorded outcome per declared local suite with reason `aggregate-check-timed-out` and currently documents `QUALITY_GATES_TIMEOUT_MS` as 1 800 000 ms while the ticket states the constant is 3 600 000 ms at commit 51506dea5 — the exact current value is a fact for the contract author to verify; the spec is the doc to reconcile. Doc impacts likely: `doc/spec/features/feature-verify-gates.md`, and command/guide pages that state the bound or printed output if any. Risk surfaces per ticket: none (no protected file, no secret/data/migration/irreversible surface). No blocking question found."
+    type: info
+    date: "2026-12-19"
+  - text: "Contract complete. @contract-author wrote contract revision 2 (commits 68e238e21, dd26915ed): 5 criteria AC-01..AC-05, 9 verified facts VFACT-01..09, 7 decisions (DEC-01..DEC-05, OQ-01/OQ-02), 9 proofs PROOF-01..PROOF-09, 8 tests TC-01..TC-08, 4 phases PH-01..PH-04. `jaiship lint change GH-614` pass, `jaiship plan validate GH-614` valid (tier full, readyForDevelopment=true), `jaiship preflight GH-614` pass (8 checks, 0 misses). Flags proposed from ticket paths; PM confirmed contract and thin-coverage via contract classify (commit 6f9130239); historical owner flag proposals (protected-path, irreversible, data, security) left unconfirmed because the ticket declares no risk surface and no owner answer exists. Workflow transitions intake->contract->preflight->pre_code_read recorded (commits 0fbda88bd, 6c51b0ed4). VFACT records the spec discrepancy: doc/spec/features/feature-verify-gates.md documents 1 800 000 ms while source has 3 600 000 ms, assigned to PH-03 reconciliation. Next: DoR pre-code reading round 1."
+    type: info
+    date: "2026-12-19"
