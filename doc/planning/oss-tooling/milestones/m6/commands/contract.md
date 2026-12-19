@@ -114,12 +114,21 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
   `change.lint.v1` outcome (its only non-passing gate is `paths` with
   `change.paths.unmodified` or `change.paths.out-of-scope`, counting `skipped`
   as passing): each unmodified declared write path is removed from every phase
-  and exact step path that declares it regardless of phase completion, each
+  and exact step path that declares it regardless of phase completion while
+  every phase retains at least one effective declared path (a removal that
+  would leave a phase with no effective declared path refuses whole
+  `change.schema.invalid` at field `paths` naming the phase and the
+  `--from-file` form, so a phase never empties), each
   out-of-scope diff path outside the change folder (a deleted path with
   `edit: delete`) is added to the phase
-  attributed by a bounded 20-commit newest-first per-path walk that skips
+  attributed by a bounded 20-commit newest-first per-path walk that reads each
+  path through a literal pathspec (`:(literal)<path>`) so glob metacharacters
+  match only that exact path and skips
   commits carrying a `Contract-Revision` trailer and trailerless commits (last
-  declared phase fallback), a modified protected path blocks the write whole
+  declared phase fallback), a declared write path the diff deleted or renamed
+  refuses whole naming the `--from-file` remove or revise action
+  (`jaiship contract path-sync <ref> --from-file --role coder`), a modified
+  protected path blocks the write whole
   and is never added, criteria proofs and phases stay unchanged, and one
   revision and one `contract.written` event record the reason naming every
   moved path and target phase with head-derived same-head replay.
@@ -167,10 +176,20 @@ for a pin), with zero bytes, no event and no commit.
 
 The reconciliation removes each declared write path absent from the diff from
 every phase and exact step path that declares it regardless of phase
-completion, so a mid-delivery run also removes later phases' not-yet-modified
-declared paths. It adds each out-of-scope diff path outside the change folder
+completion while every phase retains at least one effective declared path, so
+a mid-delivery run also removes later phases' not-yet-modified declared paths
+unless a removal would leave a phase with no effective declared path: that
+refuses whole `change.schema.invalid` at field `paths` naming the phase and
+the `--from-file` form, so a phase never empties. A declared write path the
+diff deleted or renamed (a non-path `change.ref.unresolved` lint refusal)
+refuses whole `change.schema.invalid` at field `paths` naming the path and the
+`--from-file` remove or revise action (`jaiship contract path-sync <ref>
+--from-file --role coder`), not a dead-end. It adds each out-of-scope diff
+path outside the change folder
 to the phase attributed by the newest commit touching it within a bounded
-20-commit newest-first per-path walk that skips commits carrying a
+20-commit newest-first per-path walk that reads each path through a literal
+pathspec (`:(literal)<path>`) so glob metacharacters match only that exact
+path and skips commits carrying a
 `Contract-Revision` trailer (contract-write and classification commits) and
 trailerless commits carrying no recognized trailer, reading a `Phase: PH-nn`
 trailer or the `PH-nn` of a `Step: PH-nn-Snn` trailer when that phase exists in
@@ -193,7 +212,11 @@ while a retry after the commit moved HEAD is refused stale. `--from-file` keeps
 its 32-entry-per-list bound, roles and refusal cases. When preflight admits and
 the latest recorded `change.lint.v1` outcome is path-only red at the current
 HEAD, `step done` admission refuses naming
-`jaiship contract path-sync <ref> --from-diff --role coder`, and names
+`jaiship contract path-sync <ref> --from-diff --role coder` only when the
+`pathOnlyMissClearable` fact is not false, admits under the preflight decision
+without naming a dead-end command when `pathOnlyMissClearable` is false (the
+diff reconciliation would refuse whole, including removing a phase's last
+declared write path), and names
 `jaiship lint change <ref>` when the outcome is stale or a `contract.written`
 event follows it.
 

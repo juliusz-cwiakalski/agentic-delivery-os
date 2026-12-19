@@ -6752,10 +6752,13 @@ describe("GH-576 TC-08 the current truth states front-matter resolution and the 
  * spec pages (including the five pages stating the preflight-only admission
  * rule), the contract, step and workflow reference pages, the CLI command
  * registry and the change-lifecycle guide state the mode, commit-trailer
- * attribution skipping contract-write commits, the removal policy consequence,
- * the protected-path block, unchanged criteria proofs and phases and the step
- * done refusal wording including the stale `lint change` branch with no
- * contradicting old admission sentence; the five GH-543 rows pin the
+ * attribution skipped on contract-write commits read through a literal
+ * pathspec, the phase-never-empties removal policy and emptying refusal naming
+ * the phase and the `--from-file` form, the deleted-or-renamed declared path
+ * refusal naming the remove or revise action, the protected-path block,
+ * unchanged criteria proofs and phases and the step done refusal wording with
+ * the `pathOnlyMissClearable` boundary and the stale `lint change` branch with
+ * no contradicting old admission sentence; the five GH-543 rows pin the
  * reconciled admission; and the five-package minor changeset lands.
  */
 type Gh584Row = {
@@ -6801,6 +6804,14 @@ const GH584_COMMON = [
   "newest-first",
   "no impact pin surviving reconciliation on the reconciled draft",
   "`edit: delete`",
+  "a phase never empties",
+  "no effective declared path",
+  "naming the phase and the `--from-file` form",
+  "deleted or renamed",
+  "literal pathspec",
+  "`:(literal)<path>`",
+  "`pathOnlyMissClearable`",
+  "admits under the preflight decision",
 ] as const;
 
 const GH584_STALE = [
@@ -6812,6 +6823,11 @@ const GH584_STALE = [
   "with no live map or impact finding",
   "surface-map and impact facts report no non-path finding",
   "live `change.map.narrowed` or `change.impact.undeclared`",
+  "so a mid-delivery run also removes later phases' not-yet-modified declared paths.",
+  "so a mid-delivery run also strips later phases' not-yet-modified declared paths)",
+  "equals the current HEAD it names `jaiship contract path-sync <ref> --from-diff --role coder`, and when",
+  "regardless of phase completion, adds",
+  "declares them, adding",
 ] as const;
 
 const GH584_ROWS: readonly Gh584Row[] = [
@@ -7063,7 +7079,7 @@ describe("GH-584 TC-07 the current-truth pages state path-sync --from-diff and t
       }
     }
     expect(failures).toEqual([]);
-  });
+  }, 30000);
 
   test("every required arm fails by name", () => {
     const failures: string[] = [];
@@ -7079,7 +7095,7 @@ describe("GH-584 TC-07 the current-truth pages state path-sync --from-diff and t
       }
     }
     expect(failures).toEqual([]);
-  });
+  }, 30000);
 
   test("the five newly named GH-543 pages pin the reconciled admission rows", () => {
     const five = [
