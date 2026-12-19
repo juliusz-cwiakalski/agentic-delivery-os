@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-591"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-6b5dd9a73b6cc69fb29219147aadd7d3"
+  key: "idem-8df1fcdc1add37fc3d536da4cf20020f"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "PH-04-S02 cannot be landed: step done GH-591 PH-04-S02 is refused with fallback.internal 'the message names foreign tracker references: GH-576' because the PH-04-S02 action text in contract revision 26 ends 'with negative controls like GH-576.' and the auto-rendered step.done commit message includes the action verbatim; message validation allows only Refs=GH-591. PH-04-S01 is landed (87e0c8334); changeset and doc-conformance GH-591 case are written and green (cmd-changeset 12 pass, cmd-docs 128 pass, cmd-join-det 2 pass, cmd-join-perf 1 pass, pnpm typecheck exit 0) in the worktree. Remedy: contract-author/PM revises the PH-04-S02 action wording to drop GH-576 (e.g. 'with negative controls like the existing case'), then coder re-runs step done PH-04-S02 and PH-04-S03."
-    owner: "pm"
-    askedAt: "2026-12-19T05:33:07.649Z"
-    expires: "2026-12-20"
-    default: "revise PH-04-S02 action wording to remove GH-576 and resume PH-04"
+questions: []
 decisions: []
