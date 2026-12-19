@@ -222,6 +222,16 @@ export type GitBranchSeam = {
     readonly path?: string;
     readonly maxBytes?: number;
   }) => Promise<string | undefined>;
+  /**
+   * The ordered commit messages touching one path, newest-first, bounded to at
+   * most 20 commits and a 64 KiB read cap (one fixed-argv `git log` read).
+   */
+  readonly readPathCommitMessages: (input: {
+    readonly ref: string;
+    readonly path: string;
+    readonly maxCommits?: number;
+    readonly maxBytes?: number;
+  }) => Promise<readonly string[] | undefined>;
   readonly resolveRef: (input: { readonly ref: string }) => Promise<boolean>;
   readonly restoreCheckout: (input: { readonly baseRef: string }) => Promise<GitMutationResult>;
   readonly deleteBranch: (input: {
@@ -679,6 +689,36 @@ export const createGitBranchSeam = (options: GitBranchSeamOptions = {}): GitBran
       }
       const result = await git(args, input.maxBytes);
       return result.status === 0 ? result.stdout : undefined;
+    },
+    readPathCommitMessages: async (input) => {
+      if (!isSafeRef(input.ref)) return undefined;
+      const path = input.path;
+      if (
+        path.length === 0 ||
+        path.startsWith("-") ||
+        path.includes(":") ||
+        path.includes("..") ||
+        path.includes("\\")
+      ) {
+        return undefined;
+      }
+      const limit = Math.max(1, Math.min(20, Math.trunc(input.maxCommits ?? 20)));
+      const maxBytes = input.maxBytes ?? 64 * 1024;
+      const result = await git(
+        ["log", "-n", String(limit), "--format=%x1e%B", input.ref, "--", path],
+        maxBytes + 64 * 1024,
+      );
+      if (result.status !== 0) return undefined;
+      const encoded = Buffer.from(result.stdout, "utf8");
+      const text =
+        encoded.length > maxBytes
+          ? encoded.subarray(0, maxBytes).toString("utf8")
+          : result.stdout;
+      return text
+        .split("\x1e")
+        .map((message) => message.replace(/^\n+|\n+$/gu, ""))
+        .filter((message) => message.trim().length > 0)
+        .slice(0, limit);
     },
     changedDiffSince: async (input) => {
       if (!isSafeRef(input.ref)) return undefined;

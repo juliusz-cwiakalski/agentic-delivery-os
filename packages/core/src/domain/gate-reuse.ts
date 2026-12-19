@@ -11,7 +11,12 @@
  * No clock, no I/O and no ambient read: the capture, the clean-tree check and
  * the identity computation arrive as values.
  */
-import { GATE_SET_FAST, GATE_SET_FULL, type GateTierId } from "#contracts";
+import {
+  type CapsuleEvent,
+  GATE_SET_FAST,
+  GATE_SET_FULL,
+  type GateTierId,
+} from "#contracts";
 import { deriveCapsuleEventKey } from "./capsule.js";
 
 /** The closed run reasons the decision answers. */
@@ -163,6 +168,86 @@ export const decideGateReuse = (input: GateReuseInput): GateReuseDecision => {
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The closed classification of the latest recorded lint gate outcome. */
+export type RecordedPathOnlyLintStatus = "absent" | "malformed" | "green" | "non-path" | "path-only";
+
+/** What the latest recorded lint outcome says about the path-only trigger. */
+export type RecordedPathOnlyLintOutcome = {
+  readonly status: RecordedPathOnlyLintStatus;
+  readonly headSha?: string;
+  readonly blockingCode?: string;
+  readonly blockingGateId?: string;
+  /** True when a contract.written event follows the latest lint outcome. */
+  readonly contractWrittenAfter: boolean;
+};
+
+/**
+ * Read the latest recorded lint gate outcome and report whether step `paths`
+ * is its only non-passing gate (a verdict outside `pass` and `skipped`) with
+ * one of the injected path reason codes.
+ *
+ * Leaf helper shared by the contract write and admission domains; the gate set
+ * and reason vocabulary arrive as arguments so this module imports neither.
+ */
+export const recordedPathOnlyLintOutcome = (input: {
+  readonly events: readonly CapsuleEvent[];
+  readonly gateSet: string;
+  readonly pathReasons: readonly string[];
+}): RecordedPathOnlyLintOutcome => {
+  let latest: { readonly outcome: RecordedGateOutcome; readonly index: number } | undefined;
+  let malformedIndex = -1;
+  for (const [index, event] of input.events.entries()) {
+    if (event.kind !== "gate.outcome") continue;
+    const payload: unknown = event.payload;
+    if (!isRecord(payload)) continue;
+    if (payload.gateSet !== input.gateSet) continue;
+    const outcome = recordedGateOutcomeOf(payload);
+    if (outcome === undefined || outcome.gateSet !== input.gateSet) {
+      latest = undefined;
+      malformedIndex = index;
+      continue;
+    }
+    latest = { outcome, index };
+    malformedIndex = -1;
+  }
+  if (malformedIndex >= 0) return { status: "malformed", contractWrittenAfter: false };
+  if (latest === undefined) return { status: "absent", contractWrittenAfter: false };
+  const contractWrittenAfter = input.events
+    .slice(latest.index + 1)
+    .some((event) => event.kind === "contract.written");
+  const nonPassing = latest.outcome.gates.filter(
+    (gate) => gate.verdict !== "pass" && gate.verdict !== "skipped",
+  );
+  if (nonPassing.length === 0) {
+    return { status: "green", headSha: latest.outcome.headSha, contractWrittenAfter };
+  }
+  const first = nonPassing[0];
+  const gateId =
+    typeof first?.gateId === "string" && first.gateId.length > 0 ? first.gateId : "gate";
+  const reason =
+    typeof first?.reason === "string" && first.reason.length > 0
+      ? first.reason
+      : typeof first?.verdict === "string"
+        ? first.verdict
+        : "non-passing verdict";
+  if (nonPassing.length === 1 && gateId === "paths" && input.pathReasons.includes(reason)) {
+    return {
+      status: "path-only",
+      headSha: latest.outcome.headSha,
+      blockingCode: reason,
+      blockingGateId: gateId,
+      contractWrittenAfter,
+    };
+  }
+  return {
+    status: "non-path",
+    headSha: latest.outcome.headSha,
+    blockingCode: reason,
+    blockingGateId: gateId,
+    contractWrittenAfter,
+  };
+};
 
 /** Map one raw capsule payload onto the recorded outcome the decision reads. */
 export const recordedGateOutcomeOf = (payload: unknown): RecordedGateOutcome | undefined => {

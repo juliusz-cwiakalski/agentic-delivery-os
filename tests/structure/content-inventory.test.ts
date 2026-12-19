@@ -229,6 +229,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "isGreenGateOutcome",
     "recordedGateOutcomeOf",
     "recordedGateTier",
+    "recordedPathOnlyLintOutcome",
     "sameGateIdentity",
   ],
   "core/src/domain/gate-tier.ts": [

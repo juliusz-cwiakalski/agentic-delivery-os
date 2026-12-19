@@ -11063,6 +11063,43 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // F-11: the write validates every cited command against the same
         // merge-base allowlist the lint and the preflight consume.
         const allowlist = await readCommandAllowlist();
+        const fromDiffFacts =
+          request.verb === "path-sync" && request.fromDiff === true
+            ? await (async () => {
+                const headSha = await commitRuntime.currentHead();
+                const mergeBase = await mergeBaseOf();
+                const diff =
+                  mergeBase === undefined
+                    ? undefined
+                    : await gitBranches.changedPathsSince({ ref: mergeBase });
+                const surfaceMap = await readLintSurfaceMap(mergeBase);
+                const signedFlags = signedFlagsOf(request.changeRef);
+                const eventsRead = readChangeEvents(request.changeRef);
+                const events = eventsRead.ok ? eventsRead.events : [];
+                const messages = new Map<string, readonly string[]>();
+                for (const path of diff ?? []) {
+                  try {
+                    const list = await gitBranches.readPathCommitMessages({
+                      ref: "HEAD",
+                      path,
+                      maxCommits: 20,
+                      maxBytes: 64 * 1024,
+                    });
+                    if (list !== undefined) messages.set(path, list);
+                  } catch {
+                    // A missing per-path read falls back to the last declared phase.
+                  }
+                }
+                return {
+                  ...(diff === undefined ? {} : { diff }),
+                  surfaceMap,
+                  signedFlags,
+                  events,
+                  ...(headSha === undefined ? {} : { headSha }),
+                  pathCommitMessages: (path: string) => messages.get(path),
+                };
+              })()
+            : {};
         return runContractWrite(
           {
             store: contractStore,
@@ -11086,6 +11123,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               }
             },
             impact: impactFacts,
+            ...fromDiffFacts,
             lockPath: (ref) => changeLockFilePath(hostRoot, ref),
             lock: {
               port: changeLockPort,

@@ -516,15 +516,38 @@ const pathSyncHandler = async (
   const ref = positionals[1];
   const role = roleFlag(flags);
   const fromFile = stringFlag(flags, "--from-file");
-  if (!isChangeRef(ref) || fromFile === undefined) {
+  const fromDiff = flags["--from-diff"] === true;
+  if (!isChangeRef(ref) || (fromFile === undefined && !fromDiff)) {
     return invocationFailure(
-      "contract path-sync requires: path-sync <ref> --from-file <form> --role <role>",
+      "contract path-sync requires: path-sync <ref> (--from-file <form> | --from-diff) --role <role>",
+    );
+  }
+  if (fromFile !== undefined && fromDiff) {
+    return invocationFailure(
+      "contract path-sync accepts either --from-file <form> or --from-diff, not both",
     );
   }
   if (role === undefined) {
     return changeFailure(
       "change.schema.invalid",
       `the role field is not declared; next: contract path-sync ${ref} --role contract-author`,
+    );
+  }
+  if (fromDiff) {
+    return applyAndReport(runtime, {
+      changeRef: ref,
+      role,
+      verb: "path-sync",
+      idempotencyKey: deriveChangeIdempotencyKey(["contract", "path-sync", "from-diff", ref]),
+      generatedBy: generatedByFor(runtime, "path-sync"),
+      ...reasonFlag(flags),
+      ...expectationFlags(flags),
+      fromDiff: true,
+    });
+  }
+  if (fromFile === undefined) {
+    return invocationFailure(
+      "contract path-sync requires: path-sync <ref> (--from-file <form> | --from-diff) --role <role>",
     );
   }
   const parsedForm = parseFormDocument(runtime, fromFile);
@@ -990,6 +1013,7 @@ export const createContractCommandDefinition = (
 ): CommandDefinition => ({
   flags: [
     "--from-file",
+    "--from-diff",
     "--section",
     "--id",
     "--reason",
