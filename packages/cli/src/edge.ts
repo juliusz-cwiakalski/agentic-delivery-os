@@ -321,8 +321,8 @@ import {
   BOARD_MAX_LANES,
   BOARD_MAX_REPOSITORIES,
   type BoardActionFact,
-  type BoardAskFact,
   type BoardHeldFact,
+  type BoardAskFact,
   type BoardLaneFact,
   type BoardOwnerHold,
   type BoardParkedFact,
@@ -398,8 +398,8 @@ import {
   type HarnessSeatBinding,
   type HarnessSessionPort,
   type HarnessTruncation,
-  type MergeDeliveryRequestInput,
   type MergeHeldLandingRecord,
+  type MergeDeliveryRequestInput,
   type MetricsReadSeams,
   type MetricsStateRead,
   OWNER_GATE_SLA_POLICY,
@@ -620,11 +620,11 @@ import {
   type DispatchStatusRuntime,
 } from "./commands/dispatch.js";
 import { createDoctorCommandDefinition, type DoctorCommandRuntime } from "./commands/doctor.js";
-import { createEventsCommandDefinition, type EventsCommandRuntime } from "./commands/events.js";
 import {
   createEvidenceCommandDefinition,
   type EvidenceCommandRuntime,
 } from "./commands/evidence.js";
+import { createEventsCommandDefinition, type EventsCommandRuntime } from "./commands/events.js";
 import {
   type CoordinatorCommandRuntime,
   type CoordinatorSupervisorPorts,
