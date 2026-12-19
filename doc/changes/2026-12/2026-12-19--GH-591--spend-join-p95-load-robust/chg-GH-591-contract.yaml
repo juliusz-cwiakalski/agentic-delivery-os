@@ -197,7 +197,7 @@ work:
   impactAnswers:
     - {path: "tests/structure/content-inventory.test.ts", reason: "GH-544 impact-scan pins core/src/domain/spend-join.ts exports to joinFigures and joinSpendByRunId; the indexed-join edit changes only the internal algorithm and adds, renames and removes no export, so the content inventory and its fixture stay green unchanged."}
 flags:
-  active: ["thin-coverage"]
+  active: ["thin-coverage", "irreversible"]
   removed: []
   risks: []
 notes:
