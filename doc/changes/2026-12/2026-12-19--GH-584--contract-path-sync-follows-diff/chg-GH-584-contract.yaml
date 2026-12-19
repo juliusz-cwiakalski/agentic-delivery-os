@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-584"
-revision: 5
+revision: 6
 generatedBy: "contract add@0.1.0"
 title: "Reconcile contract paths from the diff and name path-sync in step done refusal"
 kind: "feature"
@@ -116,7 +116,7 @@ proofs:
     - {id: "TC-04", path: "tests/behaviour/lint-change.test.ts", case: "path-sync --from-diff refuses absent, malformed, stale-head, green, non-path-step and live map or impact findings whole and lands the path-only red control"}
     - {id: "TC-05", path: "tests/behaviour/lint-change.test.ts", case: "step done admission and recordedAdmissionDecision refuse a path-only lint failure naming contract path-sync --from-diff while preflight red, absent and malformed and lint green controls keep their existing decisions"}
     - {id: "TC-06", path: "tests/behaviour/lint-change.test.ts", case: "before-and-after contract comparison proves criteria, facts, decisions, proofs, phases, commands, flags, notes and identifiers are unchanged and only declared paths moved with the reason naming them"}
-    - {id: "TC-07", path: "tests/checks/doc-conformance.test.ts", case: "the named spec pages, reference pages, registry, guide and contract help state the --from-diff mode, attribution, protected block, unchanged criteria proofs and phases and step done refusal wording"}
+    - {id: "TC-07", path: "tests/checks/doc-conformance.test.ts", case: "the named spec pages, reference pages, registry and guide state the --from-diff mode, attribution, protected block, unchanged criteria proofs and phases and step done refusal wording"}
 work:
   phases:
     - id: "PH-01"
