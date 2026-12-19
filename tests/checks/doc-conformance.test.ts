@@ -6939,7 +6939,9 @@ describe("GH-581 TC-06 the current truth states the delivery-completion static c
 
   test("the command-policy page states the tool-origin GATE_STEP_TABLE exemption for work.staticChecks and verify gates", () => {
     const policy = flatDocText(read("doc/spec/features/feature-command-policy.md"));
-    expect(policy).toContain("verify gates` and a contract's `work.staticChecks` citation resolve tool-origin `GATE_STEP_TABLE`");
+    expect(policy).toContain(
+      "verify gates` and a contract's `work.staticChecks` citation resolve tool-origin `GATE_STEP_TABLE`",
+    );
     expect(policy).toContain("outside the authored-command policy");
   });
 });

@@ -64,10 +64,7 @@ export const parseStaticCheckCitations = (
     }
     if (!isCitableStaticCheck(entry)) {
       failures.push(
-        staticCheckInvalid(
-          itemField,
-          `expected one of ${DELIVERY_STATIC_CHECK_IDS.join(", ")}`,
-        ),
+        staticCheckInvalid(itemField, `expected one of ${DELIVERY_STATIC_CHECK_IDS.join(", ")}`),
       );
       continue;
     }
@@ -95,7 +92,7 @@ export const resolveStaticChecks = (
   return identifiers.map((id) => ({ id, argv: GATE_STEP_TABLE[id].argv }));
 };
 
-const ANSI_ESCAPE = /\u001b\[[0-9;]*m/gu;
+const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-9;]*m`, "gu");
 const FILE_EXTENSION = /\.[A-Za-z0-9]+$/u;
 const REPOSITORY_RELATIVE_PATH = /^[A-Za-z0-9._@+-]+(?:\/[A-Za-z0-9._@+-]+)*$/u;
 
@@ -104,7 +101,12 @@ const repositoryRelativePath = (raw: string): string | undefined => {
   let token = raw.trim();
   while (token.startsWith("./")) token = token.slice(2);
   if (token.length === 0 || token.startsWith("/") || token.startsWith("~")) return undefined;
-  if (token.startsWith("-") || token.includes("://") || token.includes("<") || token.includes(">")) {
+  if (
+    token.startsWith("-") ||
+    token.includes("://") ||
+    token.includes("<") ||
+    token.includes(">")
+  ) {
     return undefined;
   }
   if (/^[A-Za-z]:[\\/]/u.test(token)) return undefined;

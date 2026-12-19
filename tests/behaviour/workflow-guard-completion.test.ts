@@ -1726,9 +1726,7 @@ describe("GH-581 the delivery completion static-check gate", () => {
     expect(tail).toBeDefined();
     expect((tail ?? "").length).toBeLessThanOrEqual(512);
 
-    expect(spawnRecordsOf(spawnLog)).toEqual([
-      { binary: "pnpm", cwd: probe.root, args: "lint" },
-    ]);
+    expect(spawnRecordsOf(spawnLog)).toEqual([{ binary: "pnpm", cwd: probe.root, args: "lint" }]);
     const afterEvents = eventsOf(probe.root, ref);
     expect(afterEvents.length).toBe(beforeEvents.length);
     expect(completionsOf(afterEvents).get("delivery")).toBeUndefined();
@@ -1792,9 +1790,9 @@ describe("GH-581 the delivery completion static-check gate", () => {
     expect(records.some((record) => record.binary === "pnpm" && record.args === "check")).toBe(
       false,
     );
-    expect(records.some((record) => record.binary === "bun" && record.args.startsWith("test"))).toBe(
-      false,
-    );
+    expect(
+      records.some((record) => record.binary === "bun" && record.args.startsWith("test")),
+    ).toBe(false);
   }, 180_000);
 
   test("a cited work.staticChecks subset runs its ordered vectors and invalid citations never spawn", async () => {
@@ -1933,8 +1931,7 @@ describe("GH-581 the delivery completion static-check gate", () => {
     const timeoutError = timeoutResult.error as Record<string, unknown> | undefined;
     expect(timeoutError?.code).toBe("verify.gates.failed");
     expect(timeoutError?.remediationHint).toBe(STATIC_CHECK_FAILURE_HINT);
-    const timeoutSummary =
-      typeof timeoutError?.summary === "string" ? timeoutError.summary : "";
+    const timeoutSummary = typeof timeoutError?.summary === "string" ? timeoutError.summary : "";
     expect(timeoutSummary).toContain("format:check");
     expect(timeoutSummary).toContain("timed out");
     expect(timeoutSummary).not.toContain("failing file");
@@ -1999,7 +1996,9 @@ describe("GH-581 the delivery completion static-check gate", () => {
     const error = result.error as Record<string, unknown> | undefined;
     expect(error?.code).toBe("verify.gates.unavailable");
     expect(error?.kind).toBe("verify");
-    expect(error?.remediationHint).toBe("Configure the static-check runner and re-run workflow next.");
+    expect(error?.remediationHint).toBe(
+      "Configure the static-check runner and re-run workflow next.",
+    );
     const summary = typeof error?.summary === "string" ? error.summary : "";
     expect(summary).toContain("static-check runner");
     expect(appends).toBe(0);

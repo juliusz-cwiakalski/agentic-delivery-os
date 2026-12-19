@@ -281,7 +281,9 @@ describe("TC-CONTRACT-002 the schema is draft 2020-12, closed and contract-only"
       work.staticChecks = staticChecks;
       return copy;
     };
-    expect(validate(withChecks(["lint", "format:check", "check:boundaries", "new-code-naming"]))).toBe(true);
+    expect(
+      validate(withChecks(["lint", "format:check", "check:boundaries", "new-code-naming"])),
+    ).toBe(true);
     expect(validate(withChecks(["check:boundaries", "format:check"]))).toBe(true);
     const invalid: readonly (readonly [unknown, string])[] = [
       [[], "/work/staticChecks"],
@@ -297,7 +299,9 @@ describe("TC-CONTRACT-002 the schema is draft 2020-12, closed and contract-only"
       expect(validate(withChecks(value)), JSON.stringify(value)).toBe(false);
       const errors = validate.errors ?? [];
       expect(
-        errors.some((error) => error.instancePath === path || error.instancePath?.startsWith(`${path}/`)),
+        errors.some(
+          (error) => error.instancePath === path || error.instancePath?.startsWith(`${path}/`),
+        ),
         JSON.stringify(value),
       ).toBe(true);
     }

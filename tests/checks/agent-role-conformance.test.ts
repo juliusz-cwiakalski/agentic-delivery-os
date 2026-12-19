@@ -534,7 +534,9 @@ describe("GH-581 static-check rule and release boundary", () => {
     );
     expect(narrowestIndex).toBeGreaterThanOrEqual(0);
     expect(lines[narrowestIndex + 1]).toContain(STATIC_LINE_FRAGMENT);
-    expect(lines[narrowestIndex + 1]).toContain("a failure stops the lane naming the check and the file");
+    expect(lines[narrowestIndex + 1]).toContain(
+      "a failure stops the lane naming the check and the file",
+    );
     expect(lines[narrowestIndex + 1]).toContain(
       "the full battery stays in the gates state and belongs to `@runner`",
     );
