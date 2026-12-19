@@ -120,7 +120,8 @@ and `--no-service` apply to the invoking store.
 ## Behaviour
 
 Every writing `state` verb opens the invoking store with a bounded, jittered,
-configurable fence wait. The bound is `--wait-ms <n>` when given, else the
+configurable fence wait (the other-command default is 8,000 ms and the cap is
+30,000 ms). The bound is `--wait-ms <n>` when given, else the
 environment value `JAISHIP_STATE_FENCE_WAIT_MS`, else the invocation default (`STEP_DONE_FENCE_WAIT_MS` 2500 ms for an unasked `step done` and 8000 ms for other commands), clamped to a `STATE_FENCE_WAIT_CAP_MS` 30000 ms cap that equals the 30 s staleness window; `0` and `--no-wait` are one attempt, and the flag wins over the environment, so an explicit `--wait-ms` or valid `JAISHIP_STATE_FENCE_WAIT_MS` ask is honored up to 30000 ms. Pacing is
 25 ms doubling to a 500 ms per-delay cap plus 0-10 ms jitter, and every delay
 is clipped to the remaining bound, so the elapsed wait cannot exceed the
