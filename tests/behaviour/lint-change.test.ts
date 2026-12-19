@@ -1313,12 +1313,18 @@ describe("TC-02 GH-584 path-sync --from-diff attributes added paths by the bound
           [keep, stale],
           [skStep("PH-01-S01", "Write the probe")],
         ),
-        skPhase("PH-02", "Build the probe helper", [SK_KEEP_B], [
-          skStep("PH-02-S01", "Build the probe"),
-        ]),
-        skPhase("PH-03", "Verify the probe result", [SK_KEEP_A], [
-          skStep("PH-03-S01", "Verify the probe"),
-        ]),
+        skPhase(
+          "PH-02",
+          "Build the probe helper",
+          [SK_KEEP_B],
+          [skStep("PH-02-S01", "Build the probe")],
+        ),
+        skPhase(
+          "PH-03",
+          "Verify the probe result",
+          [SK_KEEP_A],
+          [skStep("PH-03-S01", "Verify the probe")],
+        ),
       ]);
       const target = createWriteHarness({
         contract,

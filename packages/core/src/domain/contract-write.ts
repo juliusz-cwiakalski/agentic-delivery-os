@@ -1485,9 +1485,7 @@ const emptiedPhaseOfRemovals = (
     );
     if (keptPhasePaths.length > 0) continue;
     const keptStepPaths = phase.steps.flatMap((step) =>
-      (step.paths ?? []).filter(
-        (entry) => entry.access === "read" || !removalSet.has(entry.path),
-      ),
+      (step.paths ?? []).filter((entry) => entry.access === "read" || !removalSet.has(entry.path)),
     );
     if (keptStepPaths.length === 0) return phase.id;
   }
@@ -1667,8 +1665,7 @@ const fromDiffTriggerFailure = (input: {
       `the changed-path diff is unreadable, so path-sync --from-diff cannot reconcile; next: ${nextLint}`,
     );
   }
-  const plan =
-    input.plan ?? diffMovePlan(input.document, diff, "", input.facts.deletedPaths ?? []);
+  const plan = input.plan ?? diffMovePlan(input.document, diff, "", input.facts.deletedPaths ?? []);
   const emptiedPhase = emptiedPhaseOfRemovals(input.document, new Set(plan.removals));
   if (emptiedPhase !== undefined) {
     return failure(

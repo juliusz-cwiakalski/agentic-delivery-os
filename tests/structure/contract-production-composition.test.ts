@@ -562,7 +562,14 @@ describe("RFIND-15 GH-584 production path-sync --from-diff composition and curre
     const composition = await buildComposition();
     mkdirSync(join(composition.root, "tmp/forms"), { recursive: true });
     const formPath = join(composition.root, "tmp/forms/form.yaml");
-    writeFileSync(formPath, CONTRACT_FORM, "utf8");
+    // RFIND-25: the phase keeps a read-only effective path so removing the
+    // unmodified write path does not empty PH-01 under the phase-never-empties
+    // policy.
+    const form = CONTRACT_FORM.replace(
+      'paths: ["packages/core/src/domain/probe.ts"]',
+      'paths: ["packages/core/src/domain/probe.ts", {path: ".jaiship/config.yaml", access: "read"}]',
+    );
+    writeFileSync(formPath, form, "utf8");
     const written = await run(composition, [
       "contract",
       "set",
