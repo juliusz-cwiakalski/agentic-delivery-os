@@ -21,6 +21,8 @@ const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 const TRUNCATION_MARKER = "[output truncated]";
 /** The kill escalation grace: SIGTERM first, SIGKILL if the child ignores it. */
 const KILL_GRACE_MS = 100;
+const FORWARDED_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+type ForwardedSignal = (typeof FORWARDED_SIGNALS)[number];
 
 /**
  * The child-stdin listener is a benign observer. A child that exits before
@@ -88,6 +90,162 @@ export const createHostSpawnRunner = (): HarnessSpawnRunner => {
         }, options.timeout);
         timer.unref();
         child.on("close", () => clearTimeout(timer));
+      }
+    });
+};
+
+/**
+ * Signal one check's process group, falling back to its direct pid when the
+ * group is already gone (GH-581 RFIND-18, RFIND-28).
+ */
+const signalProcessGroup = (pid: number, signal: ForwardedSignal | "SIGKILL"): void => {
+  try {
+    process.kill(-pid, signal);
+    return;
+  } catch {
+    // Fall back to the direct child when the group signal is unavailable.
+  }
+  try {
+    process.kill(pid, signal);
+  } catch {
+    // The process already exited.
+  }
+};
+
+/**
+ * Build the process-group-aware host runner (GH-581 RFIND-18, RFIND-28): each
+ * check leads its own process group, a deadline or a forwarded CLI signal
+ * (SIGINT, SIGTERM, SIGHUP) reaches the whole group, the result resolves
+ * promptly at the deadline instead of waiting for orphaned pipes, and the
+ * SIGKILL escalation timer stays referenced until it fires.
+ */
+export const createHostSpawnTreeRunner = (): HarnessSpawnRunner => {
+  return (file, args, options): Promise<HarnessSpawnRunnerResult> =>
+    new Promise((resolve) => {
+      const child = spawn(file, [...args], {
+        cwd: options.cwd,
+        env: { ...options.env },
+        shell: false,
+        detached: true,
+        windowsHide: true,
+      });
+      let stdout = "";
+      let stderr = "";
+      let truncated = false;
+      let timedOut = false;
+      let settled = false;
+      let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+      let killTimer: ReturnType<typeof setTimeout> | undefined;
+      let pendingSelfSignal: ForwardedSignal | undefined;
+      let signalEscalationScheduled = false;
+      const childPid = typeof child.pid === "number" && child.pid > 0 ? child.pid : undefined;
+      let signalForwarders: Array<{
+        readonly signal: ForwardedSignal;
+        readonly listener: () => void;
+      }> = [];
+
+      const removeSignalForwarders = (): void => {
+        for (const entry of signalForwarders) process.off(entry.signal, entry.listener);
+        signalForwarders = [];
+      };
+      const signalCheckGroup = (signal: ForwardedSignal | "SIGTERM" | "SIGKILL"): void => {
+        if (childPid !== undefined) signalProcessGroup(childPid, signal);
+      };
+      const scheduleKillEscalation = (): void => {
+        if (killTimer !== undefined) return;
+        killTimer = setTimeout(() => {
+          killTimer = undefined;
+          signalCheckGroup("SIGKILL");
+          const selfSignal = pendingSelfSignal;
+          pendingSelfSignal = undefined;
+          if (selfSignal !== undefined && process.listenerCount(selfSignal) === 0) {
+            process.kill(process.pid, selfSignal);
+          }
+        }, KILL_GRACE_MS);
+        // Kept referenced until it fires (GH-581 RFIND-28): a SIGTERM-ignoring
+        // descendant is escalated even when the caller exits inside the grace.
+      };
+      const handleForwardedSignal = (signal: ForwardedSignal): void => {
+        if (settled) return;
+        removeSignalForwarders();
+        signalCheckGroup(signal);
+        if (process.listenerCount(signal) === 0) pendingSelfSignal = signal;
+        signalEscalationScheduled = true;
+        scheduleKillEscalation();
+      };
+      for (const signal of FORWARDED_SIGNALS) {
+        const listener = (): void => {
+          handleForwardedSignal(signal);
+        };
+        process.on(signal, listener);
+        signalForwarders.push({ signal, listener });
+      }
+      const finish = (status: number, timedOutFlag: boolean, keepEscalation = false): void => {
+        if (settled) return;
+        settled = true;
+        if (deadlineTimer !== undefined) {
+          clearTimeout(deadlineTimer);
+          deadlineTimer = undefined;
+        }
+        removeSignalForwarders();
+        const retainEscalation = keepEscalation || signalEscalationScheduled;
+        if (!retainEscalation && killTimer !== undefined) {
+          clearTimeout(killTimer);
+          killTimer = undefined;
+        }
+        child.stdout?.removeAllListeners();
+        child.stderr?.removeAllListeners();
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        child.removeAllListeners();
+        child.unref();
+        resolve({
+          stdout: truncated ? `${stdout}\n${TRUNCATION_MARKER}` : stdout,
+          stderr,
+          status,
+          timedOut: timedOutFlag,
+        });
+        // A scheduled escalation re-raises the forwarded signal after SIGKILL
+        // lands on the group (GH-581 RFIND-32); re-raising before the timer
+        // fires would let a signal-ignoring descendant outlive the CLI.
+        if (killTimer === undefined) {
+          const selfSignal = pendingSelfSignal;
+          pendingSelfSignal = undefined;
+          if (selfSignal !== undefined) process.kill(process.pid, selfSignal);
+        }
+      };
+
+      child.stdout?.setEncoding("utf8");
+      child.stderr?.setEncoding("utf8");
+      child.stdout?.on("data", (chunk: string) => {
+        if (stdout.length + chunk.length > MAX_OUTPUT_BYTES) {
+          truncated = true;
+          return;
+        }
+        stdout += chunk;
+      });
+      child.stderr?.on("data", (chunk: string) => {
+        if (stderr.length + chunk.length > MAX_OUTPUT_BYTES) return;
+        stderr += chunk;
+      });
+      child.on("error", () => {
+        finish(127, timedOut);
+      });
+      child.on("close", (code) => {
+        const status = typeof code === "number" ? code : 1;
+        finish(status, timedOut);
+      });
+      observeStdinErrors(child.stdin);
+      if (options.stdin === undefined) child.stdin?.end();
+      else child.stdin?.end(options.stdin, "utf8");
+      if (options.timeout > 0) {
+        deadlineTimer = setTimeout(() => {
+          timedOut = true;
+          signalCheckGroup("SIGTERM");
+          scheduleKillEscalation();
+          finish(1, true, true);
+        }, options.timeout);
+        deadlineTimer.unref();
       }
     });
 };

@@ -132,6 +132,7 @@ import {
   createCommandPolicyRunner,
   createHostSpawnRunner,
   createHostSpawnStarter,
+  createHostSpawnTreeRunner,
   createNodeCommandTelemetryStore,
   createNodeCompactionTelemetryStore,
   createNodeEvidenceVaultStore,
@@ -1412,6 +1413,18 @@ export type ProductionCompositionFacts = {
    * inject a recording runner so composition is proven without a harness process.
    */
   readonly harnessSpawnRunner?: HarnessSpawnRunner;
+  /**
+   * The injected delivery static-check runner seam (GH-581). Production omits
+   * it and spawns each resolved `GATE_STEP_TABLE` argv as a real child; tests
+   * inject a clean recording runner for delivery-completing fixtures.
+   */
+  readonly staticCheckRunner?: import("./commands/workflow.js").WorkflowStaticCheckRunner;
+  /**
+   * The static-check budget seam (GH-581). Production uses the delivered
+   * DELIVERY_STATIC_CHECK_BUDGET_MS; a test injects a small value to prove the
+   * production default runner bounds a real child tree at its deadline.
+   */
+  readonly staticCheckBudgetMs?: number;
   /**
    * The injected version probe (GH-335 F-1). Production builds it over the host
    * runner; a composed test supplies a deterministic answer so composition is
@@ -13614,8 +13627,48 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       runId: "step-write",
       compaction: compactionBoundarySeam,
     };
+    const staticCheckSpawnRunner: HarnessSpawnRunner =
+      facts.harnessSpawnRunner ?? createHostSpawnTreeRunner();
+    const productionStaticCheckRunner: import("./commands/workflow.js").WorkflowStaticCheckRunner =
+      async (check, context) => {
+        const MISSING_EXECUTABLE_EXIT_CODE = 127;
+        const [file, ...args] = check.argv;
+        if (file === undefined) {
+          return {
+            exitCode: MISSING_EXECUTABLE_EXIT_CODE,
+            timedOut: false,
+            stdout: "",
+            stderr: `the static check ${check.id} declares no executable`,
+          };
+        }
+        const environment: Record<string, string> = {};
+        for (const [key, value] of Object.entries(facts.environment)) {
+          if (typeof value === "string") environment[key] = value;
+        }
+        const result = await staticCheckSpawnRunner(file, args, {
+          cwd,
+          env: environment,
+          timeout: context.timeoutMs,
+        });
+        const redactHostRoots = (text: string): string => {
+          let redacted = cwd.length === 0 ? text : text.split(cwd).join("<repo>");
+          if (hostRoot.length > 0) redacted = redacted.split(hostRoot).join("<state>");
+          if (homeDirectory.length > 0) redacted = redacted.split(homeDirectory).join("~");
+          return redacted;
+        };
+        return {
+          exitCode: result.status,
+          timedOut: result.timedOut,
+          stdout: redactHostRoots(result.stdout),
+          stderr: redactHostRoots(result.stderr),
+        };
+      };
     const workflowRuntime: import("./commands/workflow.js").WorkflowCommandRuntime = {
       guardFacts: workflowGuardFacts,
+      staticCheckRunner: facts.staticCheckRunner ?? productionStaticCheckRunner,
+      ...(facts.staticCheckBudgetMs === undefined
+        ? {}
+        : { staticCheckBudgetMs: facts.staticCheckBudgetMs }),
       read: (ref) => {
         const read = contractRead(ref);
         return read.ok
@@ -13649,6 +13702,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       commit: commitWritePort,
       messageMeta,
       nowIso,
+      nowMs,
       runId: "workflow-write",
       compaction: compactionBoundarySeam,
       afterPrCompletion: async (changeRef) => {

@@ -312,6 +312,7 @@
     "src/domain/spend.ts",
     "src/domain/state-apply.ts",
     "src/domain/status.ts",
+    "src/domain/static-checks.ts",
     "src/domain/steer.ts",
     "src/domain/step-state.ts",
     "src/domain/supervise-text.ts",

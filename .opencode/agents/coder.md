@@ -94,6 +94,7 @@ Every turn resends the whole conversation; a turn that runs one short command co
 - Read a file in the range a step needs, once. Re-read only a range an edit changed; never read back a successful edit.
 - Batch searches and reads into one command with bounded output.
 - Iterate with the narrowest check that covers the edit: one test file, one package typecheck. Run the step's declared verify command once, before `jaiship step done <workItemRef> <PH-nn-Snn>`. The repository-wide battery belongs to the gates state and is `@runner`'s.
+- At the end of the delivery phase the repository's static checks run before review, when `jaiship workflow next <workItemRef>` completes delivery; a failure stops the lane naming the check and the file, so fix it and re-run the command, while the full battery stays in the gates state and belongs to `@runner`.
 - Wait without polling. Run narrow checks in the foreground and delegate heavy checks to `@runner` in `foreground` mode (if `subagent` returns a `sessionID` before completion, end the turn and wait for its `<subagent>` result). Never start a check in the background, never `sleep`, never watch a log or a process table.
 - Run one `jaiship step done` per step, after its verify passes. On a transient refusal (`state.lock.busy`), run the same command once more; a second refusal is a typed blocker and the step stays open.
 - Run `jaiship workflow next <workItemRef>` at admission and after each phase commit. A write's printed state and next command are the state; never follow a successful write with a status read.

@@ -280,6 +280,24 @@ over the declared source paths and the bounded offline corpus:
 - An undeclared and unanswered pin refuses `change.impact.undeclared` with field the pinning path and detail from the shared `impactPinDetail(pin)` helper naming the declared source path and linking identifier, writing zero bytes, appending no event and creating no commit. `contract add`, `add-batch`, `classify`, `path-sync` and `state migrate` do not run this refusal, lint change and preflight still check every stored contract, and an absent impact fact skips only this check.
 - The shared `impactInputOf`/`impactPinDetail` helpers and one answer type declaration aliased `ContractImpactAnswer`/`ImpactAnswer` (plus the shared `impactBoundsDetail` helper) keep the write refusal, lint finding and preflight miss identical. `ImpactFacts.diagnostics()` returns `ImpactScanDiagnostics { scannedFiles, truncated, skippedOversize }`, derived lazily from the first lookup and skipped when nothing is scanned; `lint change` renders truncation at the injectable corpus file cap and sorted oversized corpus skips through `impactBoundsDetail` as the non-gating `change.impact.bounded` warning at field `work`, and the preflight `impact` check renders the same bounds in its detail.
 
+## Static-check citations
+
+`work.staticChecks` is an optional additive ordered array of unique cheap static
+check identifiers — drawn only from `lint`, `format:check`, `check:boundaries`
+and `new-code-naming` — that replaces the four-check default set run at delivery
+completion before review. When the field is absent the default four apply
+(`pnpm lint`, `pnpm format:check`, `pnpm check:boundaries` and
+`bun run scripts/checks/new-code-naming.ts`), and existing contracts without the
+field re-emit byte-identically with no migration. Each cited entry resolves to
+its tool-origin `GATE_STEP_TABLE` argv vector outside the authored-command
+policy, so citing `lint` or `format:check` never raises
+`change.command.not-allowed` and is not collected as an authored command. An
+empty list, duplicate identifier, non-string entry, unknown identifier or any
+non-citable `GATE_STEP_TABLE` identifier including `typecheck`, `test-structure`
+and `test` is refused `change.schema.invalid` at `work.staticChecks` or
+`work.staticChecks[i]`; valid subsets round-trip through parse, compaction,
+canonical emission, `contract show` and the machine schema.
+
 ## Owner gates
 
 A change touching protected paths or protected/irreversible surfaces has its
@@ -336,4 +354,5 @@ the next allowed command.
 - [Surface map](../../../../../spec/features/feature-config-layer.md) — the patterns a proposal reads, at the merge base
 - [Message service](../../../../../spec/features/feature-commit-primitive.md) — the context, renderer and validator behind every write message
 - [Pull request and landing text](../../../../../spec/features/feature-quality-gates-and-pr.md) — what `message pr` and `message landing` compose from the stored delivery metadata
+- [Workflow family](../../../../../spec/features/feature-workflow-family.md) — the delivery-completion static check gate that reads `work.staticChecks`
 - [`state`](state.md), [`decisions`](decisions.md)

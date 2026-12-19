@@ -1,0 +1,46 @@
+findings:
+  - category: coverage
+    materiality: useful
+    summary: "PH-02 makes the static-check runner seam required and fail-closed (DEC-01, DEC-05, PH-02-S01), which widens the blast radius beyond what PH-02 declares and verifies. (a) `tests/behaviour/workflow-next-output.test.ts` hand-builds a `WorkflowCommandRuntime` with `guardFacts` (`writingRuntimeOf`, line 144) and its test 'the delivery completion commit stays inside the repository commitlint limits' (line 258) completes delivery through `createWorkflowCommandDefinition`; under PH-02-S01 it is refused `verify.gates.unavailable`, yet no phase declares the file and PH-02-S02 names only production-composition fixtures. (b) `tests/behaviour/workflow-legacy-facts.test.ts` is declared (it records the delivery completion through the producer, lines 636-661) but no cited command runs it: `cmd-workflow` is `bun test --timeout 60000 tests/behaviour/workflow-guard-completion.test.ts` only. (c) `tests/structure/content-inventory.test.ts` pins per-file executable exports (`cli/src/commands/workflow.ts` to `createWorkflowCommandDefinition`, line 5342) and is neither a PH-02 path nor in PH-02's verify, so a runner helper exported in PH-02 fails `cmd-inventory` first at PH-05-S01. (a) and (b) are base-green today (reproduced: 7 pass and 7 pass) and turn red only because of this change, so the break surfaces at the `ts-aggregate` gate after the review round (AC-06, PROOF-09), and the coder may not edit (a) without `contract path-sync` (coder.md:213). Fix before delivery: add `tests/behaviour/workflow-next-output.test.ts` to PH-02's paths and PH-02-S02's action (inject a clean runner into `writingRuntimeOf`), and cite verify commands that run both behaviour suites (base-green, so preflight stays green)."
+    nonMaterialReason: "Material only if no in-lane route adds the path: `contract path-sync --role coder` is the coder's bounded reconciliation (coder.md:213) and a red `ts-aggregate` gate takes the designed fixer loop; the cost is late loops at the heaviest gate, not a stall."
+    path: tests/behaviour/workflow-next-output.test.ts
+    line: 258
+    cites: [PH-02, PH-02-S01, PH-02-S02, cmd-workflow, DEC-01, DEC-05, AC-06, PROOF-09]
+  - category: contract
+    materiality: useful
+    summary: "NG-06, DEC-01 and OQ-02 state that 'the re-review after a `review_fix` remediation' runs no static set and put that boundary to the owner as an open question. The delivered lifecycle does otherwise: a code, coverage, security, data or environment finding returns the change to `delivery` through `jaiship workflow reopen <ref> delivery --reason RFIND-<nn>` (reviewer.md:325; pm.md:367), and the delivery completion that follows the remediation passes the new gate again, so the static set does run before that re-review; only a fix that never reopens `delivery` reaches a re-review without a static run. Correct the three entries to the narrower statement so the owner is asked to confirm a boundary that is described accurately."
+    nonMaterialReason: "The inaccuracy errs toward more checking, and no proof, step or ticket requirement reads NG-06, DEC-01's exclusion list or OQ-02; it is material only if the owner's answer to OQ-02 rests on re-reviews never re-running the set."
+    path: .opencode/agents/reviewer.md
+    line: 325
+    cites: [NG-06, DEC-01, OQ-02]
+  - category: design
+    materiality: useful
+    summary: "The two flags confirmed for RFIND-01 owe add-ons the contract does not record. `brief change GH-581` lists `irreversible` unmet: 'a rollback plan' (due by delivery, change-brief.ts:404) and `protected-path` unmet: 'a deep review' (due by review, line 415); the contract carries no rollback, deep-review or sign-off statement, and both add-ons are met by lifecycle position, so nothing forces the plan to be written. The rollback matters here because `work` is a closed object: `parseWork` admits only `phases`, `commands` and `impactAnswers` (contract-document.ts:1120) and the machine schema sets `additionalProperties: false` (VFACT-07), so once a stored contract cites `work.staticChecks`, reverting this change makes that contract `change.schema.invalid` under the earlier parser; the rollback is a code revert plus stripping the field from every citing contract. Record it as a decision or non-goal (no stored contract cites the field at delivery; the strip step is the rollback) and name where the deep review runs."
+    nonMaterialReason: "Material only if a stored contract cites `work.staticChecks` when a rollback happens or a gate verifies the add-on's artifact; none cites it today and `ownerAddOnsOf` meets both position add-ons by lifecycle state (change-brief.ts:471-508)."
+    path: packages/core/src/domain/change-brief.ts
+    line: 404
+    cites: [flags.active, NG-06, DEC-01, API-1, VFACT-07]
+  - category: contract
+    materiality: useful
+    summary: "`doc/spec/features/feature-command-policy.md` is absent from `goal.docs` and PH-04 and is answered as an impact pin that 'GH-581 leaves unchanged' (`work.impactAnswers`), although the change adds a second tool-origin spawn path outside that policy and a field its own text calls a citation. DEC-02, API-1 and NG-02 make `work.staticChecks` resolve to `GATE_STEP_TABLE` vectors 'outside the authored-command policy', while the spec opens with 'The tool runs a command only when a change's contract, or a ticket, cites it and the policy allows it' (line 26), carries the KPI 'Cited commands run outside the policy: 0' (line 41) and never states the gate-table exemption, not even for `verify gates`. After delivery a contract field can send `pnpm lint` (off the merge-base allowlist, VFACT-06) to execution without the policy's decision, and the page that is the source of truth for what a cited command is will not say so. Add the page to `goal.docs` and PH-04 with one sentence stating the exemption."
+    nonMaterialReason: "Material only if a conformance suite pins that page's text against the new consumer or the policy's collection is widened to the field; command-policy.ts collects `work.commands`, the verify slots and proof commands only (lines 520-579), and PROOF-04 pins the non-collection."
+    path: doc/spec/features/feature-command-policy.md
+    line: 26
+    cites: [goal.docs, PH-04, DEC-02, API-1, NG-02, VFACT-06]
+  - category: contract
+    materiality: cosmetic
+    summary: "Hygiene residue of revision 5: (a) AC-07 is a new compound criterion (extraction over four output formats, the bounded redacted tail and the fail-closed absent seam) of the class RFIND-07(a) split out of AC-05; (b) the `deliveryRequest.description` Verification list still names six suites and omits the newly cited `tests/behaviour/verify-gates-lifecycle.test.ts` (TC-12, `cmd-verify-gates-lifecycle`); (c) PH-05 and PH-05-S01 still declare four test files as writable paths though PH-05 runs commands and edits nothing; (d) `lint change` measures a criterion at 81 words on average (guide 40) and the commands-and-release note at 230 words (guide 120); (e) PH-02-S01 lists the production runner's seams without a clock while PROOF-02 and PH-02-S02 assume an injected clock, and the workflow runtime carries `nowIso` only (`production.ts:12543-12579`; the `nowMs` at line 12535 belongs to the step runtime)."
+    nonMaterialReason: "No proof, admission check or gate reads these entries; wording and path hygiene only."
+    path: doc/changes/2026-12/2026-12-19--GH-581--static-checks-at-phase-end/chg-GH-581-contract.yaml
+    line: 48
+    cites: [AC-07, PROOF-08, PH-05, deliveryRequest.description]
+  - category: process
+    materiality: useful
+    summary: "Tooling defect outside this change's scope, recorded once, a ticket must be filed (none found open): `jaiship contract classify GH-581` without `--paths` proposes `first-of-a-kind --role pm` for the change's own contract file ('source=history no delivered change declared doc/changes/2026-12/2026-12-19--GH-581--static-checks-at-phase-end/chg-GH-581-contract.yaml', flag-proposal.ts:223). A change-folder artifact that no delivered change can have declared is not a first-of-a-kind surface, so every new change draws a vacuous proposal that a PM following the printed confirm line would turn into an extra flag and its add-on; the history source should skip `doc/changes/**`."
+    path: packages/core/src/domain/flag-proposal.ts
+    line: 223
+  - category: process
+    materiality: useful
+    summary: "Tooling defect outside this change's scope, recorded once, a ticket must be filed (none found open): `review finding add-batch` is implemented (packages/cli/src/commands/review.ts:456-470) and is the default the readiness-reviewer and reviewer prompts name for a round, but `jaiship review --help` prints no add-batch usage line (only `finding add`) and the reference page `doc/planning/oss-tooling/milestones/m6/commands/review.md` does not mention it (0 matches). AGENTS.md requires `--help` and a reference page for every prompt-required command, so a reader who trusts the page omits the documented default."
+    path: packages/cli/src/commands/review.ts
+    line: 456
