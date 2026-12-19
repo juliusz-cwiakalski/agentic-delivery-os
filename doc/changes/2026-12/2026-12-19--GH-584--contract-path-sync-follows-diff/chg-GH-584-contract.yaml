@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-584"
-revision: 6
+revision: 7
 generatedBy: "contract add@0.1.0"
 title: "Reconcile contract paths from the diff and name path-sync in step done refusal"
 kind: "feature"
@@ -156,15 +156,15 @@ work:
       criteria: ["AC-05"]
       paths:
         - "packages/core/src/domain/preflight.ts"
-        - "tests/behaviour/admission-preflight.test.ts"
+        - "tests/behaviour/lint-change.test.ts"
       steps:
         - id: "PH-02-S01"
           action: "Extend recordedAdmissionDecision in preflight.ts to read the latest recorded change.lint.v1 gate.outcome after preflight admits and refuse change.ref.unresolved with a deterministic mechanical finding and detail naming jaiship contract path-sync <ref> --from-diff --role coder when step paths is the only non-passing gate with reason change.paths.unmodified or change.paths.out-of-scope"
-          verify: [{cite: "cmd-admission"}]
-        - id: "PH-02-S02"
-          action: "Add admission cases in tests/behaviour/admission-preflight.test.ts for path-only lint red on unmodified and out-of-scope reasons, the no-event and no-commit refusal, lint green and non-path-only controls, preflight red precedence and alreadyDone returning first"
           verify: [{cite: "cmd-admission"}, {cite: "cmd-typecheck"}]
-      verify: [{cite: "cmd-admission"}, {cite: "cmd-typecheck"}]
+        - id: "PH-02-S02"
+          action: "Add admission cases in tests/behaviour/lint-change.test.ts for path-only lint red on unmodified and out-of-scope reasons, the no-event and no-commit refusal, lint green and non-path-only controls, preflight red precedence and alreadyDone returning first"
+          verify: [{cite: "cmd-paths"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-paths"}, {cite: "cmd-admission"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
