@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-611"
-revision: 3
-generatedBy: "contract set@0.1.0"
+revision: 4
+generatedBy: "contract add@0.1.0"
 title: "Keep lane leases live under lock contention and resolve stale-snapshot admission"
 kind: "fix"
 changeType: "fix"
@@ -269,7 +269,9 @@ work:
 flags:
   active: ["thin-coverage", "irreversible"]
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "On a harness without session-introspection (Claude Code) a working stale same-ref session gets no confirmation and keeps the delivered takeover; at two TTLs a working session is taken over while its run continues.", mitigation: "TDR-0078 D10 A-3 declares both residuals; PROOF-08 covers the unknown/no-capability and two-TTL delivered arm; the owner accepts or rejects the amended records at pull-request review."}
+    - {id: "RSK-02", statement: "The lazy resolver's mismatch budget counts claim-fence wait steps, not the fence's own resolved wait, so a mismatch that outlives the budget is refused after more wall-clock time than one TTL.", mitigation: "TDR-0078 D10 A-1/A-2 state the counted-wait bound and TDR-0080 Outcomes name it; the resolved fence wait versus TTL relationship remains a revisit trigger."}
 notes:
   - {name: "classification-and-release", readBy: ["pm", "coder", "reviewer", "readiness-reviewer"], text: "PM confirmed the classification (pm-notes): flags.active is thin-coverage and irreversible, and no other active flag stands. Release artifact: .changeset/gh-611-lane-lease-liveness-minor.md with exactly the five fixed @delivery-os packages at minor, testkit absent, non-empty body; rollback is a normal revert of source, test, doc and changeset commits with no migration."}
   - {name: "coordination-585", readBy: ["coder", "pm", "reviewer", "readiness-reviewer"], text: "Open change #585 overlaps on scope:unresolved during resume admission from offline store corruption and unreadable lease records. Reproduce the two admission refusals separately: this change's case is an in-fence live lease absent from the pre-fence snapshot (stale at the snapshot then renewed, or acquired or taken over during the claimant's own fence wait; no store corruption), while #585's offline-store corruption and concurrent-resume path stays out of scope and untouched. Non-state.lock.busy state failures keep next-cadence retry; keep tests naming which cause each case reproduces and do not fix #585 here."}
