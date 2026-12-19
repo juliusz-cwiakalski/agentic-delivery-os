@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-585"
-revision: 25
+revision: 26
 generatedBy: "contract add@0.1.0"
 title: "Admit concurrent resuming parked lanes on the offline state store"
 kind: "fix"
@@ -154,12 +154,12 @@ work:
         - "packages/cli/src/edge.ts"
       steps:
         - id: "PH-02-S01"
-          action: "In packages/core/src/app/queue.ts adjust claimQueueLease, declaredScopeRefusal, claimDispatchLease and the resuming-lane lease read: a live lease observed inside the fence with no pre-fence scope entry on lane.resume true returns an internal retryable non-refusal signal instead of queue.lease-conflict scope:unresolved; for a resuming lane a record-level unreadable lease record under another lane's queue.leases:<repo>#<ref> key or unreadable declared-scope entry is attributed to that lane and skipped, not failing the read or refusing the claimant; resolved overlaps still refuse queue.lease-conflict naming overlap refs and shared paths; the requesting lane's own unreadable lease or declared-scope record refuses queue.lease-conflict naming ref:<requesting ref> and record:<bounded relative key/source>; claimDispatchLease retries every state.store.torn and state.lock.busy on a resuming claim through request.delay(step, 'claim-fence') within cumulative queue lease TTL (ttlMs default 90 000 ms) and returns state.store.torn only when spent; keep fresh-dispatch admission, repo-exclusive, single-flight, numeric-cap fallback, budget, per-ref sync budget and park unchanged."
+          action: "In packages/core/src/app/queue.ts adjust claimQueueLease, declaredScopeRefusal, claimDispatchLease and resuming lease reads per AC-01..AC-04, AC-06, AC-07, DEC-01..DEC-03, DEC-07 and PROOF-01..03/05/09/11: retryable live-scope miss, tolerant other-lane unreadable records with own unreadable refusal naming lane ref and bounded record key, claim-fence delay retry within queue lease TTL; keep fresh dispatch and park unchanged."
           paths:
             - "packages/core/src/app/queue.ts"
           verify: [{gate: "ts-typecheck"}]
         - id: "PH-02-S02"
-          action: "In packages/core/src/app/dispatch-lane.ts (resolveDispatchLane), packages/cli/src/production.ts (existingLane, laneDeclaredScope, claimLease) and packages/cli/src/edge.ts (DispatchComposition existingLane/run path, readLiveDeclaredScope/readDeclaredScopePaths) wire resuming-lane retries: resolveDispatchLane retries state.store.torn/state.lock.busy from readDispatchLanes/readDaemonLanes through DispatchDelay reason claim-fence within queue lease TTL (ttlMs default 90 000 ms) before answering no lane, returning the recorded lane or typed state.store.torn on budget exhaustion (never no lane/fresh dispatch), production passing delay/TTL and edge awaiting/propagating the result; laneDeclaredScope/claimLease retry the same way during pre-fence scope resolution so a transient tear re-resolves the complete live scope (no scope-less queue.lease-conflict), using tolerant lease/scope reads and naming requesting lane plus bounded record key on its own unreadable record; on the internal retryable live-scope signal re-resolve scopes outside the fence and call claimDispatchLease again; no filesystem read inside the fence; fresh dispatch unchanged; no new exported symbol, error identity or schema field."
+          action: "In packages/core/src/app/dispatch-lane.ts (resolveDispatchLane), packages/cli/src/production.ts (existingLane, laneDeclaredScope, claimLease) and packages/cli/src/edge.ts (existingLane await/result, scope boundary results) wire resuming-lane retries per AC-01, AC-03, AC-06, AC-07, DEC-01..DEC-03, DEC-07 and PROOF-01..03/09..11: retry state.store.torn/state.lock.busy via claim-fence delay within queue lease TTL, typed state.store.torn on budget exhaustion, no fence reads; fresh dispatch unchanged."
           paths:
             - "packages/core/src/app/dispatch-lane.ts"
             - "packages/cli/src/production.ts"
