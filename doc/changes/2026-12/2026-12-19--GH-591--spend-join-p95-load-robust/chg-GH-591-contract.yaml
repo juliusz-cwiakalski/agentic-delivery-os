@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-591"
-revision: 26
-generatedBy: "contract add@0.1.0"
+revision: 27
+generatedBy: "contract revise@0.1.0"
 title: "Make TC-SPEND-011 load-robust and spend join linear per runId index"
 kind: "fix"
 changeType: "fix"
@@ -173,7 +173,7 @@ work:
             - {path: ".changeset/gh-591-spend-join-linear-and-robust-p95-minor.md", edit: "add"}
           verify: [{cite: "cmd-changeset"}]
         - id: "PH-04-S02"
-          action: "Extend tests/checks/doc-conformance.test.ts with a GH-591 case (TC-03) after PH-03: assert the three docs state the event-by-runId indexed linear join, the per-fold deterministic event-examination bound on one instrumented fold, process CPU-time p95 <= 2 000 ms over 20 uninstrumented samples at 10 000 records with wall-clock reference, the retained budget (<= 500 ms at 1 000, <= 2 s at 10 000) and evidence path; assert each page carries last_updated: 2026-12-19 and links.related_changes including GH-591; read the spend-join-performance header and assert method, bound, CPU budget, wall reference, timeout and reference load; assert the five-package minor changeset shape with testkit absent and non-empty body, with negative controls like GH-576."
+          action: "Extend tests/checks/doc-conformance.test.ts with a GH-591 case (TC-03) after PH-03: assert the three docs state the event-by-runId indexed linear join, the per-fold deterministic event-examination bound on one instrumented fold, process CPU-time p95 <= 2 000 ms over 20 uninstrumented samples at 10 000 records with wall-clock reference, the retained budget (<= 500 ms at 1 000, <= 2 s at 10 000) and evidence path; assert each page carries last_updated: 2026-12-19 and links.related_changes including GH-591; read the spend-join-performance header and assert method, bound, CPU budget, wall reference, timeout and reference load; assert the five-package minor changeset shape with testkit absent and non-empty body, with negative controls like the existing negative-control cases."
           paths:
             - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-docs"}]
