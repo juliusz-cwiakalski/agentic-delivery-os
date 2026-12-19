@@ -38,60 +38,58 @@ const nearestRankP95 = (samples: readonly number[]): number => {
 };
 
 describe("TC-SPEND-011 performance", () => {
-  test(
-    "10 000 records fold within a per-fold deterministic event-examination bound on one instrumented fold and CPU-time p95 <= 2000 ms over 20 uninstrumented samples with wall-clock p95 reference, timeout and documented reference-load header",
-    { timeout: TEST_TIMEOUT_MS },
-    () => {
-      const records = Array.from({ length: 10_000 }, (_, index) => record(`r${index}`));
-      const events = records.map((entry, index) => phaseEvent(entry.runId, `p${index % 10}`));
-      const maxExaminations = 8 * (records.length + events.length);
-      expect(maxExaminations).toBe(160_000);
+  test("10 000 records fold within a per-fold deterministic event-examination bound on one instrumented fold and CPU-time p95 <= 2000 ms over 20 uninstrumented samples with wall-clock p95 reference, timeout and documented reference-load header", {
+    timeout: TEST_TIMEOUT_MS,
+  }, () => {
+    const records = Array.from({ length: 10_000 }, (_, index) => record(`r${index}`));
+    const events = records.map((entry, index) => phaseEvent(entry.runId, `p${index % 10}`));
+    const maxExaminations = 8 * (records.length + events.length);
+    expect(maxExaminations).toBe(160_000);
 
-      // One instrumented fold with a fresh counter starting at zero for this fold.
-      let numericIndexReads = 0;
-      const instrumentedEvents = new Proxy(events, {
-        get(target, property, receiver) {
-          if (typeof property === "string" && /^(?:0|[1-9]\d*)$/.test(property)) {
-            numericIndexReads += 1;
-            if (numericIndexReads > maxExaminations) {
-              throw new Error(
-                `deterministic event-examination bound exceeded: ${String(numericIndexReads)} > ${String(maxExaminations)}`,
-              );
-            }
+    // One instrumented fold with a fresh counter starting at zero for this fold.
+    let numericIndexReads = 0;
+    const instrumentedEvents = new Proxy(events, {
+      get(target, property, receiver) {
+        if (typeof property === "string" && /^(?:0|[1-9]\d*)$/.test(property)) {
+          numericIndexReads += 1;
+          if (numericIndexReads > maxExaminations) {
+            throw new Error(
+              `deterministic event-examination bound exceeded: ${String(numericIndexReads)} > ${String(maxExaminations)}`,
+            );
           }
-          return Reflect.get(target, property, receiver);
-        },
-      });
-      const instrumented = joinSpendByRunId({ ref: "GH-591", records, events: instrumentedEvents });
-      expect(instrumented.basis.attributed).toBe(10_000);
-      expect(numericIndexReads).toBeLessThanOrEqual(maxExaminations);
+        }
+        return Reflect.get(target, property, receiver);
+      },
+    });
+    const instrumented = joinSpendByRunId({ ref: "GH-591", records, events: instrumentedEvents });
+    expect(instrumented.basis.attributed).toBe(10_000);
+    expect(numericIndexReads).toBeLessThanOrEqual(maxExaminations);
 
-      // Twenty uninstrumented folds: no Proxy on the timed event list.
-      const cpuSamplesMs: number[] = [];
-      const wallSamplesMs: number[] = [];
-      for (let run = 0; run < SAMPLES; run += 1) {
-        const cpuBefore = process.cpuUsage();
-        const wallBefore = performance.now();
-        const join = joinSpendByRunId({ ref: "GH-591", records, events });
-        const wallElapsedMs = performance.now() - wallBefore;
-        const cpuDelta = process.cpuUsage(cpuBefore);
-        const cpuElapsedMs = (cpuDelta.user + cpuDelta.system) / 1000;
-        cpuSamplesMs.push(cpuElapsedMs);
-        wallSamplesMs.push(wallElapsedMs);
-        expect(join.basis.attributed).toBe(10_000);
-      }
-      expect(cpuSamplesMs).toHaveLength(SAMPLES);
-      expect(wallSamplesMs).toHaveLength(SAMPLES);
+    // Twenty uninstrumented folds: no Proxy on the timed event list.
+    const cpuSamplesMs: number[] = [];
+    const wallSamplesMs: number[] = [];
+    for (let run = 0; run < SAMPLES; run += 1) {
+      const cpuBefore = process.cpuUsage();
+      const wallBefore = performance.now();
+      const join = joinSpendByRunId({ ref: "GH-591", records, events });
+      const wallElapsedMs = performance.now() - wallBefore;
+      const cpuDelta = process.cpuUsage(cpuBefore);
+      const cpuElapsedMs = (cpuDelta.user + cpuDelta.system) / 1000;
+      cpuSamplesMs.push(cpuElapsedMs);
+      wallSamplesMs.push(wallElapsedMs);
+      expect(join.basis.attributed).toBe(10_000);
+    }
+    expect(cpuSamplesMs).toHaveLength(SAMPLES);
+    expect(wallSamplesMs).toHaveLength(SAMPLES);
 
-      const cpuP95 = nearestRankP95(cpuSamplesMs);
-      const wallP95 = nearestRankP95(wallSamplesMs);
-      console.log(
-        `TC-SPEND-011 samples=${String(SAMPLES)} examinations=${String(numericIndexReads)}/${String(maxExaminations)} observed CPU-time p95=${cpuP95.toFixed(2)}ms wall-clock p95 (non-gated reference)=${wallP95.toFixed(2)}ms budget=${String(CPU_P95_BUDGET_MS)}ms`,
-      );
-      expect(
-        cpuP95,
-        `observed CPU-time p95=${cpuP95.toFixed(2)}ms wall-clock p95=${wallP95.toFixed(2)}ms samples=${String(SAMPLES)} budget=${String(CPU_P95_BUDGET_MS)}ms`,
-      ).toBeLessThanOrEqual(CPU_P95_BUDGET_MS);
-    },
-  );
+    const cpuP95 = nearestRankP95(cpuSamplesMs);
+    const wallP95 = nearestRankP95(wallSamplesMs);
+    console.log(
+      `TC-SPEND-011 samples=${String(SAMPLES)} examinations=${String(numericIndexReads)}/${String(maxExaminations)} observed CPU-time p95=${cpuP95.toFixed(2)}ms wall-clock p95 (non-gated reference)=${wallP95.toFixed(2)}ms budget=${String(CPU_P95_BUDGET_MS)}ms`,
+    );
+    expect(
+      cpuP95,
+      `observed CPU-time p95=${cpuP95.toFixed(2)}ms wall-clock p95=${wallP95.toFixed(2)}ms samples=${String(SAMPLES)} budget=${String(CPU_P95_BUDGET_MS)}ms`,
+    ).toBeLessThanOrEqual(CPU_P95_BUDGET_MS);
+  });
 });

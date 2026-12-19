@@ -6924,8 +6924,14 @@ describe("GH-591 TC-03 the performance-budget docs, test header and release boun
         }
       }
       const staleDate = (page: string): string | undefined =>
-        page === row.page ? original.replace("last_updated: 2026-12-19", "last_updated: 2026-12-18") : pageText(page);
-      if (!gh591Violations(GH591_ROWS, staleDate).join("\n").includes("last_updated is not 2026-12-19")) {
+        page === row.page
+          ? original.replace("last_updated: 2026-12-19", "last_updated: 2026-12-18")
+          : pageText(page);
+      if (
+        !gh591Violations(GH591_ROWS, staleDate)
+          .join("\n")
+          .includes("last_updated is not 2026-12-19")
+      ) {
         failures.push(`${row.page}: stale last_updated was not detected`);
       }
       const missingChange = (page: string): string | undefined =>
