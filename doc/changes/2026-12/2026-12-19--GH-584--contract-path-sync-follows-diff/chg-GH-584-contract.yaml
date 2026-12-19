@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-584"
-revision: 43
+revision: 44
 generatedBy: "contract revise@0.1.0"
 title: "Reconcile contract paths from the diff and name path-sync in step done refusal"
 kind: "feature"
@@ -190,6 +190,7 @@ work:
         - "packages/core/src/domain/lint-change.ts"
         - "tests/behaviour/lint-change.test.ts"
         - "tests/structure/contract-production-composition.test.ts"
+        - {path: "tests/behaviour/preflight-commands.test.ts", access: "read"}
       steps:
         - id: "PH-02-S01"
           action: "Extend preflight.ts recordedAdmissionDecision with optional current-HEAD SHA and pathOnlyMissClearable facts (absent skips only head comparison and clearability narrowing, keeping existing callers source-compatible); after preflight admits, read the latest change.lint.v1 outcome: the stale check (recorded head differs from current HEAD or a contract.written event follows the lint outcome) refuses naming jaiship lint change <ref> before clearability; at current HEAD path-only red (skipped passes, reason change.paths.unmodified or change.paths.out-of-scope) refuses change.ref.unresolved naming jaiship contract path-sync <ref> --from-diff --role coder only when pathOnlyMissClearable is not false, false admitting under preflight; wire production admission to call the one exported clearability evaluation in contract-write.ts with the same injected facts and no private predicate copy"
