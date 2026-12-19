@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-611"
-revision: 35
+revision: 36
 generatedBy: "contract revise@0.1.0"
 title: "Keep lane leases live under lock contention and resolve stale-snapshot admission"
 kind: "fix"
@@ -109,7 +109,7 @@ proofs:
     - {id: "TC-03", path: "tests/behaviour/dispatch-lease-liveness.test.ts", case: "GH-611 state.lock.busy renewal retry ladders at default, zero and cap fence waits and widest cadence with renewal-only wake advancing no budgeted count and one bounded lease:renewal-failed reference"}
     - {id: "TC-04", path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", case: "GH-611 stale same-ref working-session refusal: production-composition parity case under either holder plus core one-read-per-fence-entry binding"}
     - {id: "TC-05", path: "tests/checks/doc-conformance.test.ts", case: "GH-611 doc-conformance pins queue.lease-conflict and queue.single-flight guide rows and exact dispatch and scheduling spec sentences"}
-    - {id: "TC-06", path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", case: "GH-611 queue.lease-conflict detail names each refusal arm condition and delta including cause token, cap 1 lane-cap, requesting-scope unreadable, repo-exclusive ref and other-ref refusal"}
+    - {id: "TC-06", path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", case: "GH-611 queue.lease-conflict detail names each arm condition and delta within QUEUE_MAX_DETAIL_CHARS 160 including cause token, cap 1 lane-cap, requesting-scope unreadable, repo-exclusive ref, other-ref refusal, deterministic overlap/shared list truncation; TC-F6-010 stays green"}
     - {id: "TC-07", path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", case: "GH-611 active lane record with no run in flight, unknown/no session-introspection capability and a two-TTL-old lease still take the delivered renewed or taken-over arm"}
 work:
   phases:
