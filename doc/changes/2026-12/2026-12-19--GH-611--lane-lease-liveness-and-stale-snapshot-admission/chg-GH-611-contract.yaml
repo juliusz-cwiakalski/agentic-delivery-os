@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-611"
 revision: 2
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Keep lane leases live under lock contention and resolve stale-snapshot admission"
 kind: "fix"
 changeType: "fix"
@@ -236,7 +236,7 @@ work:
     - {path: "tests/structure/queue-removal-contract.test.ts", reason: "Existing reference to removeQueueDependency; from packages/core/src/app/queue.ts with the same declared surface; this change fixes lane lease renewal, stale-snapshot admission and refusal detail without changing that exported identifier's contract."}
     - {path: "tests/structure/queue-surface.test.ts", reason: "Existing reference to queueIncidentRecordKey; from packages/core/src/app/queue.ts with the same declared surface; this change fixes lane lease renewal, stale-snapshot admission and refusal detail without changing that exported identifier's contract."}
 flags:
-  active: []
+  active: ["thin-coverage", "irreversible"]
   removed: []
   risks: []
 notes:
