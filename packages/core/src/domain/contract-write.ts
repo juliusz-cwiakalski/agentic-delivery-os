@@ -1467,6 +1467,13 @@ const attributedPhaseForPath = (
   return document.work.phases[document.work.phases.length - 1]?.id;
 };
 
+/** The undeclared, unanswered impact pins of one document over injected facts (DEC-09). */
+const undeclaredImpactPins = (
+  document: ContractDocument,
+  facts: ImpactFacts | undefined,
+): ReturnType<typeof evaluateImpactPins> =>
+  facts === undefined ? [] : evaluateImpactPins({ ...impactInputOf(document), facts });
+
 /** The whole trigger and live-finding refusal of path-sync --from-diff. */
 const fromDiffTriggerFailure = (input: {
   readonly document: ContractDocument;
@@ -1535,10 +1542,7 @@ const fromDiffTriggerFailure = (input: {
     );
   }
   if (input.facts.impact !== undefined) {
-    const pin = evaluateImpactPins({
-      ...impactInputOf(input.document),
-      facts: input.facts.impact,
-    })[0];
+    const pin = undeclaredImpactPins(input.document, input.facts.impact)[0];
     if (pin !== undefined) {
       return failure(
         "change.schema.invalid",
@@ -2791,10 +2795,7 @@ export const runContractWrite = async (
         }
       }
       if ((request.verb === "set" || request.verb === "revise") && runtime.impact !== undefined) {
-        const pin = evaluateImpactPins({
-          ...impactInputOf(document),
-          facts: runtime.impact,
-        })[0];
+        const pin = undeclaredImpactPins(document, runtime.impact)[0];
         if (pin !== undefined) {
           return {
             ok: false,
