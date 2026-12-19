@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-569"
-revision: 8
+revision: 9
 generatedBy: "contract revise@0.1.0"
 title: "workflow next refuses the late flag-confirmation preflight reopen: 79-char body line exceeds the 72-char cap"
 kind: "fix"
@@ -30,6 +30,7 @@ goal:
     - {id: "NG-02", statement: "No relaxation of the validator: the template lineMax 72, list item width 70, message.line.too-long refusal, template registry and error vocabulary stay unchanged."}
     - {id: "NG-03", statement: "No new test or source file beyond the changeset; no change to the stored golden message fixtures or contexts; no schema, state, data migration, dependency, .jaiship/config.yaml, .opencode/** or .ados-claude/** change."}
     - {id: "NG-04", statement: "No change to package.json scripts, CI workflows or publish/versioning configuration."}
+    - {id: "NG-05", statement: "Make wrapMessageText in packages/core/src/messages/transforms.ts hard-split any word longer than the available line width at that width so no rendered paragraph or list-item prose body line overruns the template line cap and no token character is dropped while preserving current word-boundary wrapping and paragraph breaks; add regression tests where flag-confirmed:<64-hex> in a workflow.transition context renders and validates; reconcile the renderer spec statement and its doc-conformance pin; and add the five-package minor changeset, keeping GH-574's first-16-hex display token and full-key event-key derivation unchanged."}
 criteria:
   - {id: "AC-01", type: "example", statement: "Given a workflow.transition commit context whose payload.reason and payload.finding equal `flag-confirmed:<64-hex>` (79 chars), when composeMessage renders it with the shipped workflow.transition.v1 template, then rendering succeeds (ok true), every body line is at most 72 chars, and the 79-char token is preserved verbatim across consecutive hard-split body lines with no character dropped; checked by a regression test in tests/behaviour/message-render.test.ts."}
   - {id: "AC-02", type: "example", statement: "Given prose or a list item containing a word longer than the available width (72 for a paragraph, 70 for a list item because the renderer prefixes `- `), when wrapMessageText or the renderer wraps it, then words that fit wrap whole at word boundaries, paragraph breaks are preserved, an over-width word is hard-split into chunks of at most width, continuation lines carry no leading space, no line overruns the template line cap, and every token character is preserved; checked by characterization and over-width tests in tests/behaviour/message-render.test.ts."}
