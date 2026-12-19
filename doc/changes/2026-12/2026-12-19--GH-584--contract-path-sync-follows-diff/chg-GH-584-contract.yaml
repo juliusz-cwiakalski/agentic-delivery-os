@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-584"
-revision: 17
-generatedBy: "contract revise@0.1.0"
+revision: 18
+generatedBy: "contract set@0.1.0"
 title: "Reconcile contract paths from the diff and name path-sync in step done refusal"
 kind: "feature"
 changeType: "feat"
@@ -132,29 +132,30 @@ work:
   phases:
     - id: "PH-01"
       title: "Reconcile contract paths from the diff"
-      goal: "contract path-sync gains a --from-diff mode that reconciles a stale path list only on a recorded path-only lint failure, attributes added paths by newest touching commit trailer with last-phase fallback, refuses protected and non-path findings whole, edits only declared paths and records one revision naming the moved paths."
+      goal: "contract path-sync gains a --from-diff mode that reconciles a stale path list only on a recorded path-only lint failure at the current HEAD (non-passing means verdict outside pass and skipped), walks up to 20 commits touching each added path newest-first skipping contract-write and trailerless commits before trailer attribution with last-phase fallback, removes unmodified declared write paths from every declaring phase regardless of completion, refuses protected and non-path findings whole, edits only declared paths and records one revision naming the moved paths with same-head replay safety."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-06"]
       paths:
-        - "packages/core/src/domain/lint-change.ts"
+        - "packages/core/src/domain/gate-reuse.ts"
         - "packages/core/src/domain/contract-write.ts"
         - "packages/cli/src/commands/contract.ts"
         - "packages/cli/src/help.ts"
         - "packages/cli/src/production.ts"
+        - "packages/adapters/src/git/index.ts"
         - "tests/fixtures/contract/write/harness.ts"
         - "tests/behaviour/lint-change.test.ts"
         - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Add a shared pure helper in lint-change.ts that reads the latest recorded change.lint.v1 gate.outcome and reports whether step paths is its only non-passing gate with reason change.paths.unmodified or change.paths.out-of-scope, and update content-inventory allowances for any new executable export"
-          verify: [{cite: "cmd-typecheck"}]
+          action: "Add a shared pure helper in gate-reuse.ts, a leaf module importing neither lint-change, contract-write nor preflight, taking the lint gate set and path reason codes as arguments, that reads the latest recorded change.lint.v1 gate.outcome and reports whether step paths is its only non-passing gate (a verdict outside pass and skipped) with reason change.paths.unmodified or change.paths.out-of-scope, consumed by contract-write and preflight without a domain import cycle, and update the gate-reuse.ts content-inventory allowance for any new executable export"
+          verify: [{cite: "cmd-paths"}, {cite: "cmd-typecheck"}]
         - id: "PH-01-S02"
-          action: "Extend contract-write.ts with the path-sync --from-diff mode (trigger preconditions, diff reconciliation removing unmodified declared write paths and adding out-of-scope paths to attributed phases via newest commit Phase or Step trailer with last-declared-phase fallback, protected and non-path refusals with zero bytes, generated reason naming moved paths, head-derived replay-safe key) and mount --from-diff mutually exclusive with --from-file in commands/contract.ts and help.ts"
+          action: "Extend contract-write.ts with the path-sync --from-diff mode (current-HEAD trigger preconditions requiring the latest path-only red lint outcome so an identical same-head retry replays and a retry after HEAD moved refuses stale, diff reconciliation removing unmodified declared write paths from every declaring phase and exact step path regardless of phase completion and adding out-of-scope paths to attributed phases by the bounded 20-commit walk skipping Contract-Revision and trailerless commits with last-declared-phase fallback, protected and non-path refusals with zero bytes, generated reason naming moved paths, head-derived key) with optional back-compatible request mode and runtime facts, and mount --from-diff mutually exclusive with --from-file in commands/contract.ts and help.ts"
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-01-S03"
-          action: "Inject diff changed paths, merge-base surface map and signed flags, latest lint outcome events and head SHA, per-path commit message read and impact facts into the production contract runtime and the write test harness so --from-diff triggers and attributes deterministically"
+          action: "Extend the git adapter with a bounded ordered per-path commit-message read (newest-first up to 20 commits within the 64 KiB read cap) and inject diff changed paths, merge-base surface map and signed flags, latest lint outcome events and current HEAD SHA, ordered per-path commit messages and impact facts into the production contract runtime and the write test harness so --from-diff triggers, attributes deterministically and stays source-compatible"
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-01-S04"
-          action: "Add the proof cases in tests/behaviour/lint-change.test.ts for AC-01, AC-02, AC-03, AC-04 and AC-06 on a stale-path fixture change, protected path refusal, precondition refusals and before-and-after contract identity, and update content-inventory allowances"
+          action: "Add the proof cases in tests/behaviour/lint-change.test.ts for AC-01, AC-02, AC-03, AC-04 and AC-06 on a stale-path fixture change, contract-write sweep attribution, protected path refusal, precondition refusals, same-head replay and stale-head retry and before-and-after contract identity, and update content-inventory allowances"
           verify: [{cite: "cmd-paths"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-paths"}, {cite: "cmd-typecheck"}]
       dependsOn: []
@@ -163,17 +164,18 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Record path-sync in step done refusal"
-      goal: "recordedAdmissionDecision refuses a step done when the latest recorded change.lint.v1 outcome is red only at step paths with a path reason and the latest recorded change.preflight.v1 outcome otherwise admits, naming jaiship contract path-sync <ref> --from-diff --role coder without running any cited command inline, while every existing preflight admission decision stays unchanged."
+      goal: "recordedAdmissionDecision refuses a step done when the latest recorded change.preflight.v1 outcome otherwise admits and the latest recorded change.lint.v1 outcome is path-only red (only non-passing gate is step paths with reason change.paths.unmodified or change.paths.out-of-scope) naming jaiship contract path-sync <ref> --from-diff --role coder when the recorded headSha equals the current HEAD, or naming jaiship lint change <ref> when the outcome is stale or a contract.written event follows it, without running any cited command inline and while every existing preflight admission decision stays unchanged; this new refusal is intended and PM-confirmed."
       criteria: ["AC-05"]
       paths:
         - "packages/core/src/domain/preflight.ts"
+        - "packages/cli/src/production.ts"
         - "tests/behaviour/lint-change.test.ts"
       steps:
         - id: "PH-02-S01"
-          action: "Extend recordedAdmissionDecision in preflight.ts to read the latest recorded change.lint.v1 gate.outcome after preflight admits and refuse change.ref.unresolved with a deterministic mechanical finding and detail naming jaiship contract path-sync <ref> --from-diff --role coder when step paths is the only non-passing gate with reason change.paths.unmodified or change.paths.out-of-scope"
+          action: "Extend recordedAdmissionDecision in preflight.ts with an optional injected current-HEAD SHA fact (absent skips only the head comparison so existing callers compile unchanged) and, after preflight admits, read the latest recorded change.lint.v1 gate.outcome: a path-only red outcome (only non-passing gate, verdict outside pass and skipped, is step paths with reason change.paths.unmodified or change.paths.out-of-scope) at the current HEAD refuses change.ref.unresolved with a deterministic mechanical finding and detail naming jaiship contract path-sync <ref> --from-diff --role coder, while a recorded headSha differing from current HEAD or a contract.written event following the lint outcome refuses naming jaiship lint change <ref>; wire the production admission composition to pass the current HEAD SHA"
           verify: [{cite: "cmd-admission"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S02"
-          action: "Add admission cases in tests/behaviour/lint-change.test.ts for path-only lint red on unmodified and out-of-scope reasons, the no-event and no-commit refusal, lint green and non-path-only controls, preflight red precedence and alreadyDone returning first"
+          action: "Add admission cases in tests/behaviour/lint-change.test.ts for path-only lint red at the current HEAD, stale-head and post-contract.written outcomes naming lint change, the no-event and no-commit refusal, lint green, non-path-only and non-path-reason controls, preflight red precedence and alreadyDone returning first"
           verify: [{cite: "cmd-paths"}, {cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-paths"}, {cite: "cmd-admission"}, {cite: "cmd-typecheck"}]
       dependsOn: ["PH-01"]
@@ -182,7 +184,7 @@ work:
         nextInputs: []
     - id: "PH-03"
       title: "Reconcile docs and release metadata"
-      goal: "The current-truth specs, contract and step reference pages, command registry and change-lifecycle guide state the --from-diff reconciliation, attribution, protected-path block, unchanged criteria proofs and phases and step done refusal wording with no contradicting sentence, the minor changeset lands and the aggregate gate stays green."
+      goal: "The current-truth specs including the five pages stating the preflight-only admission rule, the contract, step and workflow reference pages, the command registry and the change-lifecycle guide state the --from-diff reconciliation, attribution skipping contract-write commits, removal policy consequence, protected-path block, unchanged criteria proofs and phases and the head-freshness step done refusal wording with no contradicting sentence and with the GH-543 pinned admission sentences reconciled, the minor changeset lands and the aggregate gate stays green."
       criteria: ["AC-07", "AC-08"]
       paths:
         - "doc/spec/features/feature-contract.md"
@@ -192,18 +194,23 @@ work:
         - "doc/spec/features/feature-change-write-transaction.md"
         - "doc/spec/features/feature-cli-entrypoint.md"
         - "doc/spec/features/feature-capsule.md"
+        - "doc/spec/features/feature-command-policy.md"
+        - "doc/spec/features/feature-commit-primitive.md"
+        - "doc/spec/features/feature-state-layer.md"
+        - "doc/spec/features/feature-telemetry-v2.md"
         - "doc/planning/oss-tooling/milestones/m6/commands/contract.md"
         - "doc/planning/oss-tooling/milestones/m6/commands/step.md"
+        - "doc/planning/oss-tooling/milestones/m6/commands/workflow.md"
         - "doc/planning/oss-tooling/cli-command-registry.md"
         - "doc/guides/change-lifecycle.md"
         - {path: ".changeset/gh-584-contract-path-sync-follows-diff-minor.md", edit: "add"}
         - "tests/checks/doc-conformance.test.ts"
       steps:
         - id: "PH-03-S01"
-          action: "Reconcile the named spec pages, reference pages, command registry and change-lifecycle guide with the --from-diff mode, commit-trailer attribution, protected-path block, unchanged criteria proofs and phases and step done refusal naming the command, preserving previously pinned sentences where still true"
+          action: "Reconcile the named spec pages including the five GH-543 preflight-only admission pages, the contract, step and workflow reference pages, command registry and change-lifecycle guide with the --from-diff mode, commit-trailer attribution skipping contract-write commits, removal policy consequence, protected-path block, unchanged criteria proofs and phases and step done refusal naming the command at the current HEAD or lint change when stale, preserving previously pinned sentences where still true"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-03-S02"
-          action: "Add GH-584 doc-conformance assertions for the reconciled sentences and update any stale pinned statements in tests/checks/doc-conformance.test.ts, then run doc conformance, help coverage and plugin-current checks"
+          action: "Add GH-584 doc-conformance assertions for the reconciled sentences and reconcile the GH-543 pinned admission rows for the five newly named pages in tests/checks/doc-conformance.test.ts, then run doc conformance, help coverage and plugin-current checks"
           verify: [{cite: "cmd-docs"}, {cite: "cmd-typecheck"}]
         - id: "PH-03-S03"
           action: "Add the minor changeset .changeset/gh-584-contract-path-sync-follows-diff-minor.md for core, adapters, cli, mcp and opencode and run the aggregate gate as ts-aggregate"
@@ -240,8 +247,8 @@ work:
     - {path: "tests/structure/defect-f1-merge-refusal-containment.test.ts", reason: "references MERGE_COMPOSITION_GATE_FAMILY from an unchanged surface; this change does not alter that identifier"}
     - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "references MergeCompositionEmittableFamily from an unchanged surface; this change does not alter that identifier"}
     - {path: "tests/behaviour/contract-write-transaction.test.ts", reason: "references collectContractIdentifiers from an unchanged surface; this change does not alter that identifier"}
-    - {path: "tests/behaviour/lint-change-after-migrate.test.ts", reason: "references ContractWriteRuntime from an unchanged surface; this change does not alter that identifier"}
-    - {path: "tests/behaviour/state-apply-transaction.test.ts", reason: "references ContractWriteRequest from an unchanged surface; this change does not alter that identifier"}
+    - {path: "tests/behaviour/lint-change-after-migrate.test.ts", reason: "references ContractWriteRuntime; new injected facts are optional and back-compatible, so this file needs no change"}
+    - {path: "tests/behaviour/state-apply-transaction.test.ts", reason: "references ContractWriteRequest; the new request mode field is optional and back-compatible, so this file needs no change"}
     - {path: "tests/checks/contract-idempotency.test.ts", reason: "references collectContractIdentifiers from an unchanged surface; this change does not alter that identifier"}
     - {path: "doc/planning/oss-tooling/milestones/m1/commands/lint.md", reason: "references change.paths.capped from an unchanged surface; this change does not alter that identifier"}
     - {path: "doc/spec/features/feature-commit-primitive.md", reason: "references change.phase.subject.weak from an unchanged surface; this change does not alter that identifier"}
@@ -257,7 +264,14 @@ work:
     - {path: "tests/behaviour/preflight-typed-block.test.ts", reason: "references typedBlockFactsOf from an unchanged surface; this change does not alter that identifier"}
     - {path: "tests/checks/contract-bounds.test.ts", reason: "references PreflightReport from an unchanged surface; this change does not alter that identifier"}
     - {path: "tests/fixtures/contract/preflight/harness.ts", reason: "references PreflightCommandRun from an unchanged surface; this change does not alter that identifier"}
-    - {path: "tests/behaviour/admission-preflight.test.ts", reason: "existing recorded-admission suite exercises the unchanged preflight decision; this change adds the path-only lint case in lint-change.test.ts"}
+    - {path: "tests/behaviour/admission-preflight.test.ts", reason: "existing recorded-admission suite exercises preflight-only admission; the new lint outcome checks live in tests/behaviour/lint-change.test.ts and the added current-HEAD input fact is optional"}
+    - {path: "tests/behaviour/git-adapter-worktree-enumeration.test.ts", reason: "references parseWorktreeListing from an unchanged surface; this change adds a read-only commit-history method and does not alter that identifier"}
+    - {path: "tests/behaviour/install-definitions-source.test.ts", reason: "references processGitRunner from an unchanged surface; this change adds a read-only commit-history method and does not alter that identifier"}
+    - {path: "doc/spec/features/feature-closeout.md", reason: "references parseWorktreeListing from an unchanged surface; this change adds a read-only commit-history method and does not alter that identifier"}
+    - {path: "tests/behaviour/verify-gates-surface.test.ts", reason: "references gate-reuse exports from an unchanged surface; this change adds a path-only lint outcome helper and does not alter those identifiers"}
+    - {path: "tests/behaviour/capsule-verify-producer.test.ts", reason: "references gate-reuse exports from an unchanged surface; this change adds a path-only lint outcome helper and does not alter those identifiers"}
+    - {path: "tests/structure/verify-gates-contract.test.ts", reason: "references decideGateReuse from an unchanged surface; this change adds a path-only lint outcome helper and does not alter that identifier"}
+    - {path: "tests/behaviour/verify-gates-lifecycle.test.ts", reason: "references gate-reuse exports from an unchanged surface; this change adds a path-only lint outcome helper and does not alter those identifiers"}
 flags:
   active: ["irreversible", "contract", "thin-coverage"]
   removed: []
