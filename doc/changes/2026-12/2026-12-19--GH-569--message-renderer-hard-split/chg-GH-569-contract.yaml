@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-569"
-revision: 7
+revision: 8
 generatedBy: "contract revise@0.1.0"
 title: "workflow next refuses the late flag-confirmation preflight reopen: 79-char body line exceeds the 72-char cap"
 kind: "fix"
