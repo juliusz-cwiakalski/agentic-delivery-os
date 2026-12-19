@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-581"
 revision: 5
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Run the repository's static checks at delivery completion, before the review"
 kind: "feature"
 changeType: "feat"
@@ -353,7 +353,7 @@ work:
     - {path: "tests/structure/branding-contract.test.ts", reason: "existing test references pre-existing exports or behavior that GH-581 leaves unchanged while adding the static-check gate"}
     - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", reason: "existing spec references pre-existing identifiers that GH-581 leaves unchanged while adding the static-check gate"}
 flags:
-  active: ["contract", "thin-coverage"]
+  active: ["contract", "thin-coverage", "protected-path", "irreversible"]
   removed: []
   risks: []
 notes:
