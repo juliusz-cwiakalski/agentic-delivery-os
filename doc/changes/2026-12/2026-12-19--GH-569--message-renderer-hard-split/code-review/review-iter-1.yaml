@@ -1,0 +1,202 @@
+version: 1
+iteration: 1
+mode: "local"
+work_item_ref: "GH-569"
+branch: "fix/GH-569/message-renderer-hard-split"
+status: "PASS"
+round_verdict: "pass"
+reader: "reviewer"
+round: 1
+contract_revision: 17
+bundle: "sha256:5f6546f6c61c10433b8c6edba1817bc54c328dc6ae10f05c17704bdaafe33427"
+merge_base: "9ac2460e1d50a77bc945fa6720bd9240694965f0"
+candidate_reviewed: "226844be5c202a5b1ece1647ff81dd6adb9d9689"
+candidate_note: "The diff (9 paths) was read at 226844be5. The gated appends of this review then moved HEAD to c79376c4c (findings) and to the verdict commit; both change only events.jsonl, so the reviewed source, test, doc and changeset bytes are identical. The recorded obligation runs name candidate 226844be5 and may read STALE against the later capsule-only head."
+summary: "wrapMessageText now hard-splits an over-width word at the width and leaves the remainder joinable, the width guard is total, and the three declared commands are green: PROOF-01..03 are recorded PASS on the candidate and PROOF-01/02 are red on the base leg by assertion; the ticket's own payload shape (state preflight, operation reopen, 79-char reason) renders as `reason` / 72 characters / 7 characters and validates. No material finding stands, so the round passes and no further round is earned. Seven non-material findings are recorded (RFIND-05..11): an unobserved `ts-aggregate: pass` attestation in the PH-03-S02 step commit, a UTF-16 surrogate-pair split edge, three host or tooling conditions that keep a full `pnpm check` red on this workstation regardless of branch, a contract gap that blocks the reviewer's removal check, and a commit-trace mismatch. AC-04's CI gate clause is not established by any recorded run: every locally runnable component of `pnpm check` is green, and the ts-aggregate CI job remains the authority to be read before merge."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 6
+  low: 1
+  info: 0
+material_findings: 0
+spec_compliance: "PASS"
+spec_compliance_detail:
+  - "AC-01: PROOF-01 candidate PASS 11/11 (recorded, evidence 4bd40bcc); TC-01 asserts ok true, every body line <= 72 and the reason paragraph reason / 72 / 7 with the token rejoined verbatim."
+  - "AC-02: PROOF-02 candidate PASS 11/11 (recorded, evidence d26d5e5c); TC-02 covers the paragraph split at 72, the guards list item at 70 under `- `, unindented continuation lines, the joinable remainder (wrapMessageText('abcdefg h', 5) -> ['abcde','fg h']) and the total width guard for NaN, +/-Infinity, 0 and -5."
+  - "AC-03: PROOF-03 candidate PASS 128/128 (recorded, evidence 6109d961); feature-commit-primitive.md carries the pinned statement, the 18 golden fixtures are byte-identical (stored worked examples test)."
+  - "AC-04: changeset shape proven by TC-05 inside PROOF-03; changeset-precheck satisfied (`satisfied: 1 changeset(s) added against origin/main-tools, 9 changed path(s)`); workflow.ts, workflow-state.ts, the template registry and the validator are absent from the 9-path diff. The `pnpm check` (ts-aggregate) clause has no recorded run (PROOF-04 refused as a gate citation) and is PENDING CI; see F-1."
+  - "Non-goals NG-01..05 hold: no path outside PH-01..03 scope and the change folder is touched; the evidence body section is unchanged (RFIND-01)."
+plan_compliance: "PASS"
+plan_status: "ALL_STEPS_DONE"
+plan_gaps:
+  OPEN_PHASES: []
+  EVIDENCE_MISSING: []
+  SCOPE_DEVIATION: []
+plan_compliance_detail:
+  - "`jaiship plan validate GH-569`: valid, artifact chg-GH-569-contract.yaml, tier full."
+  - "step.done events: PH-01-S01, S02, S03 (S03 reopened for formatting and landed again as 9449a27a6), PH-02-S01, PH-03-S01, PH-03-S02."
+  - "pm-notes name each phase, its commits and test results (PH-01 11 pass; PH-02 doc-conformance 124 pass; PH-03 128 pass, typecheck pass, precheck satisfied)."
+  - "Diff against merge base 9ac2460e1: 9 paths, all inside the declared phase paths (transforms.ts, message-render.test.ts, feature-commit-primitive.md, doc-conformance.test.ts, the changeset) plus the change folder."
+  - "DEC-03 order holds in the log: characterization tests (bc319d6b3) land before the source edit (62d9ec3cf); both characterization cases pass on the base leg."
+test_coverage_gaps: "None against TC-01..05; every declared case has a test and PROOF-01/02 are red without the fix. Not covered and declared not proven by PROOF-02: a surrogate pair or grapheme straddling a chunk boundary (F-2)."
+obligations:
+  - id: "PROOF-01"
+    criterion: "AC-01"
+    candidate: "PASS 11/11 (recorded, evidence 4bd40bcc129af48e)"
+    base: "FAIL 7 pass / 4 fail, redKind assertion-failure (recorded, evidence c877819f341c2d15) - red on base as declared"
+    mutation: "refused: cites no command (F-6)"
+
+  - id: "PROOF-02"
+    criterion: "AC-02"
+    candidate: "PASS 11/11 (recorded, evidence d26d5e5c78af83f4)"
+    base: "FAIL 7 pass / 4 fail, redKind assertion-failure (recorded, evidence c6dd40a0251adc42) - red on base as declared"
+    mutation: "refused: cites no command (F-6)"
+
+  - id: "PROOF-03"
+    criterion: "AC-03"
+    candidate: "PASS 128/128 (recorded, evidence 6109d9611afa6c4a)"
+    base: "ERROR, redKind unresolved-import: Cannot find package 'yaml' in the materialized merge-base tree (recorded, evidence d869f2d5cf6bb986) - not a red for the right reason (F-5); base condition reproduced by scratch R1/R2"
+    mutation: "not requested: same command-less shape as PROOF-01/02"
+
+  - id: "PROOF-04"
+    criterion: "AC-04"
+    candidate: "NOT RECORDED: `obligation run` refuses the gate citation (change.ref.unresolved: ts-aggregate is not a policy vector)"
+    base: "not applicable"
+    mutation: "not applicable (gate)"
+acceptance_base_leg: "`obligation run --leg base --scope acceptance` refuses `no obligation matches leg base scope acceptance`: this change declares no acceptance set (its flags are thin-coverage and irreversible)."
+pending_before_merge:
+  - "PROOF-04 / AC-04: read the ts-aggregate CI job on the pushed head with `verify gates GH-569 --head <sha>`; a refusal or a missing job is never a pass."
+  - "RSK-03: the irreversible owner gate for `.changeset/**` is owed at dod or PR; reported here, not cleared by the reviewer."
+  - "RFIND-05..11 are non-material and need no re-work round; route per category (PM, coder, contract-author)."
+commands:
+  - "bun test tests/behaviour/message-render.test.ts -> 11 pass / 0 fail (cmd-render-tests)"
+  - "bun test tests/checks/doc-conformance.test.ts -> 128 pass / 0 fail (cmd-doc)"
+  - "pnpm typecheck -> exit 0 (cmd-typecheck)"
+  - "jaiship context bundle GH-569 --for reviewer --ref GH-569 and context get for ticket, goal, criteria, decisions, proofs, flags, work (revision 17)"
+  - "jaiship plan validate GH-569 -> valid; jaiship lint change GH-569 -> pass (9 gates, advisories only); jaiship verify change GH-569 -> verify.ledger.incomplete, the expected state at review (phases not yet completed)"
+  - "jaiship obligation run GH-569 --leg candidate --id PROOF-01|02|03 -> PASS; --leg base --id PROOF-01|02 -> FAIL (assertion); --leg base --id PROOF-03 -> ERROR (unresolved-import); --leg candidate --id PROOF-04 and --leg base --scope acceptance -> refused"
+  - "jaiship obligation mutate GH-569 --id PROOF-01|02 --removal --role reviewer -> refused (cites no command)"
+  - "git (read-only): status, rev-parse, merge-base, log, show --stat, diff 9ac2460e1...HEAD over the 9 changed paths"
+  - "scratch (git-ignored .ai/local/gh569-review/gh569-review-scratch.test.ts, not collected by root discovery): R1/R2 PROOF-03 base condition; R3 candidate equals the base algorithm on 11 non-over-width vectors; R4/R5 remainder and fractional widths; R6/R6b surrogate straddle; R7 the ticket payload shape renders ok"
+  - "Full battery, sequential per process, as bun test --shard slices covering all 1983 files (bun assigns shards round-robin in path order): 18266 pass / 8 fail / 0 assertion failures over 18274 tests"
+  - "The 8 battery reds, each re-run alone with nothing else running: watchdog-envelope 7/7, dispatch-parity-battery 11/11, privacy-ci-wiring 14/14, economics-contract 15/15, supervision-classification 18/18 (timeouts or a transient-file race under my own concurrent streams); changeset-precheck 11 pass / 2 fail and changeset-release-verdict 14 pass / 2 fail with the host's global commit.gpgsign, 13/13 and 16/16 with it off (F-3)"
+  - "Other admitted components of pnpm check, all exit 0: changeset-precheck, check:boundaries, allowlist-tripwire, memory-lint, forbidden-literals, new-code-naming, vocabulary-prose, namespace-tree, id-prefix-register, harness-seat-binding, prompt-conformance, v1-frontmatter, help-guide-coverage, contract-schema-examples, surface-map, retired-phase-callers, exports-parity, privacy-literals (7023 files, 0 violations)"
+  - "Outside the command-policy allowlist, read-only, disclosed: pnpm lint -> exit 0 (warnings and infos only, none in the changed files); pnpm format:check -> exit 0 (4030 files)"
+  - "A single foreground `pnpm test` was cut off by the job lifetime at about ten minutes (exit 143) after one observed red, ci-baseline-parity (F-4); it was not read as a result"
+environment_disclosure: "Shards 1/6 and 3..11 of 12 ran under the lane's default git config; shards 2/12 and 12/12 ran with commit.gpgsign=false supplied through GIT_CONFIG_COUNT/GIT_CONFIG_KEY_0/GIT_CONFIG_VALUE_0. All shards ran with TMPDIR on the repository filesystem (CI has one filesystem and signs nothing). Under the lane defaults a full `pnpm check` is red on this host for any branch because of F-3 and F-4."
+not_reraised:
+  - "RFIND-01 (accepted by PM until 2027-01-18): the evidence body section still emits `- <line>` directly. NG-05 is in the contract, DEC-01.why and RSK-01 are narrowed, and the spec bullet's `no body line overruns it` is scoped to prose; the residual stays with the proposed follow-up ticket."
+  - "RFIND-02..04 (resolved by contract-author in revisions 16 and 17, awaiting a closing verdict): the substance is borne out - PROOF-01 and TC-01 now name the reason / 72 / 7 layout and the committed test asserts it; the total width guard is stated in DEC-01, API-01 and PH-01-S02, implemented at transforms.ts:50 and tested red on base; the golden clause sits on TC-03/PROOF-03 and PROOF-04 is explicit that TC-05 proves the changeset shape."
+owner_gate:
+  watchlist: "not required (no CI workflow or test configuration touch; ownerGateRequired false)"
+  irreversible: "owed for `.changeset/**` at dod or PR (RSK-03), not cleared by the reviewer"
+writes_by_this_review: "Through the review, obligation and lint families only: six gate.run events (obligation runs), one gate.outcome event (lint change, change.lint.v1) and seven review.finding events (commit c79376c4c), all in events.jsonl. No source, test, doc, contract or changeset byte was written; scratch lives under git-ignored .ai/local/gh569-review/ and tmp/tmpdir/review-tmp."
+findings:
+  - id: "F-1"
+    rfind: "RFIND-05"
+    severity: "medium"
+    confidence: "high"
+    materiality: "useful"
+    category: "process"
+    location: "packages/cli/src/commands/step.ts:718"
+    message: "AC-04's gate clause rests on an attestation nobody observed: `step done` stamps `verdict: pass` on every declared verify slot without running it (step.ts:716-718), so the PH-03-S02 landing commit d8fe7b946 records `- ts-aggregate: pass` while the pm-notes report the only full `pnpm check` run exited 1; `obligation run --id PROOF-04` refuses the gate citation (not a policy vector), so PROOF-04 has no recorded status. Every locally runnable component of `pnpm check` is green at 226844be5, so the claim is corroborated but unobserved."
+    suggestion: "Read the ts-aggregate CI job with `verify gates GH-569 --head <sha>` before merge and never cite the step evidence line as the gate result; file a ticket so a step cannot attest a gate it did not observe."
+    route: "pm"
+    suppressed: false
+    published_url: null
+    published_at: null
+
+  - id: "F-2"
+    rfind: "RFIND-06"
+    severity: "medium"
+    confidence: "high"
+    materiality: "useful"
+    category: "code"
+    location: "packages/core/src/messages/transforms.ts:64"
+    message: "The hard-split slices UTF-16 code units, so a chunk boundary inside a surrogate pair leaves a lone surrogate on each adjacent body line: composeMessage returns ok true and the body does not survive a UTF-8 round trip (one token character becomes U+FFFD) where base refused message.line.too-long. ASCII tokens are unaffected and PROOF-02.notProven declares grapheme boundaries outside the proof."
+    suggestion: "Back the cut off by one when rest.charCodeAt(maxWidth - 1) is a high surrogate (0xD800-0xDBFF) and add the case to TC-02."
+    route: "coder"
+    suppressed: false
+    published_url: null
+    published_at: null
+
+  - id: "F-3"
+    rfind: "RFIND-07"
+    severity: "medium"
+    confidence: "high"
+    materiality: "useful"
+    category: "process"
+    location: "tests/checks/changeset-support.ts:83"
+    message: "Hermetic fixture repositories never pin commit.gpgsign, and this workstation has it true globally, so every fixture commit is GPG-signed and TC-CHGSET-030/031 and TC-CHGSET-044/045 exceed Bun's 5 s timeout (11 pass / 2 fail and 14 pass / 2 fail standalone; 13/13 in 1.5 s and 16/16 in 15 s with signing off through GIT_CONFIG_*). Outside this change's diff; CI signs nothing. A ticket must be filed."
+    suggestion: "Fixture repositories should set commit.gpgsign false alongside user.email and user.name."
+    route: "pm"
+    suppressed: false
+    published_url: null
+    published_at: null
+
+  - id: "F-4"
+    rfind: "RFIND-08"
+    severity: "medium"
+    confidence: "high"
+    materiality: "useful"
+    category: "process"
+    location: "tests/checks/ci-baseline-parity.test.ts:58"
+    message: "The test clones this worktree with `git clone --local` into the OS temp dir; /tmp is tmpfs here while the object store is on the root filesystem, so it fails deterministically with `Invalid cross-device link` (git 2.53.0) and passes with TMPDIR on the repository filesystem. Outside this change's diff; CI has one filesystem. A ticket must be filed."
+    suggestion: "Clone with --no-hardlinks or use a same-filesystem scratch root."
+    route: "pm"
+    suppressed: false
+    published_url: null
+    published_at: null
+
+  - id: "F-5"
+    rfind: "RFIND-09"
+    severity: "medium"
+    confidence: "high"
+    materiality: "useful"
+    category: "process"
+    location: "packages/adapters/src/host/obligation-runner.ts:169"
+    message: "`obligation run --leg base --id PROOF-03` recorded ERROR / unresolved-import (`Cannot find package 'yaml'`): the materialized merge-base tree carries no installed dependencies, so a suite that imports a third-party package can record neither red nor green on the base leg. Outside this change; PROOF-03's base condition was reproduced by feeding the merge-base doc and an absent changeset to the exported TC-04 and TC-05 helpers. A ticket must be filed."
+    suggestion: "Materialize the base leg with dependencies resolvable, or document the base leg as dependency-free only."
+    route: "pm"
+    suppressed: false
+    published_url: null
+    published_at: null
+
+  - id: "F-6"
+    rfind: "RFIND-10"
+    severity: "medium"
+    confidence: "high"
+    materiality: "useful"
+    category: "contract"
+    location: "doc/changes/2026-12/2026-12-19--GH-569--message-renderer-hard-split/chg-GH-569-contract.yaml"
+    message: "`obligation mutate --removal` refuses PROOF-01 and PROOF-02 (`cites no command; a mutation needs one to run`): the proofs carry only a test reference, `obligation run` derives the vector from the test path but `obligation mutate` requires an explicit command slot, and PROOF-04's gate slot is refused by both verbs, so no obligation can record a mutant leg."
+    suggestion: "Cite cmd-render-tests on PROOF-01 and PROOF-02 and cmd-doc on PROOF-03 as a command slot of kind cite."
+    route: "contract-author"
+    suppressed: false
+    published_url: null
+    published_at: null
+
+  - id: "F-7"
+    rfind: "RFIND-11"
+    severity: "low"
+    confidence: "high"
+    materiality: "cosmetic"
+    category: "process"
+    location: "doc/spec/features/feature-commit-primitive.md"
+    message: "Commit subjects in the range do not name their contents: d8fe7b946 `add .changeset/...` carries only doc-conformance.test.ts, b74d7ab27 `pin doc conformance and add the changeset` carries only the changeset, and the PH-02 spec edit rides 0dd18e0a5 `fix(contract): contract revise` while 982ca6e3e carries only events.jsonl. The pm-notes map commits by content correctly and history is not rewritten."
+    suggestion: "For later phases declare the step's .changeset path in the step paths and land `step done` on a clear staging queue."
+    route: "pm"
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-19T07:57:27Z"
+next_step: "PROCEED"
+structured_report:
+  Status: "PASS"
+  Round Verdict: "pass"
+  Findings Count: "7 issues (0c / 0h / 6m / 1l / 0i); 0 material"
+  Plan Status: "ALL_STEPS_DONE"
+  Plan Gaps: "none (OPEN_PHASES, EVIDENCE_MISSING, SCOPE_DEVIATION all empty)"
+  Test Coverage Gaps: "none against TC-01..05"
+  Next Step: "PROCEED"

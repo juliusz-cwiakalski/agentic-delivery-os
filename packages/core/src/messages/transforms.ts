@@ -45,8 +45,9 @@ export const applyMessageTransforms = (
   return result;
 };
 
-/** Wrap prose at `width`, preserving authored paragraph breaks. */
+/** Wrap prose at `width`, preserving authored paragraph breaks and hard-splitting long words. */
 export const wrapMessageText = (value: string, width: number): readonly string[] => {
+  const maxWidth = Number.isFinite(width) ? Math.max(1, Math.trunc(width)) : 1;
   const lines: string[] = [];
   for (const paragraph of value.replace(/\r\n/gu, "\n").split("\n")) {
     const words = paragraph
@@ -57,15 +58,23 @@ export const wrapMessageText = (value: string, width: number): readonly string[]
       lines.push("");
       continue;
     }
+    const place = (word: string): string => {
+      let rest = word;
+      while (rest.length > maxWidth) {
+        lines.push(rest.slice(0, maxWidth));
+        rest = rest.slice(maxWidth);
+      }
+      return rest;
+    };
     let current = "";
     for (const word of words) {
       if (current.length === 0) {
-        current = word;
-      } else if (`${current} ${word}`.length <= width) {
+        current = place(word);
+      } else if (current.length + 1 + word.length <= maxWidth) {
         current = `${current} ${word}`;
       } else {
         lines.push(current);
-        current = word;
+        current = place(word);
       }
     }
     if (current.length > 0) lines.push(current);
