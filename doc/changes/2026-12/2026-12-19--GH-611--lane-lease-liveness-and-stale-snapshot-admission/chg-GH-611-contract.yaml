@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-611"
-revision: 37
+revision: 38
 generatedBy: "contract revise@0.1.0"
 title: "Keep lane leases live under lock contention and resolve stale-snapshot admission"
 kind: "fix"
@@ -125,7 +125,7 @@ work:
         - "tests/behaviour/dispatch-lease-liveness.test.ts"
         - {path: "tests/behaviour/queue-claim-single-flight.test.ts", access: "read"}
         - "tests/behaviour/queue-lane-lease.test.ts"
-        - "tests/golden/queue-lease-conflict.test.ts"
+        - {path: "tests/golden/queue-lease-conflict.test.ts", access: "read"}
         - "tests/fixtures/queue/golden/queue-lease-conflict.json"
       steps:
         - id: "PH-01-S01"
