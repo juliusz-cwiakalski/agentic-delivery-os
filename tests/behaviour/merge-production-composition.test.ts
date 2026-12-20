@@ -41,8 +41,11 @@ import {
 import {
   ERROR_TABLE,
   MERGE_GATE_VERIFICATION_SCHEMA,
+  MERGE_LANDING_DECISION_SCHEMA,
   MERGE_MAX_HUMAN_BYTES,
   MERGE_TRANSACTION_SCHEMA,
+  STATE_CHANGE_SHARD_KINDS,
+  STATE_ROUTED_KIND_COUNT,
   QUEUE_PARK_RECORD_KIND,
   type QueueParkRecord,
   type StateStorePort,
@@ -51,7 +54,10 @@ import { createParkRecord, evaluateParkRecord } from "../../packages/core/src/do
 import {
   appendMergeGateVerification,
   appendMergeTransaction,
+  appendPhaseTransition,
+  readBlockerLedger,
   readMergeGateVerifications,
+  readMergeLandingDecisions,
   readMergeTransactions,
   readMergeWaivers,
 } from "../../packages/core/src/state/index";
@@ -2975,6 +2981,150 @@ describe("GH-541 TC-14 unlanded lane facts resolve in the lane worktree", () => 
     } finally {
       harness.dispose();
       guard.restore();
+    }
+  });
+});
+
+
+// ---------------------------------------------------------------------------
+// GH-565 AC-03 — the flag-off shadow pass through the production composition.
+// ---------------------------------------------------------------------------
+
+describe("GH-565 AC-03 flag-off landing classification writes one shadow decision", () => {
+  const contractText = [
+    'schemaVersion: "change.contract.v1"',
+    `changeRef: "${VG_PROD_REF}"`,
+    "revision: 1",
+    'generatedBy: "contract set@0.1.0"',
+    `title: "Fixture ${VG_PROD_REF}"`,
+    'kind: "feature"',
+    "milestone: none",
+    "goal:",
+    '  statement: "Fixture over the delivered production composition."',
+    "  docs: none",
+    "  scope:",
+    "    in:",
+    '      - "One fixture."',
+    "    interfaces: []",
+    "  nonGoals: []",
+    "criteria:",
+    '  - { id: "AC-01", type: "property", statement: "The fixture parses." }',
+    "facts: []",
+    "decisions:",
+    "  taken: []",
+    "  openQuestions: []",
+    "proofs:",
+    "  obligations: []",
+    "  tests: []",
+    "work:",
+    "  phases:",
+    '    - id: "PH-01"',
+    '      title: "Fixture phase"',
+    '      goal: "One fixture phase."',
+    '      criteria: ["AC-01"]',
+    "      paths:",
+    '        - "tests/fixtures/contract/valid/minimal.yaml"',
+    "      steps:",
+    '        - id: "PH-01-S01"',
+    '          action: "Assert the fixture parses."',
+    '          verify: [{ gate: "bun test" }]',
+    '      verify: [{ gate: "bun test" }]',
+    "      dependsOn: []",
+    "      handover:",
+    "        required: false",
+    "        nextInputs: []",
+    "flags:",
+    "  active: []",
+    "  removed: []",
+    "  risks: []",
+    "notes: []",
+    "",
+  ].join("\n");
+  const seedPrContract = (harness: VerifyGatesProductionHarness): void => {
+    const folder = join(
+      harness.checkout,
+      `doc/changes/2026-11/2026-11-23--${VG_PROD_REF}--verify-gates-persistence`,
+    );
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, `chg-${VG_PROD_REF}-contract.yaml`), contractText, "utf8");
+    const states = [
+      "intake",
+      "contract",
+      "preflight",
+      "pre_code_read",
+      "delivery",
+      "review",
+      "gates",
+      "dod",
+      "pr",
+    ];
+    const baseMs = Date.parse("2026-11-23T09:50:00.000Z");
+    states.forEach((state, index) => {
+      const appended = appendPhaseTransition(harness.store, {
+        changeRef: VG_PROD_REF,
+        phaseId: state,
+        operation: "complete",
+        timestamp: new Date(baseMs + index * 1000).toISOString(),
+        fenceToken: `gh565-pr-state-${String(index)}`,
+      });
+      if (!appended.ok) throw new Error(`transition seed refused: ${appended.error.code}`);
+    });
+  };
+
+  test("verify gates at pr writes one closed ready shadow record with no landing or wake, and a repeat appends nothing", async () => {
+    const guard = createNoNetworkGuard();
+    const harness = createVerifyGatesProductionHarness({ label: "gh565-production-shadow" });
+    seedPrContract(harness);
+    try {
+      const before = harness.transportRequests.length;
+      const run = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(
+        harness.transportRequests
+          .slice(before)
+          .filter((request) => request.url.endsWith("/merge")),
+      ).toHaveLength(0);
+      const transactions = readMergeTransactions(harness.store, VG_PROD_REF);
+      expect(transactions.ok && transactions.records).toEqual([]);
+      const ledger = readBlockerLedger(harness.store);
+      expect(ledger.ok && ledger.value.questions).toEqual([]);
+
+      const read = readMergeLandingDecisions(harness.store, VG_PROD_REF);
+      expect(read.ok).toBe(true);
+      if (!read.ok) return;
+      expect(read.records).toHaveLength(1);
+      const record = read.records[0];
+      expect(record).toMatchObject({
+        schema: MERGE_LANDING_DECISION_SCHEMA,
+        changeRef: VG_PROD_REF,
+        headSha: harness.headSha,
+        class: "ready",
+        action: "land",
+        applied: false,
+        engineOwned: false,
+      });
+      expect(record?.reason).toBeUndefined();
+      expect(record?.verdict).toMatchObject({
+        headSha: harness.headSha,
+        result: "verified",
+      });
+      expect(record?.verdict.gateSet.schemaVersion).toBe("delivery.merge.gates.v1");
+      expect(record?.verdict.gateSet.ids).toContain("ci-green");
+
+      const repeat = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(repeat.exitCode, repeat.stderr).toBe(0);
+      const after = readMergeLandingDecisions(harness.store, VG_PROD_REF);
+      expect(after.ok && after.records).toHaveLength(1);
+      const transactionsAfter = readMergeTransactions(harness.store, VG_PROD_REF);
+      expect(transactionsAfter.ok && transactionsAfter.records).toEqual([]);
+
+      expect(STATE_ROUTED_KIND_COUNT).toBe(64);
+      expect(STATE_CHANGE_SHARD_KINDS).toHaveLength(16);
+      expect(STATE_CHANGE_SHARD_KINDS).toContain("merge.landing-decision");
+      expect(guard.calls).toEqual([]);
+    } finally {
+      guard.restore();
+      harness.dispose();
     }
   });
 });
