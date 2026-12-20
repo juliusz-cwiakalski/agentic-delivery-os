@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-630"
 revision: 2
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Bound queue claim and mutation fence reads to live queue state"
 kind: "fix"
 changeType: "fix"
@@ -214,7 +214,7 @@ work:
     - {path: "tests/structure/dispatch-attempts-count-rule.test.ts", reason: "Existing reference to foldDispatchDivergences; from packages/core/src/app/dispatch-ledger.ts with the same declared surface; this change bounds the held-fence queue read and append verification without changing that exported identifier's contract."}
     - {path: "tests/structure/dispatch-authority-view.test.ts", reason: "Existing reference to writeDispatchAuthority; from packages/core/src/app/dispatch-ledger.ts with the same declared surface; this change bounds the held-fence queue read and append verification without changing that exported identifier's contract."}
 flags:
-  active: []
+  active: ["thin-coverage"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The continuity check can reject a bounded tail if concurrent writers land more than the 256 KiB window (or a sealed-archive boundary intervenes) between the pre-fence snapshot and the fence, forcing a release/refresh retry; under sustained contention the existing contention budget can be exhausted as state.lock.busy.", mitigation: "Accept the tail delta only when the window bridges the snapshot's last observed sequence, refresh the snapshot outside the fence and re-enter within the existing contention budget, and cover the competing-write window with TC-04 and the existing concurrency tests; never accept an unbridged delta or scan under the fence."}
