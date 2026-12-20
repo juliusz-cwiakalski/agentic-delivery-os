@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-596"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-db3d8a8ee2e35e45a2c2c71d845ecd49"
+  key: "idem-76319bb064ba8d82d8e0c5a41e42d1c7"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "verify gates GH-596 --quality-gates (verify.gates.failed, aggregate-check-failed) failed 3 times on host-contention 5s timeout flakes (10, 17, 32 of 17129 tests; candidate obligations 26/26 PASS; deterministic surface-map failure fixed at 8a575dd25; all diagnosed failures pass isolated under load 10-20). Re-run gates when the host is quiet or advise next step."
-    owner: "owner"
-    askedAt: "2026-12-20T12:46:30.334Z"
-    expires: "2027-01-19"
-    default: "Resume the lane and re-run jaiship verify gates GH-596 --quality-gates when host load is quiet; no deterministic failure remains"
+questions: []
 decisions: []
