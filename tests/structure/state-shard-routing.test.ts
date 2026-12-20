@@ -18,10 +18,7 @@
 import { describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import {
-  appendEffectsOnly,
-  readTelemetryAsyncIntent,
-} from "../../packages/core/src/app/outbox";
+import { appendEffectsOnly, readTelemetryAsyncIntent } from "../../packages/core/src/app/outbox";
 import {
   type AsyncEffectIntent,
   OUTBOX_ASYNC_PAYLOAD_SCHEMA,

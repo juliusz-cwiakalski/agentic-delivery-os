@@ -34,10 +34,7 @@ import {
   createContextCommandDefinition,
 } from "../../packages/cli/src/commands/context";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
-import {
-  appendEffectsOnly,
-  readTelemetryAsyncIntent,
-} from "../../packages/core/src/app/outbox";
+import { appendEffectsOnly, readTelemetryAsyncIntent } from "../../packages/core/src/app/outbox";
 import {
   type AsyncEffectIntent,
   type ContractDocument,

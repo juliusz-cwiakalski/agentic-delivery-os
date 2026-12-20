@@ -26,10 +26,7 @@ import {
 } from "../../packages/adapters/src/host/command-telemetry-store";
 import { type EntrypointComposer, runEntrypoint } from "../../packages/cli/src/entrypoint";
 import { createProductionComposer } from "../../packages/cli/src/production";
-import {
-  appendEffectsOnly,
-  readTelemetryAsyncIntent,
-} from "../../packages/core/src/app/outbox";
+import { appendEffectsOnly, readTelemetryAsyncIntent } from "../../packages/core/src/app/outbox";
 import {
   type AsyncEffectIntent,
   COMMAND_TELEMETRY_PARTS,
