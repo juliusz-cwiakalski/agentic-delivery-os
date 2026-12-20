@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 93
-generatedBy: "contract set@0.1.0"
+revision: 94
+generatedBy: "contract revise@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
 changeType: "fix"
@@ -43,7 +43,7 @@ goal:
     - {id: "NG-03", statement: "No new service, no network call, no state-store record kind or schema migration, no prompt/agent/command definition edit, no `.jaiship/config.yaml` edit and no CI workflow edit; the delivery ships one release changeset `.changeset/gh-614-quality-gates-bound-minor.md` listing the five fixed-group packages at minor, and the existing stored-data migration stays none."}
     - {id: "NG-04", statement: "No new test file is created: proofs and tests extend existing base-green suites (including tests/checks/operator-contract-invariance.test.ts over the updated operator baseline) so preflight command vectors pass on the base tree, and the source inconsistency between the ticket's 3 600 000 ms claim and the spec's 1 800 000 ms sentence is only a documentation reconciliation, not a new runtime change."}
 criteria:
-  - {id: "AC-01", type: "example", statement: "Given configured, recorded, or missing run durations, when the bound resolves, then a configured positive integer wins, absent uses max(3600000, ceil(2.5 * median of last five completed)), none yields 3600000, timed-out runs are excluded, invalid values refuse config.value.invalid, and the verify catalog declares the key."}
+  - {id: "AC-01", type: "example", statement: "Given configured or recorded runs, when the bound resolves, then a configured positive integer wins, absent uses max(3600000, ceil(2.5 * median of last five green verdict-pass runs)), failed, timed-out and legacy verdict-less runs are excluded, none yields 3600000, invalid values refuse config.value.invalid, and the catalog declares the key."}
   - {id: "AC-02", type: "example", statement: "Given a resolved bound, when quality-gates runs, then it is passed as timeout and printed; production reads the key and shared run file, appends one JSONL line atomically, independent writer processes append concurrently without interleaved or torn lines, and the parser skips malformed or torn lines."}
   - {id: "AC-03", type: "example", statement: "Given a finished step before a later timeout or failure, when the run ends, then no data returns while green data and accepted gate.outcome carry elapsedMs and finished {step, verdict} entries, gate identity and exit 1 stay, and an unchanged-head repeat appends no second gate.outcome event."}
   - {id: "AC-04", type: "example", statement: "Existing verify-gates, quality-gates, inventory and operator-invariance suites stay green, and gate identity, reason vocabulary, error table, declared step list and merge battery remain unchanged."}
