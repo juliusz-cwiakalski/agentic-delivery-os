@@ -40,3 +40,6 @@ notes:
   - text: "Retro (PH-01 delivery rework): contract-authoring left PH-01-S01 at 1766 chars and PH-02-S02 at 1347, over the ~1200-char derived step commit body cap, so step done refused commit.commitlint-failed after the acceptance tests had landed; prevention: keep every step action well under 1000 chars and audit all actions at contract write/revise time (GH-595 same failure)."
     type: retro
     date: "2026-12-20"
+  - text: "Contract revision 15 by @contract-author (commits 8cb32ab79, 858a3d879, b90682e19, c0d0b6211): shortened PH-01-S01 (1766->1026, est body 1168), PH-02-S02 (1347->1010, est 1165), PH-04-S01 (1132->1033, est 1175); audited all 12 step actions, largest est body 1017 under 1200; meaning/criteria/paths/identifiers intact, flags untouched. Verified: plan validate valid/full/readyForDevelopment=true; preflight pass 8 checks 0 misses; lint change red only on change.paths.unmodified for PH-02's not-yet-touched declared paths (pre-existing mid-delivery condition; path-sync would empty PH-02 so paths kept; step done admits under preflight when pathOnlyMissClearable=false). Blocker ref 1 cleared (open-items revision 2). Next: resume @acceptance-author to record PH-01-S01 --role acceptance-author and complete PH-01."
+    type: info
+    date: "2026-12-20"
