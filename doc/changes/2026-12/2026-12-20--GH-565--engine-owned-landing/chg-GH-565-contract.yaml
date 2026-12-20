@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-565"
 revision: 2
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Landing owned by the engine: land on a green verdict, wake the CEO for an open gate"
 kind: "feature"
 changeType: "feat"
@@ -497,7 +497,7 @@ work:
     - {path: "tests/structure/verify-gates-suite-map-contract.test.ts", reason: "existing test or doc references VERIFY_BRANCH; only a new landing branch is added and every delivered catalog branch stays unchanged"}
     - {path: "tests/types/merge-sha-on-base.type-test.ts", reason: "existing test, fixture or acceptance reference to MergeLandingEvidence is unchanged; landing constants and the merge.landing-decision shape are additive"}
 flags:
-  active: []
+  active: ["thin-coverage", "contract", "data", "protected-path", "irreversible"]
   removed: []
   risks: []
 notes:
