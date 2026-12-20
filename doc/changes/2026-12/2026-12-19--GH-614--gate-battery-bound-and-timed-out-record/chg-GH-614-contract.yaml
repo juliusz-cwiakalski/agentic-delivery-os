@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-614"
-revision: 87
+revision: 88
 generatedBy: "contract revise@0.1.0"
 title: "Adapt the quality-gates bound to the host and keep finished aggregate steps"
 kind: "fix"
@@ -315,7 +315,7 @@ work:
         - {path: "tests/acceptance/capsule-additive-keys.acceptance.test.ts", access: "read"}
       steps:
         - id: "PH-05-S01"
-          action: "Create the release changeset `.changeset/gh-614-quality-gates-bound-minor.md` listing @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor before running any gate, then run every cited proof and invariant command: cmd-quality-gates-evidence, cmd-suite-map-contract, cmd-operator-invariance, cmd-capsule-contract, cmd-preflight-pass, cmd-acceptance, cmd-t5-current-truth, cmd-gates-output, cmd-gates-persistence, cmd-gates-lifecycle, cmd-content-inventory, cmd-port-inventory, cmd-docs and cmd-typecheck all exit 0; confirm the existing verify-gates-lifecycle and persistence assertions stay green, the operator baseline records configurationKeyCount 138 and the reconciled docs including feature-state-layer.md satisfy the spec-reconciliation obligation."
+          action: "Create `.changeset/gh-614-quality-gates-bound-minor.md` listing @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp, @delivery-os/opencode at minor first; run all cited proof and invariant commands (cmd-quality-gates-evidence, cmd-suite-map-contract, cmd-operator-invariance, cmd-capsule-contract, cmd-preflight-pass, cmd-acceptance, cmd-t5-current-truth, cmd-gates-output, cmd-gates-persistence, cmd-gates-lifecycle, cmd-content-inventory, cmd-port-inventory, cmd-docs, cmd-typecheck) exit 0; confirm lifecycle/persistence green, operator baseline 138, reconciled docs (incl feature-state-layer) satisfy spec reconciliation."
           paths:
             - {path: "tests/behaviour/verify-gates-lifecycle.test.ts", access: "read"}
             - {path: "tests/behaviour/verify-gates-persistence.test.ts", access: "read"}
@@ -336,7 +336,7 @@ work:
             - {path: "tests/acceptance/capsule-additive-keys.acceptance.test.ts", access: "read"}
           verify: [{cite: "cmd-quality-gates-evidence"}, {cite: "cmd-suite-map-contract"}, {cite: "cmd-operator-invariance"}, {cite: "cmd-capsule-contract"}, {cite: "cmd-preflight-pass"}, {cite: "cmd-acceptance"}, {cite: "cmd-t5-current-truth"}, {cite: "cmd-gates-output"}, {cite: "cmd-gates-persistence"}, {cite: "cmd-gates-lifecycle"}, {cite: "cmd-content-inventory"}, {cite: "cmd-port-inventory"}, {cite: "cmd-docs"}, {cite: "cmd-typecheck"}]
         - id: "PH-05-S02"
-          action: "Confirm release and spec-reconciliation obligations: declared aggregate command scripts.check and its step list unchanged; release changeset `.changeset/gh-614-quality-gates-bound-minor.md` lists five fixed-group packages at minor so changeset-precheck step 4 passes; gate-set identity delivery.quality-gates.v1, reasons aggregate-check-passed/aggregate-check-failed/aggregate-check-timed-out and merge identity delivery.merge.gates.v1 unchanged; packages/core/src/contracts/error-table.ts has no new row; operator baseline configurationKeyCount 138; CAPSULE_PAYLOAD_FIELDS['gate.outcome'].optional contains elapsedMs and steps with capsule-contract and preflight-pass tests green; acceptance test green and not edited by coder phases; feature-capsule.md states seven optional keys with doc-conformance and t5-current-truth green; seven reconciled docs including feature-state-layer.md and quality-gates-runs.jsonl pin current; aggregate ts-aggregate gate passes."
+          action: "Confirm release/spec-reconciliation: scripts.check step list unchanged; `.changeset/gh-614-quality-gates-bound-minor.md` lists five fixed-group packages at minor so changeset-precheck passes; delivery.quality-gates.v1, aggregate-check-passed/failed/timed-out, delivery.merge.gates.v1 and error-table unchanged; operator baseline 138; capsule optional elapsedMs/steps and acceptance tests green without coder edits; seven docs incl feature-state-layer.md and quality-gates-runs.jsonl pin current; ts-aggregate passes."
           paths:
             - {path: "package.json", access: "read"}
             - {path: "doc/spec/features/feature-verify-gates.md", access: "read"}
