@@ -1,15 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-611"
-revision: 1
+revision: 2
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-bafcd20c673b810c9a48bd59992bb073"
+  key: "idem-ab1252940424c61e589cfaa27b5bd04c"
   outcome: "applied"
-blockers:
-  - ref: 1
-    text: "PH-04-S02 step done is refused because the contract action wording names an earlier ticket reference that the commit message guard rejects as foreign; contract-author/PM must revise that action wording so PH-04-S02 can be recorded. PH-04 code is committed and pnpm check is green."
-    owner: "pm"
-    due: "PH-04"
-    raisedAt: "2026-12-20T00:49:47.740Z"
+blockers: []
 questions: []
 decisions: []
