@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-630"
-revision: 30
+revision: 31
 generatedBy: "contract revise@0.1.0"
 title: "Bound queue claim and mutation fence reads to live queue state"
 kind: "fix"
@@ -151,7 +151,7 @@ work:
         - {path: "tests/checks/doc-conformance.test.ts", access: "read"}
       steps:
         - id: "PH-02-S01"
-          action: "In doc/spec/features/feature-queue-ready.md (Dispatch claim section) add a read-rule paragraph containing the exact pinned sentences S1: \"Under the root fence a queue claim or mutation reads only live queue state, namely current entries, dependencies and removals and at most the latest lease per repository or lane, from a bounded recent-record tail reconciled against the pre-fence snapshot, never a whole-ledger `readRecords(\\\"queue.\\\")` scan.\" S2: \"Append verification checks the appended records under the held fence from the bounded tail without a second whole-ledger read.\" S3: \"Every admission verdict is still decided inside the fence from the live lease observed atomically with its append.\" S4: \"A store without the bounded recent-record reader keeps the delivered prefix read fallback.\" and stating that the root fence and lease history stay unchanged, without altering or removing any existing sentence pinned by tests/checks/doc-conformance.test.ts GH-585/GH-611 cases (including Resuming-lane concurrent admission and the skips-only scope qualifier); do not edit other spec pages."
+          action: "In doc/spec/features/feature-queue-ready.md (Dispatch claim section) add a read-rule paragraph carrying the exact pinned sentences S1, S2, S3 and S4 from AC-05/PROOF-05 (bounded in-fence live read, append verification without a second whole-ledger read, in-fence admission verdict from the atomic live lease, and the store-without-reader prefix fallback), stating the root fence and lease history stay unchanged and preserving every existing pinned doc-conformance phrase (including the Resuming-lane concurrent admission and the skips-only scope qualifier); do not edit other spec pages."
           verify: [{cite: "cmd-docs"}]
       verify: [{cite: "cmd-docs"}]
       dependsOn: ["PH-01"]
@@ -167,7 +167,7 @@ work:
         - {path: "doc/spec/features/feature-queue-ready.md", access: "read"}
       steps:
         - id: "PH-03-S01"
-          action: "Extend tests/checks/doc-conformance.test.ts with the GH-630 queue spec read-rule case (TC-05) reading doc/spec/features/feature-queue-ready.md, normalising whitespace and asserting the exact sentences S1, S2, S3 and S4 appear and the existing GH-585/GH-611 pinned phrases remain present; with the case applied to base it fails where the sentences are absent."
+          action: "Extend tests/checks/doc-conformance.test.ts with the queue spec read-rule case (TC-05) reading doc/spec/features/feature-queue-ready.md, normalising whitespace and asserting the exact sentences S1, S2, S3 and S4 appear and the existing pinned phrases remain present; with the case applied to base it fails where the sentences are absent."
           verify: [{cite: "cmd-docs"}]
         - id: "PH-03-S02"
           action: "Add .changeset/gh-630-bounded-queue-fence-reads-minor.md declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body summarizing the bounded fenced queue read (including the orphan-lease reconcile and closeout apply wiring), append verification without a second whole-ledger read, unchanged admission rules, updated behaviour observers, new behaviour cases and the queue spec reconciliation."

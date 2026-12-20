@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-QUEUE-READY
 status: Current
 created: 2026-10-31
-last_updated: 2026-12-19
+last_updated: 2026-12-20
 owners: ["engineering"]
 service: delivery-os
 summary: "The read-only queue-ready ready-set command: the `queue ready` grammar and canonical-ref bounds, the six closed tri-state readiness conditions and their declared sources, the all-six-satisfied ready rule with named blocking conditions, provider-agnostic identity resolution and the numeric suffix bridge, close association and classification by the repository branch convention, deterministic class ranking, the six-group bounded reason vocabulary, the nine provider-derived output caps with the single `value-clamped` marker and deterministic byte-budget reduction, the bounded `delivery.queue-ready.v1` machine payload and human digest, the read-only and credential boundary posture, error-identity reuse, the dispatch claim's in-claim admission order — declared-path overlap admission from a pre-fence live-scope read with the fail-closed unreadable-scope rule, the retained numeric cap for a claim composed without a scope reader, the recorded-lane resume's live-scope re-resolution outside the fence with budget-alone retry of `state.store.torn` and `state.lock.busy` through the claim-fence delay until the queue lease TTL 90 000 ms is spent across lane resolution, pre-fence scope resolution and claim, overlap refusal naming the overlap, and tolerance of another lane's unreadable lease or declared-scope record while a refusal for the requesting lane's own unreadable record names its lane and bounded record key, and the per-requesting-ref sync budget skipped only for a recorded-lane resume while a fresh dispatch keeps the refusal — beside the unchanged sibling `queue claim` renewal and its `repo-exclusive` repository exclusivity, and the fixture corpus plus opt-in live-smoke evidence model."
 links:
-  related_changes: ["GH-176", "GH-183", "GH-238", "GH-338", "GH-347", "GH-349", "GH-404", "GH-412", "GH-413", "GH-472", "GH-497", "GH-541", "GH-585", "GH-611"]
+  related_changes: ["GH-176", "GH-183", "GH-238", "GH-338", "GH-347", "GH-349", "GH-404", "GH-412", "GH-413", "GH-472", "GH-497", "GH-541", "GH-585", "GH-611", "GH-630"]
   related_decisions: ["ADR-0003", "ADR-0004", "ADR-0006", "ADR-0007", "ODR-0003", "TDR-0032", "TDR-0050", "TDR-0080"]
   contracts:
     - "packages/core/src/contracts/queue-ready.ts"
@@ -427,6 +427,18 @@ unreadable; a declared budget that cannot fund the lane refuses
 recorded-lane resume skips only that refusal); otherwise the claim
 acquires the `worktree`-scope lane lease under `queue.leases:<repository>#<ref>`,
 or takes over a stale one with incident evidence.
+
+The claim's fenced read is bounded to live queue state. Under the root fence a
+queue claim or mutation reads only live queue state, namely current entries,
+dependencies and removals and at most the latest lease per repository or lane,
+from a bounded recent-record tail reconciled against the pre-fence snapshot,
+never a whole-ledger `readRecords("queue.")` scan. Append verification checks
+the appended records under the held fence from the bounded tail without a
+second whole-ledger read. Every admission verdict is still decided inside the
+fence from the live lease observed atomically with its append. A store without
+the bounded recent-record reader keeps the delivered prefix read fallback. The
+pre-fence snapshot is read outside the fence, and the root fence and lease
+history stay unchanged.
 
 Recorded-lane resume predicate: `--resume-prompt` plus a resolved recorded lane carrying a session identity skips only the consumed-iteration refusal; a fresh dispatch keeps `queue.sync-budget-exhausted` with `lane:<ref>; iteration:<n>` projected into `error.summary`, while the admission order, the unreadable-family fail-closed refusal, per-ref scope, and the unchanged error identity and table stay in place, with no CLI help or grammar change. The recorded-lane resume's skips-only scope is the sync-iteration verdict alone: every other admission verdict (single flight, declared-path overlap, unreadable scope, repository exclusivity, declared budget and the numeric-cap fallback) still applies to a resuming lane. An engine open-sync record carries the additive optional `trigger: "open-sync"` and no `iteration`, so the per-requesting-ref sync budget reads only lane-owned records carrying `iteration`; repeated landings re-sync the same open lane without spending or restoring its lane-owned iteration. The engine budget calls TDR-0080's second-sync-merge revisit trigger and re-decides the interim spend bound as two budgets while the lane-owned bound stays unchanged.
 
