@@ -272,7 +272,7 @@ work:
     - {path: "tests/checks/artifact-grammar.test.ts", reason: "Existing test or fixture references resolveReentryEntryPath from an unchanged surface; this change leaves that identifier and its behavior unchanged."}
     - {path: "tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts", reason: "Existing test or fixture references runBinLauncher from an unchanged surface; this change leaves that identifier and its behavior unchanged."}
 flags:
-  active: ["contract", "thin-coverage", "first-of-a-kind"]
+  active: ["contract", "thin-coverage", "first-of-a-kind", "data", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A process killed hard while holding a gate-battery slot leaves its holder file behind until a later acquisition reaps it by dead pid.", mitigation: "Every acquisition reaps holder files whose recorded pid is not alive before admitting, release runs in a finally on pass, fail, timeout and throw, and a live pid is never reaped; pid reuse is a recorded residual under OQ-05."}
