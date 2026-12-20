@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-615"
-revision: 19
+revision: 20
 generatedBy: "contract revise@0.1.0"
 title: "Serialize wall-clock budget tests, declare test timeouts and inject the park clock"
 kind: "fix"
@@ -118,7 +118,7 @@ work:
   phases:
     - id: "PH-01"
       title: "Add wall-clock serial section to the battery"
-      goal: "scripts/gate/battery-durations.ts declares the wall-clock budget suite list and executes it in one final serial child after the main child excludes those paths, preserving the single pre-check, merged timing report and combined exit code; tests/gate pins and behaviour coverage reflect the declared order; bunfig.toml is unchanged; the aggregate remains green."
+      goal: "scripts/gate/battery-durations.ts declares the three ticket wall-clock budget suites and executes them in one final serial child after the main child excludes those paths and restates bunfig.toml's tmp/**, node_modules/** and **/dist/** ignore patterns as repeated --path-ignore-patterns occurrences (flag replaces bunfig list; one glob per occurrence); pre-check once, one timing file truncated once with both children's rows merged, first non-zero exit code; --max-concurrency=1 serializes test.concurrent only because files already run one at a time, declared order is declaration/argument/flag-output order not Bun's sorted execution order, and the fresh process removes the battery's own process state/load contribution only while sibling-lane host load and state-fence-wait remain out-of-scope residuals; bunfig.toml unchanged; aggregate green."
       criteria: ["AC-01"]
       paths:
         - "scripts/gate/battery-durations.ts"
@@ -126,17 +126,17 @@ work:
         - "tests/gate/gate-wiring-invariants.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Characterization first: run cmd-gate-run and cmd-gate-wiring green on base and record the current single-child, pre-check, timing-report and exit-code contract; then extend tests/gate/battery-durations-run.test.ts with a GH-615 behaviour case (TC-01) using the injected child runner asserting the declared wall-clock budget list contains tests/behaviour/daemon-foreground-stop-latency.test.ts, tests/behaviour/projects-performance.test.ts and tests/conformance/dispatch/dispatch-parity-battery.test.ts; the main child excludes them via --path-ignore-patterns; one final child follows with --max-concurrency=1 and exactly the declared budget paths; pre-check executes once before any child; first non-zero child code is the exit code; timing report covers both children; declared run order is observable; an affected selection routes a declared budget suite to the final serial child."
+          action: "Characterization first: run cmd-gate-run and cmd-gate-wiring green on base and record the current single-child, pre-check, timing-report and exit-code contract; then extend tests/gate/battery-durations-run.test.ts with a GH-615 behaviour case (TC-01) using the injected child runner asserting the declared wall-clock budget list contains tests/behaviour/daemon-foreground-stop-latency.test.ts, tests/behaviour/projects-performance.test.ts and tests/conformance/dispatch/dispatch-parity-battery.test.ts and state-fence-wait is outside it (documented residual); the main child arguments include repeated --path-ignore-patterns occurrences for bunfig's tmp/**, node_modules/** and **/dist/** patterns plus each declared path, one glob per occurrence (no comma-joined or space-separated list); one final child follows with --max-concurrency=1 and exactly the declared budget paths; pre-check executes once before any child; first non-zero child code is the exit code; timing report includes both children's rows once; declared order is observable in declaration/arguments/flag output and no execution-order claim is made; a declared path matching no file fails the final child; an affected selection routes a declared budget suite to the final serial child."
           paths:
             - "tests/gate/battery-durations-run.test.ts"
           verify: [{cite: "cmd-gate-run"}]
         - id: "PH-01-S02"
-          action: "Implement the declared serial section in scripts/gate/battery-durations.ts: declare and expose the ordered wall-clock budget suite list (including daemon-foreground-stop-latency, projects-performance and dispatch-parity-battery); in runBattery pass --path-ignore-patterns to the main bun test child for those paths, spawn one final serial child with --max-concurrency=1 and those test paths after the main child, keep the pre-check before any child, merge both children's timing rows into the rendered report, and return non-zero when either child fails; in run-affected route selected declared budget suites through a final --max-concurrency=1 child; print the declared run order; leave imports to node builtins plus yaml and add no clock or locale read."
+          action: "Implement the declared serial section in scripts/gate/battery-durations.ts: declare and expose the ordered wall-clock budget suite list (including daemon-foreground-stop-latency, projects-performance and dispatch-parity-battery); in runBattery pass repeated --path-ignore-patterns occurrences to the main bun test child for bunfig's tmp/**, node_modules/** and **/dist/** patterns and each declared suite path (the flag replaces bunfig's list and takes one glob per occurrence; do not join globs in one argument), spawn one final child with --max-concurrency=1 and those declared test paths after the main child, truncate the timing file once before the first child, keep the pre-check before any child, merge both children's timing rows into the rendered report, and return the first non-zero child code when either child fails; in run-affected route selected declared budget suites through a final --max-concurrency=1 child; print the declared order without claiming Bun executes named files sorted in that order; leave imports to node builtins plus yaml and add no clock or locale read."
           paths:
             - "scripts/gate/battery-durations.ts"
           verify: [{cite: "cmd-gate-suite"}]
         - id: "PH-01-S03"
-          action: "Update tests/gate/gate-wiring-invariants.test.ts runner source-scan and wiring pins for the two-phase run (declared list, exclusion flag, final serial child, pre-check once, timing report and exit code) without weakening any pin; run cmd-gate-suite green; confirm bunfig.toml is unchanged and no test is skipped or budget widened."
+          action: "Update tests/gate/gate-wiring-invariants.test.ts runner source-scan and wiring pins for the two-phase run (declared list of the three ticket suites with state-fence-wait outside, repeated --path-ignore-patterns occurrences restating bunfig's tmp/**, node_modules/** and **/dist/** patterns, one glob per occurrence, final serial child with --max-concurrency=1, pre-check once, timing file truncated once and both children's rows merged, first non-zero exit code, declared order observable not execution, missing declared path red) without weakening any pin; include a pin failing if the main child would rediscover node_modules/** or tmp/** and a join rule that a new elapsed-time budget suite joins the declaration; run cmd-gate-suite green; confirm bunfig.toml is unchanged and no test is skipped or budget widened."
           paths:
             - "tests/gate/gate-wiring-invariants.test.ts"
           verify: [{cite: "cmd-gate-suite"}]
