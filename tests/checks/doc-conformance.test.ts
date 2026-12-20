@@ -10009,3 +10009,188 @@ describe("GH-585 TC-06 the current truth states the resuming-lane admission rule
     ).toContain("does not summarize");
   });
 });
+
+/**
+ * GH-627 TC-03 — the change-lifecycle guide's ### 8) review_fix window states
+ * that a non-material finding (useful or cosmetic) is settled without a
+ * contract revision or a code change through PM acceptance with reason and
+ * expiry or raiser withdrawal, that only a material finding earns a contract
+ * revision or a reopen, and that the remediation bullet is qualified for a
+ * material finding with the unqualified bullet rejected by name.
+ */
+const GH627_GUIDE = "doc/guides/change-lifecycle.md";
+const GH627_REVIEW_FIX_HEADING = "### 8) review_fix";
+
+const GH627_NON_MATERIAL_SENTENCE =
+  "A non-material finding (useful or cosmetic) is settled without a contract revision or a code change: the PM accepts it with `jaiship review finding accept <workItemRef> <RFIND-nn> --by pm --reason <text> --expires <YYYY-MM-DD>` or the raiser withdraws it, and only a material finding earns a contract revision or a reopen.";
+const GH627_ACCEPT_COMMAND =
+  "jaiship review finding accept <workItemRef> <RFIND-nn> --by pm --reason <text> --expires <YYYY-MM-DD>";
+const GH627_MATERIAL_ONLY = "only a material finding earns a contract revision or a reopen";
+const GH627_QUALIFIED_BULLET =
+  "If reviewer returns `Status=FAIL` or adds remediation tasks for a material finding:";
+const GH627_UNQUALIFIED_BULLET = "If reviewer returns `Status=FAIL` or adds remediation tasks:";
+
+export const gh627ReviewFixWindow = (guideText: string): string | undefined => {
+  const start = guideText.indexOf(GH627_REVIEW_FIX_HEADING);
+  if (start < 0) return undefined;
+  const rest = guideText.slice(start);
+  const end = rest.indexOf("\n### ", 1);
+  return end < 0 ? rest : rest.slice(0, end);
+};
+
+export const gh627GuideViolations = (guideText: string | undefined): string[] => {
+  if (guideText === undefined) return [`missing guide: ${GH627_GUIDE}`];
+  const failures: string[] = [];
+  const normalizedGuide = flatDocText(guideText);
+  for (const phrase of [GH627_NON_MATERIAL_SENTENCE, GH627_ACCEPT_COMMAND, GH627_MATERIAL_ONLY]) {
+    if (!normalizedGuide.includes(flatDocText(phrase))) {
+      failures.push(`the guide is missing required phrase: ${phrase}`);
+    }
+  }
+  if (normalizedGuide.includes(flatDocText(GH627_UNQUALIFIED_BULLET))) {
+    failures.push(
+      `the guide carries the unqualified remediation bullet: ${GH627_UNQUALIFIED_BULLET}`,
+    );
+  }
+  const window = gh627ReviewFixWindow(guideText);
+  if (window === undefined) {
+    failures.push("the ### 8) review_fix window is missing");
+    return failures;
+  }
+  const normalizedWindow = flatDocText(window);
+  for (const phrase of [
+    GH627_NON_MATERIAL_SENTENCE,
+    GH627_ACCEPT_COMMAND,
+    GH627_MATERIAL_ONLY,
+    GH627_QUALIFIED_BULLET,
+  ]) {
+    if (!normalizedWindow.includes(flatDocText(phrase))) {
+      failures.push(`the review_fix window is missing required phrase: ${phrase}`);
+    }
+  }
+  if (normalizedWindow.includes(flatDocText(GH627_UNQUALIFIED_BULLET))) {
+    failures.push(
+      `the review_fix window carries the unqualified remediation bullet: ${GH627_UNQUALIFIED_BULLET}`,
+    );
+  }
+  return failures;
+};
+
+describe("GH-627 TC-03 the change-lifecycle review_fix settlement rule is pinned", () => {
+  test("the guide and its review_fix window state the rule and reject the unqualified bullet", () => {
+    const guide = read(GH627_GUIDE);
+    expect(gh627GuideViolations(guide)).toEqual([]);
+    expect(gh627ReviewFixWindow(guide)).toBeDefined();
+    expect(flatDocText(guide)).not.toContain(flatDocText(GH627_UNQUALIFIED_BULLET));
+    expect(gh627GuideViolations(undefined).join("\n")).toContain("missing guide");
+    expect(
+      gh627GuideViolations(guide.replace(GH627_REVIEW_FIX_HEADING, "### 8) renamed")).join("\n"),
+    ).toContain("review_fix window is missing");
+    const failures: string[] = [];
+    for (const phrase of [
+      GH627_NON_MATERIAL_SENTENCE,
+      GH627_ACCEPT_COMMAND,
+      GH627_MATERIAL_ONLY,
+      GH627_QUALIFIED_BULLET,
+    ]) {
+      const found = gh627GuideViolations(withoutPhrase(guide, phrase)).join("\n");
+      if (!found.includes(`missing required phrase: ${phrase}`)) {
+        failures.push(`removed required phrase was not detected: ${phrase}`);
+      }
+    }
+    expect(failures).toEqual([]);
+    const planted = guide.replace(
+      GH627_QUALIFIED_BULLET,
+      `${GH627_QUALIFIED_BULLET}\n- ${GH627_UNQUALIFIED_BULLET}`,
+    );
+    const plantedFound = gh627GuideViolations(planted).join("\n");
+    expect(plantedFound).toContain(
+      "carries the unqualified remediation bullet: If reviewer returns `Status=FAIL` or adds remediation tasks:",
+    );
+    expect(plantedFound).toContain("the review_fix window carries the unqualified");
+    expect(plantedFound).not.toContain("missing required phrase");
+  });
+});
+
+/**
+ * GH-627 TC-04 — the release changeset declares exactly the five fixed-group
+ * packages at minor, keeps @delivery-os/testkit and any sixth package absent,
+ * carries a non-empty body and fails by name on missing and mutated shapes.
+ */
+const GH627_CHANGESET = ".changeset/gh-627-non-material-finding-settlement-minor.md";
+const GH627_CHANGESET_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+const GH627_CHANGESET_PACKAGE_SET: ReadonlySet<string> = new Set(GH627_CHANGESET_PACKAGES);
+
+export const gh627ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH627_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH627_CHANGESET_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH627_CHANGESET_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  for (const pkg of keys) {
+    if (!GH627_CHANGESET_PACKAGE_SET.has(pkg)) {
+      failures.push(`the changeset names an unexpected package: ${pkg}`);
+    }
+  }
+  if ((match[2] ?? "").trim().length === 0) {
+    failures.push("the changeset body is empty");
+  }
+  return failures;
+};
+
+describe("GH-627 TC-04 the five-package minor changeset shape is pinned", () => {
+  test("the five fixed packages sit at minor with testkit absent and a non-empty body", () => {
+    const changeset = existsSync(join(ROOT, GH627_CHANGESET)) ? read(GH627_CHANGESET) : undefined;
+    expect(gh627ChangesetViolations(changeset)).toEqual([]);
+    expect(gh627ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh627ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    const testkitMutation = gh627ChangesetViolations(
+      (changeset ?? "").replace(
+        '"@delivery-os/opencode": minor',
+        '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+      ),
+    ).join("\n");
+    expect(testkitMutation).toContain("names testkit");
+    expect(testkitMutation).toContain("does not name exactly the five fixed-group packages");
+    const sixthMutation = gh627ChangesetViolations(
+      (changeset ?? "").replace(
+        '"@delivery-os/opencode": minor',
+        '"@delivery-os/opencode": minor\n"@delivery-os/sixth": minor',
+      ),
+    ).join("\n");
+    expect(sixthMutation).toContain("does not name exactly the five fixed-group packages");
+    expect(sixthMutation).toContain("names an unexpected package: @delivery-os/sixth");
+    const frontMatter = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(changeset ?? "")?.[0] ?? "";
+    expect(gh627ChangesetViolations(`${frontMatter}\n  \n`).join("\n")).toContain(
+      "the changeset body is empty",
+    );
+    expect(gh627ChangesetViolations("no front matter").join("\n")).toContain(
+      "no parseable front matter",
+    );
+  });
+});

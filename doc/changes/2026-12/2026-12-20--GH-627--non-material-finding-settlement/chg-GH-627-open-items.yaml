@@ -1,10 +1,15 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-627"
-revision: 4
-generatedBy: "blockers publish@0.1.0"
+revision: 5
+generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-aefb4af6f89e123ca17b7c915b6bf246"
+  key: "idem-ac4326287b012a489cf886074d60c415"
   outcome: "applied"
-blockers: []
+blockers:
+  - ref: 1
+    text: "PH-03-S02 step done refused message.refs.foreign: the contract PH-03-S02 action names GH-616 ('keep GH-616 pins green'), which renders into the derived step commit body and violates the foreign tracker reference rule (only GH-627 allowed). @contract-author/PM must revise the PH-03-S02 action wording to drop the GH-616 reference (e.g. 'keep the existing pins green'), then rerun step done PH-03-S02 and PH-03-S03."
+    owner: "pm"
+    due: "PH-03"
+    raisedAt: "2026-12-20T10:28:18.297Z"
 questions: []
 decisions: []
