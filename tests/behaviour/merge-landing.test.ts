@@ -25,7 +25,7 @@ import {
   verificationRecord,
 } from "../fixtures/merge/harness";
 import { makeAuditStore, removeRoot } from "../fixtures/state/harness";
-import { evaluateLandingClass } from "../../packages/core/src/index";
+import { evaluateLandingClass, evaluateMergeLanding } from "../../packages/core/src/index";
 
 const ROOT = process.cwd();
 const MINUTE = 60_000;
@@ -621,5 +621,116 @@ describe("GH-565 AC-01 pure landing-class evaluator vectors", () => {
         reason: "skip-not-pr",
       });
     }
+  });
+});
+
+
+describe("GH-565 AC-03 bounded landing pass shadow record", () => {
+  const HEAD = "b".repeat(40);
+  const NOW = "2026-12-20T11:00:00.000Z";
+  const GATE_SET = {
+    schemaVersion: "delivery.merge.gates.v1",
+    ids: ["lifecycle-finalization", "ci-green", "push-parity", "owner-gate", "squash-preflight", "tracker-freshness"],
+  };
+  test("appends one closed shadow record, appends nothing on repeat, and performs no landing or wake", async () => {
+    const records: Record<string, unknown>[] = [];
+    let landingCalls = 0;
+    let wakeCalls = 0;
+    const ports = {
+      readWorkflowState: () => "pr",
+      readConfig: () => ({ ok: true as const, engineOwned: false, gateSet: GATE_SET }),
+      readHead: () => ({ ok: true as const, headSha: HEAD }),
+      readVerdict: () => ({
+        ok: true as const,
+        ready: true,
+        result: "verified",
+        verifiedAt: NOW,
+        headSha: HEAD,
+        gateSet: GATE_SET,
+      }),
+      readCi: () => ({ ok: true as const, green: true }),
+      readFindings: () => ({ ok: true as const, findings: [] }),
+      readOwnerGates: () => ({
+        ok: true as const,
+        openItemsOwnerGate: false,
+        activeFlags: [],
+        signedFlags: [],
+        touchesMap: false,
+        trackerLabels: [],
+      }),
+      readLandingDecisions: () => ({ ok: true as const, records: records as never }),
+      appendLandingDecision: (record: unknown) => {
+        records.push(record as Record<string, unknown>);
+        return { ok: true as const };
+      },
+      appendWakeQuestion: () => {
+        wakeCalls += 1;
+        return { ok: true as const };
+      },
+      performAction: () => {
+        landingCalls += 1;
+        throw new Error("shadow pass must not act");
+      },
+    };
+    const first = await evaluateMergeLanding(
+      { changeRef: "GH-565", nowMs: Date.parse(NOW), nowIso: NOW },
+      ports as never,
+    );
+    expect(first.outcome).toBe("recorded");
+    expect(first.appended).toBe(true);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      schema: "delivery.merge.landing-decision.v1",
+      changeRef: "GH-565",
+      headSha: HEAD,
+      class: "ready",
+      action: "land",
+      applied: false,
+      engineOwned: false,
+      recordedAt: NOW,
+    });
+    expect(Object.keys(records[0] ?? {}).sort()).toEqual([
+      "action",
+      "applied",
+      "changeRef",
+      "class",
+      "engineOwned",
+      "headSha",
+      "recordedAt",
+      "schema",
+      "verdict",
+    ]);
+    const repeat = await evaluateMergeLanding(
+      { changeRef: "GH-565", nowMs: Date.parse(NOW), nowIso: NOW },
+      ports as never,
+    );
+    expect(repeat.outcome).toBe("unchanged");
+    expect(repeat.appended).toBe(false);
+    expect(records).toHaveLength(1);
+    expect(landingCalls).toBe(0);
+    expect(wakeCalls).toBe(0);
+  });
+
+  test("a change not at pr records nothing and takes no action", async () => {
+    const records: unknown[] = [];
+    const result = await evaluateMergeLanding(
+      { changeRef: "GH-565", nowMs: Date.parse(NOW), nowIso: NOW },
+      {
+        readWorkflowState: () => "review",
+        readConfig: () => ({ ok: true as const, engineOwned: false, gateSet: GATE_SET }),
+        readHead: () => ({ ok: true as const, headSha: HEAD }),
+        readVerdict: () => ({ ok: false as const }),
+        readCi: () => ({ ok: false as const }),
+        readFindings: () => ({ ok: false as const }),
+        readOwnerGates: () => ({ ok: false }),
+        readLandingDecisions: () => ({ ok: true as const, records: [] }),
+        appendLandingDecision: (record: unknown) => {
+          records.push(record);
+          return { ok: true as const };
+        },
+      } as never,
+    );
+    expect(result.outcome).toBe("not-eligible");
+    expect(records).toHaveLength(0);
   });
 });

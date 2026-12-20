@@ -730,6 +730,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "core/src/app/dispatch-lane-push.ts": ["runDispatchLanePush"],
   "core/src/app/dispatch-lane-sync.ts": ["OPEN_SYNC_MAX_CANDIDATES", "runLaneSync", "runOpenSync"],
+  "core/src/app/merge-landing-decision.ts": [
+    "evaluateMergeLanding",
+    "landingDecisionMatches",
+    "landingShadowRecord",
+  ],
   "core/src/app/merge-held-landing.ts": [
     "deriveCiFailureEvidence",
     "evaluateHeldLanding",
