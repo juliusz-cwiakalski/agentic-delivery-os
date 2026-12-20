@@ -1,10 +1,16 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-596"
-revision: 2
+revision: 3
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-76319bb064ba8d82d8e0c5a41e42d1c7"
+  key: "idem-ace523c37bb4d2d54093ada6650a8198"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "Gates attempt 4 after question 1 default: verify gates GH-596 --quality-gates (verify.gates.failed, aggregate-check-failed) exit 1, 5 of 17129 tests at head 3bde67de5; captured rerun 10 fail all 5000ms host-contention timeout flakes passing isolated or with --timeout 30000: privacy-literals TC-PRIVACY-020; privacy-ci-wiring TC-WIRE-002; changeset-release-verdict TC-CHGSET-044,045; changeset-precheck TC-CHGSET-023,024,025,030,031; dispatch-sync-gate-verdicts TC-SYNCTAIL-004. No deterministic failure; host load 6-12 vs threshold 4."
+    owner: "owner"
+    askedAt: "2026-12-20T14:08:10.868Z"
+    expires: "2027-01-19"
+    default: "Resume when 1-minute host load is quiet (<4) and re-run jaiship obligation run GH-596 --leg candidate then jaiship verify gates GH-596 --quality-gates"
 decisions: []
